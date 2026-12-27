@@ -1,0 +1,24 @@
+{
+  "id": "PERF-requests-usable",
+  "title": "`/requests` at 390 slow 4G: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-requests-usable.md",
+  "tier": 2,
+  "lane": "perf-requests-usable",
+  "branch": "agent/queue/perf-requests-usable",
+  "status": "done",
+  "syncedTo": "D-543",
+  "dependsOn": [],
+  "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.*.test.tsx",
+    "docs/plans/PERF-requests-usable.md",
+    "docs/qa/perf-requests-usable.md",
+    "design/goal-ui/captures/perf-requests-usable/**"
+  ],
+  "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
+}

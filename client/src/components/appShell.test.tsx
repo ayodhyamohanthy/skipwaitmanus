@@ -6,6 +6,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { AppShell } from "./AppShell";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -35,7 +36,7 @@ vi.mock("wouter", () => ({
 }));
 
 describe("AppShell on GoalShell (W0)", () => {
-  afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
+  afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; window.history.replaceState(null, "", "/"); });
 
   it("renders the 240px labeled desktop sidebar for a seeker: Find, Ask, Refer, My referrals, Inbox - no Queue", () => {
     render(<AppShell><p>page</p></AppShell>);
@@ -123,8 +124,9 @@ describe("AppShell on GoalShell (W0)", () => {
     await waitFor(() => expect(screen.getAllByTestId("account-menu").length).toBeGreaterThan(0), { timeout: 4000 });
     cleanup();
     state.signedIn = false;
+    window.history.replaceState(null, "", "/requests");
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in?returnTo=%2Frequests");
   });
 
   it("signed out, referrer routes link Sign in to the employer-policy door and seeker routes keep /sign-in (D-030, D-508 (5), D-721)", () => {
@@ -138,8 +140,30 @@ describe("AppShell on GoalShell (W0)", () => {
       unmount();
     }
     state.path = "/requests";
+    window.history.replaceState(null, "", "/requests");
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in?returnTo=%2Frequests");
+  });
+
+  // REFER-request-verify-return (D-1281): /referrer renders inside AppShell (client/src/App.tsx:346-349). A signed-out
+  // visitor who opens the referral-request email link on /referrer?request=123 and taps the header Sign in used to
+  // lose the request at the door (returnTo=/referrer-setup). The header Sign in now carries the safe request returnTo.
+  it("signed out on /referrer?request=<id>, the header Sign in keeps the waiting request through the door", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?request=123");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Frequest%3D123");
+      unmount();
+      window.history.replaceState({}, "", "/referrer");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("signed out, renders Sign in as one interactive element - no button nested in the link and no link nested in a button", () => {
@@ -225,6 +249,43 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(pills.map(pill => pill.textContent)).toEqual(expect.arrayContaining(["9 referrals left", "9 referrals"]));
     // The phone pill keeps its unit: never a bare number (D-344).
     expect(pills.map(pill => pill.textContent)).not.toContain("9");
+  });
+});
+
+// SHELL-appshell-signin-return: the signed-out header Sign in keeps the page the person is on, the same
+// rule GoalAppShell already carries (signInRedirectTarget, D-1281).
+describe("SHELL-appshell-signin-return: the signed-out Sign in keeps the current page", () => {
+  afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; window.history.replaceState(null, "", "/"); });
+
+  it.each(["/alerts", "/plans?offer=early-bird", "/help"])("a signed-out seeker on %s gets an encoded same-origin returnTo", route => {
+    state.signedIn = false;
+    state.path = route.split("?")[0] ?? route;
+    window.history.replaceState(null, "", route);
+    render(<AppShell><p>page</p></AppShell>);
+    const href = screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href");
+    expect(href).toBe(`/sign-in?${new URLSearchParams({ returnTo: route }).toString()}`);
+  });
+
+  it.each(["/", "/pricing"])("keeps the bare /sign-in on %s", route => {
+    state.signedIn = false;
+    state.path = route;
+    window.history.replaceState(null, "", route);
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("keeps the employer-policy door on referrer routes", () => {
+    state.signedIn = false;
+    for (const route of ["/queue", "/referrer-home", "/verify"]) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")?.startsWith("/refer?returnTo="), route).toBe(true);
+      unmount();
+    }
+  });
+
+  it("reduces an unsafe location to the bare /sign-in", () => {
+    expect(signInRedirectTarget({ pathname: "//evil.example/steal", search: "?next=//evil.example", hash: "", origin: window.location.origin })).toBe("/sign-in");
   });
 });
 

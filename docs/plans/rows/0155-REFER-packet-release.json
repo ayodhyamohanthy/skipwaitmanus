@@ -1,0 +1,24 @@
+{
+  "id": "REFER-packet-release",
+  "title": "Turn on the post-accept Referral packet (REFERRAL_PACKET_ENABLED true) after 1280/390/320 captures, access-loss proof and 24 h Sentry watch (D-456, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-features.md",
+  "tier": 2,
+  "lane": "refer-packet-release",
+  "branch": "agent/queue/refer-packet-release-complete",
+  "status": "done",
+  "syncedTo": "D-555",
+  "dependsOn": [
+    "REFER-packet"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/referralPacket.ts",
+    "shared/referralPacket.test.ts",
+    "design/goal-ui/captures/refer-packet/**",
+    "docs/plans/TOP-features.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2160 merged from its branch without the flip; REFERRAL_PACKET_ENABLED is still false on main. Fresh carrier: flip REFERRAL_PACKET_ENABLED = true after the zero-fields-before-acceptance/lapse/block proof, captures and rollback proof; rollback false."
+}

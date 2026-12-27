@@ -198,15 +198,16 @@ function statusSectionLines(text) {
   return inside;
 }
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): a row lives in its own file under docs/plans/rows/.
+const ROW_FILE = /^docs\/plans\/rows\/[^/]+\.json$/;
 const STATUS_FIELD = /^\s*"status":\s*"[^"]*",?\s*$/;
 
 /**
  * The status commit the landing steps make after the review (nextTaskText.mjs: "set this task's
- * status to done in docs/plans/assignments.json … set its Status line to done — <sha>"): it changes
- * nothing but `"status"` lines of docs/plans/assignments.json and lines inside the `## Status`
- * section of docs/plans/*.md packets. `files` is every file the commit changed, each with its text
- * before and after and the 1-based line numbers removed (in `before`) and added (in `after`).
+ * status to done in its row file … set its Status line to done — <sha>"): it changes nothing but
+ * `"status"` lines of a row file under docs/plans/rows/ and lines inside the `## Status` section of
+ * docs/plans/*.md packets. `files` is every file the commit changed, each with its text before and
+ * after and the 1-based line numbers removed (in `before`) and added (in `after`).
  */
 export function isStatusOnlyChange(files) {
   if (!Array.isArray(files) || !files.length) return false;
@@ -215,7 +216,7 @@ export function isStatusOnlyChange(files) {
     const removed = Array.isArray(file.removed) ? file.removed : [];
     const added = Array.isArray(file.added) ? file.added : [];
     if (!removed.length && !added.length) return false;
-    if (file.path === ASSIGNMENTS) {
+    if (ROW_FILE.test(file.path)) {
       const before = String(file.before ?? "").split("\n");
       const after = String(file.after ?? "").split("\n");
       return removed.every(n => STATUS_FIELD.test(before[n - 1] ?? "")) && added.every(n => STATUS_FIELD.test(after[n - 1] ?? ""));

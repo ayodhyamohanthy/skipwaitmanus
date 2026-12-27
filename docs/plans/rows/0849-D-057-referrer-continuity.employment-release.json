@@ -1,0 +1,33 @@
+{
+  "id": "D-057-referrer-continuity.employment-release",
+  "title": "Release employer/gap changes only after the owner settles old-company work",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-employment-release.md",
+  "tier": 1,
+  "lane": "d057-continuity-employment-release",
+  "branch": "agent/queue/d057-continuity-employment-release",
+  "status": "todo",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.release"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "shared/referrerContinuity.ts (switch only)",
+    "docs/plans/D-057-referrer-continuity.md",
+    "docs/plans/D-057-referrer-continuity-employment.md",
+    "docs/plans/D-057-referrer-continuity-qa.md",
+    "docs/plans/D-057-referrer-continuity-release.md",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "AGENTS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/BUGFREE_GATE.md",
+    "design/goal-ui/captures/d057-continuity/employment-release/**",
+    "docs/plans/D-057-referrer-continuity-employment-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

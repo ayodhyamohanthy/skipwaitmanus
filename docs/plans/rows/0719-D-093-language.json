@@ -1,0 +1,24 @@
+{
+  "id": "D-093-language",
+  "title": "Language experience: endonym picker, no flags (D-093)",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 1,
+  "lane": "i18n",
+  "branch": "agent/claude/d093-language",
+  "status": "done",
+  "syncedTo": "D-475",
+  "dependsOn": [
+    "D-093.capture",
+    "D-093.metrics",
+    "D-093.runtime",
+    "D-093.picker",
+    "D-093.mount",
+    "LAUNCH-legal-copy"
+  ],
+  "owns": [
+    "shared/languages.ts (switch only)",
+    "client/src/pages/TrustPrivacy.tsx"
+  ],
+  "note": "D-093 release row (packet section 5.7, D-223 (3)): flips LANGUAGE_CAPTURE_ENABLED and adds the owner-approved privacy sentence after its five rows land, preview QA and an independent Tier 1 (privacy) review. Status stays owner: the TrustPrivacy wording is the owner's (packet section 8 Q1, unresolved) and LAUNCH-legal-copy owns TrustPrivacy.tsx. The six decomposition rows were registered Nov 2 through the ordinary docs/registry route (routine decomposition of D-093: coordinator qualification, PR #891 comment 6563726334; the earlier \"new rows paused\" premise was the coordinator's recommendation, not an owner restriction, corrected in docs/BUILD_CONTINUITY.md, and no owner pause-lift question is pending; the other restriction clauses there still stand pending their own qualification). Registration is not activation or product acceptance. No language other than English becomes visible. D-413 (3): owner approved the packet's §7 Q1 privacy sentences verbatim; other release gates unchanged. Dec 9 2026: status corrected from owner to todo (drift): D-413 approved the privacy sentences, all six child rows are done, and D-370 removed the independent review, so no owner step remains; the packet already said todo."
+}

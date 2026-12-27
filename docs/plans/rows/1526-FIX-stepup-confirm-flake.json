@@ -1,0 +1,21 @@
+{
+  "id": "FIX-stepup-confirm-flake",
+  "title": "Flaky on main: myCompanyInbox.stepUp \"opens the same queue after the code is confirmed\" cannot find Confirm under full-suite load",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-stepup-confirm-flake.md",
+  "tier": 2,
+  "lane": "fix-stepup-confirm-flake",
+  "branch": "agent/queue/fix-stepup-confirm-flake",
+  "status": "done",
+  "syncedTo": "D-1216",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/myCompanyInbox.stepUp.test.tsx",
+    "client/src/components/goal/GoalWorkEmailStepUp.tsx",
+    "docs/plans/FIX-stepup-confirm-flake.md",
+    "docs/plans/tasks/1447-FIX-stepup-confirm-flake.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5355. Main CI run 51577166117 on 4e1738dc1 (#5342, an e2e output-folder guard) failed in unit tests (shard 1/1) and unit + component + route tests: client/src/pages/myCompanyInbox.stepUp.test.tsx > /queue in a personal-login session > opens the same queue after the code is confirmed — Unable to find an accessible element with the role button and name Confirm. #5342 changes nothing this page renders; the same test passed in the full suite on the parent e6cfb920f (run 51577157180), and on current main it passes 12 of 12 in isolation. Race: myCompanyInbox.stepUp.test.tsx:73-74 waits for the Code field with findByLabelText(\"Code\"), then reads the button synchronously with getByRole(\"button\", { name: \"Confirm\" }); client/src/components/goal/GoalWorkEmailStepUp.tsx:142-146 renders the Code field and the Confirm button together, and the access re-check (the second accessReplies entry) can replace the panel before the click. Fix per packet docs/plans/FIX-stepup-confirm-flake.md: make the test wait for the state it asserts (findByRole or one waitFor covering field and button), and check whether the component can really drop the form mid-entry when the access re-check answers; if a slow re-check can replace a half-typed code, fix that product bug with a red-first test. Do not weaken or skip the test or only widen a timeout without naming the race (D-1169). No copy, price, money, login method, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/FIX-stepup-confirm-flake.md."
+}

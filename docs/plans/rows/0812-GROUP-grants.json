@@ -1,0 +1,27 @@
+{
+  "id": "GROUP-grants",
+  "title": "Group Plan: candidate-bound, allocation-keyed included and purchased grants use the existing ledger",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-grants",
+  "branch": "agent/queue/group-grants",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-claim"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanGrants.ts",
+    "server/groupPlanGrants.test.ts",
+    "server/groupPlanGrantStore.ts",
+    "server/groupPlanGrantStore.test.ts",
+    "server/bandedSpend.ts",
+    "server/groupPlanLedger.integration.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

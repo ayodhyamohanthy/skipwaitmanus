@@ -1,0 +1,22 @@
+{
+  "id": "JOBS-index-recorded-lane",
+  "title": "P0: the hourly sweep admits up to 100 recorded, proven seed boards a run against the daily ceiling, so the D-570 batches go live in about a day",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-index-recorded-lane",
+  "branch": "agent/queue/jobs-index-recorded-lane",
+  "status": "done",
+  "syncedTo": "D-608",
+  "dependsOn": [],
+  "owns": [
+    "server/jobsIndexSweep.ts",
+    "server/jobsIndexSweep.test.ts",
+    "shared/jobsIndex.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.11 (D-607). Only recorded seed boards skip the ladder step; everything else unchanged.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-607"
+}

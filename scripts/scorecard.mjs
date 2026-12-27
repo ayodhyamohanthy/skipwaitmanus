@@ -16,12 +16,12 @@ import { z } from "zod";
 import { bugIssueTaskFromBranch, ownsMatches, parseMarker } from "./nextTaskCore.mjs";
 import { queueGateViolation } from "./queue-gate.mjs";
 import { findGateRow } from "./review-gate.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 const PAGE = 100;
 const STATUS_ORDER = ["green", "red", "blocked", "review", "landed"];
-const ASSIGNMENTS = "docs/plans/assignments.json";
 // Check only the fields used here, not today's picker policies against historical rows.
 const taskList = z.array(z.object({
   id: z.string().regex(/^[A-Za-z0-9.-]+$/),
@@ -35,7 +35,7 @@ const registry = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), tasks:
 /** §0's path rules, the queue gate's document rule included: docs, test, script or product. */
 export function classifyPath(path) {
   const p = String(path ?? "");
-  if (p.startsWith("docs/") || p.startsWith("app/docs/") || p === "docs/plans/assignments.json") return "docs";
+  if (p.startsWith("docs/") || p.startsWith("app/docs/")) return "docs";
   if (p.endsWith(".md") && !p.includes("/")) return "docs";
   if (p.startsWith(".github/") && p.slice(8).endsWith(".md") && !p.slice(8).includes("/")) return "docs";
   if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(p) || /(^|\/)(__tests__|__fixtures__)\//.test(p)) return "test";
@@ -203,12 +203,11 @@ function loadReports() {
 
 function loadBaseTasks(merge) {
   if (!hasCommit(merge)) return null;
-  const raw = tryGit("show", `${merge}^1:${ASSIGNMENTS}`);
-  if (!raw) return null;
-  try {
-    const tasks = JSON.parse(raw)?.tasks;
-    return Array.isArray(tasks) && tasks.length ? tasks : null;
-  } catch { return null; }
+  const base = tryGit("rev-parse", "--verify", "-q", `${merge}^1`);
+  if (!base) return null;
+  const doc = readRowRegisterAt(base);
+  const tasks = doc?.tasks;
+  return Array.isArray(tasks) && tasks.length ? tasks : null;
 }
 
 function changedFiles(pr) {
@@ -224,7 +223,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (!Number.isInteger(days) || days < 1 || days > 90) { console.error("scorecard: --days is a whole number from 1 to 90"); return 1; }
   if (tryGit("fetch", "-q", "--prune", "origin") === null) console.error("scorecard: git fetch origin failed; reading the local copy of origin");
   let doc;
-  try { doc = registry.parse(JSON.parse(git("show", `origin/main:${ASSIGNMENTS}`))); }
+  try { doc = registry.parse(readRowRegisterAt(git("rev-parse", "origin/main"))); }
   catch { console.error("scorecard: cannot read the task list on origin/main (missing or invalid registry)"); return 1; }
   const now = Date.now();
 

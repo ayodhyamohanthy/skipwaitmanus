@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "ADMIN-skippie-goal",
+  "title": "Move /admin/skippie onto the goal page frame: own page title, goal-line h1, one 'Your next step' commit and no legacy AdminNav",
+  "tier": 3,
+  "lane": "admin-skippie-goal",
+  "branch": "agent/queue/admin-skippie-goal",
+  "owns": [
+    "client/src/pages/AdminSkippie.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminSkippie.tsx",
+    "client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx",
+    "client/src/pages/goal/admin-ops/adminOpsSwitch.goal.test.tsx",
+    "client/src/pages/goal/pageTitle.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-admin/**"
+  ],
+  "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (f86d2212a): GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading with goal line 'Ask Skippy about the platform.', adminSkippie title key, one Your next step block with the one black Ask commit and focused question input, /api/admin/skippie/ask and approval-card decision calls, no-self-change wording, noindex robots meta and every loading/error/denied/approval state preserved; AdminSkippie.tsx is the thin lazy wrapper with no AdminNav; GOAL_UI_COVERAGE.md updated. Focused admin-ops + ratchet + pageIdentity 183 tests pass; local signed-in capture at 1280/390: 200, own title, one h1, one primary, one next step, overflow 0, axe 0, primary-name 0, 0 page errors (design/goal-ui/captures/quality-admin/admin-skippie-20261218/). Required CI, landing and live check follow."
+}
