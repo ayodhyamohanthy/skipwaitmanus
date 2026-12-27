@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-coverage-invite",
   "branch": "agent/queue/agent-act-coverage-invite",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1295",
   "dependsOn": [],
   "epic": "ROADMAP",
