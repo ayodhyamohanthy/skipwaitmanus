@@ -172,8 +172,12 @@ describe("login rule: referrer", () => {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
     // D-721: the AppShell signed-out menu and the Find-candidates gate keep the work-email intent on referrer routes.
+    // SHELL-appshell-signin-return: seeker routes carry the current page through signInRedirectTarget, the same rule
+    // GoalAppShell uses; referrer routes keep the employer-policy door plus the safe return target.
     expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referDoorHref("/referrer/find-candidates")');
-    expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referDoorHref\(\)\s*:\s*"\/sign-in"/);
+    const appShellSource = readFileSync("client/src/components/AppShell.tsx", "utf8");
+    expect(appShellSource).toMatch(/onReferrerSurface\s*\?\s*referDoorHref\(referrerPageReturnTo\(/);
+    expect(appShellSource).toMatch(/signInRedirectTarget\(window\.location\)\s*\?\?\s*"\/sign-in"/);
   });
 
   it("D-716: the signed-out Inbox and conversation gates offer the referrer work-email sign-in", () => {
