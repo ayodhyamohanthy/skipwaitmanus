@@ -1,0 +1,19 @@
+{
+  "id": "D-099-bonus-migration",
+  "title": "Apply and verify the exact sourced referral-bonus tables before schema-dependent bonus code lands",
+  "row": "D-099",
+  "packet": "docs/plans/D-099-bonus-migration.md",
+  "tier": 1,
+  "lane": "seo-bonus-migration",
+  "branch": "agent/queue/d099-bonus-migration",
+  "status": "done",
+  "syncedTo": "D-421",
+  "dependsOn": [],
+  "epic": "D-099",
+  "owns": [
+    "drizzle/deploy/0127_company_referral_bonuses.sql",
+    "e2e/referral-bonus-migration.e2e.ts",
+    "docs/plans/D-099-bonus-migration.md"
+  ],
+  "note": "D-200/D-223 decomposition of the existing D-099/D-374 migration-first requirement, following BANDED-schema-migration. Copy the exact 0127 SQL from PR #1594, SHA-256 7e808db44e4e1254d1b2040458539024eca692ea7fe95fed85726ce5284d4251; prove real-MySQL apply/replay, constraints and preservation, then production checksum acceptance through normal green-main Deploy API. No runtime model, reader, flag, provider or public page. Registration is not a claim or migration acceptance; parent D-099-bonus-pages cannot land first."
+}

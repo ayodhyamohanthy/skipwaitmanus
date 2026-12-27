@@ -1,0 +1,25 @@
+{
+  "id": "OPS-reviewer-plaintext-reset",
+  "title": "The reviewer reset derives both demo password hashes from two plaintext repository secrets, so one secret pair serves the release and the signed-in QA runner (D-373)",
+  "row": "D-212",
+  "packet": "docs/plans/OPS-live-qa-runner.md",
+  "tier": 1,
+  "lane": "ops-deploy-secrets",
+  "branch": "agent/queue/ops-reviewer-plaintext-reset",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    ".github/workflows/reviewer-qa-passwords.yml",
+    "scripts/build-deploy-secrets.mjs",
+    "scripts/buildDeploySecrets.test.ts",
+    "server/cloudflareContainerRelease.test.ts",
+    "server/configContract.test.ts",
+    ".env.example",
+    "docs/plans/OPS-live-qa-runner.md",
+    "docs/plans/OPS-deploy-secrets-file.md"
+  ],
+  "note": "D-373 (3). Build docs/plans/OPS-live-qa-runner.md section 2. Backward compatible: with both plaintext secrets set the reset derives the hashes inside the runner; with neither it uses the existing hash secrets; one without the other fails before any production step. Lands on green required CI (D-370). Done needs one real reset on main and both demo sign-ins on that exact release, proven by OPS-live-qa-runner's run or a sanitized receipt; that also closes OPS-reviewer-credential-transport's pending live check.",
+  "epic": "D-212"
+}

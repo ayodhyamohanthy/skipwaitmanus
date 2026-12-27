@@ -34,6 +34,8 @@ import { HELD_ASK_HISTORY_SINCE } from "./heldAsk";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { WEBHOOK_UNAUTHORIZED_ACTION } from "./webhookAuthAlarm";
+import { netPurchasedSpentUnits } from "./groupPlanGrants";
+import { cycleIdentity } from "./bandedGrants";
 
 /** A checkout still pending after this is stale enough to list (D-065: "checkouts older than a day"). */
 export const STALE_CHECKOUT_AGE_MS = 24 * 60 * 60_000;
@@ -176,9 +178,26 @@ async function countPaymentCreditRows(paymentIds: number[]): Promise<PaymentCred
 
 export async function listParkedPayments(limit: number): Promise<ParkedPaymentRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
-    .from(paymentFulfillments).where(eq(paymentFulfillments.status, "requires_review"))
-    .orderBy(asc(paymentFulfillments.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every requires_review payment by id, keeping the newest
+  // `limit` findings so a payment parked after 50 older rows is still reported.
+  const found: ParkedPaymentRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
+      .from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "requires_review"), gt(paymentFulfillments.id, afterId)))
+      .orderBy(asc(paymentFulfillments.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`parked_payments: the payment page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 export async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
@@ -296,11 +315,28 @@ export function isAllocatedAskPastWindow(ask: AllocatedAskRow, nowMs: number): b
  * plan-credit-cycles job. One that still holds an active term was missed. The term end is compared with the
  * app clock (never MySQL NOW()); the plan values stay in the enum as storage-only.
  */
-async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
+export async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
-    .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now)))
-    .orderBy(asc(tokenBalances.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every active pro/max wallet by id, keeping the newest
+  // `limit` findings so a missed normalization after 50 older rows is still reported.
+  const found: LegacyPlanWalletRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
+      .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now), gt(tokenBalances.id, afterId)))
+      .orderBy(asc(tokenBalances.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`legacy_plan_wallets: the wallet page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 /**
@@ -348,6 +384,13 @@ export async function listAskDeliverySpendsWhileWaiting(limit: number): Promise<
 }
 
 /**
+ * D-065-C/D-132: a ledger spend is stored as `${referenceId}#${n}`, one row per bucket drawn.
+ * The refund path (refundLedgerSpendTx, server/db.ts) reads at most this many rows per ask, so the
+ * ask-cost scan reads the same set. A spend drawn from more buckets needs this raised in both places.
+ */
+const ASK_COST_SPEND_REFERENCE_BOUND = 32;
+
+/**
  * D-132 audit item 6: an ask priced at creation (askCosts, written only while ASK_LEVEL_COST is on) must have
  * spent exactly that many credits once it has spent anything. Reads each stored cost and the ask's spend rows
  * (credit_spend and promo_spend; one row per bucket drawn) and lists any ask whose spend total differs. A waiting
@@ -361,9 +404,10 @@ export async function listAskCostMismatches(limit: number): Promise<AskCostMisma
     const costs = await db.select({ id: askCosts.id, requestId: askCosts.referralRequestId, creditCost: askCosts.creditCost }).from(askCosts)
       .where(gt(askCosts.id, afterId)).orderBy(asc(askCosts.id)).limit(MONEY_CHECK_BATCH);
     if (costs.length === 0) break;
+    const referenceKeys = costs.flatMap(row => Array.from({ length: ASK_COST_SPEND_REFERENCE_BOUND }, (_, n) => `${row.requestId}#${n + 1}`));
     const spends = await db.select({ referenceId: tokenTransactions.referenceId, tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind })
       .from(tokenTransactions)
-      .where(and(inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, costs.map(row => String(row.requestId)))));
+      .where(and(eq(tokenTransactions.referenceType, "referral_request"), inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, referenceKeys)));
     const spentBy = new Map<number, number>();
     for (const spend of spends) {
       const requestId = Number(String(spend.referenceId ?? "").split("#")[0]);
@@ -849,16 +893,33 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   }
 
   // 2. Paid unfulfilled banded intents (e.g. pending for > 24 hours with invoiceId or subscriptionId)
+  // MONEY-check-banded-group-review-scans: page every matching intent by id and keep the newest
+  // `limit` findings, so a paid intent written after 50 older ones is still reported.
   const staleBandedCutoff = new Date(nowMs - DAY_MS);
-  const unfulfilledIntents = await db
-    .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
-    .from(bandedCheckoutIntents)
-    .where(and(
-      inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
-      isNotNull(bandedCheckoutIntents.invoiceId),
-      lt(bandedCheckoutIntents.createdAt, staleBandedCutoff)
-    ))
-    .limit(limit);
+  const unfulfilledIntents: Array<{ id: number; checkoutIntentId: string; site: string; status: string; invoiceId: string | null }> = [];
+  let afterIntentId = 0;
+  for (;;) {
+    const page = await db
+      .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
+      .from(bandedCheckoutIntents)
+      .where(and(
+        inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
+        isNotNull(bandedCheckoutIntents.invoiceId),
+        lt(bandedCheckoutIntents.createdAt, staleBandedCutoff),
+        gt(bandedCheckoutIntents.id, afterIntentId)
+      ))
+      .orderBy(asc(bandedCheckoutIntents.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    for (const intent of page) {
+      unfulfilledIntents.push(intent);
+      if (unfulfilledIntents.length > limit) unfulfilledIntents.shift();
+    }
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterIntentId) throw new Error(`banded_unfulfilled_intents: the intent page after #${afterIntentId} did not move past it (last #${last.id})`);
+    afterIntentId = last.id;
+  }
   for (const intent of unfulfilledIntents) {
     findings.push(`banded_paid_unfulfilled_intent: intent #${intent.id} (${intent.site}/${intent.checkoutIntentId}, invoice ${intent.invoiceId}) is ${intent.status} despite invoice bound over a day ago`);
   }
@@ -980,12 +1041,17 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
       }
       totalSpent = debits.length - reversedDebits;
 
+      // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
+      // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
+      // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
+      // no reversal link) take units out of the purchased balance.
       const refunds = await db
         .select({ tokenCount: tokenTransactions.tokenCount })
         .from(tokenTransactions)
         .where(and(
           eq(tokenTransactions.userId, balance.userId),
           eq(tokenTransactions.kind, "withdrawal_refund"),
+          isNull(tokenTransactions.reversesTransactionId),
           inArray(tokenTransactions.creditGrantId, purchaseIds)
         ));
       totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
@@ -994,6 +1060,26 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
     if (balance.purchasedRemaining !== expectedPurchased) {
       findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
+    }
+
+    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+    let expectedIncluded = 0;
+    if (balance.includedCycleKey) {
+      const includedRows = await db
+        .select({ tokenCount: tokenTransactions.tokenCount })
+        .from(tokenTransactions)
+        .where(and(
+          eq(tokenTransactions.userId, balance.userId),
+          eq(tokenTransactions.role, "job_seeker"),
+          eq(tokenTransactions.source, `banded:included:${balance.level}`),
+          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+        ));
+      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+    }
+    if (Number(balance.includedRemaining) !== expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
     }
   }
 
@@ -1089,9 +1175,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       continue;
     }
     if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-      const spends = await db.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-        .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-      const spent = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+      // D-1358: a spend returned by a withdrawal/expiry is netted out, so a restored unit
+      // does not read as spent and a healthy spend matches the receipt's remainingUnits.
+      const ledgerRows = await db.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+        .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+      const spent = netPurchasedSpentUnits(ledgerRows);
       const expectedRemaining = Math.max(0, granted - revoked - spent);
       if (remaining !== expectedRemaining) {
         findings.push(`group_plan_grant_receipt_mismatch: purchased receipt #${receipt.id} has ${remaining} remaining but ${granted} granted - ${revoked} revoked - ${spent} spent = ${expectedRemaining}`);
@@ -1118,36 +1206,82 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       findings.push(`group_plan_founding_reserved_count_mismatch: ${counter.site}/${counter.planId} counter has ${counter.reservedCount} reserved but memberships table has ${reserved.length}`);
     }
   }
+  // MONEY-check-banded-group-review-scans: page every requires_review allocation by id and keep the
+  // newest `limit` by (updatedAt, id), so a stuck allocation past 50 older rows is still reported.
   const reviewCutoff = new Date(nowMs - DAY_MS);
-  const reviewAllocations = await db.select({
-    id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
-  }).from(groupPlanAllocations)
-    .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff)))
-    .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
-  for (const allocation of reviewAllocations) {
+  const reviewAllocations: Array<{ id: string; orderId: string; updatedAt: Date }> = [];
+  let afterAllocationId = "";
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
+    }).from(groupPlanAllocations)
+      .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff), gt(groupPlanAllocations.id, afterAllocationId)))
+      .orderBy(asc(groupPlanAllocations.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewAllocations.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterAllocationId) throw new Error(`group_plan_review_allocations: the allocation page after ${afterAllocationId} did not move past it (last ${last.id})`);
+    afterAllocationId = last.id;
+  }
+  reviewAllocations.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const allocation of limit > 0 ? reviewAllocations.slice(-limit) : []) {
     findings.push(`group_plan_review_required: allocation ${allocation.id} (order ${allocation.orderId}) has been in requires_review since ${allocation.updatedAt.toISOString()}`);
   }
-  const reviewEmails = await db.select({
-    id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
-    failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
-  }).from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.providerState, "review"))
-    .orderBy(asc(groupPlanEmailOutbox.updatedAt), asc(groupPlanEmailOutbox.id)).limit(limit);
-  for (const email of reviewEmails) {
+  // MONEY-check-banded-group-review-scans: page every review-state activation email by id and keep the
+  // newest `limit` by (updatedAt, id), so a held email past 50 older rows is still reported.
+  const reviewEmails: Array<{ id: bigint; allocationId: string; failureCode: string | null; updatedAt: Date }> = [];
+  let afterEmailId = BigInt(0);
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
+      failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
+    }).from(groupPlanEmailOutbox)
+      .where(and(eq(groupPlanEmailOutbox.providerState, "review"), gt(groupPlanEmailOutbox.id, afterEmailId)))
+      .orderBy(asc(groupPlanEmailOutbox.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewEmails.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterEmailId) throw new Error(`group_plan_email_review: the outbox page after ${afterEmailId} did not move past it (last ${last.id})`);
+    afterEmailId = last.id;
+  }
+  reviewEmails.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const email of limit > 0 ? reviewEmails.slice(-limit) : []) {
     findings.push(`group_plan_email_review: activation email outbox #${email.id} (allocation ${email.allocationId}) is in review (${email.failureCode ?? "no reason"}) since ${email.updatedAt.toISOString()}`);
   }
   return findings.slice(0, limit);
 }
 
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
-async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
+export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
-    .from(tokenTransactions)
-    .leftJoin(users, eq(users.id, tokenTransactions.userId))
-    .where(like(tokenTransactions.referenceId, `${DEMO_TEST_MARKER}:%`))
-    .orderBy(asc(tokenTransactions.id))
-    .limit(limit);
+  // MONEY-check-remaining-page-scans: page every TEST-marked row by id and skip the demo seeker's
+  // expected rows inside the read, so expected QA rows never consume the finding cap.
+  const found: DemoTestLedgerRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
+      .from(tokenTransactions)
+      .leftJoin(users, eq(users.id, tokenTransactions.userId))
+      .where(and(like(tokenTransactions.referenceId, sql.param(`${DEMO_TEST_MARKER}:%`)), gt(tokenTransactions.id, afterId)))
+      .orderBy(asc(tokenTransactions.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      const email = (row.email ?? "").trim().toLowerCase();
+      if (email === DEMO_TEST_BILLING_EMAIL) continue;
+      found.push(row);
+      if (found.length >= limit) return found;
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`demo_test_ledger: the ledger page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {

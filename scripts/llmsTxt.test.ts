@@ -5,6 +5,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
+// D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
+const fullText = readFileSync(path.join(__dirname, "..", "client/public/llms-full.txt"), "utf8");
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
@@ -301,6 +303,33 @@ describe("llms.txt (D-443)", () => {
     expect(line).not.toContain("safety reports stay in the person's own signed-in session");
   });
 
+  it("documents the agent referral-call routes, the no-show rule and the truthful acting sentence (D-443, D-1318)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("A live grant may also list the person's own referral calls");
+    expect(acting).toContain("with the `send` scope an assistant can propose a call, confirm or decline the other side's proposal, mark that person's own attendance and file a no-show report for that person's own referral calls through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/calls"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/calls`");
+    expect(line).toContain("`/referral-calls/<id>/respond`");
+    expect(line).toContain("`/referral-calls/<id>/attendance`");
+    expect(line).toContain("`/safety-reports/no-show`");
+    expect(line).toContain("a call is a fact only when the other side confirms it");
+    expect(line).toContain("after its start time plus 15 minutes and within 14 days");
+    expect(line).toContain("filing suspends the reported account while it is checked and can ban it permanently if the report holds");
+    expect(line).toContain("`GET /api/agent/v1/requests/<id>/calls` returns the grant owner's own calls");
+    expect(line).toContain("never a user id, name or email");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/calls` needs the `send` scope");
+    expect(line).toContain("a retried proposal of the same time and length returns the existing call (`replayed: true`) instead of adding a second");
+    expect(line).toContain("`POST /api/agent/v1/referral-calls/<id>/respond` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/referral-calls/<id>/attendance` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/safety-reports/no-show` needs the `send` scope");
+    expect(line).toContain("answers `201 { reportId, reference, suspended }`");
+    expect(line).toContain("a repeat report by the same person answering 409");
+    expect(line).toContain("An agent never acts as the referrer on any call route and never files a report for the other side");
+  });
+
   it("documents the agent talent-hides routes on the grant REST surface and the truthful acting sentence (D-443, D-930)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -504,6 +533,22 @@ describe("llms.txt (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
+  });
+
+  it("documents the agent request-resume routes and the truthful acting sentence (D-443, D-1321)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/resumes`");
+    expect(line).toContain("`/requests/<id>/resumes/<attachmentId>`");
+    expect(line).toContain("The request-resume routes cover the grant owner's own request-attached resumes");
+    expect(line).toContain("`GET /api/agent/v1/requests/<id>/resumes` lists the grant owner's own resumes attached to that request");
+    expect(line).toContain("`DELETE /api/agent/v1/requests/<id>/resumes/<attachmentId>` needs the `send` scope");
+    expect(line).toContain("same owner-scoped row delete, stored-object delete, `document.removed` activity and open request as the person's own `DELETE /api/documents/:attachmentId` route");
+    expect(line).toContain("404 `not_available` for another person's or unknown request");
+    expect(line).toContain("answers `{ removed: true }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("removing that person's own resumes attached to a referral request through the grant surface");
   });
 
   it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
@@ -773,6 +818,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the write-once signup language");
   });
 
+  it("documents the agent push-notification routes and the truthful acting sentence (D-443, D-1379)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own device push settings and quiet hours through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/push/preview"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/push`");
+    expect(line).toContain("`/push/preferences`");
+    expect(line).toContain("`/push/preview`");
+    expect(line).toContain("`GET /api/agent/v1/push` returns the grant owner's own device push subscriptions and quiet hours");
+    expect(line).toContain("`POST /api/agent/v1/push/preferences` changes quiet hours for one of the grant owner's own subscriptions");
+    expect(line).toContain("`POST /api/agent/v1/push/preview` returns the same safe preview");
+    expect(line).toContain("never an endpoint or key");
+    expect(line).toContain("never request text");
+    expect(line).toContain("the audit log records only the operation and grant, never an endpoint, key or company label");
+  });
+
   it("documents the agent open-referrals routes and the truthful acting sentence (D-443, D-905)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -962,6 +1024,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("any live grant, takes no filters (400 on any query), 404 while the feature is off, 503 when unavailable, never another person's profile or results");
   });
 
+  it("documents the agent company-response-time route and the truthful acting sentence (D-443, AGENT-ACT-company-response-time)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own company answer-time line through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("`/company-response-time`"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-response-time`");
+    expect(line).toContain("`GET /api/agent/v1/company-response-time` returns the same answer-time state the person's `/api/company-response-time` shows for a listed `companySlug` or one of the grant owner's own `requestId`s");
+    expect(line).toContain("`insufficient` below the 3-answer/3-referrer floors or `shown` with `medianHoursRoundedUp`");
+    expect(line).toContain("any live grant, 400 when not exactly one selector, 404 for an unknown company or another person's request, 404 while the feature is off, 503 with `Retry-After` when unavailable, `private, no-store`, never a count, referrer, company identity or another person's request");
+  });
+
   it("documents that /jobs reads loc=<place> from a link as a ranked place while its Location filter stays strict (D-1029)", () => {
     const line = text.split("\n").find(entry => entry.includes("Location filters:"));
     expect(line).toBeDefined();
@@ -1066,6 +1141,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the company, job link, note or time");
   });
 
+  it("documents the agent Skippy routes and the truthful acting sentence (D-443, AGENT-ACT-skippy)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("using that person's own Skippy assistant (reading the same Skippy session and sending its own turns) through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/skippie"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/skippie`");
+    expect(line).toContain("`/skippie/turn`");
+    expect(line).toContain("`GET /api/agent/v1/skippie` returns the grant owner's own Skippy assistant state");
+    expect(line).toContain("`POST /api/agent/v1/skippie/turn` sends one of the same Skippy turns");
+    expect(line).toContain("Any live grant may call both, no scope is needed");
+    expect(line).toContain("the audit log records only the turn kind");
+    expect(line).toContain("Both answer 404 while Skippy is off or the account is not on its allow-list");
+    expect(line).toContain("An agent can never skip a consent or confirm-send step");
+    expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -1078,5 +1170,44 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("promises no acceptance or referral");
     expect(line).toContain("omits foreign and blocked rows before its 25-row cap and `truncated` count");
     expect(line).toContain("legacy `sw_` tokens keep the old output without `reviewState`");
+  });
+});
+
+// D-1367: the long companion file at /llms-full.txt must state the same live truth as /llms.txt — a
+// second agent-facing file that drifts is the defect this pins shut.
+describe("llms-full.txt (D-1367)", () => {
+  it("states the founder-locked referrer sign-in rule, not the retired one-time-code-only sentence", () => {
+    const referrer = fullText.split("\n").find(entry => entry.includes('Employees ("referrers")'));
+    expect(referrer).toBeDefined();
+    expect(referrer).toContain("sign in only with their work email");
+    expect(referrer).toContain("one-time code");
+    expect(referrer).toContain("one-click sign-in link");
+    expect(referrer).toContain("work-email passkey");
+    expect(referrer).toContain("work-email password set after the first sign-in");
+    expect(referrer).toContain("never a personal email or a social login");
+    expect(fullText).not.toContain("sign in only with a one-time code sent to their work email");
+    const faq = fullText.split("\n").find(entry => entry.startsWith("- How do employees sign in?"));
+    expect(faq).toBeDefined();
+    expect(faq).toContain("work-email passkey");
+    expect(faq).toContain("work-email password set after the first sign-in");
+    expect(faq).toContain("never a personal email or a social login");
+  });
+
+  it("states the live-grant acting sentence and the real grant scope names (D-178, D-444, D-780)", () => {
+    expect(fullText).toContain("only under that person's own live grant");
+    expect(fullText).not.toContain("only inside that person's own signed-in account");
+    const grant = fullText.split("\n").find(entry => entry.includes("A grant has scopes"));
+    expect(grant).toBeDefined();
+    expect(grant).toContain("`lookup`, `draft` and `send`");
+    expect(grant).toContain("OAuth-connected assistant starts with `lookup` and `draft`");
+    expect(grant).toContain("personal grant key created under `/agents` can include `send`");
+    expect(fullText).not.toContain("read, draft and send");
+    expect(fullText).not.toContain("scopes (read and draft)");
+  });
+
+  it("uses the same waiting-request sentence as llms.txt and the no-guarantee statement", () => {
+    expect(fullText).toContain("it reaches the first employee there who verifies a work email");
+    expect(fullText).not.toContain("and is delivered when one can");
+    expect(fullText).toContain("No referral or interview is guaranteed.");
   });
 });

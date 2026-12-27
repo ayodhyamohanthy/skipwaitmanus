@@ -529,6 +529,30 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(job).toHaveBeenCalledWith(92);
   });
 
+  // JOBS-workday-work-mode (#5730): an unknown-mode Workday job starts a bounded background detail read; the
+  // response never waits on Workday, and a stated mode or a non-answer starts nothing.
+  it("starts the background Workday detail read for an unknown-mode job and answers without waiting", async () => {
+    const unknown = {
+      ...resultsBody.jobs[0], id: 95, workMode: "unknown" as const,
+      applyUrl: "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1",
+    };
+    const resolveWorkdayMode = vi.fn(() => new Promise<void>(() => {}));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => unknown }), enabled: () => true, resolveWorkdayMode });
+    const response = await request(app).get("/api/jobs/95");
+    expect(response.status).toBe(200);
+    expect(response.body.job.workMode).toBe("unknown");
+    expect(resolveWorkdayMode).toHaveBeenCalledWith(95, unknown.applyUrl);
+  });
+
+  it("does not start a detail read for a stated mode", async () => {
+    const resolveWorkdayMode = vi.fn();
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => resultsBody.jobs[0] }), enabled: () => true, resolveWorkdayMode });
+    expect((await request(app).get("/api/jobs/91")).status).toBe(200);
+    expect(resolveWorkdayMode).not.toHaveBeenCalled();
+  });
+
   it("rejects a non-numeric id before reading the store", async () => {
     const job = vi.fn(async () => null);
     const app = express();

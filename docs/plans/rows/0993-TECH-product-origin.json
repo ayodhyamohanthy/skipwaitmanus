@@ -1,0 +1,24 @@
+{
+  "row": "TECH-product-origin",
+  "packet": "docs/plans/TECH-product-origin.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "TECH-product-origin",
+  "title": "A skipwait.tech page describes itself, not skipwait.me",
+  "tier": 1,
+  "lane": "tech-product-origin",
+  "branch": "agent/instinct/tech-seo-host",
+  "dependsOn": [
+    "TECH-public-api-hosts"
+  ],
+  "owns": [
+    "docs/plans/TECH-product-origin.md",
+    "docs/plans/assignments.json",
+    "shared/publicOrigin.ts",
+    "shared/publicOrigin.test.ts",
+    "client/src/lib/seo.ts",
+    "functions/_middleware.ts"
+  ],
+  "note": "16 Dec: .tech served .me HTML (canonical, og:url, schema, alternates, absolute links), which makes it a duplicate and sends the first click to .me. The origin now follows the host; .me is unchanged."
+}

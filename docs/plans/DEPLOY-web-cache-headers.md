@@ -62,3 +62,11 @@
 
 - DEPLOY-web-cache-headers: todo — registered by CEO review (decision file `D-1310`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 7269 — no implementation yet.
 - DEPLOY-web-cache-headers: todo — re-sync (D-202): read every decision newer than the D-1307 stamp — D-1310 (this row's own registration, matches the packet), D-1311 (`REFER-conversation-touch-targets`), D-1312 (`DEPLOY-web-own-target`; the same issue #5774's web-target policy, explicitly does not reopen this row's static `_headers` scope), D-1313 (`ADMIN-baseline-no-transition-scope`), D-1314 (`MONEY-check-remaining-page-scans`), D-1315 (`ADMIN-baseline-paid-subscribers`), D-1316 (`REFER-password-reset-return`), D-1317 (`START-workday-catalog-preview`), D-1318 (`NO-SHOW-call-ui`, `AGENT-ACT-referral-calls`), D-1319 (`QA-device-accept-stability-ios`), D-1320 (`GROWTH-perf-budget`, `PERF-phone-budget-2500-next`), D-1321 (`AGENT-ACT-resume-remove`) — none changes this packet's scope, owns, branch or acceptance; `syncedTo` set to `D-1321` in `docs/plans/assignments.json` and `docs/plans/tasks/1487-DEPLOY-web-cache-headers.json` — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 1511 — 27 Dec 2026 — docs only, no code or behaviour change.
+- DEPLOY-web-cache-headers: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27 — branch agent/queue/deploy-web-cache-headers
+- DEPLOY-web-cache-headers: done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27 — branch agent/queue/deploy-web-cache-headers
+- Evidence — DEPLOY-web-cache-headers — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27
+  Branch agent/queue/deploy-web-cache-headers @ 2519772f6, merged with origin/main c7fba6315
+  Red first: 2 failing before the fix in scripts/pagesCacheHeaders.test.ts
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 4 passed / 4 / 0 skipped / 0 failed · build 0; full suite 33,597 passed / 70 skipped / 8 failed (4 env+base: branchHygiene, syncClone, syncTidy, decisionIdAssign; 4 load flakes, 69/69 pass alone)
+  Live: pending deployment
+  Left out / follow-ups: none

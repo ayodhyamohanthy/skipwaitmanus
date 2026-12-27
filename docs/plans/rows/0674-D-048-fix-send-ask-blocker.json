@@ -1,0 +1,22 @@
+{
+  "id": "D-048-fix-send-ask-blocker",
+  "title": "Show the actual blocker and a recovery link on the Send ask CTA (#596)",
+  "row": "D-199",
+  "packet": "docs/plans/LEGACY-BRANCHES-oct24.md",
+  "tier": 2,
+  "lane": "d048-fix-sendask",
+  "branch": "agent/ayo9/send-ask-blocker-ux",
+  "status": "done",
+  "dependsOn": [
+    "D-132-audit"
+  ],
+  "note": "D-199 registers legacy PR #596 (built by Instinct Agent; user report phonemsg-01M5MXNSDQ0VJMG8M3MVQWT8JF) under its existing branch. Scope: six files (packet section 3). No validation, eligibility, price, quote or send-contract change; new strings use D-180 vocabulary. Waits for D-132-audit (same composer files; money core first, D-146/D-197), then merges main. The branch drops its own copy of this row at merge-up. Tier 2: lands on green required CI (D-200). D-219/D-221 (Oct 26): cost lines follow the frozen banded model (one referral of the request's level band, spend source shown before sending; the L1-L10 to band mapping is open), never the superseded D-132 per-level credit cost. D-221 (Oct 26): this row owns client/src/pages/explore/useAskComposer.tsx, so it also rewords the coverage-change refusal at line 527 (\"This company just opened up to referrals\", landed with D-132-audit) without an availability claim (D-176), for example \"The cost changed before sending. Nothing was sent or charged.\"",
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/ExploreCompany.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/askCta.test.tsx"
+  ]
+}

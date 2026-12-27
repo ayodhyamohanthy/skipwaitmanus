@@ -1,0 +1,22 @@
+{
+  "id": "REFER-invite-mode-shell-entry",
+  "title": "On /invite?mode=invite the AppShell header Sign in opens the shared sign-in (seeker side: personal email + Google) instead of the work-email door, the Refer / Give a referral link is bare /refer (drops the page), and the seeker claim offer shows: classify the page as a referrer surface only when mode=invite (D-030, D-508 (5), D-1017, D-1378, D-1391)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-invite-mode-shell-entry.md",
+  "tier": 2,
+  "lane": "refer-invite-mode-shell-entry",
+  "branch": "agent/queue/refer-invite-mode-shell-entry",
+  "status": "done",
+  "syncedTo": "D-1391",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/components/AppShell.tsx",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/appShell.test.tsx",
+    "docs/plans/REFER-invite-mode-shell-entry.md",
+    "docs/plans/rows/1636-REFER-invite-mode-shell-entry.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main 6c7e4dba1 (client files unchanged from 1e73d00e5 where the signed-out probe ran). Measured on a local dev server, no-user fixture, signed out, 390x844 and 1280x900: /invite?mode=invite (h1 'Invite someone inside.', kicker 'REFERRER NETWORK') has the page's own Sign in with work email -> /refer?returnTo=%2Finvite%3Fmode%3Dinvite (GoalInvite.tsx:42, D-1017), but the AppShell header Sign in -> /sign-in?returnTo=%2Finvite%3Fmode%3Dinvite, desktop rail Refer and phone-bar 'Give a referral - Work email only' -> /refer (bare), and the Claim offer pill -> /plans?offer=early-bird. Opening /sign-in?returnTo=%2Finvite%3Fmode%3Dinvite at 1280x900 shows the shared sign-in with the seeker side preselected (GoalSignInPage.tsx:27,54,86-90: 'Find a referral - I am looking for a job', 'Use your personal email or Google.', 'Email me a sign-in link', 'Continue with Google'); at 390 the compact page is the 'What brings you here?' chooser (:131). Cause: AppShell.tsx:55 onReferrerSurface = isReferrerSurfacePath(path) reads wouter's pathname only; referrerSignIn.ts:144-151 excludes /invite because its default mode is the seeker request panel; signInRedirect.ts:8-27 excludes /invite too -> signInPagePath; AppShell.tsx:114 giveReferralHref undefined -> GoalShell.tsx:208 falls back to /refer; AppShell.tsx:65-75 leaves the claim offer and credits on. GoalInvite.tsx:152-153 reads mode=invite itself. Not covered: D-947 (REFER-shell-surface-routes) kept /invite shared path-only; D-1017 (REFER-door-remaining-entries) moved only the invite-mode body link through the door; D-1341 fixed the header on /refer and the employee guides; D-1375 (merged ab414b366) extends the return helpers for seven other paths, not /invite; D-1378 (merged 6dce03456) passes giveReferralHref in GoalAppShell only; D-1364 only gave the invite Back link a phone target; board (docs/plans/rows/, 1,667 files on 6c7e4dba1) and open PRs checked 28 Dec 2026 name none of this. Fix per packet docs/plans/REFER-invite-mode-shell-entry.md: add a location-aware referrer-surface helper in referrerSignIn.ts (/invite + mode=invite) leaving isReferrerSurfacePath unchanged; extend referrerDoorReturnTo to keep /invite?mode=invite exactly (drop other params, fallback /referrer-setup otherwise); AppShell.tsx:55 computes onReferrerSurface with path + window.location.search so header Sign in (:84) and giveReferralHref (:114) open /refer?returnTo=%2Finvite%3Fmode%3Dinvite and the claim offer/credits hide (:65-75); red-first tests in referrerSignIn.test.ts and appShell.test.tsx; /invite without the mode stays /sign-in?returnTo=%2Finvite and give /refer; no GoalInvite.tsx, signInRedirect.ts, copy, API, server, schema, migration, switch, env key, dependency, price, money, login method, identity, privacy, legal or ranking change; referrerSignIn.ts and appShell.test.tsx are also touched by open row REFER-page-header-return (D-1375), whoever lands second merges main. Packet docs/plans/REFER-invite-mode-shell-entry.md."
+}

@@ -1,6 +1,6 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl, smartRecruitersJobLinkFromUrl } from "../shared/jobLinkHosts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, isPermittedJobBoardHost, isSuccessFactorsVendorHost, permittedJobBoardFromUrl, smartRecruitersJobLinkFromUrl } from "../shared/jobLinkHosts";
 import { ownJobPageId } from "../shared/jobPath";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
@@ -190,6 +190,18 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
             if (match) result = catalogPreview(canonicalUrl, match);
           } catch { /* A catalog read failure falls back to today's answer. */ }
         }
+      }
+      // START-successfactors-catalog-preview (D-1328): a SuccessFactors-hosted link that matches an open
+      // catalog row by canonical apply URL answers from that row before the page fetch: a non-forbidden
+      // company career-site host (for example southasiacareers.deloitte.com, identified by its verified
+      // catalog row) and a forbidden SuccessFactors vendor host. The lookup already requires an open row, a
+      // verified source and a listed company; a miss, timeout or error falls through to today's answer, and
+      // a forbidden vendor host is never fetched. Permitted boards keep their D-754 branch untouched.
+      if (!result && deps.lookupCatalogJobByUrl && (isSuccessFactorsVendorHost(host) || (!forbidden && !isPermittedJobBoardHost(host)))) {
+        try {
+          const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJobByUrl(canonicalUrl));
+          if (match) result = catalogPreview(canonicalUrl, match);
+        } catch { /* A catalog read failure falls back to today's answer. */ }
       }
       if (!result) {
         result = forbidden

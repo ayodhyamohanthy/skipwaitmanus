@@ -1,0 +1,25 @@
+{
+  "id": "D-048-p3-settings",
+  "title": "W5 /settings: section order kept; destructive actions keep confirm; privacy/blocked/talent-consent/export/login-linking (D-057)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-account.md",
+  "tier": 1,
+  "lane": "d048-settings",
+  "branch": "agent/queue/d048-p3-settings",
+  "status": "done",
+  "syncedTo": "D-247",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-account",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Settings.tsx",
+    "client/src/pages/goal/settings/**",
+    "client/src/pages/settingsGoal.test.tsx",
+    "design/goal-ui/captures/settings/**"
+  ],
+  "note": "Implementation row from the D-048-account.md packet (AYO-11 design lane). flag: goalSurfaceOn('settings'); read-only: components/settings/settingsApi.ts, settingsQueries.ts.",
+  "epic": "D-048-p3"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "D-174-seeker-journey-build",
+  "title": "Release the D-174 seeker journey: switch on company typeahead and the careers-site jobs list after QA, review and the CEO's sign-off",
+  "row": "D-174",
+  "packet": "docs/plans/D-174-seeker-journey-build.md",
+  "tier": 1,
+  "lane": "d174-journey",
+  "branch": "agent/queue/d174-seeker-journey",
+  "status": "done",
+  "syncedTo": "D-394",
+  "dependsOn": [
+    "D-166-journey-decisions-sync",
+    "D-174-seeker-journey-build.door-neutral",
+    "D-174-seeker-journey-build.composer-neutral",
+    "D-174-seeker-journey-build.public-payload",
+    "D-174-seeker-journey-build.search",
+    "D-174-seeker-journey-build.jobs-list",
+    "D-174-seeker-journey-build.job-ask",
+    "D-174-company-search",
+    "D-174-ask-from-job",
+    "SEARCH-work-domain",
+    "SEARCH-job-sources"
+  ],
+  "note": "Builds D-174 (merged in #601; user instruction phonemsg-01M5MZZWSQ7DY7WGZSYGA97YY2, Oct 23 23:52 IST): seekers type a company name, see its jobs, ask, and the ask routes into the company pool - the existing D-061/D-062 waiting queue, no new queue. Company coverage follows the D-175 feasibility study only: free and legal sources, no fake jobs, no coverage claims without proof, no paid data, no account-risk scraping; D-170 verified-sources-only stands until the study reports. Tracked under the parent journey todo; research seat reports separately. D-189: #612 built the first slice (company door: pick a posted role, ask in place, filter roles) on the old branch name, which made the picker read this row done. Write the packet for what remains after #612: the journey from company search to pool routing, D-176's post-save line (reached verified employees, or waiting in the company's pool), linkless posts (D-177), seniority filtering (no data yet), and how the pre-send per-company state in the drawer and the composer squares with D-176. Packet written Nov 1 (docs/plans/D-174-seeker-journey-build.md): this row is the D-223 release row of six pieces (door-neutral, composer-neutral, public-payload, search, jobs-list, job-ask); it flips COMPANY_TYPEAHEAD_ENABLED and COMPANY_JOBS_ENABLED only, never JOB_CATALOG_ENABLED. Lane moved off d048-foundation so unrelated holds there do not hold the release; that move also changes the computed role from CDO to CTO (scripts/nextTaskCore.mjs ROLE_BY_LANE). D-394 (owner, Nov 24): push search live. The owner word is the sign-off this row waited for. Release = VITE_COMPANY_TYPEAHEAD=true in the Pages build (may ship first, after SEARCH-work-domain, in its own pull request), then COMPANY_JOBS_ENABLED and JOB_CATALOG_ENABLED true once SEARCH-job-sources has verified sources (supersedes packet 6.7 do not touch JOB_CATALOG_ENABLED). Live proof: captures at 1280 and 390 of type a company, pick it, see its jobs, ask.",
+  "epic": "D-174",
+  "owns": [
+    "client/src/pages/explore/useCompanySearch.ts (switch only)",
+    "client/src/pages/explore/companyJobsApi.ts (switch only)",
+    ".github/workflows/deploy-pages.yml",
+    "shared/jobCatalog.ts (switch only)",
+    "docs/plans/D-174-seeker-journey-build.md",
+    "docs/plans/assignments.json"
+  ]
+}

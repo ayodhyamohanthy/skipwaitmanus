@@ -258,6 +258,29 @@ describe("strict version-one public company documents", () => {
     for (const url of ["https://evil.example.com/job/3", "https://othercorp.wd5.myworkdayjobs.com/job/4"])
       expect(schema.safeParse({ ...phenom, jobs: [...phenom.jobs, { ...job, id: "public-role-3", sourceKey: "phenom-1", applyUrl: url }], total: 3 }).success).toBe(false);
   });
+  // COMPANY-workday-seo-source (D-1291): a Workday board is `host/site` and its postings apply on the site's
+  // locale-prefixed path (/en-US/<site>/job/...). The locale allowance is Workday-only and same-site.
+  it("accepts a Workday job on the board's locale-prefixed site path, and rejects another site or host", () => {
+    const doc = ready();
+    const workday = {
+      ...doc,
+      identity: { kind: "directory", slug: "salesforce", domain: "salesforce.com" } as const,
+      canonicalPath: "/explore/salesforce", name: "Salesforce", officialWebsite: "https://salesforce.com",
+      jobs: [
+        { ...job, id: "public-role-1", sourceKey: "workday-1", applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1" },
+      ],
+      sources: [{ key: "workday-1", provider: "workday", boardUrl: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site", checkedAt: iso(NOW - 60_000) }],
+      total: 1,
+    };
+    expect(schema.safeParse(workday).success).toBe(true);
+    for (const url of [
+      "https://salesforce.wd12.myworkdayjobs.com/en-US/Other_Site/job/Role_1",
+      "https://othercorp.wd5.myworkdayjobs.com/en-US/External_Career_Site/job/Role_1",
+      "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site-evil/job/Role_1",
+    ]) expect(schema.safeParse({ ...workday, jobs: [{ ...workday.jobs[0], applyUrl: url }] }).success).toBe(false);
+    const greenhouse = { ...ready(), jobs: [{ ...job, applyUrl: "https://boards.cedar-ats.com/en-US/cedar-labs/jobs/role-1" }] };
+    expect(schema.safeParse(greenhouse).success).toBe(false);
+  });
   it("rejects unsupported, malformed, duplicate and inconsistent facts", () => {
     const doc = ready();
     for (const value of [

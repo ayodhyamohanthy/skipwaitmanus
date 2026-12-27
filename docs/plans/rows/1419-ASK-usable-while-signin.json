@@ -1,0 +1,19 @@
+{
+  "id": "ASK-usable-while-signin",
+  "title": "Ask: the form is usable while sign-in resolves and only the commit waits, because a cold container start held the screen for up to nine seconds",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-usable-while-signin.md",
+  "tier": 2,
+  "lane": "ask-usable-while-signin",
+  "branch": "agent/bug/ask-usable-while-signin-resolves",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/ASK-usable-while-signin.md",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/ask.test.tsx",
+    "docs/plans/assignments.json"
+  ],
+  "syncedTo": "D-1024",
+  "note": "Measured live 21 Dec 2026 at 360, iPhone Safari UA, cold, three runs, navigation start to data-skipwait-screen=\"ask\": 9176 / 3728 / 2710 ms, of which one /api/trpc/auth.me request was 8672 / 3002 / 1948 ms (warm in-page 947-1035 ms, external curl 120-213 ms over six runs). The screen held a back link and \"Checking sign-in\" for all of it and nothing else. Cause: every /api request goes to one Cloudflare Container (src/worker.ts:129) that sleeps when idle, so the first request after a quiet spell pays the start - see PERF-first-api-cold-start for the cause itself. Fix in review as PR #4377: the job link, resume block and reasons render from the first paint; the send button, the cost line and the \"you'll sign in before it's sent\" copy wait for the session and say what is being checked. The signed-out copy is withheld, not reordered: while the session is unknown the sentence does not exist, and the test asserts its absence, so nobody later reads \"Checking sign-in\" as a placeholder for the signed-out wording. Packet item 5 holds: no send is offered under an unresolved identity. Close on the merge plus a live readback at 360 cold: the form present at first paint, no send offered, the cost line neutral, and the screen usable before auth.me returns. D-921 applied 22 Dec 2026 (CEO review, live web 55dfa843e): PR #4377 merged; Playwright at 360 with auth.me delayed 5 s shows the job-link input visible and enabled while sign-in is pending, the status \"Checking sign-in — fill this in now; sending waits for it.\", the cost line \"The cost and your balance show once sign-in is checked.\", the send button disabled as \"Checking sign-in…\", and the All companies back link present. Marked done."
+}

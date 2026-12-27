@@ -88,6 +88,8 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
     await screen.findByText("Enter the code");
+    // REFER-home-verify-inline-targets (D-1360): the code step's Change control needs a 44x44 phone hit box.
+    expect(screen.getByRole("button", { name: "Change" }).className.split(/\s+/)).toContain("g-hit");
     enterCode("123456");
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
     expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
@@ -153,5 +155,14 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
     expect(calls.filter(call => call.path === "/api/company-referrals/verify-work-email").map(call => call.body.inviteCode)).toEqual(["cov-tcs-1", "cov-tcs-1"]);
     await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
+  });
+
+  it("gives Suggest it a 44px phone target", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    const link = screen.getByRole("link", { name: "Suggest it" });
+    expect(link.getAttribute("href")).toBe("/suggest-company");
+    expect(link.className).toContain("max-gdesk:min-h-11");
   });
 });

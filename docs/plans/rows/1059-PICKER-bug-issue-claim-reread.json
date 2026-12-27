@@ -1,0 +1,20 @@
+{
+  "id": "PICKER-bug-issue-claim-reread",
+  "title": "Picker: a bug issue closed or relabelled after the open-issue scan is never claimed; re-read its state at claim time and re-pick inside the bounded loop",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-bug-issue-claim-reread.md",
+  "tier": 2,
+  "lane": "picker-bug-issue-claim-reread",
+  "branch": "agent/queue/picker-bug-issue-claim-reread",
+  "status": "done",
+  "syncedTo": "D-568",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskBugIssues.test.ts",
+    "docs/plans/PICKER-bug-issue-claim-reread.md",
+    "docs/plans/QA-automated-testers.md"
+  ],
+  "note": "Packet docs/plans/PICKER-bug-issue-claim-reread.md. D-324/D-409 zero dead ends: on 18 Dec 2026 22:07Z a picker run claimed issue #3070 for agent/bug/3070-... 49 s after the passing live QA run 50168613750 closed it, so the claim could be neither worked, reported nor opened as a PR (closed issue: no dispatch; queue gate refuses it). Re-read GET /issues/<n> before claiming a bug issue; when it is no longer open and eligible, re-pick inside the six-claim loop and push nothing. No product, runtime, money, login, legal, schema or env change."
+}

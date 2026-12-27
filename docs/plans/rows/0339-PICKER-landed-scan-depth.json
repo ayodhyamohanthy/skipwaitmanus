@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-landed-scan-depth",
+  "title": "The picker reads every closed pull request once per clone (60-page cap, was 12), so rows that landed long ago are never handed out again as new work",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-landed-scan-depth.md",
+  "tier": 2,
+  "lane": "picker-landed-scan-depth",
+  "branch": "agent/queue/picker-landed-scan-depth",
+  "status": "done",
+  "syncedTo": "D-424",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskLandedMarkerContinuity.test.ts",
+    "docs/plans/PICKER-landed-scan-depth.md"
+  ],
+  "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+}

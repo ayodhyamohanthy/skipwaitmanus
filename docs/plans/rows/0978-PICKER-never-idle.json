@@ -1,0 +1,24 @@
+{
+  "id": "PICKER-never-idle",
+  "title": "No session is ever told to wait: a named session the queue would send away (WAIT or NOTHING TO PICK) gets the CEO review with the hold attached (D-515)",
+  "row": "PICKER",
+  "packet": "docs/plans/PICKER-never-idle.md",
+  "tier": 2,
+  "lane": "picker-never-idle",
+  "branch": "agent/queue/picker-never-idle",
+  "status": "done",
+  "syncedTo": "D-515",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskStandIn.mjs",
+    "scripts/nextTaskNeverIdle.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "docs/plans/PICKER-never-idle.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "AGENTS.md"
+  ],
+  "note": "Owner, Dec 13 2026 (D-515): \"no matter what no waiting. every agent should have work\". Picker-only; no runtime change.",
+  "epic": "D-212"
+}

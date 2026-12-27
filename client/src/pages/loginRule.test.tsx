@@ -176,7 +176,12 @@ describe("login rule: referrer", () => {
     // GoalAppShell uses; referrer routes keep the employer-policy door unchanged.
     expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referDoorHref("/referrer/find-candidates")');
     const appShellSource = readFileSync("client/src/components/AppShell.tsx", "utf8");
-    expect(appShellSource).toMatch(/onReferrerSurface\s*\?\s*referDoorHref\(\)\s*:\s*signInHref/);
+    // REFER-request-verify-return (D-1281): the header Sign in still uses the work-email door on referrer routes and
+    // now carries the safe same-origin return target (so /referrer?request=<id> keeps its waiting request through the door).
+    // REFER-coverage-invite-header-return (D-1340): the helper also keeps a coverage invite link's company and invite code.
+    expect(appShellSource).toMatch(/const referrerDoorHref = referDoorHref\(referrerDoorReturnTo\(/);
+    expect(appShellSource).toMatch(/onReferrerSurface\s*\?\s*referrerDoorHref\s*:\s*signInHref/);
+    // SHELL-appshell-signin-return: seeker routes carry the current page through signInRedirectTarget.
     expect(appShellSource).toMatch(/signInRedirectTarget\(window\.location\)\s*\?\?\s*"\/sign-in"/);
   });
 

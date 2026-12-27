@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [
+    "ATS-EMPLOYER-contracts"
+  ],
+  "id": "ATS-EMPLOYER-ashby",
+  "title": "Ashby submit adapter: referralForm.info field paths, user.list verified-email match to creditedToUserId, referral.create with fieldSubmissions and referral.list reconciliation (D-179, D-553)",
+  "lane": "ats-employer-ashby",
+  "branch": "agent/queue/ats-employer-ashby",
+  "owns": [
+    "server/atsAshby.ts",
+    "server/atsAshby.test.ts",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from ATS-employer-submit (D-179, D-553). Ashby adapter per the design: HTTP Basic API key, permissions candidatesWrite, candidatesRead, organizationRead, hiringProcessMetadataRead; referralForm.info form id and field paths, user.list exact verified-work-email match to a single Ashby user id, referral.create with creditedToUserId and fieldSubmissions, closed errors for 401/403/422/429/5xx, referral.list reconcile and webhook-shaped fixtures. applicationForm.submit is never used for referral attribution. Fixture tests only; no live call or spending."
+}

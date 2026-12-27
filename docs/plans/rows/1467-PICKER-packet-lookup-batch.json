@@ -1,0 +1,25 @@
+{
+  "id": "PICKER-packet-lookup-batch",
+  "title": "The picker answers every packet-existence check from one git ls-tree instead of one git cat-file per row, which measured 7.5s of every read pass on main (D-520, D-324)",
+  "row": "D-324",
+  "packet": "docs/plans/PICKER-packet-lookup-batch.md",
+  "tier": 2,
+  "lane": "picker-packet-lookup-batch",
+  "branch": "agent/queue/picker-packet-lookup-batch",
+  "status": "done",
+  "syncedTo": "D-1056",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskPacketLookup.test.ts",
+    "docs/plans/PICKER-packet-lookup-batch.md",
+    "docs/plans/assignments.json"
+  ],
+  "verification": {
+    "kind": "measurement",
+    "proof": "On main 1ee103c11 with the real list: validateAssignments 7.5s with one git cat-file -e per packet, 0.13s with one git ls-tree -r, errors=0 both times.",
+    "at": "2026-12-22"
+  },
+  "note": "First piece of the PICKER-speed-dec16 row: measured, not estimated."
+}

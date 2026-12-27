@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+  "syncedTo": "D-467",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "JOURNEY-ref-allowance-pill",
+  "title": "Hide the seeker allowance pill on referrer surfaces so '3 referrals left' never reads as referrer capacity (D-462 proof F2, D-467)",
+  "tier": 2,
+  "lane": "journey-ref-allowance-pill",
+  "branch": "agent/queue/journey-ref-allowance-pill",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/goalComposites.test.tsx",
+    "client/src/components/appShell.test.tsx",
+    "client/src/test/goalShellHarness.test.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "design/goal-ui/captures/journey-ref-allowance-pill/**",
+    "docs/plans/JOURNEY-referrer-fixes.md"
+  ],
+  "note": "Display only; no money or credit logic changes. Seeker surfaces keep the pill. Evidence: PROOF.md F2."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "PROCESS-no-review-no-model",
+  "title": "Green required CI alone lands every pull request and no picker or CI rule reads a model name (D-370)",
+  "row": "D-212",
+  "packet": "docs/plans/PROCESS-no-review-no-model.md",
+  "tier": 2,
+  "lane": "process-no-review",
+  "branch": "agent/queue/process-no-review-no-model",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [],
+  "owns": [
+    "scripts/sessionPolicy.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/scope-check.mjs",
+    "scripts/*.test.ts",
+    "docs/plans/PROCESS-no-review-no-model.md",
+    ".env.example",
+    "vitest.config.ts"
+  ],
+  "note": "D-370. Build docs/plans/PROCESS-no-review-no-model.md §1. Lands on green required CI.",
+  "epic": "D-212"
+}

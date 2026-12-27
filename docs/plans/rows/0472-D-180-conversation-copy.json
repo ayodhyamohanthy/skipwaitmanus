@@ -1,0 +1,18 @@
+{
+  "id": "D-180-conversation-copy",
+  "title": "Seeker conversation terminal and withdraw-confirm lines from one shared helper, fact-only, referral vocabulary (D-180 slice)",
+  "row": "COPY",
+  "packet": "docs/plans/D-180-conversation-copy.md",
+  "tier": 1,
+  "lane": "terminology",
+  "branch": "agent/copy/d180-conversation-copy",
+  "status": "done",
+  "epic": "D-048-p3",
+  "dependsOn": [],
+  "owns": [
+    "shared/conversationCopy.ts",
+    "shared/conversationCopy.test.ts"
+  ],
+  "note": "Unblocks D-048-p3-live-review-conversation (#786) under the explicit Oct 28 amendment of OCT21-BUILT-PRS.md item 1 (packet section 3), which this registration PR carries. New module only; shared/moneyCopy.ts is not edited, so no holder of it (D-174-held-ask-reconfirm, D-180-a-free-asks-chip, D-099-bonus-pages switch-only) is touched and no ACK is needed. Fact-only lines in D-180 referral vocabulary: no amount, refund, clock, slot or availability claim; the withdraw confirm is keyed on queueStatus only (held_for_credit/waiting_for_coverage vs the rest). No behavior, price, charge, refund, expiry or flag change; proof is a baseline diff (packet 4d), not constant pins. Review: D-151, not the builder's model family.",
+  "syncedTo": "D-227"
+}

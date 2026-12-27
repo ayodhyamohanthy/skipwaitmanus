@@ -1,0 +1,22 @@
+{
+  "id": "D-174-company-search",
+  "title": "Server company search with name aliases and accent-folding: GET /api/companies/search (at most 10, name only)",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 2,
+  "lane": "d174-search",
+  "branch": "agent/queue/d174-company-search",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "D-193 packet section 5.4. Feeds the journey's 'companies pop up as you type' step. Static alias map, no migration. Does not touch normalizedEmployerKey (routing). Register before /api/companies/:slug.",
+  "epic": "D-174",
+  "owns": [
+    "server/companySearch.ts",
+    "server/companySearch.test.ts",
+    "shared/companyNameAliases.ts",
+    "shared/companies.ts",
+    "server/companyDirectoryRoutes.ts",
+    "server/companyDirectoryRoutes.test.ts"
+  ]
+}

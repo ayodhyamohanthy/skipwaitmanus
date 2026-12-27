@@ -1,0 +1,27 @@
+{
+  "id": "JOBS-company-typo-query",
+  "title": "The /jobs search box answers 0 jobs for a misspelled company name (\"stirpe\", \"googel\") while /explore corrects it: forgive a clear company-name typo on /api/jobs/results with a correctedQuery field and the /explore correction line",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-company-typo-query.md",
+  "tier": 2,
+  "lane": "jobs-company-typo-query",
+  "branch": "agent/queue/jobs-company-typo-query",
+  "status": "done",
+  "syncedTo": "D-773",
+  "dependsOn": [],
+  "owns": [
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "client/src/pages/jobs/jobsResultsClient.ts",
+    "shared/jobsListPageHtml.ts",
+    "docs/plans/JOBS-company-typo-query.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-773 CEO review (D-498, D-503, D-770, D-771, D-772, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main e83b049ec (API d0dddbc7e), GET /api/jobs/results?q=stirpe answers total 0; ?q=googel 0; ?q=amazn 0; ?q=microsft 0; ?q=stripe answers total 725; ?q=google 4; ?q=amazon 5; ?q=microsoft 7; GET /jobs?q=stirpe renders 0 jobs match this search and No jobs match this search.; GET /api/search?q=stirpe&typos=1 answers kind company-name, companies [stripe], correctedQuery Stripe, 20 jobs, total 725. Code: server/jobExplorerStore.ts:111-122 companyNameSearchSql matches the whole trimmed query against c.name; :152-164 titleSearchPredicate and :197-221 predicates match every word against title, snippet, company and locations; server/companySearch.ts:103 searchCompaniesForgiving is used only by server/search.ts:720 for /api/search; client/src/pages/Explore.tsx:674 and client/src/pages/explore/SearchCorrection.tsx:32-34 are the /explore correction line; client/src/pages/jobs/JobsResultsPage.tsx:149 is the empty state; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed. No open row or PR covers a misspelled company name on /jobs: SEARCH-company-typos (done, D-498) is the /explore one search box; JOBS-inline-place-query (D-770, todo), JOBS-company-careers-query (D-771, todo) and SEARCH-remote-prefix-query (D-772, todo) are other query normalizations. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when q names no company and no job title and the literal search returns 0 jobs, try searchCompaniesForgiving (server/companySearch.ts:103) over the listed companies; when it returns a clear correctedQuery naming a company, search that company name (the existing companyNameSearchSql path) and return correctedQuery (optional additive field on jobsResultsResponseSchema, absent when no correction); a query that already names a company or a job title, a query with no clear correction, and a query with results stay unchanged; the exact=1 request (the Search instead link) skips the correction and searches the typed words exactly, like /api/search exact=1 (D-498). In client/src/pages/jobs/JobsResultsPage.tsx/jobsResultsClient.ts, when the response carries correctedQuery, show the same line as /explore (Showing results for <Company>. Search instead for the typed words) above the count, and the Search instead link re-asks with the typed words and exact=1; the server-rendered /jobs HTML shows the corrected count and list from the same API answer. Red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query, JOBS-company-careers-query, SEARCH-remote-prefix-query and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

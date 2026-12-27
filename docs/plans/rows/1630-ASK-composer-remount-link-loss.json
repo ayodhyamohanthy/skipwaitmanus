@@ -1,0 +1,25 @@
+{
+  "id": "ASK-composer-remount-link-loss",
+  "title": "A seeker's typed job link (with the reasons and contact details) disappears between typing/attaching a resume and tapping Send on /ask when the session or setup settles after first paint, and the tap then sends nothing with only an inline reason (#5476): use the landed mount probe to find and remove the writer and pin the journey",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-composer-remount-link-loss.md",
+  "tier": 2,
+  "lane": "ask-composer-remount-link-loss",
+  "branch": "agent/queue/ask-composer-remount-link-loss",
+  "status": "done",
+  "syncedTo": "D-1374",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/ExploreAskDrawer.tsx",
+    "client/src/pages/explore/CompanyAskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/Explore.tsx",
+    "e2e/fixtures.ts",
+    "e2e/pre-accept-question.e2e.ts",
+    "docs/plans/ASK-composer-remount-link-loss.md",
+    "docs/plans/rows/1630-ASK-composer-remount-link-loss.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered bug issues focus; D-019, D-437, D-153, D-443, D-434, D-200), 28 Dec 2026, main cfbf0a25c. Issue #5476 (open, bug+automated, filed 25 Dec 2026 00:11Z): an e2e failure on e2e/pre-accept-question.e2e.ts at 390 (run 51621649779) showed the composer's job link empty at the moment Send was tapped after the test filled it; trace fill job link, fill reasons, setInputFiles resume, click; network log ends at resume upload, its complete, and resume-autofill (all nulls), nothing pending; failure snapshot shows Job link empty and focused with the first-visit welcome banner on screen (not there once the session settled); a component-level reproduction passes, so the remaining candidate is a remount of the page or composer when the session or setup resolves, clearing the link, reasons and contact together. The probe is on main without a fix: useAskComposer.tsx:345-353 (ASK-mount-probe #5476: window.__askComposerMounts + console line) and e2e/fixtures.ts:149-162 (sendAsk no-request error names 'Composer mounts on this page: N'). Mount sites: Ask.tsx:83 (/ask), ExploreAskDrawer.tsx:30 mounted as GoalAppShell drawer from Explore.tsx:481-491 only while a company is selected, CompanyAskDrawer.tsx:26; draft state lives inside useAskComposer. No row or open PR covers it (rows checked 28 Dec 2026; D-1287 is FIX-unit-focusscope-teardown-timer only); open PR #4167 (agent/queue/scorecard-ask-resolve) also edits useAskComposer.tsx for the unmatched-job-link route, unrelated; whoever lands second merges main. Fix per packet docs/plans/ASK-composer-remount-link-loss.md: reproduce with the probe at 390 with session/setup settling after first paint and record whether the composer remounted or cleared in place; fix the writer (stable draft owner/key or draft restore across the settle) keeping the probe counter and never logging link/reason/contact values; red-first tests that the typed link+reasons survive the first-paint settle (first-visit banner state) and one Send posts exactly once, and that a parent re-render/remount cannot silently clear the draft; keep e2e sendAsk diagnostic and existing tests green. No ask API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. CLOSED AS DUPLICATE 28 Dec 2026 without runtime change: #5476 was fixed before it was filed - ASK-link-typed-words PR #5472 (merge 421c01628, 24 Dec 23:28Z; installSupport next-task input refresh, typed-field-pending-work.e2e.ts) and the mount probe PR #5477 (d507d0ca4); trace artifact 17783058637 of run 51621649779 (input@call@1705 at 85181ms) shows the fill's own snapshot with input value empty and no link text anywhere (the single-shot fill never landed; writeAsk was hardened in 40ff95213, Refs #5168); the reasons, contact and resume survived. Live verification and closure of #5476 are owned by QA-verify-recent-fixed-bug-issues (D-1373). No code changed on this row."
+}

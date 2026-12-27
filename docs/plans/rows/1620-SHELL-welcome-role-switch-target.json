@@ -1,0 +1,20 @@
+{
+  "id": "SHELL-welcome-role-switch-target",
+  "title": "The signed-in welcome line's role-switch link (Go to asking / Go to referring) is 20 px tall on a phone with no 44x44 hit box (90.9x20 at 390x844 and 320x568), below the owner's phone target rule (D-1337)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHELL-welcome-role-switch-target.md",
+  "tier": 2,
+  "lane": "shell-welcome-role-switch-target",
+  "branch": "agent/queue/shell-welcome-role-switch-target",
+  "status": "done",
+  "syncedTo": "D-1337",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/SignedInWelcome.tsx",
+    "client/src/components/goal/signedInWelcome.test.tsx",
+    "docs/plans/SHELL-welcome-role-switch-target.md",
+    "docs/plans/rows/1620-SHELL-welcome-role-switch-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main f8479906a, fixture harness 390x844 and 320x568 with fictional fixture design/goal-ui/captures/refer-review-phone/fixtures/claimed-review__pending.json rendered at /referrer?request=9 in a fresh context (first landing, welcome line shown), after document.fonts.ready. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 every interactive target at least 44x44 CSS px. Source: client/src/components/goal/SignedInWelcome.tsx:57-63 renders <a href={switchLink.href} data-testid='welcome-role-switch' className='ml-2 font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink'>{switchLink.label}</a> with no g-hit, no min-h-11 and no padding that meets the rule; roleSwitchFor(true, '/referrer?request=9') gives {href:'/explore', label:'Go to asking'} (SignedInAs.tsx:92-101); the banner's dismiss × carries g-hit (SignedInWelcome.tsx:66-71). Measured: [data-testid='welcome-role-switch'] box 90.9x20 px at 390x844 (top 93, bottom 113) and 90.9x20 at 320x568 (top 117, bottom 137), href /explore, no g-hit/::after hit expansion, no horizontal overflow; only target under 44x44 on the page besides 16x16 inputs inside min-h-11 labels. Not covered: D-1311 (REFER-conversation-touch-targets) packet records this shell 'Go to asking' link as out of scope; board (1,619 rows on main f8479906a) and open PRs checked 27 Dec 2026 18:5x IST name it nowhere. Fix per packet: give the welcome-role-switch link a 44px phone hit box (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center), keeping label/href/copy/desktop look; red-first test in client/src/components/goal/signedInWelcome.test.tsx; no flow/copy/API/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking change. Packet docs/plans/SHELL-welcome-role-switch-target.md."
+}

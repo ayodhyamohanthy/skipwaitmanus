@@ -1,0 +1,21 @@
+{
+  "id": "HOME-hero-link-attribution",
+  "title": "The landing hero's H1 swaps the Ashby attribution for the company name when a job link sits in the bar: the 40%/3% figures lose their source, sample and date while the claim stays (D-508 (2) vs LANDING-hero-referrer-presence; D-088, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/HOME-hero-link-attribution.md",
+  "tier": 2,
+  "lane": "home-hero-link-attribution",
+  "branch": "agent/queue/home-hero-link-attribution",
+  "status": "done",
+  "syncedTo": "D-1353",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/home/GlobalLandingHero.tsx",
+    "client/src/pages/goal/home/landingBar.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
+    "docs/plans/HOME-hero-link-attribution.md",
+    "docs/plans/rows/1622-HOME-hero-link-attribution.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: landing entry; D-508 (2), D-088, D-153, D-437, D-434, D-200), 27 Dec 2026, main 9615d3ba5. shared/landingContent.ts:254-261 records the owner-approved claim h1Lines ('Referred applications reach an interview 40% of the time. Cold ones, 3%.') and puts its attribution in h1Sr ('Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.') as 'the element that completes the heading - and never in fine print a layout can drop' (LANDING-hero-referrer-presence, 23 Dec 2026); GoalLandingV9.test.tsx:60-64 pins the attribution travels with the wording. GlobalLandingHero.tsx:273 renders one span {company ? `${company.label}.` : copy.h1Sr}, where company comes from bar.link via pickForLink (:263-264), so in link mode the attribution is replaced by 'Stripe.'/'stripe.'/'google.com.'/'that company.' - pinned by landingBar.test.tsx:256-303 (initial h1Sr :262, 'Stripe.' :264, 'stripe.' :275, 'google.com.' :288, 'that company.' :291, back to h1Sr :301). Live reproduction 27 Dec 2026 at 390x844 signed out (web d0864f95f, Playwright): load /explore, client-side navigate to '/' (pushState + popstate; the island is removed per heroIsland.ts:10-55 so the React hero renders), type https://www.mongodb.com/careers/jobs/7001 into landing-bar-input -> data-mode='link', h1 textContent 'Referred applications reach an interview 40% of the time. Cold ones, 3%. MongoDB.'; a body-text scan finds Ashby/38 million/93,000 nowhere else. Cold load '/' keeps the prerendered island (scripts/prerender-public-pages.tsx:160-171 inline script rewrites only the form action, input name and button label), so the island heading keeps h1Sr and never completes with the company name - the two paths disagree. No open row, task row, decision, packet or open PR names the heading attribution, h1Sr or landing-heading-company (board and open PRs checked 27 Dec 2026; PR #4161/#3591 touch the files for navigation/account door and leave the line unchanged). Fix per packet docs/plans/HOME-hero-link-attribution.md: at GlobalLandingHero.tsx:273 carry the company label and copy.h1Sr together (e.g. `${company.label}. ${copy.h1Sr}`); update landingBar.test.tsx:264,275,288,291 red-first to require both the company label and GLOBAL_LANDING.h1Sr while :262/:301 stay exactly h1Sr; extend GoalLandingV9.test.tsx's heading pin; keep h1Lines, the globe pick, the bar and the island untouched; no login/price/money/legal/API/schema/migration/switch/env/dependency/identity/privacy/ranking change."
+}

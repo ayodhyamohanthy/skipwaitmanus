@@ -1,0 +1,20 @@
+{
+  "id": "CLARIFY-contracts",
+  "title": "Pre-accept anonymous 1-question clarification: strict 1-question/1-reply Zod contracts, PII warning guard and PRE_ACCEPT_QUESTION_ENABLED = false (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "clarify-contracts",
+  "branch": "agent/queue/clarify-contracts",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/preAcceptQuestion.ts",
+    "shared/preAcceptQuestion.test.ts",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (6)(a), checked through D-478. Strict 280/500 plain-text ask/reply bodies, current claim-event binding, opaque question UUID, identity-free output unions and advisory contact warnings. No grace: existing D-038 claim deadline wins. Packet freezes durable per-claim uniqueness/replay and consumer authorization; switch off. Backend, migration, UI and release remain separate."
+}
