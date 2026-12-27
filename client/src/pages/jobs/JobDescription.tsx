@@ -33,6 +33,8 @@ function unavailableCopy(reason: JobDescriptionUnavailableReason, companyName: s
     case "invalid_content":
     case "over_cap": return { text: `We couldn’t show this description safely. Read it on ${site}.`, retry: false };
     case "source_unavailable": return { text: `We couldn’t reach ${site} just now.`, retry: true };
+    // JOBS-description-no-reader (D-1301): no reader for this provider is permanent; a retry repeats a known failure.
+    case "unsupported_source": return { text: `We don’t read ${site} here. Read it on ${site}.`, retry: false };
     case "timeout": return { text: `${site} took too long to answer.`, retry: true };
     case "busy": return { text: `${site} is busy. Try again in a few minutes.`, retry: true };
   }
