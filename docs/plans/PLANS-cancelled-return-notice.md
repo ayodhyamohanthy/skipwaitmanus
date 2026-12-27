@@ -1,6 +1,6 @@
 # PLANS-cancelled-return-notice: the banded /plans page says nothing after a cancelled hosted checkout
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1352.md) · `agent/queue/plans-cancelled-return-notice` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1354.md) · `agent/queue/plans-cancelled-return-notice` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on `/plans` taps **Claim Mid to Senior** (or buys extra referrals), lands on the secure hosted checkout, then cancels or backs out. Chargebee returns them to `/plans?payment=cancelled`. Production renders the banded plans page ("Choose your referrers.") with no notice at all — so they cannot tell from the page whether the checkout was cancelled, whether they were charged, or whether a plan started. The legacy page (only reachable with the `VITE_PLAN_FAMILY_V2=false` rollback) says "Checkout was cancelled. Nothing was charged."; the page production mounts does not.
 
