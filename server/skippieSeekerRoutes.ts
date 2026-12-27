@@ -81,12 +81,37 @@ function toTurn(body: z.infer<typeof turnSchema>, billingCountry: ReturnType<typ
   }
 }
 
-export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRouteDeps) {
+export type SkippieSurfaceState = {
+  session: ReturnType<typeof publicSession>;
+  resumes: Array<{ id: number; fileName: string; mimeType?: string }>;
+  dailyCap: number;
+};
+
+/** What one validated Skippy turn produced; the person's and the agent's routes map it to their own HTTP answers. */
+export type SkippieTurnOutcome =
+  | { status: "ok"; replies: string[]; session: ReturnType<typeof publicSession> }
+  | { status: "invalid" }
+  | { status: "capped" }
+  | { status: "failed" };
+
+/** AGENT-ACT-skippy (D-1346): the shared Skippy surface — one session map, cap counter, card store and turn path. */
+export type SkippieSurface = {
+  /** 404 while the flag is off or the caller is not allowed; 401 signed out. */
+  gate: (req: Request, res: Response) => Promise<Identity | undefined>;
+  /** The account's own session, owned resumes and daily cap (the person's GET /api/skippie/state and the agent GET). */
+  stateOf: (userId: number) => Promise<SkippieSurfaceState>;
+  /** One turn through advanceSkippieSeeker, the daily caps, the audit rows and the ask-creation path. */
+  turnOf: (req: Request, userId: number, body: unknown) => Promise<SkippieTurnOutcome>;
+  /** Approve one one-use money card; 404 while SKIPPIE_PURCHASE_ENABLED is off. */
+  approveCardOf: (req: Request, identity: Identity, cardId: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+};
+
+export function createSkippieSurface(deps: SkippieSeekerRouteDeps): SkippieSurface {
   const now = deps.now ?? Date.now;
   const sessions = new Map<number, SkippieSession>();
   const asks = new Map<number, { day: string; count: number }>();
   let globalCount = { day: "", count: 0 };
-  // SKIPPY-3: one card store per registration; the turn creates cards in it and the approve route reads them.
+  // SKIPPY-3: one card store per surface; the turn creates cards in it and the approve route reads them.
   const cards = deps.moneyCards ?? createSkippieCardStore({ now });
   const stateDeps = (): SkippieSeekerDeps => ({ ...deps.deps(), createMoneyCard: input => cards.create(input) });
 
@@ -104,14 +129,11 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
     return identity;
   }
 
-  // SKIPPY-surface (D-540): signed-in screens ask whether this account can use Skippy before showing a
-  // link (D-153 zero dead links). Never returns session, resumes or any private data.
-  app.get("/api/skippie/access", async (req, res) => {
-    res.set("Cache-Control", "private, no-store");
-    const identity = await deps.resolveIdentity(req);
-    if (!identity) return res.status(401).json({ error: "Sign in to continue" });
-    return res.json({ available: deps.enabled() && deps.allowed(identity.account.id) });
-  });
+  async function stateOf(userId: number): Promise<SkippieSurfaceState> {
+    const session = sessions.get(userId) ?? newSkippieSession();
+    const resumes = await deps.listOwnedResumes(userId).catch(() => []);
+    return { session: publicSession(session), resumes, dailyCap: SKIPPIE_SEEKER_DAILY_CAP };
+  }
 
   function underCaps(userId: number): boolean {
     const day = new Date(now()).toISOString().slice(0, 10);
@@ -125,25 +147,14 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
     return true;
   }
 
-  app.get("/api/skippie/state", async (req, res) => {
-    const identity = await gate(req, res);
-    if (!identity) return;
-    const session = sessions.get(identity.account.id) ?? newSkippieSession();
-    const resumes = await deps.listOwnedResumes(identity.account.id).catch(() => []);
-    res.json({ session: publicSession(session), resumes, dailyCap: SKIPPIE_SEEKER_DAILY_CAP });
-  });
-
-  app.post("/api/skippie/turn", async (req, res) => {
-    const identity = await gate(req, res);
-    if (!identity) return;
-    const parsed = turnSchema.safeParse(req.body);
+  async function turnOf(req: Request, userId: number, body: unknown): Promise<SkippieTurnOutcome> {
+    const parsed = turnSchema.safeParse(body);
     const turn = parsed.success ? toTurn(parsed.data, regionFromHeader(req.headers["cf-ipcountry"])) : undefined;
-    if (!turn) return res.status(400).json({ error: "That did not come through. Try again." });
-    if (!underCaps(identity.account.id)) {
-      deps.recordActivity({ actorUserId: identity.account.id, action: "skippie_seeker.capped", outcome: "denied", resourceType: "skippie", metadata: { kind: turn.kind } });
-      return res.status(429).json({ error: `You've reached today's Skippy limit (${SKIPPIE_SEEKER_DAILY_CAP} messages). It resets tomorrow.` });
+    if (!turn) return { status: "invalid" };
+    if (!underCaps(userId)) {
+      deps.recordActivity({ actorUserId: userId, action: "skippie_seeker.capped", outcome: "denied", resourceType: "skippie", metadata: { kind: turn.kind } });
+      return { status: "capped" };
     }
-    const userId = identity.account.id;
     const before = sessions.get(userId) ?? newSkippieSession();
     try {
       const out = await advanceSkippieSeeker(userId, before, turn, stateDeps());
@@ -155,28 +166,26 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
         deps.recordActivity({ actorUserId: userId, action: "skippie_seeker.ask_created", outcome: "success", resourceType: "referral_request", resourceId: out.session.createdRequestId, companyDomain: out.session.companyDomain, metadata: { coverageStatus: out.session.coverageStatus ?? "covered", via: "skippy", noteSha256: out.session.noteSha256 } });
         deps.afterCreate?.(req, userId, { requestId: out.session.createdRequestId, companyDomain: out.session.companyDomain ?? "", replayed: out.session.replayed });
       }
-      res.json({ replies: out.replies, session: publicSession(out.session) });
+      return { status: "ok", replies: out.replies, session: publicSession(out.session) };
     } catch (error) {
       captureServerError(error, { area: "skippie_seeker_turn", kind: turn.kind });
       deps.recordActivity({ actorUserId: userId, action: "skippie_seeker.turn", outcome: "failure", resourceType: "skippie", metadata: { kind: turn.kind } });
-      res.status(500).json({ error: "Skippy could not confirm the result. Check My requests and your referral balance before retrying this request." });
+      return { status: "failed" };
     }
-  });
+  }
 
   /**
    * SKIPPY-3: approve one money card. The client sends only the card id; every
    * amount comes from the card, which was built from the banded quote. The same
    * shared checkout function the banded route uses opens the provider page.
    */
-  app.post("/api/skippie/cards/:id/approve", async (req, res) => {
-    const identity = await gate(req, res);
-    if (!identity) return;
-    if (!(deps.purchaseEnabled?.() ?? false)) return res.status(404).json({ error: "Not found" });
+  async function approveCardOf(req: Request, identity: Identity, cardId: string): Promise<{ status: number; body: Record<string, unknown> }> {
     const userId = identity.account.id;
+    if (!(deps.purchaseEnabled?.() ?? false)) return { status: 404, body: { error: "Not found" } };
     // D-055: referrers never pay; refused before any provider call.
     if (isReferrerPurchaseRefused(req.body?.role)) {
       deps.recordActivity({ actorUserId: userId, action: "billing.banded_checkout_refused", outcome: "denied", resourceType: "banded_checkout", metadata: { kind: "referral", reason: REFERRER_PURCHASE_REFUSED_CODE, via: "skippy" } });
-      return res.status(403).json({ error: REFERRER_PURCHASE_REFUSED_ERROR, code: REFERRER_PURCHASE_REFUSED_CODE });
+      return { status: 403, body: { error: REFERRER_PURCHASE_REFUSED_ERROR, code: REFERRER_PURCHASE_REFUSED_CODE } };
     }
     const checkout = deps.bandedCheckout?.();
     const origin = publicOutboundOrigin(req);
@@ -185,7 +194,7 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
     let result: MoneyCardCheckoutResult;
     try {
       result = await approveSkippieMoneyCard({
-        card: cards.get(String(req.params.id)),
+        card: cards.get(cardId),
         userId,
         deps: {
           offer: async () => ({ onSale: Boolean(checkout) && onSale() }),
@@ -206,15 +215,68 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
     } catch (error) {
       captureServerError(error, { area: "skippie_seeker_card_approve" });
       deps.recordActivity({ actorUserId: userId, action: "skippie_seeker.card_approve", outcome: "failure", resourceType: "skippie" });
-      return res.status(502).json({ error: "Unable to start the secure checkout. Nothing has been charged." });
+      return { status: 502, body: { error: "Unable to start the secure checkout. Nothing has been charged." } };
     }
     if (!result.ok) {
       deps.recordActivity({ actorUserId: userId, action: "skippie_seeker.card_approve", outcome: "denied", resourceType: "skippie", metadata: { reason: result.code ?? `http_${result.status}` } });
-      return res.status(result.status).json(result.code ? { error: result.error, code: result.code } : { error: result.error });
+      return { status: result.status, body: result.code ? { error: result.error, code: result.code } : { error: result.error } };
     }
     deps.recordActivity({ actorUserId: userId, action: "billing.banded_checkout_started", outcome: "success", resourceType: "banded_referral_checkout", resourceId: result.hostedPageId, metadata: { kind: "referral", via: "skippy" } });
-    return res.json({ checkoutUrl: result.checkoutUrl, hostedPageId: result.hostedPageId });
+    return { status: 200, body: { checkoutUrl: result.checkoutUrl, hostedPageId: result.hostedPageId } };
+  }
+
+  return { gate, stateOf, turnOf, approveCardOf };
+}
+
+let registeredSkippieSurface: SkippieSurface | undefined;
+
+/**
+ * AGENT-ACT-skippy (D-1346): the surface the person's routes registered in this process, so the
+ * agent routes share its session map, daily caps, card store and deps (`server/_core/index.ts`
+ * registers the person routes before the agent routes). Undefined until the person routes register.
+ */
+export function currentSkippieSurface(): SkippieSurface | undefined {
+  return registeredSkippieSurface;
+}
+
+export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRouteDeps): SkippieSurface {
+  const surface = createSkippieSurface(deps);
+  registeredSkippieSurface = surface;
+  const { gate, stateOf, turnOf, approveCardOf } = surface;
+
+  // SKIPPY-surface (D-540): signed-in screens ask whether this account can use Skippy before showing a
+  // link (D-153 zero dead links). Never returns session, resumes or any private data.
+  app.get("/api/skippie/access", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return res.status(401).json({ error: "Sign in to continue" });
+    return res.json({ available: deps.enabled() && deps.allowed(identity.account.id) });
   });
+
+  app.get("/api/skippie/state", async (req, res) => {
+    const identity = await gate(req, res);
+    if (!identity) return;
+    return res.json(await stateOf(identity.account.id));
+  });
+
+  app.post("/api/skippie/turn", async (req, res) => {
+    const identity = await gate(req, res);
+    if (!identity) return;
+    const out = await turnOf(req, identity.account.id, req.body);
+    if (out.status === "invalid") return res.status(400).json({ error: "That did not come through. Try again." });
+    if (out.status === "capped") return res.status(429).json({ error: `You've reached today's Skippy limit (${SKIPPIE_SEEKER_DAILY_CAP} messages). It resets tomorrow.` });
+    if (out.status === "failed") return res.status(500).json({ error: "Skippy could not confirm the result. Check My requests and your referral balance before retrying this request." });
+    return res.json({ replies: out.replies, session: out.session });
+  });
+
+  app.post("/api/skippie/cards/:id/approve", async (req, res) => {
+    const identity = await gate(req, res);
+    if (!identity) return;
+    const out = await approveCardOf(req, identity, String(req.params.id));
+    return res.status(out.status).json(out.body);
+  });
+
+  return surface;
 }
 
 /** Env parsing kept in one place for the wiring in _core/index.ts. */
