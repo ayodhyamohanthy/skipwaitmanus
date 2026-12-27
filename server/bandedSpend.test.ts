@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bandedReferralBalances, tokenBalances, tokenTransactions, users, canonicalPeople } from "../drizzle/schema";
+import { bandedReferralBalances, groupPlanGrantReceipts, tokenBalances, tokenTransactions, users, canonicalPeople } from "../drizzle/schema";
 import type { AcceptedAskCost } from "../shared/acceptedAskCost";
 import type { LedgerTx, WalletRow } from "./creditLedger";
 import { AskPriceChangedError } from "./planGates";
@@ -40,7 +40,7 @@ const debitRow = (extra: Row = {}): Row => ({
   reversesTransactionId: null, rewardStatus: null, creditGrantId: 5, balanceAfter: 5, monthlyCreditsAfter: 0,
   createdAt: NOW, ...extra,
 });
-function seed(options: { wallet?: Row; balance?: Row; grants?: Row[]; ledger?: Row[] } = {}) {
+function seed(options: { wallet?: Row; balance?: Row; grants?: Row[]; ledger?: Row[]; receipts?: Row[] } = {}) {
   const store = createInMemoryDrizzle([
     [users, [{ id: SEEKER, canonicalPersonId: PERSON, email: "seeker@example.com", suspended: false }]],
     [canonicalPeople, [{ id: PERSON, suspended: false }]],
@@ -48,6 +48,7 @@ function seed(options: { wallet?: Row; balance?: Row; grants?: Row[]; ledger?: R
     [bandedReferralBalances, [options.balance ?? balanceRow()]],
     [supplyRewardGrants, options.grants ?? []],
     [tokenTransactions, options.ledger ?? []],
+    [groupPlanGrantReceipts, options.receipts ?? []],
   ]);
   const tx = store.db as unknown as LedgerTx;
   const wallet = () => store.rows(tokenBalances)[0] as unknown as WalletRow;
@@ -220,5 +221,55 @@ describe("D-473 supply spend and non-refundable reversal", () => {
     expect(await refundBandedDebitTx(tx, wallet(), store.rows(tokenTransactions)[0] as never, NOW)).toEqual({
       handled: true, restored: 0, monthly: wallet().monthlyCreditsRemaining,
     });
+  });
+});
+
+// D-1358 (GROUP-purchased-spend-reversal): a Group Plan purchased lot's receipt keeps its
+// remainingUnits in step with the shared banded spend and its withdrawal/expiry return.
+describe("D-1358 group-plan purchased receipt keeps in step with spend and reversal", () => {
+  const purchase = (extra: Row = {}): Row => ({
+    id: 301, userId: SEEKER, role: "job_seeker", tokenCount: 1, kind: "purchase", source: "banded:purchased:mid",
+    referenceType: "group_plan_allocation", referenceId: "alloc:mid", idempotencyKey: "gp-1",
+    reversesTransactionId: null, creditGrantId: null, createdAt: NOW, ...extra,
+  });
+  const receipt = (extra: Row = {}): Row => ({
+    id: 401, allocationId: "alloc", componentId: "comp", providerTermKey: "lot:1", level: "mid", grantKind: "purchased",
+    ledgerTransactionId: 301, grantedUnits: BigInt(1), remainingUnits: BigInt(1), revokedUnits: BigInt(0), candidateProofAt: NOW, createdAt: NOW, ...extra,
+  });
+
+  it("decrements the linked receipt on a spend and restores it on a withdrawal return", async () => {
+    const { store, tx, wallet } = seed({
+      wallet: walletRow({ monthlyCreditsRemaining: 0 }),
+      balance: balanceRow({ purchasedRemaining: 1 }),
+      ledger: [purchase()],
+      receipts: [receipt()],
+    });
+    const spent = await spendBandedReferralTx(tx, {
+      wallet: wallet(), level: 4, now: NOW,
+      meta: { idempotencyKey: "create:1", referenceType: "referral_request", referenceId: "501" },
+    });
+    const debit = store.rows(tokenTransactions).find(row => row.kind === "credit_spend")!;
+    expect(debit).toMatchObject({ creditGrantId: 301, tokenCount: -1 });
+    expect(store.rows(bandedReferralBalances)[0]?.purchasedRemaining).toBe(0);
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(0) });
+
+    const refunded = await refundBandedDebitTx(tx, spent.wallet, debit as never, NOW);
+    expect(refunded).toMatchObject({ handled: true, restored: 1 });
+    expect(store.rows(bandedReferralBalances)[0]?.purchasedRemaining).toBe(1);
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(1) });
+  });
+
+  it("leaves every receipt untouched for a non-group banded purchase", async () => {
+    const { store, tx, wallet } = seed({
+      wallet: walletRow({ monthlyCreditsRemaining: 0 }),
+      balance: balanceRow({ purchasedRemaining: 1 }),
+      ledger: [purchase({ id: 302, referenceType: "chargebee_invoice", referenceId: "inv:1:mid", idempotencyKey: "bp-1" })],
+      receipts: [receipt({ ledgerTransactionId: 999, remainingUnits: BigInt(1) })],
+    });
+    await spendBandedReferralTx(tx, {
+      wallet: wallet(), level: 4, now: NOW,
+      meta: { idempotencyKey: "create:2", referenceType: "referral_request", referenceId: "502" },
+    });
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(1) });
   });
 });
