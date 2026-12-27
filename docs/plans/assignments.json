@@ -39064,6 +39064,30 @@
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
+      "id": "JOBS-workday-work-mode",
+      "title": "Workday postings store workMode unknown, so a remote role is published as a located onsite JobPosting while the page says 'Work mode not stated': source remoteType from the Workday detail endpoint on a bounded cached read and emit no JobPosting for unknown-mode rows (#5730)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-workday-work-mode.md",
+      "tier": 2,
+      "lane": "jobs-workday-work-mode",
+      "branch": "agent/queue/jobs-workday-work-mode",
+      "status": "todo",
+      "syncedTo": "D-1293",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/workday.ts",
+        "server/jobSources/workday.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobExplorerRoutes.ts",
+        "functions/jobs/[id].ts",
+        "server/jobPageJsonLd.test.ts",
+        "docs/plans/JOBS-workday-work-mode.md",
+        "docs/plans/tasks/1487-JOBS-workday-work-mode.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085 stand-in; D-430, D-437, D-434, D-153, D-871, D-200): issue #5730 (bug, seo, filed 26 Dec 2026 07:27Z). Live 27 Dec 2026 01:35-01:45 IST: GET https://skipwait.me/api/companies/genpact/jobs -> 50 jobs all workMode unknown; job 751651 'Associate - Trust & Safety 5A' rawLocation '1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia'; GET https://skipwait.me/jobs/751651-associate-trust-safety-5a embeds a JobPosting block with jobLocation addressCountry MY and no jobLocationType while the visible page renders 'Work mode not stated'; the employer's own CXS detail endpoint (GET https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654) answers jobPostingInfo.remoteType 'Remote Home-Based' for that same posting. Same endpoint on Salesforce: JR371573 'Remote Home-Based'; JR373465 Amsterdam 'Office - Flexible'. The posting page JSON-LD stamps jobLocationType TELECOMMUTE on every posting checked including the Amsterdam office role, so the page JSON-LD is not a source for the mode. Code on main 91dc60d58: server/jobSources/workday.ts:188 workdayJobOf stores workMode unknown by construction (the search payload at :3-10 carries no mode); functions/jobs/[id].ts:173-210 jobPageJsonLd returns null only when no country resolves (:183), emits jobLocation (:196) and adds TELECOMMUTE only for workMode remote (:207-209), so unknown is published as located onsite; :49-51 shows unknown as 'Work mode not stated'. Also /jobs/748707-manager-tableau (Salesforce rawLocation 'Taiwan - Remote') emits no JobPosting at all because postalAddress('Taiwan - Remote') resolves no country. Fix per packet: jobPageJsonLd emits no block when workMode is unknown (all sources); source Workday's mode from the CXS detail endpoint jobPostingInfo.remoteType with an explicit observed-value mapping (Remote Home-Based -> remote; office/on-site -> onsite; clear hybrid -> hybrid; Office - Flexible and unrecognised stay unknown), read per posting on demand and cached per row (never board-wide), respecting WORKDAY_MIN_HOST_INTERVAL_MS 3s, the per-host 429 stop and WORKDAY_SWEEP_PAGE_BUDGET; the job page render must never wait on Workday; protect a sourced mode from the 304 re-parse (catalogSyncStore.ts:334 BOARD_STATES_MODE). Red-first tests: jobPageJsonLd unknown -> null, onsite block, remote TELECOMMUTE; workday detail mapper and 429/malformed leaves unknown without retry. Measure and record catalog counts by source/workMode and JobPosting block presence on a named Workday page sample before and after. Out of scope: label-driven readers' onsite default (greenhouse.ts:767, careerJson.ts:20-23); no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-workday-work-mode.md."
+    },
+    {
       "id": "JOBS-catalog-seed-one-helper",
       "title": "The company-jobs catalog seeds job sources through two separate closures in server/jobCatalogRoutes.ts (HTTP routes and the public MCP reader), so a seed fix must be made twice and a change that compiles in one leaves the other surface silently on the old behaviour (#5842)",
       "row": "ROADMAP",
@@ -39244,7 +39268,7 @@
       "lane": "refer-accepted-actions-consent-band",
       "branch": "agent/queue/refer-accepted-actions-consent-band",
       "status": "todo",
-      "syncedTo": "D-1296",
+      "syncedTo": "D-1304",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39286,6 +39310,38 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-1269, D-1281, D-1081, D-153, D-434, D-437, D-200): live 27 Dec 2026 (main 90da9decb, https://skipwait.me web/API b05c337c0d8c39d2d1516da14f3f086185b02011) at 1280x840 and 390x844, signed out: /sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123 -> Sign in with password instead -> Forgot password? href /forgot-password?intent=referrer (returnTo dropped); /forgot-password?intent=referrer (with or without returnTo) Back to sign in -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup; /reset-password?intent=referrer&token=...&returnTo=... Back to sign in -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup. Code (main 90da9decb): ReferrerPasswordForm.tsx:67 literal /forgot-password?intent=referrer; GoalReferrerCodeForm.tsx:119 passes no destination while GoalSignInPage.tsx:100 already computes referrerReturnTo; GoalForgotPassword.tsx:25-26,47,58,66 signInHref = referrerSignInHref() and POST body {email} only; GoalResetPassword.tsx:58-60,134,142,179 signInHref/newLinkHref drop it; shared/passwordAuth.ts:28 passwordForgotRequestSchema takes only email; server/passwordResetRoutes.ts:35 forwards only email; server/passwordLinks.ts:25-30,55 passwordResetLink adds intent=referrer only; server/passwordResetRoutes.ts:77 redirectTo without returnTo. D-1269 and D-1281 carry /referrer?request=<id> through the door, header Sign in and verify gate; D-1081 carried intent only through forgot/reset. No open row or PR covers it (board 1,600+ rows, 27 Dec 2026; AUTH-reset-two-emails is the WorkOS dashboard URL; REFER-password-reset-intent and REFER-password-form-touch-targets are done). Fix per packet docs/plans/REFER-password-reset-return.md: referrerForgotPasswordHref(returnTo) helper in client/src/lib/referrerSignIn.ts; returnTo prop through GoalSignInPage -> GoalReferrerCodeForm -> ReferrerPasswordForm; GoalForgotPassword/GoalResetPassword read safe returnTo and use referrerSignInHref(returnTo) and the helper; optional returnTo on passwordForgotRequestSchema threaded through startPasswordReset/requestWorkosPasswordReset/passwordResetLink validated with safeSignInReturnTo and attached only for a referrer_work_email reset; red-first tests in referrerSignIn.test.ts, signInGoal.test.tsx, passwordReset.test.ts and passwordAuthContract.test.ts. No change to the neutral forgot answer, password policy, WorkOS call, email copy, seeker links, routes, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/REFER-password-reset-return.md."
+    },
+    {
+      "id": "START-workday-catalog-preview",
+      "title": "A Request a referral on a Workday-hosted catalog job opens /ask?jobUrl=<Workday link> with no company and blocks Send as an unreadable job-board link, although the catalog holds the job, its company and role title and /api/search answers the same link: answer a forbidden-host link that matches an open catalog row by canonical apply URL before today's forbidden-host answer, never fetching Workday",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-workday-catalog-preview.md",
+      "tier": 2,
+      "lane": "start-workday-catalog-preview",
+      "branch": "agent/queue/start-workday-catalog-preview",
+      "status": "todo",
+      "syncedTo": "D-1303",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobLinkCatalogLookup.ts",
+        "server/jobLinkCatalogLookup.test.ts",
+        "server/jobLinkPreviewRoutes.ts",
+        "server/_core/index.ts",
+        "server/search.ts",
+        "server/jobLinkPreview.test.ts",
+        "server/jobLinkPreviewSuggestion.test.ts",
+        "server/jobLinkUrlAny.test.ts",
+        "client/src/pages/explore/jobLinkPrefill.test.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/START-workday-catalog-preview.md",
+        "docs/plans/tasks/1491-START-workday-catalog-preview.json",
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/start-catalog-preview-workday/**"
+      ],
+      "note": "CEO review (seeker journey: search, request, pay; D-085, D-515 stand-in; D-754, D-763, D-866, D-781, D-469, D-1099, D-1296, D-153, D-437, D-434, D-200), 27 Dec 2026, main a404b9353. Live API/web b05c337c0d8c39d2d1516da14f3f086185b02011: GET /api/jobs/747442 is Software Engineer at Cisco with applyUrl https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply; live /jobs/747442-software-engineer sends Request a referral to /ask?jobUrl=<that link>; at 1280x900 and 390x844 signed out /ask shows the job-link error and send guidance UNREADABLE_JOB_LINK_HINT ('We don't read links from this job board...'), heading 'Get referred.' with no company, no 'From the posting' line, only 'Choose a company and role'; POST /api/job-link/preview answers status unreachable, employerConfidence unreachable, fetched false, companySuggestion {Cisco, cisco.com}, no companyDomain/companyName/roleTitle/catalogListed; yet GET /api/search?q=<same link> answers kind job-link with companies [cisco] and jobs [747442 Software Engineer, same applyUrl]. Cause: server/jobLinkPreviewRoutes.ts:150-168 gates the D-754 catalog lookup behind !forbidden && permittedJobBoardFromUrl, previewForbiddenHost (:87-112) returns only companySuggestion; client Ask.tsx:89-107 sets urlCompany only from a directory domain or a safe preview companyDomain, useAskComposer.tsx:642-646 blocks Send via isUnreadableJobLink for a forbidden host with no company (findModel.ts:54,68-73; shared/jobLinkHosts.ts:48-53); server/search.ts:763-770 calls findCatalogJobByApplyUrl(canonicalUrl) before its forbidden branch. /start?jobUrl=<link> already offers the BUG-3329 'Is this Cisco?' confirm with cisco.com prefilled, but the job CTA goes to /ask since START-jobs-request-handoff. Scale: 29 of 956 /api/jobs/results?q= jobs (3.0%; Cisco 15, Mastercard 10, Adobe 4) and 18 of 300 /api/search jobs (6.0%; Cisco 6, Mastercard 5, Adobe 3, Genpact 2, Expedia 1, Salesforce 1) have Workday apply URLs; catalog holds thousands (D-1279: Cisco 1,221, Adobe 288, Mastercard 472; D-1283: Genpact 2,001; Salesforce 1,158). Fix per packet: add createJobLinkCatalogPreviewByUrlLookup() in server/jobLinkCatalogLookup.ts reusing findCatalogJobByApplyUrl predicates (open row, verified source, listed company, applyUrl spellings + counterpart; share the spelling helper; no migration/index/fetch); add optional lookupCatalogJobByUrl dep to server/jobLinkPreviewRoutes.ts, called bounded (withJobLinkCatalogLookupTimeout) when forbidden before previewForbiddenHost; on a match answer via catalogPreview (catalogListed:true, fetched:false, companyDomain, companyName, roleTitle, fresh or closed answer), else fall through unchanged; wire in server/_core/index.ts:282; never fetch a forbidden host (D-469/D-1099/D-452(4)); every other forbidden host and any Workday link not in the catalog stays refused (D-781); client unchanged, pin tests incl. an ask-level test; docs/SYSTEM_MAP.md; 1280/390 captures in design/goal-ui/captures/start-catalog-preview-workday/. Amends D-1296's Workday sentence only for a Workday link matching an open catalog row; shares jobLinkPreviewRoutes.ts/jobLinkCatalogLookup.ts with START-smartrecruiters-preview (todo) and START-catalog-preview (todo; built in PR #3652) - merge current main if second. No schema, migration, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal text or ranking change."
     },
     {
       "id": "ADMIN-baseline-paid-subscribers",
