@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the deploy target is the newest commit on main
+// whose own tree actually executed and passed the journeys, not the newest commit whose CI is green.
+//
+// Why: ci.yml runs the e2e shards only for a change the classifier calls UI-relevant and not documentation-only
+// (`if: docs_only != 'true' && ui_relevant != 'false'`), and a push to main never runs them at all. So a docs-only
+// merge, and equally a scripts-only merge, is green with the "Journeys" step skipped: nothing anywhere tested a
+// journey on that tree. The release gate refuses such a commit, correctly, and production then sits still while
+// every new merge keeps the tip ahead of it.
+//
+// The gate is not the place to fix that - it must not be taught to believe the classifier that decided to skip the
+// test. The resolver is: it walks back from the tip to the newest commit whose pull-request run really executed the
+// journeys, deploys that, and reports the commits it stepped over and why. Production is then deliberately behind
+// main, and says so in its own output instead of looking current.
+//
+// Three guards, because a resolver that quietly walks backwards is its own kind of false green:
+//   1. never select a commit that is not a descendant of the deployed one - no downgrades, for any reason;
+//   2. a bounded walk; nothing qualifying inside the cap refuses the deploy rather than reaching further back;
+//   3. every skipped commit is reported with its reason, so a production behind main is visible, not discovered.
+//
+//   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
+//     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
+import { isDocsOnlyPath } from "./classifyCiChange.mjs";
+import { CI_WORKFLOW, RELEASE_BRANCH, gitHubClient, journeyProblem } from "./require-green-release.mjs";
+
+/** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
+export const TARGET_CAP = 25;
+const FULL_SHA = /^[0-9a-f]{40}$/;
+
+const runLabel = r => `CI run ${r.id} (${r.head_sha.slice(0, 9)})`;
+
+/** Why this merge commit's own tree did not execute the journeys, in one clause. */
+async function skipReason({ gh, sha, first }) {
+  const files = await gh.compareFiles(first, sha);
+  if (files.length && files.length < 300 && files.every(f => isDocsOnlyPath(f))) {
+    return "documentation only, so the CI classifier sent it down the docs-only path and no journey ran on it";
+  }
+  return "its pull-request run did not execute the journeys (not a UI-relevant change), so nothing tested a journey on it";
+}
+
+/**
+ * Did this commit's own tree actually run the journeys? For a merge commit the only run that can have done so is the
+ * pull-request run of its second parent: a push to main has no journey lane at all.
+ */
+export async function journeyEvidence({ gh, sha }) {
+  const parents = await gh.commitParents(sha);
+  if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
+  const [first, head] = parents;
+  const prRuns = (await gh.ciRunsOf(head)).filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.head_sha === head && r.status === "completed");
+  const tested = prRuns.filter(r => r.conclusion === "success").sort((a, b) => b.id - a.id)[0];
+  if (!tested) return { qualified: false, why: "its pull request has no completed green CI run, so no journey ran on it" };
+  const jobs = await gh.ciJobs(tested.id);
+  if (!journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: true, run: tested, head };
+  return { qualified: false, why: await skipReason({ gh, sha, first }) };
+}
+
+/**
+ * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
+ * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
+ */
+export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP }) {
+  if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
+  const green = (await gh.greenMainRuns(cap))
+    .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, cap);
+  const gap = [];
+  for (const run of green) {
+    const sha = run.head_sha;
+    // Production already runs this commit: nothing is owed, and the caller decides what that means.
+    if (sha === deployed) return { target: sha, gap, nothingOwed: true };
+    // Guard 1: never a downgrade. A commit production does not descend from is never a target.
+    if (!isAncestor(deployed, sha)) {
+      gap.push({ sha, why: `not a descendant of the deployed ${deployed.slice(0, 9)}, so deploying it would go backwards` });
+      continue;
+    }
+    const evidence = await journeyEvidence({ gh, sha });
+    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+    gap.push({ sha, why: evidence.why });
+  }
+  // Guard 2: the cap refuses rather than reaching further back.
+  return { target: null, gap, refused: green.length >= cap ? `no commit among main's newest ${cap} green runs has journey evidence` : "no commit on main has journey evidence" };
+}
+
+/** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */
+export function targetLines(result) {
+  const line = gapLine(result);
+  const stderr = line ? [`deploy gap: ${line}`] : [];
+  return { stdout: result.target ?? "", stderr, summary: `- deploy target: \`${result.target}\`${stderr.length ? `\n- ${stderr.join("\n- ")}` : ""}\n` };
+}
+
+/** One line per skipped commit, for the deploy output. */
+export function gapLine({ target, gap }) {
+  if (!gap.length) return "";
+  return `${gap.length} main commit${gap.length === 1 ? "" : "s"} skipped ahead of ${target.slice(0, 9)}: ${gap.map(g => `${g.sha.slice(0, 9)} (${g.why})`).join("; ")}`;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const arg = name => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] ?? "" : ""; };
+  const deployed = arg("--deployed");
+  const cap = Number(arg("--cap")) > 0 ? Number(arg("--cap")) : TARGET_CAP;
+  const env = process.env;
+  const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN });
+  const { execFileSync } = await import("node:child_process");
+  const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
+  const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap });
+  if (!result.target) {
+    console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
+    process.exit(1);
+  }
+  // The caller captures this script's stdout into a shell variable, so stdout is the sha and nothing else. A
+  // "deploy target: " prefix or a gap line here becomes part of the target string and the deploy decision then
+  // refuses a sha it cannot parse - which is exactly what happened on the first dispatch (18:26Z, run 52152130587:
+  // "no readable green main commit" with a target of "deploy target: deploy target: 2af99eadf...\ndeploy gap: ...").
+  // The human lines go to stderr, where they still land in the run log.
+  const lines = targetLines(result);
+  console.log(lines.stdout);
+  for (const line of lines.stderr) console.error(line);
+  if (env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(env.GITHUB_STEP_SUMMARY, lines.summary);
+  }
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  main().catch(error => {
+    console.log(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

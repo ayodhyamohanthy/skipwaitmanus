@@ -53,5 +53,5 @@
 
 ## Status
 
-- REFER-verify-invite-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in), 27 Dec 2026, main `3ac26a5ed`; no implementation yet.
+- REFER-verify-invite-header-return: done — b09af5433 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 63de — 2026-12-27 — branch agent/queue/refer-verify-invite-header-return. Built: `client/src/lib/referrerSignIn.ts` extends `referrerDoorReturnTo` with a `/verify` branch keeping validated `invite` (INVITE_CODE), `company` (normalizeAlertDomain) and request `returnTo` (`/referrer?request=<n>` or `/queue?request=<n>`) in fixed order, dropping invalid/unknown params; `referrerPageReturnTo` stays request-only as the packet asks. Red-first pins in `referrerSignIn.test.ts` and `appShell.test.tsx`; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; live readback pending the merged deploy.
 - Re-synced to main `2af99eadf` after D-1340 (`REFER-coverage-invite-header-return`) landed: the shell's signed-out Sign in now calls `referrerDoorReturnTo` (`referrerSignIn.ts:88-96`) and Give a referral uses the same door target (`AppShell.tsx:114`), so the `/verify` branch belongs in `referrerDoorReturnTo` while `referrerPageReturnTo` stays unchanged; no other decision after D-1362 changes this packet (`syncedTo: D-1362`).
