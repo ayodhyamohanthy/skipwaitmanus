@@ -39072,7 +39072,7 @@
       "lane": "jobs-workday-work-mode",
       "branch": "agent/queue/jobs-workday-work-mode",
       "status": "todo",
-      "syncedTo": "D-1293",
+      "syncedTo": "D-1304",
       "dependsOn": [],
       "owns": [
         "server/jobSources/workday.ts",
@@ -39267,7 +39267,7 @@
       "tier": 2,
       "lane": "refer-accepted-actions-consent-band",
       "branch": "agent/queue/refer-accepted-actions-consent-band",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1304",
       "dependsOn": [],
       "epic": "ROADMAP",
