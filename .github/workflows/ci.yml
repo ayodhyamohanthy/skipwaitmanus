@@ -5,6 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # QUEUE-main-light (owner, 27 Dec 2026): the journey suite leaves the per-push path and keeps a cadence. Pull-request
+  # runs test the merge ref, which is the tree main has if that PR merges alone; they do not test two PRs merged one
+  # after the other, and semantic conflicts between separately-green changes are the one class only a main run catches.
+  # Nightly rather than every six hours: a scheduled run executes every job, not only the journeys, so each one costs a
+  # full suite. Nightly is the cadence the pool can take today; moving to six-hourly is this one line.
+  schedule:
+    - cron: "17 3 * * *"
   merge_group:
     types: [checks_requested]
 
@@ -487,6 +494,7 @@ jobs:
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
+        id: build
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
@@ -494,6 +502,14 @@ jobs:
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
+      # PERF-explore-company-lcp: the /explore/<slug> document inlines a hand-copied slice of the app stylesheet. This
+      # fails when that copy and the stylesheet the build just produced disagree about a class the company snapshot
+      # paints, when a class the renderer emits is styled by neither, or when there is no built sheet to compare to.
+      - name: Inlined company CSS agrees with the built stylesheet
+        # Gated on the build's own outcome rather than the classifier: the check needs dist and nothing else, and the
+        # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
+        if: ${{ steps.build.outcome == 'success' }}
+        run: node scripts/check-company-critical-css.mjs
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
@@ -512,6 +528,11 @@ jobs:
   # request for a reason that is not a breach.
   e2e-shard:
     name: e2e journeys (shard ${{ matrix.shard }}/4)
+    # QUEUE-main-light (owner, 27 Dec 2026): the journey suite runs on pull requests, where a red can still stop a
+    # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
+    # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
+    # aggregate and the production build - not to re-prove journeys the pull request already proved.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -761,6 +782,13 @@ jobs:
           set -euo pipefail
           if [ "$SHARD_RESULT" = "success" ]; then
             echo "All four e2e shards passed."
+            exit 0
+          fi
+          # QUEUE-main-light: the shards do not run on a push to main, so there this job has nothing to aggregate and a
+          # skipped shard is the design rather than a hidden failure. It still always starts, and a skipped shard on a
+          # pull request or on the scheduled run is still reported red below.
+          if [ "$SHARD_RESULT" = "skipped" ] && [ "${{ github.event_name }}" = "push" ]; then
+            echo "No e2e shards on ${{ github.event_name }} by design; nothing to aggregate."
             exit 0
           fi
           echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."

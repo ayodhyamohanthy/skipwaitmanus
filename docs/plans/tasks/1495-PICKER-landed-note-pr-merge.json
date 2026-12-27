@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-landed-note-pr-merge",
+  "title": "A landed report that names its PR but no merge sha (\"PR #5972 merged (docs-only re-sync to D-1321: ...)\") leaves the docs-only landing guard fail-open, so the picker handed AGENT-ACT-resume-remove as a resync to set an unbuilt row done - resolve the named PR's merge commit for the docs-only check",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-landed-note-pr-merge.md",
+  "tier": 2,
+  "lane": "picker-landed-note-pr-merge",
+  "branch": "agent/queue/picker-landed-note-pr-merge",
+  "status": "todo",
+  "syncedTo": "D-1330",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-landed-note-pr-merge.md",
+    "docs/plans/tasks/1495-PICKER-landed-note-pr-merge.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, board truth: red, blocked and re-sync rows; D-942, D-1040, D-1125, D-1212, D-200, D-437), 27 Dec 2026, main 49e55677b. Landed report 5c330c439 (session 1b21, 11:27:54Z) on AGENT-ACT-resume-remove says 'PR #5972 merged (docs-only re-sync to D-1321: ...)' with no merge sha. reportMergeSha (scripts/nextTaskCore.mjs:1351-1357) returns null; reportMergeDocsOnly (scripts/next-task.mjs:1404-1414) undefined; isDocsOnlyLanding false (:1363-1364); reportedLanded true (:1413); reportGap landed-report-not-done (:1414-1415). The 11:30Z claim handed NEXT: RESYNC AGENT-ACT-resume-remove on lock agent/architect/agent-act-resume-remove to set its status done. PR #5972 merged 2026-12-27T11:25:20Z as 5254392ceac499c2c8b84dbcae22799411d4670d and changed only docs/plans/AGENT-ACT-resume-remove.md. The row is unbuilt: main has no /api/agent/v1/requests/:requestId/resumes route in server/seekerAgentRoutes.ts (only /api/agent/v1/resumes at :4024,:4039,:4081), no server/seekerAgentRequestResumes.test.ts, packet and row todo. Appending a landed report naming 5254392cea (7f1218377) made the guard docs-only and the row was handed as a build. Fix per packet: read PR #<n>/pull request #<n> from the newest landed note when reportMergeSha is null, resolve number to merge_commit_sha from the merged pull requests the picker already loads, run the same git diff --name-only --no-renames <merge>^ <merge> docs-only check, keep D-1125 fail-open for unknown PR/unreadable diff and keep every existing reportMergeSha/isRegistrationLanding form and the report stream; red-first scripts/nextTask.test.ts cases. No product, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-landed-note-pr-merge.md."
+}
