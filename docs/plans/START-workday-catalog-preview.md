@@ -6,7 +6,7 @@
 | Lane / branch | `start-workday-catalog-preview` / `agent/queue/start-workday-catalog-preview` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `a404b9353`, D-1296, D-754, D-763, D-866, D-781, D-469, D-1099 |
+| Checked | main `74b1f225b`, D-1303, D-1296, D-754, D-763, D-866, D-781, D-469, D-1099 |
 
 ## Why
 
