@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "process-deploy-lag-structural",
   "branch": "agent/instinct/deploy-lag-structural-20261227",
-  "status": "todo",
+  "status": "owner",
   "syncedTo": "D-1241",
   "dependsOn": [],
   "owns": [
