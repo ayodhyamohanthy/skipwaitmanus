@@ -1,6 +1,6 @@
 # ADMIN-funnel-seen-referrer: the activation funnel's "Seen by a verified referrer" step counts visibility (`coverageVisibleAt`), not a referrer who saw the ask
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1388.md) · `agent/queue/admin-funnel-seen-referrer` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1391.md) · `agent/queue/admin-funnel-seen-referrer` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads `/admin/flow-health` to see where the seeker journey drops between sign-in, a sent request and an accepted referral (D-054, D-018). The funnel's fourth measured request step is labelled **"Seen by a verified referrer"**, but it counts every ask whose `coverageVisibleAt` is set — and that column is set at creation for every ask that is not waiting for coverage. A personal-link ask sent to one employee who never opens it, or a queue ask nobody reads, shows 100% "seen"; the panel's "seen" conversion is really "became visible to a company", and the real drop from visible to opened is invisible.
 
@@ -26,7 +26,7 @@
   - Map `resourceId` to positive safe integers (ignoring anything else) and pass the list as `viewedRequestIds` to `buildActivationFunnel` at `:4959`. A failed read fails the health read as today — never shown as zero.
 - **`shared/activationFunnel.test.ts`** (red first)
   - `coverageVisibleAt` alone reports 0 seen (fails before: 1); a cohort request named once or twice in `viewedRequestIds` reports 1; a `claim` or `approve` transition with no view id reports 1; a request with `coverageVisibleAt: null` and a view id reports 1; view ids outside the cohort are ignored; update the six existing seen expectations to pass the views/decisions their fixtures imply; sandbox/operator/scope/window cases stay green.
-- **`docs/plans/ADMIN-funnel-seen-referrer.md`** and **`docs/plans/rows/1639-ADMIN-funnel-seen-referrer.json`** — row state only.
+- **`docs/plans/ADMIN-funnel-seen-referrer.md`** and **`docs/plans/rows/1646-ADMIN-funnel-seen-referrer.json`** — row state only.
 
 **Not in scope:** no change to the panel copy or labels, the contract fields other than the new optional input, the API shape, the visit/ask-drafted/sign-in/accepted/referred steps, the referrer routes or their events, writers, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Counts only: no person, email or request text enters the contract.
 
@@ -46,7 +46,7 @@
 ## Sources
 
 - `shared/activationFunnel.ts:60,175,241-242,348`; `server/db.ts:3438,3963-3965,4662,4903-4959`; `server/privateReferralRoutes.ts:1979-2019,2175,2189,2194,2209`; `client/src/pages/MyCompanyInbox.tsx:240-253`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:130-138`; `shared/activationFunnel.test.ts:99,119,146,260,375,397`.
-- D-1388, D-054, D-018, D-153, D-437, D-434, D-200, D-085, D-515.
+- D-1391, D-054, D-018, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
