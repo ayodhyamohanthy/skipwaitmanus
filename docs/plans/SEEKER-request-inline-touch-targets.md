@@ -47,4 +47,5 @@
 
 ## Status
 
-- SEEKER-request-inline-touch-targets: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay), 28 Dec 2026, main `47ba2763e`; no implementation yet.
+- SEEKER-request-inline-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · 6a62 — 2026-12-28 — branch agent/queue/seeker-request-inline-touch-targets
+- SEEKER-request-inline-touch-targets: done — 942217696 — DeepSeek V4.1 Flash 1214 · 6a62 — 2026-12-28 — MyRequests.tsx :337 See plans and :415/:455 circles links + SeekerConversation.tsx :212 Thank, :213 Share proof, :307 Report or block carry max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center; red-first 4/4 failing in myRequests.touchTargets.test.tsx and seekerConversation.touchTargets.test.tsx, 48 passed across the five focused files. Probe 390x844: See plans 61.3x44, circles 347.6x44, Thank Maya 75.7x44, Share proof 74x44, Report or block 97.2x44; 1280x900: See plans 61.3x16, Thank Maya 75.7x20, Share proof 74x20, Report or block 97.2x16 (unchanged). Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · build 0 · full vitest 34271 passed, 6 pre-existing macOS env failures (3 script files fail on origin/main too). No server/API/schema/switch/env/dependency/money/login/privacy/legal change.
