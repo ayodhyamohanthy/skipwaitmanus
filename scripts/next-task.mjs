@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergeSha, documentationOnly,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
@@ -1408,12 +1408,35 @@ export function localState(read = tryGit) {
 }
 
 /**
+ * D-1330: number → merge commit for the merged pull requests the picker already loaded. An entry
+ * exists only when the pull request merged and carries a full merge commit sha.
+ */
+function mergedPullCommitsOf(mergedPulls) {
+  const commits = new Map();
+  for (const pull of Array.isArray(mergedPulls) ? mergedPulls : []) {
+    if (!pull?.merged_at || !Number.isSafeInteger(pull?.number)) continue;
+    const sha = String(pull?.merge_commit_sha ?? "");
+    if (/^[0-9a-f]{40}$/.test(sha)) commits.set(pull.number, sha);
+  }
+  return commits;
+}
+
+/**
  * D-1125: a landed report whose named merge changed only documentation is not the row's build landing.
  * One `git diff --name-only <merge>^ <merge>` on the merge the report names; an unreadable or empty diff
  * returns undefined so the caller keeps today's state (fail-open on evidence it cannot see).
+ * D-1330: when the note names no merge sha but names a pull request ("PR #5972 merged ..."), resolve its
+ * merge commit from the merged pull requests the picker already loaded and run the same diff.
  */
-export function reportMergeDocsOnly(note, read = tryGit) {
-  const sha = reportMergeSha(note);
+export function reportMergeDocsOnly(note, read = tryGit, mergedPullCommits = null) {
+  let sha = reportMergeSha(note);
+  if (!sha) {
+    const prNumber = reportMergePrNumber(note);
+    if (prNumber !== null && mergedPullCommits) {
+      const resolved = typeof mergedPullCommits.get === "function" ? mergedPullCommits.get(prNumber) : mergedPullCommits[prNumber];
+      sha = typeof resolved === "string" ? resolved : null;
+    }
+  }
   if (!sha) return undefined;
   const diff = read("diff", "--name-only", "--no-renames", `${sha}^`, sha);
   if (diff === null || diff === undefined) return undefined;
@@ -1426,6 +1449,7 @@ export function reportMergeDocsOnly(note, read = tryGit) {
 function loadReports(context) {
   const raw = tryGit("log", "-n", "500", "--format=%H%x1f%ct%x1f%s%x1f%b%x1e", `refs/remotes/origin/${REPORTS}`);
   if (!raw) return [];
+  const mergedPullCommits = mergedPullCommitsOf(context?.mergedPulls);
   const restored = new Set();
   const seen = new Set();
   return raw.split("\x1e").map(rec => rec.trim()).filter(Boolean).flatMap(rec => {
@@ -1437,7 +1461,7 @@ function loadReports(context) {
     if (!seen.has(report.id)) {
       seen.add(report.id);
       if (report.status === "landed") {
-        const docsOnly = reportMergeDocsOnly(report.note);
+        const docsOnly = reportMergeDocsOnly(report.note, tryGit, mergedPullCommits);
         if (docsOnly !== undefined) report.mergeDocsOnly = docsOnly;
       }
     }
@@ -1862,7 +1886,7 @@ async function state({ withRelease = false } = {}) {
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
   // PICKER-red-main-starvation (D-1231): the merged fix-main pull requests (GitHub deletes their branches on merge).
-  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks }), fixMainMerges: fixMainMergesOf(closedFirst, doc.repo) };
+  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks, mergedPulls: closedFirst }), fixMainMerges: fixMainMergesOf(closedFirst, doc.repo) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
