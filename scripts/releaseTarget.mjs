@@ -85,7 +85,8 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
 /** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */
 export function targetLines(result) {
   const line = gapLine(result);
-  return { stdout: result.target ?? "", stderr: line ? [`deploy gap: ${line}`] : [] };
+  const stderr = line ? [`deploy gap: ${line}`] : [];
+  return { stdout: result.target ?? "", stderr, summary: `- deploy target: \`${result.target}\`${stderr.length ? `\n- ${stderr.join("\n- ")}` : ""}\n` };
 }
 
 /** One line per skipped commit, for the deploy output. */
@@ -118,7 +119,7 @@ async function main() {
   for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `- deploy target: \`${result.target}\`${line ? `\n- ${line}` : ""}\n`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, lines.summary);
   }
 }
 
