@@ -35,4 +35,4 @@ Not in scope: any product screen, copy, API, server, schema, migration, switch, 
 
 ## Status
 
-- QA-device-accept-stability-ios: todo — registered by CEO review (27 Dec 2026); no build yet.
+- QA-device-accept-stability-ios: in progress — DeepSeek V4.1 Flash 1214 · 3301 — 2026-12-27 — branch agent/queue/qa-device-accept-stability-ios.
