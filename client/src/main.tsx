@@ -41,20 +41,37 @@ const InstalledAppBadge = lazyWithReload(() => import("./components/install/Inst
 // The browser fires beforeinstallprompt once, possibly before the lazy install UI mounts; capture it at boot.
 attachInstallCapture();
 
-const clientSentryActive = initClientSentry();
+// PERF-jobs-script-budget: neither SDK is needed for the first interaction, and both do module-level work on the
+// boot task. Sentry's capture path holds anything raised before it initialises (lib/sentry.ts), so deferring the
+// init keeps boot errors instead of dropping them - which is the only reason this is safe. Clarity injects a remote
+// script and carries no error role at all, so it simply waits.
+function scheduleIdle(task: () => void): void {
+  const idle = (window as { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  if (typeof idle === "function") idle(task, { timeout: 2000 });
+  else setTimeout(task, 1200);
+}
+let clientSentryActive = false;
+scheduleIdle(() => {
+  clientSentryActive = initClientSentry();
+  if (import.meta.env.DEV) {
+    console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
+  }
+});
 // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
 // letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).
 window.addEventListener("vite:preloadError", event => { if (reloadOnceForStaleChunk()) event.preventDefault(); });
 if (import.meta.env.DEV) {
-  console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
   window.__sentryTest = testClientSentry;
 }
-const clarityActive = initClarity();
+let clarityActive = false;
+scheduleIdle(() => {
+  clarityActive = initClarity();
+  if (import.meta.env.DEV) {
+    console.info(`[Clarity] replay reporting ${clarityActive ? "ACTIVE" : "INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"}`);
+  }
+});
 // Apply the stored cookie choice on every entry route, not only when the home page mounts the banner.
 applyAnalyticsConsent(readCookieConsent());
-if (import.meta.env.DEV) {
-  console.info(`[Clarity] replay reporting ${clarityActive ? "ACTIVE" : "INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"}`);
-}
 if (typeof window !== "undefined") {
   // SENTRY-chunk-anywhere: an import that failed outside a lazy route used to leave a blank page with no
   // recovery. Any stale-chunk failure a window handler sees now gets the same single reload, and only a failure
