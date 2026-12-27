@@ -46,4 +46,4 @@
 
 ## Status
 
-- PLANS-cancelled-return-notice: registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay) on `docs/ceo-review-plans-cancelled-return-20261227`; `todo`, no implementation yet.
+- PLANS-cancelled-return-notice: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · d273 — 2026-12-27 — branch agent/queue/plans-cancelled-return-notice
