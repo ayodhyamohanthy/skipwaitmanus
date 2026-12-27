@@ -166,6 +166,29 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
+  // REFER-coverage-invite-header-return (D-1340): a colleague's coverage invite link keeps its company
+  // and invite code through the header Sign in and the shell's Refer / Give a referral link.
+  it("signed out on a coverage invite link, the header Sign in and the refer links keep the invite through the door", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc_123");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const expected = "/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com%26invite%3Dabc_123";
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe(expected);
+      const giveReferral = screen.getAllByTestId("goal-give-referral");
+      expect(giveReferral.length).toBeGreaterThan(0);
+      for (const link of giveReferral) expect(link.getAttribute("href")).toBe(expected);
+      unmount();
+      window.history.replaceState({}, "", "/referrer");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+      for (const link of screen.getAllByTestId("goal-give-referral")) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("signed out, renders Sign in as one interactive element - no button nested in the link and no link nested in a button", () => {
     state.signedIn = false;
     for (const route of ["/referrer", "/referrer-home", "/referrer-setup", "/referrer/impact", "/verify", "/settings"]) {

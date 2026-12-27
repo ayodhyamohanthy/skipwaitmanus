@@ -284,3 +284,40 @@ describe("directory company SEO navigation", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-seo/"))).toBe(false);
   });
 });
+
+// COMPANY-seo-initials (D-1352): the SEO company page badge must match the directory's canonical initials
+// once loaded, and use the shared two-word rule while the directory read is pending.
+describe("SEO company page initials badge", () => {
+  const badgeInitials = () => document.querySelector('header span[aria-hidden="true"]')?.textContent?.trim();
+
+  it("shows the directory's canonical initials for Stripe instead of the first two letters of its name", async () => {
+    const stripeSeo = documentFor("stripe", "stripe.com", "Stripe");
+    const stripe = { ...company, slug: "stripe", name: "Stripe", initials: "S", domains: ["stripe.com"] };
+    bootstrap(stripeSeo);
+    const fetchMock = vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? stripeSeo : { company: stripe }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount("/explore/stripe");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/companies/stripe"))).toBe(true));
+    await waitFor(() => expect(badgeInitials()).toBe("S"));
+    expect(badgeInitials()).not.toBe("ST");
+  });
+
+  it("keeps an admin's canonical initials override on the SEO company page", async () => {
+    const skipwaitSeo = documentFor("skipwait", "skipwait.me", "skipwait.me");
+    const skipwait = { ...company, slug: "skipwait", name: "skipwait.me", initials: "SW", domains: ["skipwait.me"] };
+    bootstrap(skipwaitSeo);
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? skipwaitSeo : { company: skipwait })));
+    mount("/explore/skipwait");
+    await waitFor(() => expect(badgeInitials()).toBe("SW"));
+  });
+
+  it("derives the badge with the shared two-word rule while the directory read is pending", async () => {
+    const kornFerrySeo = documentFor("korn-ferry", "kornferry.com", "Korn Ferry");
+    bootstrap(kornFerrySeo);
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    mount("/explore/korn-ferry");
+    await screen.findByRole("heading", { name: job.title });
+    expect(badgeInitials()).toBe("KF");
+    expect(badgeInitials()).not.toBe("KO");
+  });
+});
