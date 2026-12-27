@@ -42,3 +42,4 @@ Not in scope: any schema, migration, route, API shape beyond the additive `windo
 ## Status
 
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1406`, no dependencies. No code change; packet is the build handoff.
+- ADMIN-instrumentation-health-window: in progress — DeepSeek V4.1 Flash 1214 · e795 — 2026-12-28 — branch agent/queue/admin-instrumentation-health-window
