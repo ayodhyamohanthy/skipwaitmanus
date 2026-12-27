@@ -11,7 +11,9 @@
 // email, a user id or request text — the panel is admin-only, and the columns
 // are counts.
 import { z } from "zod";
+import { isBandedPlan } from "./acceptedAskCost";
 import { isDemandEligibleSeeker } from "./companyDemand";
+import { isPaidPlanActive } from "./planEntitlements";
 
 /** Four weeks: long enough to see a trend, short enough to act on. */
 export const BASELINE_WINDOW_DAYS = 28;
@@ -148,6 +150,31 @@ export function isExternalReferrerDomain(domain: string | null | undefined, oper
   const normalized = (domain ?? "").trim().toLowerCase();
   if (!normalized) return false;
   return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
+}
+
+/** The wallet fields the paid-in-force rule reads: plan ids and term clocks only, no identity. */
+export type PaidWalletInForce = {
+  plan: string;
+  subscriptionStatus: string | null;
+  subscriptionCurrentTermStart: Date | null;
+  subscriptionCurrentTermEnd: Date | null;
+};
+
+/**
+ * True while a wallet's paid plan is in force at `nowMs` (D-018, D-153). A banded
+ * plan follows activeBand (PAY-cancel-keeps-term): it counts while its status is
+ * active, non_renewing or cancelled and its paid term covers now, so a cancelled
+ * wallet inside its term still counts and term end ends it. A catalog plan follows
+ * isPaidPlanActive. Any other stored plan (Free, retired Pro/Max, reserved ids) is
+ * not paid.
+ */
+export function isPaidWalletInForce(wallet: PaidWalletInForce, nowMs: number): boolean {
+  if (isBandedPlan(wallet.plan)) {
+    return (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing" || wallet.subscriptionStatus === "cancelled") &&
+      wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= nowMs &&
+      wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > nowMs;
+  }
+  return isPaidPlanActive(wallet, new Date(nowMs));
 }
 
 /** Fields the verified-referrer coverage rule reads: counts and dates only, no identity. */

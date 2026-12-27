@@ -1,6 +1,6 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl, smartRecruitersJobLinkFromUrl } from "../shared/jobLinkHosts";
 import { ownJobPageId } from "../shared/jobPath";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
@@ -157,6 +157,19 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
         if (board?.isJobUrl && board.externalId) {
           try {
             const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJob({ provider: board.provider, boardToken: board.boardToken, externalId: board.externalId }));
+            if (match) result = catalogPreview(canonicalUrl, match);
+          } catch { /* A catalog read failure falls back to today's answer. */ }
+        }
+      }
+      // START-smartrecruiters-preview (D-1296): a SmartRecruiters job link the catalog holds answers
+      // from its verified catalog row by board token and posting id. The host stays forbidden and is
+      // never fetched; a miss, timeout or error falls through to today's forbidden-host answer. Workday
+      // and every other forbidden host never reach the catalog lookup.
+      if (!result && forbidden && deps.lookupCatalogJob) {
+        const job = smartRecruitersJobLinkFromUrl(canonicalUrl);
+        if (job) {
+          try {
+            const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJob(job));
             if (match) result = catalogPreview(canonicalUrl, match);
           } catch { /* A catalog read failure falls back to today's answer. */ }
         }
