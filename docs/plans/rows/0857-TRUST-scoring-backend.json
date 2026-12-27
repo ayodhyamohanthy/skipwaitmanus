@@ -1,0 +1,26 @@
+{
+  "id": "TRUST-scoring-backend",
+  "title": "Two-sided quality rating backend aggregation from corroborated referral & outcome tables plus GET /api/trust/score-summary (D-478)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TRUST-two-sided-scoring.md",
+  "tier": 1,
+  "lane": "trust-scoring-backend",
+  "branch": "agent/queue/trust-scoring-backend",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [
+    "TRUST-scoring-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/twoSidedScoringService.ts",
+    "server/twoSidedScoringRoutes.ts",
+    "server/twoSidedScoring.test.ts",
+    "server/_core/index.ts",
+    "docs/plans/TRUST-two-sided-scoring.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-478 v1.1 authenticated private score aggregation & pre-accept anonymized readiness projection behind TRUST_SCORING_ENABLED = false."
+}

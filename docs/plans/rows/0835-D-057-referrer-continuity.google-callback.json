@@ -1,0 +1,26 @@
+{
+  "id": "D-057-referrer-continuity.google-callback",
+  "title": "Google linking callback dispatched on the existing redirect before ordinary sign-in (cutover step 3)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-google-callback",
+  "branch": "agent/queue/d057-continuity-google-callback",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.routes"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/_core/workosAuth.ts",
+    "server/_core/workosAuth.test.ts",
+    "server/_core/workosSession.ts",
+    "server/_core/workosIdentity.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet step 3: purpose-discriminated branch on the registered URI; purpose confusion, another source or missing proof refuses; ordinary login and admin callbacks unchanged; the password fragment goes to personal/password/confirm, never the reset finalizer.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

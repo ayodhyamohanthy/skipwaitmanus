@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-supply-domain-family.md",
+  "syncedTo": "D-828",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ADMIN-supply-domain-family",
+  "title": "The D-064 corridor list and flow-health coverage gaps split a multi-domain company by email domain: group waiting demand, verified coverage and coverage gaps across a listed company's whole domain family (D-064, D-018, D-610, D-363)",
+  "lane": "admin-supply-domain-family",
+  "branch": "agent/queue/admin-supply-domain-family",
+  "owns": [
+    "shared/flowBaseline.ts",
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.ts",
+    "server/db.ts",
+    "server/flowBaseline.test.ts",
+    "server/flowHealth.test.ts",
+    "shared/flowBaseline.test.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-supply-domain-family.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-828 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:86-123,195-216 builds coverageByDomain from profiles.workEmailDomain and waitingByDomain from jobs.company and marks uncovered by exact-domain coverage; server/flowBaselineSource.ts:58 loadCompanyDomains has no isPrimary and no listed filter; shared/flowBaseline.ts:191-201 computeCoverageGaps compares exact domains; server/db.ts:4578 calls it. Delivery resolves the listed domain family (resolveListedCompanyDomainFamily, D-363), public demand counts across all of a company's domains (shared/companyDemand.ts:103-116), and directory presence joins every domain (server/companyDirectory.ts:26-49). Live 20 Dec 2026: /api/companies?limit=1000 has 749 companies, one multi-domain: go-neutrinos (neutrinos.com primary + goneutrinos.com alias); /api/companies/go-neutrinos answers referrerPresence present; SUPPLY_SPRINT.md:47 lists goneutrinos.com. Fixture on main 308b93785 (one listed company with both domains, one fresh available referrer at neutrinos.com, 2 asks at goneutrinos.com + 1 at neutrinos.com): demand goes from two rows to one, coverage waitingAsks 1 not 3, latest week uncovered 2, coverageGaps false gap goneutrinos.com verifiedCoverage 0. Fix: pure company-domain-family helper in shared/flowBaseline.ts (listed family maps to primary domain; unlisted/hidden stay exact singletons); optional company-domain input in computeCoverageGaps keeping the 3-argument call unchanged; loadCompanyDomains returns {companyId,domain,isPrimary} for listed companies; group waiting/coverage/demand/uncovered/coverageSummary in server/flowBaseline.ts; pass family rows in server/db.ts getReferralFlowHealth; one note line in GoalFlowBaselinePanel.tsx; red-first tests in server/flowBaseline.test.ts, server/flowHealth.test.ts, shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. Shares shared/flowBaseline.ts, server/db.ts and tests with open ADMIN-coverage-gaps-summary (D-820) and ADMIN-supply-counts (D-805). No schema, migration, API shape break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+}

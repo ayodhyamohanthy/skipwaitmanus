@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-block-dedupe",
+  "title": "A task reported blocked is not handed out again until new evidence exists, and the reporting session moves on (D-346 (5))",
+  "row": "D-134",
+  "packet": "docs/plans/D-344-unblock.md",
+  "tier": 2,
+  "lane": "picker-blocks",
+  "branch": "agent/queue/picker-block-dedupe",
+  "status": "done",
+  "syncedTo": "D-355",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskBlockDedupe.test.ts"
+  ],
+  "note": "Build docs/plans/D-344-unblock.md row 3. Shares picker files with PROCESS-session-review-independence under D-314: the second lander merges main and keeps both changes."
+}

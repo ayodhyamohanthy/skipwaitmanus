@@ -1,0 +1,24 @@
+{
+  "id": "QA-test-inbox",
+  "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "qa-test-inbox",
+  "branch": "agent/queue/qa-test-inbox",
+  "status": "done",
+  "syncedTo": "D-518",
+  "dependsOn": [
+    "QA-test-inbox-signin"
+  ],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/liveQaInbox.mjs",
+    "scripts/liveQaInbox.test.ts",
+    "docs/plans/FINAL-open-all.md",
+    "scripts/live-qa-inbox.mjs",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link. Packet §§4.2–4.2.2, D-491/D-516: prerequisite QA-test-inbox-signin supplies real fixed-identity OTP sign-in proof and pure reusable mailbox helpers; retain this row's seeker sign-in/data-export-ready/Referred scope and full acceptance. Reader fails closed on missing protected keys; use strict namespace/tag/time/new-message-id and in-memory challenge correlation, ordinary verification and the fixed canonical identity. Reuse the prerequisite's fake-provider/MySQL and exact green-main deployment/binding proof; no transport constant flip belongs to this row and a missing owner secret binding cannot fake success. Mask code, email, link and cookies; no HAR, sensitive traces or body artifacts. Referred-mail proof remains mandatory when FIRSTVISIT-seeker-email-steps lands, as a separate later phase without adding a row dependency. Partial OTP proof never marks this whole inbox row done; all required emails must arrive once with the right link. SANDBOX_EMAIL_TRANSPORT_ENABLED=false remains the rollback owned by the focused sign-in row.",
+  "epic": "FINAL-open-all"
+}

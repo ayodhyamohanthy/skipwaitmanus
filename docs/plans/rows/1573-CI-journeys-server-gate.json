@@ -1,0 +1,20 @@
+{
+  "id": "CI-journeys-server-gate",
+  "title": "A PR that changes server/ or drizzle/ skips the e2e journeys, so #5586 and #5656 merged green and turned main red; add those runtime paths to the journey filter",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CI-journeys-server-gate.md",
+  "tier": 2,
+  "lane": "ci-journeys-server-gate",
+  "branch": "agent/queue/ci-journeys-server-gate",
+  "status": "done",
+  "syncedTo": "D-1278",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/CI-journeys-server-gate.md",
+    "docs/plans/tasks/1479-CI-journeys-server-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, open bug/incident issues focus; D-085, D-082, D-1231, D-1275): origin/main 5f343939e, 25 Dec 2026. The 'Does this change reach a journey?' step (.github/workflows/ci.yml:558-587, regex :582) runs the four e2e shards on a branch push only when the diff touches client/, e2e/, shared/, design/, index.html, vite/tailwind/postcss, package.json, pnpm-lock.yaml, ci.yml, scripts/e2e, tsconfig, vitest.config or vitest.setup; its comment (:580-581) excludes server/ on the premise that it cannot decide whether a journey runs. False: scripts/e2e-server.mjs (header lines 4-20) pushes the base schema, runs scripts/apply-deploy-migrations.sh twice against MySQL and runs dist/index.js, so server/ and drizzle/ are journey runtime. Two materialized incidents: PR #5586 (server/jobSources/catalogSyncStore.ts) PR CI run 51778800706 logged the skipped-journey line (shard 1 job 160073118575, 11:40:20Z), shards finished in 30-46 s, e2e journeys green; merged 12:11:06Z as 822d9cd35; main run 51782980480 failed, issue #5628 filed 12:39:26Z with e2e/job-catalog-sync.e2e.ts:330 x3 lastSeenAt 12:00 vs 13:00 and e2e/catalog-sync-scale.e2e.ts:142/:198 written updated 0 vs 1000 and :214 deadlock (4 of 300 boards); main red 12:11:09Z to 13:09:10Z when run 51787349544 on red-main fix #5629 (3544ab7dc) went green (58 min, 8 red runs). PR #5656 (drizzle/deploy/0191_catalog_job_last_full_read.sql, drizzle/schema.ts, functions/jobs/[id].ts, server/jobExplorerStore.ts, server/jobSources/*) PR CI run 51817118125 logged the same line (shard 1 job 160195297854, 16:49:49Z), shards 40-50 s, e2e journeys green; merged 17:21:09Z as 7a505217b; main runs 51821083320, 51824939586, 51826564642, 51830133849 failed on 13 journey tests (Zod Unrecognized key lastFullReadAt in e2e/jobs-index.e2e.ts:328 and board-discovery-release.e2e.ts:144; Unknown column lastFullReadAt in e2e/jobs-results.e2e.ts:18, e2e/job-catalog-sync.e2e.ts x7 and e2e/catalog-sync-scale.e2e.ts x3, replay list e2e/job-catalog-sync.e2e.ts:22-30 omits 0191); issue #5667 filed 18:10:24Z; main red from 17:21:09Z, fix-main-8486be20 claimed 18:40:34Z with no commit by 19:07Z. Cost: journey shards run 5.6-6.7 min in parallel (green run 51807047060), free minutes on a public repo, so about 6 min wall clock per server/drizzle PR push vs 58 + 106+ min red main on 25 Dec. No queue row (1,571 rows) or open PR (99 at 19:06Z) covers the filter. Fix per packet: add server/ and drizzle/ to the :582 regex and fix the comment, keep docs/ and other workflows out, leave functions/ out because the harness never loads it, pin the path list in scripts/ciMarkerSkip.test.ts (red-first). No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+}

@@ -1,0 +1,27 @@
+{
+  "id": "STORY-trust-landing",
+  "title": "Signed-out landing and page title tell the trust and matching story: verified, matched, private, the employee decides, nobody is paid for a yes (D-323)",
+  "row": "D-323",
+  "packet": "docs/plans/STORY-trust-matching.md",
+  "epic": "D-323",
+  "tier": 2,
+  "lane": "story-landing",
+  "branch": "agent/queue/story-trust-landing",
+  "status": "done",
+  "syncedTo": "D-323",
+  "dependsOn": [],
+  "owns": [
+    "shared/landingContent.ts",
+    "client/src/pages/GoalLandingV9.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "client/index.html",
+    "client/src/pages/GoalLandingV9.test.tsx",
+    "client/src/pages/GoalLanding.test.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/prerenderOutput.test.ts",
+    "server/appTitle.test.ts",
+    "design/goal-ui/captures/story-trust/**"
+  ],
+  "note": "Packet section 2. Words only: exact old-to-new strings are listed there; two new fair-rule lines; no layout, flag, price or behaviour change. Money sentences from shared/moneyCopy.ts stay byte-identical (D-180 rows own them). Shares files with PRICING-banded-oct25, D-180-a-free-asks-chip and D-176-public-claims: no dependency (D-314), the later lander merges main and keeps both. Before the official-process line ships, re-verify the server still refuses an acceptance without ethicsConfirmed. Captures of / signed out at 1280 and 390. Registered last in the list (FIFO, Oct 31)."
+}
