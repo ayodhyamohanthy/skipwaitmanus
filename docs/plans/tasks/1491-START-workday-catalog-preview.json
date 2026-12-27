@@ -7,7 +7,7 @@
   "lane": "start-workday-catalog-preview",
   "branch": "agent/queue/start-workday-catalog-preview",
   "status": "todo",
-  "syncedTo": "D-1308",
+  "syncedTo": "D-1312",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
