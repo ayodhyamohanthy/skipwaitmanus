@@ -7,7 +7,7 @@
   "lane": "decision-id-assign-push-blocked",
   "branch": "agent/queue/decision-id-assign-push-blocked",
   "status": "todo",
-  "syncedTo": "D-1336",
+  "syncedTo": "D-1344",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
