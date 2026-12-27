@@ -205,20 +205,27 @@ export async function openReviewerSignInForm(
   page.on("response", onResponse as never);
   try {
     let lastError = "";
+    let landed = "";
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-        // Wait for the form itself, not the document: it is client-rendered, so a document that answered is not proof.
-        const visible = await page.getByLabel(REVIEWER_FORM_LABEL)
-          .waitFor({ state: "visible", timeout: timeoutMs })
-          .then(() => true).catch(() => false);
-        if (visible) return;
+        landed = page.url();
+        const pathname = new URL(landed).pathname.replace(/\/+$/, "") || "/";
+        // A redirect or a missed arrival cannot show the form on another path: retry at once rather than waiting out
+        // the whole form timeout on the wrong page.
+        if (pathname === "/reviewer-sign-in") {
+          // Wait for the form itself, not the document: it is client-rendered, so a document that answered is not proof.
+          const visible = await page.getByLabel(REVIEWER_FORM_LABEL)
+            .waitFor({ state: "visible", timeout: timeoutMs })
+            .then(() => true).catch(() => false);
+          if (visible) return;
+        }
       } catch (error) {
         lastError = (error as Error)?.message ?? String(error);
       }
       if (attempt < attempts) await page.waitForTimeout(gapMs);
     }
-    throw new Error(`the reviewer sign-in form did not appear after ${attempts} attempts at /reviewer-sign-in (the device showed ${page.url()})`
+    throw new Error(`the reviewer sign-in form did not appear after ${attempts} attempts at /reviewer-sign-in (the device showed ${landed || page.url()})`
       + `${lastError ? ` [last error: ${lastError.slice(0, 200)}]` : ""}`
       + ` [redirects: ${redirects.join(" | ") || "none"}] [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
   } finally {
