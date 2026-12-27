@@ -5,6 +5,7 @@
 // (idempotency key, slot and per-company caps, sign-in hand-off with a saved
 // prefill). The parent owns where the composer lives and what closing means.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { reportFunnelStep } from "@/lib/funnelStep";
 import { companyDirectoryKeys } from "@/lib/companyDirectory";
 import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
 import { emptyPostRuleAnswers, isPostRulesComplete, serializePostRuleAnswers, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -1113,6 +1114,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     try {
       await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
+      // FUNNEL-drawer-open: a saved draft is the strongest abandonment signal we have - they asked us to keep it and
+      // did not send - so it is counted here, after the row is written, never on a failed save.
+      reportFunnelStep("ask_drafted_from_search");
       setDraftState("saved");
     } catch (reason) {
       setDraftState("idle");
