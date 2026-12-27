@@ -60,7 +60,11 @@ export function sitemapHost(token: string): string | null {
 export function parseSitemapLocs(xml: string): string[] {
   const text = String(xml ?? "");
   const locs: string[] = [];
-  for (const match of text.matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)) {
+  // A loop over exec rather than matchAll: this project compiles without downlevelIteration, so a RegExp string
+  // iterator is a type error here even though it is fine at runtime (TS2802).
+  const pattern = /<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
     const value = match[1]?.trim();
     if (value) locs.push(value);
   }
@@ -130,7 +134,26 @@ export function cursorOfEtag(etag: string | null | undefined): number {
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-export type SitemapJobFacts = { title: string; country: string | null; location: string | null };
+export type SitemapJobFacts = { title: string; country: string | null; location: string | null; postedAt: string | null };
+
+/**
+ * The date a posting page states, as `yyyy-mm-dd`, or null when it states none. The page carries it as
+ * `<meta itemprop="datePosted" content="Sun Dec 13 02:00:00 UTC 2026">`, and the sitemap itself carries no date, so
+ * this is the only place one comes from. Measured on careers.capgemini.com, 27 Dec 2026. A date that cannot be read is
+ * null rather than a guess: the page is not required to state one.
+ */
+function postedDateOf(html: string): string | null {
+  const raw = /<meta[^>]+itemprop="datePosted"[^>]+content="([^"]{4,60})"[^>]*>/i.exec(html)?.[1]
+    ?? /<meta[^>]+content="([^"]{4,60})"[^>]+itemprop="datePosted"[^>]*>/i.exec(html)?.[1]
+    ?? "";
+  const text = decodeEntities(raw).trim();
+  if (!text) return null;
+  const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
 
 /** The entities a posting title actually carries, decoded twice because some templates double-encode them
  *  ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026). */
@@ -163,10 +186,13 @@ export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   // A second span that is only digits is a postal code, not a place: Capgemini's header gives "India" then "600148".
   // Storing that as a location would put a number where a city belongs, so it is dropped and the country is kept.
   const location = second && !/^\d[\d\s-]*$/.test(second) ? second : null;
-  return { title, country, location };
+  return { title, country, location, postedAt: postedDateOf(text) };
 }
 
-/** One posting as a catalog job. The list a sitemap gives carries no date and no work mode, so none is invented. */
+/**
+ * One posting as a catalog job. The sitemap itself carries no date and no work mode: the date comes from the posting
+ * page's own `datePosted` when it states one, and neither is invented when it does not.
+ */
 export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCatalogJob | null {
   const title = facts.title.trim();
   if (!title) return null;
@@ -184,7 +210,7 @@ export function sitemapJobOf(url: string, facts: SitemapJobFacts): NormalizedCat
     department: null,
     applyUrl: `https://${parsed.hostname}${parsed.pathname}`,
     snippet: "",
-    publishedAt: null,
+    publishedAt: facts.postedAt,
   };
 }
 

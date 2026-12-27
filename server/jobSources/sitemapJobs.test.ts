@@ -84,16 +84,16 @@ describe("sitemap token and parsing", () => {
 
   it("reads title, country and location from a posting page and invents none of them", () => {
     expect(parseSitemapJobPage(page("Senior Designer"))).toEqual({
-      title: "Senior Designer", country: "India", location: "Bangalore, KarnatakaHyderabad, Telangana",
+      title: "Senior Designer", country: "India", location: "Bangalore, KarnatakaHyderabad, Telangana", postedAt: null,
     });
     expect(parseSitemapJobPage("<html><head><title>Designer Job Details | HCLTech</title></head><body></body></html>"))
-      .toEqual({ title: "Designer", country: null, location: null });
+      .toEqual({ title: "Designer", country: null, location: null, postedAt: null });
     expect(parseSitemapJobPage("<html><body>Sign in</body></html>")).toBeNull();
   });
 
-  it("builds the job with the req id from the URL and the location from the page, never a date", () => {
+  it("builds the job with the req id from the URL and the location from the page, and no date the page did not state", () => {
     const job = sitemapJobOf("https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/", {
-      title: "Techno Functional Consultant L2", country: "India", location: "Chennai, Tamil Nadu",
+      title: "Techno Functional Consultant L2", country: "India", location: "Chennai, Tamil Nadu", postedAt: null,
     });
     expect(job).toMatchObject({
       externalId: "1341155655", title: "Techno Functional Consultant L2", rawLocation: "Chennai, Tamil Nadu",
@@ -240,5 +240,29 @@ describe("Capgemini is admitted on its own robots and its own page title", () =>
       externalId: "1433484733", title: "Senior Data Engineer (AWS)", rawLocation: null, locations: [],
       workMode: "unknown", department: null, applyUrl: job, snippet: "", publishedAt: null,
     }]);
+  });
+});
+
+// Measured on careers.capgemini.com, 27 Dec 2026: the posting page states its date in `<meta itemprop="datePosted">`
+// and the sitemap states none, so without this the catalog would publish every Capgemini posting as undated.
+describe("a sitemap posting carries the date its page states", () => {
+  const page = (dateMeta: string) => `<!doctype html><html><head><title>Finance Analytics Solution Architect - Functional (RFP-Focused) Job Details | Capgemini</title>${dateMeta}</head><body><span class="rtltextaligneligible">India</span></body></html>`;
+
+  it("reads datePosted from the page and keeps it as a calendar date", () => {
+    const facts = parseSitemapJobPage(page('<meta itemprop="datePosted" content="Sun Dec 13 02:00:00 UTC 2026">'));
+    expect(facts?.postedAt).toBe("2026-12-13");
+    const job = sitemapJobOf("https://careers.capgemini.com/job/Krakow-Architect/1249145401/", facts!);
+    expect(job?.publishedAt).toBe("2026-12-13");
+  });
+
+  it("keeps a date the page states in ISO form", () => {
+    expect(parseSitemapJobPage(page('<meta itemprop="datePosted" content="2026-12-13">'))?.postedAt).toBe("2026-12-13");
+  });
+
+  it("publishes no date rather than a guess when the page states none", () => {
+    const facts = parseSitemapJobPage(page(""));
+    expect(facts?.postedAt).toBeNull();
+    expect(sitemapJobOf("https://careers.capgemini.com/job/x/1234567/", facts!)?.publishedAt).toBeNull();
+    expect(parseSitemapJobPage(page('<meta itemprop="datePosted" content="not a date">'))?.postedAt).toBeNull();
   });
 });
