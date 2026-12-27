@@ -32,7 +32,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const publicRefFor = (id: number) => (id === 31 ? "R-8F3K2" : `R-${String(id).padStart(5, "0")}`);
 const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, publicRef: publicRefFor(id), companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
 
-type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
+type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; saved?: unknown[]; savedDown?: boolean; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -45,6 +45,7 @@ function stubHome(options: HomeStub = {}) {
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: options.verifiedAt ?? iso(now - 20 * DAY), referralCapacity: options.capacity ?? 3 } });
     if (path.endsWith("/referrer-impact/me")) return options.impactDown ? fail(500, { error: "down" }) : ok({ summary: { reviewed: options.reviewed ?? 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: options.replied ?? null } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [ask(31, now - 2 * DAY), ask(32, now - 2 * DAY)] });
+    if (path.includes("scope=saved")) return options.savedDown ? fail(500, { error: "down" }) : ok({ requests: options.saved ?? [] });
     if (path.includes("scope=completed")) return ok({ requests: options.completed ?? [] });
     return ok({});
   });
@@ -227,6 +228,7 @@ describe("referrer home derivation", () => {
       verifiedAt: "2026-09-20T06:00:00.000Z", profileCapacity: 3, impact: null,
       thankYous: null,
       hasEverReviewed: null,
+      saved: [],
       fresh: [{ id: 1, companyDomain: "wipro.com", jobFunction: null, status: "pending", createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: false, unreadMessageCount: 0 }, { id: 2, companyDomain: "wipro.com", jobFunction: null, status: "approved", createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: true, unreadMessageCount: 0 }],
       completed: [{ id: 2, companyDomain: "wipro.com", jobFunction: null, status: "approved", createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: true, unreadMessageCount: 0 }, { id: 3, companyDomain: "wipro.com", jobFunction: null, status: "declined", createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: true, unreadMessageCount: 0 }],
     };
@@ -252,5 +254,46 @@ describe("ReferrerHome re-verification notice", () => {
       expect(await screen.findByText(message)).toBeTruthy();
       expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify");
     } finally { vi.useRealTimers(); }
+  });
+});
+
+// REFERRER-home-waiting-truth: a referrer who opened a request and has not decided keeps it in scope=saved, where the
+// home's old count could not see it - "Referral requests waiting 0" above "Your queue is clear for now" while /queue
+// listed the same ask. The home now counts the union of pending new and pending saved-by-you, and the empty state,
+// the first-timer copy, the sample rows and the at-capacity branch all follow that one number.
+describe("the home counts an ask the referrer opened and has not decided", () => {
+  const savedAsk = (id: number, now: number) => ask(id, now - DAY, { savedAt: iso(now - DAY) });
+
+  it("shows the saved ask in the list and the count, and never calls the queue clear over it", async () => {
+    const now = Date.now();
+    stubHome({ fresh: [], saved: [savedAsk(41, now)] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Private referral request/ })).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("1Referral requests waiting");
+    expect(screen.queryByText("Your queue is clear for now.")).toBeNull();
+    expect(screen.queryByText("No referral requests right now.")).toBeNull();
+  });
+
+  it("counts a saved ask once when the same ask is answered by both reads", () => {
+    const now = Date.now();
+    const row = { id: 7, companyDomain: "wipro.com", jobFunction: null, status: "pending" as const, createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: true, unreadMessageCount: 0 };
+    const data: ReferrerHomeData = {
+      access: { verified: true, domain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
+      preferences: null, verifiedAt: null, profileCapacity: 3, impact: null, thankYous: null, hasEverReviewed: null,
+      fresh: [row], saved: [row], completed: [],
+    };
+    const view = deriveReferrerHome(data, now);
+    expect(view.waiting.map(item => item.id)).toEqual([7]);
+    expect(view.waitingComplete).toBe(true);
+  });
+
+  it("does not claim a clear queue when the saved asks could not be read", async () => {
+    stubHome({ fresh: [], savedDown: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(await screen.findByText("We could not load your referral requests.")).toBeTruthy();
+    expect(screen.queryByText("Your queue is clear for now.")).toBeNull();
+    expect(screen.queryByText("No referral requests right now.")).toBeNull();
   });
 });
