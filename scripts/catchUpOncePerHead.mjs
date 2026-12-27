@@ -36,6 +36,8 @@ async function main() {
   }
   const event = await readEvent();
   const head = event?.workflow_run?.head_sha;
+  const ciUpdatedAt = typeof event?.workflow_run?.updated_at === "string" ? event.workflow_run.updated_at : "";
+  const ciConcludedAt = Date.parse(ciUpdatedAt);
   if (!head) {
     console.log("skip=false");
     console.error("catch-up-once: the event names no head sha; running the catch-up");
@@ -94,7 +96,23 @@ async function main() {
     console.error(`catch-up-once: every earlier run for ${head} skipped before deciding; deciding ${head} now`);
     return;
   }
-  const first = actuallyDecided[0];
+  // #5808: an earlier catch-up that completed before this head's own CI concluded was raised by an older
+  // completion and judged whatever target was newest then, not this head's CI completion. It does not
+  // consume the head, so this run decides it. A missing event time keeps today's behaviour unchanged.
+  let deciding = actuallyDecided;
+  if (Number.isFinite(ciConcludedAt)) {
+    deciding = actuallyDecided.filter(candidate => {
+      const decidedAt = Date.parse(candidate.updated_at ?? "");
+      return !Number.isFinite(decidedAt) || decidedAt >= ciConcludedAt;
+    });
+    if (!deciding.length) {
+      const earlier = actuallyDecided[0];
+      console.log("skip=false");
+      console.error(`catch-up-once: run ${earlier.id} decided at ${earlier.updated_at} before ${head}'s CI concluded at ${ciUpdatedAt}; deciding ${head} now`);
+      return;
+    }
+  }
+  const first = deciding[0];
   console.log("skip=true");
   console.error(`catch-up-once: ${head} was already decided by run ${first.id} (${first.status}/${first.conclusion}); skipping this repeat`);
 }
