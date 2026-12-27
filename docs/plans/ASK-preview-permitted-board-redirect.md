@@ -1,6 +1,6 @@
 # ASK-preview-permitted-board-redirect: a catalog job link on the employer's own domain that redirects to a permitted job board previews as unreachable
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-preview-permitted-board-redirect.md) · `agent/queue/ask-preview-permitted-board-redirect` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1353.md) · `agent/queue/ask-preview-permitted-board-redirect` · no dependencies. Implementation needs a separate assignment.
 
 **Who it is for:** a job seeker who finds a TransPerfect job in SkipWait's own search or `/jobs` list and opens or pastes its job link, or clicks Ask for a referral on its card.
 

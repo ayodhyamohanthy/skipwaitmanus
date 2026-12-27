@@ -7,7 +7,7 @@
   "lane": "ask-preview-permitted-board-redirect",
   "branch": "agent/queue/ask-preview-permitted-board-redirect",
   "status": "todo",
-  "syncedTo": "D-1350",
+  "syncedTo": "D-1353",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
