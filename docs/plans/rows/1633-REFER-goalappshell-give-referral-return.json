@@ -1,13 +1,13 @@
 {
   "id": "REFER-goalappshell-give-referral-return",
-  "title": "The GoalAppShell Refer / Give a referral link is bare /refer on /queue?request=<n>, /queue, /post-opportunity and the referrer /conversation/:id: D-1340 passed giveReferralHref only in AppShell, so GoalShell falls back to REFER_DOOR_ROUTE and drops the page's return target the header Sign in keeps (D-1340, D-1356, D-1362, D-948, D-1373)",
+  "title": "The GoalAppShell Refer / Give a referral link is bare /refer on /queue?request=<n>, /queue, /post-opportunity and the referrer /conversation/:id: D-1340 passed giveReferralHref only in AppShell, so GoalShell falls back to REFER_DOOR_ROUTE and drops the page's return target the header Sign in keeps (D-1340, D-1356, D-1362, D-948, D-1378)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-goalappshell-give-referral-return.md",
   "tier": 2,
   "lane": "refer-goalappshell-give-referral-return",
   "branch": "agent/queue/refer-goalappshell-give-referral-return",
   "status": "todo",
-  "syncedTo": "D-1373",
+  "syncedTo": "D-1378",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

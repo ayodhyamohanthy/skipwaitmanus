@@ -1,6 +1,6 @@
 # REFER-goalappshell-give-referral-return: the GoalAppShell Refer / Give a referral link is bare /refer and drops the page's return target
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1373.md) · `agent/queue/refer-goalappshell-give-referral-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1378.md) · `agent/queue/refer-goalappshell-give-referral-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a referrer opens `/queue?request=<id>` while signed out (a referrer-home row in a new tab or another device, a resolved share link, a bookmark, or an expired session) and sees the queue's signed-out gate. The header **Sign in** and the gate's **Use company email** keep the request through the door and sign-in (D-1356). The shell's desktop **Refer** and phone bottom-bar **Give a referral · Work email only** do not: they open bare `/refer`, so after the door (`/refer?returnTo=…` is lost) and the work-email sign-in the person lands on `/referrer-setup` instead of the waiting request. The same shell link carries no return target on `/post-opportunity` and on the referrer `/conversation/:id` gate, while those pages' own buttons keep their page.
 
