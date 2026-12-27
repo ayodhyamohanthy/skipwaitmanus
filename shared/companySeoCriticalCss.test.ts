@@ -29,8 +29,8 @@ describe("company page first paint", () => {
     const out = withCriticalCompanyStyles(SHELL);
     expect(out).toContain("<style data-skipwait-company-critical>");
     expect(out).toContain('<link rel="preload" as="style" href="/assets/index-abc.css" />');
-    expect(out).toContain(`<link rel="stylesheet" href="/assets/index-abc.css" media="print" onload="this.media='all'" />`);
-    expect(out).toContain('<noscript><link rel="stylesheet" href="/assets/index-abc.css" /></noscript>');
+    expect(out).toContain(`<link rel="stylesheet" href="/assets/index-abc.css" media="print" onload="this.media='all'" data-skipwait-company-sheet />`);
+    expect(out).toContain('<noscript><link rel="stylesheet" href="/assets/index-abc.css" data-skipwait-company-fallback /></noscript>');
     expect(out).not.toContain('<link rel="stylesheet" crossorigin href="/assets/index-abc.css">');
     // The rest of the document is untouched.
     expect(out).toContain("<div id=\"root\"></div>");

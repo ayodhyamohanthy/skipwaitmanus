@@ -84,9 +84,11 @@ export function withCriticalCompanyStyles(html: string): string {
     const href = /\bhref=["']([^"']+)["']/i.exec(tag)?.[1];
     if (!href || !/^\/(?!\/)/.test(href)) return tag;
     if (/\bmedia=["']print["']/i.test(tag) || /\bonload=/i.test(tag)) return tag;
+    // Each element this rewrite adds carries its own marker, so a test (or a failure message) can tell ours apart from
+    // anything else on the page: the style, the sheet that loads without blocking, and the noscript fallback.
     return `<style data-skipwait-company-critical>${COMPANY_SEO_CRITICAL_CSS}</style>`
       + `<link rel="preload" as="style" href="${href}" />`
-      + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" />`
-      + `<noscript><link rel="stylesheet" href="${href}" /></noscript>`;
+      + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" data-skipwait-company-sheet />`
+      + `<noscript><link rel="stylesheet" href="${href}" data-skipwait-company-fallback /></noscript>`;
   });
 }
