@@ -148,6 +148,4 @@ price, money, login rule, identity, privacy, legal text or ranking order.
 
 ## Status
 
-- AGENT-READ-robots-public-reads: registered by a CEO review (D-085, D-515 stand-in, agent
-  readiness: D-443 public reads) on `docs/ceo-review-agent-read-robots-public-reads-20261227`;
-  row `todo`, no implementation yet.
+- AGENT-READ-robots-public-reads: in progress — ZCode DeepSeek V4.1 Flash · 40e8 — 2026-12-28 — branch agent/queue/agent-read-robots-public-reads
