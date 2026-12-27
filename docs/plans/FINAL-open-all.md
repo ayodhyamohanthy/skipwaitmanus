@@ -568,3 +568,31 @@ reads. There is still **no switched-off feature without a finishing row or a rec
 - **Open bug and incident issues (29).** Every open issue labelled bug or incident has a merged fix or a live
   `agent/bug/<n>` branch (checked 25 Dec 2026), so none is unowned; the ones whose fix merged stay open only for the
   live proof D-409 asks of the filer and hold no build. No new row is needed.
+
+### 5.16 December 27 recount: no new dark switch and every off switch has its finishing row (D-481)
+
+Recounted on main `b05c337c0d`, over the same switch set as §5.11–§5.15 — the `= false` constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` switches, `server/billingSettings.ts`, every `*_ENABLED`/`ENABLE`/`*_ON` env name read in code, and
+every `VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new row is needed.
+
+- **Off in production.** The only `false` values in production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design),
+  `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner) and `VITE_REASONS_COACH_ENABLED`
+  (`REASONS-coach-release`, owner; the server flag is on — the deliberate hide §5.14 records). The off code constants
+  are `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`REACH-dashboard`, owner). The deliberately off constants are unchanged from §5.15: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Env switch names in code.** The 22 `ENABLED`/`ENABLE` env names read in `shared/`, `server/` and `client/src/`
+  are all declared in `wrangler.jsonc`; none is read without a value.
+- **Client flags.** Every `import.meta.env.VITE_*` the client reads is set by `deploy-pages.yml` except
+  `VITE_ASK_LEVEL_COST` (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows.** `FREE-credits-card-build` is now done (`FREE-credits-card-release` keeps `owner` for the flip);
+  the other finishing rows keep the status §5.15 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
