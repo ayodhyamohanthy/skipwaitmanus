@@ -1,6 +1,6 @@
 # REFER-email-review-post-accept: the private review link ends an accepted referral with no path to the conversation
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-refer-email-review-post-accept.md) · `agent/queue/refer-email-review-post-accept` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1366.md) · `agent/queue/refer-email-review-post-accept` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The review-request email is how a verified employee first hears about a waiting referral request, and its link opens `/email-review/:linkToken`. After they answer "How do you know this person?", confirm the official-process line and press **Accept & connect**, the page says "Request accepted." and offers only **Open My Company Inbox**. The next thing they need is the private conversation with the job seeker — the claimed review's recorded state puts **Message Job Seeker** first (`ClaimedReview.tsx:263`) and the `/queue` accept callback opens the conversation directly (`MyCompanyInbox.tsx:262`). On this page the request id needed for that link is already in state from the review read, so the next step is one conditional button away.
 
