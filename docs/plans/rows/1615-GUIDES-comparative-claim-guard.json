@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "guides-comparative-claim-guard",
   "branch": "agent/queue/guides-comparative-claim-guard",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1327",
   "dependsOn": [],
   "epic": "ROADMAP",
