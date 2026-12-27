@@ -45,4 +45,4 @@ Not in scope: the loading, error, empty and signed-in branches of either page; t
 
 ## Status
 
-- SHELL-signin-cta-return: todo — registered by CEO review (decision file `D-1349`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
+- SHELL-signin-cta-return: in progress — DeepSeek V4.1 Flash · 0c78 — 2026-12-27 — branch agent/queue/shell-signin-cta-return
