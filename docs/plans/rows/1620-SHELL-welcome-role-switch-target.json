@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "shell-welcome-role-switch-target",
   "branch": "agent/queue/shell-welcome-role-switch-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1337",
   "dependsOn": [],
   "epic": "ROADMAP",
