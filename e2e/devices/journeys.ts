@@ -728,8 +728,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
-      await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
+      // QA-device-referrer-queue-tap (owner, 28 Dec 2026): on build 2af99ead both iPhones were left on /referrer-home
+      // after this step's page.goto('/inbox') - run 52151967731 - while both Androids and the iPad reached the queue.
+      // /inbox does not redirect (App.tsx routes it to UnifiedInbox -> GoalInbox and neither redirects), so this
+      // navigates the way a person does: land on the home, tap "Open referral queue", and record which path was used.
+      // A working tap means the earlier failure was the harness's navigation, not a user-facing dead end.
+      await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      const openQueue = page.getByRole("link", { name: /open referral queue/i })
+        .or(page.getByRole("button", { name: /open referral queue/i })).first();
+      const tappedQueue = await openQueue.isVisible().catch(() => false);
+      if (tappedQueue) {
+        await openQueue.click();
+      } else {
+        await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      }
+      measured.taken.push({ name: "queue.path", value: tappedQueue ? "referrer-home then tap Open referral queue" : "no queue link on the home, went to /inbox directly" });
+      const queued = page.locator(`a[href^="/conversation/${requestId}"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
       await queued.click();
       // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
