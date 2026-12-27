@@ -197,7 +197,7 @@ export function AskDrawer(props: AskDrawerProps) {
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
-          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="g-hit whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
         </p>
       ) : (
         <>
