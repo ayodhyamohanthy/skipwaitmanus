@@ -59,6 +59,7 @@ import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
 import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
+import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { ENV } from "./_core/env";
 import { canAddAlert, normalizeAlertDomain } from "../shared/alerts";
@@ -4894,13 +4895,13 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, activationDraftSaves, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, instrumentationCounts, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, activationDraftSaves, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4908,7 +4909,8 @@ export async function getReferralFlowHealth() {
       .from(referralTransitionEvents).where(inArray(referralTransitionEvents.action, [...FLOW_HEALTH_TRANSITION_ACTIONS])),
     db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome }).from(operationalActivityLogs).orderBy(desc(operationalActivityLogs.createdAt)).limit(1000),
+    // D-1406: exact 30-day aggregate counts, not a sample of the newest 1,000 activity rows.
+    countInstrumentationHealth(db, activationSince),
     getDomainIntegrity(1),
     // D-490 A3: how far people get through the sign-in code step, from the auth events already recorded.
     db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
@@ -4949,10 +4951,8 @@ export async function getReferralFlowHealth() {
     coverageGaps,
     coverageGapsSummary,
     instrumentation: {
-      uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
-      recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
-      // D-490 B4-5: a count only; no message text reaches admin flow health.
-      moneyRequestsDetected: activities.filter(activity => activity.action === "chat.money_request_detected").length,
+      ...instrumentationCounts,
+      windowDays: INSTRUMENTATION_WINDOW_DAYS,
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
