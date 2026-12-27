@@ -1,6 +1,6 @@
 # ADMIN-funnel-drawer-counters: the three FUNNEL-drawer-open counter steps are written to `funnelDaily` and never read by the activation funnel or shown to the admin
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1364.md) · `agent/queue/admin-funnel-drawer-counters` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1365.md) · `agent/queue/admin-funnel-drawer-counters` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads `/admin/flow-health` to see where people drop between signing in, searching, opening the ask drawer and sending a request. PR #5989 added three self-reported counter steps (`search_executed`, `ask_drawer_opened`, `ask_drafted_from_search`) and wired the jobs-results route, the drawer open and the draft save to write `funnelDaily`, saying the funnel can "finally see the person who signs up, opens the drawer and leaves". But `buildActivationFunnel` keeps only `VISIT_COUNTER_STEPS`, so all three counts are dropped on read: the panel shows previews, sign-in, drafted, request sent, seen, accepted and referred, and none of the searches, drawer opens or saved drafts the server is counting. Three live writers feed a table whose rows nobody can read.
 
