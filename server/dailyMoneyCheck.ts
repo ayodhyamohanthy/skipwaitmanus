@@ -35,6 +35,7 @@ import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { WEBHOOK_UNAUTHORIZED_ACTION } from "./webhookAuthAlarm";
 import { netPurchasedSpentUnits } from "./groupPlanGrants";
+import { cycleIdentity } from "./bandedGrants";
 
 /** A checkout still pending after this is stale enough to list (D-065: "checkouts older than a day"). */
 export const STALE_CHECKOUT_AGE_MS = 24 * 60 * 60_000;
@@ -1025,6 +1026,26 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
     if (balance.purchasedRemaining !== expectedPurchased) {
       findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
+    }
+
+    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+    let expectedIncluded = 0;
+    if (balance.includedCycleKey) {
+      const includedRows = await db
+        .select({ tokenCount: tokenTransactions.tokenCount })
+        .from(tokenTransactions)
+        .where(and(
+          eq(tokenTransactions.userId, balance.userId),
+          eq(tokenTransactions.role, "job_seeker"),
+          eq(tokenTransactions.source, `banded:included:${balance.level}`),
+          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+        ));
+      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+    }
+    if (Number(balance.includedRemaining) !== expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
     }
   }
 

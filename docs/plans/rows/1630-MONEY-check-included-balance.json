@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-included-balance",
   "branch": "agent/queue/money-check-included-balance",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1385",
   "dependsOn": [],
   "epic": "ROADMAP",
