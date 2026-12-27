@@ -20,6 +20,7 @@ import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
+import { refusedSourceHost } from "./jobSources/sourceAdmission";
 
 /** Jobs a public document lists; the rest are counted in `total` and flagged `truncated`. */
 export const COMPANY_SEO_JOB_LIMIT = 50;
@@ -322,6 +323,10 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const source = await deps.catalog.getSource(company.id);
       // No proven board for this company: the check succeeded and there is nothing to list.
       if (!source || source.status === "unverified") return noBoard(company.primaryDomain, company.name, nowMs);
+      // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a board whose host is refused on its own terms is not
+      // published here either. The company page states its jobs in plain HTML, so a refusal that only stopped the
+      // catalog route would leave the same rows readable to anyone who opened the company page or a crawler.
+      if (refusedSourceHost(source.boardToken)) return noBoard(company.primaryDomain, company.name, nowMs);
       const provider = jobCatalogProviderSchema.safeParse(source.provider);
       if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
       const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
