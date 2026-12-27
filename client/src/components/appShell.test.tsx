@@ -189,6 +189,35 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
+  // REFER-invite-mode-shell-entry (D-1391): /invite?mode=invite is the referrer-network "Invite someone
+  // inside." panel, so the shell around it is a referrer surface there (header Sign in and the give links
+  // open the work-email door with the invite page as the return target; the seeker claim offer is off);
+  // /invite with no query stays the shared seeker demand panel.
+  it("signed out on /invite?mode=invite, the header Sign in and give links open the door with the page kept", () => {
+    state.signedIn = false;
+    state.path = "/invite";
+    window.history.replaceState({}, "", "/invite?mode=invite");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const expected = "/refer?returnTo=%2Finvite%3Fmode%3Dinvite";
+      const signIn = screen.getAllByRole("link", { name: "Sign in" });
+      expect(signIn.length).toBeGreaterThan(0);
+      for (const link of signIn) expect(link.getAttribute("href")).toBe(expected);
+      const giveReferral = screen.getAllByTestId("goal-give-referral");
+      expect(giveReferral.length).toBeGreaterThan(0);
+      for (const link of giveReferral) expect(link.getAttribute("href")).toBe(expected);
+      expect(screen.queryByRole("link", { name: /Claim offer/i })).toBeNull();
+      expect(document.querySelector('a[href^="/plans?offer=early-bird"]')).toBeNull();
+      unmount();
+      window.history.replaceState({}, "", "/invite");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/sign-in?returnTo=%2Finvite");
+      for (const link of screen.getAllByTestId("goal-give-referral")) expect(link.getAttribute("href")).toBe("/refer");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   // REFER-verify-invite-header-return (D-1362): a personal invite link (/verify?invite=<code>) and a
   // GoalVerifyGate link keep their valid query through the header Sign in.
   it("signed out on /verify?invite=<code>, the header Sign in keeps the invite through the door", () => {
