@@ -49,3 +49,4 @@ Not in scope: the consent card or its measurement; the four inline decision step
 ## Status
 
 - REFER-pending-actions-consent-band: todo — registered by CEO review (decision file `D-1331`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6082 — no implementation yet.
+- REFER-pending-actions-consent-band: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc8f — 2026-12-27 — branch agent/queue/refer-pending-actions-consent-band.
