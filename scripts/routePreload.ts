@@ -229,8 +229,10 @@ const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Ob
     { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
     { href: "/api/company-referrals/mine", credentials: "use-credentials" },
     { href: "/api/company-referrals/access", credentials: "use-credentials" },
-    { href: "/api/company-referrals/inbox?scope=new", credentials: "use-credentials" },
-    { href: "/api/company-referrals/inbox?scope=completed", credentials: "use-credentials" },
+    // BUG-5926: the two employee inbox lists are referrer-only (the session gate answers 403 for a signed-in
+    // seeker) and this HTML is served to every visitor, so the static preload links cannot carry them;
+    // sw-prefetch.js starts them only in a browser already marked as a verified referrer, and the inbox asks
+    // after the access verdict otherwise.
     { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
   ],
   "/referrer-home": [

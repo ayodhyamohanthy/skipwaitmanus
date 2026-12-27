@@ -41,26 +41,30 @@
       // The shell's access check reads GET /api/company-referrals/access separately; start it with the HTML so
       // the shell never waits for it after the app mounts.
       if (cookieSignedIn) window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
-    } else if ((homeHint || cookieSignedIn) && path === "/inbox") {
+    } else if ((homeHint || signedIn) && path === "/inbox") {
       // PERF-phone-budget-2500-next: with the server's signed-in hint cookie the inbox reads its two lists
       // directly, beside the access verdict and the seeker's own list, instead of one home-bundle call whose
       // server handler must resolve access before it queries the lists. The page takes these early answers once.
-      if (cookieSignedIn) {
-        window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
+      if (cookieSignedIn) window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
+      if (homeHint && cookieSignedIn) {
+        // BUG-5926: only a browser that loaded a verified referrer bundle before (the home hint) starts the two
+        // employee lists at parse. Any other signed-in browser may be a seeker, and those two reads answer 403
+        // for a seeker (the referrer session gate), so they wait for the access verdict below.
         window.__swQueue = { at: Date.now(),
           access: fetch("/api/company-referrals/access", { credentials: "include" }),
           fresh: fetch("/api/company-referrals/inbox?scope=new", { credentials: "include" }),
           completed: fetch("/api/company-referrals/inbox?scope=completed", { credentials: "include" }) };
-      } else {
+      } else if (homeHint) {
         window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+      } else {
+        // BUG-2089 / BUG-5926: on a signed-in device with no referrer bundle yet, ask the ungated access check
+        // first and start the gated bundle only when the server says a verified referrer whose session needs no
+        // work-email code.
+        window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
+          .catch(function () { return null; }) };
       }
-    } else if (path === "/inbox" && signedIn) {
-      // BUG-2089: on a signed-in device with no referrer bundle yet, ask the ungated access check first and start
-      // the gated bundle only when the server says a verified referrer whose session needs no work-email code.
-      window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-        .catch(function () { return null; }) };
     } else if (path === "/queue" && signedIn) {
       // PERF-phone-budget-2500-next: /queue's access verdict and its two lists start with the HTML instead of
       // after auth.me and the access check, one round trip after another.

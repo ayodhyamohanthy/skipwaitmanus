@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-// I18N-lang-hydration: the server declares the document's language on a prerendered route and hydration must
-// not reset it to the store default. Proof of the shape, on the same routes the live site serves.
+// I18N-lang-writer: the server declares the document's language on a prerendered route and both writers read it
+// back through these two answers. The observer that used to correct a foreign write is gone: the write was named
+// (initializeDevicePreferences in ./device) and fixed at its source, so there is nothing left to correct.
+import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 async function loadWith(path: string, serverLang: string) {
@@ -51,20 +53,31 @@ describe("the document language after hydration", () => {
     localStorage.setItem("sw:language", "en");
     expect(mod.desiredDocumentLang()).toBe("en");
   });
+});
 
-  it("puts the attribute back when something else resets it", async () => {
+// I18N-lang-choice (owner, 27 Dec 2026): with the observer gone, a person's language choice has to move the
+// document's language on any route - not only where useT happens to be mounted. These fail on the build that
+// removed the observer, which is the point: the capability was carried by the mechanism that was removed.
+describe("a person's language choice reaches the document", () => {
+  // "pt" rather than "hi": hi is in the registry but unreviewed, so it is never selectable and setLanguage
+  // refuses it - a choice a person cannot make is not the case this covers.
+  it("writes the chosen language on a route the server declared in another one", async () => {
     const mod = await loadWith("/es", "es");
-    const stop = mod.keepDocumentLanguage();
+    const { setLanguage } = await import("./i18nStore");
+    const { render, cleanup, act } = await import("@testing-library/react");
+    function Probe() { mod.useDocumentLanguage(); return null; }
+    render(React.createElement(Probe));
     expect(document.documentElement.getAttribute("lang")).toBe("es");
-    document.documentElement.setAttribute("lang", "en");
+    act(() => { setLanguage("pt"); });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(document.documentElement.getAttribute("lang")).toBe("es");
-    stop();
+    expect(document.documentElement.getAttribute("lang")).toBe("pt");
+    cleanup();
   });
 
-  it("corrects a foreign write once and does not fight itself", async () => {
+  it("writes nothing at mount when the server's language is already the answer", async () => {
     const mod = await loadWith("/es", "es");
-    delete window.__swLangWrites;
+    const { render, cleanup } = await import("@testing-library/react");
+    function Probe() { mod.useDocumentLanguage(); return null; }
     const el = document.documentElement;
     let writes = 0;
     const orig = el.setAttribute.bind(el);
@@ -73,19 +86,10 @@ describe("the document language after hydration", () => {
       if (String(name).toLowerCase() === "lang") writes += 1;
       return orig(name, value);
     };
-    const stop = mod.keepDocumentLanguage();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    render(React.createElement(Probe));
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(writes).toBe(0);
-    el.setAttribute("lang", "en");
-    await new Promise(resolve => setTimeout(resolve, 10));
     expect(el.getAttribute("lang")).toBe("es");
-    expect(writes).toBe(2);
-    await new Promise(resolve => setTimeout(resolve, 25));
-    expect(writes).toBe(2);
-    // The record is what names an unknown writer on a live page: one entry, what it changed and from where.
-    expect(window.__swLangWrites).toHaveLength(1);
-    expect(window.__swLangWrites?.[0]).toMatchObject({ from: "en", to: "es" });
-    expect(window.__swLangWrites?.[0].stack.length).toBeGreaterThan(0);
-    stop();
+    cleanup();
   });
 });
