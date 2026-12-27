@@ -267,6 +267,11 @@ Route preload graphs from the local production build (JS files, raw / brotli byt
 | `/inbox` | 14 files, 690,737 / 188,207 | 10 files, 665,455 / 181,128 | −7,079 |
 
 The local mock Slow-4G run (instant API fixtures) on this build measured 2107–2583 ms across the six routes on
-a heavily loaded host; the CI sample on the new head and the six-route ≤ 2500 ms target remain open, and issue
-#2239 stays open. `pnpm check`, `pnpm build`, and focused suites (245 tests) pass.
+a heavily loaded host; `pnpm check`, `pnpm build`, and focused suites (245 tests) pass.
+
+CI perf-budget sample on the merged PR head (run 52184539744, artifact `perf-budget-52184539744-1-shard1`,
+6/6 valid routes, 0 integrity failures): home 2175.4, explore 2209.6, requests 2395.6, queue 2259.9, inbox
+2207.1 ms — 5/6 within the 2500 ms budget; referrer-home 2547.9 ms, 47.9 ms over. Issue #2239 stays open; the
+next cut is the referrer-home below-fold lazy panels that mount at first commit and fetch their chunks ~200 ms
+after it (defer them past first paint).
 
