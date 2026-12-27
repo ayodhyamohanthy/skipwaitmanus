@@ -162,4 +162,45 @@ describe("listBandedMoneyCheckFindings (BANDED-grants D-367)", () => {
     const findings = await listBandedMoneyCheckFindings(NOW, 50);
     expect(findings).toContainEqual("banded_purchased_balance_mismatch: user #201 level mid has balance 5 but ledger expects 0");
   });
+
+  describe("MONEY-check-banded-refund-double-count: withdrawal reversal rows in the balance reconciliation (D-1326)", () => {
+    const ledgerRows = (reversalKind: "withdrawal_refund" | "expiry_refund") => [
+      { id: 100, userId: 10, role: "job_seeker", tokenCount: 1, kind: "purchase", source: "banded:purchased:mid", referenceType: "chargebee_invoice", referenceId: "inv_1:mid", creditGrantId: null, reversesTransactionId: null, createdAt: new Date(NOW) },
+      { id: 101, userId: 10, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: "banded:purchased:mid", referenceType: "referral_request", referenceId: "42#1", creditGrantId: 100, reversesTransactionId: null, createdAt: new Date(NOW) },
+      { id: 102, userId: 10, role: "job_seeker", tokenCount: 1, kind: reversalKind, source: "banded:purchased:mid", referenceType: "referral_request", referenceId: "42#refund#1", creditGrantId: 100, reversesTransactionId: 101, createdAt: new Date(NOW) },
+    ];
+    const balance = (purchasedRemaining: number) => [
+      { id: 1, userId: 10, level: "mid", includedRemaining: 0, purchasedRemaining, updatedAt: new Date(NOW) },
+    ];
+
+    it("reports no mismatch for a healthy buy, spend and withdrawal return (reversal counted once)", async () => {
+      store.reset([
+        [bandedReferralBalances, balance(1)],
+        [tokenTransactions, ledgerRows("withdrawal_refund")],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toEqual([]);
+    });
+
+    it("names a lost restore of one purchased credit after the withdrawal returned it", async () => {
+      store.reset([
+        [bandedReferralBalances, balance(0)],
+        [tokenTransactions, ledgerRows("withdrawal_refund")],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toContainEqual("banded_purchased_balance_mismatch: user #10 level mid has balance 0 but ledger expects 1");
+    });
+
+    it("keeps an expired unclaimed ask's purchased credit clean (expiry_refund reversal)", async () => {
+      store.reset([
+        [bandedReferralBalances, balance(1)],
+        [tokenTransactions, ledgerRows("expiry_refund")],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toEqual([]);
+    });
+  });
 });

@@ -4,6 +4,7 @@ import {
   companySeoMetadata, createCompanySeoDocumentSchema,
   type CompanySeoDocument, type CompanySeoLookup,
 } from "../shared/companySeo";
+import { COMPANY_SEO_CRITICAL_CSS } from "../shared/companySeoCriticalCss";
 import {
   COMPANY_SEO_EDGE_FETCH_DEADLINE_MS, handleCompanySeoEdge,
   isCompanySeoEdgePath, parseCompanySeoRoute,
@@ -601,7 +602,20 @@ describe("directory company door with the feature on", () => {
     const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
     const html = await response.text();
     const dom = parse(html);
-    expect(dom.querySelectorAll("img, svg, iframe, style, [onerror], [onload]")).toHaveLength(0);
+    // PERF-explore-company-lcp: the page now carries two elements of its own - the inlined critical style and the
+    // noscript fallback sheet - so the escaping proof names them and counts them exactly, rather than excluding them
+    // with a :not(). A negative selector would only prove that nothing WITHOUT the marker exists and would allow any
+    // number WITH it; counting the total and then checking which one it is closes that.
+    const styles = Array.from(dom.querySelectorAll("style"));
+    expect(styles).toHaveLength(1);
+    expect(styles[0].hasAttribute("data-skipwait-company-critical")).toBe(true);
+    expect(styles[0].textContent).toBe(COMPANY_SEO_CRITICAL_CSS);
+    const fallbacks = Array.from(dom.querySelectorAll("link[data-skipwait-company-fallback]"));
+    expect(fallbacks).toHaveLength(1);
+    expect(fallbacks[0].getAttribute("rel")).toBe("stylesheet");
+    expect(fallbacks[0].parentElement?.tagName.toLowerCase()).toBe("noscript");
+    // Everything else in this list must be absent: a hostile company or job name cannot create an element.
+    expect(dom.querySelectorAll('img, svg, iframe, [onerror], [onload]:not([data-skipwait-company-sheet]), style:not([data-skipwait-company-critical])')).toHaveLength(0);
     expect(dom.querySelector("title")?.textContent).toBe(`How to get a referral at ${hostile}`);
     expect(dom.querySelector("h1")?.textContent).toBe(`How to get a referral at ${hostile}`);
     expect(dom.querySelector("h3")?.textContent).toBe(hostile);
