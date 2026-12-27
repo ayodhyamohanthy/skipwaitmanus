@@ -191,6 +191,13 @@ export const agentRequestViewSchema = z.strictObject({
   createdAt: z.string(),
   updatedAt: z.string(),
   reviewState: agentReviewStateSchema.nullable().optional(),
+  /**
+   * AGENT-ACT-coverage-invite (D-443 (2), D-1004): the grant owner's own active
+   * company-coverage invitation code on their waiting request, the same code
+   * GET /api/company-referrals/mine returns. Absent means no active code
+   * (covered, non-waiting, expired or another account's row).
+   */
+  coverageInviteCode: z.string().max(64).optional(),
 });
 export type AgentRequestView = z.infer<typeof agentRequestViewSchema>;
 export const agentRequestsResponseSchema = z.strictObject({ requests: z.array(agentRequestViewSchema) });
