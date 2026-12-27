@@ -237,7 +237,7 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
   return documentShape.superRefine((document, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     const now = clock(), generated = Date.parse(document.generatedAt), expires = Date.parse(document.validUntil);
-    const stale = document.listingsStale === true;
+    const stale = "listingsStale" in document && document.listingsStale === true;
     if (!Number.isFinite(now) || generated > now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
       issue("Document generation/expiry must be current, ordered and bounded to six hours");
     // Only a marked stale copy may be past its validity, and only a copy that is not stale may claim to be current.
@@ -247,7 +247,8 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
     // it is old, because a marker that shows up on a fresh page teaches people to ignore it when it is real.
     if (stale && expires > now) issue("A stale document is a copy past its validity");
     if (!payloadFits(document)) issue("Public document exceeds 256 KiB UTF-8");
-    if (document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
+    // A current document's indexability follows its state; a marked stale copy is ready content that is never indexable.
+    if (stale ? document.indexable : document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
     if (document.state === "not_found") return;
     if (document.canonicalPath !== pathOf(document.identity)) issue("Canonical must match the exact stored identity path");
     const website = publicWebUrl(document.officialWebsite);
