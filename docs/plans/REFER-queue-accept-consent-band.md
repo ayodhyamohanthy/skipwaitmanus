@@ -1,6 +1,6 @@
 # REFER-queue-accept-consent-band: the referral queue's accept step does not pay the consent band, so a first-visit phone can have its checkbox under the consent card
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1296.md) · `agent/queue/refer-queue-accept-consent-band` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1306.md) · `agent/queue/refer-queue-accept-consent-band` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A first-time referrer on a phone opens the referral queue at `/queue`, taps "Accept & connect", and the accept step opens under the buttons. A consent choice has not been stored on this session, so the fixed consent card sits over the foot of the screen, and the accept step's acknowledgement checkbox (and the Accept button beneath it) can be behind the card — visible, enabled, and not tappable until the bar is noticed and dismissed. The conversation page (`/conversation/:id`) had the same defect in #5814 and was fixed on 26 Dec (`23b54ae2a`); the queue's identical step was not.
 

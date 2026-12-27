@@ -48,6 +48,7 @@ const AUDITED: AuditEntry[] = [
   { file: "contexts/ThemeContext.tsx", kind: "behavior-only", reason: "D-048-dark-mode per-device theme provider (sw-theme storage, exact dark-ready route containment); no DOM, className or style literals" },
   { file: "_core/auth.tsx", kind: "behavior-only", reason: "auth hooks; SignInButton is an unstyled wrapper that passes className through" },
   { file: "components/app-states/QuietBoundary.tsx", kind: "behavior-only", reason: "BUG-4817: reports lazy nudge and work-email step-up failures and returns only the caller's children, fallback or null; no markup or styling of its own" },
+  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500-next (26 Dec 2026): optional shell chrome mounts after the route's first paint; a timer and Suspense only, no markup, className or style literal, reached through GoalShell, GoalAppShell and ShellClaimOffer" },
   { file: "components/auth/DeviceAutoPrompt.tsx", kind: "behavior-only", reason: "D-510 browser-owned saved-account prompt coordinator; renders no UI and no className, reached through _core/auth.tsx" },
   { file: "components/auth/devicePromptStorage.ts", kind: "behavior-only", reason: "D-510 one-attempt-per-visit and 14-day quiet storage keys; no UI, reached through the prompt coordinator" },
   { file: "components/plans/billingApi.ts", kind: "behavior-only", reason: "billing API calls, no UI" },
@@ -175,6 +176,8 @@ const AUDITED: AuditEntry[] = [
   // capture, reached through the audited install prompt and installSupport; no presentation of their own.
   { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
   { file: "components/install/installCapture.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 beforeinstallprompt capture attached at boot, no JSX or className; reached through installSupport" },
+  // PERF-phone-budget-2500-next (667120a45): optional shell chrome mounts a moment after first paint so its
+  // chunks do not take bandwidth from the route graph; renders only the caller's children, no presentation.
 ];
 
 type Read = (file: string) => string | null;
