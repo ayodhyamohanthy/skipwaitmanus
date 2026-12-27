@@ -276,7 +276,7 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
           {/* 23 Dec 2026: the wordmarks leave the hero and sit in the search section, under a line that
               is true whether or not any of them has a verified referrer today. */}
           <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
-            Search open roles at these companies and ask; your request waits free until an employee joins.
+            {copy.wordmarkLead}
           </p>
           <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
           {/* Offer search presets only once there are words, never alongside a posting. */}
