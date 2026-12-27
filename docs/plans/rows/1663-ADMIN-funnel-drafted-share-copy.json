@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-drafted-share-copy",
   "branch": "agent/queue/admin-funnel-drafted-share-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1423",
   "dependsOn": [],
   "epic": "ROADMAP",

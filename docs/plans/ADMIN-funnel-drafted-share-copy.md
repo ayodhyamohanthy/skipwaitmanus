@@ -40,4 +40,5 @@
 
 ## Status
 
-- ADMIN-funnel-drafted-share-copy: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `17c2c4650`; no implementation yet.
+- ADMIN-funnel-drafted-share-copy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/admin-funnel-drafted-share-copy
+- ADMIN-funnel-drafted-share-copy: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — PR #6257; the funnel footnote now reads "The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step."; red-first test f8497259c failed (footnote absent), fix 7af12ae4f; focused flowHealth 55/55, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; live readback pending release.
