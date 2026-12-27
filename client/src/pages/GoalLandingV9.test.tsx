@@ -63,6 +63,15 @@ describe("GoalLandingV9", () => {
     expect(GLOBAL_LANDING.h1Sr).toContain("not a promise for any one person");
   });
 
+  it("keeps the Ashby attribution in the heading after a job link completes it (HOME-hero-link-attribution)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "https://www.mongodb.com/careers/jobs/7001" } });
+    const h1 = container.querySelector("h1")?.textContent ?? "";
+    expect(h1).toContain("MongoDB.");
+    expect(h1).toContain(GLOBAL_LANDING.h1Sr);
+  });
+
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
     const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
