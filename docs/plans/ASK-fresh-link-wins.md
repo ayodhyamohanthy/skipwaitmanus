@@ -1,6 +1,6 @@
 # ASK-fresh-link-wins: a job link pasted on the landing page or through the search no-match line opens /ask showing the earlier job from a saved prefill
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1344.md) · `agent/queue/ask-fresh-link-wins` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1347.md) · `agent/queue/ask-fresh-link-wins` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens a job link on the landing page (the front door's one field, D-508) — or searches a job link on `/explore` and takes the "Request a referral with this job link" line — and anything they opened in `/ask` in the last hour is still saved on the device. `/ask` then shows **that earlier job**: its company heading, its link in the Job link field and its role preview, while the address bar carries the link they just gave. Nothing warns them. `/jobs` → Request a referral and `/start` → Continue show the right job because they save the prefill for the link they hand over; the landing bar and the no-match line do not.
 
