@@ -17,7 +17,8 @@
 
 ## What to build (`owns`)
 
-- **`e2e/devices/journeys.ts`** — replace the async-`evaluate` stability poll with a check the iOS bridge answers: sample the radio's box from Node (`vouchRadio.boundingBox()` or a synchronous `evaluate` returning the current rounded `x,y`) across two polls at least 150 ms apart and treat two identical consecutive samples as still; then click the label and assert the input ends checked as today. If the comparison is extracted into a helper, keep it pure and tested.
+- **`e2e/devices/journeys.ts`** — replace the async-`evaluate` stability poll with the Node-side wait (`waitForStillBox` in `e2e/devices/acceptStability.ts`): a synchronous `page.evaluate` reads the vouch radio's rounded `x,y` and the wait returns once two consecutive samples at least 150 ms apart are identical; then click the label and assert the input ends checked as today, keeping `controlReport` on failure.
+- **`e2e/devices/acceptStability.ts`** and **`scripts/deviceAcceptStability.test.ts`** — the pure wait (`boxReading`, `sameBoxHeld`, `waitForStillBox`) and its tests: two equal samples ≥150 ms apart = still, a moved box ≠ still, a box that never settles fails with the last reading, and the journey samples by synchronous evaluate.
 - **`docs/plans/QA-device-accept-stability-ios.md`**, **`docs/plans/tasks/1492-QA-device-accept-stability-ios.json`**, **`docs/plans/assignments.json`** — row state only.
 
 Not in scope: any product screen, copy, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order; the Android label-tap path and the `controlReport` diagnostic stay.
