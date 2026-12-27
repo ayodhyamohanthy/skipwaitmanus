@@ -77,3 +77,7 @@ No row or open pull request covers this (15 open PRs checked 27 Dec 2026; no row
 
 No data or runtime state changes. If the new state misfires, revert the scripts change; the row files and the
 reports are unchanged.
+
+## Status
+
+- PICKER-verify-merged-done: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2c74 — 2026-12-27 — branch agent/queue/picker-verify-merged-done
