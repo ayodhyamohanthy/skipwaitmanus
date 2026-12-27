@@ -174,9 +174,26 @@ async function countPaymentCreditRows(paymentIds: number[]): Promise<PaymentCred
 
 export async function listParkedPayments(limit: number): Promise<ParkedPaymentRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
-    .from(paymentFulfillments).where(eq(paymentFulfillments.status, "requires_review"))
-    .orderBy(asc(paymentFulfillments.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every requires_review payment by id, keeping the newest
+  // `limit` findings so a payment parked after 50 older rows is still reported.
+  const found: ParkedPaymentRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
+      .from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "requires_review"), gt(paymentFulfillments.id, afterId)))
+      .orderBy(asc(paymentFulfillments.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`parked_payments: the payment page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 export async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
@@ -296,9 +313,26 @@ export function isAllocatedAskPastWindow(ask: AllocatedAskRow, nowMs: number): b
  */
 export async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
-    .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now)))
-    .orderBy(asc(tokenBalances.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every active pro/max wallet by id, keeping the newest
+  // `limit` findings so a missed normalization after 50 older rows is still reported.
+  const found: LegacyPlanWalletRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
+      .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now), gt(tokenBalances.id, afterId)))
+      .orderBy(asc(tokenBalances.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`legacy_plan_wallets: the wallet page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 /**
@@ -1122,12 +1156,31 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
 export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
-    .from(tokenTransactions)
-    .leftJoin(users, eq(users.id, tokenTransactions.userId))
-    .where(like(tokenTransactions.referenceId, `${DEMO_TEST_MARKER}:%`))
-    .orderBy(asc(tokenTransactions.id))
-    .limit(limit);
+  // MONEY-check-remaining-page-scans: page every TEST-marked row by id and skip the demo seeker's
+  // expected rows inside the read, so expected QA rows never consume the finding cap.
+  const found: DemoTestLedgerRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
+      .from(tokenTransactions)
+      .leftJoin(users, eq(users.id, tokenTransactions.userId))
+      .where(and(like(tokenTransactions.referenceId, sql.param(`${DEMO_TEST_MARKER}:%`)), gt(tokenTransactions.id, afterId)))
+      .orderBy(asc(tokenTransactions.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      const email = (row.email ?? "").trim().toLowerCase();
+      if (email === DEMO_TEST_BILLING_EMAIL) continue;
+      found.push(row);
+      if (found.length >= limit) return found;
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`demo_test_ledger: the ledger page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
