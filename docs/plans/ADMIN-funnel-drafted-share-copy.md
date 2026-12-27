@@ -40,4 +40,4 @@
 
 ## Status
 
-- ADMIN-funnel-drafted-share-copy: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `17c2c4650`; no implementation yet.
+- ADMIN-funnel-drafted-share-copy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/admin-funnel-drafted-share-copy
