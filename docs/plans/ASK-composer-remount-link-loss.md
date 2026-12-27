@@ -42,3 +42,4 @@
 ## Status
 
 - ASK-composer-remount-link-loss: registered by CEO review (D-085, D-515 stand-in, uncovered bug issues focus) on `docs/ceo-review-ask-composer-remount-link-loss-20261228`; `todo`, no implementation yet.
+- ASK-composer-remount-link-loss: in progress — DeepSeek V4.1 Flash 1214 · 5805 — 2026-12-28 — branch agent/queue/ask-composer-remount-link-loss
