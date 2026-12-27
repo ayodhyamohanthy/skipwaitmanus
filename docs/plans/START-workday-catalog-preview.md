@@ -150,3 +150,7 @@ built on main in PR #3652). Whoever lands second merges current main and keeps b
   1280/390 captures are recorded in `design/goal-ui/captures/start-catalog-preview-workday/`.
 - No schema, migration, switch, environment key, dependency, provider call, price, money, login-rule,
   identity, privacy, legal-text or ranking change.
+
+## Status
+
+- START-workday-catalog-preview: in progress — DeepSeek V4.1 Flash · 9c76 — 2026-12-27 — branch agent/queue/start-workday-catalog-preview; takeover — DeepSeek V4.1 Flash 1214 · 3301 — 2026-12-27: build, tests, captures and SYSTEM_MAP are committed on the branch; 7 focused test files / 182 tests pass; PR opening; live `/ask?jobUrl=` acceptance pending the post-deploy check.
