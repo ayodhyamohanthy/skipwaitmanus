@@ -1,6 +1,6 @@
 # GUIDES-comparative-claim-guard: guide copy states what other services in the category commonly do, and no guard can see the class
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-guides-comparative-claim-20261227.md) · `agent/queue/guides-comparative-claim-guard` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1327.md) · `agent/queue/guides-comparative-claim-guard` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker comparing referral services opens `/job-referral-platforms`, reads "Four pricing shapes are common…", "How these services usually charge", "Your identity is usually visible to the employer immediately" and the FAQ "Most offer a free monthly allowance… usually per referral request", and takes them as checked facts about the market. Nothing in the repository evidences what other services do; the page breaks the promise that every published figure has a live source (D-088) and the frozen writing rule (D-153), and the existing guards cannot see the claim.
 
