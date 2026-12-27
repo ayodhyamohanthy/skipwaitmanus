@@ -1,6 +1,6 @@
 # ADMIN-funnel-ask-drafted: the activation funnel's "Drafted a request" step is not measured while its server event exists
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-admin-funnel-ask-drafted.md) · `agent/queue/admin-funnel-ask-drafted` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1322.md) · `agent/queue/admin-funnel-ask-drafted` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder opens `/admin/flow-health` to read the activation funnel and sees "Drafted a request — Not measured" between Signed in and Request sent, so the drop-off between signing in and sending a request cannot be seen — while the server has recorded an `ask_draft.saved` event on every explicit draft save.
 
@@ -58,4 +58,4 @@ Not in scope: counting in-page typing or autosave that does not reach `PUT /api/
 
 ## Status
 
-- ADMIN-funnel-ask-drafted: todo — registered by CEO review (decision file `D-PENDING-admin-funnel-ask-drafted`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.
+- ADMIN-funnel-ask-drafted: todo — registered by CEO review (decision file `D-1322`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.

@@ -7,7 +7,7 @@
   "lane": "admin-funnel-ask-drafted",
   "branch": "agent/queue/admin-funnel-ask-drafted",
   "status": "todo",
-  "syncedTo": "D-1321",
+  "syncedTo": "D-1322",
   "dependsOn": [],
   "owns": [
     "shared/activationFunnel.ts",
