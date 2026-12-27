@@ -8,13 +8,15 @@ const CHECKED = "2026-12-06T11:50:00.000Z";
 
 /** One document per state the edge serves, shaped like shared/companySeoHtml.test.ts's fixture. */
 function seoDocument(state: "ready" | "empty" | "unavailable"): CompanySeoDocument {
+  // The unavailable state is the thin page: no jobs, no successful source facts, no known total, and no source check.
+  const healthy = state !== "unavailable";
   return {
     version: 1, state, identity: { kind: "directory", slug: "cedarworks", domain: "cedarworks.com" },
     canonicalPath: "/explore/cedarworks", name: "Cedarworks", officialWebsite: "https://cedarworks.com/",
     jobs: state === "ready" ? [{ id: "role-1", sourceKey: "board-1", title: "Software engineer", locations: ["London", "Remote"],
       level: 4, jobFunction: null, publishedAt: "2026-12-05T09:00:00.000Z", applyUrl: "https://boards.greenhouse.io/cedarworks/jobs/1" }] : [],
     sources: state === "ready" ? [{ key: "board-1", provider: "greenhouse", boardUrl: "https://boards.greenhouse.io/cedarworks", checkedAt: CHECKED }] : [],
-    checkedAt: CHECKED, total: state === "ready" ? 1 : 0, truncated: false,
+    checkedAt: healthy ? CHECKED : null, total: healthy ? (state === "ready" ? 1 : 0) : null, truncated: false,
     generatedAt: new Date(NOW).toISOString(), validUntil: new Date(Date.parse(CHECKED) + 6 * 3600_000).toISOString(),
     digest: "a".repeat(64), indexable: state === "ready", presence: "none",
   } as CompanySeoDocument;
@@ -59,7 +61,7 @@ describe("company page first paint", () => {
   const KNOWN_UNSTYLED = ["text-g-title"];
 
   it("carries a rule for every class the renderer can emit", () => {
-    const documents = [seoDocument("ready"), seoDocument("empty")];
+    const documents = [seoDocument("ready"), seoDocument("empty"), seoDocument("unavailable")];
     const tokens = new Set<string>();
     for (const document of documents) {
       for (const match of renderCompanySeoHtml(document, NOW).rootHtml.matchAll(/class="([^"]*)"/g)) {
