@@ -1,6 +1,6 @@
 # REFER-claimed-review-load-error: a failed request read on /referrer?request=<id> says the request is not available and offers no retry
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1343.md) · `agent/queue/refer-claimed-review-load-error` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1345.md) · `agent/queue/refer-claimed-review-load-error` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer opens the referral-request email link (or the `/verify` "Review the request" link), which lands on `/referrer?request=<id>` — the claimed-review screen. One transient 500, timeout or dropped connection on `GET /api/company-referrals/<id>` replaces the server's own message with the fixed sentence "This private request is not available to your verified employee account." and leaves only the Back link to `/inbox`: no Try again, and a false statement about their verification at the moment they are trying to help. The sibling `/email-review` page, `/queue`'s preview error and `GoalReferrer`'s own verification error all show an honest message with a retry.
 
