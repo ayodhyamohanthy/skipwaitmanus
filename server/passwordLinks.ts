@@ -26,11 +26,9 @@ type LinkContext = Pick<PasswordRouteContext, "emailStanding" | "store" | "now" 
 export function passwordResetLink(origin: string, token: string, intent?: "referrer", returnTo?: string): string {
   const url = new URL("/reset-password", origin);
   url.searchParams.set("token", token);
-  if (intent === "referrer") {
-    url.searchParams.set("intent", "referrer");
-    const safe = safeSignInReturnTo(returnTo, origin);
-    if (safe) url.searchParams.set("returnTo", safe);
-  }
+  if (intent === "referrer") url.searchParams.set("intent", "referrer");
+  const safe = safeSignInReturnTo(returnTo, origin);
+  if (safe) url.searchParams.set("returnTo", safe);
   return url.toString();
 }
 

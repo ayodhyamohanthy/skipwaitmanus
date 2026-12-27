@@ -166,9 +166,17 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
 }
 
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
-function withinBoard(apply: URL, board: URL): boolean {
+/** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
+const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (apply.origin !== board.origin) return false;
   const base = board.pathname.replace(/\/$/, "");
-  return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+  const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (onBoardPath(apply.pathname)) return true;
+  if (provider !== "workday") return false;
+  // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
+  const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
+  return locale !== undefined && onBoardPath(apply.pathname.slice(locale.length));
 }
 
 type RawJob = { externalId: string; title: string; locations: readonly string[]; level: number; jobFunction: string | null; publishedAt: string | null; applyUrl: string };
@@ -226,7 +234,7 @@ export function evidenceFromBoard(input: {
     let apply: URL;
     try { apply = new URL(raw.applyUrl); } catch { continue; }
     const onDomain = withinDomain(apply.hostname, input.domain);
-    const boardIndex = boards.findIndex(board => withinBoard(apply, board));
+    const boardIndex = boards.findIndex(board => withinBoard(apply, board, input.provider));
     const onPhenomApplyHost = phenomApplyHost !== null && apply.hostname === phenomApplyHost;
     if (!onDomain && boardIndex < 0 && !onPhenomApplyHost) continue;
     const index = boardIndex >= 0 ? boardIndex : 0;

@@ -262,27 +262,30 @@ describe("every reset path and a referrer's work email (D-078 ruling 3, D-494)",
     expect(seekerMail.text).not.toContain("intent=referrer");
   });
 
-  it("passwordResetLink carries a safe returnTo only for a referrer reset and drops unsafe or off-site values (REFER-password-reset-return)", async () => {
+  it("passwordResetLink carries a safe returnTo for any account and drops unsafe or off-site values (REFER-password-reset-return, AUTH-seeker-password-reset-return)", async () => {
     await buildApp();
     const { passwordResetLink } = await import("./passwordLinks");
     expect(passwordResetLink("https://skipwait.me", TOKEN, "referrer", "/referrer?request=123")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123`);
-    expect(passwordResetLink("https://skipwait.me", TOKEN, undefined, "/referrer?request=123")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}`);
-    for (const unsafe of ["//evil.example", "https://evil.example", "/api/health", "/sign-in"]) {
+    expect(passwordResetLink("https://skipwait.me", TOKEN, undefined, "/ask?jobUrl=https%3A%2F%2Fjobs.example%2F1")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&returnTo=%2Fask%3FjobUrl%3Dhttps%253A%252F%252Fjobs.example%252F1`);
+    for (const unsafe of ["//evil.example", "https://evil.example", "/api/health", "/sign-in", "/pricing"]) {
       expect(passwordResetLink("https://skipwait.me", TOKEN, "referrer", unsafe), unsafe).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
+      expect(passwordResetLink("https://skipwait.me", TOKEN, undefined, unsafe), unsafe).toBe(`https://skipwait.me/reset-password?token=${TOKEN}`);
     }
   });
 
-  it("a referrer reset email carries the safe returnTo; a seeker reset email never carries it", async () => {
+  it("a seeker reset email carries a safe returnTo too; an unsafe one is dropped (AUTH-seeker-password-reset-return)", async () => {
     await buildApp();
     const { requestWorkosPasswordReset } = await import("./passwordLinks");
     const ctx = { emailStanding: async (email: string) => (email === "asha@wipro.com" ? "referrer_work_email" : "unknown") as never, store: createMemoryDurableLimitStore(), now: () => Date.now(), sendEmail: zepto };
     await requestWorkosPasswordReset(ctx, wos, "asha@wipro.com", "reset", "/referrer?request=123");
-    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset", "/referrer?request=123");
-    const [workMail, seekerMail] = zepto.mock.calls.map(call => call[0] as { text: string });
+    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset", "/ask?jobUrl=https%3A%2F%2Fjobs.example%2F1");
+    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset", "//evil.example");
+    const [workMail, seekerMail, unsafeMail] = zepto.mock.calls.map(call => call[0] as { text: string });
     expect(workMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123`);
-    expect(seekerMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    expect(seekerMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&returnTo=%2Fask%3FjobUrl%3Dhttps%253A%252F%252Fjobs.example%252F1`);
     expect(seekerMail.text).not.toContain("intent=referrer");
-    expect(seekerMail.text).not.toContain("returnTo");
+    expect(unsafeMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    expect(unsafeMail.text).not.toContain("returnTo");
   });
 });
 
