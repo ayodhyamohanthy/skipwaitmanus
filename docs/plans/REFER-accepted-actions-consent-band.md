@@ -1,6 +1,6 @@
 # REFER-accepted-actions-consent-band: the accepted conversation's action row does not pay the consent band, so the fixed card covers `Mark as referred` and `I can’t refer this after all` on a first-visit phone
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-refer-accepted-actions-consent-band-20261227.md) · `agent/queue/refer-accepted-actions-consent-band` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1305.md) (D-1305) · `agent/queue/refer-accepted-actions-consent-band` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer on a phone accepts a request, then comes back to the conversation (or opens the accepted request from a link) with no consent choice stored on that browser session. The consent card is pinned to the bottom of the screen. The page's next-step action row sits below the referral packet, and when it is brought into view its buttons — `Mark as referred`, `Need 3 more days`, `I can’t refer this after all` — land under the card: visible, enabled, and not tappable until the card is dismissed or the page scrolled further. The accept step above it was fixed for this on 26 Dec (`23b54ae2a`, #5814); this accepted action row was not.
 

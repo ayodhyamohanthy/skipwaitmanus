@@ -28668,7 +28668,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-no-transition-scope.md",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1304",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -39223,7 +39223,7 @@
       "lane": "refer-accepted-actions-consent-band",
       "branch": "agent/queue/refer-accepted-actions-consent-band",
       "status": "todo",
-      "syncedTo": "D-1296",
+      "syncedTo": "D-1305",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
