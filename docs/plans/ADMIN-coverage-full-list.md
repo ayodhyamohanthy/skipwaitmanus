@@ -49,4 +49,4 @@
 
 ## Status
 
-- ADMIN-coverage-full-list: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064), 28 Dec 2026, main `d7aa315af`.
+- ADMIN-coverage-full-list: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f162 — 2026-12-28 — branch agent/queue/admin-coverage-full-list.
