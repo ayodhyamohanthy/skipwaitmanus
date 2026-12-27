@@ -1,6 +1,6 @@
 # AUTH-seeker-password-reset-return: a seeker who forgets their password loses the page that asked for sign-in
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1353.md) · `agent/queue/auth-seeker-password-reset-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1354.md) · `agent/queue/auth-seeker-password-reset-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker signs in on the way to `/ask?jobUrl=…` (or a filtered `/explore?q=…`) and taps `Forgot password?` after entering the wrong password. The link is bare `/forgot-password`; the reset email carries no destination; after setting a new password the "Go to sign in" link is bare `/sign-in` — so the recovery ends on `/explore`, and the job link or search they started from is gone. Referrers already keep their waiting request through the same path (D-1316); the seeker half was explicitly left out.
 
@@ -44,8 +44,8 @@ Not in scope: the neutral forgot answer, password policy, WorkOS call, reset tok
 
 - `client/src/pages/goal/sign-in/GoalSignInPage.tsx:103,158,174,206`; `client/src/pages/goal/sign-in/GoalSeekerForm.tsx:93,185,318`; `client/src/components/seeker-sign-in/PasswordForm.tsx:20,96`; `client/src/pages/goal/sign-in/GoalForgotPassword.tsx:28-29,48,61,69`; `client/src/pages/goal/sign-in/GoalResetPassword.tsx:61-63,137,145,182`; `client/src/pages/goal/sign-in/seekerReturnTo.ts:5,16-20`; `client/src/lib/referrerSignIn.ts:20-24`; `shared/authReturnTo.ts`; `shared/passwordAuth.ts:28`; `server/passwordLinks.ts:26-34,60,97-107`; `server/passwordResetRoutes.ts:21-22,35`.
 - Tests: `client/src/components/seekerSignIn.test.tsx:52`; `client/src/pages/goal/sign-in/mobileSignIn.test.tsx:177`; `server/passwordReset.test.ts:275-285`.
-- D-1353, D-1316, D-049, D-494, D-095, D-1322, D-1341, D-437, D-153, D-434, D-200, D-085, D-515.
+- D-1354, D-1316, D-049, D-494, D-095, D-1322, D-1341, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- AUTH-seeker-password-reset-return: todo — registered by CEO review (decision file `D-1353`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
+- AUTH-seeker-password-reset-return: todo — registered by CEO review (decision file `D-1354`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
