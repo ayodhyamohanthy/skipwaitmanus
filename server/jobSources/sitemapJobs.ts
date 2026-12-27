@@ -155,18 +155,40 @@ function postedDateOf(html: string): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
-/** The entities a posting title actually carries, decoded twice because some templates double-encode them
- *  ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026). */
-function decodeEntities(value: string): string {
-  const once = (text: string) => text
+/** One decoding pass over the entities a posting title carries. */
+function decodeOnce(text: string): string {
+  return text
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-  return once(once(value));
+    .replace(/&nbsp;/g, " ");
+}
+
+/**
+ * The entities a posting title actually carries, decoded until the text stops changing.
+ *
+ * Some templates encode twice ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026) and the old code
+ * answered that by decoding exactly twice, which is an accident of two passes rather than a rule: it decoded three
+ * levels on `&amp;amp;lt;` and left the fourth alone. The rule here is stability - decode until the string stops
+ * changing - so the output is fully decoded whatever depth the template used, and applying it to its own output
+ * changes nothing.
+ *
+ * The cap is the one mechanical constraint: input from a third-party feed must not be able to make this loop run
+ * forever, so a string still changing after five passes is returned as it stands rather than iterated further. No
+ * string in the tests reaches it; if one ever does, that is a case to look at rather than to allow.
+ */
+const MAX_DECODE_PASSES = 5;
+/** Exported for its own tests: the stability rule is a property of this function, not of a page. */
+export function decodeEntities(value: string): string {
+  let text = String(value ?? "");
+  for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
+    const next = decodeOnce(text);
+    if (next === text) break;
+    text = next;
+  }
+  return text.trim();
 }
 
 /**

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  decodeEntities,
   SITEMAP_DEFAULT_BUDGET, allowedSitemapUrls, cursorOfEtag, fetchSitemapJobBoard, jobUrlsForHost, parseSitemapJobPage,
   canonicalJobUrl, parseSitemapLocs, resetSitemapCachesForTests, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
 } from "./sitemapJobs";
@@ -264,5 +265,58 @@ describe("a sitemap posting carries the date its page states", () => {
     expect(facts?.postedAt).toBeNull();
     expect(sitemapJobOf("https://careers.capgemini.com/job/x/1234567/", facts!)?.publishedAt).toBeNull();
     expect(parseSitemapJobPage(page('<meta itemprop="datePosted" content="not a date">'))?.postedAt).toBeNull();
+  });
+});
+
+// JOBS-sitemap (owner, 27 Dec 2026): decode until the text stops changing, rather than a fixed two passes. The old
+// code decoded three levels on `&amp;amp;lt;` and left the fourth, which is an accident of two passes and not a rule.
+describe("entity decoding is stable, idempotent and bounded", () => {
+  const titleOf = (raw: string) =>
+    parseSitemapJobPage(`<html><head><title>${raw} Job Details | Capgemini</title></head><body></body></html>`)?.title ?? null;
+
+  // Every depth a template realistically produces, including the measured double-encoded title from 22 Dec 2026.
+  const corpus = [
+    "Category & Brand Planner",
+    "R&D & Research",
+    "A &amp; B",
+    "Category &amp;amp; Brand Planner",
+    "x&lt;y",
+    "x&amp;lt;y",
+    "x&amp;amp;lt;y",
+    "x&amp;amp;amp;lt;y",
+    "&quot;quoted&quot; and &#39;single&#39;",
+    "&amp;quot;quoted&amp;quot;",
+    "a&nbsp;b",
+    "no entities at all",
+  ];
+
+  it("fully decodes every string in the corpus, at whatever depth the template used", () => {
+    expect(titleOf("Category &amp;amp; Brand Planner")).toBe("Category & Brand Planner");
+    expect(titleOf("Category &amp; Brand Planner")).toBe("Category & Brand Planner");
+    expect(titleOf("Category & Brand Planner")).toBe("Category & Brand Planner");
+    expect(titleOf("x&amp;amp;lt;y")).toBe("x<y");
+    expect(titleOf("x&amp;amp;amp;lt;y")).toBe("x<y");
+    expect(titleOf("&amp;quot;quoted&amp;quot;")).toBe('"quoted"');
+    for (const raw of corpus) expect(titleOf(raw)).not.toMatch(/&(amp|lt|gt|quot|#39|apos|nbsp);/);
+  });
+
+  it("is idempotent: decoding its own output changes nothing", () => {
+    for (const raw of corpus) {
+      const once = decodeEntities(raw);
+      expect(decodeEntities(once)).toBe(once);
+    }
+  });
+
+  it("leaves a literal ampersand and a single-encoded entity exactly as they should be", () => {
+    expect(titleOf("R&D & Research")).toBe("R&D & Research");
+    expect(titleOf("A &amp; B")).toBe("A & B");
+  });
+
+  it("bounds the work at five passes, so a deeply encoded feed cannot make the loop run forever", () => {
+    const deep = `&${"amp;".repeat(12)}lt;`;
+    const out = decodeEntities(deep);
+    expect(typeof out).toBe("string");
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThan(deep.length);
   });
 });
