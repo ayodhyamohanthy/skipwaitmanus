@@ -423,6 +423,9 @@ describe("UniversalSearchResults", () => {
     const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />);
     const all = screen.getByRole("link", { name: "See all jobs for “product designer”" });
     expect(all.getAttribute("href")).toBe("/jobs?q=product+designer&loc=London");
+    // EXPLORE-results-touch-targets: the See all link is an inline anchor; it carries the phone 44px
+    // hit expansion so the target is not the 20px text line, with label, href and desktop box unchanged.
+    expect(all.className.split(/\s+/)).toContain("g-hit");
     unmount();
     renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
@@ -589,6 +592,8 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByRole("button", { name: /Ask for a referral/ })).toBeNull();
     expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    // EXPLORE-results-touch-targets: the same inline TEXT_LINK class carries the phone 44px hit expansion.
+    expect(screen.getByRole("link", { name: "Request this company" }).className.split(/\s+/)).toContain("g-hit");
     expect(screen.getByRole("link", { name: "Engineer" }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.queryByText(/referral door|open the door|no referrers/i)).toBeNull();
