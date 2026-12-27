@@ -42,9 +42,14 @@ describe("DEPLOY-tip-only", () => {
  * D-1241 still holds: no fallback to this run's commit when no commit qualifies.
  */
 describe("DEPLOY-newest-tested: resolve-target calls the journey-tested resolver, never falls back to this run's commit", () => {
+  const resolver = readFileSync("scripts/releaseTarget.mjs", "utf8");
+
   it("resolves the target with scripts/releaseTarget.mjs anchored on the deployed commit and bounded", () => {
     expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
     expect(workflow).toContain('echo "deploy target: $target"');
+    expect(resolver).toContain("journeyTestedMainTarget");
+    expect(resolver).toContain("greenMainRuns");
+    expect(resolver).toMatch(/process\.exit\(1\)/);
   });
 
   it("leaves the target empty when no commit qualifies instead of falling back to this run's commit (D-1241)", () => {
@@ -52,6 +57,7 @@ describe("DEPLOY-newest-tested: resolve-target calls the journey-tested resolver
     expect(workflow).not.toContain('if [ -z "$target" ]');
     expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);
     expect(workflow).toContain('--live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA"');
+    expect(resolver).not.toContain("HEAD_SHA");
   });
 });
 

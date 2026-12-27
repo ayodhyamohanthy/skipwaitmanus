@@ -39,7 +39,8 @@ describe("resolve-target anchors on the live tip", () => {
     // RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the target is the newest commit on main whose
     // own tree executed and passed the journeys, resolved by scripts/releaseTarget.mjs (scripts/releaseTarget.test.ts)
     // and anchored on the deployed commit.
-    expect(job).toContain('node scripts/releaseTarget.mjs --deployed "$live" --cap 25');
+    expect(job).toContain("node scripts/releaseTarget.mjs");
+    expect(job).toContain('--deployed "$live" --cap 25');
     // A fixed depth was the defect: 60 commits was shallower than the CI lag, so the walk found nothing and
     // fell back to this run's own sha (run 50705848703, 21 Dec 2026).
     expect(job).not.toContain("rev-list --first-parent -n");
