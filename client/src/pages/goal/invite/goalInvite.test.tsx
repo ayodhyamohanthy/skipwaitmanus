@@ -188,6 +188,18 @@ describe("Goal /invite invite panel", () => {
     expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toContain(encodeURIComponent(`${window.location.origin}/verify?invite=r11-abcdef01`));
   });
 
+  it("gives the invite page's back links a 44px phone target (D-1364)", async () => {
+    search.value = "mode=invite";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+    renderWithQuery(<Invite />);
+    expect((await screen.findByRole("link", { name: "Back to referrer home" })).className).toContain("max-gdesk:min-h-11");
+    cleanup();
+    search.value = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ok(DIRECTORY)));
+    renderWithQuery(<Invite />);
+    expect((await screen.findByRole("link", { name: "Back to explore" })).className).toContain("max-gdesk:min-h-11");
+  });
+
   it("shows a retryable error instead of the generic /verify when a legacy locked payload arrives", async () => {
     search.value = "mode=invite";
     let available = false;
