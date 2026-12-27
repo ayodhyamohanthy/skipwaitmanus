@@ -35,7 +35,6 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
