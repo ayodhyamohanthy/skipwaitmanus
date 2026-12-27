@@ -21416,7 +21416,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
-      "syncedTo": "D-1290",
+      "syncedTo": "D-1320",
       "dependsOn": [
         "PERF-phone-budget-2500-next"
       ],
@@ -33434,7 +33434,7 @@
       "lane": "perf-phone-budget-2500-next",
       "branch": "agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227",
       "status": "todo",
-      "syncedTo": "D-1247",
+      "syncedTo": "D-1320",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
