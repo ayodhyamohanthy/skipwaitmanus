@@ -281,7 +281,10 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
+              // inline steps use, so the fixed card on a first-visit phone leaves Accept & connect and Pass privately
+              // tappable when the row is brought into view.
+              <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
                 <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>

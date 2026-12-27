@@ -555,7 +555,10 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>
           <p className="mt-1 text-g-meta text-g-ink-3">By accepting, you confirm you&apos;ll refer only through {company}&apos;s official process.</p>
-          <div className="mt-3 flex items-center gap-1.5 max-gdesk:flex-wrap">
+          {/* REFER-pending-actions-consent-band (27 Dec 2026): the queue decision row pays the consent band the
+              inline steps use, so the fixed card on a first-visit phone leaves Accept & connect and Pass privately
+              tappable when the row is brought into view. #queue-accept-step keeps its own handling (open PR #5849). */}
+          <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex items-center gap-1.5 max-gdesk:flex-wrap">
             {/* Comp phone rule: position and K/J move to the sub bar (phonePosition
                 above); the two actions split the bar evenly, and stack full width
                 when a narrow phone (320) cannot fit both labels on one row. */}
