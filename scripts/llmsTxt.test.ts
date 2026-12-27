@@ -50,7 +50,7 @@ describe("llms.txt (D-443)", () => {
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
-      "/api/drives",
+      "/api/drives$",
       "/api/jobs",
       "/api/landing/wordmarks$",
       "/api/locations$",
