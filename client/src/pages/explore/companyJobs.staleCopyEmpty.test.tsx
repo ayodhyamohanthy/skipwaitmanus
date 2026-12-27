@@ -68,7 +68,11 @@ describe("a stale copy with no listings", () => {
 
   it("says nothing when the same document is current", async () => {
     mount(documentFor(false));
-    await screen.findByText(/Our last check found no open roles on their careers site\./);
+    // The heading is what is always there; the two stale lines are what must not be, and this asserts their absence rather
+    // than the presence of a body sentence, because the body belongs to whichever read filled the list and this test is
+    // about the document we were served, not about that read.
+    await screen.findByRole("heading", { name: /Jobs at Example Works/ });
     expect(screen.queryByTestId("company-jobs-stale")).toBeNull();
+    expect(screen.queryByTestId("company-jobs-stale-empty")).toBeNull();
   });
 });
