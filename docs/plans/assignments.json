@@ -39093,7 +39093,7 @@
       "lane": "money-check-remaining-page-scans",
       "branch": "agent/queue/money-check-remaining-page-scans",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1309",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
