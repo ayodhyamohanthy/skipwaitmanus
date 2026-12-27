@@ -93,7 +93,7 @@ function RequestTitle({ item }: { item: InboxRow }) {
   return <strong className="block truncate text-g-label text-g-ink">{title || "Private referral request"}</strong>;
 }
 
-function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
+function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: number; onRetry: () => void }) {
   const company = view.company;
   return (
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
@@ -103,6 +103,10 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="Your referral capacity is full." body="No requests are waiting right now. You can raise your capacity in referral settings." />
+      ) : view.waiting.length === 0 && !view.waitingComplete ? (
+        // REFERRER-home-waiting-truth: the saved asks could not be read, so "clear" would be a claim this page cannot
+        // support. Same words and retry affordance as the capacity read, and the retry re-reads both lists.
+        <GoalErrorState className="px-0" title="We could not load your referral requests." body="Check your connection and try again." retry={{ label: "Try again", onClick: onRetry }} />
       ) : view.waiting.length === 0 ? (
         // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
@@ -368,7 +372,7 @@ export default function GoalReferrerHome() {
             </p>
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
-              <Waiting view={view} nowMs={nowMs} />
+              <Waiting view={view} nowMs={nowMs} onRetry={() => { void home.refetch(); }} />
               <aside className="grid content-start gap-4">
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private thank-you notes">
                   <h2 className="text-g-label font-semibold text-g-ink">Thank-you notes</h2>
