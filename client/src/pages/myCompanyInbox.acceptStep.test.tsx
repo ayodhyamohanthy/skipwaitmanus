@@ -195,4 +195,16 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(screen.getByText(/A opens the accept step/)).toBeTruthy();
     expect(screen.queryByText(/A accept and connect/)).toBeNull();
   });
+
+  // REFER-accept-ethics-target (D-437, DEVICE_PRINCIPLES §1 rule 2): the official-process line is the last gate before
+  // Accept; at two-line phone widths the label is 40px tall. It takes a 44px phone box while desktop keeps today's height.
+  it("gives the official-process line a 44px phone box", async () => {
+    stubFetch();
+    const opener = await openFirstRequest();
+    fireEvent.click(opener);
+    const group = openStep();
+    const tick = within(group).getByRole("checkbox", { name: /official process/i });
+    const line = tick.closest("label");
+    expect(line?.className.split(/\s+/)).toEqual(expect.arrayContaining(["mt-3", "flex", "items-start", "max-gdesk:min-h-11"]));
+  });
 });
