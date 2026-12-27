@@ -1,6 +1,6 @@
 # ADMIN-decision-wording: the D-018 and flow-health decision sentences name only some of the actions they count
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1408.md) · `agent/queue/admin-decision-wording` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1409.md) · `agent/queue/admin-decision-wording` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads `/admin/flow-health` and the Monday supply reading to judge referral speed and quality. The median-decision sample says it counts "asks with an accept or pass" and the "Decisions recorded" card says "Approved or declined", while both counts include every referrer decision: approve, review, pass and decline. The sentence beside the number should say what the number measures.
 
@@ -19,7 +19,7 @@
 - **`server/flowBaselineEmail.ts`** — change the latency line (`:40`) to the same phrase: `${plural(latency.sampleSize, "ask", "asks")} with an accept, pass or decline)`; keep the zero-sample sentence and every other line.
 - **`client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`** — change the "Decisions recorded" detail (`:107`) to "Accepted, passed or declined, factually recorded."; keep the label, value and the other three cards.
 - **`client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`** and **`server/flowBaselineEmail.test.ts`** — update the pinned strings at `:776` and `:52` and add a red-first assertion for the flow-health card detail; the existing fixtures and counts stay unchanged.
-- **`docs/plans/ADMIN-decision-wording.md`** and its row file **`docs/plans/rows/1654-ADMIN-decision-wording.json`** — row state only.
+- **`docs/plans/ADMIN-decision-wording.md`** and its row file **`docs/plans/rows/1655-ADMIN-decision-wording.json`** — row state only.
 
 Not in scope: any count, predicate, action set, schema, migration, route, API shape, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking-order change; any change to `docs/plans/ADMIN-supply-reading-email.md` (the completed packet stays as historical record).
 
@@ -38,8 +38,8 @@ Not in scope: any count, predicate, action set, schema, migration, route, API sh
 ## Sources
 
 - Code on main `4785dde29`: `shared/referral.ts:29`; `server/flowBaseline.ts:27,149`; `server/flowHealthFunnel.ts:17,83-85`; `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:59`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:107`; `server/flowBaselineEmail.ts:40`; `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx:776`; `server/flowBaselineEmail.test.ts:52`; `docs/plans/ADMIN-supply-reading-email.md:24`.
-- D-1408, D-018, D-054, D-757, D-859, D-153, D-437, D-434, D-085, D-515, D-200.
+- D-1409, D-018, D-054, D-757, D-859, D-153, D-437, D-434, D-085, D-515, D-200.
 
 ## Status
 
-- Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1408`, no dependencies. No code change; packet is the build handoff.
+- Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1409`, no dependencies. No code change; packet is the build handoff.
