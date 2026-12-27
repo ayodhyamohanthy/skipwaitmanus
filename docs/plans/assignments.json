@@ -39040,6 +39040,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "DEPLOY-web-cache-headers",
+      "title": "/sw.js, /sw-prefetch.js and hashed /assets/* keep Cloudflare Pages' default cache-control max-age=14400 must-revalidate because client/public/_headers has no rules for them: set /sw.js and /sw-prefetch.js to max-age=0 must-revalidate and /assets/* to max-age=31536000 immutable (#5774)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-web-cache-headers.md",
+      "tier": 2,
+      "lane": "deploy-web-cache-headers",
+      "branch": "agent/queue/deploy-web-cache-headers",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/public/_headers",
+        "scripts/pagesCacheHeaders.test.ts",
+        "docs/plans/DEPLOY-web-cache-headers.md",
+        "docs/plans/tasks/1487-DEPLOY-web-cache-headers.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Issue #5774 (bug; filed 26 Dec 2026 11:34Z) separately lists /sw.js served cache-control public, max-age=14400 and points at the target policy. This row does not reopen the owner's REL-web-follows-api (21 Dec 2026; D-1085/D-1119). Live 27 Dec 2026 (web 91dc60d58): curl -sSI https://skipwait.me/sw.js answers cache-control public, max-age=14400, must-revalidate, etag 5ea822aa5dcb970bd4c38cb25d585497, cf-cache-status EXPIRED; /sw-prefetch.js same cache-control; hashed home-page asset /assets/index-BQY039o_.js same cache-control. docs/DESIGN-BENCHMARK-AUDIT.md:146 records static asset caching fails: /assets/* sends max-age=14400 with must-revalidate against the published bar hashed assets cached for a year, immutable. client/public/_headers holds only /.well-known/* and /.well-known/security.txt; vite.config.ts:243 publicDir client/public, :246 outDir dist/public, deploy-pages.yml:264,348 wrangler pages deploy dist/public, so a _headers rule is the Pages-supported way to set static-asset response headers (live responses carry Pages static etag and cache-control). Cost: a browser holding old /sw.js need not revalidate for up to 4h, delaying the new worker/update prompt; /sw-prefetch.js is loaded from client/index.html:63 and non-hashed; hashed /assets/* should be immutable. Fix per packet docs/plans/DEPLOY-web-cache-headers.md: add _headers rules /sw.js and /sw-prefetch.js Cache-Control public, max-age=0, must-revalidate; /assets/* Cache-Control public, max-age=31536000, immutable; keep .well-known rules byte for byte; no /* or HTML cache rule; red-first scripts/pagesCacheHeaders.test.ts parses _headers and pins the three rules plus existing .well-known rules and absence of HTML-specific cache rules. Not changed: REL-web-follows-api target policy, /sw.js build stamp and VERSION deletion, job-page HTML max-age=300, workflows, switches, env keys, dependencies, price, money, login, identity, privacy, legal, ranking. Packet docs/plans/DEPLOY-web-cache-headers.md."
     }
   ]
 }
