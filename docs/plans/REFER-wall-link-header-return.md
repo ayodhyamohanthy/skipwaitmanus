@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-wall-link-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `6c7e4dba1`; no implementation yet.
+- REFER-wall-link-header-return: in progress — ZCode DeepSeek V4.1 Flash · 40e8 — 2026-12-28 — branch agent/queue/refer-wall-link-header-return
