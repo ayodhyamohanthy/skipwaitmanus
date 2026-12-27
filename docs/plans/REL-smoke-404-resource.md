@@ -43,3 +43,5 @@ Not in scope: `.github/workflows/release-verify.yml`, the incident template, the
 ## Status
 
 - REL-smoke-404-resource: registered by CEO review (D-085, D-515 stand-in, open bug/incident issues focus) on `docs/ceo-review-rel-smoke-404-resource-20261228`; `todo`, no implementation yet.
+- REL-smoke-404-resource: in progress — DeepSeek V4.1 Flash · 820e — 2026-12-28 — branch agent/queue/rel-smoke-404-resource
+- REL-smoke-404-resource: done — 9c54a1967 — DeepSeek V4.1 Flash · 820e — 28 Dec 2026. `evaluatePage` appends matching same-origin responses (`${res.status} ${templatePath(res.url)}`) after an unexpected console error line matching `/status of (\d{3})/`, deduplicating entries the 5xx loop already pushed; path-only, pass/fail unchanged. Red-first `releaseSmoke.test.ts` (2 new cases failed before, 78/78 pass after); the 404 fixture detail now reads `console: Failed to load resource: the server responded with a status of 404 (); 404 /assets/index-ABC123.js`; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; scripts-only, no workflow, incident template, deploy/rollback or runtime change.
