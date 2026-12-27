@@ -55,4 +55,4 @@ Not in scope: the company name, H1, functions line, jobs, presence, SEO metadata
 
 ## Status
 
-- COMPANY-seo-initials: todo — registered by CEO review (decision file `D-1352`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
+- COMPANY-seo-initials: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ad1 — 2026-12-27 — branch agent/queue/company-seo-initials
