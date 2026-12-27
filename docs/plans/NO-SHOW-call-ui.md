@@ -191,3 +191,4 @@ and admin decision stay unchanged.
 ## Status
 
 - NO-SHOW-call-ui: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 01b7 — 27 Dec 2026 — branch agent/queue/no-show-call-ui; panel, mounts and tests in 38d4df700 + the build commit, full gate and live check unverified.
+- NO-SHOW-call-ui: done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 01b7 — 27 Dec 2026 — `ReferralCallPanel` mounted on both accepted conversations over the five existing no-show routes; 20 red-first tests (missing component -> 20/20), focused suites 17 files/240 tests, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local suite 33,613 passed / 70 skipped / 10 failed, none in this row (known macOS process-path/hook script flakes plus unrelated local rate-limit/timing flakes that pass alone); PR #6012; live 1280/390/320 interaction readback pending deploy and the owner-held demo sign-in secrets.
