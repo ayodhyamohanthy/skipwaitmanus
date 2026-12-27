@@ -1665,6 +1665,45 @@ export async function removeOwnedReferralAttachment(ownerId: number, attachmentI
   });
 }
 
+/**
+ * D-443 (2), D-1321 (AGENT-ACT-resume-remove): the grant owner's own request-attached resumes,
+ * in the same `{ id, fileName, createdAt }` view as the person's request page. Owner-and-request
+ * scoped: another person's or an unknown request returns null, and an unattached upload or the
+ * saved profile resume (both referralRequestId null) is never listed.
+ */
+export async function listOwnedReferralRequestResumes(ownerId: number, requestId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const request = (await db.select({ id: referralRequests.id }).from(referralRequests)
+    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.jobSeekerId, ownerId))).limit(1))[0];
+  if (!request) return null;
+  return db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, createdAt: referralAttachments.createdAt })
+    .from(referralAttachments)
+    .where(and(eq(referralAttachments.ownerId, ownerId), eq(referralAttachments.referralRequestId, requestId)))
+    .orderBy(desc(referralAttachments.createdAt), desc(referralAttachments.id));
+}
+
+/**
+ * D-443 (2), D-1321 (AGENT-ACT-resume-remove): delete one of the owner's own resumes attached
+ * to that owner's request and return the storage key so the caller can remove the stored
+ * object; the request stays open. Owner-and-request scoped: an attachment on another request,
+ * owned by another person, a missing id or a foreign/unknown request returns undefined.
+ */
+export async function removeOwnedReferralRequestAttachment(ownerId: number, requestId: number, attachmentId: number) {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => {
+    const request = (await tx.select({ id: referralRequests.id }).from(referralRequests)
+      .where(and(eq(referralRequests.id, requestId), eq(referralRequests.jobSeekerId, ownerId))).limit(1))[0];
+    if (!request) return undefined;
+    const rows = await tx.select({ id: referralAttachments.id, fileKey: referralAttachments.fileKey, referralRequestId: referralAttachments.referralRequestId })
+      .from(referralAttachments)
+      .where(and(eq(referralAttachments.id, attachmentId), eq(referralAttachments.ownerId, ownerId), eq(referralAttachments.referralRequestId, requestId))).limit(1);
+    const row = rows[0];
+    if (!row) return undefined;
+    await tx.delete(referralAttachments).where(and(eq(referralAttachments.id, attachmentId), eq(referralAttachments.ownerId, ownerId), eq(referralAttachments.referralRequestId, requestId)));
+    return { fileKey: row.fileKey, referralRequestId: row.referralRequestId ?? null };
+  });
+}
+
 /** ASK-resume-remove (D-1263): the DB storage fallback's object delete, keyed like storagePut. */
 export async function deleteDocumentBlob(fileKey: string) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");

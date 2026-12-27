@@ -506,6 +506,22 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
+  it("documents the agent request-resume routes and the truthful acting sentence (D-443, D-1321)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/resumes`");
+    expect(line).toContain("`/requests/<id>/resumes/<attachmentId>`");
+    expect(line).toContain("The request-resume routes cover the grant owner's own request-attached resumes");
+    expect(line).toContain("`GET /api/agent/v1/requests/<id>/resumes` lists the grant owner's own resumes attached to that request");
+    expect(line).toContain("`DELETE /api/agent/v1/requests/<id>/resumes/<attachmentId>` needs the `send` scope");
+    expect(line).toContain("same owner-scoped row delete, stored-object delete, `document.removed` activity and open request as the person's own `DELETE /api/documents/:attachmentId` route");
+    expect(line).toContain("404 `not_available` for another person's or unknown request");
+    expect(line).toContain("answers `{ removed: true }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("removing that person's own resumes attached to a referral request through the grant surface");
+  });
+
   it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
     expect(line).toBeDefined();
