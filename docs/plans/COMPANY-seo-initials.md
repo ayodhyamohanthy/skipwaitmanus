@@ -1,6 +1,6 @@
 # COMPANY-seo-initials: the SEO company page badge shows the first two letters of the name, not the directory initials
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1342.md) · `agent/queue/company-seo-initials` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1352.md) · `agent/queue/company-seo-initials` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker searches Stripe, sees the result tile `S Stripe`, taps it, and lands on `/explore/stripe` where the same badge now reads `ST` next to `Engineering · Product · Operations`. On a phone or desktop the badge that identified the company has changed on arrival, and for `Korn Ferry` it reads `KO` instead of `KF`.
 
@@ -30,7 +30,7 @@ Measured on live skipwait.me, 27 Dec 2026, fresh signed-out contexts:
 
 - **`client/src/pages/explore/CompanySeoDirectory.tsx`** — in the `seoDocument && seoDocument.identity.kind === "directory"` branch use the canonical initials when the directory read has them (`directory.data?.initials`) and otherwise `deriveCompanyInitials(seoDocument.name)` from `@shared/companies`, never `Array.from(seoDocument.name).slice(0, 2)`. Keep the `...directory.data` spread and every other field unchanged.
 - **`client/src/pages/companySeo.test.tsx`** (red first) — the SEO directory render with canonical initials `S` for Stripe shows `S`, not `ST`; a pending-directory render with name `Korn Ferry` shows `KF`, not `KO`. Keep every existing test unchanged.
-- **`docs/plans/COMPANY-seo-initials.md`** and its row file **`docs/plans/rows/1621-COMPANY-seo-initials.json`** — row state only. (`node scripts/taskRows.mjs --write` is not needed when the row file is authored directly under `docs/plans/rows/`.)
+- **`docs/plans/COMPANY-seo-initials.md`** and its row file **`docs/plans/rows/1624-COMPANY-seo-initials.json`** — row state only. (`node scripts/taskRows.mjs --write` is not needed when the row file is authored directly under `docs/plans/rows/`.)
 
 Not in scope: the company name, H1, functions line, jobs, presence, SEO metadata, opening-only (`COMPANY-opening-only`) pages, any API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order rule.
 
@@ -55,4 +55,4 @@ Not in scope: the company name, H1, functions line, jobs, presence, SEO metadata
 
 ## Status
 
-- COMPANY-seo-initials: todo — registered by CEO review (decision file `D-1342`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
+- COMPANY-seo-initials: todo — registered by CEO review (decision file `D-1352`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
