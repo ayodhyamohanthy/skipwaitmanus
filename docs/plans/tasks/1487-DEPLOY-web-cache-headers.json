@@ -7,7 +7,6 @@
   "lane": "deploy-web-cache-headers",
   "branch": "agent/queue/deploy-web-cache-headers",
   "status": "todo",
-  "syncedTo": "D-1303",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
