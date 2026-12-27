@@ -38,4 +38,4 @@ Not in scope: any API, server, route, schema, migration, switch, environment key
 
 ## Status
 
-- REFER-queue-stale-request: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `e30df91e7`.
+- REFER-queue-stale-request: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 63de — 2026-12-28 — branch agent/queue/refer-queue-stale-request
