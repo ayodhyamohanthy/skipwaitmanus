@@ -10,7 +10,11 @@ vi.mock("wouter", async importOriginal => ({
   ...(await importOriginal<typeof import("wouter")>()),
   useLocation: () => ["/jobs", vi.fn()],
 }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
+// SHELL-by-page (27 Dec 2026): /jobs draws GoalAppShell at every width, so the render needs the account and
+// the referrer verdict hooks the frame reads, not only useAuth.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 
 let client: QueryClient;
 const mount = () => render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);

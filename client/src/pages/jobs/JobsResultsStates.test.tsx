@@ -13,7 +13,12 @@ vi.mock("wouter", async importOriginal => ({
   ...(await importOriginal<typeof import("wouter")>()),
   useLocation: () => ["/jobs", go],
 }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
+// SHELL-by-page (27 Dec 2026): /jobs draws GoalAppShell at every width, and that frame reads the account
+// and the referrer verdict through their own hooks. A mock that exposed only useAuth made the render
+// throw before any assertion ran.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 
 let client: QueryClient;
 let online = true;

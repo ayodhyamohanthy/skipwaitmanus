@@ -351,13 +351,20 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
         await markDocument(page, "alerts");
         await tap(page, topBack(page));
-        await expect(page).toHaveURL(`${ORIGIN}/explore`);
+        // EXPLORE-back-keeps-search (27 Dec 2026): the back arrow returns to the screen the person left, which
+        // still carries their search - /explore?q=<what they searched>. The old expectation pinned the bare
+        // URL, i.e. it pinned losing the query. Keeping the search is the intent: a back navigation must not
+        // throw away work the person did.
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/explore");
+        expect(new URL(page.url()).searchParams.get("q")).toBe(companyName);
         await expectSameDocument(page, "alerts");
         await page.goto("/jobs");
         await phoneScreen(page, info, `seeker-jobs-${viewport.width}`, [topBack(page), tab(page, "Find")]);
         await markDocument(page, "jobs");
         await tap(page, topBack(page));
-        await expect(page).toHaveURL(`${ORIGIN}/explore`);
+        // Same intent as the Alerts return above: back lands on the search the person left, not a bare /explore.
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/explore");
+        expect(new URL(page.url()).searchParams.get("q")).toBe(companyName);
         await expectSameDocument(page, "jobs");
 
         // The request's own conversation keeps its own back link, never a second arrow.

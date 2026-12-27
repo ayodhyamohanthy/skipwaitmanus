@@ -25,7 +25,7 @@ import {
   GoalVerifiedMark,
 } from "@/components/goal";
 import { AskContactFields } from "@/components/ask/AskContactFields";
-import { StateShell } from "@/components/nav/StateShell";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 // The poster's first look is one clock (D-220): the sentence below reads it rather than a copy of 24.
@@ -121,7 +121,7 @@ export default function Ask() {
   // empty frame with no way back was the worst version of it.
   const authPending = !isLoaded;
   return (
-    <StateShell current="/ask" active="find" pageTitle="Ask for a referral">
+    <GoalAppShell active="find" pageTitle="Ask for a referral">
       <div data-skipwait-screen="ask" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <Link href={company ? `/explore/${company.slug}` : "/explore"} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
           <ArrowLeft aria-hidden="true" className="size-4" />{company ? company.name : "All companies"}
@@ -237,7 +237,7 @@ export default function Ask() {
       </div>
       <TrustScoreCard role="seeker" />
       {composer.bothRolesPrompt}
-    </StateShell>
+    </GoalAppShell>
   );
 }
 

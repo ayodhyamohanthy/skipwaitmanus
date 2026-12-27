@@ -65,10 +65,18 @@ afterEach(() => {
 });
 
 describe("catalog jobs goal page", () => {
-  it("keeps the existing signed-out sign-in action in the discovery header", async () => {
+  it("keeps a signed-out sign-in action in the frame that draws /jobs", async () => {
+    // SHELL-by-page (27 Dec 2026): /jobs used to hand the discovery header its own sign-in button through the
+    // frame's `account` slot. The page now draws GoalAppShell at every width, and that frame owns the account
+    // control - a Sign in link when nobody is signed in (GoalAppShell: B8/D-490), not a button calling
+    // openSignIn. The intent - a signed-out visitor on /jobs has a sign-in door in the chrome - is unchanged;
+    // what changed is which component owns it, so the assertion follows the ownership rather than the click.
     respond(); mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
-    expect(openSignIn).toHaveBeenCalledTimes(1);
+    // The rail and the phone top bar each own a door, so there is more than one; any of them is the frame
+    // offering a signed-out visitor the way in, which is what this case is about.
+    const doors = await screen.findAllByRole("link", { name: "Sign in" });
+    expect(doors.length).toBeGreaterThan(0);
+    expect(doors[0].getAttribute("href")).toMatch(/sign-in/);
   });
 
   it("keeps the signed-in shortcut to the person's referral requests", async () => {

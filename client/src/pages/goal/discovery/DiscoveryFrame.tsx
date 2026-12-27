@@ -6,7 +6,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
 import { QuietBoundary } from "@/components/app-states/QuietBoundary";
-import { StateShell } from "@/components/nav/StateShell";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 
 const ReferrerFindNudge = lazyWithReload(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
@@ -29,7 +29,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
     </QuietBoundary>
   ) : null;
   return (
-    <StateShell current={current} active="find" pageTitle="Roles" account={account}>
+    <GoalAppShell active="find" pageTitle="Roles">
       <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 font-g-sans text-g-body text-g-ink gdesk:px-5 gdesk:pt-8">
         {/* MAIN-ruling (27 Dec 2026): Roles and Openings are two views of one thing, so they are a local
             switcher on the content rather than two extra links in the global header. Taking them out of the
@@ -55,6 +55,6 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
         {nudge}
         {children}
       </div>
-    </StateShell>
+    </GoalAppShell>
   );
 }
