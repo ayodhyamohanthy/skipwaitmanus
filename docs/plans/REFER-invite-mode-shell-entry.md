@@ -50,4 +50,5 @@
 
 ## Status
 
-- REFER-invite-mode-shell-entry: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `6c7e4dba1`; no implementation yet.
+- REFER-invite-mode-shell-entry: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/refer-invite-mode-shell-entry
+- REFER-invite-mode-shell-entry: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — PR #6230; `isReferrerSurfaceLocation(path, search)` in `client/src/lib/referrerSignIn.ts` plus the `/invite?mode=invite` branch in `referrerDoorReturnTo`; `AppShell.tsx` computes `onReferrerSurface` with the location helper so header Sign in and the give links open `/refer?returnTo=%2Finvite%3Fmode%3Dinvite` and the claim offer/credits hide; red-first tests 86497b955 failed 6 (helper missing, `/referrer-setup` fallback, `/sign-in?returnTo=` header), fix 2c074f479; focused 137/137, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 34147 pass, 3 pre-existing local script failures (`branchHygiene`, `syncClone`, `syncTidy` ENOENT hooks dir, same on clean main) + 6 full-suite flakes that pass isolated; required CI on the exact head follows.
