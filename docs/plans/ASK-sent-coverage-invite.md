@@ -47,4 +47,4 @@
 
 ## Status
 
-- ASK-sent-coverage-invite: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply focus: companies seekers ask for most — D-064), 28 Dec 2026, main `d9a5f7e76`.
+- ASK-sent-coverage-invite: in progress — DeepSeek V4.1 Flash 1214 · b5f3 — 2026-12-28 — branch agent/queue/ask-sent-coverage-invite
