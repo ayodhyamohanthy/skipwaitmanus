@@ -26,6 +26,10 @@ test("seeker asks for a referral and the referrer accepts it", async ({ page }, 
 // NO-SHOW-ban (D-1141, D-1165): the same third journey on Android Chrome. When the switch is off, skip
 // only this test at describe level, before an extra device or an SDK page is requested.
 test.describe("suspended account notice", () => {
+  // DEVICE-INDEPENDENT-ASSERTIONS (owner, 27 Dec 2026): the file runs serial so a broken ask-and-accept journey does not
+  // spend the rest of the device minutes, but these two tests must not skip each other - run 52106385097 failed the
+  // notice and skipped the tap test because of that, which is the opposite of the point of splitting them.
+  test.describe.configure({ mode: "default" });
   test.skip(!suspendedJourneyRequired(expectation), "NO_SHOW_EXPECTED=off: the suspended-account journey is skipped before an SDK page is requested");
   test("a suspended account is told the rule, the call and the appeal date", async ({ page }, info) => {
     const { failure } = await runSuspendedSignIn(page, info);
