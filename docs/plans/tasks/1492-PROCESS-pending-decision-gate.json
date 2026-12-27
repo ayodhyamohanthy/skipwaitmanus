@@ -1,0 +1,23 @@
+{
+  "id": "PROCESS-pending-decision-gate",
+  "title": "The D-PENDING landing refusal never runs: scripts/scope-check.mjs returns 0 before idCheck(), so docs/decisions/D-PENDING-*.md still lands and fails scripts/decisionIdAssign.test.ts on main, holding landings and deploys",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-pending-decision-gate.md",
+  "tier": 2,
+  "lane": "pending-decision-gate",
+  "branch": "agent/queue/pending-decision-gate",
+  "status": "todo",
+  "syncedTo": "D-1317",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/scope-check.mjs",
+    "scripts/decision-id-check.mjs",
+    "scripts/decisionIdCheck.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/plans/PROCESS-pending-decision-gate.md",
+    "docs/plans/tasks/1492-PROCESS-pending-decision-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered defect focus; D-1275, D-1289, D-1302, D-324, D-212, D-437, D-434, D-153, D-200), 27 Dec 2026, main 2a83681e9. scripts/decision-id-check.mjs runDecisionIdCheck() refuses a pull-request head carrying docs/decisions/D-PENDING-*.md (pendingFilesOnHead, lines 90-95; added by PR #5738 / commit 7f64360bf, PROCESS-decision-id-pending-block, owner ruling 26 Dec), but its only caller is scripts/scope-check.mjs idCheck() (lines 129-130), which main() never reaches: c24e87b28 (20 Dec ownership-gate removal) made main() print 'scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.' and return 0 at line 143 before 'const idCheckExit = await idCheck();' at lines 148-149 (reviewGate() and testIntegrity() sit behind the same dead lines). No workflow or script calls decision-id-check.mjs another way; .github/workflows/ci.yml step 'Scope check (declared file ownership)' in the required typecheck job runs node scripts/scope-check.mjs --branch and exits 0. Cost today: 13 D-PENDING-*.md files were added on main in the last day (e.g. D-PENDING-start-smartrecruiters-preview.md on 80c600661, D-PENDING-deploy-red-fallback-loud.md on 185af1532, D-PENDING-refer-accept-ethics-target.md on f45d02701, D-PENDING-ceo-review-growth-perf-budget-unblock-20261227.md on a4d97c756); main carries D-PENDING-ceo-review-agent-act-referral-calls-20261225.md and D-PENDING-ceo-review-growth-perf-budget-unblock-20261227.md now; the four newest completed main CI runs (52065879415 on 80c600661, 52079148099 on 0926ba51c, 52078722101 on 4bb731c8d, 52078715134 on cb2966c5e; checked 27 Dec 09:20Z) all failed scripts/decisionIdAssign.test.ts > origin/main carries no pending decision file (expected [ ...(5) ] to deeply equal [] at 08:52Z). Fix per packet docs/plans/PROCESS-pending-decision-gate.md: make runDecisionIdCheck() reachable on pull requests (run idCheck() before the ownership pass-through return in scripts/scope-check.mjs, or add a dedicated pull_request step in the required typecheck job or queue-decision-ids), keeping the ownership/review/ten-gate removal intact (20 Dec, D-370); red-first process test in scripts/decisionIdCheck.test.ts on a fixture clone (pull_request event, GITHUB_EVENT_PATH naming the head) where a D-PENDING-*.md branch exits non-zero and a clean branch exits 0; throwaway PR proof that the required typecheck check is red with the decision-id-check message and green after node scripts/decision-id-assign.mjs. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/PROCESS-pending-decision-gate.md."
+}
