@@ -229,3 +229,26 @@ describe("verify link return target (D-1362)", () => {
     expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/referrer-setup");
   });
 });
+
+// REFER-wall-link-header-return (D-1389): the header Sign in on /referrer/wall-link keeps the page
+// through the employer-policy door, matching the page's own signed-out CTA.
+describe("referrer wall-link page return (D-1389)", () => {
+  it("both helpers keep /referrer/wall-link with its query and hash dropped", () => {
+    expect(referrerPageReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link?x=1")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link?x=1#y")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+  });
+
+  it.each([
+    "//evil.com/referrer/wall-link",
+    "https://evil.com/referrer/wall-link",
+    "javascript:alert(1)",
+    "",
+  ])("falls back for unsafe value %j", value => {
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+  });
+});
