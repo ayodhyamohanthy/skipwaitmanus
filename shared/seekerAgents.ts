@@ -957,6 +957,83 @@ export const agentSafetyReportsResponseSchema = z.strictObject({
 });
 export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
 
+/**
+ * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the grant owner's own referral calls, in the same
+ * status and attendance words the person's `/api/referrals/:id/calls` route answers. `proposedBy`
+ * is relative to the grant owner ("seeker" or "referrer"); never a user id, name or email.
+ */
+export const agentReferralCallSchema = z.strictObject({
+  id: z.number().int().positive(),
+  startsAt: z.iso.datetime(),
+  minutes: z.number().int().positive(),
+  status: z.enum(["proposed", "confirmed", "declined", "cancelled"]),
+  proposedBy: z.enum(["seeker", "referrer"]),
+  seekerAttendance: z.enum(["pending", "attended", "missed"]),
+  referrerAttendance: z.enum(["pending", "attended", "missed"]),
+});
+export type AgentReferralCall = z.infer<typeof agentReferralCallSchema>;
+export const agentReferralCallsResponseSchema = z.strictObject({
+  calls: z.array(agentReferralCallSchema),
+});
+export type AgentReferralCallsResponse = z.infer<typeof agentReferralCallsResponseSchema>;
+
+/**
+ * D-443 (2), D-1318: a propose body — an ISO 8601 timestamp (offset accepted; the policy checks it
+ * is in the future) and 10-120 minutes, default 15. No user id or request id in the body.
+ */
+export const agentReferralCallProposeSchema = z.strictObject({
+  startsAt: z.iso.datetime({ offset: true }),
+  minutes: z.number().int().min(10).max(120).optional(),
+});
+export type AgentReferralCallPropose = z.infer<typeof agentReferralCallProposeSchema>;
+
+/** D-443 (2), D-1318: the answering side's strict confirm or decline body. */
+export const agentReferralCallRespondSchema = z.strictObject({ accept: z.boolean() });
+export type AgentReferralCallRespond = z.infer<typeof agentReferralCallRespondSchema>;
+
+/** D-443 (2), D-1318: the grant owner's own strict attendance body. */
+export const agentReferralCallAttendanceSchema = z.strictObject({ attended: z.boolean() });
+export type AgentReferralCallAttendance = z.infer<typeof agentReferralCallAttendanceSchema>;
+
+/**
+ * D-443 (2), D-1318: a no-show report body. `reporterWasThere: false` is passed through so the
+ * policy itself answers it with its own sentence; `details` is optional and at most 2,000 characters.
+ */
+export const agentNoShowReportSchema = z.strictObject({
+  referralRequestId: z.number().int().positive(),
+  callId: z.number().int().positive(),
+  reporterWasThere: z.boolean(),
+  details: z.string().max(2000).optional(),
+});
+export type AgentNoShowReport = z.infer<typeof agentNoShowReportSchema>;
+
+/** D-443 (2), D-1318: a propose answer — the call id and whether this was a replay of the same proposal. */
+export const agentReferralCallProposedSchema = z.strictObject({
+  callId: z.number().int().positive(),
+  replayed: z.boolean(),
+});
+export type AgentReferralCallProposed = z.infer<typeof agentReferralCallProposedSchema>;
+
+/** D-443 (2), D-1318: the call's state after confirming or declining. */
+export const agentReferralCallAnsweredSchema = z.strictObject({
+  status: z.enum(["proposed", "confirmed", "declined", "cancelled"]),
+});
+export type AgentReferralCallAnswered = z.infer<typeof agentReferralCallAnsweredSchema>;
+
+/** D-443 (2), D-1318: the grant owner's own attendance after marking it. */
+export const agentReferralCallAttendanceResultSchema = z.strictObject({
+  attendance: z.enum(["pending", "attended", "missed"]),
+});
+export type AgentReferralCallAttendanceResult = z.infer<typeof agentReferralCallAttendanceResultSchema>;
+
+/** D-443 (2), D-1318: the filed no-show report's public handle only — never its details text or reported user. */
+export const agentNoShowReportedSchema = z.strictObject({
+  reportId: z.number().int().positive(),
+  reference: z.string().min(1),
+  suspended: z.boolean(),
+});
+export type AgentNoShowReported = z.infer<typeof agentNoShowReportedSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -1125,6 +1202,14 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): proposing, answering, marking attendance or filing a no-show for the person's own call needs the `send` scope. */
+  referralCallsScope: "This agent cannot change your referral calls",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): the no-show service or store is unavailable right now. */
+  referralCallsUnavailable: "Your referral calls are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): the call or no-show body failed the strict schema. */
+  referralCallsInvalid: "Check the call details and try again.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): this reporter already filed a no-show report for this call. */
+  noShowAlreadyReported: "You have already reported this missed call.",
   /** D-443 (2), AGENT-ACT-privacy-requests: the privacy-requests store is unavailable right now. */
   privacyRequestsUnavailable: "Your privacy requests are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-quote: the quote needs a job link, a catalog job or an opportunity. */

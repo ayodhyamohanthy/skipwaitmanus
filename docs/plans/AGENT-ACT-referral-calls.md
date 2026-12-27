@@ -272,5 +272,4 @@ policy (`shared/noShowPolicy.ts`), store (`server/noShowStore.ts`), admin decisi
 
 ## Status
 
-- AGENT-ACT-referral-calls: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026,
-  main `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file `D-1318` after landing, rows stamped `syncedTo: D-1318`); build pending.
+- AGENT-ACT-referral-calls: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 22ee — 27 Dec 2026 — branch `agent/queue/agent-act-referral-calls` (takeover from DeepSeek V4.1 Flash · 1e95; no code had landed, branch merged with main `0d7f3b7fe`): five grant-surface call routes, strict schemas and replay-safe dep built; red-first `server/seekerAgentReferralCalls.test.ts` 41/41, focused suites 196/196, `pnpm check` clean; full gate, PR and live proof pending. Registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026, main `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (D-1318).
