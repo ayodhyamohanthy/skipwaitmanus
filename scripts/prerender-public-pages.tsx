@@ -307,6 +307,16 @@ export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): 
   return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
+/**
+ * EXPLORE-real-device-paint (D-1212 (3)(c)): the device LCP observer (e2e/devices/measure.ts) is installed with
+ * `page.addInitScript`, and on the real iPhone that script can arrive after the app mounted: the boot layer is gone
+ * and `__swMounted` is already true, so the reading named no element and no mount time (run 51913865581). This
+ * inline script runs while the HTML is parsed, before the app bundle, and records the same two facts on the page
+ * itself: when the app set `__swMounted`, and when the static shell and the prerendered snapshot left the document.
+ * The observer reads them whether it arrives before or after the mount.
+ */
+export const BOOT_TIMING_SCRIPT = `<script data-skipwait-boot-timing="1">(function(){try{var w=window;if(typeof w.__appMountedAt!=="number")w.__appMountedAt=null;if(!w.__bootGone)w.__bootGone={shell:null,snapshot:null};var d=Object.getOwnPropertyDescriptor(w,"__swMounted");if(!d||!d.set){var mounted=w.__swMounted;Object.defineProperty(w,"__swMounted",{configurable:true,enumerable:true,get:function(){return mounted;},set:function(v){mounted=v;if(v&&w.__appMountedAt===null)w.__appMountedAt=performance.now();}});}var gone=w.__bootGone;if(typeof MutationObserver!=="undefined"&&typeof document!=="undefined"){var watcher=new MutationObserver(function(records){for(var i=0;i<records.length;i++){var nodes=records[i].removedNodes;for(var j=0;j<nodes.length;j++){var n=nodes[j];if(!n||n.nodeType!==1)continue;var now=performance.now();if(gone.shell===null&&(n.id==="sw-static-shell"||(n.querySelector&&n.querySelector("#sw-static-shell"))))gone.shell=now;if(gone.snapshot===null&&((n.hasAttribute&&n.hasAttribute("data-skipwait-snapshot"))||(n.querySelector&&n.querySelector("[data-skipwait-snapshot]"))))gone.snapshot=now;}}if((gone.shell!==null&&gone.snapshot!==null)||(typeof w.__appMountedAt==="number"&&performance.now()-w.__appMountedAt>10000))watcher.disconnect();});watcher.observe(document,{childList:true,subtree:true});}}catch(e){}})();</script>`;
+
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
 
 /**
@@ -330,12 +340,14 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: JOBS_LIST_STATIC_SNAPSHOT,
     },
     {
-      // Kit /explore copy and the company directory's deterministic launch
-      // seed (names and approved descriptors only, the rows migration 0076
-      // inserts): no count, no availability, no role, no person, no address.
-      // The live page then renders the server directory.
+      // EXPLORE-snapshot-copy (D-1280): the current goal UI copy (Explore.tsx's h1, sub,
+      // next step and search placeholder) so the first paint a slow phone, a crawler or a
+      // no-JS reader gets is the page the app renders, not the old Kit copy. The launch-company
+      // links stay: the directory's deterministic seed (names and approved descriptors only,
+      // the rows migration 0076 inserts): no count, no availability, no role, no person, no
+      // address. The form is the landing's native GET to /explore, working without JavaScript.
       route: "/explore",
-      markup: `<main data-skipwait-snapshot="explore"><h1>Where would you love to work next?</h1><p>Start with a company. We’ll help you make a thoughtful ask.</p><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><h2>Work at one of these companies?</h2><p>Open another door. You control every request you accept. <a href="${REFER_DOOR_ROUTE}">I can refer</a></p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="explore"><h1>Get referred.</h1><p>Ask a verified employee. Your name and resume stay private until they accept.</p><h2>Your next step</h2><p>Search a job title, a company or paste a job link.</p><form action="/explore" method="get" role="search"><label for="snapshot-explore-search">Job title, company or job link</label><input id="snapshot-explore-search" type="search" name="q" placeholder="Job title, company or job link" /><button type="submit">Search</button></form><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><p><a href="${REFER_DOOR_ROUTE}">Give a referral</a> · Work email only.</p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
     },
     {
       route: "/wall",
@@ -772,7 +784,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) }), markup.length);
   }
 
@@ -782,7 +794,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of entrySnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     const html = renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) })
       .replace("</head>", '<meta name="robots" content="noindex, follow" /></head>');
     write(snapshot.route, html, markup.length);
@@ -795,7 +807,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
   const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
-  const landing = landingSnapshot(policyLinks);
+  const landing = landingSnapshot(policyLinks) + BOOT_TIMING_SCRIPT;
   // PERF-phone-budget-2500-next: the landing starts its React page graph with the HTML, so the
   // route does not wait for the entry to download and execute before discovering those chunks.
   const homePageInManifest = Boolean(manifest && (Object.hasOwn(manifest, "src/pages/Home.tsx") || Object.values(manifest).some(chunk => chunk.isDynamicEntry && chunk.name === "Home")));
@@ -805,12 +817,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
-  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
+  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es") + BOOT_TIMING_SCRIPT;
   write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
-  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
+  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR") + BOOT_TIMING_SCRIPT;
   write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
   precompressStatic(dist);
 }

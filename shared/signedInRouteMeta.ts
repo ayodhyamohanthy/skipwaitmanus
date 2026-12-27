@@ -15,6 +15,6 @@ export const REFERRER_HOME_ROUTE_META = Object.freeze({
 
 export const EXPLORE_ROUTE_META = Object.freeze({
   route: "/explore",
-  title: "Explore companies",
-  description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.",
+  title: "Find a referral",
+  description: "Ask a verified employee for a referral. Search a job title, a company or paste a job link; your name and resume stay private until they accept.",
 });

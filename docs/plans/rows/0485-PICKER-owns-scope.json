@@ -1,0 +1,20 @@
+{
+  "id": "PICKER-owns-scope",
+  "title": "File ownership (owns) on tasks, filesBusy, and scripts/scope-check.mjs",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-owns-scope",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/scope-check.mjs",
+    "scripts/nextTask.test.ts",
+    ".github/workflows/ci.yml",
+    "docs/plans/PICKER-PARALLEL.md",
+    "AGENTS.md"
+  ]
+}

@@ -57,7 +57,7 @@ export function SignedInWelcome({ access, currentPath }: { access: ReferrerAcces
           <a
             href={switchLink.href}
             data-testid="welcome-role-switch"
-            className="ml-2 font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
+            className="g-hit ml-2 font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
           >
             {switchLink.label}
           </a>

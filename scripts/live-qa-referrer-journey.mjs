@@ -12,15 +12,16 @@ import {
   SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, seekerRequests, transitionProblems,
   trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
-import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { installReadOnlyGuard } from "./live-qa-a11y.mjs";
 import { PHONE, evaluateBudget, throttleSlow4G } from "./liveQaNetwork.mjs";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket.ts";
 import { checkReferralPacket } from "./liveQaReferralPacket.mjs";
 import {
-  JOURNEY_NOTE, JOURNEY_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf, isAllowedReferrerWrite, journeyCleanup,
-  markdownOf, ownLinkPrivacyProblems, requestLinkSelector, stepOf,
+  JOURNEY_NOTE, JOURNEY_WIDTHS, OFFLINE_SCREENS, OFFLINE_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf,
+  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, ownQueueIds, referrerOfflineProblems,
+  requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 
 const TIMEOUT = 30_000;
@@ -49,7 +50,7 @@ function accountApi(context, audience, reads, allowWrite) {
 }
 
 /** Page traffic: reads anywhere public, the journey's own writes on the canonical site, nothing else. */
-async function installReferrerGuard(context, blocked) {
+async function installReferrerGuard(context, blocked, offlineState = { active: false, writes: 0 }) {
   await context.route("**/*", async route => {
     const request = route.request();
     let allowed = false;
@@ -57,6 +58,9 @@ async function installReferrerGuard(context, blocked) {
       const url = new URL(request.url());
       const pathname = decodeURIComponent(url.pathname);
       const method = request.method();
+      // QA-referrer-journey-offline (D-462 (c)): every same-origin non-read attempted while the offline step is active
+      // is counted, so the offline proof can fail a write straight away instead of trusting the screen.
+      if (offlineState.active && url.origin === ORIGIN && !["GET", "HEAD", "OPTIONS"].includes(method)) offlineState.writes += 1;
       const safe = ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
         && !/(?:^|\/)admin(?:\/|$)/i.test(pathname) && (!request.isNavigationRequest() || url.origin === ORIGIN);
       allowed = safe && (["GET", "HEAD", "OPTIONS"].includes(method) || (url.origin === ORIGIN && isAllowedReferrerWrite(method, pathname)));
@@ -84,10 +88,13 @@ const gone = locator => locator.waitFor({ state: "hidden", timeout: TIMEOUT }).t
 const isDisabled = async locator => (await locator.getAttribute("aria-disabled").catch(() => null)) === "true" || await locator.isDisabled().catch(() => false);
 
 /** The demo seeker's request for this run: free allowance, the validated sandbox company, a demo resume, a replay-safe key. */
-async function createJourneyRequest(api, key) {
+export async function createJourneyRequest(api, key) {
   const wallet = await api.get("/api/credits/summary");
   const before = wallet.status === 200 ? freeWallet(wallet.body) : null;
-  if (!before || before.free < MIN_CREDITS) throw new Error("the demo seeker's free-only allowance is required; nothing was sent or bought");
+  // BUG-5233/BUG-5230 (D-393/D-458): the free-only wallet shape is required, not a currently available credit. Pending
+  // sandbox requests hold the allowance, so the free bucket may read 0; the server tops it up inside the sandbox
+  // create's transaction. Only a wallet that is not free-only (purchased or promo credits) refuses before sending.
+  if (!before) throw new Error("the demo seeker's free-only wallet is required; nothing was sent or bought");
   const directory = await api.get(`/api/companies/${SANDBOX_COMPANY.slug}`);
   if (directory.status !== 200 || !directoryCompany(directory.body)) throw new Error("the validated sandbox company is required; nothing was sent");
   const attachmentId = uploadedAttachment(await api.post("/api/documents", RESUME));
@@ -114,6 +121,7 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
   const redact = redactor(Object.values(passwords));
   const root = path.join(outDir, "referrer-journey");
   const blocked = new Set();
+  const offlineState = { active: false, writes: 0 };
   let browser, seekerContext, referrerContext, seeker, referrer;
 
   const fail = (route, step, width, text) => { const entry = stepOf(route, step, width); entry.fails.push(text); role.routes.push(entry); return entry; };
@@ -388,13 +396,110 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
     }
   };
 
+  /** The referrer's waiting queue ids read through the API, or null when the read failed. */
+  const inboxQueue = async () => {
+    const reply = await referrer.get("/api/company-referrals/inbox?scope=new");
+    if (reply.status !== 200 || !Array.isArray(reply.body?.requests)) return null;
+    return reply.body.requests.map(row => row.id).filter(Number.isSafeInteger);
+  };
+
+  const OFFLINE_SCREEN_READY = { "/inbox": '[data-skipwait-screen="inbox"]', "/referrer-home": '[data-skipwait-screen="referrer-home"]' };
+  const OFFLINE_COPY = /you[’']re offline/i;
+  const OFFLINE_EMPTY_CLAIM = /no (?:active )?conversations(?: yet)?|no referral requests right now|your first referral request will appear here/i;
+
+  /**
+   * QA-referrer-journey-offline (D-462 (c), D-1292): the live signed-in offline/error step on the canonical referrer
+   * screens at 390 and 1280. It writes nothing: it goes offline, triggers the screen's read through the app's own
+   * router, asserts the honest offline/error state, reconnects and asserts the screen recovers to the referrer's real
+   * queue or its honest empty state.
+   */
+  const offlineJourney = async (page, runIds) => {
+    for (const { route, step } of OFFLINE_SCREENS) {
+      for (const viewport of OFFLINE_WIDTHS) {
+        const entry = stepOf(route, step, viewport.width);
+        role.routes.push(entry);
+        const other = route === "/inbox" ? "/referrer-home" : "/inbox";
+        const proof = {
+          screen: route, width: viewport.width, beforeIds: [], afterIds: [],
+          offlineNotice: false, errorState: false, retryVisible: false, blank: false, falseSuccess: false,
+          writesWhileOffline: 0, recovered: false, restored: false,
+        };
+        try {
+          await page.setViewportSize(viewport);
+          await referrerContext.setOffline(false);
+          await page.waitForFunction(() => navigator.onLine === true, null, { timeout: 10_000 }).catch(() => {});
+          // Load the screen, then the other canonical screen through the app's own router (D-1292: history.pushState is
+          // wouter's own Link path), so both screens' code is in memory before the network goes away.
+          await page.goto(`${ORIGIN}${route}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+          if (!await shown(page.locator(OFFLINE_SCREEN_READY[route]).first())) throw new Error("the screen did not load while online");
+          await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+          await page.evaluate(target => history.pushState(null, "", target), other);
+          if (!await shown(page.locator(OFFLINE_SCREEN_READY[other]).first())) throw new Error("the other canonical screen did not load while online");
+          await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+          const before = await inboxQueue();
+          if (!before) throw new Error("the referrer queue could not be read before going offline");
+          // The comparison is scoped to this run's own requests: the device lanes share the demo accounts and can change
+          // unrelated requests while this step runs (live run 52065730127 failed both /referrer-home steps that way).
+          proof.beforeIds = ownQueueIds(before, runIds);
+          if (!proof.beforeIds.length) throw new Error("this run's requests were not in the referrer queue before going offline");
+          // Go offline, then trigger the read by returning to the screen through the app's router: its queries run
+          // against the cached answer while the device is offline.
+          const writesBefore = offlineState.writes;
+          offlineState.active = true;
+          await referrerContext.setOffline(true);
+          await page.waitForFunction(() => navigator.onLine === false, null, { timeout: 10_000 });
+          await page.evaluate(target => history.pushState(null, "", target), route);
+          await shown(page.locator(OFFLINE_SCREEN_READY[route]).first());
+          await page.waitForTimeout(1200);
+          const bodyText = await page.locator("body").innerText().catch(() => "");
+          const mainText = await page.locator("main#main-content, main").first().innerText().catch(() => "");
+          proof.blank = mainText.trim().length === 0;
+          proof.offlineNotice = OFFLINE_COPY.test(bodyText);
+          proof.errorState = await shown(page.locator('[data-testid="goal-error-state"]').first());
+          proof.retryVisible = await shown(page.getByRole("button", { name: /^(?:Try again|Trying again…)$/ }).first());
+          proof.falseSuccess = (proof.beforeIds.length > 0 && OFFLINE_EMPTY_CLAIM.test(bodyText))
+            || await page.locator('[role="status"], [role="alert"]').filter({ hasText: /saved|success|all set/i }).count() > 0;
+          proof.writesWhileOffline = offlineState.writes - writesBefore;
+          await makeDir(root, { recursive: true });
+          const shot = captureName(step, viewport.width);
+          await page.screenshot({ path: path.join(root, shot), fullPage: true });
+          entry.captures.push(shot);
+          const snapshot = captureName(step, viewport.width, "yml");
+          await write(path.join(root, snapshot), redact(await page.locator("body").ariaSnapshot({ timeout: TIMEOUT })));
+          entry.snapshots.push(snapshot);
+          // Reconnect and prove the screen recovers to the referrer's real queue or its honest empty state.
+          await referrerContext.setOffline(false);
+          offlineState.active = false;
+          proof.restored = true;
+          await page.waitForFunction(() => navigator.onLine === true, null, { timeout: 10_000 }).catch(() => {});
+          await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+          await gone(page.getByText(OFFLINE_COPY).first());
+          const afterText = await page.locator("body").innerText().catch(() => "");
+          const afterMain = await page.locator("main#main-content, main").first().innerText().catch(() => "");
+          const after = await inboxQueue();
+          if (!after) throw new Error("the referrer queue could not be read after reconnecting");
+          proof.afterIds = ownQueueIds(after, runIds);
+          proof.recovered = !OFFLINE_COPY.test(afterText) && afterMain.trim().length > 0
+            && await shown(page.locator(OFFLINE_SCREEN_READY[route]).first());
+          entry.notes.push(`Offline at ${viewport.width}px: ${proof.offlineNotice ? "honest offline notice" : proof.errorState ? "error state" : "no offline state"}; retry ${proof.retryVisible ? "shown" : "not shown"}; writes while offline ${proof.writesWhileOffline}; recovered after reconnect: ${proof.recovered ? "yes" : "no"}`);
+          entry.fails.push(...referrerOfflineProblems(proof));
+        } catch (error) {
+          entry.fails.push(`the offline step could not complete: ${error instanceof Error ? error.message.split("\n")[0].slice(0, 200) : "unknown error"}`);
+        } finally {
+          offlineState.active = false;
+          await referrerContext.setOffline(false).catch(() => {});
+        }
+      }
+    }
+  };
+
   let restore = null;
   try {
     browser = await launch();
     seekerContext = await browser.newContext({ serviceWorkers: "block" });
     referrerContext = await browser.newContext({ serviceWorkers: "block" });
     await installReadOnlyGuard(seekerContext);
-    await installReferrerGuard(referrerContext, blocked);
+    await installReferrerGuard(referrerContext, blocked, offlineState);
     try {
       await authenticate(seekerContext, "seeker");
       await authenticate(referrerContext, "referrer");
@@ -419,6 +524,7 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
       for (const id of ids) if (!await inInbox(id)) throw new Error(`request ${id} did not reach the demo referrer's inbox`);
       await slowJourney();
       const page = await referrerContext.newPage();
+      await offlineJourney(page, ids);
       await acceptJourney(page, ids[0]);
       await passJourney(page, ids[1]);
       await pauseJourney(page);

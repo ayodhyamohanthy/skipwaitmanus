@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-copy",
+  "title": "SEO copy: one home h1, pricing description, brand once in titles, Guides footer column, homepage FAQ",
+  "tier": 3,
+  "lane": "ops-seo-copy",
+  "branch": "agent/instinct/seo-copy",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/GoalLanding.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "client/src/pages/goal/home/LandingFaq.tsx",
+    "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "client/src/pages/landingMobileChoice.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "shared/landingContent.ts",
+    "shared/publicRoutes.ts"
+  ],
+  "note": "Coordinator request Dec 6 2026 from Manicule audit."
+}

@@ -12,8 +12,10 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
+import { apiFetch } from "@/lib/apiFetch";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referrerForgotPasswordHref, referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { seekerForgotPasswordHref, seekerSignInHref } from "@/lib/seekerPasswordReturn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -55,9 +57,11 @@ export default function GoalResetPassword() {
 }
 
 function OrdinaryResetPassword() {
-  const referrerIntent = new URLSearchParams(useSearch()).get("intent") === "referrer";
-  const signInHref = referrerIntent ? referrerSignInHref() : "/sign-in";
-  const newLinkHref = referrerIntent ? "/forgot-password?intent=referrer" : "/forgot-password";
+  const params = new URLSearchParams(useSearch());
+  const referrerIntent = params.get("intent") === "referrer";
+  const returnTo = safeReturnTo(params.get("returnTo"));
+  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : seekerSignInHref(params.get("returnTo"));
+  const newLinkHref = referrerIntent ? referrerForgotPasswordHref(returnTo) : seekerForgotPasswordHref(params.get("returnTo"));
   const [token] = useState(tokenFromUrl);
   const [linkState, setLinkState] = useState<LinkState>(() => (token ? "checking" : "invalid"));
   const [expiredReason, setExpiredReason] = useState("");
@@ -92,7 +96,7 @@ function OrdinaryResetPassword() {
     if (!rulesPass || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/reset/confirm", {
+      const response = await apiFetch("/api/auth/password/reset/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

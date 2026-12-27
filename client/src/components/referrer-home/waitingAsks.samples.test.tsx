@@ -6,7 +6,7 @@ import { deriveReferrerHome, type ReferrerHomeData } from "./referrerData";
 const ACCESS = { verified: true, domain: "example.com", companyName: "Example", companyInitials: "E" };
 
 function data(overrides: Partial<ReferrerHomeData> = {}): ReferrerHomeData {
-  return { access: ACCESS, preferences: null, verifiedAt: "2026-10-01T00:00:00.000Z", profileCapacity: 3, impact: null, thankYous: null, fresh: [], completed: [], hasEverReviewed: false, ...overrides };
+  return { access: ACCESS, preferences: null, verifiedAt: "2026-10-01T00:00:00.000Z", profileCapacity: 3, impact: null, thankYous: null, fresh: [], saved: [], completed: [], hasEverReviewed: false, ...overrides };
 }
 
 describe("referrer-home sample empty state", () => {
@@ -31,5 +31,22 @@ describe("referrer-home sample empty state", () => {
     expect(withWaiting.showSamples).toBe(false);
     const unverified = deriveReferrerHome(data({ access: { ...ACCESS, verified: false } }), Date.now());
     expect(unverified.showSamples).toBe(false);
+  });
+});
+
+// REFERRER-home-waiting-truth: a first-timer whose only ask is one they opened and have not decided is not an empty
+// queue, so the sample rows must not appear over it, and an unreadable saved list is not an empty one either.
+describe("referrer-home samples against the saved asks", () => {
+  const savedRow = { id: 77, companyDomain: "example.com", jobFunction: null, status: "pending" as const, createdAt: "2026-10-01T16:30:00.000Z", isClaimedByYou: true, unreadMessageCount: 0 };
+  it("does not show samples over a saved ask the referrer has not decided", () => {
+    const view = deriveReferrerHome(data({ saved: [savedRow] }), Date.now());
+    expect(view.waiting.map(row => row.id)).toEqual([77]);
+    expect(view.showSamples).toBe(false);
+  });
+  it("treats an unreadable saved list as unknown rather than empty", () => {
+    const view = deriveReferrerHome(data({ saved: null }), Date.now());
+    expect(view.waitingComplete).toBe(false);
+    expect(view.showSamples).toBe(false);
+    expect(view.isNew).toBe(false);
   });
 });

@@ -68,11 +68,25 @@ function OfflineNotice() {
   );
 }
 
-function CountCard({ label, value, icon }: { label: string; value: number; icon?: ReactNode }) {
+/**
+ * HOME-unconfirmed-zero: three states, not two. A number this page established prints as a number. A read still in
+ * flight prints "Checking..." and carries the testid the device instrument keys on. A read that FAILED prints a dash:
+ * nothing is in flight, the section below carries the retry, and "Checking..." there would claim progress the page is
+ * not making.
+ */
+function CountCard({ label, value, icon, state = "number" }: { label: string; value: number; icon?: ReactNode; state?: "number" | "checking" | "unavailable" }) {
   return (
     <section className="rounded-g-tile border border-g-hairline p-4">
       {icon ? <span className="mb-2 block text-g-ink-3">{icon}</span> : null}
-      <p><GoalNum>{value}</GoalNum></p>
+      {/* HOME-unconfirmed-zero: never print a zero this page cannot stand behind. The number appears the moment a read
+          made on this visit lands; a confirmed zero still prints 0. */}
+      {state === "checking" ? (
+        <p data-testid="goal-count-checking" aria-live="polite" className="text-g-heading text-g-ink-3">Checking…</p>
+      ) : state === "unavailable" ? (
+        <p data-testid="goal-count-unavailable" className="text-g-heading text-g-ink-3">—</p>
+      ) : (
+        <p><GoalNum>{value}</GoalNum></p>
+      )}
       <p className="mt-1 text-g-meta text-g-ink-2">{label}</p>
     </section>
   );
@@ -93,16 +107,24 @@ function RequestTitle({ item }: { item: InboxRow }) {
   return <strong className="block truncate text-g-label text-g-ink">{title || "Private referral request"}</strong>;
 }
 
-function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
+function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: number; onRetry: () => void }) {
   const company = view.company;
   return (
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h2 id="referrer-requests-heading" className="text-g-heading text-g-ink">Referral requests waiting for your review</h2>
-        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2">Full referral queue</Link>
+        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Full referral queue</Link>
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="Your referral capacity is full." body="No requests are waiting right now. You can raise your capacity in referral settings." />
+      ) : view.waiting.length === 0 && !view.waitingConfirmed && !view.waitingUnavailable ? (
+        // HOME-unconfirmed-zero: nothing failed and nothing is established - a read is on its way. "Clear" here is the
+        // bug; "could not load" would be a different lie, so it gets its own words and its own testid.
+        <p data-testid="goal-waiting-checking" aria-live="polite" className="text-g-body text-g-ink-3">Checking your referral requests…</p>
+      ) : view.waiting.length === 0 && !view.waitingComplete ? (
+        // REFERRER-home-waiting-truth: the saved asks could not be read, so "clear" would be a claim this page cannot
+        // support. Same words and retry affordance as the capacity read, and the retry re-reads both lists.
+        <GoalErrorState className="px-0" title="We could not load your referral requests." body="Check your connection and try again." retry={{ label: "Try again", onClick: onRetry }} />
       ) : view.waiting.length === 0 ? (
         // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
@@ -331,7 +353,12 @@ export default function GoalReferrerHome() {
             <ReferrerRewardBadge impact={home.data?.impact ?? null} />
 
             <div className="mt-5 grid gap-2 gdesk:grid-cols-3">
-              <CountCard label="Referral requests waiting" value={view.waiting.length} icon={<Inbox className="size-4" aria-hidden="true" />} />
+              <CountCard
+                label="Referral requests waiting"
+                value={view.waiting.length}
+                state={view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking"}
+                icon={<Inbox className="size-4" aria-hidden="true" />}
+              />
               <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
@@ -362,13 +389,13 @@ export default function GoalReferrerHome() {
 
             {/* ENTRY-live-pages (D-891): the verified referrer's own history and drive composer. */}
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-2">
-              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px]">Verified work history</Link>
-              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</Link>
-              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px]">Public referrals link</Link>
+              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Verified work history</Link>
+              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share a referral drive</Link>
+              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Public referrals link</Link>
             </p>
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
-              <Waiting view={view} nowMs={nowMs} />
+              <Waiting view={view} nowMs={nowMs} onRetry={() => { void home.refetch(); }} />
               <aside className="grid content-start gap-4">
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private thank-you notes">
                   <h2 className="text-g-label font-semibold text-g-ink">Thank-you notes</h2>

@@ -1,0 +1,19 @@
+{
+  "id": "SEARCH-careers-redirect-none",
+  "title": "A careers page that redirects to another domain (Zomato to eternal.com) keeps the company's board lookup degraded forever, so its public door answers 503 on every visit",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-careers-redirect-none.md",
+  "tier": 2,
+  "lane": "search-careers-redirect-none",
+  "branch": "agent/queue/search-careers-redirect-none",
+  "status": "done",
+  "syncedTo": "D-834",
+  "dependsOn": [],
+  "owns": [
+    "server/careersSite.ts",
+    "server/careersSite.test.ts",
+    "docs/plans/SEARCH-careers-redirect-none.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-834 CEO review (seeker journey, worldwide company doors; D-500, D-452 (8), D-430, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): curl -I https://www.zomato.com/careers answers 301 to https://www.eternal.com/careers (different registrable domain); curl -I https://www.zomato.com/careers/jobs answers 301 to http://www.zomato.com/careers; GET /api/careers-site?name=Zomato&domain=zomato.com answers careersUrl null, checkedAt null (degraded, not settled); GET /api/discovered-companies/jobs?name=Zomato&domain=zomato.com answers state degraded (12.9 s); GET /api/company-seo/worldwide/zomato.com answers 503 state unavailable; /companies/zomato.com answers 503. Code: server/careersSite.ts:115-117 transientRead includes redirect_refused; :263 state = found ? (harvestUnsure ? degraded : found) : transient ? degraded : none; server/jobSources/officialCareers.ts:15-18 nothingToReadHere already treats redirect_refused as nothing-to-read (D-500); server/discoveredCompanyJobs.ts:251-252 unsure includes checked?.state === degraded; server/companySeoSources.ts:275 held.state === none leads to noBoard (200 empty door). Fix: in server/careersSite.ts transientRead (:115-117), stop treating redirect_refused as transient (it is nothing-to-read, matching nothingToReadHere and D-500), keeping network_error, over_cap, 5xx, 429 and 403 transient and the same-site redirect following unchanged; red-first tests in server/careersSite.test.ts (a careers page that redirects to another domain answers none, not degraded, and no cross-domain page is read; a network_error homepage still answers degraded; a same-site redirect is still followed; a network_error job page still answers degraded); live readback /api/careers-site?name=Zomato&domain=zomato.com checkedAt non-null, /api/discovered-companies/jobs state none, /api/company-seo/worldwide/zomato.com 200 empty and /companies/zomato.com 200 before the row is done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the redirect target is never fetched."
+}

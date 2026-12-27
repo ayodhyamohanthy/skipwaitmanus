@@ -1,0 +1,26 @@
+{
+  "id": "ADMIN-supply-reading-totals",
+  "title": "The D-064 weekly reading's Verified and Available now columns have no total: the admin baseline and Monday supply email report only company counts and a top-12 table, so total verified referrers, total available referrers and total paused or full cannot be read once more than 12 companies have a verified referrer",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-supply-reading-totals.md",
+  "tier": 2,
+  "lane": "admin-supply-reading-totals",
+  "branch": "agent/queue/admin-supply-reading-totals",
+  "status": "done",
+  "syncedTo": "D-1335",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/flowBaseline.ts",
+    "server/flowBaseline.ts",
+    "server/flowBaseline.test.ts",
+    "server/flowBaselineEmail.ts",
+    "server/flowBaselineEmail.test.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-supply-reading-totals.md",
+    "docs/plans/tasks/1496-ADMIN-supply-reading-totals.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most; D-064, D-018, D-153, D-437, D-434, D-200), 27 Dec 2026, main 21d9c6585. Evidence: docs/SUPPLY_SPRINT.md:166,187-189 records Monday tracker columns Verified and Available now (totals of outside referrers verified and available) and names the admin flow-health panel as the live source; shared/flowBaseline.ts:58-66 coverageSummary carries only totalCompanies, shownCompanies and atOrAboveOne/Two/ThreeAvailable; server/flowBaseline.ts:207 slices coverage to MAX_COMPANY_ROWS=12 and :212-220 computes coverageSummary from the full coverageRows without summing verifiedReferrers/availableReferrers/pausedOrFull; server/flowBaseline.test.ts:171-189 (D-729 fixture: 12 waiting companies with 1 available + 3 floor companies with 3 available = 15 verified companies, 21 verified/21 available referrers) expects coverageSummary {totalCompanies:15, shownCompanies:12, atOrAboveOneAvailable:15, atOrAboveTwoAvailable:3, atOrAboveThreeAvailable:3} - the 3 hidden companies hold 9 referrers and no field reports 21; GoalFlowBaselinePanel.tsx:59-70 renders the top-12 coverage table, 3+/1+/2+ company counts and the top-12 note, and :49 External referrers active counts activity, not verified/available supply; server/flowBaselineEmail.ts:17-25 prints Verified companies: coverage.totalCompanies (companies, not referrers) and the 1+/2+/3+ company line, and D-1219 ADMIN-supply-reading-email explicitly left shared/flowBaseline.ts, server/flowBaseline.ts, the panel and its copy out of scope. Live 27 Dec 2026: /api/companies?limit=1000 answers 875 companies; /api/admin/flow-health 403 signed out (no admin session). No row or open PR covers these totals: assignments.json main 21d9c6585 (1,616 rows) has none and open PRs touching server/flowBaseline(.test).ts are old unrelated #3588/#3593; D-729/D-799/D-805/D-1219 added company counts or email lines only. Fix per packet docs/plans/ADMIN-supply-reading-totals.md: add optional non-negative integers totalVerifiedReferrers, totalAvailableReferrers and totalPausedOrFull to coverageSummary in shared/flowBaseline.ts (0 in emptyFlowBaseline); sum them over all coverageRows before the top-12 slice in server/flowBaseline.ts, keeping slice/sort/atOrAbove* unchanged; render 'Verified referrers: X · Available now: Y · Paused or full: Z' beside the supply-bar line in GoalFlowBaselinePanel.tsx with 'not reported' for values an older answer omits; print Verified referrers and Available now (and Paused or full) in server/flowBaselineEmail.ts with 'not reported' on missing optional counts and the existing unavailable sentence on an invalid baseline; red-first tests in server/flowBaseline.test.ts (15-company fixture totals 21/21/0 while coverage.length stays 12; update pinned coverageSummary fixtures at :187,191,218,242,794), server/flowBaselineEmail.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx. No change to coverage maths, slice, sort, per-company rows, demand tables, atOrAbove* counts or the supply-bar rule; no schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; aggregate counts only."
+}

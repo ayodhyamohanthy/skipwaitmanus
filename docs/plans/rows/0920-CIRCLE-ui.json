@@ -1,0 +1,27 @@
+{
+  "id": "CIRCLE-ui",
+  "title": "Trusted Referral Circles: /circles goal hub, 1-link group invite flow and aggregate company coverage view (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "circle-ui",
+  "branch": "agent/queue/circle-ui",
+  "status": "done",
+  "syncedTo": "D-477",
+  "dependsOn": [
+    "CIRCLE-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/circles/GoalCircles.tsx",
+    "client/src/pages/goal/circles/circlesGoal.test.tsx",
+    "client/src/App.tsx",
+    "functions/_middleware.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/GOAL_UI_MIGRATION.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(c). Goal UI screen at /circles with 1-tap WhatsApp/Slack/LinkedIn cohort invite copy and 0px overflow at 320/390/1280."
+}

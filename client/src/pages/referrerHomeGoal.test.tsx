@@ -72,6 +72,7 @@ function stubHome(options: HomeStub = {}) {
     }
     if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: options.neverReviewed ? 0 : 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: 100 } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [ask(31, now - 2 * DAY), ask(32, now - 2 * DAY, { expiresAt: iso(now + 5 * HOUR) })], hasEverReviewed: options.neverReviewed === null ? undefined : !options.neverReviewed });
+    if (path.includes("scope=saved")) return ok({ requests: [] });
     if (path.includes("scope=completed")) return ok({ requests: options.neverReviewed ? [] : [{ id: 40, companyDomain: "wipro.com", status: "approved", isClaimedByYou: true, unreadMessageCount: 0, createdAt: iso(now - 10 * DAY) }] });
     return ok({});
   });
@@ -285,6 +286,15 @@ describe("Goal /referrer-home", () => {
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
+  });
+
+  it("gives the four quick links a 44px phone target", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    for (const name of ["Verified work history", "Share a referral drive", "Public referrals link", "Full referral queue"]) {
+      expect(screen.getByRole("link", { name }).className, name).toContain("max-gdesk:min-h-11");
+    }
   });
 
   it("shows the Become a referrer link only before verification", async () => {

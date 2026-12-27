@@ -5,7 +5,8 @@
 import { useLocation } from "wouter";
 import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { DeferredMount } from "@/components/DeferredMount";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";

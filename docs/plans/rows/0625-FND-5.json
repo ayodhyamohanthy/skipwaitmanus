@@ -1,0 +1,11 @@
+{
+  "id": "FND-5",
+  "title": "Every key the server reads is forwarded to the container or allowlisted, with a contract test",
+  "row": "FND-5",
+  "packet": "docs/plans/FND-5-env-forwarding.md",
+  "tier": 2,
+  "lane": "config",
+  "branch": "agent/queue/fnd5-env",
+  "status": "done",
+  "dependsOn": []
+}

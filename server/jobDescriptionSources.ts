@@ -50,6 +50,8 @@ const OPAQUE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i;
 // SmartRecruiters uses the company identifier from its own URLs (Freshworks, BoschGroup) and a numeric posting id.
 const SMARTRECRUITERS_TOKEN = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
 const SMARTRECRUITERS_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+/** Providers this file has a posting-description reader for (greenhouse, lever, SmartRecruiters, ashby). */
+const DESCRIPTION_READERS = new Set<JobDescriptionRecord["provider"]>(["greenhouse", "lever", "smartrecruiters", "ashby"]);
 
 /** The one request this record permits, or null when no safe request can be built from it. */
 export function postingRequestFor(record: JobDescriptionRecord): PostingRequest | null {
@@ -75,8 +77,9 @@ export function postingRequestFor(record: JobDescriptionRecord): PostingRequest 
   // Greenhouse, Lever or SmartRecruiters used to fall through to this branch, so a SmartRecruiters board was
   // requested from api.ashbyhq.com - a company that is not on Ashby at all - and that 404 was then read as
   // "posting removed". Bosch job 747646 said "This posting is no longer on Bosch's careers site" while its
-  // SmartRecruiters page answered 200. A provider with no reader here has no request: null becomes
-  // source_unavailable below, which is retryable and makes no claim about the employer's board.
+  // SmartRecruiters page answered 200. A provider with no reader here has no request: readNow answers
+  // unsupported_source (JOBS-description-no-reader, D-1301), which is permanent and makes no claim about
+  // the employer's board.
   if (record.provider !== "ashby") return null;
   if (!DOTTED_TOKEN.test(record.boardToken) || !OPAQUE_ID.test(record.externalId)) return null;
   return { host: ASHBY_API_HOST, url: `https://${ASHBY_API_HOST}/posting-api/job-board/${record.boardToken}`, board: true };
@@ -153,7 +156,8 @@ export function descriptionFromPayload(record: JobDescriptionRecord, payload: un
   }
   // JOBPAGE-false-removal: the same guard as postingRequestFor. A payload from a provider this file has no
   // reader for is not an Ashby board, and parsing it as one would label a live posting invalid_content.
-  if (record.provider !== "ashby") return { ok: false, reason: "source_unavailable" };
+  // JOBS-description-no-reader (D-1301): no reader is a permanent limit, not a reachability failure.
+  if (record.provider !== "ashby") return { ok: false, reason: "unsupported_source" };
   const board = ashbyBoardSchema.safeParse(payload);
   if (!board.success) return { ok: false, reason: "invalid_content" };
   const job = board.data.jobs.find(candidate => candidate.id === record.externalId);
@@ -277,7 +281,11 @@ export function createPostingDescriptionReader(options: {
 
   async function readNow(record: JobDescriptionRecord): Promise<PostingDescriptionResult> {
     const request = postingRequestFor(record);
-    if (!request) return { ok: false, reason: "source_unavailable" };
+    if (!request) {
+      // JOBS-description-no-reader (D-1301): a provider with no reader is a permanent limit; a reader
+      // provider whose stored record cannot build a safe request stays the retryable source_unavailable.
+      return { ok: false, reason: DESCRIPTION_READERS.has(record.provider) ? "source_unavailable" : "unsupported_source" };
+    }
     if (request.board) return readAshby(record, request);
     const known = postings.get(request.url);
     const fetched = await fetchPayload(request, known?.etag ?? null);

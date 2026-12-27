@@ -1,5 +1,9 @@
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { referDoorArrival, referDoorArrivalReturnTo, referDoorRequestId } from "@shared/referDoorArrival";
+import { normalizeAlertDomain } from "@shared/alerts";
+
+/** Same bound as GoalReferrer's coverage invite read (REFER-coverage-invite-goal-otp). */
+const COVERAGE_INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Where a signed-out REFERRER goes to sign in. FOUNDER-LOCKED (Oct 16 2026): referrer sign-in
@@ -9,6 +13,18 @@ import { referDoorArrival, referDoorArrivalReturnTo, referDoorRequestId } from "
  */
 export function referrerSignInHref(returnTo = "/referrer-setup"): string {
   return `/sign-in?${new URLSearchParams({ intent: "referrer", returnTo: safeReturnTo(returnTo) })}`;
+}
+
+/**
+ * REFER-password-reset-return: where a referrer's "Forgot password?" link goes. It always carries the
+ * referrer intent and keeps a safe same-origin destination (for example /referrer?request=<id>); the
+ * default /referrer-setup is omitted so a form with no destination renders today's plain forgot link.
+ */
+export function referrerForgotPasswordHref(returnTo?: string | null): string {
+  const safe = safeReturnTo(returnTo);
+  const params = new URLSearchParams({ intent: "referrer" });
+  if (safe !== "/referrer-setup") params.set("returnTo", safe);
+  return `/forgot-password?${params}`;
 }
 
 /**
@@ -38,6 +54,16 @@ export function referDoorSignInReturnTo(search: string): string {
   return safeReturnTo(params.get("returnTo"));
 }
 
+/** The query of a safe `/referrer?...` path, or null for any other path or unsafe value. */
+function referrerPageQuery(currentPath: string): URLSearchParams | null {
+  const safe = safeReturnTo(currentPath);
+  if (safe === "/referrer-setup") return null;
+  const queryAt = safe.indexOf("?");
+  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
+  if (path !== "/referrer") return null;
+  return new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+}
+
 /**
  * REFER-request-verify-return (D-1281): the safe return target for a referrer page's current path
  * and query. A `/referrer?request=<n>` with a positive safe-integer request is kept (base-10
@@ -45,13 +71,29 @@ export function referDoorSignInReturnTo(search: string): string {
  * referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
-  const safe = safeReturnTo(currentPath);
-  if (safe === "/referrer-setup") return safe;
-  const queryAt = safe.indexOf("?");
-  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
-  if (path !== "/referrer") return "/referrer-setup";
-  const request = referDoorRequestId(new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1)).get("request"));
+  const query = referrerPageQuery(currentPath);
+  if (!query) return "/referrer-setup";
+  const request = referDoorRequestId(query.get("request"));
   return request === null ? "/referrer-setup" : `/referrer?request=${request}`;
+}
+
+/**
+ * REFER-coverage-invite-header-return (D-1340): the safe return target for a referrer shell's
+ * door links (Sign in and Refer / Give a referral). A valid `request` is kept as
+ * referrerPageReturnTo does; otherwise a coverage invite link (`company` + `invite`) keeps its
+ * normalised company and invite code through the door and sign-in so verify-work-email can
+ * fulfil the invitation (D-1004). Anything unsafe or off-origin falls back to the referrer setup
+ * default.
+ */
+export function referrerDoorReturnTo(currentPath: string): string {
+  const query = referrerPageQuery(currentPath);
+  if (!query) return "/referrer-setup";
+  const request = referDoorRequestId(query.get("request"));
+  if (request !== null) return `/referrer?request=${request}`;
+  const company = normalizeAlertDomain(query.get("company"));
+  const invite = query.get("invite")?.trim() ?? "";
+  if (company && COVERAGE_INVITE_CODE.test(invite)) return `/referrer?company=${encodeURIComponent(company)}&invite=${encodeURIComponent(invite)}`;
+  return "/referrer-setup";
 }
 
 /**

@@ -228,9 +228,11 @@ const ROUTE_DATA_PRELOADS: Readonly<Record<string, readonly DataPreload[]>> = Ob
   "/inbox": [
     { href: AUTH_ME_PREFETCH_URL, credentials: "use-credentials" },
     { href: "/api/company-referrals/mine", credentials: "use-credentials" },
-    { href: "/api/company-referrals/access", credentials: "use-credentials" },
-    { href: "/api/company-referrals/inbox?scope=new", credentials: "use-credentials" },
-    { href: "/api/company-referrals/inbox?scope=completed", credentials: "use-credentials" },
+    // BUG-5926 / BUG-2089: one ungated call carries the access verdict and, for a verified referrer whose
+    // session passed the referrer session gate, both employee inbox lists. A seeker's browser gets the verdict
+    // with null lists instead of the referrer-only inbox endpoint's 403, and a referrer starts the lists with
+    // the HTML in one round trip. sw-prefetch.js reads this same answer.
+    { href: "/api/company-referrals/access?inbox=1", credentials: "use-credentials" },
     { href: "/api/credits/summary?role=job_seeker", credentials: "use-credentials" },
   ],
   "/referrer-home": [

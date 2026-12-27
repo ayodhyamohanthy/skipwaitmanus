@@ -63,3 +63,24 @@ describe("jobPageJsonLd: a 100% remote posting and the employer's own country", 
     });
   });
 });
+
+// JOBS-workday-work-mode (#5730): a mode nobody stated is not a located role. A JobPosting block carrying
+// jobLocation and no jobLocationType tells Google the job is onsite at that place; an unknown mode emits no block.
+describe("jobPageJsonLd: an unstated work mode never claims a located role", () => {
+  it("emits no JobPosting block for an unknown mode even when its location resolves to a country", () => {
+    expect(jobPageJsonLd(job({ locations: ["Bengaluru"], workMode: "unknown" }))).toBeNull();
+    expect(jobPageJsonLd(job({ locations: ["Selangor, Malaysia"], workMode: "unknown" }))).toBeNull();
+    expect(jobPageJsonLd(job({ locations: ["United States"], workMode: "unknown" }))).toBeNull();
+  });
+
+  it("keeps the located block for hybrid and onsite roles and TELECOMMUTE for remote", () => {
+    for (const mode of ["onsite", "hybrid"] as const) {
+      const posting = jobPageJsonLd(job({ locations: ["Bengaluru"], workMode: mode }));
+      expect(posting?.jobLocation).toEqual([
+        { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Bengaluru", addressCountry: "IN" } },
+      ]);
+      expect(posting?.jobLocationType).toBeUndefined();
+    }
+    expect(jobPageJsonLd(job({ locations: ["United States"], workMode: "remote" }))?.jobLocationType).toBe("TELECOMMUTE");
+  });
+});

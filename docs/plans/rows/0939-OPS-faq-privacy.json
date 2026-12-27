@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-faq-privacy",
+  "title": "Homepage FAQ: reviewers see the role and note, not your name or resume, until they accept (match server behavior)",
+  "tier": 3,
+  "lane": "ops-faq-privacy",
+  "branch": "agent/instinct/faq-privacy",
+  "dependsOn": [],
+  "owns": [
+    "shared/landingContent.ts",
+    "client/src/pages/",
+    "scripts/",
+    "docs/plans/OPS-seo-what-is.md"
+  ],
+  "note": "Owner coordinator decision Dec 6 2026: the code is the truth (server/db.ts canAccessReferralAttachment)."
+}

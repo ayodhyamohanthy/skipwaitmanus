@@ -304,6 +304,14 @@ describe("planVerification", () => {
       .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: API });
   });
 
+  it("DEPLOY-web-own-target: marks a web target newer than the live API commit on its own", () => {
+    // The api-runtime tag stays on the older OLD commit while the web deployed its own newer green merge TARGET.
+    const TARGET = "f".repeat(40);
+    const olderTag = `${OLD}\trefs/tags/api-runtime\n`;
+    expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: olderTag, webTarget: TARGET }))
+      .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: OLD });
+  });
+
   it("an API-triggered completion marks the deployed web target too", () => {
     const TARGET = "d".repeat(40);
     const NEW = "e".repeat(40);

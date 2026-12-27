@@ -1,0 +1,22 @@
+{
+  "id": "XP-company-jobs-scannable",
+  "title": "A company's jobs read like a careers page: no paragraph per job, compact filters and keyword box, one action wording, no empty section on top (D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/XP-first-experience.md",
+  "tier": 2,
+  "lane": "xp-company-jobs",
+  "branch": "agent/queue/xp-company-jobs-scannable",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "client/src/pages/ExploreCompany.tsx",
+    "design/goal-ui/captures/xp-company-jobs/",
+    "docs/plans/XP-first-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet section XP-company-jobs-scannable. 50 jobs in at most 8 phone screens; first screen shows the commit and the list's start; captures before and after.",
+  "epic": "ROADMAP"
+}

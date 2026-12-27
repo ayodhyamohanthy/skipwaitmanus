@@ -7,6 +7,7 @@
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
 import { getLanguage } from "./i18nStore";
+import { desiredDocumentLang } from "./documentLanguage";
 import { hreflangFor } from "@shared/hreflang";
 import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
 import { applyPageTitle, applyShellTitle, hostBrand, markTitleWritten, renameBrand, seoTitleVersion, suffix, upsertMeta } from "./pageTitle";
@@ -110,9 +111,13 @@ export function applySeo(input: SeoInput) {
   // when that resolves to nothing too does the person's own language choice apply.
   const routeLang = publicRoute(path)?.lang ?? null;
   const locationLang = publicRoute(location.pathname)?.lang ?? null;
-  const declaredLang = routeLang ?? locationLang;
-  const wroteLang = declaredLang ?? getLanguage();
-  document.documentElement.lang = wroteLang;
+  // I18N-lang-writer (owner, 27 Dec 2026): this used to fall back to the store's default when its own lookup
+  // resolved nothing, so a writer with no answer said "en". Measured on the live page at /how-to-ask-for-a-referral:
+  // routeLang null, locationLang null, wrote "en". The order is now the route's declaration, then the language the
+  // server declared for this document, then the person's own choice - and nothing is written when the answer is
+  // the one already on the document.
+  const wroteLang = desiredDocumentLang(path);
+  if (document.documentElement.lang !== wroteLang) document.documentElement.lang = wroteLang;
   // I18N-lang-hydration (owner, 27 Dec 2026): what this writer resolved and what it wrote, kept on the page so the
   // next person can read it from a live document instead of guessing which of the two writers moved the attribute.
   if (typeof window !== "undefined" && !window.__swDocumentLang) {

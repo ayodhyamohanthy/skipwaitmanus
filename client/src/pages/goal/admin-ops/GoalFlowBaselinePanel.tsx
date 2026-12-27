@@ -21,6 +21,8 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const asks = baseline.weeks.reduce((total, week) => total + week.asks, 0);
   const coverageSummary = baseline.coverageSummary;
   const demandSummary = baseline.demandSummary;
+  // D-1351: the full waiting-demand list when the answer carries it; older answers fall back to the top-12 slice.
+  const fullDemand = baseline.demandAll ?? baseline.demand;
   const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
@@ -29,6 +31,9 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const pipelineCounts = oneAvailable !== undefined && twoAvailable !== undefined
     ? ` Companies with 1 or more: ${number(oneAvailable)} · 2 or more: ${number(twoAvailable)}.`
     : "";
+  // D-1335: the D-064 weekly reading's referrer totals over every verified company, or "not reported" on an older answer.
+  const totalOr = (value: number | undefined) => value === undefined ? "not reported" : number(value);
+  const referrerTotals = `Verified referrers: ${totalOr(coverageSummary?.totalVerifiedReferrers)} · Available now: ${totalOr(coverageSummary?.totalAvailableReferrers)} · Paused or full: ${totalOr(coverageSummary?.totalPausedOrFull)}`;
   // D-051: the reverse trial shows only while it is on offer, or when a wallet is inside one anyway.
   const showTrial = REVERSE_TRIAL_ON_OFFER || baseline.subscribers.trialing > 0;
 
@@ -65,6 +70,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             <>
               <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
               <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
+              <p className="mt-2 text-g-meta text-g-ink-2">{referrerTotals}</p>
               {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
                 <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
               ) : null}
@@ -94,11 +100,11 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-2">
         <OpsPanel title="Waiting demand by company" subtitle="Where seekers are waiting and for how long — choose a corridor from this, never from a guess.">
-          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
+          {fullDemand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
             <>
-              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers", "Available now", "Paused or full"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull)])} />
-              {demandSummary && demandSummary.totalCompanies > baseline.demand.length ? (
-                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.demand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
+              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers", "Available now", "Paused or full"]} rows={fullDemand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull)])} />
+              {demandSummary && demandSummary.totalCompanies > fullDemand.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(fullDemand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
               ) : null}
               {domainFamilyNote}
             </>

@@ -1,0 +1,22 @@
+{
+  "id": "MONEY-check-banded-group-review-scans",
+  "title": "The daily money check still reads three banded/group-plan review scans through a fixed first page of 50 candidates (paid unfulfilled banded intents, group-plan allocations in requires_review, group-plan activation emails in review), so a stuck paid intent or review obligation after the first 50 is never reported (D-065): page each through every row by id",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-banded-group-review-scans.md",
+  "tier": 2,
+  "lane": "money-check-banded-group-review-scans",
+  "branch": "agent/queue/money-check-banded-group-review-scans",
+  "status": "done",
+  "syncedTo": "D-1324",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.banded.test.ts",
+    "server/dailyMoneyCheck.group.test.ts",
+    "docs/plans/MONEY-check-banded-group-review-scans.md",
+    "docs/plans/tasks/1492-MONEY-check-banded-group-review-scans.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-803, D-1145, D-1255, D-1314, D-153, D-434, D-200, D-437), 27 Dec 2026, main 44b2f59f0 (server/dailyMoneyCheck.ts unchanged from 32d84f07d). The daily money check is the owner's only automated money-safety net; FINDINGS_PREVIEW_LIMIT = 50 is documented as the examples cap with complete counts, but three banded/group-plan scans still cap candidates: (1) listBandedMoneyCheckFindings (server/dailyMoneyCheck.ts:833-843) reads bandedCheckoutIntents in creating/pending with invoiceId not null and createdAt older than a day, .limit(limit) with no orderBy, called at :1271 with FINDINGS_PREVIEW_LIMIT — a 51st paid unfulfilled banded intent is never reported; (2) listGroupPlanMoneyCheckFindings (server/dailyMoneyCheck.ts:1102-1108) reads groupPlanAllocations state requires_review with updatedAt older than a day, orderBy(asc(updatedAt), asc(id)).limit(limit), called at :1277 — the newest stuck allocations past the first 50 are never reported; (3) listGroupPlanMoneyCheckFindings (server/dailyMoneyCheck.ts:1110-1116) reads groupPlanEmailOutbox providerState review, orderBy(asc(updatedAt), asc(id)).limit(limit) — a 51st held activation email is never reported. Same class fixed for listUnmatchedRefunds by D-803 (:182-211), listRefundsAfterPickup by D-1145 (:436-473), six banded/group-plan/referred scans by D-1255, and listDemoTestLedgerRows/listParkedPayments/listLegacyPlanWallets by D-1314; these three were outside all those lists. Existing tests seed one matching row each (server/dailyMoneyCheck.banded.test.ts:69-94, server/dailyMoneyCheck.group.test.ts:213-235); no test drives these scans past 50. No row or open PR covers it (1,610 rows on 44b2f59f0; open PR #5951 covers only D-1314's three scans). Fix per packet docs/plans/MONEY-check-banded-group-review-scans.md: page all three scans by id in MONEY_CHECK_BATCH pages, throw if a page does not advance, keep the newest limit findings per scan and the finding text/limit, red-first in-memory drizzle tests in the banded and group suites; shares server/dailyMoneyCheck.ts with MONEY-check-remaining-page-scans (PR #5951). No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+}

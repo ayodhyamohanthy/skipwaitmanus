@@ -1,0 +1,23 @@
+{
+  "id": "SHARE-publication-migration",
+  "title": "Add the additive request-share publication receipt table",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-migration",
+  "branch": "agent/queue/share-publication-migration",
+  "status": "done",
+  "syncedTo": "D-507",
+  "dependsOn": [
+    "SHARE-migration"
+  ],
+  "owns": [
+    "drizzle/deploy/*_request_share_publications.sql",
+    "e2e/request-share-publications-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-507 (Dec 10): add only the requestSharePublications table locked in packet §3.1.3 (linkId INT UNSIGNED PK FK to requestShareLinks RESTRICT, companyId INT NOT NULL with no FK, publicationDigest CHAR(64) ascii_bin, createdAt DATETIME(3)). Allocate the next free migration number against main and open reservations. Guarded creation, incompatible-definition refusal, real MySQL apply-twice and populated replay, then production checksum/application proof before SHARE-storage lands schema-dependent code. Leave 0134 and its exact-column check untouched. No runtime, model, flag or data change.",
+  "epic": "ROADMAP"
+}

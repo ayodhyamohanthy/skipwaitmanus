@@ -28,6 +28,7 @@ import {
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
+import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
@@ -175,6 +176,64 @@ async function signOut(page: Page): Promise<void> {
   await page.context().clearCookies();
 }
 
+const REVIEWER_FORM_LABEL = "Review account email";
+const REVIEWER_FORM_ATTEMPTS = 3;
+const REVIEWER_FORM_RETRY_GAP_MS = 1_000;
+
+/**
+ * SUSPENDED-signin-ios-form: on the iPhone the suspended journey's navigation after signOut ended at the home page
+ * instead of /reviewer-sign-in (runs 51806660160 and 52049318795: the step failed at getByLabel('Review account email')
+ * with the device on https://skipwait.me/), while the same device signed in through the same form in the same run's
+ * ask-and-accept journey and /reviewer-sign-in answers 200 with its own shell. The product did not redirect; the
+ * navigation did not arrive. Open the form by waiting for the form itself, and when the page lands anywhere else or a
+ * redirect moved it, navigate again (bounded) before the journey fails. The redirect chain is named in the error so a
+ * product redirect still reads differently from an incomplete journey navigation.
+ */
+export async function openReviewerSignInForm(
+  page: Page,
+  { attempts = REVIEWER_FORM_ATTEMPTS, timeoutMs = STEP_TIMEOUT, gapMs = REVIEWER_FORM_RETRY_GAP_MS } = {},
+): Promise<void> {
+  const redirects: string[] = [];
+  const broken: string[] = [];
+  type ResponseLike = { status(): number; url(): string; headers(): Record<string, string> };
+  const onResponse = (response: ResponseLike) => {
+    const status = response.status();
+    if (status >= 300 && status < 400) {
+      redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+    }
+    if (status >= 400) broken.push(`${status} ${new URL(response.url()).pathname}`);
+  };
+  page.on("response", onResponse as never);
+  try {
+    let lastError = "";
+    let landed = "";
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+        landed = page.url();
+        const pathname = new URL(landed).pathname.replace(/\/+$/, "") || "/";
+        // A redirect or a missed arrival cannot show the form on another path: retry at once rather than waiting out
+        // the whole form timeout on the wrong page.
+        if (pathname === "/reviewer-sign-in") {
+          // Wait for the form itself, not the document: it is client-rendered, so a document that answered is not proof.
+          const visible = await page.getByLabel(REVIEWER_FORM_LABEL)
+            .waitFor({ state: "visible", timeout: timeoutMs })
+            .then(() => true).catch(() => false);
+          if (visible) return;
+        }
+      } catch (error) {
+        lastError = (error as Error)?.message ?? String(error);
+      }
+      if (attempt < attempts) await page.waitForTimeout(gapMs);
+    }
+    throw new Error(`the reviewer sign-in form did not appear after ${attempts} attempts at /reviewer-sign-in (the device showed ${landed || page.url()})`
+      + `${lastError ? ` [last error: ${lastError.slice(0, 200)}]` : ""}`
+      + ` [redirects: ${redirects.join(" | ") || "none"}] [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
+  } finally {
+    page.off("response", onResponse as never);
+  }
+}
+
 /** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
@@ -225,10 +284,46 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   }
 }
 
+/**
+ * What the page held at the moment a click gave up, not what it held before the click.
+ *
+ * The two are not the same and the difference has cost this lane two days: a probe taken before the tap showed the
+ * sign-in button on top, enabled and pointer-events auto (run 51284223795), while Playwright's own hit test during the
+ * tap reported <main>, the next-step <section> and the lead paragraph intercepting for 30 s. Both can be true if the
+ * soft keyboard opens and moves the page between the measurement and the tap, so the payload has to come from the
+ * failure itself.
+ */
+async function clickPointReport(page: Page, name: string): Promise<string> {
+  return page.evaluate(label => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+      return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+    };
+    const matches = [...document.querySelectorAll("button")].filter(element => (element.textContent ?? "").trim() === label);
+    const view = window.visualViewport;
+    const buttons = matches.map((button, index) => {
+      const box = button.getBoundingClientRect();
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      const hit = document.elementFromPoint(x, y);
+      return `#${index} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} hit=${describe(hit)} self=${hit === button || button.contains(hit)}`;
+    });
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return (style.position === "fixed" || style.position === "sticky") && box.width > 20 && box.height > 20;
+    }).slice(0, 4).map(element => {
+      const box = element.getBoundingClientRect();
+      return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+    });
+    return `scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} visual=${view ? `${Math.round(view.width)}x${Math.round(view.height)} top=${Math.round(view.offsetTop)}` : "none"} active=${describe(document.activeElement)} buttons=${matches.length} [${buttons.join(" | ")}] overlays=[${overlays.join(" | ") || "none"}]`;
+  }, name).catch(() => "unreadable");
+}
+
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
-  await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
-  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+  await openReviewerSignInForm(page);
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
@@ -237,13 +332,33 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
   // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
   const home = role === "seeker" ? "/plans" : "/referrer-home";
+  // A sign-in that does not arrive has to say where it went instead: on 24 Dec the referrer sign-in timed out on
+  // waitForURL with nothing recorded, so the next run would have been another guess.
+  const whereItLanded = async () => {
+    const state = await page.evaluate(() => ({
+      headings: [...document.querySelectorAll("h1,h2")].map(heading => (heading.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 3),
+      inputs: document.querySelectorAll("input").length,
+      ready: document.readyState,
+    })).catch(() => null);
+    return `${page.url()} headings=[${state?.headings.join(" | ") || "none"}] inputs=${state?.inputs ?? "?"} ready=${state?.ready ?? "?"}`;
+  };
   const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
     .then(() => true).catch(() => false);
   await page.getByLabel("Password", { exact: true }).press("Enter");
   if (!(await arrived(8_000))) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
-    await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
-    await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    try {
+      await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    } catch (error) {
+      // A capture on the way out costs nothing when the click works and answers everything when it does not.
+      const atFailure = await clickPointReport(page, "Sign in to review");
+      throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+    }
+    try {
+      await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    } catch (error) {
+      throw new Error(`${(error as Error)?.message ?? error} [the ${role} sign-in landed on: ${await whereItLanded()}]`);
+    }
   }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
 }
@@ -264,6 +379,43 @@ async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expec
  * asserted the ready form (job link, reasons, resume and cost for the seeker; the accept group for the
  * referrer); a loading, empty, failed or offline screen cannot prove absence.
  */
+/**
+ * What a radio or checkbox is doing when Playwright cannot check it. The Android accept step times out on a radio whose
+ * locator resolves, which on a real device means the input is covered, disabled, visually replaced by a custom control,
+ * or outside the scrollable area - four causes and four fixes, so the payload names which.
+ */
+async function controlReport(page: Page, label: string): Promise<string> {
+  return page.evaluate(wanted => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      return `${element.tagName.toLowerCase()} "${text}" ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} pos=${style.position} vis=${style.visibility} opacity=${style.opacity}`;
+    };
+    const inputs = [...document.querySelectorAll('input[type="radio"],input[type="checkbox"]')] as HTMLInputElement[];
+    const named = inputs.filter(input => {
+      const labelText = (input.closest("label")?.textContent ?? input.getAttribute("aria-label") ?? "").trim();
+      return !wanted || labelText.includes(wanted);
+    });
+    const input = named[0] ?? null;
+    if (!input) return `no input matching "${wanted}"; inputs on the page=${inputs.length}`;
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    const centre = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y);
+    const labelElement = input.closest("label");
+    const labelBox = labelElement?.getBoundingClientRect();
+    const labelHit = labelBox ? document.elementFromPoint(Math.round(labelBox.x + labelBox.width / 2), Math.round(labelBox.y + labelBox.height / 2)) : null;
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const s = getComputedStyle(element);
+      const b = element.getBoundingClientRect();
+      return (s.position === "fixed" || s.position === "sticky") && b.width > 20 && b.height > 20;
+    }).slice(0, 3).map(element => describe(element));
+    return `input=${describe(input)} disabled=${input.disabled} checked=${input.checked} display=${style.display} appearance=${style.appearance} pointerEvents=${style.pointerEvents} hitAtCentre=${describe(hit)} hitIsInput=${hit === input || input.contains(hit)} label=${labelElement ? describe(labelElement) : "none"} labelHit=${describe(labelHit)} labelHitIsLabel=${Boolean(labelHit && labelElement && (labelHit === labelElement || labelElement.contains(labelHit)))} scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} overlays=[${overlays.join(" | ") || "none"}]`;
+  }, label).catch(() => "unreadable");
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -492,7 +644,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
       measured.taken.push(...clearanceMeasurements("ask.send_keyboard_closed", await controlClearance(page, "Send referral request")));
       sendTapped = true;
-      await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      // Every device in the full run stopped at or just after this button: Android times out clicking it, ios-small
+      // waits 45 s for a response that never comes, ios-large gets through. The payload is captured on the way out, the
+      // same way the sign-in capture is, so the next run says which of those it is.
+      // A person taps Send with the keyboard up; the automation needs the layout to hold still first. The sign-in form
+      // learned the same lesson (#5199): blur the focused field, let the keyboard go, then act. The capture below stays,
+      // because making the click work must not hide the layout problem it was found in (issue #5219).
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+      await page.waitForTimeout(400);
+      try {
+        await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      } catch (error) {
+        const atFailure = await clickPointReport(page, "Send referral request");
+        throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+      }
       const response = await sent;
       const body = await response.json().catch(() => null);
       if (![200, 201].includes(response.status()) || !Number.isSafeInteger(body?.requestId)) {
@@ -530,6 +695,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: "invite.refusal_status", value: String(refusal.status) });
         measured.taken.push({ name: "invite.refusal_error", value: refusal.error });
         measured.taken.push({ name: "invite.skipped", value: "ask_covered" });
+        // From the branch: the refusal is also why this row has no landing reading, which is a row, not a break.
+        measured.taken.push({ name: "invite.token_in_url", value: "no reading" });
+        measured.unverified.push("invite link landing: the mint was refused, so there was no link to land on");
         if (refusal.status !== 409 || refusal.error !== "ask_not_waiting") {
           throw new Error(`a covered ask must refuse a link with 409 ask_not_waiting, and this one answered ${refusal.status} ${refusal.error}`);
         }
@@ -580,9 +748,36 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // both ways. Checked inside the ready acceptance step, before Accept.
       const referrerReady = await group.isVisible().catch(() => false);
       await checkNoShowWarning(page, "referrer", expectation, referrerReady);
-      await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
-      await group.getByRole("group", { name: "How do you know this person?" })
-        .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      try {
+        await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
+      }
+      // THE LABEL IS WHAT A PERSON TAPS, ONCE THE PANEL STOPS MOVING (#5322 sibling; run 51957595273). On the S23 Ultra
+      // the accept group scrolls the page about 260px in the half second after it appears - the input's box went
+      // 33,173 -> 33,43 -> 33,-48 -> 33,-90, sampled every 120ms - and `check()` on the 16x16 input never sees it hold
+      // still, so it times out at 45s on a control that is visible, enabled and topmost at its centre. Clicking the
+      // LABEL resolves there, and the input reads checked=true at once and still true a second later (same run, same
+      // device). So: wait for the panel to stop moving, click the label, and assert the input ends checked. The
+      // assertion is unchanged - only the tap is the one a person makes.
+      const vouch = group.getByRole("group", { name: "How do you know this person?" });
+      const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
+      try {
+        // QA-device-accept-stability-ios (D-1319): the box is read by a synchronous evaluate and compared in Node.
+        // The first version polled an async locator.evaluate with a sleep inside; over the iOS bridge that promise
+        // comes back as {} (runs 52076315226, 52081756675), so the poll could never equal "still" on iPhone.
+        await expect(vouchRadio).toBeVisible({ timeout: STEP_TIMEOUT });
+        await waitForStillBox(() => page.evaluate(selector => {
+          const radio = document.querySelector<HTMLInputElement>(selector);
+          if (!radio) return null;
+          const rect = radio.getBoundingClientRect();
+          return `${Math.round(rect.x)},${Math.round(rect.y)}`;
+        }, ACCEPT_VOUCH_RADIO_SELECTOR), { timeoutMs: STEP_TIMEOUT });
+        await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
+        await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [radio: ${await controlReport(page, "I know their work")}]`);
+      }
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
       // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
@@ -705,15 +900,22 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
-      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+      await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
-      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+      const refusal = page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/);
+      // QA-device-hit-checks (24 Dec 2026): on a real Android device the open soft keyboard shrinks the visual viewport
+      // after the password is filled and the click's hit test lands on the paragraph behind the button (run 52049318795
+      // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
+      // stays as the fallback after the keyboard is put away.
+      await page.getByLabel("Password", { exact: true }).press("Enter");
+      if (!(await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+        await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+      }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
-      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(refusal).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });

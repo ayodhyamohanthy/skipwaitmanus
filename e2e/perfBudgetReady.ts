@@ -50,7 +50,18 @@ export function recordPerfResponse(evidence: PerfEvidence, response: { path: str
     return;
   }
   if (url.pathname === "/api/company-referrals/access") {
-    evidence.access = ok && perfAccessMatches(response.body, expectedDomain); return;
+    evidence.access = ok && perfAccessMatches(response.body, expectedDomain);
+    // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the inbox's one verdict-and-lists call carries the lists
+    // themselves when the session gate passed as a verified referrer; the rows are the same the inbox endpoint
+    // returns, and the DOM readiness check still proves they painted.
+    if (ok && url.searchParams.get("inbox") === "1") {
+      try {
+        const payload = JSON.parse(response.body) as { inboxNew?: unknown; inboxCompleted?: unknown };
+        if (listSchema.safeParse(payload.inboxNew).success) evidence.inboxNew = true;
+        if (listSchema.safeParse(payload.inboxCompleted).success) evidence.inboxCompleted = true;
+      } catch { /* An unreadable response supplies no inbox evidence. */ }
+    }
+    return;
   }
   try {
     const payload = JSON.parse(response.body);

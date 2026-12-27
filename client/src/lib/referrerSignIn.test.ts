@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -36,6 +36,23 @@ describe("isReferrerSurfacePath", () => {
 
   it("keeps the work-email sign-in href unchanged", () => {
     expect(referrerSignInHref()).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+});
+
+describe("referrerForgotPasswordHref (REFER-password-reset-return)", () => {
+  it("keeps a safe same-origin destination with intent=referrer", () => {
+    expect(referrerForgotPasswordHref("/referrer?request=123")).toBe("/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    expect(referrerForgotPasswordHref("/queue")).toBe("/forgot-password?intent=referrer&returnTo=%2Fqueue");
+  });
+
+  it("omits the default destination so a form with none renders today's link", () => {
+    expect(referrerForgotPasswordHref()).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref("/referrer-setup")).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref(null)).toBe("/forgot-password?intent=referrer");
+  });
+
+  it.each(["//host", "https://evil.example", "  "])("falls back to the default link for unsafe destination %j", value => {
+    expect(referrerForgotPasswordHref(value)).toBe("/forgot-password?intent=referrer");
   });
 });
 
@@ -118,5 +135,37 @@ describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
     for (const value of ["//evil.com/referrer?request=1", "https://evil.com/referrer?request=1", "javascript:alert(1)", "", "   "]) {
       expect(referrerPageReturnTo(value), value).toBe("/referrer-setup");
     }
+  });
+});
+
+// REFER-coverage-invite-header-return (D-1340): a colleague's coverage invite keeps its company and
+// invite code through the door and sign-in, so verify-work-email can fulfil the invitation (D-1004).
+describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
+  it("keeps the normalised company and invite code of a coverage invite link", () => {
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+    expect(referrerDoorReturnTo("/referrer?company=Acme.COM&invite=Code-9_x")).toBe("/referrer?company=acme.com&invite=Code-9_x");
+    expect(referrerDoorReturnTo("/referrer?company=https%3A%2F%2Facme.com%2Fcareers&invite=abc")).toBe("/referrer?company=acme.com&invite=abc");
+  });
+
+  it("drops source and unknown params, and lets a valid request beat an invite", () => {
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc&view=setup&next=//evil.com")).toBe("/referrer?company=acme.com&invite=abc");
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc&request=901")).toBe("/referrer?request=901");
+  });
+
+  it.each([
+    "/referrer?company=acme.com",
+    "/referrer?invite=abc_123",
+    "/referrer?company=not%20a%20domain&invite=abc_123",
+    "/referrer?company=acme&invite=abc_123",
+    "/referrer?company=acme.com&invite=",
+    "/referrer?company=acme.com&invite=has%20space",
+    `/referrer?company=acme.com&invite=${"a".repeat(65)}`,
+  ])("falls back to the setup path for an invalid or incomplete invite (%s)", value => {
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+  });
+
+  it("leaves referrerPageReturnTo's request-only rule unchanged for the page's own verify link", () => {
+    expect(referrerPageReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
   });
 });

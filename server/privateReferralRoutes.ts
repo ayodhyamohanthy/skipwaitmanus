@@ -1450,8 +1450,24 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(openReferralsAvailable === undefined ? {} : { openReferralsAvailable }),
         ...(referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: referrerSearchAvailable && sessionPasses !== false }),
       };
+      // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the inbox may ask for its two employee lists in the same
+      // call as the verdict (`inbox=1`). This route is ungated so a seeker's browser no longer asks the
+      // referrer-only inbox endpoint and reads 403; the lists themselves are read only when the session gate
+      // passed as a verified referrer, the same rule /api/company-referrals/inbox enforces. A list that cannot
+      // be read is null here and the inbox asks for it again through the gated reads.
+      const inboxWanted = req.query.inbox === "1";
+      const readInboxList = async (scope: "new" | "completed") => {
+        try { return await loadInbox(identity.account.id, scope); } catch { return null; }
+      };
+      const [inboxNew, inboxCompleted] = inboxWanted && body.verifiedCompanyAccess && sessionPasses === true
+        ? await Promise.all([readInboxList("new"), readInboxList("completed")])
+        : [null, null];
       res.set("Cache-Control", "private, no-store");
-      res.json(typeof sessionPasses === "boolean" ? { ...body, ...extras, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...extras });
+      res.json({
+        ...body, ...extras,
+        ...(typeof sessionPasses === "boolean" ? { codeRequired: body.verifiedCompanyAccess && !sessionPasses } : {}),
+        ...(inboxWanted ? { inboxNew, inboxCompleted } : {}),
+      });
     } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
@@ -1811,9 +1827,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
       const referrerSearch = verified && !skipHomeSections
         ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
-      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
+      const [preferences, fresh, saved, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
+        // REFERRER-home-waiting-truth: the asks this referrer opened and has not decided. scope=new drops them, so a
+        // home without this section calls the queue clear while /queue still lists the ask. Same helper as inboxNew.
+        section("inboxSaved", () => loadInbox(userId, "saved"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
         section("profile", () => (deps.getMyProfile ?? getMyProfile)(userId), skipHomeSections),
         section("impact", () => (deps.getPrivateReferrerImpactSummary ?? getPrivateReferrerImpactSummary)(userId), skipHomeSections),
@@ -1830,7 +1849,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           ...(openReferralsAvailable === null ? {} : { openReferralsAvailable }),
           ...(referrerSearchAvailable === null ? {} : { referrerSearchAvailable }),
         },
-        preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
+        preferences, inboxNew: fresh, inboxSaved: saved, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
       });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });

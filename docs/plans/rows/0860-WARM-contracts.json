@@ -1,0 +1,20 @@
+{
+  "id": "WARM-contracts",
+  "title": "Warm path finder: strict in-memory LinkedIn Connections.csv parser, company matcher and WARM_PATH_FINDER_ENABLED = false (D-426, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/WARM-path-finder.md",
+  "tier": 1,
+  "lane": "warm-contracts",
+  "branch": "agent/queue/warm-contracts",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/warmPathFinder.ts",
+    "shared/warmPathFinder.test.ts",
+    "docs/plans/WARM-path-finder.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
+}

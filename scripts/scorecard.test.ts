@@ -9,7 +9,7 @@ const NOW = Date.parse("2026-10-30T00:00:00Z");
 describe("PROCESS-scorecard: path rules (§0)", () => {
   it.each([
     ["docs/DECISIONS.md", "docs"],
-    ["docs/plans/assignments.json", "docs"],
+    ["docs/plans/rows/0001-A.json", "docs"],
     ["app/docs/guide.md", "docs"],
     ["README.md", "docs"],
     [".github/copilot-instructions.md", "docs"],
@@ -137,12 +137,12 @@ describe("PROCESS-scorecard: product merges after D-370", () => {
     expect(lines.join("\n")).not.toMatch(/Tier 1|independent pass|outside declared owns|private-/i);
   });
 
-  it("notices assignments.json outside declared owns, not folder or glob matches or a gate failure", () => {
-    const changed = [...files, "docs/plans/assignments.json"];
+  it("notices a row file outside declared owns, not folder or glob matches or a gate failure", () => {
+    const changed = [...files, "docs/plans/rows/0001-A.json"];
     const lines = render(classifyMerge({ ...current, pr: pr(2748), files: changed }));
     expect(lines).toContain(noneMissing);
     expect(lines.filter(line => /outside declared owns/i.test(line))).toEqual([
-      "Outside declared owns (notice): #2748 GROUP-provider: docs/plans/assignments.json",
+      "Outside declared owns (notice): #2748 GROUP-provider: docs/plans/rows/0001-A.json",
     ]);
     expect(lines.join("\n")).not.toMatch(/failed|violation|private-/i);
   });

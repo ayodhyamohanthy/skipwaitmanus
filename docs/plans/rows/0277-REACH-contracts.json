@@ -1,0 +1,23 @@
+{
+  "id": "REACH-contracts",
+  "title": "Lock privacy-safe resolved-search counts, company proof and weekly reach contracts (Base, D-429/D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-contracts",
+  "branch": "agent/queue/reach-contracts",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "shared/reach.ts",
+    "shared/reach.test.ts",
+    "shared/search.ts",
+    "shared/companies.ts",
+    "server/reachContracts.test.ts",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "REACH packet sections 3-4/6: strict action/report/witness schemas, exact additive storage blueprint and REACH_TELEMETRY_ENABLED=false; no query or identity persistence, no runtime collector. Daily opted-in signed-in distinctness is separate from search counts.",
+  "epic": "ROADMAP"
+}
