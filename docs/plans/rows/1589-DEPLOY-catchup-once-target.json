@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "deploy-catchup-once-target",
   "branch": "agent/queue/deploy-catchup-once-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1293",
   "dependsOn": [],
   "epic": "ROADMAP",
