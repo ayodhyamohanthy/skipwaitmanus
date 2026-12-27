@@ -176,9 +176,6 @@ const AUDITED: AuditEntry[] = [
   // capture, reached through the audited install prompt and installSupport; no presentation of their own.
   { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
   { file: "components/install/installCapture.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 beforeinstallprompt capture attached at boot, no JSX or className; reached through installSupport" },
-  // PERF-phone-budget-2500-next (667120a45): optional shell chrome mounts a moment after first paint so its
-  // chunks do not take bandwidth from the route graph; renders only the caller's children, no presentation.
-  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500-next: defers optional chrome briefly after first paint; renders the caller's children in Suspense and adds no markup, className or style of its own" },
 ];
 
 type Read = (file: string) => string | null;
