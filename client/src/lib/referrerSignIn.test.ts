@@ -189,16 +189,14 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
 // GoalVerifyGate link (/verify?company=<domain>&returnTo=/referrer?request=<n>) keep their valid
 // parts through the door and sign-in, in fixed order; unknown or invalid parts fall back.
 describe("verify link return target (D-1362)", () => {
-  it("keeps a valid invite code through the door and the page helper", () => {
+  it("keeps a valid invite code through the door", () => {
     expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
-    expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
   });
 
   it("keeps the normalised company and a request returnTo in fixed invite, company, returnTo order", () => {
     expect(referrerDoorReturnTo("/verify?company=Acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
     expect(referrerDoorReturnTo("/verify?returnTo=%2Freferrer%3Frequest%3D901&invite=abc_123&company=Acme.COM")).toBe("/verify?invite=abc_123&company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
     expect(referrerDoorReturnTo("/verify?company=acme.com&returnTo=%2Fqueue%3Frequest%3D7")).toBe("/verify?company=acme.com&returnTo=%2Fqueue%3Frequest%3D7");
-    expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
   });
 
   it.each([
@@ -224,5 +222,10 @@ describe("verify link return target (D-1362)", () => {
     expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&view=x&source=coverage")).toBe("/verify?invite=r7-abcd1234");
     expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
     expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+  });
+
+  it("leaves referrerPageReturnTo's request-only rule unchanged for a /verify path", () => {
+    expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/referrer-setup");
   });
 });

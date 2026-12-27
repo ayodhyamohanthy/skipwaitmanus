@@ -85,8 +85,9 @@ function referrerRequestReturnTo(currentPath: string): string | null {
 /**
  * REFER-verify-invite-header-return (D-1362): the safe target for a `/verify` link, keeping at least
  * one valid part in fixed order: `invite` (GoalVerify's INVITE_CODE), `company` (normalised by
- * normalizeAlertDomain), and `returnTo` only when referrerPageReturnTo keeps it as a request target.
- * Unknown or invalid parts are dropped; null means fall back to the referrer setup default.
+ * normalizeAlertDomain), and `returnTo` only when it is a request target (`/referrer?request=<n>`
+ * or `/queue?request=<n>`). Unknown or invalid parts are dropped; null means fall back to the
+ * referrer setup default.
  */
 function verifyReturnTo(currentPath: string): string | null {
   const query = verifyPageQuery(currentPath);
@@ -103,15 +104,17 @@ function verifyReturnTo(currentPath: string): string | null {
 }
 
 /**
- * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356) /
- * REFER-verify-invite-header-return (D-1362): the safe return target for a referrer page's current
- * path and query. A `/referrer?request=<n>` or `/queue?request=<n>` with a positive safe-integer
- * request keeps that path with only the request (base-10 digits, the same rule as
- * referDoorRequestId); a `/verify` link keeps its validated invite, company and request returnTo;
- * anything unsafe, off-origin or without a valid part falls back to the referrer setup default.
+ * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356): the safe return target
+ * for a referrer page's current path and query. A `/referrer?request=<n>` or `/queue?request=<n>`
+ * with a positive safe-integer request keeps that path with only the request (base-10 digits, the
+ * same rule as referDoorRequestId); anything unsafe, off-origin or without a valid request falls
+ * back to the referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
-  return verifyReturnTo(currentPath) ?? referrerRequestReturnTo(currentPath) ?? "/referrer-setup";
+  const page = referrerPage(currentPath);
+  if (!page) return "/referrer-setup";
+  const request = referDoorRequestId(page.query.get("request"));
+  return request === null ? "/referrer-setup" : `${page.path}?request=${request}`;
 }
 
 /**
