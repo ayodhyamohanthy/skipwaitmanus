@@ -38,7 +38,6 @@ export function StateShell({
   width = "wide",
   signInHref,
   account,
-  drawer,
   children,
 }: {
   /** Route path, for the public header's current-link mark. */
@@ -51,9 +50,6 @@ export function StateShell({
   signInHref?: string;
   /** The page's own account control, where it owns the only one (discovery pages). */
   account?: ReactNode;
-  /** A sheet the page opened (Explore's ask drawer). The page owns it and whichever frame is drawing
-   *  places it: docked beside the page from 1024px, a fixed overlay below that. */
-  drawer?: ReactNode;
   children: ReactNode;
 }) {
   // Prerender-safe read: outside an AuthProvider (the prerender, and most page tests) this answers "signed
@@ -63,13 +59,13 @@ export function StateShell({
   const { isLoaded, isSignedIn } = useShellAuth();
   if (isLoaded && isSignedIn) {
     return (
-      <GoalAppShell active={active ?? "find"} pageTitle={pageTitle ?? "skipwait.me"} drawer={drawer}>
+      <GoalAppShell active={active ?? "find"} pageTitle={pageTitle ?? "skipwait.me"}>
         {children}
       </GoalAppShell>
     );
   }
   return (
-    <GoalStaticFrame current={current} width={width} signInHref={signInHref} account={account} drawer={drawer}>
+    <GoalStaticFrame current={current} width={width} signInHref={signInHref} account={account}>
       {children}
     </GoalStaticFrame>
   );

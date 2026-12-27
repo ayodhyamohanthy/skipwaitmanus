@@ -15,7 +15,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { StateShell } from "@/components/nav/StateShell";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
 import { GoalCompanyRow } from "@/components/goal/GoalListRow";
@@ -479,8 +479,7 @@ export default function Explore() {
   }
 
   return (
-    <StateShell
-      current="/explore"
+    <GoalAppShell
       active="find"
       pageTitle="Find a referral"
       drawer={company ? (
@@ -619,7 +618,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-    </StateShell>
+    </GoalAppShell>
   );
 }
 
