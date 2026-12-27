@@ -121,3 +121,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 ## Status
 
 - ADMIN-baseline-no-transition-scope: registered by CEO review (D-515 stand-in, money and funnel numbers focus) on 2026-12-27 from main `f65fbc957`; `todo`.
+- ADMIN-baseline-no-transition-scope: in progress — ZCode DeepSeek V4.1 Flash 1214 · e259 — 2026-12-27 — branch agent/queue/admin-baseline-no-transition-scope
