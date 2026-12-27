@@ -1,6 +1,6 @@
 # REFER-home-verify-inline-targets: the remaining inline links in referrer-home and /verify states are 16-20 px tall on a phone, below the 44x44 rule
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1357.md) · `agent/queue/refer-home-verify-inline-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1358.md) · `agent/queue/refer-home-verify-inline-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer with saved preferences and an empty queue opens `/referrer-home` on a phone. Their next step is a plain text link, `Edit referral settings`, 20 px tall and 123.5 px wide with no hit expansion — easy to miss for the one action on the screen that changes capacity or roles. The same page's `Open your inbox` and `Invite someone inside` links, and `/verify`'s code-step `Change` button, are the same pattern in states the D-1350 fixture did not render.
 
@@ -42,4 +42,4 @@ Not in scope: the four links and three controls already owned by `REFER-journey-
 
 ## Status
 
-- REFER-home-verify-inline-targets: todo — registered by CEO review (decision file `D-1357`, 27 Dec 2026) — ZCode DeepSeek — no implementation yet.
+- REFER-home-verify-inline-targets: todo — registered by CEO review (decision file `D-1358`, 27 Dec 2026) — ZCode DeepSeek — no implementation yet.

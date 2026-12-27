@@ -375,7 +375,7 @@ export default function GoalVerify() {
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>
               ) : <GoalSkeletonRows density="company" count={4} className="mt-4 px-0" />}
-            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline">Suggest it</Link> — we add companies after review.</p>
+            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Suggest it</Link> — we add companies after review.</p>
             <div className="mt-5">
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>

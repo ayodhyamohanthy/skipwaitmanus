@@ -21,6 +21,8 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const asks = baseline.weeks.reduce((total, week) => total + week.asks, 0);
   const coverageSummary = baseline.coverageSummary;
   const demandSummary = baseline.demandSummary;
+  // D-1351: the full waiting-demand list when the answer carries it; older answers fall back to the top-12 slice.
+  const fullDemand = baseline.demandAll ?? baseline.demand;
   const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
@@ -98,11 +100,11 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-2">
         <OpsPanel title="Waiting demand by company" subtitle="Where seekers are waiting and for how long — choose a corridor from this, never from a guess.">
-          {baseline.demand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
+          {fullDemand.length === 0 ? <OpsNote>Nothing is waiting for coverage right now.</OpsNote> : (
             <>
-              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers", "Available now", "Paused or full"]} rows={baseline.demand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull)])} />
-              {demandSummary && demandSummary.totalCompanies > baseline.demand.length ? (
-                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.demand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
+              <OpsTable label="Waiting demand by company" head={["Company", "Waiting asks", "Oldest waiting", "Verified referrers", "Available now", "Paused or full"]} rows={fullDemand.map(row => [row.companyDomain, number(row.waitingAsks), `${row.oldestWaitingDays} d`, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull)])} />
+              {demandSummary && demandSummary.totalCompanies > fullDemand.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(fullDemand.length)} of {number(demandSummary.totalCompanies)} companies with waiting demand.</p>
               ) : null}
               {domainFamilyNote}
             </>
