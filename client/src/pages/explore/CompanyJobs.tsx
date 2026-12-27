@@ -33,6 +33,13 @@ export interface CompanyJobsProps {
   bootstrap?: CompanySeoDocument;
   onPickPublicJob?: (job: CompanySeoJob, post?: PublicOpportunityPost) => void;
 }
+/**
+ * COMPANY-seo-stale-copy (owner, 27 Dec 2026): what a copy we hold says when the last check found nothing. It is not
+ * the same fact as a source we could not read, and it must not imply we failed to look, so it is its own sentence and
+ * it is written once here rather than in each branch that can render it.
+ */
+const STALE_EMPTY_LINE = "Our last check found no open roles on their careers site.";
+
 const EMPTY_FILTERS: CompanyJobsFilters = { location: "", level: "", function: "" };
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -158,13 +165,13 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
     // above carries when that check was; this line carries what it found, and neither repeats the other.
     body = staleCopy && staleCopy.state === "empty"
-      ? <p className="mt-4 text-g-meta text-g-ink-2">Our last check found no open roles on their careers site.</p>
+      ? <p className="mt-4 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
       : sourceUnverified
       ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
       : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
-      <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
+      <p>{hasFilters || needle ? "No listed jobs match these filters." : staleCopy && staleCopy.state === "empty" ? STALE_EMPTY_LINE : "No jobs were returned by this careers source."}</p>
       {hasFilters || needle ? <GoalButton variant="ghost" flush onClick={clearFilters}>Clear filters</GoalButton> : null}
     </div>;
   } else {
