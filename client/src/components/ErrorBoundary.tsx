@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { captureClientError } from "@/lib/sentry";
 import { needsReload } from "@/components/app-states/SystemStates";
 import { isEmptyNamespaceRead } from "@/lib/staleChunkError";
-import { reloadOnceForStaleChunk, staleChunkReloadStarted } from "@/lib/lazyWithReload";
+import { reloadOnceForStaleChunk, staleChunkReloadSnapshot } from "@/lib/lazyWithReload";
 // The goal fallback lives with the goal primitives (D-048-F-app-wrapper); with
 // the kit layer gone (D-332) every route renders it.
 import { GoalErrorFallback } from "./goal/wrapper/GoalErrorFallback";
@@ -28,7 +28,8 @@ export function ErrorFallbackSwitch({ screen, onRetry, diagnostic }: { screen: s
 export function boundaryDiagnostic(error: Error): string {
   const raw = typeof error?.message === "string" ? error.message : "";
   const message = raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
-  return `name=${typeof error?.name === "string" ? error.name : "Error"};message=${message};reloadSpent=${staleChunkReloadStarted()}`;
+  const reload = staleChunkReloadSnapshot();
+  return `name=${typeof error?.name === "string" ? error.name : "Error"};message=${message};reloadSpent=${reload.spent};reloadBy=${reload.by ?? "none"}`;
 }
 
 interface Props {
@@ -62,12 +63,12 @@ class ErrorBoundary extends Component<Props, State> {
     // and then the screen, which is the trade this guard already makes everywhere else.
     // Only the shape the guard could not see before: a chunk that failed to load already has its own path (the
     // lazy wrapper reloads, and Try again reloads below), so asking again here would reload twice.
-    if (!needsReload(error) && isEmptyNamespaceRead(error)) reloadOnceForStaleChunk();
+    if (!needsReload(error) && isEmptyNamespaceRead(error)) reloadOnceForStaleChunk(undefined, "boundary");
   }
 
   private retry = () => {
     if (needsReload(this.state.error)) window.location.reload();
-    else if (isEmptyNamespaceRead(this.state.error) && reloadOnceForStaleChunk()) return;
+    else if (isEmptyNamespaceRead(this.state.error) && reloadOnceForStaleChunk(undefined, "retry")) return;
     else this.setState({ error: null });
   };
 
