@@ -61,6 +61,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { posix as posixPath } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 
 export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
@@ -147,6 +148,10 @@ const ANCESTOR_CANDIDATES = 25;
 // windows above: every step is an API read. A merge whose first parent sits further than this from the merge base
 // is refused rather than passed on evidence this gate did not read.
 const PR_INTERVENING_CAP = 25;
+// How many first-parent merges the docs-only carry walks back looking for a pull-request run that executed the
+// journeys. Same reason as the caps above: every step is an API read. Beyond it the gate refuses rather than
+// passing on evidence it did not read.
+const CARRY_CAP = 25;
 
 /**
  * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
@@ -226,23 +231,10 @@ export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
     return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys` };
   }
   const [first, head] = parents;
-  const prRuns = (await gh.ciRunsOf(head)).filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.head_sha === head);
-  const open = prRuns.filter(r => r.status !== "completed").sort((a, b) => b.id - a.id)[0];
-  const decided = prRuns.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
-  if (!decided.length) {
-    if (open) return { state: "pending", reason: `the pull-request CI run ${open.id} of ${head}, the second parent of ${sha}, is ${open.status}; it is the only run that carries the journeys for this merge` };
-    return { state: "none", detail: `no pull-request CI run of ${head}, the second parent of ${sha}, so nothing ran the journeys for this merge` };
-  }
-  const tested = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  const run = await prJourneyRun({ gh, head, jobsByRun });
+  if (run.state !== "green") return run;
+  const tested = run.run;
   const label = `pull-request ${runName(tested)}`;
-  if (tested.conclusion !== "success") return { state: "none", detail: `${label} on ${head} concluded ${tested.conclusion}, so it is not journey evidence` };
-  const jobs = jobsByRun.get(tested.id) ?? (await gh.ciJobs(tested.id));
-  const journeys = journeyProblem(jobs, head, label);
-  if (journeys) {
-    return journeys.state === "pending"
-      ? { state: "pending", reason: journeys.reason }
-      : { state: "none", detail: `the journeys did not run in ${label}: ${journeys.reason}` };
-  }
   const base = await gh.mergeBase(first, head);
   const chain = [];
   for (let cur = first; cur !== base; ) {
@@ -254,6 +246,38 @@ export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
     if (!up[0]) return { state: "none", detail: `the first-parent chain from ${first} does not reach the pull request's merge base ${base}, so the commits whose interaction is unproven cannot be named` };
     cur = up[0];
   }
+  const green = await greenMainRunsOf({ gh, chain });
+  if (green.state !== "green") return green;
+  const many = chain.length === 1 ? "" : "s";
+  const list = chain.map(c => c.slice(0, 9)).join(", ");
+  return {
+    state: "green",
+    prJourney: true,
+    reason: `no CI run of ${sha} has a "Journeys" step, but the journeys ran and passed in every shard in ${label} on ${head}, the second parent of ${sha}; the ${chain.length} main commit${many} that landed between that run's merge base ${base} and this merge's first parent ${first} (${list}) ${chain.length === 1 ? "has its" : "each have their"} own green CI run. The journey evidence comes from a tree that differs from ${sha}'s by those ${chain.length} commit${many}, so their interaction with this merge is the one thing that run did not test`,
+  };
+}
+
+/** The newest pull-request CI run of one branch head, and whether its journeys actually ran. */
+async function prJourneyRun({ gh, head, jobsByRun }) {
+  const prRuns = (await gh.ciRunsOf(head)).filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.head_sha === head);
+  const open = prRuns.filter(r => r.status !== "completed").sort((a, b) => b.id - a.id)[0];
+  const decided = prRuns.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
+  if (!decided.length) {
+    if (open) return { state: "pending", reason: `the pull-request CI run ${open.id} of ${head} is ${open.status}; it is the only run that carries the journeys for this merge` };
+    return { state: "none", detail: `no pull-request CI run of ${head}, so nothing ran the journeys for it` };
+  }
+  const tested = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  const label = `pull-request ${runName(tested)}`;
+  if (tested.conclusion !== "success") return { state: "none", detail: `${label} on ${head} concluded ${tested.conclusion}, so it is not journey evidence` };
+  const jobs = jobsByRun.get(tested.id) ?? (await gh.ciJobs(tested.id));
+  const journeys = journeyProblem(jobs, head, label);
+  if (!journeys) return { state: "green", run: tested };
+  if (journeys.state === "pending") return { state: "pending", reason: journeys.reason };
+  return { state: "none", journeysSkipped: journeys.journeyUnmeasured === true, detail: `the journeys did not run in ${label}: ${journeys.reason}` };
+}
+
+/** Why the given main commits are not all green on their own CI, or green when they are. */
+async function greenMainRunsOf({ gh, chain }) {
   for (const commit of chain) {
     const runs = (await gh.ciRunsOf(commit)).filter(r => r.path === CI_WORKFLOW && r.head_sha === commit && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
     const running = runs.find(r => r.status !== "completed");
@@ -268,13 +292,58 @@ export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
     }
     if (running) return { state: "pending", reason: `CI run ${running.id} of ${commit} is ${running.status}` };
   }
-  const many = chain.length === 1 ? "" : "s";
-  const list = chain.map(c => c.slice(0, 9)).join(", ");
-  return {
-    state: "green",
-    prJourney: true,
-    reason: `no CI run of ${sha} has a "Journeys" step, but the journeys ran and passed in every shard in ${label} on ${head}, the second parent of ${sha}; the ${chain.length} main commit${many} that landed between that run's merge base ${base} and this merge's first parent ${first} (${list}) ${chain.length === 1 ? "has its" : "each have their"} own green CI run. The journey evidence comes from a tree that differs from ${sha}'s by those ${chain.length} commit${many}, so their interaction with this merge is the one thing that run did not test`,
-  };
+  return { state: "green" };
+}
+
+/**
+ * The journeys evidence carried forward across a docs-only tail.
+ *
+ * CI-docs-light sends a documentation-only pull request down the "Docs-only change exits green" path, so its
+ * pull-request run reports the e2e shards green with the "Journeys" step skipped. Every docs-only merge that becomes
+ * main's head therefore has no run anywhere that executed a journey, and the pull-request rule above refuses it.
+ *
+ * Owner decision, 27 Dec 2026: carry the evidence forward instead. Walk back the first-parent chain to the newest
+ * merge whose pull-request run actually executed and passed the journeys, and accept only when
+ *   (1) every path changed between that merge and the release target is documentation by the same classifier the
+ *       docs-light path filter uses (scripts/classifyCiChange.mjs, isDocsOnlyPath) - so the code that ships is the
+ *       code whose journeys ran;
+ *   (2) every first-parent commit between them has its own green CI run.
+ * One non-documentation path in the tail keeps the gate red, with no exception. The walk is capped like the other
+ * searches, and the pass says plainly that the evidence is carried forward and why that is sound: a documentation-only
+ * diff cannot change what a journey does.
+ */
+export async function carriedJourneyEvidence({ gh, sha, jobsByRun }) {
+  const chain = [];
+  let cur = sha;
+  for (let hops = 0; hops <= CARRY_CAP; hops++) {
+    chain.push(cur);
+    const parents = await gh.commitParents(cur);
+    if (parents.length !== 2) return { state: "none", detail: `${cur} is not a merge commit, so the walk back for journeys evidence stops there` };
+    const [first, head] = parents;
+    const run = await prJourneyRun({ gh, head, jobsByRun });
+    if (run.state === "green") {
+      const files = await gh.compareFiles(cur, sha);
+      if (!files.length) return { state: "none", detail: `the compare from ${cur} to ${sha} returned no paths, so it cannot show that everything after the journeys ran is documentation` };
+      if (files.length >= 300) return { state: "none", detail: `the compare from ${cur} to ${sha} returned ${files.length} paths, at the API's cap, so it cannot prove the rest is documentation` };
+      const notDocs = files.filter(f => !isDocsOnlyPath(f));
+      if (notDocs.length) {
+        const more = notDocs.length === 1 ? "" : ` and ${notDocs.length - 1} more`;
+        return { state: "none", detail: `${notDocs[0]}${more} is not documentation, and it changed between ${cur} (where the journeys ran) and ${sha}` };
+      }
+      const green = await greenMainRunsOf({ gh, chain });
+      if (green.state !== "green") return green;
+      const many = chain.length === 1 ? "" : "s";
+      return {
+        state: "green",
+        carriedJourney: true,
+        reason: `no run of ${sha} executed the journeys - the tail is documentation only, which the CI classifier sends down the docs-only path - so the journeys evidence is carried forward from pull-request ${runName(run.run)} on ${head}, the second parent of ${cur}, where every shard ran and passed. All ${files.length} path${files.length === 1 ? "" : "s"} changed between ${cur} and ${sha} are documentation by the classifier the docs-light filter uses, and the ${chain.length} first-parent commit${many} in that tail each have their own green CI run. A documentation-only diff cannot change what a journey does; what this pass does not rest on is any code between those two commits, because there is none`,
+      };
+    }
+    if (run.state === "pending") return { state: "pending", reason: run.reason };
+    if (!run.journeysSkipped) return { state: "none", detail: run.detail };
+    cur = first;
+  }
+  return { state: "none", detail: `no merge in the last ${CARRY_CAP} first-parent steps back from ${sha} has a pull-request run that executed the journeys` };
 }
 
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
@@ -980,7 +1049,15 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
     const evidence = await prJourneyEvidence({ gh, sha, jobsByRun });
     if (evidence?.state === "green") ci = evidence;
     else if (evidence?.state === "pending") return evidence;
-    else ci = { state: "red", reason: `${ci.reason}; ${evidence?.detail ?? `and no pull-request run of its second parent supplies the journeys either`}` };
+    else if (evidence?.journeysSkipped) {
+      // CI-docs-light: a documentation-only pull request reports the shards green with the "Journeys" step skipped,
+      // so a docs-only merge at main's head has no run anywhere that executed a journey. Owner decision, 27 Dec:
+      // carry the evidence forward across that tail, and only across documentation.
+      const carried = await carriedJourneyEvidence({ gh, sha, jobsByRun });
+      if (carried?.state === "green") ci = carried;
+      else if (carried?.state === "pending") return carried;
+      else ci = { state: "red", reason: `${ci.reason}; ${evidence.detail}; ${carried?.detail ?? "and no earlier merge in the tail carries the journeys either"}` };
+    } else ci = { state: "red", reason: `${ci.reason}; ${evidence?.detail ?? `and no pull-request run of its second parent supplies the journeys either`}` };
   }
   if (ci.state !== "green") return ci;
   if (recovery) {

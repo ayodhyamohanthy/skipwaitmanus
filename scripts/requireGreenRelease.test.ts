@@ -273,12 +273,57 @@ describe("journeys evidence from the pull-request run of a merge's second parent
     expect(v.reason).toContain("merge base");
   });
 
-  it("reads the pull-request run's jobs, never the main run's, for the journey lane", async () => {
+  it("reads the pull-request run's jobs, never the main run's, for the journey lane", () => {
     const gh = merge();
-    await evaluate(gh);
-    expect(gh.calls).toContain("allruns " + HEAD);
-    expect(gh.calls).toContain("mergebase " + FIRST + "..." + HEAD);
-    expect(gh.calls).toContain("allruns " + FIRST);
+    return evaluate(gh).then(() => {
+      expect(gh.calls).toContain("allruns " + HEAD);
+      expect(gh.calls).toContain("mergebase " + FIRST + "..." + HEAD);
+      expect(gh.calls).toContain("allruns " + FIRST);
+    });
+  });
+
+  // CI-docs-light: a documentation-only pull request reports the e2e shards green with the "Journeys" step skipped, so
+  // every docs-only merge at main's head has no run that executed a journey. Owner decision, 27 Dec: carry the evidence
+  // forward across a documentation-only tail, and only across documentation.
+  describe("a documentation-only tail carries the journeys forward", () => {
+    const DOCS_MERGE = "3".repeat(40);
+    const DOCS_HEAD = "4".repeat(40);
+    const CODE_MERGE = "5".repeat(40);
+    const CODE_HEAD = "6".repeat(40);
+    const docsTail = (files: string[], extra: { allRuns?: Record<string, Run[]> } = {}) => fake({
+      runs: [run({ status: "completed", conclusion: "success" })],
+      jobsOf: { 1: pushOnly, 51: jobs({ journeyStep: { conclusion: "skipped" } }, DOCS_HEAD), 52: jobs({}, CODE_HEAD) },
+      parents: { [T]: [DOCS_MERGE, DOCS_HEAD], [DOCS_MERGE]: [CODE_MERGE, CODE_HEAD], [CODE_MERGE]: [BASE] },
+      allRuns: {
+        [DOCS_HEAD]: [run({ id: 51, event: "pull_request", head_branch: "docs/x", head_sha: DOCS_HEAD })],
+        [CODE_HEAD]: [run({ id: 52, event: "pull_request", head_branch: "feat/x", head_sha: CODE_HEAD })],
+        [T]: [run({ id: 8, event: "push", head_branch: "main", head_sha: T })],
+        [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE })],
+        ...(extra.allRuns ?? {}),
+      },
+      files: { [`${DOCS_MERGE}...${T}`]: files, [`${CODE_MERGE}...${DOCS_MERGE}`]: files },
+    });
+
+    it("passes on the newest ancestor whose pull-request run ran the journeys, and says the evidence is carried forward", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "docs/plans/REFER-x.md"]));
+      expect(v.state).toBe("green");
+      expect(v.reason).toContain("carried forward");
+      expect(v.reason).toContain(CODE_HEAD);
+      expect(v.reason).toContain("cannot change what a journey does");
+    });
+
+    it("refuses when one commit in the tail is not documentation", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "server/companySeoRoutes.ts"]));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain("server/companySeoRoutes.ts");
+      expect(v.reason).toContain("not documentation");
+    });
+
+    it("refuses when a commit in the tail has no green run of its own", async () => {
+      const v = await evaluate(docsTail(["docs/plans/REFER-x.md"], { allRuns: { [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE, conclusion: "failure" })] } }));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain(DOCS_MERGE);
+    });
   });
 });
 
