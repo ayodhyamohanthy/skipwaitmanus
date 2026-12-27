@@ -16,8 +16,9 @@
 //   - The workflow runs for a push to main or a manual dispatch of main (GITHUB_REF).
 //   - The commit to judge (RELEASE_TARGET_SHA when it is a full 40-hex SHA, else
 //     GITHUB_SHA; --recovery uses RECOVERY_COMMIT) is on main.
-//   - Every CI run of that commit on main (push or workflow_dispatch; a pull_request run
-//     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
+//   - Every CI run of that commit on main (push, workflow_dispatch, or a merge_group run whose
+//     head_sha is this commit - a pull_request run tests a merge ref, not this commit) is completed
+//     and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
 //     "production build" succeeded on this commit. An older green run never hides a newer
 //     red one: a failed run must itself be re-run green. A commit whose runs were all cancelled or
@@ -85,7 +86,15 @@ const UNIT_STEP = "Vitest";
 // Paths the CI classifier itself treats as documentation (scripts/classifyCiChange.mjs, CI-docs-light). Used
 // only to justify carrying an ancestor's suite evidence forward, never to skip anything here.
 const DOCS_ONLY_PATH = /^(docs\/.*|.*\.md)$/;
-const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// QUEUE-merge-group-evidence (28 Dec 2026, D-082 follow-up): with the merge queue on, the commit that lands
+// on main is the merge commit the queue built, and its CI run is a merge_group run whose head_branch is
+// gh-readonly-queue/main/pr-<n>-<base>, never main. Judging that commit by head_branch alone would call it
+// untested and refuse the deploy the queue had just made safe - the exact opposite of what the queue is for.
+// So the evidence rule is: a push or workflow_dispatch run on main, or a merge_group run whose head_sha IS
+// this commit (the queue runs the tree that lands, so the sha is the evidence). The branch check still
+// applies to the other two events, and a merge_group run on any other branch is not evidence either.
+const RELEASE_EVENTS = new Set(["push", "workflow_dispatch", "merge_group"]);
+const MERGE_QUEUE_BRANCH = /^gh-readonly-queue\//;
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
 const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
@@ -121,9 +130,16 @@ export function recoveryProblem({ system, commit, confirm, reason }) {
   return null;
 }
 
+/** Does this CI run test exactly this commit as it will land (or landed) on main? */
+export function releaseEvidence(r, sha) {
+  if (r.path !== CI_WORKFLOW || r.head_sha !== sha || !RELEASE_EVENTS.has(r.event)) return false;
+  if (r.event === "merge_group") return MERGE_QUEUE_BRANCH.test(r.head_branch ?? "");
+  return r.head_branch === RELEASE_BRANCH;
+}
+
 /** The CI runs that tested exactly this commit as main. */
 export function releaseRuns(sha, runs) {
-  return runs.filter(r => r.head_sha === sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
+  return runs.filter(r => releaseEvidence(r, sha));
 }
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
@@ -279,7 +295,7 @@ async function prJourneyRun({ gh, head, jobsByRun }) {
 /** Why the given main commits are not all green on their own CI, or green when they are. */
 async function greenMainRunsOf({ gh, chain }) {
   for (const commit of chain) {
-    const runs = (await gh.ciRunsOf(commit)).filter(r => r.path === CI_WORKFLOW && r.head_sha === commit && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
+    const runs = (await gh.ciRunsOf(commit)).filter(r => releaseEvidence(r, commit));
     const running = runs.find(r => r.status !== "completed");
     const done = runs.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
     if (!done.length) {
