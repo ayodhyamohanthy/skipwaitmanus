@@ -48,6 +48,7 @@ const AUDITED: AuditEntry[] = [
   { file: "contexts/ThemeContext.tsx", kind: "behavior-only", reason: "D-048-dark-mode per-device theme provider (sw-theme storage, exact dark-ready route containment); no DOM, className or style literals" },
   { file: "_core/auth.tsx", kind: "behavior-only", reason: "auth hooks; SignInButton is an unstyled wrapper that passes className through" },
   { file: "components/app-states/QuietBoundary.tsx", kind: "behavior-only", reason: "BUG-4817: reports lazy nudge and work-email step-up failures and returns only the caller's children, fallback or null; no markup or styling of its own" },
+  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500-next (26 Dec 2026): optional shell chrome mounts after the route's first paint; a timer and Suspense only, no markup, className or style literal, reached through GoalShell, GoalAppShell and ShellClaimOffer" },
   { file: "components/auth/DeviceAutoPrompt.tsx", kind: "behavior-only", reason: "D-510 browser-owned saved-account prompt coordinator; renders no UI and no className, reached through _core/auth.tsx" },
   { file: "components/auth/devicePromptStorage.ts", kind: "behavior-only", reason: "D-510 one-attempt-per-visit and 14-day quiet storage keys; no UI, reached through the prompt coordinator" },
   { file: "components/plans/billingApi.ts", kind: "behavior-only", reason: "billing API calls, no UI" },
@@ -81,6 +82,7 @@ const AUDITED: AuditEntry[] = [
   { file: "components/requests/PreAcceptQuestionPanel.tsx", kind: "goal-styled", reason: "CLARIFY-ui (D-475) pre-accept anonymous 1-question / 1-reply panel: goal tokens only, no kit/ui imports; mounted by the moved queue and both moved conversations while PRE_ACCEPT_QUESTION_ENABLED is off" },
   { file: "components/outcomes/OutcomePanel.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) independent private outcome panel: goal tokens and Goal primitives only, no kit/ui imports; mounted by both moved conversations while REFERRAL_OUTCOMES_ENABLED is off; never a primary black commit" },
   { file: "components/outcome-capture/OutcomeCapturePrompt.tsx", kind: "goal-styled", reason: "OUTCOME-capture-wire (D-558, D-985) timed one-tap outcome prompt: goal tokens only, no kit/ui imports; mounted by both moved conversations after acceptance" },
+  { file: "components/referral/ReferralCallPanel.tsx", kind: "goal-styled", reason: "NO-SHOW-call-ui (D-1141, D-1318) call panel: GoalButton, GoalTextInput and goal tokens only, no kit/ui imports; mounted by both moved conversations after acceptance while the no-show ladder is on" },
   { file: "components/outcomes/CompanyOutcomesLine.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) optional company-page self-reported outcome counts line: GoalNum and goal tokens only, no kit/ui imports; mounted by the moved ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off" },
   { file: "components/outcomes/outcomesApi.ts", kind: "behavior-only", reason: "OUTCOME-ui (D-426) strict outcome REST calls and shared-contract parsing, no JSX or className" },
   { file: "components/outcomes/outcomeCopy.ts", kind: "behavior-only", reason: "OUTCOME-ui (D-426) outcome value labels and truthful copy constants, no JSX or className" },
@@ -175,6 +177,8 @@ const AUDITED: AuditEntry[] = [
   // capture, reached through the audited install prompt and installSupport; no presentation of their own.
   { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
   { file: "components/install/installCapture.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 beforeinstallprompt capture attached at boot, no JSX or className; reached through installSupport" },
+  // PERF-phone-budget-2500-next (667120a45): optional shell chrome mounts a moment after first paint so its
+  // chunks do not take bandwidth from the route graph; renders only the caller's children, no presentation.
 ];
 
 type Read = (file: string) => string | null;

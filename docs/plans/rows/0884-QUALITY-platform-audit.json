@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-537",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-platform-audit",
+  "title": "Score every live surface and journey (seeker, referrer, employer, admin, agent) against the 10/10 definition with evidence at 1280 and 390, publish the scorecard and queue one row per gap (D-528)",
+  "tier": 3,
+  "lane": "quality-platform-audit",
+  "branch": "agent/queue/quality-platform-audit",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md. Use the signed-in Live QA runner; no passwords in sessions. Every route in GOAL_UI_COVERAGE.md gets a scorecard row; every score below the bar gets a queued row. Done — DeepSeek V4.1 Flash · bbf5, 17 Dec 2026: scorecard published in docs/plans/QUALITY-ten.md for all 124 route lines of GOAL_UI_COVERAGE.md §2, seven gap rows registered (QUALITY-public-agent-read, QUALITY-public-10-evidence, QUALITY-seeker-10-evidence, QUALITY-referrer-10-evidence, QUALITY-employer-10-evidence, QUALITY-admin-10-evidence, QUALITY-tokenised-10-evidence). Live evidence: navigate roles=all run 49870610097 (54/54), a11y/network run 49755567159, journeys run 49872845815 (44/44), referrer-journey run 49876813328 (43/44, #2739), seeker-journey run 49878114891 (#2671), inbox-signin run 49722682450 (8/8); open bugs #2541, #2661-#2665, #2671, #2739."
+}

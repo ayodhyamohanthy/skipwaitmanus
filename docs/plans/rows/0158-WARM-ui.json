@@ -1,0 +1,28 @@
+{
+  "id": "WARM-ui",
+  "title": "Warm path finder: /warm-paths goal screen with explicit consent, zero-upload browser matching, BYOR link copy and instant memory wipe (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/WARM-path-finder.md",
+  "tier": 1,
+  "lane": "warm-ui",
+  "branch": "agent/queue/warm-ui",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "WARM-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
+    "client/src/pages/goal/warm-paths/warmPaths.test.tsx",
+    "client/src/App.tsx",
+    "functions/_middleware.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/GOAL_UI_MIGRATION.md",
+    "docs/plans/WARM-path-finder.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3), packet §2.2. Zero contact names or emails leave the browser or enter storage; seeker copies their own BYOR / coverage link per matched company."
+}

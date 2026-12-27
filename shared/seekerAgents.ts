@@ -191,6 +191,13 @@ export const agentRequestViewSchema = z.strictObject({
   createdAt: z.string(),
   updatedAt: z.string(),
   reviewState: agentReviewStateSchema.nullable().optional(),
+  /**
+   * AGENT-ACT-coverage-invite (D-443 (2), D-1004): the grant owner's own active
+   * company-coverage invitation code on their waiting request, the same code
+   * GET /api/company-referrals/mine returns. Absent means no active code
+   * (covered, non-waiting, expired or another account's row).
+   */
+  coverageInviteCode: z.string().max(64).optional(),
 });
 export type AgentRequestView = z.infer<typeof agentRequestViewSchema>;
 export const agentRequestsResponseSchema = z.strictObject({ requests: z.array(agentRequestViewSchema) });
@@ -595,6 +602,16 @@ export const agentResumeSchema = z.strictObject({
 export type AgentResume = z.infer<typeof agentResumeSchema>;
 export const agentResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
 export type AgentResumesResponse = z.infer<typeof agentResumesResponseSchema>;
+/**
+ * D-443 (2), D-1321 (AGENT-ACT-resume-remove): the resumes attached to the grant owner's own
+ * referral request, the same `{ id, fileName, createdAt }` view as the person's request page,
+ * never a file key, signed URL, MIME type or size.
+ */
+export const agentRequestResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
+export type AgentRequestResumesResponse = z.infer<typeof agentRequestResumesResponseSchema>;
+/** D-443 (2), D-1321: removing one request-attached resume answers only `{ removed: true }`. */
+export const agentResumeRemoveResponseSchema = z.strictObject({ removed: z.literal(true) });
+export type AgentResumeRemoveResponse = z.infer<typeof agentResumeRemoveResponseSchema>;
 export const agentResumeUploadResponseSchema = z.strictObject({
   resume: z.strictObject({
     id: z.number().int().positive().max(2_147_483_647),
@@ -1010,6 +1027,8 @@ export const AGENT_ERROR = {
   resumeScope: "This agent cannot upload a resume",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the person's saved draft resumes needs the `send` scope. */
   resumeClearScope: "This agent cannot clear saved resumes",
+  /** D-443 (2), D-1321 (AGENT-ACT-resume-remove): removing a resume attached to a referral request needs the `send` scope. */
+  resumeRemoveScope: "This agent cannot remove a resume from a request",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */

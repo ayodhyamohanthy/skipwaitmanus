@@ -1,0 +1,18 @@
+{
+  "id": "D-048-postopp-copy-v2",
+  "title": "PostOpportunity composer copy v2: state-aware privacy footer + hiring-now required-link label (temporary until D-177)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 2,
+  "lane": "d048-foundation",
+  "branch": "agent/queue/postopp-copy-v2",
+  "status": "done",
+  "dependsOn": [
+    "D-048-fix-post-copy"
+  ],
+  "owns": [
+    "client/src/pages/PostOpportunity.tsx",
+    "client/src/pages/postOpportunity.test.tsx"
+  ],
+  "note": "Two live-proven copy defects, patch preserved verbatim at #616 comment 6376317006 (13/13 local vitest PASS): the footer contradicts the first-name opt-in, and the hiring-now job-link field says (optional) while the server requires it. The (required) label is TEMPORARY until the D-177 email-only build; no backend policy change. Registered under the Owner one-time grant Oct 24 12:34 IST (iMessage approval of the enumerated six-action registry exception, ask phonemsg-01M5PBJB6H50G3TAE6CXHZQVY1); exhausted on use; wider D-083 restriction intact."
+}

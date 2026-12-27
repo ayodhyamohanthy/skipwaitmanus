@@ -1,0 +1,12 @@
+{
+  "id": "D-132-plans-v2",
+  "title": "Frozen pricing (#410): plans page and plan family config behind VITE_PLAN_FAMILY_V2, off",
+  "row": "D-132",
+  "packet": "docs/plans/D-132-pricing-v2.md",
+  "tier": 1,
+  "lane": "pricing",
+  "branch": "agent/instinct/pricing-plans-v2",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed as `f2b8fd05` (#410, flags off) with the merge button and no independent review; D-132-audit reviews it before enable (D-135 (5)). Its client flag sits in goalFlags.ts until D-048-F-flags moves it."
+}

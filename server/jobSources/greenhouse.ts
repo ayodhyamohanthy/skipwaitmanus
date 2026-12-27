@@ -202,7 +202,7 @@ export async function fetchJobBoard(
   // JOBS-phenom (D-1126): phenom is admitted per host, and the host is the token, exactly as for Workday and
   // SuccessFactors. Without the token here every phenom row was refused as `invalid_input` before its reader ran, so
   // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
-  const tenantKey = source.provider === "successfactors" || source.provider === "workday" || source.provider === "phenom"
+  const tenantKey = source.provider === "successfactors" || source.provider === "workday" || source.provider === "phenom" || source.provider === "sitemap"
     ? source.boardToken : undefined;
   if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
@@ -214,6 +214,10 @@ export async function fetchJobBoard(
   if (source.provider === "workday") {
     const { fetchWorkdayJobBoard } = await import("./workday");
     return fetchWorkdayJobBoard(source, opts);
+  }
+  if (source.provider === "sitemap") {
+    const { fetchSitemapJobBoard } = await import("./sitemapJobs");
+    return fetchSitemapJobBoard(source, opts);
   }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);

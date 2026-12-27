@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
+import { BOOT_TIMING_SCRIPT, main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
 import { ROUTE_SHELL_MODULES, TOKEN_ROUTE_SHELLS } from "./routePreload";
 import { BUSINESS } from "../client/src/lib/business";
 import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
@@ -60,6 +60,11 @@ const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name =
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
+  "src/components/AppShell.tsx": {
+    file: "assets/AppShell-123.js", src: "src/components/AppShell.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_appshell-data.js"],
+  },
+  "_appshell-data.js": { file: "assets/appshell-data-123.js" },
   "src/pages/UnifiedInbox.tsx": {
     file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
@@ -382,17 +387,19 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }));
       await main(scratch);
       const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(guide).not.toContain(font(weight));
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
-      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
-      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same weights the
+      // early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
       const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(jobsShell).not.toContain(font(weight));
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -479,12 +486,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2178: both lazy levels of /inbox start with the HTML; the admin page GoalInbox may open later does not.
         {
           file: "inbox.html",
-          modules: ["/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
           styles: ["/assets/inbox-123.css"],
         },
         {
           file: "referrer-home.html",
-          modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
           styles: [],
         },
         // Refs #2664: the SignIn page graph starts with the HTML instead of after the app entry finishes.
@@ -608,6 +615,51 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       const html = readFileSync(path.join(dist, name), "utf8");
       expect(html, `${name} still has the empty SPA shell`).not.toMatch(/<div id="root">\s*<\/div>/);
     }
+  });
+
+  // EXPLORE-real-device-paint (D-1212 (3)(c)): on the real iPhone the device LCP observer can arrive after the app
+  // mounted, so the reading named no element and no mount time (run 51913865581). The page's own inline script runs
+  // while the HTML is parsed and records the same two facts; the observer reads them whether it arrives before or
+  // after the mount.
+  describe("the prerendered page records its own boot timing", () => {
+    it("puts the boot timing script in the /explore snapshot, once, before the app bundle runs", () => {
+      const html = readFileSync(path.join(dist, "explore.html"), "utf8");
+      expect(html.split(BOOT_TIMING_SCRIPT).length - 1).toBe(1);
+      expect(html.indexOf(BOOT_TIMING_SCRIPT)).toBeGreaterThan(html.indexOf('<div id="root">'));
+      expect(html.indexOf(BOOT_TIMING_SCRIPT)).toBeLessThan(html.indexOf("</body>"));
+    });
+
+    it("keeps the bare shells untouched, so only snapshot pages carry the script", () => {
+      const bare = [APP_SHELL_FILE, JOBS_SHELL_FILE, ...ROUTE_SHELL_FILES.filter(name => !ENTRY_ROUTES.some(route => fileFor(route.route) === name))];
+      for (const file of bare) expect(readFileSync(path.join(dist, file), "utf8"), file).not.toContain(BOOT_TIMING_SCRIPT);
+    });
+
+    it("records the app mount and the boot layers leaving the document", async () => {
+      const openEnd = BOOT_TIMING_SCRIPT.indexOf(">");
+      const closeStart = BOOT_TIMING_SCRIPT.lastIndexOf("</script>");
+      expect(openEnd).toBeGreaterThan(0);
+      expect(closeStart).toBeGreaterThan(openEnd);
+      const script = BOOT_TIMING_SCRIPT.slice(openEnd + 1, closeStart);
+      const dom = new JSDOM(
+        '<!doctype html><html><body><div id="root"><main data-skipwait-snapshot="explore">x</main></div><div id="sw-static-shell"></div></body></html>',
+        { runScripts: "outside-only" },
+      );
+      try {
+        const win = dom.window as unknown as Window & {
+          __appMountedAt?: number | null; __swMounted?: boolean;
+          __bootGone?: { shell: number | null; snapshot: number | null };
+        };
+        win.eval(script);
+        expect(win.__appMountedAt).toBeNull();
+        win.__swMounted = true;
+        expect(typeof win.__appMountedAt).toBe("number");
+        win.document.getElementById("sw-static-shell")?.remove();
+        win.document.querySelector("[data-skipwait-snapshot]")?.remove();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(typeof win.__bootGone?.shell).toBe("number");
+        expect(typeof win.__bootGone?.snapshot).toBe("number");
+      } finally { dom.window.close(); }
+    });
   });
 
   it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {

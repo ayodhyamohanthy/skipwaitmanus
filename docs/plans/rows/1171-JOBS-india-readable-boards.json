@@ -1,0 +1,26 @@
+{
+  "id": "JOBS-india-readable-boards",
+  "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-india-readable-boards.md",
+  "tier": 2,
+  "lane": "jobs-india-readable-boards",
+  "branch": "agent/queue/jobs-india-readable-boards",
+  "status": "done",
+  "syncedTo": "D-749",
+  "dependsOn": [],
+  "owns": [
+    "docs/DECISIONS.md",
+    "docs/plans/JOBS-engine.md",
+    "docs/plans/JOBS-india-readable-boards.md",
+    "docs/plans/assignments.json",
+    "server/jobsIndexSeedBoards.ts",
+    "server/jobsIndexSeedBoards.test.ts",
+    "server/jobsIndexSweep.ts",
+    "server/jobsIndexSweep.test.ts"
+  ],
+  "note": "Owner request 19 Dec 2026: add Indian readable boards now. Moves Fam, Athena Education and Playpower Labs to the front of the recorded seed and keeps the recorded lane running after a ladder-host throttle (Workable 429) so the pending batches are admitted.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

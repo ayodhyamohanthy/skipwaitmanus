@@ -1,0 +1,26 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-remote-in-place-query.md",
+  "syncedTo": "D-813",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "SEARCH-remote-in-place-query",
+  "title": "\"remote in india\" and \"remote jobs in india\" answer the wrong jobs or 0 in the one search box while the Remote work mode in India has 205: read a leading remote plus \"in <place>\" or a trailing place as the Remote work mode in that place (D-813)",
+  "lane": "search-remote-in-place-query",
+  "branch": "agent/queue/search-remote-in-place-query",
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "shared/search.ts",
+    "shared/search.test.ts",
+    "client/src/pages/explore/universalSearch.ts",
+    "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/explore/universalSearch.test.tsx",
+    "design/goal-ui/captures/search-remote-in-place-query/",
+    "docs/plans/SEARCH-remote-in-place-query.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-813 CEO review (seeker journey, search; D-503, D-798, D-772, D-777, D-770, D-795, D-464, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 6de6f114c, API 68af2fde3) GET /api/search?q=remote%20in%20india&locationDetails=1&offset=0 answers kind company-name, total 1505, discovered [Remote], locationResult {location india, state matched, query remote}; ?q=remote%20in%20bengaluru 1505; ?q=remote%20jobs%20in%20india 0; ?q=remote%20engineer%20in%20india 11878; ?q=remote%20in%20india&loc=India and &loc=Remote 0; while /api/jobs/results?workMode=remote&location=India answers 205, &location=Bengaluru 11, &location=United%20States 2214, &location=London 74; controls ?q=remote%20jobs (20 jobs, total 4710, locationResult remote matched) and ?q=remote%20data%20analyst (locationResult remote matched query data analyst) work. Code: server/search.ts:670 splitTrailingLocation splits the trailing place first so remote in india becomes query remote + location india; :684 isRemoteJobsQuery null; :696 splitLeadingRemote null for the single word remote; :149,195 rankedSearchJobs/rankedSearchPage support workMode remote or place but not remote+place; shared/jobsResults.ts:178-205; shared/search.ts:101-153 has splitQuery/splitPlaceOnly but no splitWorkMode/splitLocation; client/src/pages/explore/universalSearch.ts:164; UniversalSearchResults.tsx:91-117. Fix: in server/search.ts read a leading remote (optionally with a job-search word) plus in <place> or a trailing place as the Remote work mode in that place (workMode remote + location filter), returning kind job-title, the place's remote jobs, total = remote-in-place count, locationResult {location <place>, state matched}, additive splitWorkMode remote and splitLocation <place> (no splitQuery); explicit loc/workMode wins; remote data analyst, remote jobs, engineer in bengaluru, jobs in bengaluru and every existing fixture unchanged. shared/search.ts optional splitWorkMode/splitLocation; client universalSearch.ts/UniversalSearchResults.tsx See all jobs link /jobs?workMode=remote&location=<place>, paged list uses the place, alert offer hidden. Red-first tests in server/search.test.ts, shared/search.test.ts, client/src/pages/explore/universalSearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-in-place-query/; live readback after deploy. Shares server/search.ts, shared/search.ts, client/src/pages/explore/universalSearch.ts and UniversalSearchResults.tsx with the open JOBS-remote-in-place, SEARCH-employment-type-jobs-query, SEARCH-work-mode-phrases, SEARCH-company-title-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Reconciled 21 Dec 2026 (D-373 (6)): the latest report is green and names merged ff9a492fd, so the row stays done on that sha; the report status, not the row, was the stale half."
+}

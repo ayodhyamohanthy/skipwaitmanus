@@ -1,0 +1,21 @@
+{
+  "id": "BANDED-schema",
+  "title": "Banded plan ids, per-level referral balances and an oversell-proof founding-membership counter: contract plus one forward-only migration, no reader yet",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-schema",
+  "branch": "agent/queue/banded-schema",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "BANDED-schema-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "drizzle/",
+    "server/schemaReconcile.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "D-366 (3) owner word to sell; D-367 answers. Packet docs/plans/PRICING-banded-checkout.md."
+}

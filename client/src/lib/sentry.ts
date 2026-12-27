@@ -21,6 +21,20 @@ declare global {
 }
 
 let initialized = false;
+/**
+ * PERF-jobs-script-budget: a capture made before the SDK is initialised used to be dropped (`if (!initialized) return`),
+ * which is why the init could not simply be deferred to idle. Boot errors are exactly the ones worth keeping, so they
+ * are held here and delivered the moment init succeeds. The cap keeps a page that never initialises - no DSN, our own QA
+ * walks, a headless browser - from growing a list nothing will ever read.
+ */
+const PENDING_CAPTURE_LIMIT = 25;
+const pendingCaptures: Array<{ error: unknown; context?: Record<string, unknown> }> = [];
+function flushPendingCaptures(): void {
+  while (pendingCaptures.length) {
+    const next = pendingCaptures.shift();
+    if (next) Sentry.captureException(next.error, next.context ? { extra: next.context } : undefined);
+  }
+}
 
 // Single-use link prefixes that must never leave the device in error telemetry.
 // Mirrors the route list in client/src/App.tsx, the Clarity deny-list in
@@ -226,6 +240,8 @@ export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boo
     ...overrides,
   });
   initialized = true;
+  // Anything raised between the first script and this line is delivered now, in the order it happened.
+  flushPendingCaptures();
   return true;
 }
 
@@ -257,7 +273,10 @@ function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent
 }
 
 export function captureClientError(error: unknown, context?: Record<string, unknown>): void {
-  if (!initialized) return;
+  if (!initialized) {
+    if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
+    return;
+  }
   Sentry.captureException(error, context ? { extra: context } : undefined);
 }
 
