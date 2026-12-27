@@ -26,7 +26,8 @@ import { namedCompany } from "./namedCompany";
 import { AliasCaption } from "./AliasCaption";
 export { AliasCaption, namedCompany };
 
-const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// EXPLORE-results-touch-targets: g-hit adds the phone 44px ::after hit area without moving the text box.
+const TEXT_LINK = "g-hit text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
