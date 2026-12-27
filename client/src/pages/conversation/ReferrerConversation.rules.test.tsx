@@ -72,6 +72,36 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(within(block).getByText("Answer: “I have shipped two payments platforms.”")).toBeTruthy();
   });
 
+  // REFER-conversation-accept-step-scroll (owner, 26 Dec 2026): html { scroll-behavior: smooth } turned the step's
+  // scrollIntoView into a ~3.5s glide on an S23 Ultra, because "auto" resolves to the element's computed behaviour.
+  it("brings the accept step into view instantly rather than gliding to it", () => {
+    const calls: (ScrollIntoViewOptions | boolean | undefined)[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, options?: ScrollIntoViewOptions | boolean) {
+      calls.push(options);
+    } as typeof Element.prototype.scrollIntoView;
+    try {
+      render(<ReferrerConversation {...props} />);
+      fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls[calls.length - 1]).toMatchObject({ block: "nearest", behavior: "instant" });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  // REFER-consent-clearance (owner, 26 Dec 2026): a first-time visitor's consent card is fixed over the bottom of the
+  // screen and the accept group sat under it - visible and enabled and not tappable. The step pays the band the card
+  // publishes, the same way the job page's dock does.
+  it("pays the consent band under the accept step so its controls clear the card", () => {
+    render(<ReferrerConversation {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    const step = document.getElementById("conversation-accept-step");
+    expect(step).toBeTruthy();
+    expect(step?.className).toContain("pb-[var(--sw-consent-height,0px)]");
+    expect(step?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+  });
+
   it("renders no rules block for a plain request", () => {
     render(<ReferrerConversation {...props} />);
     expect(screen.queryByTestId("post-rules-review")).toBeNull();

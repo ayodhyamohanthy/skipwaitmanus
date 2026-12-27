@@ -137,6 +137,7 @@ export const LANDING_PT_BR: LandingContent = {
     h1Lines: ["Consiga uma indicação de", "pessoas que trabalham na"],
     h1Sr: "empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+    wordmarkLead: "Busque vagas abertas nessas empresas e peça uma indicação; seu pedido fica esperando de graça até que um funcionário entre.",
     slotUnknownCompany: "essa empresa",
     slotNeutralCompany: "empresa onde você quer entrar",
     barPlaceholder: "Cargo ou link da vaga",

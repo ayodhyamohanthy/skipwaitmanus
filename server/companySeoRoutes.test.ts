@@ -205,14 +205,16 @@ describe("company SEO routes", () => {
     expect(res.text).toBe("");
   });
 
-  it("404 and 503 documents are no-store; 503 says when to retry", async () => {
+  it("404 documents are no-store; a 503 is cached for exactly its retry window", async () => {
     const missing = await request(appWith(fakeService({ kind: "document", status: 404, document: notFoundDocument(T0) })).app).get("/api/company-seo/directory/nobody");
     expect(missing.status).toBe(404);
     expect(missing.headers["cache-control"]).toBe("no-store");
     expect(missing.body).toMatchObject({ state: "not_found", indexable: false });
     const down = await request(appWith(fakeService({ kind: "document", status: 503, document: unavailableDocument() })).app).get("/api/company-seo/worldwide/northwind.com");
     expect(down.status).toBe(503);
-    expect(down.headers["cache-control"]).toBe("no-store");
+    // SEO-503-shared-cache: a transient answer cached for the window it asks the client to wait, so retries collapse
+    // into one origin request instead of sixty an hour.
+    expect(down.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     expect(down.headers["retry-after"]).toBe("60");
     expect(down.body).toMatchObject({ state: "unavailable", jobs: [], checkedAt: null });
   });
@@ -234,6 +236,12 @@ describe("company SEO routes", () => {
       expect(res.status).toBe(503);
       expect(res.headers["retry-after"]).toBe("60");
       expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.1/);
+    }
+    // SEO-503-shared-cache: both of these are page-level transients - the route turns a thrown failure into the same
+    // unreadable answer - so both are cached for the retry window, which is what the answer asks the client to wait.
+    for (const answer of [{ kind: "unreadable" as const }, new Error("connect ECONNREFUSED 10.0.0.1:3306")]) {
+      const res = await request(appWith(fakeService(answer)).app).get("/api/company-seo/directory/cedar-labs");
+      expect(res.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     }
   });
 

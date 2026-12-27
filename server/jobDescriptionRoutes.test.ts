@@ -33,7 +33,21 @@ describe("GET /api/jobs/:id/description", () => {
     const test = build({ enabled: undefined });
     const response = await request(test.app).get("/api/jobs/7/description");
     expect(response.status).toBe(200);
-    expect(test.service.read).toHaveBeenCalledWith(7);
+    expect(test.service.read).toHaveBeenCalledWith(7, expect.any(Function));
+  });
+
+  // PERF-jobs-description-read-counter: the response says whether this request was answered from memory or paid a
+  // provider read, and how long the read took, so a slow page and a slow provider stop looking the same.
+  it("reports this request's cache outcome and read time", async () => {
+    const test = build({}, async (_id, observe) => {
+      observe?.({ jobId: 7, cache: "miss", durationMs: 2140, state: "available" });
+      return AVAILABLE;
+    });
+    const response = await request(test.app).get("/api/jobs/7/description");
+    expect(response.status).toBe(200);
+    expect(response.headers["x-skipwait-description-cache"]).toBe("miss");
+    expect(response.headers["x-skipwait-description-ms"]).toBeDefined();
+    expect(Number(response.headers["x-skipwait-description-ms"])).toBeGreaterThanOrEqual(0);
   });
 
   it("off (the rollback) answers 404 before the id, the limiter or the service are touched", async () => {
@@ -57,7 +71,7 @@ describe("GET /api/jobs/:id/description", () => {
     expect(jobDescriptionResponseSchema.safeParse(response.body).success).toBe(true);
     // Read at 10:00, asked at 10:05: ten minutes of freshness are left.
     expect(response.headers["cache-control"]).toBe("public, max-age=600");
-    expect(test.service.read).toHaveBeenCalledWith(7);
+    expect(test.service.read).toHaveBeenCalledWith(7, expect.any(Function));
   });
 
   it("does not let an answer at the end of its life be cached", async () => {

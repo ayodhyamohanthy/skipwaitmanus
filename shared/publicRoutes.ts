@@ -15,6 +15,9 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
 import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
+import { EXPLORE_ROUTE_META, QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
+import { SITE_ORIGIN } from "./siteOrigin";
+export { SITE_ORIGIN };
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -35,12 +38,10 @@ export type PublicRoute = {
   readonly lang?: "hi" | "es" | "pt-BR";
 };
 
-export const SITE_ORIGIN = "https://skipwait.me";
-
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/", title: LANDING_TITLE, description: LANDING_SUMMARY, changefreq: "daily", priority: "1.0" },
   { route: "/jobs", title: "Browse roles worth a referral", description: "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.", changefreq: "daily", priority: "0.9" },
-  { route: "/explore", title: "Explore companies", description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.", changefreq: "weekly", priority: "0.7" },
+  { ...EXPLORE_ROUTE_META, changefreq: "weekly", priority: "0.7" },
   { route: "/wall", title: "Referrals offered by verified employees", description: "Roles and referral drives verified employees offer to refer for. Filter by company, role or location, see the poster's rules, and request a referral.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/refer", title: "Give a referral", seoTitle: "Give a referral: does your company allow it? | skipwait.me", description: "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven't worked with. Referrers are never paid.", changefreq: "monthly", priority: "0.6" },
@@ -55,6 +56,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/skipwait-vs-job-boards", title: "Referral vs job boards", seoTitle: "Job referral vs job boards: how they differ | skipwait.me", h1: "Job referral vs job boards: how they differ and when to use each", description: "A job board lists openings. A referral routes your request to a verified employee. How they differ, and why to use both. 3 free referrals a month.", changefreq: "monthly", priority: "0.7" },
   { route: "/job-referral-platforms", title: "Job referral platforms", seoTitle: "Job referral websites: how to compare them | skipwait.me", h1: "Job referral websites: how to compare them and get referred in 2026", description: "How job referral websites work, how to compare them (verified employees, privacy, cost), and how skipwait.me handles each. 3 free referrals a month.", changefreq: "monthly", priority: "0.6" },
   { route: "/choosing-a-job-referral-platform", title: "Choosing a job referral platform", description: "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.", changefreq: "monthly", priority: "0.6" },
+  { route: "/referral-refund-rules", title: "Referral refund rules", seoTitle: "If nobody refers you: how referral refund rules work | skipwait.me", h1: "If nobody refers you: how a referral refund rule actually works", description: "Where a referral request is charged, what a wallet refund really means, and five questions to ask before you pay a referral service.", changefreq: "monthly", priority: "0.7" },
   { route: "/how-employees-refer-candidates", title: "How employees refer candidates", description: "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.", changefreq: "monthly", priority: "0.6" },
   { route: "/referral-request-message-template", title: "Referral request message template", seoTitle: "Referral request message template | skipwait.me", h1: "Referral request message template", description: "A short referral request message to copy for email or LinkedIn, why each line is there, and what to leave out. Free referral requests on skipwait.me.", changefreq: "monthly", priority: "0.7" },
   { route: "/how-to-ask-for-a-referral", title: "How to ask for a referral", seoTitle: "How to ask for a referral: steps and examples | skipwait.me", h1: "How to ask for a referral", description: "Five steps to ask for a job referral politely: pick a role, find the person, send a short message, make the yes easy, follow up once.", changefreq: "monthly", priority: "0.7" },
@@ -163,8 +165,8 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/employer/opportunities", title: "Sponsor a role", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", changefreq: "monthly", priority: "0.1" },
   { route: "/employer/talent", title: "Meet opt-in talent", description: "Search people who opted in by skill, headline or place. You only ever see people who chose to be found.", changefreq: "monthly", priority: "0.1" },
   // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
-  { route: "/queue", title: "Referral queue", description: "Review private referral requests for your company: read the role, the note and the resume, then accept or pass privately. Names stay hidden until you accept.", changefreq: "monthly", priority: "0.2" },
-  { route: "/referrer-home", title: "Referrer home", description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.", changefreq: "monthly", priority: "0.2" },
+  { ...QUEUE_ROUTE_META, changefreq: "monthly", priority: "0.2" },
+  { ...REFERRER_HOME_ROUTE_META, changefreq: "monthly", priority: "0.2" },
   { route: "/referrer-setup", title: "Referrer setup", description: "Choose the roles and levels you can review, a monthly request limit and whether to get new-request emails. Change or pause them at any time.", changefreq: "monthly", priority: "0.2" },
 ];
 

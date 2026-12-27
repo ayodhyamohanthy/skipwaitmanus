@@ -253,14 +253,15 @@ describe("Goal /referrer-home", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(true));
   });
 
-  it("routes signed-out requests through the employer-policy door; only the public passkey availability probe runs", () => {
+  it("routes signed-out requests through the employer-policy door; only the public passkey availability probe runs", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-home");
-    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
+    // PERF-phone-budget-2500-next: the probe loads with the signed-out branch's lazy chunk.
+    await waitFor(() => expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]));
   });
 
   it("gates unverified employees on work-email verification", async () => {

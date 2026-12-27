@@ -47,11 +47,23 @@ export function sendCompressed(req: Request, res: Response, filePath: string): b
   let body = entry[encoding];
   if (!body) {
     try {
-      const raw = readFileSync(filePath);
-      body = encoding === "br"
-        ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
-        : gzipSync(raw, { level: 6 });
-      entry[encoding] = body;
+      // PERF-phone-budget-2500-next: the build writes quality-11 .br and .gz siblings beside each text
+      // asset, so a request serves the precompressed bytes without compressing on the event loop.
+      const prePath = `${filePath}.${encoding === "br" ? "br" : "gz"}`;
+      let precompressed: Buffer | null = null;
+      try {
+        const preStat = statSync(prePath);
+        if (preStat.isFile() && preStat.size > 0) precompressed = readFileSync(prePath);
+      } catch { /* no precompressed sibling: compress below */ }
+      if (precompressed) {
+        body = precompressed;
+      } else {
+        const raw = readFileSync(filePath);
+        body = encoding === "br"
+          ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
+          : gzipSync(raw, { level: 6 });
+        entry[encoding] = body;
+      }
     } catch {
       return false;
     }
