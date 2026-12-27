@@ -39141,7 +39141,7 @@
       "tier": 2,
       "lane": "jobs-description-no-reader",
       "branch": "agent/queue/jobs-description-no-reader",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1301",
       "dependsOn": [],
       "owns": [
@@ -39560,7 +39560,7 @@
       "lane": "agent-act-resume-remove",
       "branch": "agent/queue/agent-act-resume-remove",
       "status": "todo",
-      "syncedTo": "D-1307",
+      "syncedTo": "D-1321",
       "dependsOn": [],
       "owns": [
         "server/seekerAgentRoutes.ts",
