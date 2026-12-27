@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "explore-results-touch-targets",
   "branch": "agent/queue/explore-results-touch-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1368",
   "dependsOn": [],
   "epic": "ROADMAP",
