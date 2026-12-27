@@ -1,6 +1,6 @@
 # REL-smoke-404-resource: release-verify cannot name the 404 resource behind a failed page check (incident #6171)
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1385.md) · `agent/queue/rel-smoke-404-resource` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1386.md) · `agent/queue/rel-smoke-404-resource` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** When release-verify fails a page with a 404 resource, the incident issue says only "Failed to load resource: the server responded with a status of 404 ()". The release engineer cannot tell which chunk or API route 404ed, and the smoke already holds the response URLs and drops them.
 
@@ -38,7 +38,7 @@ Not in scope: `.github/workflows/release-verify.yml`, the incident template, the
 - `scripts/release-smoke.mjs:154-158,165`; `scripts/releaseSmokeCore.mjs:222-247`; `scripts/releaseSmoke.test.ts:139-149,547-549`.
 - Incident #6171 (opened 2026-12-27T19:07:35Z); release-verify runs 52156968361 (failed), 52156111103 (passed, 18:58Z); Deploy Web runs 52156387393, 52156455308, 52156944271, 52157016639 (cancelled).
 - Rows `0455-REL-release-verify`, `1022-REL-release-verify-settle`, `1087-REL-release-verify-sitemap-index`, `1457-REL-web-target-verify`, `1605-DEPLOY-web-own-target`; open PR #6145.
-- D-1385, D-1373, D-212, D-437, D-153, D-434, D-200, D-085, D-515.
+- D-1386, D-1373, D-212, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 

@@ -1,13 +1,13 @@
 {
   "id": "REL-smoke-404-resource",
-  "title": "Release-verify cannot name the 404 resource behind a failed page check: incident #6171 says only 'console: Failed to load resource: the server responded with a status of 404 ()' on ten pages, while release-smoke.mjs already records every same-origin response {status,url} and evaluatePage reports only status >= 500 — append the matching same-origin response paths (templatePath, no query) to the page-check detail without changing pass/fail (D-1385, D-212, D-437, D-153)",
+  "title": "Release-verify cannot name the 404 resource behind a failed page check: incident #6171 says only 'console: Failed to load resource: the server responded with a status of 404 ()' on ten pages, while release-smoke.mjs already records every same-origin response {status,url} and evaluatePage reports only status >= 500 — append the matching same-origin response paths (templatePath, no query) to the page-check detail without changing pass/fail (D-1386, D-212, D-437, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/REL-smoke-404-resource.md",
   "tier": 2,
   "lane": "rel-smoke-404-resource",
   "branch": "agent/queue/rel-smoke-404-resource",
   "status": "todo",
-  "syncedTo": "D-1385",
+  "syncedTo": "D-1386",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
