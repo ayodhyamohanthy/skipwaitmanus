@@ -301,6 +301,33 @@ describe("llms.txt (D-443)", () => {
     expect(line).not.toContain("safety reports stay in the person's own signed-in session");
   });
 
+  it("documents the agent referral-call routes, the no-show rule and the truthful acting sentence (D-443, D-1318)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("A live grant may also list the person's own referral calls");
+    expect(acting).toContain("with the `send` scope an assistant can propose a call, confirm or decline the other side's proposal, mark that person's own attendance and file a no-show report for that person's own referral calls through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/calls"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/calls`");
+    expect(line).toContain("`/referral-calls/<id>/respond`");
+    expect(line).toContain("`/referral-calls/<id>/attendance`");
+    expect(line).toContain("`/safety-reports/no-show`");
+    expect(line).toContain("a call is a fact only when the other side confirms it");
+    expect(line).toContain("after its start time plus 15 minutes and within 14 days");
+    expect(line).toContain("filing suspends the reported account while it is checked and can ban it permanently if the report holds");
+    expect(line).toContain("`GET /api/agent/v1/requests/<id>/calls` returns the grant owner's own calls");
+    expect(line).toContain("never a user id, name or email");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/calls` needs the `send` scope");
+    expect(line).toContain("a retried proposal of the same time and length returns the existing call (`replayed: true`) instead of adding a second");
+    expect(line).toContain("`POST /api/agent/v1/referral-calls/<id>/respond` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/referral-calls/<id>/attendance` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/safety-reports/no-show` needs the `send` scope");
+    expect(line).toContain("answers `201 { reportId, reference, suspended }`");
+    expect(line).toContain("a repeat report by the same person answering 409");
+    expect(line).toContain("An agent never acts as the referrer on any call route and never files a report for the other side");
+  });
+
   it("documents the agent talent-hides routes on the grant REST surface and the truthful acting sentence (D-443, D-930)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

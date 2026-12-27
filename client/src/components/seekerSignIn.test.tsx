@@ -49,7 +49,7 @@ describe("seekers sign in with email and password, never a sign-in code", () => 
     expect(screen.getByLabelText("Email address").getAttribute("autocomplete")).toBe("username");
     expect((screen.getByLabelText("Password") as HTMLInputElement).type).toBe("password");
     expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe("current-password");
-    expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/forgot-password");
+    expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/forgot-password?returnTo=%2Fplans");
     expect(screen.queryByText(/Use a personal email address/)).toBeNull();
     // D-078 ruling 8: a seeker who used the retired email code sets a password through Forgot password.
     expect(screen.getByText("Signed in with a code before? Use Forgot password to set one. It's the same account.")).toBeTruthy();

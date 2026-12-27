@@ -1,6 +1,6 @@
 # PROCESS-decision-id-assign-push-blocked: the owner's scheduled `Decision id assign` workflow cannot push to main — `Required status check "typecheck" is expected` — so D-PENDING decision files stay on main and keep main CI red
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-decision-id-assign-push-blocked-20261227.md) · `agent/queue/decision-id-assign-push-blocked` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1343.md) · `agent/queue/decision-id-assign-push-blocked` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** every lane and the owner depend on main CI green and the live release moving. The owner's 27 Dec direction `PROCESS-decision-id-assign-converge` (`.github/workflows/decision-id-assign.yml`, commit `f0391cde6`) added a scheduled job that runs `node scripts/decision-id-assign.mjs --base origin/main` and pushes the assignment to main so a `D-PENDING` decision file lives there for at most about 15 minutes. Its push to main is rejected by the repository rule requiring the `typecheck` status check (`GH013 ... Required status check "typecheck" is expected`), so when a pending file exists the run fails and the file stays: `scripts/decisionIdAssign.test.ts` fails on every main CI run, holding every landing (D-324) and the deploy gate until a manual assign PR.
 
@@ -39,3 +39,4 @@ Not in scope: changing `typecheck` or branch protection; re-enabling `scope-chec
 ## Status
 
 - PROCESS-decision-id-assign-push-blocked: todo — registered by CEO review (27 Dec 2026); no build yet.
+- PROCESS-decision-id-assign-push-blocked: re-synced to D-1344 (D-202) — ZCode DeepSeek · a7f9 — 2026-12-27 — read D-1337–D-1344 in full: D-1343 registers this row and matches the packet's scope, owns and acceptance; D-1337 (welcome role-switch target), D-1338 (test-integrity dead), D-1339 (company SEO 503 sentence), D-1340 (coverage invite header return), D-1341 (password outage capture), D-1342 (QA-test-inbox reopen) and D-1344 (email review no-show) register other rows and do not change this packet; no code or runtime change; `syncedTo: D-1344`.

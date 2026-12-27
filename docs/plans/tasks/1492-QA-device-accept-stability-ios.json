@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-device-accept-stability-ios",
   "branch": "agent/queue/qa-device-accept-stability-ios",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1319",
   "dependsOn": [],
   "epic": "ROADMAP",

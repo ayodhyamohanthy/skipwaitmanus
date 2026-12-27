@@ -217,4 +217,17 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     const line = tick.closest("label");
     expect(line?.className.split(/\s+/)).toEqual(expect.arrayContaining(["mt-3", "flex", "items-start", "max-gdesk:min-h-11"]));
   });
+
+  // REFER-pending-actions-consent-band (27 Dec 2026): the queue decision row sits under the fixed consent card on
+  // a first-visit phone, so it pays the band the card publishes; otherwise the card covers Accept & connect and
+  // Pass privately and the buttons are not tappable.
+  it("pays the consent band under the queue decision row so its controls clear the card", async () => {
+    stubFetch();
+    const opener = await openFirstRequest();
+    const row = opener.parentElement;
+    expect(row).toBeTruthy();
+    expect(row?.className).toContain("pb-[var(--sw-consent-height,0px)]");
+    expect(row?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(row && within(row).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+  });
 });

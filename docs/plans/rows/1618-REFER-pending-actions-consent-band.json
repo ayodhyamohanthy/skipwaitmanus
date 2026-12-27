@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-pending-actions-consent-band",
   "branch": "agent/queue/refer-pending-actions-consent-band",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1331",
   "dependsOn": [],
   "epic": "ROADMAP",

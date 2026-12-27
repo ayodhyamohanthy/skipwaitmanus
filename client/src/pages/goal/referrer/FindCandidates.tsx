@@ -362,13 +362,13 @@ function SignedInFindCandidates() {
         <div className="grid gap-3 gdesk:grid-cols-2">
           <GoalField label="Role or title" htmlFor={`${filterId}-role`}><GoalTextInput id={`${filterId}-role`} type="search" value={draft.role} onChange={event => setDraft({ ...draft, role: event.target.value })} /></GoalField>
           <GoalField label="Job function" htmlFor={`${filterId}-function`}>
-            <select id={`${filterId}-function`} value={draft.jobFunction} onChange={event => setDraft({ ...draft, jobFunction: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-function`} value={draft.jobFunction} onChange={event => setDraft({ ...draft, jobFunction: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any function</option>
               {JOB_FUNCTIONS.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </GoalField>
           <GoalField label="Level" htmlFor={`${filterId}-level`}>
-            <select id={`${filterId}-level`} value={draft.levelBand} onChange={event => setDraft({ ...draft, levelBand: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-level`} value={draft.levelBand} onChange={event => setDraft({ ...draft, levelBand: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any level</option>
               {REFERRAL_LEVELS.map(value => <option key={value} value={value}>{LEVEL_LABELS[value]}</option>)}
             </select>
@@ -377,7 +377,7 @@ function SignedInFindCandidates() {
           <GoalField label="Minimum years" htmlFor={`${filterId}-min`}><GoalTextInput id={`${filterId}-min`} type="number" min={0} max={80} value={draft.minYears} onChange={event => setDraft({ ...draft, minYears: event.target.value })} /></GoalField>
           <GoalField label="Maximum years" htmlFor={`${filterId}-max`}><GoalTextInput id={`${filterId}-max`} type="number" min={0} max={80} value={draft.maxYears} onChange={event => setDraft({ ...draft, maxYears: event.target.value })} /></GoalField>
           <GoalField label="Location" htmlFor={`${filterId}-loc`}>
-            <select id={`${filterId}-loc`} value={draft.locationKind} onChange={event => setDraft({ ...draft, locationKind: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-loc`} value={draft.locationKind} onChange={event => setDraft({ ...draft, locationKind: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any location</option>
               <option value="remote">Remote</option>
               <option value="place">A place</option>

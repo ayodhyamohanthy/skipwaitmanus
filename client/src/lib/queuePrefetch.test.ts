@@ -78,33 +78,32 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
   });
 
   // BUG-5926: a signed-in session on /inbox may be a seeker, and GET /api/company-referrals/inbox is
-  // referrer-only (the referrer session gate answers 403 for a seeker). The signed-in cookie alone cannot
-  // say the account is a referrer, so only the seeker's own list and the ungated access check start here.
-  it("starts only the seeker list and the access check on /inbox when the server marked the browser signed in, leaving the referrer-only lists for the verdict", () => {
+  // referrer-only (the referrer session gate answers 403 for a seeker). One ungated call carries the access
+  // verdict and, only when the server's gate says a verified referrer, both employee lists, so the lists start
+  // at HTML parse without any browser ever asking the referrer-only endpoint as a seeker.
+  it("starts the seeker list and one verdict-and-lists call on /inbox when the server marked the browser signed in", () => {
     const { calls, started } = boot("https://skipwait.me/inbox", { cookie: "sw_signed_in=1" });
     expect(calls).toEqual([
       { url: "/api/company-referrals/mine", credentials: "include" },
-      { url: ACCESS, credentials: "include" },
+      { url: "/api/company-referrals/access?inbox=1", credentials: "include" },
     ]);
     expect(calls.some(call => call.url.includes("/api/company-referrals/inbox"))).toBe(false);
     expect(started.__swInboxMine).toBeDefined();
     expect(started.__swInboxBundle).toBeDefined();
-    expect(started.__swQueue).toBeUndefined();
+    expect(started.__swQueue?.access).toBeDefined();
   });
 
-  it("starts the inbox lists directly beside the seeker list and the access verdict in a browser that already loaded a verified referrer bundle", () => {
+  it("takes the same one verdict-and-lists call in a browser that already loaded a verified referrer bundle", () => {
     const { calls, started } = boot("https://skipwait.me/inbox", { cookie: "sw_signed_in=1", homeHint: true });
     expect(calls).toEqual([
       { url: "/api/company-referrals/mine", credentials: "include" },
-      { url: ACCESS, credentials: "include" },
-      { url: "/api/company-referrals/inbox?scope=new", credentials: "include" },
-      { url: "/api/company-referrals/inbox?scope=completed", credentials: "include" },
+      { url: "/api/company-referrals/access?inbox=1", credentials: "include" },
     ]);
-    expect(started.__swInboxBundle).toBeUndefined();
     expect(started.__swInboxMine).toBeDefined();
     expect(started.__swQueue?.access).toBeDefined();
-    expect(started.__swQueue?.fresh).toBeDefined();
-    expect(started.__swQueue?.completed).toBeDefined();
+    expect(started.__swQueue?.fresh).toBeUndefined();
+    expect(started.__swQueue?.completed).toBeUndefined();
+    expect(started.__swInboxBundle).toBeDefined();
   });
 
   it("starts auth.me with the HTML on every route, signed in or not, so the session check overlaps the entry download", () => {
