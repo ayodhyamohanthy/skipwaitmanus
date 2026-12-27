@@ -377,6 +377,22 @@ describe("goal /sign-in: referrer (work-email account only, D-030/D-057/D-494)",
     expect(calls.some(call => call.url.includes("workos"))).toBe(false);
   });
 
+  it("carries a /referrer?request=<id> returnTo through the work-email sign-in (REFER-door-arrival-return)", async () => {
+    stubFetch({
+      "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },
+      "/api/auth/otp/send": { status: 200, body: { sent: true } },
+      "/api/auth/otp/verify": { status: 200, body: { signedIn: true } },
+    });
+    const assign = stubLocation("?intent=referrer&returnTo=%2Freferrer%3Frequest%3D901");
+    render(<SignIn />);
+    fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "asha@example.org" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+    fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=901"));
+  });
+
   it("an off-site referrer returnTo falls back to /referrer-setup", async () => {
     stubFetch({
       "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },

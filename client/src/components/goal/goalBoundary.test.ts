@@ -188,6 +188,9 @@ MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
 // REFER-conversation-stepup (D-923): the route entry renders GoalWorkEmailStepUp inside GoalAppShell
 // when the conversation read is refused with work_email_code_required.
 MOVED_SURFACES.add("pages/ReferralConversation.tsx");
+// SHARE-card-link (D-1250): the seeker "Share the win?" card now uses goal primitives (GoalButton and
+// useOnlineStatus) and goal tokens only, mounted only by the moved seeker conversation page.
+MOVED_SURFACES.add("components/thread/ShareWinCard.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
 // switch REFERRER_CONTINUITY_ENABLED off.

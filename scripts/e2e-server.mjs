@@ -118,6 +118,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
   "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
   "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
+  "referralProofLinks", // 0170_referral_proof_links.sql
 ]);
 
 async function dropDeployOwnedTables(db) {

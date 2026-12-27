@@ -317,6 +317,33 @@ describe("Goal /referrer workspace", () => {
     expect(fetchMock.mock.calls.every(call => !String(call[0]).includes("/api/company-referrals/inbox"))).toBe(true);
   });
 
+  it("carries the waiting request from the verify gate into /verify as a safe returnTo", async () => {
+    search.value = "request=901";
+    const fetchMock = vi.fn(async (url: string) => (String(url).endsWith("/access") ? ok(UNVERIFIED) : ok({})));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    const link = await screen.findByRole("link", { name: /Verify your work email/ });
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%3Frequest%3D901");
+  });
+
+  it("keeps the company and the waiting request on the verify gate link", async () => {
+    search.value = "company=acme.com&request=901";
+    const fetchMock = vi.fn(async (url: string) => (String(url).endsWith("/access") ? ok(UNVERIFIED) : ok({})));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    const link = await screen.findByRole("link", { name: /Verify your work email/ });
+    expect(link.getAttribute("href")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+  });
+
+  it("keeps the verify gate link unchanged when the request is not a positive safe integer", async () => {
+    search.value = "request=0";
+    const fetchMock = vi.fn(async (url: string) => (String(url).endsWith("/access") ? ok(UNVERIFIED) : ok({})));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    const link = await screen.findByRole("link", { name: /Verify your work email/ });
+    expect(link.getAttribute("href")).toBe("/verify");
+  });
+
   it("admits a personal-email session on the server verdict alone", async () => {
     userState.user = { primaryEmailAddress: { emailAddress: "rahul@gmail.com" } };
     const fetchMock = stubWorkspace();

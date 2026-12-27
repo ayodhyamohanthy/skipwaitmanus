@@ -79,6 +79,19 @@ describe("PROCESS-id-check", () => {
     expect(check({ mainMigrations: landed, headMigrations: landed })).toEqual([]);
   });
 
+  it("fails a landing branch that still carries a D-PENDING decision file, and names the assigner", () => {
+    const violations = check({ headPendingFiles: ["docs/decisions/D-PENDING-alpha.md"] });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("docs/decisions/D-PENDING-alpha.md");
+    expect(violations[0]).toContain("node scripts/decision-id-assign.mjs");
+    expect(violations[0]).toContain("never chosen by hand");
+  });
+
+  it("passes a branch with no placeholder and ignores a path that only looks like one", () => {
+    expect(check({ headPendingFiles: [] })).toEqual([]);
+    expect(check({ headPendingFiles: ["docs/decisions/D-PENDING-notes.md.bak", "docs/plans/D-PENDING-alpha.md"] })).toEqual([]);
+  });
+
   it("main's own register and deploy migrations have no duplicates today", () => {
     // PROCESS-id-assign: main's register is read as committed on origin/main, not from the working tree, so a
     // branch may carry an unassigned D-PENDING row while main may not.

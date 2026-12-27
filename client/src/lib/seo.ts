@@ -6,34 +6,27 @@
 // @shared/publicRoutes so the <head> a crawler reads cannot drift from the
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
+import { getLanguage } from "./i18nStore";
+import { desiredDocumentLang } from "./documentLanguage";
 import { hreflangFor } from "@shared/hreflang";
-import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
+import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
+import { applyPageTitle, applyShellTitle, hostBrand, markTitleWritten, renameBrand, seoTitleVersion, suffix, upsertMeta } from "./pageTitle";
+
+// PERF-phone-budget-2500-next: the title helpers live in ./pageTitle so the goal shell and signed-in
+// pages do not pull the public route registry into every route graph; re-exported here unchanged.
+export { applyPageTitle, applyShellTitle, seoTitleVersion };
 
 /** The host this page is being read on; skipwait.tech describes itself, not .me. */
 function siteOrigin(): string {
   return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
 }
-/** The title names the host the page is read on; the wordmark in the page body stays as it is. */
-function hostBrand() {
-  return publicBrandHost(typeof location !== "undefined" ? location.hostname : null);
-}
-function suffix() {
-  return ` · ${hostBrand()}`;
-}
-function renameBrand(title: string) {
-  const brand = hostBrand();
-  return brand === "skipwait.me" ? title : title.replace(/skipwait\.me/g, brand);
-}
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
-// A page that sets its own title bumps this counter. The goal shell reads it
-// while rendering and only falls back to its page name when the page did not
-// write a title in the same commit (WCAG 2.4.2: every page names itself).
-let titleWriteVersion = 0;
-
-/** The current title-write version; read by the shell before children's effects run. */
-export function seoTitleVersion(): number {
-  return titleWriteVersion;
+declare global {
+  interface Window {
+    /** What the first applySeo call on this document resolved and wrote for the document language. */
+    __swDocumentLang?: { path: string; locationPath: string; routeLang: string | null; locationLang: string | null; wrote: string; at: number };
+  }
 }
 
 export interface SeoInput {
@@ -74,48 +67,11 @@ export function applyOwnedSeo(input: SeoInput): () => void {
 // never repairs the gap (see docs/plans/I18N-es-pt-landing.md, 2026-12-07).
 export const SEO_ASSET_BUILD = "2026-12-07-seo-asset-bump-1";
 
-function upsertMeta(attribute: "name" | "property", key: string, content: string) {
-  if (typeof document === "undefined") return;
-  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
-  if (!tag) { tag = document.createElement("meta"); tag.setAttribute(attribute, key); document.head.appendChild(tag); }
-  tag.setAttribute("content", content);
-}
-
 function upsertCanonical(href: string) {
   if (typeof document === "undefined") return;
   let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
   link.href = href;
-}
-
-function pageTitle(title: string): string {
-  return renameBrand(title ? `${title}${suffix()}` : `${hostBrand()} — Job Referrals`);
-}
-
-/**
- * Sets the browser title for a page that is not in the public route registry
- * (signed-in screens, private landings). It writes only the title and its
- * share copy, never a canonical URL, and records the write so the shell's
- * fallback title does not replace it.
- */
-export function applyPageTitle(title: string) {
-  if (typeof document === "undefined") return;
-  const value = pageTitle(title);
-  document.title = value;
-  upsertMeta("property", "og:title", value);
-  titleWriteVersion += 1;
-}
-
-/**
- * The goal shell's fallback title, applied only when no page set its own title
- * during this commit (`versionAtRender` is read by the shell before children's
- * effects run). A bare brand fallback ("skipwait.me") is left alone.
- */
-export function applyShellTitle(pageName: string, versionAtRender: number) {
-  if (typeof document === "undefined") return;
-  if (titleWriteVersion !== versionAtRender) return;
-  if (!pageName || pageName === "skipwait.me") return;
-  applyPageTitle(pageName);
 }
 
 export function applySeo(input: SeoInput) {
@@ -133,7 +89,7 @@ export function applySeo(input: SeoInput) {
   const url = input.canonicalUrl === undefined ? `${siteOrigin()}${path}` : input.canonicalUrl;
   const title = renameBrand(input.fullTitle ?? (input.title ? `${input.title}${suffix()}` : `${hostBrand()} — Job Referrals`));
   document.title = title;
-  titleWriteVersion += 1;
+  markTitleWritten();
   if (input.description) {
     upsertMeta("name", "description", input.description);
     upsertMeta("property", "og:description", input.description);
@@ -147,7 +103,26 @@ export function applySeo(input: SeoInput) {
   }
   if (input.robots) upsertMeta("name", "robots", input.robots);
   else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
-  document.documentElement.lang = publicRoute(path)?.lang ?? "en";
+  // I18N-lang-hydration (owner, 26 Dec 2026): this is the second writer of the document language, and it was the one
+  // that kept losing the server's answer. The default here said "en" whenever the caller's path did not resolve to a
+  // public route - and on /es and /pt-br the landing passes a path the registry does not resolve, so the Spanish page
+  // declared itself English after hydration while /hi kept its own language because its caller passes the route.
+  // A path that does not resolve is not evidence of English: the location the browser is actually on is, and only
+  // when that resolves to nothing too does the person's own language choice apply.
+  const routeLang = publicRoute(path)?.lang ?? null;
+  const locationLang = publicRoute(location.pathname)?.lang ?? null;
+  // I18N-lang-writer (owner, 27 Dec 2026): this used to fall back to the store's default when its own lookup
+  // resolved nothing, so a writer with no answer said "en". Measured on the live page at /how-to-ask-for-a-referral:
+  // routeLang null, locationLang null, wrote "en". The order is now the route's declaration, then the language the
+  // server declared for this document, then the person's own choice - and nothing is written when the answer is
+  // the one already on the document.
+  const wroteLang = desiredDocumentLang(path);
+  if (document.documentElement.lang !== wroteLang) document.documentElement.lang = wroteLang;
+  // I18N-lang-hydration (owner, 27 Dec 2026): what this writer resolved and what it wrote, kept on the page so the
+  // next person can read it from a live document instead of guessing which of the two writers moved the attribute.
+  if (typeof window !== "undefined" && !window.__swDocumentLang) {
+    window.__swDocumentLang = { path, locationPath: location.pathname, routeLang, locationLang, wrote: wroteLang, at: Date.now() };
+  }
   document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
   for (const item of hreflangFor(path) ?? []) {
     const link = document.createElement("link");

@@ -12,10 +12,12 @@ const wordmarksResponse = (present: readonly string[]) =>
   new Response(JSON.stringify({ wordmarks: GLOBAL_LANDING.wordmarks.map(slug => ({ slug, present: present.includes(slug) })) }), { status: 200, headers: { "content-type": "application/json" } });
 
 describe("GoalLandingV9", () => {
-  it("mounts the cookie consent banner when no choice is stored", () => {
+  // CONSENT-shell-mount: mounted once in App.tsx, above the router - a page mounting its own would
+  // render two notices on one screen.
+  it("mounts no cookie notice of its own", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
     render(<GoalLandingV9 />);
-    expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /cookie choices/i })).toBeNull();
   });
 
   it("renders the owner-approved globe hero with the unified field and the band in pictures (Dec 7 concept, D-508)", () => {

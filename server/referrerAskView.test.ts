@@ -76,3 +76,27 @@ describe("claim response", () => {
     expect(claimResponseView({ requestId: 501, claimed: true, jobSeekerId: 7, companyDomain: "acme.com", revision: 2, replayed: false })).toEqual({ requestId: 501, claimed: true, companyDomain: "acme.com", revision: 2, replayed: false });
   });
 });
+
+describe("resume removed (ASK-resume-remove, D-1263)", () => {
+  it("the accepted view says the resume was removed and lists no dead file", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "approved", referrerId: 2, candidateName: "Avery Lee", attachments: [], resumeRemoved: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.resumeRemoved).toBe(true);
+    expect(built.view.attachments).toEqual([]);
+  });
+
+  it("before acceptance the flag is never shown", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2, attachments: [], resumeRemoved: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view).not.toHaveProperty("resumeRemoved");
+  });
+
+  it("an ask with no removal carries no resumeRemoved flag", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "approved", referrerId: 2, candidateName: "Avery Lee" });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.resumeRemoved).toBeUndefined();
+  });
+});

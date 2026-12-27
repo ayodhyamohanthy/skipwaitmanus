@@ -27,6 +27,7 @@ import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
+import { removeResumeAttachment } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
@@ -99,12 +100,18 @@ type Props = {
 
 export function SeekerConversation(props: Props) {
   const { request, failure, loading, onReload, returnPath } = props;
-  const [confirm, setConfirm] = useState<null | "withdraw" | "email">(null);
+  const { getToken } = useAuth();
+  const [confirm, setConfirm] = useState<null | "withdraw" | "email" | `remove-${number}`>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const run = async (action: () => Promise<void>, fallback: string, done?: () => void) => {
     setBusy(true); setActionError("");
     try { await action(); setConfirm(null); done?.(); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
+  };
+  // ASK-resume-remove (D-1263): remove the seeker's own resume; the request stays open.
+  const removeResume = async (attachmentId: number) => {
+    await removeResumeAttachment(attachmentId, getToken);
+    props.onReload();
   };
 
   const backLabel = returnPath === "/inbox" ? "Inbox" : "My referrals";
@@ -207,6 +214,31 @@ export function SeekerConversation(props: Props) {
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
         </div>
+        {request.attachments.length > 0 ? (
+          <div className="mt-4 border-t border-g-hairline pt-4">
+            <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Your resume</h2>
+            <ul className="mt-2 grid gap-2">
+              {request.attachments.map(file => (
+                <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink">
+                  <span className="break-all">{file.fileName}</span>
+                  {confirm !== `remove-${file.id}` ? (
+                    <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm(`remove-${file.id}`); }}>Remove resume</GoalButton>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {request.attachments.filter(file => confirm === `remove-${file.id}`).map(file => (
+              <div key={`confirm-${file.id}`} className="mt-3" role="group" aria-label="Remove this resume">
+                <p className="text-g-label text-g-ink">Remove this resume?</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Your request stays open. Your referrer will see that the resume is no longer available. A copy they already downloaded cannot be recalled.</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <GoalButton variant="ghost" flush size="sm" onClick={() => setConfirm(null)}>Keep it</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Removing…" onClick={() => { void run(() => removeResume(file.id), "We could not remove this resume"); }}>Remove</GoalButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {confirm === "withdraw" ? (
           <div className="mt-3" role="group" aria-label="Withdraw this request">
             <p className="text-g-label text-g-ink">Withdraw this request?</p>

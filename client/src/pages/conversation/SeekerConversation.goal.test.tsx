@@ -370,3 +370,43 @@ describe("seeker /conversation holds its one black commit inside the next-step b
   });
 });
 
+describe("removing a resume from a live request (ASK-resume-remove, D-1263)", () => {
+  const withResume: ThreadRequest = { ...base, attachments: [{ id: 77, fileName: "Avery_Lee_Resume.pdf", url: null }], attachmentCount: 1 };
+
+  it("shows the attached resume and a Remove resume action, and warns what the referrer will see before removing", async () => {
+    renderConversation(withResume);
+    expect(screen.getByText("Avery_Lee_Resume.pdf")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove resume" }));
+    const group = screen.getByRole("group", { name: "Remove this resume" });
+    expect(group.textContent).toContain("Your request stays open");
+    expect(group.textContent).toContain("no longer available");
+    expect(group.textContent).toContain("cannot be recalled");
+    expect(screen.getByRole("heading", { level: 1, name: "Get referred at Acme." })).toBeTruthy();
+  });
+
+  it("removes the resume through DELETE /api/documents/:id and reloads the thread", async () => {
+    const calls: Array<{ url: string; method?: string }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method });
+      return { ok: true, status: 200, json: async () => ({ removed: true }) };
+    }));
+    const onReload = vi.fn();
+    renderConversation(withResume, { onReload });
+    fireEvent.click(screen.getByRole("button", { name: "Remove resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await vi.waitFor(() => expect(onReload).toHaveBeenCalled());
+    expect(calls).toContainEqual({ url: "/api/documents/77", method: "DELETE" });
+  });
+
+  it("keeps the request and shows the error when the removal fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: "We could not remove this resume" }) })));
+    renderConversation(withResume);
+    fireEvent.click(screen.getByRole("button", { name: "Remove resume" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const alert = await screen.findByText("We could not remove this resume");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("heading", { level: 1, name: "Get referred at Acme." })).toBeTruthy();
+    expect(screen.getByText("Avery_Lee_Resume.pdf")).toBeTruthy();
+  });
+});
+

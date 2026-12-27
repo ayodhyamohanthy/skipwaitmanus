@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Mail } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
-import type { CompanyAccess } from "@/components/referrer-home/referrerData";
+import type { CompanyAccess } from "@/components/referrer-home/referrerApi";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { confirmStepUpCode, sendStepUpCode } from "@/lib/referrerStepUpApi";

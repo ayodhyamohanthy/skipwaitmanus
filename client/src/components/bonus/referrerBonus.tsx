@@ -9,7 +9,7 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
-import { getJson } from "@/components/referrer-home/referrerData";
+import { getJson } from "@/components/referrer-home/referrerApi";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BONUS_PAGES } from "@/lib/flags";
 import { formatDay } from "@/lib/displayPrefs";

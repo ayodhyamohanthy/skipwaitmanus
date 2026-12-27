@@ -72,6 +72,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/how-to-get-a-referral-without-knowing-anyone",
   "/linkedin-referral-message-examples",
   "/referral-vs-cold-application",
+  "/referral-refund-rules",
   "/job-referral-platform-india", "/hi/job-referral-kaise-maange", "/hi/job-referral-platform",
   "/es",
   "/es/como-pedir-un-referido", "/es/elegir-plataforma-de-referidos",
@@ -218,6 +219,7 @@ export const PRIVATE_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/appeal\/[^/]+\/?$/,
   /^\/history\/[^/]+\/?$/,
   /^\/w\/[^/]+\/?$/,
+  /^\/app-shell\/?$/,
 ];
 
 const CANONICAL_HOST = "skipwait.me";
@@ -270,6 +272,15 @@ export function referrerPolicyFor(pathname: string): string {
  */
 export function isVerificationFile(pathname: string): boolean {
   return /^\/yandex_[0-9a-f]+(?:\.html)?$/.test(pathname);
+}
+
+/**
+ * The prerendered app-shell page (`/app-shell`, written by scripts/prerender-public-pages.tsx) is an internal
+ * built asset the jobs/explore/invite functions read through the ASSETS binding, not an app screen. Pages serves
+ * it at the extensionless path after its own 308, so it must keep its 200; unknown paths still report 404.
+ */
+export function isInternalAsset(pathname: string): boolean {
+  return /^\/app-shell\/?$/.test(pathname);
 }
 
 /**
@@ -487,8 +498,9 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
-  // already non-200 keeps its own status so real failures stay visible.
-  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) ? 404 : response.status;
+  // already non-200 keeps its own status so real failures stay visible. Internal
+  // built assets (/app-shell) are real files, not routes, and keep their 200.
+  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) && !isInternalAsset(url.pathname) ? 404 : response.status;
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.

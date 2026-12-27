@@ -1,9 +1,19 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema, type JobFunction } from "../shared/jobFunctions";
+import { moderationEvents, moderationEvidence, referralCalls, referralRequests, safetyReports, users } from "../drizzle/schema";
 import { countCompanyDemand } from "./db";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { registerSafetyRoutes, type SafetyRouteDeps } from "./safetyRoutes";
+
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
+const store = createInMemoryDrizzle();
+const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
 
 function buildApp() {
   const app = express();
@@ -127,3 +137,73 @@ describe("admin safety review", () => {
     expect(queue.body.suggestions).toHaveLength(4);
     expect(queue.body.suggestions.filter((item: { votes: number }) => item.votes === 2)).toHaveLength(2);
   });
+
+// NO-SHOW-decision-evidence (D-1141 (9), issue #4943): the admin review screen decides a permanent ban
+// from the report's prose alone. The call's start time, duration, proposer and both attendance
+// statements already exist in referralCalls; the admin read must carry them so the reviewer sees them
+// at the moment of deciding. A report with no call keeps null call facts.
+describe("admin safety review: no-show call facts (NO-SHOW-decision-evidence)", () => {
+  const STARTS_AT = new Date("2026-12-20T10:00:00.000Z");
+  const buildRealApp = () => {
+    const app = express();
+    app.use(express.json());
+    registerSafetyRoutes(app, {
+      resolveIdentity: async req => {
+        const id = req.header("x-test-user");
+        if (!id) return undefined;
+        return { account: { id: Number(id), openId: `workos-${id}`, role: id === "1" ? "admin" : "user" } };
+      },
+    });
+    return app;
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it("returns the call facts and both attendance values for a no-show report, and null for a report without a call", async () => {
+    store.reset([
+      [users, [
+        full(users, { id: 7, openId: "open-7", name: "Seeker", email: "seeker@example.com", role: "user", suspended: false }),
+        full(users, { id: 8, openId: "open-8", name: "Referrer", email: "referrer@example.com", role: "user", suspended: false }),
+      ]],
+      [referralRequests, [
+        full(referralRequests, { id: 100, jobId: 1, jobSeekerId: 7, referrerId: 8, personalPitch: "Please refer me", status: "approved", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+        full(referralRequests, { id: 101, jobId: 1, jobSeekerId: 7, referrerId: 8, personalPitch: "Please refer me", status: "approved", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+      ]],
+      [referralCalls, [
+        full(referralCalls, { id: 55, referralRequestId: 100, proposedByUserId: 7, startsAt: STARTS_AT, minutes: 20, status: "confirmed", seekerAttendance: "attended", referrerAttendance: "missed", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+        full(referralCalls, { id: 56, referralRequestId: 101, proposedByUserId: 8, startsAt: STARTS_AT, minutes: 15, status: "confirmed", seekerAttendance: "missed", referrerAttendance: "attended", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+      ]],
+      [safetyReports, [
+        full(safetyReports, { id: 1, reporterUserId: 7, reason: "Did not turn up to an agreed call", details: "Waited 20 minutes", referralRequestId: 100, reportedUserId: 8, callId: 55, urgent: false, status: "open", severity: "normal", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+        full(safetyReports, { id: 2, reporterUserId: 7, reason: "Spam or repeated asks", details: null, referralRequestId: null, reportedUserId: null, callId: null, urgent: false, status: "open", severity: "normal", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+        full(safetyReports, { id: 3, reporterUserId: 8, reason: "Did not turn up to an agreed call", details: "Waited 15 minutes", referralRequestId: 101, reportedUserId: 7, callId: 56, urgent: false, status: "open", severity: "normal", createdAt: STARTS_AT, updatedAt: STARTS_AT }),
+      ]],
+      [moderationEvents, []],
+      [moderationEvidence, []],
+    ]);
+    const app = buildRealApp();
+    expect((await request(app).get("/api/admin/safety-reports")).status).toBe(401);
+    expect((await request(app).get("/api/admin/safety-reports").set("x-test-user", "11")).status).toBe(403);
+    const queue = await request(app).get("/api/admin/safety-reports").set("x-test-user", "1");
+    expect(queue.status).toBe(200);
+    const byId = new Map((queue.body.reports as Array<{ id: number }>).map(report => [report.id, report]));
+    expect(byId.get(1)).toMatchObject({
+      callId: 55, minutes: 20, proposedByUserId: 7, proposedBy: "seeker",
+      seekerAttendance: "attended", referrerAttendance: "missed",
+    });
+    expect(new Date((byId.get(1) as { startsAt: string }).startsAt).toISOString()).toBe(STARTS_AT.toISOString());
+    expect(byId.get(3)).toMatchObject({
+      callId: 56, minutes: 15, proposedByUserId: 8, proposedBy: "referrer",
+      seekerAttendance: "missed", referrerAttendance: "attended",
+    });
+    expect(byId.get(2)).toMatchObject({
+      callId: null, startsAt: null, minutes: null, proposedByUserId: null, proposedBy: null,
+      seekerAttendance: null, referrerAttendance: null,
+    });
+  });
+});

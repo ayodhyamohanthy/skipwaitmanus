@@ -222,6 +222,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         requestId = await sendRequestFromFind(context, page, marker);
 
         await referrerPage.goto(`/queue?request=${requestId}`);
+        // CONSENT-shell-mount: the cookie notice is mounted above every route now, so the referrer's first visit
+        // opens it on /queue; answer it first as a visitor does, before the queue interaction.
+        await answerCookieNotice(referrerPage);
         const detail = referrerPage.getByRole("region", { name: "Request detail" });
         await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
         expect(await offerBrowserInstall(referrerPage), "a phone holds the browser's install offer for later").toBe(true);

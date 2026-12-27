@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
-import { lostLines, resolveBase, resolveHead } from "./sharedFileDrift.mjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { lostLines, mergeGroupEntryHeads, mergeGroupOf, resolveBase, resolveHead, runSharedFileDrift } from "./sharedFileDrift.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/sharedFileDrift.mjs");
@@ -262,5 +262,176 @@ describe("the shared-file drift check on a pull-request merge ref", () => {
     const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_REF: "refs/heads/feature" } });
     expect(result.status, result.stderr).toBe(1);
     expect(result.stderr).toContain("row-theirs2");
+  });
+});
+
+describe("mergeGroupOf", () => {
+  const base = "a".repeat(40);
+  const head = "b".repeat(40);
+
+  it("returns null off a merge_group event without reading an event file", () => {
+    expect(mergeGroupOf({}, () => {
+      throw new Error("unexpected read");
+    })).toBeNull();
+    expect(mergeGroupOf({ GITHUB_EVENT_NAME: "pull_request" })).toBeNull();
+  });
+
+  it("reads base_sha and head_sha from the merge_group payload", () => {
+    const read = () => ({ merge_group: { base_sha: base, head_sha: head } });
+    expect(mergeGroupOf({ GITHUB_EVENT_NAME: "merge_group", GITHUB_EVENT_PATH: "event.json" }, read))
+      .toEqual({ baseSha: base, headSha: head });
+  });
+
+  it("refuses a payload that carries no base_sha or head_sha", () => {
+    const env = { GITHUB_EVENT_NAME: "merge_group", GITHUB_EVENT_PATH: "event.json" };
+    expect(() => mergeGroupOf(env, () => ({ merge_group: { head_sha: head } }))).toThrow(/base_sha/);
+    expect(() => mergeGroupOf(env, () => ({}))).toThrow(/base_sha/);
+  });
+});
+
+function inDir<T>(dir: string, fn: () => T): T {
+  const cwd = process.cwd();
+  try {
+    process.chdir(dir);
+    return fn();
+  } finally {
+    process.chdir(cwd);
+  }
+}
+
+function mergeGroupEvent(dir: string, baseSha: string, headSha: string) {
+  const eventPath = join(dir, "merge-group-event.json");
+  writeFileSync(eventPath, JSON.stringify({ merge_group: { base_sha: baseSha, head_sha: headSha, base_ref: "refs/heads/main" } }));
+  return eventPath;
+}
+
+/** Run the check in `dir` on a merge-group event, capturing its output. */
+function runOnMergeGroup(dir: string, baseSha: string, headSha: string) {
+  const eventPath = mergeGroupEvent(dir, baseSha, headSha);
+  const saved = { name: process.env.GITHUB_EVENT_NAME, path: process.env.GITHUB_EVENT_PATH, ref: process.env.GITHUB_REF };
+  const output: string[] = [];
+  const log = vi.spyOn(console, "log").mockImplementation((...args) => void output.push(args.join(" ")));
+  const error = vi.spyOn(console, "error").mockImplementation((...args) => void output.push(args.join(" ")));
+  try {
+    return inDir(dir, () => {
+      process.env.GITHUB_EVENT_NAME = "merge_group";
+      process.env.GITHUB_EVENT_PATH = eventPath;
+      process.env.GITHUB_REF = "refs/heads/gh-readonly-queue/main/pr-10-" + headSha;
+      return { code: runSharedFileDrift(), out: output.join("\n") };
+    });
+  } finally {
+    log.mockRestore();
+    error.mockRestore();
+    if (saved.name === undefined) delete process.env.GITHUB_EVENT_NAME; else process.env.GITHUB_EVENT_NAME = saved.name;
+    if (saved.path === undefined) delete process.env.GITHUB_EVENT_PATH; else process.env.GITHUB_EVENT_PATH = saved.path;
+    if (saved.ref === undefined) delete process.env.GITHUB_REF; else process.env.GITHUB_REF = saved.ref;
+  }
+}
+
+describe("mergeGroupEntryHeads", () => {
+  it("reads every entry head from the group's merge commits, newest first", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\nrow-2\nrow-3\n");
+    commit("base");
+    const base = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "p1");
+    write("docs/DECISIONS.md", "row-p1\nrow-1\nrow-2\nrow-3\n");
+    commit("p1");
+    const h1 = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "p2", base);
+    write("docs/DECISIONS.md", "row-1\nrow-2\nrow-3\nrow-p2\n");
+    commit("p2");
+    const h2 = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "group", base);
+    git("merge", "-q", "--no-ff", "p1", "-m", "merge p1");
+    git("merge", "-q", "--no-ff", "p2", "-m", "merge p2");
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    expect(inDir(dir, () => mergeGroupEntryHeads(base, head))).toEqual([h2, h1]);
+  });
+
+  it("treats a single entry with no merge commit as the group head", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\n");
+    commit("base");
+    const base = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "p1");
+    write("docs/DECISIONS.md", "row-1\nrow-p1\n");
+    commit("p1");
+    const h1 = git("rev-parse", "HEAD").stdout.trim();
+    expect(inDir(dir, () => mergeGroupEntryHeads(base, h1))).toEqual([h1]);
+  });
+});
+
+describe("the shared-file drift check on a merge group", () => {
+  it("passes a group whose entries append their own lines", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\nanchor-a\nanchor-b\n");
+    commit("base");
+    const base = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "p1");
+    write("docs/DECISIONS.md", "row-1\nrow-p1\nanchor-a\nanchor-b\n");
+    commit("p1");
+    git("checkout", "-q", "-b", "p2", base);
+    write("docs/DECISIONS.md", "row-1\nanchor-a\nanchor-b\nrow-p2\n");
+    commit("p2");
+    git("checkout", "-q", "-b", "group", base);
+    git("merge", "-q", "--no-ff", "p1", "-m", "merge p1");
+    git("merge", "-q", "--no-ff", "p2", "-m", "merge p2");
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    const result = runOnMergeGroup(dir, base, head);
+    expect(result.code, result.out).toBe(0);
+    expect(result.out).toContain("merge group's 2 entries touch still carry main's lines");
+  });
+
+  it("fails a group with an entry that drops a line main added after its fork", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\n");
+    commit("base");
+    git("checkout", "-q", "-b", "work");
+    write("docs/DECISIONS.md", "row-1\nrow-mine\n");
+    commit("mine, on the fork copy");
+    const entry = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "main");
+    write("docs/DECISIONS.md", "row-1\nrow-keep\n");
+    commit("main adds a row after the fork");
+    const base = git("rev-parse", "HEAD").stdout.trim();
+    git("merge", "-q", "--no-ff", "-X", "theirs", "work", "-m", "merge entry into main");
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    const result = runOnMergeGroup(dir, base, head);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toContain("docs/DECISIONS.md would lose 1 line(s) main carries");
+    expect(result.out).toContain("row-keep");
+    expect(result.out).toContain(`merge-group entry ${entry.slice(0, 8)}`);
+  });
+
+  it("fails closed when the merge_group payload cannot be read", () => {
+    const { dir } = repo();
+    const savedName = process.env.GITHUB_EVENT_NAME;
+    const savedPath = process.env.GITHUB_EVENT_PATH;
+    const output: string[] = [];
+    const error = vi.spyOn(console, "error").mockImplementation((...args) => void output.push(args.join(" ")));
+    let code = 0;
+    try {
+      inDir(dir, () => {
+        process.env.GITHUB_EVENT_NAME = "merge_group";
+        process.env.GITHUB_EVENT_PATH = join(dir, "missing.json");
+        code = runSharedFileDrift();
+      });
+    } finally {
+      error.mockRestore();
+      if (savedName === undefined) delete process.env.GITHUB_EVENT_NAME; else process.env.GITHUB_EVENT_NAME = savedName;
+      if (savedPath === undefined) delete process.env.GITHUB_EVENT_PATH; else process.env.GITHUB_EVENT_PATH = savedPath;
+    }
+    expect(code).toBe(1);
+    expect(output.join("\n")).toContain("could not read the merge group payload");
+  });
+});
+
+describe("the CI workflow", () => {
+  it("runs the drift check on pull_request and merge_group", () => {
+    const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+    const job = ci.split("\n  queue-shared-file-drift:\n")[1]?.split(/\n  [a-z][\w-]*:\n/)[0] ?? "";
+    expect(job).toContain("if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}");
+    expect(job).toContain("fetch-depth: 0");
   });
 });

@@ -23,9 +23,16 @@
  * is its second parent (HEAD^2), and the fork point is their merge base. Local, push and workflow_dispatch
  * runs compare origin/main with HEAD.
  *
+ * On a GitHub merge_group job (PROCESS-merge-group-queue-checks, D-1266) the checkout is the group ref:
+ * merge_group.base_sha is the main snapshot the group was built on and head_sha is main merged with every
+ * entry in the group. There is no single branch to compare with main, so the check runs once per entry:
+ * the entry heads come from the merge commits in base_sha..head_sha, and each entry is held to the same
+ * rule against base_sha that a pull request is held to against its merge base's snapshot.
+ *
  * Usage: node scripts/sharedFileDrift.mjs   (needs origin/main fetched; exits 1 on drift)
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const SHARED_FILES = ["docs/DECISIONS.md", "docs/plans/assignments.json"];
@@ -96,6 +103,54 @@ export function forkPoint(base, prHead) {
   return git(["merge-base", base, prHead]).trim();
 }
 
+const SHA = /^[0-9a-f]{40}$/;
+
+function readEventPayload(path) {
+  if (!path) throw new Error("GITHUB_EVENT_PATH is not set");
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+/**
+ * The merge group this job validates, or null on every other event. merge_group.base_sha is the main
+ * snapshot the queue built the group on; merge_group.head_sha is that snapshot merged with the group's
+ * entries. A merge_group payload with no readable SHAs throws rather than letting the check pass.
+ */
+export function mergeGroupOf(env = process.env, readPayload = readEventPayload) {
+  if (env.GITHUB_EVENT_NAME !== "merge_group") return null;
+  const group = readPayload(env.GITHUB_EVENT_PATH)?.merge_group;
+  if (!SHA.test(group?.base_sha ?? "") || !SHA.test(group?.head_sha ?? "")) {
+    throw new Error("merge_group payload carries no base_sha/head_sha");
+  }
+  return { baseSha: group.base_sha, headSha: group.head_sha };
+}
+
+function ancestorOf(ancestor, descendant, run = git) {
+  try {
+    run(["merge-base", "--is-ancestor", ancestor, descendant]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The entry heads a merge group combined, newest first. GitHub builds the queue ref by merging each
+ * queued entry into the previous group state, so each merge commit on the first-parent chain carries
+ * the entry it merged as a non-first parent (an octopus merge carries several). A group of one entry
+ * that needed no merge commit is its own head.
+ */
+export function mergeGroupEntryHeads(base, head, run = git) {
+  const chain = run(["rev-list", "--first-parent", `${base}..${head}`]).split("\n").filter(Boolean);
+  const heads = [];
+  for (const commit of chain) {
+    const parents = run(["rev-list", "--parents", "-n", "1", commit]).trim().split(/\s+/).slice(2);
+    for (const parent of parents) {
+      if (!ancestorOf(parent, base, run)) heads.push(parent);
+    }
+  }
+  return [...new Set(heads.length ? heads : [head])];
+}
+
 export function checkSharedFiles({ base = "origin/main", head = "HEAD", prHead = head, files = SHARED_FILES, read = show } = {}) {
   const fork = forkPoint(base, prHead);
   const problems = [];
@@ -113,22 +168,44 @@ export function checkSharedFiles({ base = "origin/main", head = "HEAD", prHead =
 }
 
 export function runSharedFileDrift() {
-  const base = resolveBase();
-  let problems;
+  let group;
   try {
-    problems = checkSharedFiles({ base, head: resolveHead() });
+    group = mergeGroupOf();
   } catch (error) {
-    const label = base === "origin/main" ? "origin/main" : "HEAD^1";
-    console.error(`shared-file-drift: could not compare with ${label} (${error instanceof Error ? error.message : String(error)}) — run git fetch origin main first`);
+    console.error(`shared-file-drift: could not read the merge group payload (${error instanceof Error ? error.message : String(error)})`);
     return 1;
   }
+  let problems;
+  let entryCount = 0;
+  if (group) {
+    try {
+      const heads = mergeGroupEntryHeads(group.baseSha, group.headSha);
+      entryCount = heads.length;
+      problems = heads.flatMap(head => checkSharedFiles({ base: group.baseSha, head, prHead: head }).map(problem => ({ ...problem, entry: head })));
+    } catch (error) {
+      console.error(`shared-file-drift: could not compare the merge group with base ${group.baseSha.slice(0, 8)} (${error instanceof Error ? error.message : String(error)}) — run git fetch with full history`);
+      return 1;
+    }
+  } else {
+    const base = resolveBase();
+    try {
+      problems = checkSharedFiles({ base, head: resolveHead() });
+    } catch (error) {
+      const label = base === "origin/main" ? "origin/main" : "HEAD^1";
+      console.error(`shared-file-drift: could not compare with ${label} (${error instanceof Error ? error.message : String(error)}) — run git fetch origin main first`);
+      return 1;
+    }
+  }
   if (!problems.length) {
-    console.log("shared-file-drift: every shared doc file this branch touches still carries main's lines");
+    const subject = entryCount === 1 ? "1 entry touches still carries" : `${entryCount} entries touch still carry`;
+    console.log(group
+      ? `shared-file-drift: every shared doc file the merge group's ${subject} main's lines`
+      : "shared-file-drift: every shared doc file this branch touches still carries main's lines");
     return 0;
   }
-  for (const { file, lost } of problems) {
+  for (const { file, lost, entry } of problems) {
     const total = lost.reduce((sum, item) => sum + item.missing, 0);
-    console.error(`shared-file-drift: ${file} would lose ${total} line(s) main carries, e.g. ${JSON.stringify(lost[0].line.slice(0, 120))}`);
+    console.error(`shared-file-drift: ${file} would lose ${total} line(s) main carries, e.g. ${JSON.stringify(lost[0].line.slice(0, 120))}${entry ? ` (merge-group entry ${entry.slice(0, 8)})` : ""}`);
   }
   console.error("shared-file-drift: this is the stale-copy revert that merges clean and deletes other lanes' rows. Take main's copy of the file wholesale and re-add only your own lines.");
   return 1;

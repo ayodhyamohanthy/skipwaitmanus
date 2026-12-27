@@ -53,6 +53,15 @@ describe("landing snapshot early reveal (BUG-1989)", () => {
     expect(win.document.documentElement.classList.contains("sw-boot")).toBe(true);
     expect(win.__swLandingEarly).toBeUndefined();
   });
+
+  it("waits for the landing's own SW Instrument Sans weights, not the app's Instrument Sans weights", () => {
+    // PERF-phone-budget-2500-next: the landing renders in SW Instrument Sans (the two preloaded
+    // /brand/landing/fonts files); waiting for the app's four Instrument Sans weights cost 67 KB on a slow phone.
+    const script = landingEarlyRevealScript();
+    expect(script).toContain('fonts.load(w+\' 1em "SW Instrument Sans"\'');
+    expect(script).toContain('["400","500"].map');
+    expect(script).not.toContain('"Instrument Sans"');
+  });
 });
 
 // CodeQL js/bad-code-sanitization on PR #2047: a value written into an inline <script> must not be able to end

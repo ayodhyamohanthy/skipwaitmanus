@@ -491,7 +491,10 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   // Genpact, measured 24-25 Dec 2026: published 1,185 flat across six sweeps while resumesAt climbed 4200 -> 4680. The
   // walk could not end: Workday's total is its 2,000 cap, a capped total is never trusted as a size, and past the end
   // the API keeps returning full pages of ids already served, so no short page ever arrives.
-  it("ends the pass when the window adds no new ids, instead of walking past the end forever", async () => {
+  // JOBS-cap-repeat (owner, 26 Dec 2026): at the cap the repetition is the cap talking, not the board ending. This is
+  // Genpact, which closed 255 live postings on a repeated window at a 2,000 total and had 100 of them re-added by the
+  // next pass. The end must name itself `cap` so the store closes nothing on it.
+  it("ends at the cap, closing nothing, when a window repeats on a board reporting the cap", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     const repeated = full(1);
     const fetchImpl = (async () => page(2000, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
@@ -502,6 +505,21 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     expect(result.ok).toBe(true);
     expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
     expect(result.ok && result.etag).toBeNull();
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  // The same repeated window on a board that reports a size below the cap is still the board's own end: the board told
+  // us how many postings it has and then stopped adding new ones, so the pass may close what it did not return.
+  it("ends the pass on a repeated window when the board's reported total is below the cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const repeated = full(1);
+    const fetchImpl = (async () => page(1193, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:100" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
     expect(result.ok && result.notModified === false && result.passComplete).toBe(true);
     expect(result.ok && result.notModified === false && result.whole).toBe(false);
   });

@@ -151,9 +151,12 @@ describe("the phone landing", () => {
     expect(url.searchParams.get("intent")).toBe("referrer");
   });
 
-  it("uses the slim cookie bar", () => {
+  // CONSENT-shell-mount (owner, 25 Dec 2026): the phone landing no longer mounts the notice; App.tsx mounts it once for
+  // every route. Two mounts would be two notices, so the page asserts it renders none.
+  it("mounts no cookie notice of its own: the shell's notice is the only one", () => {
     render(<GoalMobileLanding />);
-    expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
+    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
   });
 });
 
@@ -188,7 +191,8 @@ describe("cookie bar (layout only, rule 4)", () => {
 
   it("leaves the card's wording source unchanged", () => {
     // I18N-es-pt-landing: the wording moved to the LANDING_EN singleton when the banner went locale-aware; pin the English bytes there.
-    const source = readFileSync(path.resolve(process.cwd(), "shared/landingContent.ts"), "utf8");
+    // PERF-phone-budget-2500-next: the banner's copy lives in shared/cookieCopy.ts so the banner does not pull the landing deck.
+    const source = readFileSync(path.resolve(process.cwd(), "shared/cookieCopy.ts"), "utf8");
     expect(source).toContain('cookieStrong: "Cookies, honestly."');
     expect(source).toContain('cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads."');
   });

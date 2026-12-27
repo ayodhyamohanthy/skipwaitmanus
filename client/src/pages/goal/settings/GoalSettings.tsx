@@ -84,7 +84,7 @@ export default function GoalSettings() {
   };
 
   return (
-    <main data-skipwait-screen="settings" data-goal-page="settings" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="settings" data-goal-page="settings" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">Choose your region and how we reach you, then control what we keep.</p>
@@ -102,6 +102,6 @@ export default function GoalSettings() {
         ))}
       </nav>
       <div className="mt-6 max-w-[760px]">{body()}</div>
-    </main>
+    </div>
   );
 }

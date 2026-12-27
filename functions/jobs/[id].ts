@@ -101,6 +101,13 @@ export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyNam
   return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
 }
 
+/** JOBS-smartrecruiters-description (D-1256): when the posting's full description was read, the JobPosting
+ * description is that text (the same blocks the page shows), not the stored snippet. Without it D-871's one
+ * snippet string stands, so the markup never claims text the page does not show and never ends mid-word. */
+function jobPostingDescriptionText(blocks: readonly JobDescriptionBlock[]): string {
+  return blocks.map(block => block.type === "list" ? block.items.join("\n") : block.text).join("\n\n");
+}
+
 /** PERF-job-page-description-lcp (D-1214): the full description blocks as escaped text nodes, with the
  * same goal classes the React JobDescription uses, so the served HTML paints the LCP paragraph early and
  * the React repaint is not a larger element. Provider text is never interpreted as markup. */
@@ -163,8 +170,16 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
 
 /** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+export function jobPageJsonLd(job: JobsResultsJob, description: JobDescriptionResponse | null = null): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
+  // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
+  // one whose location is "anywhere the employer may hire", and the schema has a shape for it. Google Search Central,
+  // JobPosting structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of
+  // the time, you must use jobLocationType"; "At least one country is required". The country is the posting's own:
+  // the Ashby reader keeps the board's stated address country in `locations` instead of collapsing it to "Remote", so
+  // this block (TELECOMMUTE plus applicantLocationRequirements) is emitted for those postings. A posting whose
+  // locations resolve to no country still emits nothing, because a country we cannot source is a claim we cannot
+  // support. D-871 is unchanged for every posting that is not remote.
   if (addresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
@@ -176,7 +191,7 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
-    description: jobPageSnippet(job),
+    description: description?.state === "available" ? jobPostingDescriptionText(description.blocks) : jobPageSnippet(job),
     directApply: false,
     jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
@@ -185,7 +200,9 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
   // which no board gives us. Recomputed from the current lastSeenAt on every render, and never earlier
   // than datePosted. No lastSeenAt in the payload means no validThrough at all, not a guessed one.
-  const validThrough = jobPostingValidThrough(job.lastSeenAt, posted);
+  // JOBS-full-read: derived from the last full read that returned this posting, never from lastSeenAt, which a 304
+  // moves. A posting whose board has only answered 304 since the column existed has no full read and emits no date.
+  const validThrough = jobPostingValidThrough(job.lastFullReadAt, posted);
   if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
@@ -253,7 +270,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const descriptionText = escapeHtml(jobPageDescription(job));
-  const jsonLd = jobPageJsonLd(job);
+  const jsonLd = jobPageJsonLd(job, description);
   const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${descriptionText}" />`)
@@ -296,19 +313,67 @@ async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPag
 /** PERF-job-page-description-lcp (D-1214): one bounded best-effort read of the job's full description.
  * A failure, timeout or malformed answer returns null and the page keeps the snippet; it never breaks the page. */
 const DESCRIPTION_READ_TIMEOUT_MS = 2000;
-async function readDescription(api: Fetcher | undefined, url: string): Promise<JobDescriptionResponse | null> {
+/** PERF-jobs-description-cache (owner, 26 Dec 2026): the copy of the last good answer, kept per job URL. */
+const DESCRIPTION_COPY_MAX_AGE_S = 3600;
+/** The edge cache's shape, typed here so this function needs no runtime-specific ambient types. */
+type DescriptionCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+function descriptionCache(): DescriptionCache | undefined {
+  try { return (globalThis as unknown as { caches?: { default?: DescriptionCache } }).caches?.default; } catch { return undefined; }
+}
+/**
+ * One in twenty job pages used to be served with no description at all: the read above is bounded at 2s and returns
+ * null when it is exceeded, and the page then renders the snippet only. Measured 26 Dec 2026 by sampling 20
+ * cache-busted loads: 19 at 72,596 bytes carrying the description, 1 at 57,673 bytes carrying none, and for that
+ * load the description only arrives from the client fetch - the shape of the worst LCP run on this page.
+ *
+ * So the last good answer for a job URL is kept at the edge and served when this read is slow or fails. A stale
+ * description the API itself published is a far better page than no description, and a copy that cannot be read
+ * simply falls through to today's behaviour.
+ */
+/** What this page's description read did, for the page's own response headers (PERF-jobs-description-read-counter). */
+type DescriptionReadOutcome = { source: "api" | "copy" | "none"; cache: string; ms: string };
+
+async function readDescription(api: Fetcher | undefined, url: string, outcome?: DescriptionReadOutcome): Promise<JobDescriptionResponse | null> {
+  const cache = descriptionCache();
+  const note = (source: DescriptionReadOutcome["source"], response?: Response) => {
+    if (!outcome) return;
+    outcome.source = source;
+    // The API reports its own cache outcome and read time; forwarding them is what makes a slow page and a slow
+    // provider distinguishable from outside, without a second instrument.
+    outcome.cache = response?.headers.get("x-skipwait-description-cache") ?? "";
+    outcome.ms = response?.headers.get("x-skipwait-description-ms") ?? "";
+  };
   try {
     const init: RequestInit = {
       headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
       signal: AbortSignal.timeout(DESCRIPTION_READ_TIMEOUT_MS),
     };
     const response = await (api ? api.fetch(url, init) : fetch(url, init));
-    if (!response.ok) return null;
-    const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+    if (response.ok) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await response.json());
+      if (parsed.success) {
+        try {
+          void cache?.put(new Request(url), new Response(JSON.stringify(parsed.data), {
+            headers: { "content-type": "application/json", "cache-control": `max-age=${DESCRIPTION_COPY_MAX_AGE_S}` },
+          }));
+        } catch { /* the copy is an optimisation, never a failure */ }
+        note("api", response);
+        return parsed.data;
+      }
+    }
+  } catch { /* fall through to the copy */ }
+  try {
+    const copy = await cache?.match(new Request(url));
+    if (copy) {
+      const parsed = jobDescriptionResponseSchema.safeParse(await copy.json());
+      if (parsed.success) { note("copy"); return parsed.data; }
+    }
+  } catch { /* nothing cached */ }
+  note("none");
+  return null;
 }
 
 const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
@@ -342,9 +407,10 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const shellPromise = context.env.ASSETS.fetch(new URL(JOB_PAGE_SHELL_PATH, context.request.url)).catch(() => null);
+  const descriptionOutcome: DescriptionReadOutcome = { source: "none", cache: "", ms: "" };
   const [read, descriptionRead] = await Promise.all([
     readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`),
-    readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`),
+    readDescription(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}/description`, descriptionOutcome),
   ]);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
@@ -374,6 +440,12 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   return new Response(context.request.method === "HEAD" ? null : html, {
     status: 200,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-skipwait-snapshot": "job" },
+    headers: {
+      "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-skipwait-snapshot": "job",
+      // PERF-jobs-description-read-counter (owner, 26 Dec 2026): this page's own answer to "where did the read go".
+      "x-skipwait-description-source": descriptionOutcome.source,
+      ...(descriptionOutcome.cache ? { "x-skipwait-description-cache": descriptionOutcome.cache } : {}),
+      ...(descriptionOutcome.ms ? { "x-skipwait-description-ms": descriptionOutcome.ms } : {}),
+    },
   });
 };

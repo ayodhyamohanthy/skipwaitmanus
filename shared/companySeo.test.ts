@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_MAX_BYTES,
-  COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES,
+  COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES, COMPANY_SEO_STALE_MAX_AGE_MS,
   companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
   createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
@@ -238,6 +238,26 @@ describe("strict version-one public company documents", () => {
       expect(schema.safeParse({ ...ready(), jobs: [{ ...job, applyUrl: url }] }).success).toBe(false);
     expect(schema.safeParse({ ...ready(), officialWebsite: "https://unrelated-company.com" }).success).toBe(false);
   });
+  // COMPANY-phenom-jobs-empty (D-1279): a phenom board is the employer's own careers host and its postings apply
+  // on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company domain nor the board
+  // path. The employer's apply host is the host the board's own payload carries; any other host is still rejected.
+  it("accepts a phenom job on the employer's ATS host the board's payload carries, and rejects any other host", () => {
+    const doc = ready();
+    const phenom = {
+      ...doc,
+      identity: { kind: "directory", slug: "cisco", domain: "cisco.com" } as const,
+      canonicalPath: "/explore/cisco", name: "Cisco", officialWebsite: "https://cisco.com",
+      jobs: [
+        { ...job, id: "public-role-1", sourceKey: "phenom-1", applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_1/apply" },
+        { ...job, id: "public-role-2", sourceKey: "phenom-1", applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_2/apply" },
+      ],
+      sources: [{ key: "phenom-1", provider: "phenom", boardUrl: "https://careers.cisco.com/", checkedAt: iso(NOW - 60_000) }],
+      total: 2,
+    };
+    expect(schema.safeParse(phenom).success).toBe(true);
+    for (const url of ["https://evil.example.com/job/3", "https://othercorp.wd5.myworkdayjobs.com/job/4"])
+      expect(schema.safeParse({ ...phenom, jobs: [...phenom.jobs, { ...job, id: "public-role-3", sourceKey: "phenom-1", applyUrl: url }], total: 3 }).success).toBe(false);
+  });
   it("rejects unsupported, malformed, duplicate and inconsistent facts", () => {
     const doc = ready();
     for (const value of [
@@ -312,6 +332,27 @@ describe("state, clock and publication invariants", () => {
       ...["identity", "jobs", "sources", "name", "presence", "demand", "checkedAt", "total"].map(key => ({ ...missing, [key]: ready() })),
     ]) expect(schema.safeParse(value).success).toBe(false);
     expect(companySeoMetadata(schema.parse(missing), NOW).canonicalUrl).toBeNull();
+  });
+  it("accepts a marked stale copy past its validity, never indexable, never marked while current, bounded at a day", () => {
+    const doc = ready();
+    const past = NOW - 7 * 60 * 60_000;
+    const stale = {
+      ...doc, indexable: false, listingsStale: true,
+      generatedAt: iso(past), validUntil: iso(past + 60 * 60_000), checkedAt: iso(past),
+      sources: [{ ...doc.sources[0], checkedAt: iso(past) }],
+    };
+    expect(schema.safeParse(stale).success).toBe(true);
+    expect(isCompanySeoIndexable(schema.parse(stale), NOW)).toBe(false);
+    // The marker is only true of a copy past its validity: a current page never carries it.
+    expect(schema.safeParse({ ...doc, listingsStale: true }).success).toBe(false);
+    // A marked copy never claims to be indexable.
+    expect(schema.safeParse({ ...stale, indexable: true }).success).toBe(false);
+    // And it is still bounded: past a day it is not a document at all.
+    const tooOld = NOW - COMPANY_SEO_STALE_MAX_AGE_MS - 1;
+    expect(schema.safeParse({
+      ...stale, generatedAt: iso(tooOld), validUntil: iso(tooOld + 60 * 60_000), checkedAt: iso(tooOld),
+      sources: [{ ...doc.sources[0], checkedAt: iso(tooOld) }],
+    }).success).toBe(false);
   });
   it("rejects future, expired, unordered and older-than-six-hour documents", () => {
     const doc = ready();

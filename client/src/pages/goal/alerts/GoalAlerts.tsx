@@ -140,11 +140,11 @@ export default function GoalAlerts() {
   const next = unreadItems[0] ?? null;
 
   if (!isLoaded) {
-    return <main data-skipwait-screen="alerts" className="g-scope page-content mx-auto w-full max-w-2xl"><LoadingNote>Loading your alerts…</LoadingNote></main>;
+    return <div data-skipwait-screen="alerts" className="g-scope page-content mx-auto w-full max-w-2xl"><LoadingNote>Loading your alerts…</LoadingNote></div>;
   }
 
   if (!isSignedIn) {
-    return <main data-skipwait-screen="alerts-sign-in" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
+    return <div data-skipwait-screen="alerts-sign-in" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">See what needs you.</h1>
         <p className="mt-2 text-g-meta text-g-ink-2">Replies, accepted referral requests and allowance updates land here once you sign in.</p>
@@ -153,10 +153,10 @@ export default function GoalAlerts() {
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
       </section>
-    </main>;
+    </div>;
   }
 
-  return <main data-skipwait-screen="alerts" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
+  return <div data-skipwait-screen="alerts" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
     {/* D-057: referral routing for a personal-login session starts with the in-session work-email step-up. */}
     {access.status === "code_required" ? <GoalWorkEmailStepUp access={access.access} /> : null}
     <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
@@ -219,5 +219,5 @@ export default function GoalAlerts() {
 
       <p className="mt-4 px-4 text-g-meta text-g-ink-3 gdesk:px-5"><Link href="/settings" className="text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Choose what notifies you</Link></p>
     </>}
-  </main>;
+  </div>;
 }

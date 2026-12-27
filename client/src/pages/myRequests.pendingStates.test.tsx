@@ -79,7 +79,7 @@ describe("My asks pending states", () => {
     expect(screen.getByText("Expires in 6 days")).toBeTruthy();
     // The count comes from createdAt, not a server expiresAt that would extend it.
     expect(screen.getByText("Expires in 3 days")).toBeTruthy();
-    expect(document.querySelector("main")?.textContent).not.toContain("Ref-");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("Ref-");
   });
 
   it("names the D-047 hold and the D-034 free wait on their rows, with no countdown", async () => {
@@ -206,7 +206,8 @@ describe("My asks pending states", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let release: (() => void) | undefined;
     vi.stubGlobal("fetch", vi.fn((url: string) => {
-      if (String(url).includes("/api/credits/summary")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) });
+      // The shell's deferred chrome (credits, alerts) must not overwrite this page's pending release.
+      if (!String(url).includes("/company-referrals/mine")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 }, notifications: [], unreadCount: 0 }) });
       return new Promise(resolve => { release = () => resolve({ ok: true, status: 200, json: async () => ({ requests: [] }) }); });
     }));
     renderPage();

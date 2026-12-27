@@ -5,7 +5,7 @@
 | Task / tier | `AGENT-ACT-referral-calls` / Tier 2 |
 | Lane / branch | `agent-act-referral-calls` / `agent/queue/agent-act-referral-calls` |
 | Packet | `docs/plans/AGENT-ACT-referral-calls.md` |
-| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1272 |
+| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1312; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
 
@@ -57,14 +57,14 @@ Code facts on `601324e6e`:
   15` `:25`, `NO_SHOW_REPORT_WINDOW_DAYS = 14` `:27`, `noShowEligibility` `:78`, `canProposeCall`
   `:165`) and the store is `server/noShowStore.ts:54` `createNoShowStore` (`:219`
   `listReferralCalls`); wired at `server/_core/index.ts:643`.
-- The grant surface (`server/seekerAgentRoutes.ts`, 126 `/api/agent/v1/*` routes, `agentGuard`
+- The grant surface (`server/seekerAgentRoutes.ts`, 126 `/api/agent/v1/*` route lines on 25 Dec / 130 registrations on 27 Dec 2026, `agentGuard`
   `:1176`) has `GET /api/agent/v1/safety-reports` (`:2954`) and `POST /api/agent/v1/safety-reports`
   (`:2987`) (AGENT-ACT-safety-reports, D-1058) but no calls or no-show route;
   `server/seekerAgentDeps.ts:271` `createSeekerAgentSourceDeps` has no call/no-show dep;
   `shared/seekerAgents.ts` `AGENT_ERROR` (`:943`, `safetyReports*` `:1086-1090`) has no calls or
   no-show sentence; `client/public/llms.txt:66` lists the grant REST surface and never names the
   calls or the no-show rule (`grep -c no-show` = 0).
-- No client screen calls the call routes yet: `NO-SHOW-call-ui` (D-1272) is the screen row. The
+- No client screen calls the call routes yet: `NO-SHOW-call-ui` (registered with this packet) is the screen row. The
   ladder's rule is live and its routes are live; this row gives an agent the same paths under the
   person's own grant.
 
@@ -76,6 +76,32 @@ cannot read or change any of the five; the person must use the session routes by
 No open row or pull request covers it: the board and open PRs checked 25 Dec 2026. PR #5597
 registers `NO-SHOW-decision-evidence` (admin review screen, D-1259); no `AGENT-ACT-*` row
 covers calls or the no-show report.
+
+## Re-checked for landing, 27 Dec 2026 (main `e743803c9`, live probes repeated)
+
+This registration was first written on 25 Dec 2026 (PR #5632) and stayed unmerged behind a
+decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked on main
+`e743803c9`:
+
+- Live, 27 Dec 2026: `GET https://skipwait.me/api/no-show/state` -> `200 {"enabled":true}`; with a
+  well-formed unknown `swa_` grant bearer (64 hex) all five person routes (`GET`/`POST
+  /api/referrals/1/calls`, `POST /api/referral-calls/1/respond`,
+  `POST /api/referral-calls/1/attendance`, `POST /api/safety-reports/no-show`) ->
+  `401 {"error":"Sign in to continue"}`; control `GET /api/agent/v1/requests` ->
+  `401 {"error":"This agent key is not valid"}`; `GET`/`POST /api/agent/v1/requests/1/calls`,
+  `POST /api/agent/v1/referral-calls/1/respond`, `POST /api/agent/v1/referral-calls/1/attendance`
+  and `POST /api/agent/v1/safety-reports/no-show` -> `404 {"error":"Not found"}`.
+- Code on main `e743803c9`: `server/noShowRoutes.ts:30,45,60,80,93,106` (unchanged lines);
+  `server/seekerAgentRoutes.ts` has 130 `/api/agent/v1/*` route registrations, `agentGuard` at
+  `:1204`, `GET`/`POST /api/agent/v1/safety-reports` at `:3090`/`:3123`, and no calls or no-show
+  route; no calls/no-show sentence in `shared/seekerAgents.ts` (`AGENT_ERROR` at `:950`,
+  `safetyReports*` at `:1111-1115`); `createSeekerAgentSourceDeps` at `server/seekerAgentDeps.ts:302`
+  has no call/no-show dep; `client/public/llms.txt:66` still lists the REST surface without them.
+- `NO-SHOW-decision-evidence` (D-1259) has since landed and is done (PR #5597); it is the admin
+  review screen and does not cover the person screen or the agent path. No row or open pull
+  request covers the agent path (only this PR).
+- Line numbers elsewhere in this packet are from the 25 Dec 2026 read on main `601324e6e`; the
+  named symbols and routes are unchanged on `e743803c9`.
 
 ## What to build (`owns`)
 
@@ -247,4 +273,5 @@ policy (`shared/noShowPolicy.ts`), store (`server/noShowStore.ts`), admin decisi
 ## Status
 
 - AGENT-ACT-referral-calls: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026,
-  main `601324e6e`; build pending.
+  main `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file pending
+  id, rows stamped `syncedTo: D-1312`); build pending.

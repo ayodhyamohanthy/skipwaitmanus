@@ -1,7 +1,7 @@
 import { GoalButton } from "@/components/goal/GoalButton";
 import { REFER_DOOR } from "@shared/referDoorContent";
 import { referDoorArrivalMeta, type ReferDoorArrival } from "@shared/referDoorArrival";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorSignInReturnTo, referrerSignInHref } from "@/lib/referrerSignIn";
 
 /**
  * REFER-door-arrival (owner, 22 Dec 2026): the request a referrer was emailed about, shown as its shape.
@@ -19,7 +19,8 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
  */
 export function ReferralRequestCard({ arrival }: { arrival: ReferDoorArrival }) {
   const meta = referDoorArrivalMeta(arrival);
-  const nextStep = referrerSignInHref();
+  // REFER-door-arrival-return (D-1269): the email's request id survives the door into sign-in.
+  const nextStep = referrerSignInHref(typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search));
   return (
     <section
       data-testid="refer-request-card"

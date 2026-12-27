@@ -3,7 +3,6 @@
 // the desktop landing, stacked by the concept's 900/600/359 breakpoints in index.css, then the
 // FAQ and footer. The claim offer stays (OFFER-claim-button-shell). Shown only on phones while
 // MOBILE_LANDING_V2 is on (Home.tsx); desktop keeps GoalLandingV9.
-import CookieConsent from "@/components/CookieConsent";
 import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
@@ -25,11 +24,10 @@ export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?:
         {heroIsland ? null : <LandingHero />}
         <GlobalLandingTrust />
         <HomeWallStrip />
-        <div className="sw-width py-4"><GoalClaimOfferButton variant="compact" /></div>
+        <div className="sw-width py-4"><GoalClaimOfferButton variant="landing" /></div>
       </main>
       <LandingFaq />
       <LandingFooter />
-      <CookieConsent variant="bar" />
     </div>
   );
 }

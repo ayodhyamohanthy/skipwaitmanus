@@ -76,6 +76,14 @@ export const safetyReportSchema = z.object({
   dueAt: z.string().nullable().optional(),
   events: z.array(z.object({ actor: z.string(), kind: z.string(), note: z.string().nullable(), createdAt: z.string() })).optional(),
   evidence: z.array(z.object({ sender: z.string(), body: z.string(), sentAt: z.string() })).optional(),
+  /** NO-SHOW-decision-evidence (D-1141 (9)): the confirmed call's facts for a no-show report; optional at the edge so an older API answer still parses. */
+  callId: z.number().nullable().optional(),
+  startsAt: z.string().nullable().optional(),
+  minutes: z.number().nullable().optional(),
+  proposedByUserId: z.number().nullable().optional(),
+  proposedBy: z.enum(["seeker", "referrer"]).nullable().optional(),
+  seekerAttendance: z.enum(["pending", "attended", "missed"]).nullable().optional(),
+  referrerAttendance: z.enum(["pending", "attended", "missed"]).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),
 });

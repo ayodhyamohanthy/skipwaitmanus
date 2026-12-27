@@ -238,6 +238,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the seeker's name, resume or note");
   });
 
+  it("documents the agent share-card routes on the grant REST surface and their scope and rules (D-443, D-1250)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/share-card`");
+    expect(line).toContain("GET /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("POST /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("DELETE /api/agent/v1/requests/<id>/share-card");
+    expect(line).toContain("any live grant may read the seeker's own share-card state (`{ active, shareUrl }`)");
+    expect(line).toContain("creating or revoking the link needs the `send` scope");
+    expect(line).toContain("the link shows only the company and that the request was accepted, never the seeker's name, resume, note or the referrer");
+    expect(line).toContain("turning it off makes the link private at once");
+  });
+
   it("documents the agent block routes on the grant REST surface and the truthful acting sentence (D-443, D-722)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -475,6 +488,20 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
+  it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/resume-autofill`");
+    expect(line).toContain("`POST /api/agent/v1/resume-autofill` needs the `draft` scope");
+    expect(line).toContain("takes the strict body `{ attachmentId }` for one of the grant owner's own uploaded PDF resumes");
+    expect(line).toContain("the same shared 20/hour per-person limit and the same deterministic suggestions as the person's own resume autofill");
+    expect(line).toContain("`200` no-store with `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }`, never the resume content");
+    expect(line).toContain("the plain 400/403/404/413/415/422/429/503 answers");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("generating that person's own resume-based profile and reason suggestions from their own uploaded PDF resume through the grant surface");
+  });
+
   it("documents the agent circle routes on the grant REST surface and the truthful acting sentence (D-443, D-847)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -699,6 +726,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`POST /api/agent/v1/requests/<id>/invite-link` and `POST /api/agent/v1/requests/<id>/invite-link/revoke` need the `send` scope");
     expect(line).toContain("same owner-only, waiting-only, one-live-link, five-per-rolling-seven-days, seven-day expiry and idempotent-revoke rules as the person's own invite link");
     expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
+  });
+
+  it("documents the agent company-coverage invitation code and the truthful acting sentence (D-443, AGENT-ACT-coverage-invite)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own company-coverage invitation link on a waiting request through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("coverageInviteCode"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`coverageInviteCode`");
+    expect(line).toContain("the same owner-scoped code the person's `/api/company-referrals/mine` returns");
+    expect(line).toContain("omitted when the request is not waiting or has no active invitation");
   });
 
   it("documents the agent account-preferences routes and the truthful acting sentence (D-443, D-911)", () => {

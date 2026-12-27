@@ -5,7 +5,7 @@
 | Task / tier | `NO-SHOW-call-ui` / Tier 2 |
 | Lane / branch | `no-show-call-ui` / `agent/queue/no-show-call-ui` |
 | Packet | `docs/plans/NO-SHOW-call-ui.md` |
-| Checked | main `601324e6e`, live web/API `c9e0dcbe5`, D-1272 |
+| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1312; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
 | Depends on | none |
 | Tracked issue | none open (filed with this packet) |
 
@@ -62,8 +62,29 @@ promises a route the product does not offer (D-153, D-437).
 
 No open row or pull request covers the screen: the board and open PRs checked 25 Dec 2026.
 `P0-device-no-show-state` (done) checks the warning only; PR #5597 registers
-`NO-SHOW-decision-evidence` for the admin review screen (D-1259); `AGENT-ACT-referral-calls`
-(D-1272) adds the grant API, not a person screen.
+`NO-SHOW-decision-evidence` for the admin review screen (D-1259, since landed and done);
+`AGENT-ACT-referral-calls` (registered with this packet) adds the grant API, not a person screen.
+
+## Re-checked for landing, 27 Dec 2026 (main `e743803c9`, live probes repeated)
+
+This registration was first written on 25 Dec 2026 (PR #5632) and stayed unmerged behind a
+decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked on main
+`e743803c9`:
+
+- Live, 27 Dec 2026: `GET https://skipwait.me/api/no-show/state` -> `200 {"enabled":true}`; with a
+  well-formed unknown `swa_` grant bearer (64 hex) all five person routes (`GET`/`POST
+  /api/referrals/1/calls`, `POST /api/referral-calls/1/respond`,
+  `POST /api/referral-calls/1/attendance`, `POST /api/safety-reports/no-show`) ->
+  `401 {"error":"Sign in to continue"}`.
+- A search of `client/src` on `e743803c9` for `referral-calls`, `/api/referrals/`, `no-show`,
+  `proposeCall`, `recordAttendance` and `startsAt` still finds only the consequence components
+  (`NoShowConsequence.tsx`, `lib/noShowBan.ts`, `_core/auth.tsx`, `AskDrawer.tsx`) and the admin
+  review helpers; no component calls a call route, and `e2e/no-show-ladder.e2e.ts` still imports
+  the service directly.
+- `server/noShowRoutes.ts` route lines are unchanged (`:30,45,60,80,93,106`);
+  `NO-SHOW-decision-evidence` (D-1259, PR #5597) has since landed and is done - it is the admin
+  review screen, not this person screen. No row or open pull request covers this screen (only this
+  PR). Line numbers elsewhere in this packet are from the 25 Dec 2026 read on main `601324e6e`.
 
 ## What to build (`owns`)
 
@@ -165,4 +186,5 @@ and admin decision stay unchanged.
 ## Status
 
 - NO-SHOW-call-ui: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026, main
-  `601324e6e`; build pending.
+  `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file pending id,
+  rows stamped `syncedTo: D-1312`); build pending.

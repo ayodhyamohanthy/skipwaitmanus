@@ -107,3 +107,12 @@ export async function storageGetBytes(relKey: string): Promise<Buffer> {
   if (!response.ok) throw new Error("Storage object was not found");
   return Buffer.from(await response.arrayBuffer());
 }
+
+/**
+ * ASK-resume-remove (D-1263): the managed Forge proxy exposes presign put/get and no delete call
+ * (see StorageDeleteUnsupportedError in server/privacyErasureSteps.ts). The caller removes the
+ * attachment row regardless and logs this failure, so the seeker's document is gone from the app.
+ */
+export async function storageDelete(_relKey: string): Promise<void> {
+  throw new Error("The configured file storage cannot delete files");
+}

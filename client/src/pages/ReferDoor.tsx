@@ -6,7 +6,7 @@ import { ReferDoorBand } from "@/components/refer/ReferDoorBand";
 import { RequestArt } from "@/components/refer/RequestArt";
 import { ReferralRequestCard } from "@/components/refer/ReferralRequestCard";
 import { applySeo } from "@/lib/seo";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorSignInReturnTo, referrerSignInHref } from "@/lib/referrerSignIn";
 import { publicRoute } from "@shared/publicRoutes";
 import { REFER_DOOR, REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { referDoorArrival } from "@shared/referDoorArrival";
@@ -34,6 +34,9 @@ export function ReferDoor() {
   // it is today, with no request card. The prerender has no window, so a page served to a person who never
   // runs the bundle renders the default door.
   const [arrival] = useState(() => (typeof window === "undefined" ? null : referDoorArrival(window.location.search)));
+  // REFER-door-arrival-return (D-1269): the header Sign in carries the same destination as the door's
+  // other links; the prerender has no window and keeps the default.
+  const [signInHref] = useState(() => referrerSignInHref(typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search)));
   useEffect(() => {
     const route = publicRoute(REFER_DOOR_ROUTE);
     if (!route) return;
@@ -41,7 +44,7 @@ export function ReferDoor() {
   }, []);
 
   return (
-    <GoalStaticFrame signInHref={referrerSignInHref()}>
+    <GoalStaticFrame signInHref={signInHref}>
       <div data-skipwait-screen={REFER_DOOR_ROUTE} data-testid="refer-door">
         <GoalBreadcrumbs path={REFER_DOOR_ROUTE} />
         {/* D-553 desk lead is longer than the old goal line; heading size on phones keeps the

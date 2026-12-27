@@ -233,7 +233,7 @@ export default function GoalWarmPaths() {
   const peopleChooseReason = (source: WarmPeopleListSource) => reading !== null ? undefined : !consented ? "Tick the box above first" : waitReason;
 
   return (
-    <main data-skipwait-screen="warm-paths" data-testid="goal-warm-paths" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="warm-paths" data-testid="goal-warm-paths" className="g-scope mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 flex items-center gap-2 text-g-meta text-g-ink-2">
@@ -315,6 +315,6 @@ export default function GoalWarmPaths() {
           <li>LinkedIn emails you a download link, usually within minutes. Unzip it and choose Connections.csv here.</li>
         </ol>
       </section>
-    </main>
+    </div>
   );
 }

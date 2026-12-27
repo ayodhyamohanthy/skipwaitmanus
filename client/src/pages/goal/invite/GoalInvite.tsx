@@ -156,7 +156,7 @@ export default function GoalInvite() {
   const copy = MODE_COPY[mode];
 
   return (
-    <main data-skipwait-screen={isSignedIn ? "invite" : "invite-sign-in"} className="page-content bg-white font-g-sans text-g-ink">
+    <div data-skipwait-screen={isSignedIn ? "invite" : "invite-sign-in"} className="page-content bg-white font-g-sans text-g-ink">
       <Link className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink" href={fromReferrer ? "/referrer-home" : "/explore"}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{fromReferrer ? "Back to referrer home" : "Back to explore"}</Link>
       <div className="mt-6 max-w-[640px]">
         <Kicker>{mode === "request" ? "SEEKER DEMAND" : "REFERRER NETWORK"}</Kicker>
@@ -178,6 +178,6 @@ export default function GoalInvite() {
           ? <RequestPanel key={round} fetchToken={fetchToken} onOtherPath={() => choose("invite")} />
           : <InvitePanel fetchToken={fetchToken} userId={userId ?? null} />}
       </div>
-    </main>
+    </div>
   );
 }

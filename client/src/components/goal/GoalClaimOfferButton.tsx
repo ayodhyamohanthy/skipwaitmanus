@@ -23,7 +23,7 @@ const summaryPaidCheckSchema = z.object({
   }),
 });
 
-export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating";
+export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating" | "landing";
 
 export interface GoalClaimOfferButtonProps {
   /** Override switch for deterministic tests; production defaults to shared EARLY_BIRD_OFFER_ENABLED. */
@@ -46,6 +46,9 @@ const VARIANT_CLASSES: Readonly<Record<ClaimOfferButtonVariant, string>> = {
     "g-hit inline-flex min-h-10 max-gdesk:min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-g-ink bg-g-surface px-3 py-1.5 text-g-badge font-semibold text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
   floating:
     "g-hit inline-flex min-h-10 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+  // Phone landing: a labelled pill in the content column, not a bare icon mid-page.
+  landing:
+    "g-hit inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
 };
 
 /**
@@ -203,6 +206,20 @@ export function GoalClaimOfferButton({
     );
   }
 
+  if (variant === "landing") {
+    return (
+      <a
+        href={CLAIM_OFFER_HREF}
+        data-testid="goal-claim-offer-button"
+        className={cn(VARIANT_CLASSES.landing, className)}
+      >
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span>Claim offer</span>
+        {badge}
+      </a>
+    );
+  }
+
   return (
     <a
       href={CLAIM_OFFER_HREF}
@@ -247,56 +264,32 @@ export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { 
   );
 }
 
-/**
- * Shell helper that reads route + auth paid-plan status and builds matching desktop sidebar
- * and mobile top-bar offer buttons without violating GoalShell's pure presentational boundary.
- */
-export function useShellClaimOfferSlots({
+/** The lazily loaded half of the shell slot: runs the paid-plan check and renders the matching button. */
+export function ShellClaimOfferButton({
   enabled = EARLY_BIRD_OFFER_ENABLED,
   isLoaded,
   isSignedIn,
   getToken,
   onReferrerSurface,
+  variant,
 }: {
   enabled?: boolean;
   isLoaded: boolean;
   isSignedIn: boolean;
   getToken?: () => Promise<string | null>;
   onReferrerSurface: boolean;
+  variant: "sidebar" | "compact";
 }) {
-  const [path] = useLocation();
-  const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(path);
-  const blockedByPlan = useClaimOfferPaidPlanBlocked({
-    enabled,
-    isLoaded,
-    isSignedIn,
-    getToken,
-    onReferrerSurface,
-    currentPath: path,
-  });
-
-  if (!enabled || onReferrerSurface || onPlansRoute || blockedByPlan) {
-    return { desktop: undefined, mobile: undefined };
-  }
-
-  return {
-    desktop: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="sidebar"
-      />
-    ),
-    mobile: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="compact"
-      />
-    ),
-  };
+  const [currentPath] = useLocation();
+  const blockedByPlan = useClaimOfferPaidPlanBlocked({ enabled, isLoaded, isSignedIn, getToken, onReferrerSurface, currentPath });
+  if (!enabled || onReferrerSurface || blockedByPlan) return null;
+  return (
+    <GoalClaimOfferButton
+      enabled={enabled}
+      onReferrerSurface={onReferrerSurface}
+      onPlansRoute={/^\/plans(?:\/|\?|$)/.test(currentPath)}
+      hasActivePaidPlan={false}
+      variant={variant}
+    />
+  );
 }

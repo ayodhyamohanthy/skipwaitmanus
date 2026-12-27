@@ -14,6 +14,7 @@ import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { COOKIE_COPY_EN } from "./cookieCopy";
 
 // PERF-phone-budget-2500-next: the small constants non-landing pages import live in ./landingMeta.
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
@@ -260,6 +261,7 @@ export const GLOBAL_LANDING = {
   h1Sr: "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+  wordmarkLead: "Search open roles at these companies and ask; your request waits free until an employee joins.",
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
@@ -290,14 +292,8 @@ export const GLOBAL_LANDING = {
   navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
-  /** Cookie banner (chrome). */
-  cookieStrong: "Cookies, honestly.",
-  cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
-  cookieAcceptAll: "Accept all",
-  cookieEssential: "Essential only",
-  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
-  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
-  cookieDismiss: "Got it",
+  /** Cookie banner (chrome); the wording lives in ./cookieCopy so the banner does not pull this deck. */
+  ...COOKIE_COPY_EN,
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
@@ -371,6 +367,8 @@ export type LandingGlobalContent = {
   h1Lines: readonly string[];
   h1Sr: string;
   wordmarks: readonly string[];
+  /** I18N-landing-wordmark-lead: the line under the wordmarks. It is copy, not a constant, so every locale says it in its own words. */
+  wordmarkLead: string;
   slotUnknownCompany: string;
   slotNeutralCompany: string;
   barPlaceholder: string;

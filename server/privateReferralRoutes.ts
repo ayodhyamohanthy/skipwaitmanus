@@ -35,7 +35,7 @@ import express, { type Express, type Request, type Response as ExpressResponse }
 import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK, validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
-import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
+import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, getReferralShareCardState, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
 import type { CreateCompanyReferralInput, ReferrerImpactSummary } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { sendReferrerReviewEmail } from "./referrerReviewEmail";
@@ -120,6 +120,10 @@ export type PrivateReferralRouteDeps = {
   appendResumeUploadChunk?: (ownerId: number, input: { sessionId: string; chunkIndex: number; storageKey: string; byteSize: number }) => Promise<{ nextChunkIndex: number; receivedSize: number; alreadyStored: boolean }>;
   claimResumeUploadFinalization?: (ownerId: number, sessionId: string, finalizationOwner: string) => Promise<{ outcome: "missing" | "claimed" | "finalizing" | "completed"; session?: { attachmentId: number | null } }>;
   clearUnattachedResumeUploads?: (ownerId: number) => Promise<{ cleared: number; fileKeys: string[] }>;
+  /** ASK-resume-remove (D-1263): owner-scoped delete of one attachment row; returns its storage key and ask. */
+  removeOwnedReferralAttachment?: (ownerId: number, attachmentId: number) => Promise<{ fileKey: string; referralRequestId?: number | null } | undefined>;
+  /** ASK-resume-remove (D-1263): removes one stored object; a failure is logged and the row stays removed. */
+  storageDelete?: (key: string) => Promise<void>;
   completeResumeUploadSession?: (ownerId: number, sessionId: string, finalizationOwner: string, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   saveVerifiedWorkEmail: (userId: number, email: string) => Promise<{ workEmailDomain?: string | null } | undefined>;
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
@@ -135,7 +139,8 @@ export type PrivateReferralRouteDeps = {
   getReferrerImpactSummary?: (userId: number) => Promise<ReferrerImpactSummary>;
   getOwnedResumeAttachmentForPitch?: (userId: number, attachmentId: number) => Promise<{ id: number; fileKey: string; mimeType: string }>;
   draftSmartReferralPitch?: typeof draftSmartReferralPitch;
-  getOrCreateReferralShareCard?: (userId: number, requestId: number) => Promise<{ shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean }>;
+  getOrCreateReferralShareCard?: (userId: number, requestId: number) => Promise<{ shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean; created?: boolean }>;
+  getReferralShareCardState?: (userId: number, requestId: number) => Promise<{ active: boolean; shareToken: string | null }>;
   revokeReferralShareCard?: (userId: number, requestId: number) => Promise<{ revoked: boolean }>;
   getPublicReferralShareCard?: (shareToken: string) => Promise<{ companyDomain: string; status: ReferralStatus; inviteCode?: string | null } | undefined>;
   getCompanyDirectoryEntry?: (slug: string) => Promise<{ name: string; domains: string[] } | undefined>;
@@ -832,6 +837,44 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try { const identity = await deps.resolveIdentity(req); if (!identity) return res.status(401).json({ error: "Sign in to clear your private draft" }); if (!deps.clearUnattachedResumeUploads) return res.status(503).json({ error: "Draft cleanup is temporarily unavailable" }); const result = await deps.clearUnattachedResumeUploads(identity.account.id); record({ actorUserId: identity.account.id, action: "document.draft_cleared", outcome: "success", resourceType: "attachment", metadata: { cleared: result.cleared } }); res.json({ cleared: result.cleared }); }
     catch { res.status(500).json({ error: "We could not clear your private draft" }); }
   });
+  // ASK-resume-remove (D-1263): the owner removes one of their own resumes; the ask stays in its state.
+  // Owner-scoped and never an oracle: another person's document and a missing id both answer 404.
+  app.delete("/api/documents/:attachmentId", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to remove your document" });
+      const attachmentId = Number(req.params.attachmentId);
+      if (!Number.isInteger(attachmentId) || attachmentId <= 0) return res.status(400).json({ error: "Invalid document reference" });
+      if (!deps.removeOwnedReferralAttachment) return res.status(503).json({ error: "Document removal is temporarily unavailable" });
+      const removed = await deps.removeOwnedReferralAttachment(identity.account.id, attachmentId);
+      if (!removed) return res.status(404).json({ error: "Document not found" });
+      let objectDeleted = false;
+      if (deps.storageDelete) {
+        try { await deps.storageDelete(removed.fileKey); objectDeleted = true; }
+        catch (error) {
+          console.error("[documents] stored object delete failed after removing the attachment row", { attachmentId, error: error instanceof Error ? error.message : String(error) });
+          captureServerError(error instanceof Error ? error : new Error("Stored document delete failed"), { area: "document_remove", attachmentId });
+        }
+      } else {
+        console.error("[documents] no storage delete adapter is configured; the attachment row was removed", { attachmentId });
+      }
+      const requestId = removed.referralRequestId ?? null;
+      try {
+        await deps.recordActivity?.({
+          actorUserId: identity.account.id,
+          action: "document.removed",
+          outcome: "success",
+          resourceType: requestId !== null ? "referral_request" : "attachment",
+          resourceId: requestId ?? attachmentId,
+          metadata: { attachmentId, objectDeleted },
+        });
+      } catch (error) {
+        console.error("[documents] document.removed activity record failed", { attachmentId, error: error instanceof Error ? error.message : String(error) });
+        captureServerError(error instanceof Error ? error : new Error("Document removal activity record failed"), { area: "document_remove_activity", attachmentId });
+      }
+      res.json({ removed: true });
+    } catch { res.status(500).json({ error: "We could not remove this document" }); }
+  });
   app.get("/api/documents/:attachmentId", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req); const attachmentId = Number(req.params.attachmentId);
@@ -1269,6 +1312,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (error instanceof PostRulesAnswersRequiredError) return res.status(400).json({ error: error.message, code: "rules_answers_required" });
       if (error instanceof PostRulesAnswersInvalidError) return res.status(400).json({ error: error.message, code: "invalid_rule_answers" });
       if (error instanceof DuplicatePostRequestError) return res.status(409).json({ error: error.message, code: "one_request_per_post" });
+      // ASK-concurrent-send-deadlock (D-1261, #5463): a database driver failure is a server fault, never a 400
+      // that blames the request, whatever SQL words (document, credit, link, ...) its message happens to hold.
+      if (error instanceof Error && isDriverErrorMessage(error.message)) return res.status(503).json({ error: error.message });
       res.status(error instanceof Error && error.name === "ReferralIdempotencyConflictError" ? 409 : /credit|document|link|company domain|employer behind|submission key|opening/i.test(error instanceof Error ? error.message : "") ? 400 : 500).json({ error: error instanceof Error ? error.message : "We could not send this private referral request" }); }
   });
   app.get("/api/credits/summary", async (req, res) => {
@@ -1542,8 +1588,24 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const card = await (deps.getOrCreateReferralShareCard ?? getOrCreateReferralShareCard)(identity.account.id, requestId);
       const shareUrl = `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(card.shareToken)}`;
       record({ actorUserId: identity.account.id, action: "referral_share_card.created", outcome: "success", resourceType: "referral_share_card", resourceId: requestId, companyDomain: card.companyDomain, metadata: { status: card.status } });
-      res.set("Cache-Control", "private, no-store"); res.status(201).json({ shareToken: card.shareToken, shareUrl, companyDomain: card.companyDomain, status: "accepted" });
+      // D-1250 (2)(b): 201 for a new link, 200 when the active link was reused (the client accepts both).
+      res.set("Cache-Control", "private, no-store"); res.status(card.created === false ? 200 : 201).json({ shareToken: card.shareToken, shareUrl, companyDomain: card.companyDomain, status: "accepted" });
     } catch (error) { const message = error instanceof Error ? error.message : "We could not create a share card"; res.status(SHARE_CARD_NOT_ELIGIBLE.test(message) ? 403 : 500).json({ error: message }); }
+  });
+  app.get("/api/referral-share-cards/:requestId", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req); const requestId = Number(req.params.requestId);
+      if (!identity) return res.status(401).json({ error: "Sign in to view your share link" });
+      if (!Number.isInteger(requestId) || requestId <= 0) return res.status(400).json({ error: "Invalid referral reference" });
+      const state = await (deps.getReferralShareCardState ?? getReferralShareCardState)(identity.account.id, requestId);
+      const active = Boolean(state.active && state.shareToken);
+      const shareUrl = active ? `${publicOutboundOrigin(req)}/share-card/${encodeURIComponent(state.shareToken as string)}` : null;
+      res.set("Cache-Control", "private, no-store"); res.json({ active, shareUrl });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (SHARE_CARD_NOT_ELIGIBLE.test(message)) return res.status(403).json({ error: message });
+      res.status(500).json({ error: "We could not check your share link" });
+    }
   });
   app.delete("/api/referral-share-cards/:requestId", async (req, res) => {
     try {
@@ -1749,9 +1811,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
       const referrerSearch = verified && !skipHomeSections
         ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
-      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
+      const [preferences, fresh, saved, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
+        // REFERRER-home-waiting-truth: the asks this referrer opened and has not decided. scope=new drops them, so a
+        // home without this section calls the queue clear while /queue still lists the ask. Same helper as inboxNew.
+        section("inboxSaved", () => loadInbox(userId, "saved"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
         section("profile", () => (deps.getMyProfile ?? getMyProfile)(userId), skipHomeSections),
         section("impact", () => (deps.getPrivateReferrerImpactSummary ?? getPrivateReferrerImpactSummary)(userId), skipHomeSections),
@@ -1768,7 +1833,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           ...(openReferralsAvailable === null ? {} : { openReferralsAvailable }),
           ...(referrerSearchAvailable === null ? {} : { referrerSearchAvailable }),
         },
-        preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
+        preferences, inboxNew: fresh, inboxSaved: saved, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
       });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });

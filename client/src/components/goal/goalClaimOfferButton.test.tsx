@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { PLAN_FAMILY } from "@shared/planFamily";
 import { GoalClaimOfferButton, LandingClaimOfferPill, useClaimOfferPaidPlanBlocked } from "./GoalClaimOfferButton";
+import { GoalShell } from "./GoalShell";
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/explore", vi.fn()],
@@ -70,6 +71,42 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     expect(link.textContent).toBe("");
     expect(link.querySelector("svg")).toBeTruthy();
     expect(link.className).toContain("min-w-11");
+  });
+
+  // OFFER-claim-button-shell (25 Dec 2026): the phone landing rendered the bare icon-only compact
+  // variant mid-page; the full-width landing has room for the labelled pill the packet §3.1 (2) asks for.
+  it("renders the phone landing pill with a visible Claim offer label, not a bare icon", () => {
+    render(<GoalClaimOfferButton enabled variant="landing" />);
+    const link = screen.getByRole("link", { name: /Claim offer/i });
+    expect(link.getAttribute("href")).toBe(CLAIM_OFFER_HREF);
+    expect(link.hasAttribute("data-g-primary")).toBe(false);
+    expect(link.textContent).toContain("Claim offer");
+    expect(link.textContent).toContain("BETA");
+    expect(link.querySelector("svg")).toBeTruthy();
+    expect(link.className).toContain("min-h-11");
+    expect(link.className).not.toContain("w-full");
+  });
+
+  // OFFER-claim-button-shell (25 Dec 2026): the phone top-bar pill was hidden below 500px by
+  // max-[500px]:hidden (OPEN-release 996acbb33), so /explore at 390 and 320 showed no Claim offer.
+  it("shows the phone top-bar claim offer slot at 320 and 390 without the old 500px hide", () => {
+    render(
+      <GoalShell
+        active="find"
+        verifiedReferrer={false}
+        pageTitle="Find a referral"
+        credits={null}
+        account={{ initials: "AB" }}
+        alertsHref="/alerts"
+        phoneClaimOfferSlot={<GoalClaimOfferButton enabled variant="compact" />}
+      >
+        <p>content</p>
+      </GoalShell>,
+    );
+    const link = screen.getByRole("link", { name: "Claim offer" });
+    const wrapper = link.parentElement;
+    expect(wrapper?.className).toContain("gdesk:hidden");
+    expect(wrapper?.className).not.toContain("max-[500px]:hidden");
   });
 
   it("suppresses cleanly on referrer surfaces, /plans routes, and active paid subscribers", () => {

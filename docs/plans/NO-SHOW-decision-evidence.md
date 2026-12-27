@@ -43,4 +43,5 @@ Not in scope: any rule change to the no-show ladder (D-1141), the ban keys, the 
 
 ## Status
 
-- NO-SHOW-decision-evidence: todo — registered by CEO review (D-1264) — 2026-12-25.
+- NO-SHOW-decision-evidence: in progress — takeover new-provider-20/deepseekv4.1-flash-1214 · 6f41 — 2026-12-26 — branch agent/queue/no-show-decision-evidence. Salvaged f2a1's red-first tests (`42c059daa`) and built: `listSafetyReportsAdmin` returns the call facts (`callId`, `startsAt`, `minutes`, `proposedByUserId`, `proposedBy`, `seekerAttendance`, `referrerAttendance`; nulls when no call); `safetyReportSchema` gains the optional call fields; `reportCase` adds the call time, duration, proposer and both attendance lines before the thread copy and carries `call`; `GoalAdminReview` renders the two attendance statements side by side in a grid before the decision controls. Focused tests: `safetyRoutes` 5/5, `reviewCases` 3/3, `admin.goal` 20/20, `moderationCase` 8/8, `db.sandboxExclusion` 5/5, `chatMoneyGuardRoutes` 8/8; `pnpm check` pass.
+- NO-SHOW-decision-evidence: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-26 — branch `agent/queue/no-show-decision-evidence`; the red CI on `74dc5a091` was the old-main e2e `Unknown column 'lastFullReadAt'` failure fixed on main by #5698 (`c01b03832`); merged current main and re-running the gate.

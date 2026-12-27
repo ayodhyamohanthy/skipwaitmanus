@@ -25,7 +25,7 @@ vi.mock("./installCapture", async importOriginal => {
 const auth = vi.hoisted(() => ({ isSignedIn: true, userId: "1", getToken: vi.fn(async () => null) }));
 const reads = vi.hoisted(() => ({ access: vi.fn(), asking: vi.fn(), referring: vi.fn() }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
-vi.mock("@/components/referrer-home/referrerData", () => ({ fetchCompanyAccess: reads.access }));
+vi.mock("@/components/referrer-home/referrerApi", () => ({ fetchCompanyAccess: reads.access }));
 vi.mock("@/components/inbox/inboxThreads", () => ({ fetchAskingRows: reads.asking, fetchReferringRows: reads.referring }));
 
 function device(width = 390, ios = false, installed = false) {

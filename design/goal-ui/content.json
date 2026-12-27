@@ -1085,7 +1085,12 @@
     "copyText": "Copy card as text",
     "copyLinkedIn": "Copy for LinkedIn",
     "copied": "Copied.",
-    "note": "Nothing posts itself. The card never names your referrer – their help stays between you two unless they say otherwise."
+    "note": "Nothing posts itself. The card never names your referrer – their help stays between you two unless they say otherwise.",
+    "linkNote": "Copying makes a link that shows only the company and that your request was accepted. Turn it off any time.",
+    "copyLink": "Copy link",
+    "linkOn": "Link on",
+    "turnOffLink": "Turn off link",
+    "linkTurnedOff": "Link turned off. Anyone opening it now sees a private link."
   },
   "companySignal": {
     "intro": "What askers can expect here – from real activity, updated monthly.",

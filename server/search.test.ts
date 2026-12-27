@@ -11,6 +11,7 @@ import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuery
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql, type SQL } from "drizzle-orm";
 import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobRows, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { SEARCH_EMPLOYER_PAGE_CAP } from "./jobExplorerStore";
 import type { JobLinkCatalogJobRow } from "./jobLinkCatalogLookup";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -20,6 +21,7 @@ import type { JobLinkPreview } from "./jobLinkPreview";
 import * as jobPlaces from "./jobPlaces";
 import * as locationSearch from "./locationSearch";
 import * as database from "./db";
+import { careerIo } from "./jobSources/careerRead";
 import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -136,6 +138,57 @@ describe("rankJobTitle and searchCatalogJobs", () => {
     const rows = [job({ id: 1, title: "Engineer", locations: ["Bengaluru"] }), job({ id: 2, title: "Engineer", locations: ["Remote"] })];
     expect(searchCatalogJobs(rows, "bengaluru", SEARCH_JOB_LIMIT).map(row => row.id)).toEqual([1]);
     expect(searchCatalogJobs(rows, "engineer", 1)).toHaveLength(1);
+  });
+});
+
+describe("SEARCH-employer-diversity (D-1270): one employer cannot fill a page", () => {
+  const employer = (id: number) => ({ companyId: id, companySlug: `company-${id}`, companyName: `Company ${id}` });
+  // One employer owns 20 consecutive exact-title rows; four other employers have 20 exact-title rows each.
+  const dominant = Array.from({ length: 20 }, (_, index) => job({
+    id: 1000 + index, title: "Software Engineer", ...employer(1),
+    publishedAt: new Date(Date.UTC(2026, 11, 20, 0, index)).toISOString(),
+  }));
+  const others = [2, 3, 4, 5].flatMap(companyId => Array.from({ length: 20 }, (_, index) => job({
+    id: companyId * 100 + index, title: "Software Engineer", ...employer(companyId),
+    publishedAt: new Date(Date.UTC(2026, 11, 10, 0, index)).toISOString(),
+  })));
+  const catalog = [...dominant, ...others];
+  const countsOf = (rows: readonly CatalogJobRow[]) => {
+    const counts = new Map<number, number>();
+    for (const row of rows) counts.set(row.companyId, (counts.get(row.companyId) ?? 0) + 1);
+    return counts;
+  };
+
+  it("page 1 of 20 has at most 4 from one employer, at least 5 employers, and the first row is the exact-title match", () => {
+    const page = searchCatalogJobs(catalog, "software engineer", 20);
+    expect(page).toHaveLength(20);
+    expect(page[0]?.title).toBe("Software Engineer");
+    expect(Math.max(...countsOf(page).values())).toBeLessThanOrEqual(Math.floor(20 * SEARCH_EMPLOYER_PAGE_CAP));
+    expect(countsOf(page).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it("paging to the end returns every matching row exactly once, each page capped", () => {
+    const all = searchCatalogJobs(catalog, "software engineer", catalog.length);
+    expect(all).toHaveLength(catalog.length);
+    expect(new Set(all.map(row => row.id)).size).toBe(catalog.length);
+    for (let offset = 0; offset < all.length; offset += 20) {
+      const page = all.slice(offset, offset + 20);
+      expect(Math.max(...countsOf(page).values())).toBeLessThanOrEqual(Math.floor(20 * SEARCH_EMPLOYER_PAGE_CAP));
+    }
+  });
+
+  it("a diverse result keeps its order", () => {
+    const diverse = [1, 2, 3, 4, 5].map((companyId, index) => job({
+      id: 500 + index, title: "Software Engineer", ...employer(companyId),
+      publishedAt: new Date(Date.UTC(2026, 11, 20 - index)).toISOString(),
+    }));
+    expect(searchCatalogJobs(diverse, "software engineer", 20).map(row => row.id)).toEqual([500, 501, 502, 503, 504]);
+  });
+
+  it("a named company's own jobs stay first", () => {
+    const own = job({ id: 601, title: "Accountant", ...employer(9), publishedAt: "2026-10-01T00:00:00.000Z" });
+    const mention = job({ id: 602, title: "Coinbase Partnerships Lead", ...employer(1), publishedAt: "2026-12-01T00:00:00.000Z" });
+    expect(searchCatalogJobs([mention, own], "coinbase", SEARCH_JOB_LIMIT, new Set([9])).map(row => row.id)).toEqual([601, 602]);
   });
 });
 
@@ -407,6 +460,22 @@ describe("runUniversalSearch", () => {
     const board = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ readJobPosting, findCatalogJobByBoard: async () => null }));
     expect(board.kind).toBe("job-link");
     expect(board.jobs).toEqual([]);
+  });
+
+  it("D-1211: a pasted careers link on a refused host makes no request, robots.txt included", async () => {
+    const text = vi.spyOn(careerIo, "text").mockResolvedValue({ ok: false, reason: "network_error" });
+    const json = vi.spyOn(careerIo, "json").mockResolvedValue({ ok: false, reason: "network_error" });
+    try {
+      const live = createUniversalSearchDeps(async () => undefined);
+      const result = await runUniversalSearch("https://careers.wipro.com/jobs/123", deps({ readJobPosting: live.readJobPosting }));
+      expect(text).not.toHaveBeenCalled();
+      expect(json).not.toHaveBeenCalled();
+      expect(result.kind).toBe("job-link");
+      expect(result.jobs).toEqual([]);
+    } finally {
+      text.mockRestore();
+      json.mockRestore();
+    }
   });
 
   it("answers a company name from the directory, presence included", async () => {
@@ -3835,6 +3904,57 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
     const pageRank = pageSql.find(entry => entry.sql.includes("CASE"));
     expect(pageRank).toBeDefined();
     expect(candidateSql.some(entry => entry.sql === pageRank!.sql && JSON.stringify(entry.params) === JSON.stringify(pageRank!.params))).toBe(true);
+  });
+
+  it("SEARCH-employer-diversity (D-1270): the candidate and page reads order by the same employer round-robin", async () => {
+    const candidateOrders: SQL[][] = [];
+    const pageOrders: SQL[][] = [];
+    let orders = candidateOrders;
+    const chain = (captured: SQL[][]) => {
+      const node: Record<string, unknown> = {
+        from: () => node,
+        innerJoin: () => node,
+        where: () => node,
+        orderBy: (...expressions: SQL[]) => { captured.push(expressions); return node; },
+        limit: () => node,
+        offset: async () => [],
+        then: (resolve: (value: unknown) => void) => resolve([]),
+      };
+      return node;
+    };
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        if (Object.keys(fields).length === 1 && "id" in fields) {
+          return { from: () => ({ where: () => ({ limit: async () => [] }) }) };
+        }
+        if ("total" in fields) {
+          const node: Record<string, unknown> = {
+            from: () => node, innerJoin: () => node, where: () => node,
+            then: (resolve: (value: unknown) => void) => resolve([{ total: 0, updatedAt: null }]),
+          };
+          return node;
+        }
+        return chain(orders);
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      orders = candidateOrders;
+      await searchCatalogJobRows("engineer", SEARCH_JOB_LIMIT * 5);
+      orders = pageOrders;
+      await searchCatalogJobPage("engineer", SEARCH_JOB_LIMIT, 0);
+    } finally {
+      getDb.mockRestore();
+    }
+    const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+    const employerRank = (entries: ReturnType<typeof render>[]) =>
+      entries.find(entry => entry.sql.includes("ROW_NUMBER() OVER (PARTITION BY") && entry.sql.includes("companyId") && entry.sql.includes("ORDER BY"));
+    const candidateRank = employerRank(candidateOrders.flat().map(render));
+    const pageRank = employerRank(pageOrders.flat().map(render));
+    expect(candidateRank).toBeDefined();
+    expect(pageRank).toBeDefined();
+    expect(candidateRank!.sql).toBe(pageRank!.sql);
+    expect(JSON.stringify(candidateRank!.params)).toBe(JSON.stringify(pageRank!.params));
   });
 });
 

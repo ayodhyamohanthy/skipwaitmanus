@@ -9,7 +9,7 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TRUST_SCORING_ENABLED, twoSidedScoreSummaryResponseSchema } from "@shared/twoSidedScoring";
-import { getJson } from "@/components/referrer-home/referrerData";
+import { getJson } from "@/components/referrer-home/referrerApi";
 import { takePrefetchedTrust } from "@/lib/shellPrefetch";
 
 const LOAD_FAILED = "We could not load your private trust score. Try again.";

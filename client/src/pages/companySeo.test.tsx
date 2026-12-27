@@ -73,12 +73,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.head.innerHTML = ""; document.getElementById("skipwait-company-seo-data")?.remove(); });
 
 describe("directory company SEO navigation", () => {
-  it("keeps matching initial jobs and shared metadata visible while normal reads are pending", () => {
+  it("keeps matching initial jobs and shared metadata visible while normal reads are pending", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
     expect(screen.getByRole("heading", { name: "How to get a referral at Example Works" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
     expect(document.title).toContain("How to get a referral at Example Works");
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/explore/example-works");
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
@@ -88,7 +88,7 @@ describe("directory company SEO navigation", () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
-    const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
+    const jobs = await screen.findByRole("region", { name: "Jobs from the company careers site" });
     fireEvent.click(within(jobs).getByRole("button", { name: /Ask for a referral/ }));
     expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
@@ -99,7 +99,7 @@ describe("directory company SEO navigation", () => {
     const pending = Promise.withResolvers<Response>();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).startsWith("/api/company-seo/") ? pending.promise : response({ company })));
     mount();
-    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
     await act(async () => { pending.resolve(response({ ...ready, state: "empty", jobs: [], total: 0, indexable: false })); });
     await screen.findByText("No listed jobs were found in the latest careers-source check.");
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
@@ -132,9 +132,9 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
     mount();
     await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
-    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
-    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
-    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(await screen.findByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(await screen.findByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(await screen.findByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
   });
 
   it("keeps today's presence line, explainer and share prompt on a ready company page", async () => {
@@ -159,6 +159,24 @@ describe("directory company SEO navigation", () => {
     expect(screen.getAllByRole("button", { name: /Ask for a referral/ }).length).toBeGreaterThan(0);
   });
 
+  // COMPANY-seo-catalogue-fallback (owner, 26 Dec 2026): /explore/salesforce said the careers sources could not be
+  // checked and never asked the endpoint that had the jobs, while /api/companies/salesforce/jobs answered 200 with 50.
+  it("asks the catalogue when the careers-source check is unavailable instead of ending at the outage", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      return url.startsWith("/api/company-seo/") ? response(unavailable, 503) : response({ company });
+    }));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    await waitFor(() => expect(calls.some(url => url.includes("/api/companies/example-works/jobs"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+    // The catalogue renders the presence line itself, so the page must ask for it once, not twice.
+    expect(screen.getAllByText("Request now · goes to Example Works employees as they join")).toHaveLength(1);
+  });
+
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
     const ready = documentFor();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? { ...ready, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
@@ -167,6 +185,28 @@ describe("directory company SEO navigation", () => {
     expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open Example Works’s website/ }).getAttribute("href")).toBe("https://example.com");
     expect(screen.queryByText(/No listed jobs were found/)).toBeNull();
+  });
+
+  // COMPANY-seo-retry-rule (owner, 26 Dec 2026): whether a retry can succeed decides whether the retry is offered.
+  // unsupported_source means we do not read that company's careers site, so a retry repeats a known failure; the
+  // reason is now said in the copy and the only useful action is asking for the company.
+  it("offers no retry that cannot change the answer, and says why, when the careers site is not one we read", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, reason: "unsupported_source" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We don’t read Example Works’s careers site yet, so we can’t say which jobs are open.");
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.queryByText("We couldn’t check the careers sources. This does not mean there are no jobs.")).toBeNull();
+  });
+
+  it("keeps the retry and today's copy when the failure is one that can clear", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, reason: "read_failed" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
   });
 
   it("cannot bleed a bootstrap or selected drawer into another company", async () => {

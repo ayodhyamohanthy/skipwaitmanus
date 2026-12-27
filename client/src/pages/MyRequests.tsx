@@ -5,7 +5,7 @@
 // (owner, Nov 24 2026) removed the Oct 21 sample rows, so every seeker with no
 // asks gets the same honest empty state.
 import { LockKeyhole, Plus } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
@@ -27,7 +27,7 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { askView } from "@/components/requests/askView";
-import { companyIdentity } from "@/components/inbox/inboxThreads";
+import { companyIdentityOf as companyIdentity } from "@shared/companies";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
 import { seekerPassedCopy } from "@/components/thread/threadModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
@@ -36,6 +36,7 @@ import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToRef
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
+import { hasPrefetchedRequests } from "@/lib/requestsPrefetch";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
@@ -279,22 +280,25 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   // under the seeker; a later refetch, such as opening its tab, never blanks the page again.
   const inboxSettling = openToReferralsEnabled && !inboxQuery.isFetched;
   const loading = isSignedIn && (requestsQuery.isPending || inboxSettling || (requestsQuery.isError && requestsQuery.isFetching));
-  const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // PERF-phone-budget-2500-next: the early answers sw-prefetch.js started resolve straight away; holding the
+  // skeleton for its minimum visible time would only delay the ready page on a slow phone.
+  const earlyRead = useRef(hasPrefetchedRequests()).current;
+  const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyRead ? 0 : 300 });
 
   const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
 
   if (!isLoaded) {
     return shell(
-      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
-      </main>,
+      </div>,
     );
   }
 
   if (!isSignedIn) {
     return shell(
-      <main data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
@@ -302,7 +306,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
           <p className="mt-1 text-g-meta text-g-ink-2">Return to your private request updates. We show routing, claim, and real decisions only.</p>
           <GoalButton variant="primary" className="mt-4" onClick={() => openSignIn()}>Secure sign in</GoalButton>
         </section>
-      </main>,
+      </div>,
     );
   }
 
@@ -459,13 +463,13 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   }
 
   return shell(
-    <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+    <div data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {ready ? <GroupProposalEntry /> : null}
       {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
-    </main>,
+    </div>,
   );
 }
 

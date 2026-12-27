@@ -181,7 +181,7 @@ async function preferenceStateOf(page, { status, route, finalPath }) {
   try {
     if (status !== 200) return "unavailable";
     if (finalPath !== route || pathOf(page.url()) !== route) return "redirected";
-    const screen = page.locator(`main[data-skipwait-screen="${route.slice(1)}"]`);
+    const screen = page.locator(`[data-skipwait-screen="${route.slice(1)}"]`);
     const step = screen.getByRole("region", { name: "Your next step", exact: true });
     const text = (scope, value) => scope.getByText(value, { exact: true }).isVisible();
     const control = (scope, role, name) => scope.getByRole(role, { name, exact: true }).isVisible();

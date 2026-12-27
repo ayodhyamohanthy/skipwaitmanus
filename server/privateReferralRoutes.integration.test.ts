@@ -631,3 +631,90 @@ describe("smart-pitch canonical AI admission identity", () => {
     expect(draftSmartReferralPitch).toHaveBeenCalledWith({ canonicalPersonId: 41001, companyDomain: "acme.test", targetRoleUrl: "https://careers.acme.test/jobs/design", resumeUrl: "https://signed.example.test/resume.pdf", resumeMimeType: "application/pdf" });
   });
 });
+
+describe("DELETE /api/documents/:attachmentId (ASK-resume-remove, D-1263)", () => {
+  function setup(options: { failStorageDelete?: boolean } = {}) {
+    const app = express();
+    app.use(express.json());
+    const activity: Array<{ action: string; outcome?: string; resourceType?: string; resourceId?: string | number; metadata?: Record<string, unknown> }> = [];
+    const attachments = new Map<number, { id: number; ownerId: number; fileName: string; fileKey: string; referralRequestId: number | null }>([
+      [77, { id: 77, ownerId: 1, fileName: "Avery_Lee_Resume.pdf", fileKey: "private/resume.pdf", referralRequestId: 501 }],
+    ]);
+    const requests = new Map<number, { id: number; status: string }>([[501, { id: 501, status: "pending" }]]);
+    const storageDelete = vi.fn(async (_key: string) => { if (options.failStorageDelete) throw new Error("storage down"); });
+    const removeOwnedReferralAttachment = vi.fn(async (ownerId: number, attachmentId: number) => {
+      const row = attachments.get(attachmentId);
+      if (!row || row.ownerId !== ownerId) return undefined;
+      attachments.delete(attachmentId);
+      return { fileKey: row.fileKey, referralRequestId: row.referralRequestId };
+    });
+    const identities = new Map([
+      ["seeker", { account: { id: 1, openId: "workos-seeker" } }],
+      ["outsider", { account: { id: 3, openId: "workos-outsider" } }],
+    ]);
+    registerPrivateReferralRoutes(app, {
+      getBlockedReferralRequestIds: async () => new Set<number>(),
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))),
+      removeOwnedReferralAttachment,
+      storageDelete,
+      recordActivity: async input => { activity.push(input); },
+    } as unknown as PrivateReferralRouteDeps);
+    return { app, activity, attachments, requests, storageDelete, removeOwnedReferralAttachment };
+  }
+
+  it("requires sign-in (401) and deletes nothing", async () => {
+    const { app, attachments, storageDelete, removeOwnedReferralAttachment } = setup();
+    const response = await request(app).delete("/api/documents/77");
+    expect(response.status).toBe(401);
+    expect(removeOwnedReferralAttachment).not.toHaveBeenCalled();
+    expect(storageDelete).not.toHaveBeenCalled();
+    expect(attachments.has(77)).toBe(true);
+  });
+
+  it("answers 404 for another person's document and for a missing id, never an oracle", async () => {
+    const { app, attachments, storageDelete, removeOwnedReferralAttachment } = setup();
+    const other = await request(app).delete("/api/documents/77").set("x-test-user", "outsider");
+    expect(other.status).toBe(404);
+    const missing = await request(app).delete("/api/documents/999").set("x-test-user", "seeker");
+    expect(missing.status).toBe(404);
+    expect(removeOwnedReferralAttachment).toHaveBeenCalledWith(3, 77);
+    expect(removeOwnedReferralAttachment).toHaveBeenCalledWith(1, 999);
+    expect(storageDelete).not.toHaveBeenCalled();
+    expect(attachments.has(77)).toBe(true);
+  });
+
+  it("rejects an invalid document reference without touching the store", async () => {
+    const { app, removeOwnedReferralAttachment } = setup();
+    const response = await request(app).delete("/api/documents/not-a-number").set("x-test-user", "seeker");
+    expect(response.status).toBe(400);
+    expect(removeOwnedReferralAttachment).not.toHaveBeenCalled();
+  });
+
+  it("removes the owner's row and stored object, keeps the ask and its state, and records one document.removed event with no file name", async () => {
+    const { app, activity, attachments, requests, storageDelete, removeOwnedReferralAttachment } = setup();
+    const response = await request(app).delete("/api/documents/77").set("x-test-user", "seeker");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ removed: true });
+    expect(removeOwnedReferralAttachment).toHaveBeenCalledWith(1, 77);
+    expect(storageDelete).toHaveBeenCalledWith("private/resume.pdf");
+    expect(attachments.has(77)).toBe(false);
+    expect(requests.get(501)).toEqual({ id: 501, status: "pending" });
+    const removedEvents = activity.filter(item => item.action === "document.removed");
+    expect(removedEvents).toHaveLength(1);
+    expect(removedEvents[0]).toMatchObject({ action: "document.removed", outcome: "success", resourceType: "referral_request", resourceId: 501 });
+    expect(JSON.stringify(activity)).not.toMatch(/Avery_Lee_Resume|resume\.pdf/);
+  });
+
+  it("still removes the row when the object delete fails, and logs the failure", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { app, activity, attachments, storageDelete } = setup({ failStorageDelete: true });
+      const response = await request(app).delete("/api/documents/77").set("x-test-user", "seeker");
+      expect(response.status).toBe(200);
+      expect(attachments.has(77)).toBe(false);
+      expect(storageDelete).toHaveBeenCalledWith("private/resume.pdf");
+      expect(error).toHaveBeenCalled();
+      expect(activity.filter(item => item.action === "document.removed")).toHaveLength(1);
+    } finally { error.mockRestore(); }
+  });
+});

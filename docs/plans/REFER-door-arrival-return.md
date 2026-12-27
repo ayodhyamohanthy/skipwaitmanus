@@ -165,4 +165,6 @@ session.
 
 ## Status
 
+- REFER-door-arrival-return: done — 35daab825 — new-provider-19/deepseekv4.1-flash-1214 · efc9, 2026-12-26 — took over from new-provider-14 · 0372. One destination rule (`referDoorSignInReturnTo`): valid arrival company + positive safe-integer request → `/referrer?request=<n>` (beats an explicit `returnTo`); else a safe same-origin `returnTo`; else `/referrer-setup`; used by Accept, Pass, Continue and the header Sign in; the door stays fetch-free and makes no decision before sign-in. Red-first tests: `shared/referDoorArrival.test.ts`, `client/src/lib/referrerSignIn.test.ts`, `client/src/pages/referDoor.test.tsx`, `client/src/pages/signInGoal.test.tsx`, `e2e/referrer-sign-in.e2e.ts` (arrival link at 390 and 1280). Focused 11 files / 290 tests, `pnpm check`, `node scripts/design-token-audit.mjs` and `pnpm build` pass; e2e not run locally (no MySQL), CI runs it; live href probe at 1280 and 390 after deploy.
+- REFER-door-arrival-return: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0372 — 2026-12-25 — branch agent/queue/refer-door-arrival-return.
 - REFER-door-arrival-return: todo — registered by CEO review (D-1269) — 2026-12-25.

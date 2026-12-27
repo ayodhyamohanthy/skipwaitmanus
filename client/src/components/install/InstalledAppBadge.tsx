@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
+import { fetchCompanyAccess } from "@/components/referrer-home/referrerApi";
 import { fetchAskingRows, fetchReferringRows } from "@/components/inbox/inboxThreads";
 import { isInstalledApp } from "./installSupport";
 import { inboxUnreadCount, updateAppBadge } from "@/lib/appBadge";

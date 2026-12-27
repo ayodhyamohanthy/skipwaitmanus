@@ -5,7 +5,6 @@
 // the six baked-in cards, hero footer with the qualifier line and motion control, then the black
 // story band. LandingFaq and LandingFooter close the page. Header/hero/story render through the
 // shared pieces in goal/home, which the prerendered snapshot also renders, so they cannot drift.
-import CookieConsent from "@/components/CookieConsent";
 import { LandingClaimOfferPill } from "@/components/goal/GoalClaimOfferButton";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { LandingFooter } from "./goal/how-it-works/LandingProofSections";
@@ -37,7 +36,6 @@ export default function GoalLandingV9({ heroIsland = false }: { heroIsland?: boo
       </main>
       <LandingFaq />
       <LandingFooter />
-      <CookieConsent />
       <LandingClaimOfferPill />
     </div>
   );

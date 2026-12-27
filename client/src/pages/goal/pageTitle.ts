@@ -2,9 +2,9 @@
 // The public registry (shared/publicRoutes.ts) owns the crawlable pages; the
 // signed-in and private screens take their short page name from here, so a
 // tab never keeps the landing page's title. The shell only falls back to its
-// page name when the page set none (applyShellTitle in lib/seo.ts).
+// page name when the page set none (applyShellTitle in lib/pageTitle.ts).
 import { useEffect } from "react";
-import { applyPageTitle } from "@/lib/seo";
+import { applyPageTitle } from "@/lib/pageTitle";
 
 export const GOAL_PAGE_TITLES = {
   adminActivity: "Admin activity",

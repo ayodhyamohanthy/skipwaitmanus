@@ -112,11 +112,11 @@ export default function GoalVerifiedHistory() {
   );
 
   const frame = (body: ReactNode) => (
-    <main data-skipwait-screen="verified-history" data-goal-page="verified-history" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="verified-history" data-goal-page="verified-history" className="g-scope mx-auto w-full max-w-xl pb-10">
       <div className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">{header}</div>
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. Changes cannot be saved until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">{body}</div>
-    </main>
+    </div>
   );
 
   if (isLoaded && !isSignedIn) {

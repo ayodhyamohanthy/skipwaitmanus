@@ -376,6 +376,22 @@ describe("Honest catalog read states", () => {
     expect(screen.queryByText("This list is partial and may omit openings.")).toBeNull();
   });
 
+  // JOBS-workday-count-unobservable (D-1283, owner, 26 Dec 2026): a listing whose pass ended at the reader's cap says
+  // beside the count that the number is a boundary, not the board's size.
+  it("says the reader stopped at its posting cap beside the count when the pass ended at the cap", async () => {
+    stubCatalog({ ...catalog, passEndedAt: "cap" });
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByTestId("company-jobs-pass-cap").textContent).toMatch(/2,000 postings/);
+  });
+
+  it("does not say the posting cap was reached when the board was read without hitting it", async () => {
+    stubCatalog(catalog);
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.queryByTestId("company-jobs-pass-cap")).toBeNull();
+  });
+
   it.each(["complete", "partial"] as const)("limits the %s inventory claim to the actual source", async completeness => {
     stubCatalog({ ...catalog, completeness, jobs: [] });
     renderJobs();

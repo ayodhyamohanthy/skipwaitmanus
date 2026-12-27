@@ -135,6 +135,20 @@ The low tail is bimodal LCP (1.73 s against 2.78-2.93 s). The full body styleshe
 
 **Still open (this row):** after the web deploy, three live Lighthouse runs against https://skipwait.me/ with the same instrument. The bar is worst of three at or above 90. If it holds, the row is done. If not, the low-tail lever above is the next build.
 
+## Verification re-sync (26 Dec 2026, live)
+
+Verification re-sync (D-986) of PR #5544 (merge `1e8581c9f`, head `ab7d98860`), which is live in web `e6b826bc5` (the live page's `<meta name="git-commit">`; `1e8581c9f` is an ancestor of it). The live HTML carries `style[data-sw-critical]` in the head and the two `SW Instrument Sans` preloads at the top of `<body>`.
+
+Instrument: Lighthouse 12.8.2 mobile, simulated throttling (150 ms RTT, 1.64 Mbps, 4x CPU), fresh profile, cache-busted (`?lh=verify-1..3`), three runs against `https://skipwait.me/`, 26 Dec 2026:
+
+| Run | Performance | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|
+| 1 | 98 | 1.9 s | 1.9 s | 0 ms | 0 |
+| 2 | 92 | 2.3 s | 2.3 s | 0 ms | 0 |
+| 3 | 96 | 1.2 s | 1.2 s | 0 ms | 0 |
+
+Worst of three: **92**, at or above the 90 bar and above the 57 best-in-class (LinkedIn). No render-blocking resource is reported; the LCP element is `span.sw-heading-line`; run 2: 95 requests, 782 KiB total byte weight, 171 KiB unused JS, bootup 0.2 s, main-thread 0.9 s. The remaining live acceptance leg is met; the row is done.
+
 ## Sources
 
 - Issues [#5047](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5047), [#5052](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5052), [#5053](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5053) (measured 23 Dec 2026, sha `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`).
@@ -149,3 +163,4 @@ The low tail is bimodal LCP (1.73 s against 2.78-2.93 s). The full body styleshe
 - PERF-landing-perf: D-942 resync readback — Claude Code · 7b00 — 2026-12-25 — row stays `todo` on the fresh carrier `agent/queue/perf-landing-perf-20261225`: the landed report `d454079f1` covered #5504's first slice only, as db76's `green` report `ccf27c05b` corrects (live worst 78 against the 90 bar), so no status change (D-1129 (2), D-1125).
 - PERF-landing-perf: in progress — Claude Code · db76 — 2026-12-25 — branch agent/queue/perf-landing-perf-20261225
 - PERF-landing-perf: review — Claude Code · db76 — 2026-12-25 — head font preloads moved to `<body>`, parse-time scroll read removed, fallback faces matched to the brand font (0 line-break differences at 22 widths). Delayed-asset harness 64 → median 93; live leg after the web deploy decides the 90 bar.
+- PERF-landing-perf: done — 1e8581c9f — new-provider-20/deepseekv4.1-flash-1214 · ad50 — 2026-12-26 — verification re-sync (D-986): PR #5544 merged as `1e8581c9f` and is live in web `e6b826bc5`; three live Lighthouse 12.8.2 mobile runs against https://skipwait.me/ scored 98 / 92 / 96, worst 92 ≥ 90 bar (TBT 0 ms, CLS 0, no render-blocking resource).

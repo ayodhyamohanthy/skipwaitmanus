@@ -33,7 +33,7 @@ export default function GoalSuggestCompany() {
   const siteOk = SITE_PATTERN.test(website.trim());
 
   if (!isSignedIn) {
-    return <main data-skipwait-screen="suggest-company-sign-in" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
+    return <div data-skipwait-screen="suggest-company-sign-in" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">Bring a company onto skipwait.</h1>
         <p className="mt-2 text-g-meta text-g-ink-2">Real employers only. We review every suggestion before it appears.</p>
@@ -43,7 +43,7 @@ export default function GoalSuggestCompany() {
         <p className="mt-2 text-g-label text-g-ink">Sign in so we can follow up once reviewers look at your suggestion.</p>
         <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
       </section>
-    </main>;
+    </div>;
   }
 
   const submit = async () => {
@@ -61,7 +61,7 @@ export default function GoalSuggestCompany() {
   };
 
   if (sentName !== null) {
-    return <main data-skipwait-screen="suggest-company-done" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
+    return <div data-skipwait-screen="suggest-company-done" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">Bring a company onto skipwait.</h1>
         <p className="mt-2 flex items-center gap-2 text-g-meta text-g-ink-2">
@@ -74,12 +74,12 @@ export default function GoalSuggestCompany() {
         <div className="mt-4"><GoalButton variant="primary" asChild>{role === "employee" ? <Link href="/verify">Verify work email</Link> : <Link href="/invite?mode=invite">Invite someone</Link>}</GoalButton></div>
       </section>
       <p className="mx-4 text-g-meta text-g-ink-3 gdesk:mx-5">You can suggest up to 3 companies a day.</p>
-    </main>;
+    </div>;
   }
 
   const blockedReason = submitting ? "Sending…" : name.trim().length < 2 ? "Name the company first" : !siteOk ? "Add the company website" : listed ? `${listed.name} is already listed` : undefined;
 
-  return <main data-skipwait-screen="suggest-company" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
+  return <div data-skipwait-screen="suggest-company" data-testid="goal-suggest-company" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
     <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
       <h1 className="text-g-display text-g-ink">Bring a company onto skipwait.</h1>
       <p className="mt-2 text-g-meta text-g-ink-2">Real employers only. We review every suggestion before it appears.</p>
@@ -103,5 +103,5 @@ export default function GoalSuggestCompany() {
         <div><GoalButton variant="primary" disabledReason={blockedReason} onClick={() => { void submit(); }}>{submitting ? "Sending…" : "Submit for review"}</GoalButton></div>
       </div>
     </section>
-  </main>;
+  </div>;
 }

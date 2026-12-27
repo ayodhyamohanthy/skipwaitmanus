@@ -8,13 +8,13 @@
 //   and answers "unavailable" (503) rather than an invented empty page when nothing current exists.
 import { createHash } from "node:crypto";
 import {
-  COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
+  COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_STALE_MAX_AGE_MS, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
   companySeoRedirectPath, createCompanySeoResolverCache,
   type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage, type CompanySeoResolution,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
-import { COMPANY_SEO_OPEN_FRESH_MS, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
+import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
 import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
 import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
@@ -49,8 +49,15 @@ export type CompanySeoAnswer =
   /** Neither the directory nor the store could be read, so no identity can be described. */
   | { kind: "unreadable" };
 
-/** Sanitized telemetry: closed codes only, never a query, a person or a provider body. */
-export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide" };
+/**
+ * Sanitized telemetry: closed codes only, never a query, a person or a provider body.
+ *
+ * `reason` is the closed failure code the outcome already carried ("read_failed", "source_failing",
+ * "stale_source", "unsupported_source", "invalid_name", "identity_degraded"), kept on the event instead of being
+ * replaced by "error" (owner, 26 Dec 2026). A stuck domain reported 25 captured errors with the one field that says
+ * why every one of them failed computed and then dropped.
+ */
+export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide"; reason?: string };
 
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
@@ -79,20 +86,25 @@ export function notFoundDocument(nowMs: number): CompanySeoDocument {
   });
 }
 
-function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument {
+function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number, reason?: CompanySeoSourceFailure): CompanySeoDocument {
   return createCompanySeoDocumentSchema(() => nowMs).parse({
     version: 1, state: "unavailable", identity, canonicalPath: canonicalOf(identity), name, officialWebsite: officialWebsiteOf(identity.domain),
     jobs: [], sources: [], checkedAt: null, total: null, truncated: false,
     generatedAt: iso(nowMs), validUntil: iso(nowMs + COMPANY_SEO_FAILURE_TTL_MS),
-    digest: digestOf({ state: "unavailable", identity, name }), indexable: false, presence,
+    digest: digestOf({ state: "unavailable", identity, name, ...(reason ? { reason } : {}) }), indexable: false, presence,
     ...(demand !== undefined && identity.kind === "directory" ? { demand } : {}),
+    ...(reason ? { reason } : {}),
   });
 }
 
 /** The strict public document for a stored snapshot plus fresh presence/demand, or null when it is no longer valid. */
-export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument | null {
+export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number, stale = false): CompanySeoDocument | null {
   const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse({
-    ...snapshot.payload, presence, indexable: snapshot.payload.state === "ready",
+    ...snapshot.payload, presence,
+    // COMPANY-seo-stale-copy: a copy served past its validity says so on the document and is never indexable, so a
+    // crawler is never told that old listings are current and the page can say when they were last checked.
+    indexable: !stale && snapshot.payload.state === "ready",
+    ...(stale ? { listingsStale: true as const } : {}),
     ...(demand !== undefined && snapshot.payload.identity.kind === "directory" ? { demand } : {}),
   });
   return parsed.success ? parsed.data : null;
@@ -126,6 +138,9 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
   const refreshFailures = new Map<string, number>();
+  // COMPANY-seo-unavailable-reason: the closed code of the last failure for this domain, so the document a visitor
+  // gets while it is failing says why. Not persisted: it is the reason of the last attempt this process saw.
+  const lastFailureReason = new Map<string, CompanySeoSourceFailure>();
   // Names discovery proved for a domain, so a failed board read still says whose page it is (bounded, oldest out).
   const provenNames = new Map<string, string>();
   const rememberName = (domain: string, name: string) => {
@@ -201,14 +216,20 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     const failed = (outcome: string) => {
       const streak = (refreshFailures.get(key) ?? 0) + 1;
       refreshFailures.set(key, streak);
+      const code = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      if (code && (COMPANY_SEO_SOURCE_FAILURES as readonly string[]).includes(code)) lastFailureReason.set(key, code as CompanySeoSourceFailure);
       // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
       const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
-      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind });
+      // The outcome already names the closed code ("unavailable:read_failed"); keep it on the event so a captured
+      // error says which one it was. A run that threw carries no code, so the field stays absent.
+      const reason = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind, ...(reason ? { reason } : {}) });
     };
     void run.then(
       result => {
         if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
         refreshFailures.delete(key);
+        lastFailureReason.delete(key);
         record({ event: "refresh", outcome: result, kind: target.kind });
       },
       () => failed("error"),
@@ -216,13 +237,20 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     return run;
   }
 
-  async function currentSnapshot(target: CompanySeoTarget, nowMs: number): Promise<CompanySeoStoredSnapshot | null> {
+  async function currentSnapshot(target: CompanySeoTarget, nowMs: number, allowStaleMs = 0): Promise<{ snapshot: CompanySeoStoredSnapshot; stale: boolean } | null> {
     const read = await deps.store.readByDomain(target.identity.domain, nowMs);
-    if (read.status !== "current") return null;
-    const snapshot = read.snapshot;
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): an expired copy is still a copy. The store hands it back with
+    // `status: "expired"` and this used to return null, so a company we had described an hour ago was answered as
+    // unknown and the request went on to the source until the route's ceiling and then 503'd. Inside the stale bound
+    // it is served, marked and not indexable; past it, null, and the request is answered the old way.
+    const usable = read.status === "current" ? read.snapshot
+      : read.status === "expired" && allowStaleMs > 0 && nowMs - Date.parse(read.snapshot.payload.generatedAt) <= allowStaleMs ? read.snapshot
+        : null;
+    if (!usable) return null;
+    const snapshot = usable;
     if (!sameIdentity(snapshot.payload.identity, target.identity)) return null;
     if (target.kind === "directory" ? snapshot.companyId !== target.company.id : snapshot.companyId !== null) return null;
-    return snapshot;
+    return { snapshot, stale: read.status === "expired" };
   }
 
   async function aggregates(target: CompanySeoTarget, nowMs: number): Promise<{ presence: CompanySeoPresence; demand: PublicDemand | undefined }> {
@@ -236,8 +264,11 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
 
   async function answerFor(target: CompanySeoTarget, clientKey: string | undefined): Promise<CompanySeoAnswer> {
     let snapshot: CompanySeoStoredSnapshot | null = null;
+    let stale = false;
     try {
-      snapshot = await currentSnapshot(target, now());
+      const read = await currentSnapshot(target, now(), COMPANY_SEO_STALE_MAX_AGE_MS);
+      snapshot = read?.snapshot ?? null;
+      stale = read?.stale ?? false;
     } catch {
       snapshot = null;
     }
@@ -256,13 +287,17 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         refreshed = await Promise.race([run.catch(() => "error" as const), wait]);
         clearTimeout(timer);
         if (refreshed === "published" || refreshed === "replay" || refreshed === "stale" || refreshed === "conflict") {
-          try { snapshot = await currentSnapshot(target, now()); } catch { snapshot = null; }
+          try {
+            const reread = await currentSnapshot(target, now());
+            snapshot = reread?.snapshot ?? null;
+            stale = reread?.stale ?? false;
+          } catch { snapshot = null; }
         }
       }
     }
     const nowMs = now();
     const { presence, demand } = await aggregates(target, nowMs);
-    const document = snapshot ? documentFromSnapshot(snapshot, presence, demand, nowMs) : null;
+    const document = snapshot ? documentFromSnapshot(snapshot, presence, demand, nowMs, stale) : null;
     if (document) {
       record({ event: "lookup", outcome: document.state, kind: target.kind });
       return { kind: "document", status: 200, document };
@@ -288,7 +323,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     // document still says state "unavailable", indexable false and no-store, and the lookup event still records
     // outcome "unavailable" with its door, so a thin page is countable in our logs and can never pass for a real one.
     const status = 200;
-    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs, lastFailureReason.get(target.identity.domain)) };
   }
 
   return {

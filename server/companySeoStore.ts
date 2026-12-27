@@ -38,7 +38,12 @@ export interface CompanySeoStoredSnapshot {
   domain: string; companyId: number | null; generation: string; refreshGeneration: string;
   payload: CompanySeoSnapshotPayload; contentLastmod: string | null;
 }
-export type CompanySeoRead = { status: "missing" | "corrupt" | "expired" }
+/**
+ * COMPANY-seo-stale-copy (owner, 27 Dec 2026): an expired row still carries its snapshot. It used to be dropped here,
+ * which left the caller unable to tell "we have never seen this company" from "we described it an hour ago", so the
+ * second case went on to the source and answered 503 for a page we held. The caller decides what to do with it.
+ */
+export type CompanySeoRead = { status: "missing" | "corrupt" } | { status: "expired"; snapshot: CompanySeoStoredSnapshot }
   | { status: "reserved"; refreshGeneration: string } | { status: "current"; snapshot: CompanySeoStoredSnapshot };
 export interface CompanySeoStore {
   reserveRefresh(domain: string, nowMs: number): Promise<string>;
@@ -115,7 +120,7 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         const row = await adapter.read(domain);
         if (!row) return { status: "missing" };
         const result = inspect(row, domain, nowMs);
-        return result.status === "verified" ? result.expired ? { status: "expired" }
+        return result.status === "verified" ? result.expired ? { status: "expired", snapshot: result.snapshot }
           : { status: "current", snapshot: result.snapshot } : result;
       });
     },

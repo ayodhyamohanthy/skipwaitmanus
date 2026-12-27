@@ -194,7 +194,7 @@ describe("H1: every required job starts, and only its own classifier may skip st
     // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
     // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
     // answer, never an event count, a branch, a title or a label.
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}\n");
     for (const job of CLASSIFYING_JOBS) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -409,18 +409,19 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // GATE-unit-ran (23 Dec 2026): the aggregate still always starts, but it reports skipped rather than green
     // when the shard's own classifier says the full suite did not run. The skip reads the shard's published
     // answer, never an event count, a branch, a title or a label.
-    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}\n");
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
     expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
-    // GATE-unit-ran: `always()` stays, so a failed or skipped shard still reaches the aggregate and fails it.
-    // The added term is the shard's own published answer about whether the suite ran, which is what lets the
-    // check report skipped instead of a green that executed nothing.
+    // GATE-unit-ran and GATE-aggregate-never-skips-a-failure (D-1271): `always()` stays, and the shard's own
+    // result is read first, so a failed shard reaches the aggregate and fails it whatever the classifier said.
+    // The suite_ran term only decides the skip when no shard failed - a skipped check must mean "nothing to run",
+    // never "something ran and broke" (#5613 merged that way on 113ac28fc).
     const block = jobBlock(AGGREGATE_JOB);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ always() && needs.test-shard.outputs.suite_ran == 'true' }}"]);
+    expect(jobIfs).toEqual(["    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}"]);
     expect(block).not.toContain("id: classify");
     expect(block).not.toContain(FAST_PATH_GATE);
     expect(block).not.toContain("pnpm install");
@@ -440,9 +441,17 @@ describe("D-351: three unit-test shards under the one required check", () => {
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    // GATE-unit-ran adds one more read of the same shard: its suite_ran output, and nothing else about it.
+    // GATE-unit-ran reads the shard's suite_ran output; GATE-aggregate-never-skips-a-failure (D-1271) also reads
+    // its result, so a failed shard fails this check whatever the classifier said. Both reads are the same job,
+    // and nothing else about it: no other job, branch, prefix or label is consulted.
     expect(runnable.match(/needs\.[a-z-]+\.outputs\.[a-z_]+/g)).toEqual(["needs.test-shard.outputs.suite_ran"]);
-    expect(runnable.match(/needs\./g)).toEqual(["needs.", "needs."]);
+    // Every read names the shard job and nothing else: its result (twice - the condition and the step) and its
+    // suite_ran output. No other job, branch, prefix or label is consulted.
+    expect([...new Set(runnable.match(/needs\.[a-z-]+\.[a-z_.]+/g))].sort()).toEqual([
+      "needs.test-shard.outputs.suite_ran",
+      "needs.test-shard.result",
+    ]);
+    expect(runnable.match(/needs\./g)).toHaveLength(3);
     for (const banned of ["startsWith", "head_ref", "ref_name", "agent/reports/", "agent/review/", "agent/heartbeat/", "agent/architect/", "agent/queue/landing"]) {
       expect(runnable, `the aggregate must not read ${banned}`).not.toContain(banned);
     }
@@ -653,5 +662,41 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
     expect(docs).toContain("id: docs");
     expect(docs).toContain("grep -Ev '^docs/|\\.md$'");
     expect(runnableOf(jobBlock(E2E_JOB))).not.toContain("docs_only");
+  });
+});
+
+// CI-journeys-server-gate (26 Dec 2026): the journeys run the real built server (dist/index.js)
+// against MySQL built by scripts/e2e-server.mjs prepare from drizzle/ and drizzle/deploy/. A
+// server/ or drizzle/ change can break every journey while the pull request's required
+// `e2e journeys` check reads green (#5586, #5656), so those paths must select the journeys on
+// a branch push.
+describe("CI-journeys-server-gate: server and deploy-migration changes run the journeys", () => {
+  function journeyPathPattern(): RegExp {
+    const step = stepNamed(E2E_SHARD_JOB, "Does this change reach a journey?");
+    const match = /grep -Eq '([^']+)'/.exec(step);
+    if (!match) throw new Error("the journey filter step must carry its grep -Eq path regex");
+    return new RegExp(match[1]);
+  }
+
+  it("selects the journeys for a server or deploy-migration change", () => {
+    const pattern = journeyPathPattern();
+    for (const file of [
+      "server/jobSources/catalogSyncStore.ts",
+      "drizzle/schema.ts",
+      "drizzle/deploy/0191_catalog_job_last_full_read.sql",
+    ]) {
+      expect(pattern.test(file), `${file} must select the journeys`).toBe(true);
+    }
+  });
+
+  it("still skips the journeys for docs, a root markdown file and another workflow", () => {
+    const pattern = journeyPathPattern();
+    for (const file of [
+      "docs/plans/CI-speed-dec17.md",
+      "README.md",
+      ".github/workflows/deploy-api.yml",
+    ]) {
+      expect(pattern.test(file), `${file} must not select the journeys`).toBe(false);
+    }
   });
 });

@@ -55,6 +55,12 @@ export function isOpenAskAttachment(attachment: ReferrerAskAttachment): attachme
 }
 
 /**
+ * ASK-resume-remove (D-1263): the seeker removed a resume from a live ask. The referrer's accepted
+ * view carries `resumeRemoved: true` and says so, instead of showing a dead link or a stale copy.
+ */
+export const RESUME_REMOVED_LINE = "Resume removed by the seeker.";
+
+/**
  * FIRSTVISIT-seeker-email-steps (packet §2.4): the allow-listed pre-acceptance summary shown on
  * /email-review/:token before Accept/Decline. Strict so a future internal column can never ride along;
  * role, company, the seeker's note and how many files wait locked. Never the seeker's name or file names.

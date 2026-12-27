@@ -26,11 +26,18 @@ Body: the evidence, the rule, the rating, the strongest counterargument. Same st
 rather than a pipe-delimited cell.
 ```
 
-2. **The ID is still assigned the same way**: fetch `main` and every open branch, take the highest existing ID across
-   them plus one, and re-check after a rebase. `scripts/decision-id-assign.mjs` keeps doing this; it reads the files
-   now instead of the table.
+2. **The ID is assigned where the decision lands, not when the branch opens (D-1275).** A branch that adds a decision
+   opens it as `docs/decisions/D-PENDING-<slug>.md` - the slug is the branch's own, so two lanes never add the same
+   path - with `id: D-PENDING` in its front matter. At merge time run `node scripts/decision-id-assign.mjs`: it gives
+   each pending file the next free id above the highest in the register (the table and the numbered files), renames
+   the file to `D-<id>.md` and rewrites `id:`. Two branches that land in sequence cannot take the same number because
+   the second is assigned against a main that already carries the first's file. `--check` exits non-zero while any
+   placeholder remains, and `scripts/decision-id-check.mjs` refuses a placeholder on `origin/main`; a pull request may
+   carry a placeholder and stay green. The same assigner still numbers `| D-PENDING |` rows in `docs/DECISIONS.md`.
 3. **Two lanes never touch the same bytes.** A lane that adds `docs/decisions/D-1240.md` cannot conflict with a lane
-   that adds `docs/decisions/D-1241.md`, whatever order they merge in.
+   that adds `docs/decisions/D-1241.md`, whatever order they merge in. A placeholder carries its branch's slug for the
+   same reason: two lanes adding `D-PENDING-<slug>.md` with different slugs never conflict, and the assigner renames
+   each to its own `D-<id>.md`.
 4. **The index is generated on demand, never committed and never hand-edited.** `scripts/decisions-index.mjs`
    prints an index of id, date, title, status and affects from the files (`--print`), and `--check` fails only
    when a copy has been committed that no longer matches them. It is not in the repository because it is derived
