@@ -1,6 +1,6 @@
 # QA-verify-recent-fixed-bug-issues: verify and close the ten 22-25 Dec open bug issues already fixed on main
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1373.md) · `agent/queue/qa-verify-recent-fixed-bug-issues` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1377.md) · `agent/queue/qa-verify-recent-fixed-bug-issues` · no dependencies. Implementation needs a separate assignment.
 
 | Field | Value |
 |---|---|
@@ -8,7 +8,7 @@
 | Lane / branch | `qa-verify-recent-fixed-bug-issues` / `agent/queue/qa-verify-recent-fixed-bug-issues` |
 | Depends on | none |
 | Tracked issues | #5478, #5476, #5415, #5290, #5265, #5249, #5226, #4968, #4939, #4737 |
-| Checked | main `e801825d6`, D-1373 |
+| Checked | main `e801825d6`, D-1377 |
 
 ## Why
 
@@ -73,4 +73,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-recent-fixed-bug-issues: todo — D-1373 — registered 28 Dec 2026; no implementation yet.
+- QA-verify-recent-fixed-bug-issues: todo — D-1377 — registered 28 Dec 2026; no implementation yet.
