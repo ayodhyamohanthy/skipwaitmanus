@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
@@ -27,7 +27,10 @@ import { companyDemandDetailResponseSchema, companyDemandListResponseSchema } fr
 // Importing the drawer here, once, before any test renders Explore, means the warm-up finds it in the module cache
 // and settles inside this file instead of after it. Nothing is mocked or skipped, and production still loads the
 // drawer lazily - this only removes the race in the test's own environment.
-await import("./explore/ExploreAskDrawer");
+// Typecheck (28 Dec 2026): a top-level await is not allowed in this file's module setting (TS1378), so the same
+// single import happens once in beforeAll, which still runs before any test in the file renders Explore. The point
+// is unchanged: the drawer settles inside this file instead of after the environment is torn down.
+beforeAll(async () => { await import("./explore/ExploreAskDrawer"); });
 
 const { routeState, searchState, authState, accessState, flag } = vi.hoisted(() => ({
   routeState: { path: "/explore", slug: "wipro" },
