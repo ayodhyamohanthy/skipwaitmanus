@@ -38,4 +38,4 @@ Not in scope: any API, server, route, schema, migration, switch, environment key
 
 ## Status
 
-- REFER-queue-stale-request: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `e30df91e7`.
+- REFER-queue-stale-request: done — ad8077e59 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 63de — 2026-12-28 — branch agent/queue/refer-queue-stale-request. Built: `client/src/pages/MyCompanyInbox.tsx` states one `role="alert"` sentence (`STALE_REQUEST_NOTICE`) when the loaded queue does not hold the valid linked request id — above the list with rows and above the empty state with no rows — cleared on row select, Read next request, J/K and prev/next; present-request rules and invalid/absent params unchanged. Evidence: red-first `client/src/pages/myCompanyInbox.staleRequest.test.tsx` (3 failing before, 7/7 after); `myCompanyInbox*.test.tsx` 11 files / 100 tests pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; live readback pending the merged deploy.

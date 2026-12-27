@@ -25,8 +25,8 @@ const prRun = (id: number, head_sha: string): Run => ({ ...mainRun(id, head_sha)
 const journeyJobs = (head: string, step: { conclusion: string | null } = { conclusion: "success" }): Job[] =>
   [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", ...step }] }));
 
-function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {} }: {
-  green: Run[]; parents?: Record<string, string[]>; prRuns?: Record<string, Run[]>; jobs?: Record<number, Job[]>; files?: Record<string, string[]>;
+function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {}, mergeBaseOf = {} }: {
+  green: Run[]; parents?: Record<string, string[]>; prRuns?: Record<string, Run[]>; jobs?: Record<number, Job[]>; files?: Record<string, string[]>; mergeBaseOf?: Record<string, string>;
 }) {
   return {
     async greenMainRuns(limit: number) { return green.slice(0, limit); },
@@ -34,6 +34,9 @@ function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {} }: {
     async ciRunsOf(sha: string) { return prRuns[sha] ?? []; },
     async ciJobs(id: number) { return jobs[id] ?? []; },
     async compareFiles(base: string, head: string) { return files[`${base}...${head}`] ?? ["scripts/releaseTarget.mjs"]; },
+    // The gate's journey evidence walks from the merge's first parent back to the pull request's merge base, so the
+    // resolver needs the same two reads the gate makes. `mergeBaseOf` names where each merge's branch forked.
+    async mergeBase(_first: string, head: string) { return mergeBaseOf[head] ?? DEPLOYED; },
   };
 }
 
@@ -71,7 +74,9 @@ describe("the deploy target has journey evidence", () => {
     const gh = fake({
       green: [mainRun(30, TIP), mainRun(20, ANCESTOR)],
       parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
-      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)] },
+      // The intervening commit's own green push run: the gate requires it, so the fixture has to carry it, or the
+      // test would be asking the resolver to accept a merge the gate would refuse.
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR]: [mainRun(20, ANCESTOR)] },
       jobs: { 31: journeyJobs(TIP_HEAD) },
     });
     const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
@@ -131,5 +136,32 @@ describe("the resolver's stdout is the sha and nothing else", () => {
   it("sends nothing to stderr when nothing was skipped", () => {
     expect(targetLines({ target: ANCESTOR, gap: [] }).stderr).toEqual([]);
     expect(targetLines({ target: ANCESTOR, gap: [] }).summary).not.toContain("deploy gap:");
+  });
+});
+
+// RELEASE-target-gate-agreement (28 Dec 2026): the resolver selected 6c7e4dba1 on the pull-request journeys of its
+// second parent, and the gate then refused that same commit because a main commit landed between the pull request's
+// merge base and the merge had a red CI run (e42b3b3a0, run 52161912262). The thing that chooses a target and the
+// thing that judges it must read one rule: a merge whose intervening main commit is red is not a target.
+describe("the resolver selects only what the gate will accept", () => {
+  it("steps over a merge whose intervening main commit has a red CI run", async () => {
+    const RED = "9".repeat(40);
+    const MERGE = "8".repeat(40);
+    const HEAD = "7".repeat(40);
+    const gh = fake({
+      green: [mainRun(30, MERGE), mainRun(20, OLDER)],
+      parents: { [MERGE]: [RED, HEAD], [RED]: [DEPLOYED], [OLDER]: [DEPLOYED, OLDER_HEAD] },
+      prRuns: { [HEAD]: [prRun(40, HEAD)], [OLDER_HEAD]: [prRun(41, OLDER_HEAD)] },
+      jobs: { 40: journeyJobs(HEAD), 41: journeyJobs(OLDER_HEAD) },
+      mergeBaseOf: { [HEAD]: DEPLOYED, [OLDER_HEAD]: DEPLOYED },
+      // The intervening commit's own CI run is red: the gate refuses the merge, so the resolver must too.
+      files: {},
+    });
+    const withRed: typeof gh = Object.assign(Object.create(Object.getPrototypeOf(gh)), gh, {
+      async ciRunsOf(sha: string) { return sha === RED ? [{ ...mainRun(99, RED), conclusion: "failure" }] : gh.ciRunsOf(sha); },
+    });
+    const result = await journeyTestedMainTarget({ gh: withRed, deployed: DEPLOYED, isAncestor: descendant });
+    expect(result.target).not.toBe(MERGE);
+    expect(result.gap.some((entry: { sha: string; why: string }) => entry.sha === MERGE && /unproven|concluded failure/.test(entry.why))).toBe(true);
   });
 });

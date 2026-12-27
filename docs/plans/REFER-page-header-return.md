@@ -29,6 +29,7 @@
 - **`client/src/lib/referrerSignIn.test.ts`** — red-first pins: both helpers return each of the seven paths unchanged (query stripped, e.g. `/referrer/impact?tab=1` → `/referrer/impact`), `/queue` never falls back, `/referrer`, `/referrer?view=setup`, `/verify`, `/queue?request=0` and off-origin values still return `/referrer-setup`; update the `/queue` pins at `:135-140,183`.
 - **`client/src/components/appShell.test.tsx`** — update the `:132-141` loop: the six AppShell pages expect `/refer?returnTo=%2F<encoded page>`, `/referrer`, `/referrer-setup` and `/verify` keep `/refer?returnTo=%2Freferrer-setup`, and Give a referral on the referrer pages carries the same door target.
 - **`client/src/components/goal/goalAppShell.signOut.test.tsx`** — the `/queue` signed-out header Sign in expects `/refer?returnTo=%2Fqueue` (update `:85-92`); keep `goalAppShell.identity.test.tsx`'s `/referrer` and `/referrer?request=<n>` pins green.
+- **`client/src/components/goal/goalAppShell.giveReferral.test.tsx`** (added by D-1378 after this row was registered) — update its `/queue` and `/post-opportunity` give-link pins from `/refer?returnTo=%2Freferrer-setup` to `/refer?returnTo=%2Fqueue` and `/refer?returnTo=%2Fpost-opportunity`, matching the kept-page rule; `/conversation/:id` keeps `/refer?returnTo=%2Freferrer-setup` and a non-referrer surface keeps `/refer`.
 - **`docs/plans/REFER-page-header-return.md`** and its row file **`docs/plans/rows/1635-REFER-page-header-return.json`** — row state only.
 
 Not in scope: any login rule, API, server, route, copy, schema, migration, switch, environment key, dependency, price, money, identity, privacy, legal text or ranking-order change; the page body CTAs, `GoalVerify.tsx` and the `/verify?invite=` branch of D-1362.
@@ -54,3 +55,5 @@ Not in scope: any login rule, API, server, route, copy, schema, migration, switc
 ## Status
 
 - REFER-page-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `a761ffdd6`.
+- REFER-page-header-return: in progress — DeepSeek V4.1 Flash 1214 · a20c — 2026-12-28 — branch agent/queue/refer-page-header-return
+- REFER-page-header-return: done — 0a760588a — DeepSeek V4.1 Flash 1214 · a20c — 2026-12-28 — `referrerPageReturnTo` and `referrerDoorReturnTo` keep the seven standalone referrer paths (query and hash dropped) behind the existing request, coverage-invite and `/verify` branches; red-first 162/162 across referrerSignIn, appShell, goalAppShell.signOut, goalAppShell.identity and loginRule; `pnpm check`/`build`, token audit, migration lint and deploy triggers pass on the merged head `1b2b6eb0f`; live readback pending release.

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decideCatchUp, incidentCommitOf, incidentSuperseded, liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
+import { activeDeployFrom, decideCatchUp, incidentCommitOf, incidentSuperseded, liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-web-catch-up (D-388): a web deploy refused while main was red ships by itself once main is green.
 const workflowText = (file: string) => readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), "utf8");
@@ -166,5 +166,30 @@ describe("superseded Deploy Web incidents (D-982)", () => {
     expect(PAGES).toContain('name="git-commit"');
     expect(PAGES).toContain("if (status === 'success')");
     expect(PAGES).toContain("remaining.length > 0");
+  });
+});
+
+// RELEASE-one-target (28 Dec 2026): the loop's tombstone. When the live web already carries the commit the deploy
+// resolver would publish, the catch-up is a no-op even though a newer green main commit exists - because that newer
+// commit is not what a deploy would ship. Before this, the catch-up compared live against the newest green commit,
+// dispatched forever, and every dispatched run was replaced in GitHub's single pending slot before it could start.
+describe("the catch-up and the deploy resolve one target", () => {
+  it("is a no-op when live already carries the resolver's target, even with a newer green main commit", () => {
+    const live = "a".repeat(40);
+    const newer = "b".repeat(40);
+    const decision = decideCatchUp({
+      ciConclusion: "success", ciEvent: "push", ciBranch: "main", ciHead: newer, mainTip: newer,
+      target: live, liveSha: live, liveIsAncestor: true, changedFiles: ["client/src/App.tsx"],
+      paths: ["client/**"], activeDeployForHead: false,
+    });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toContain("already live");
+  });
+
+  it("treats any run that has not completed as in flight, whatever its head", () => {
+    expect(activeDeployFrom([{ status: "completed" }, { status: "pending" }])).toBe(true);
+    expect(activeDeployFrom([{ status: "in_progress" }])).toBe(true);
+    expect(activeDeployFrom([{ status: "completed" }, { status: "completed" }])).toBe(false);
+    expect(activeDeployFrom([])).toBe(false);
   });
 });
