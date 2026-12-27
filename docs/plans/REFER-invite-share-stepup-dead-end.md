@@ -54,3 +54,4 @@
 
 - REFER-invite-share-stepup-dead-end: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-invite-share-stepup-20261227`; `todo`, no implementation yet.
 - REFER-invite-share-stepup-dead-end: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5108 — 2026-12-27 — branch agent/queue/refer-invite-share-stepup-dead-end
+- REFER-invite-share-stepup-dead-end: done — 637514d02 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5108 — 2026-12-27 — ShareStepUp and ClaimStepUp now return the sibling's could-not-check alert with Try again on a failed access read and a Verify your work email link back to the same token path on the unverified state; ClaimStepUp takes the company from the invite landing so the sentence never reads "at .". Red-first 4 failing before / focused 43 passing; check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; live readback pending release.
