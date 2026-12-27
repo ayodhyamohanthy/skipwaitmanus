@@ -17,7 +17,7 @@ vi.mock("@/_core/auth", () => ({
   useUser: () => ({ user: null }),
   SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock("wouter", () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("@/pages/explore/CareersPageLink", () => ({ CareersPageLink: () => null }));
 
@@ -194,5 +194,29 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     const radios = await screen.findAllByRole("radio");
     expect(radios).toHaveLength(7);
     expect(radios.every(radio => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  });
+
+  // REFER-conversation-touch-targets (D-1311, DEVICE_PRINCIPLES §1 rule 2): on a phone the job-posting link, the
+  // resume attachment link and the two footer links are 16-20px text boxes and the message input is 40px tall.
+  // Each gets a 44px phone box (max-gdesk:min-h-11 / max-gdesk:h-12), with desktop boxes unchanged.
+  it("gives the conversation links and the message field a 44px phone target", () => {
+    const withUrl = { ...pending, targetRoleUrl: "https://careers.example.com/jobs/1" };
+    render(<ReferrerConversation {...props} request={withUrl} />);
+    const job = screen.getByRole("link", { name: /Official job posting/ });
+    expect(job.className).toContain("max-gdesk:min-h-11");
+    const report = screen.getByRole("link", { name: "Report or block" });
+    expect(report.className).toContain("max-gdesk:min-h-11");
+    expect(report.className).toContain("max-gdesk:inline-flex");
+    cleanup();
+
+    const acceptedWithFile = { ...acceptedRequest, attachments: [{ id: 1, fileName: "resume.pdf", url: "https://example.test/resume.pdf" }] };
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReferrerConversation {...props} request={acceptedWithFile} role="referrer-claimed" canMessage /></QueryClientProvider>);
+    const file = screen.getByRole("link", { name: "resume.pdf" });
+    expect(file.className).toContain("max-gdesk:min-h-11");
+    expect(file.className).toContain("max-gdesk:inline-flex");
+    const share = screen.getByRole("link", { name: "Share proof" });
+    expect(share.className).toContain("max-gdesk:min-h-11");
+    expect(share.className).toContain("max-gdesk:inline-flex");
+    expect(screen.getByLabelText("Message").className).toContain("max-gdesk:h-12");
   });
 });

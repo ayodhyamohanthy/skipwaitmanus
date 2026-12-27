@@ -12,6 +12,8 @@
   "epic": "ROADMAP",
   "owns": [
     "e2e/devices/journeys.ts",
+    "e2e/devices/acceptStability.ts",
+    "scripts/deviceAcceptStability.test.ts",
     "docs/plans/QA-device-accept-stability-ios.md",
     "docs/plans/tasks/1492-QA-device-accept-stability-ios.json",
     "docs/plans/assignments.json"
