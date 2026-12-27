@@ -80,3 +80,19 @@ a public fact the directory already answers at `/api/companies/:slug`.
   + explainer with no overflow; `GET /api/company-coverage/stripe.com` answers
   `{domain: "stripe.com", state: "waiting", companyName: "Stripe"}`. No price, plan, money, login, identity,
   credit, request, migration or switch change.
+
+- ACTIVATION-coverage-before-resume: the /start line says it plainly, and offers a way forward — 27 Dec 2026 —
+  Instinct. Live 27 Dec at 390 on web `b05c337c0`: `/start` with a real Airbnb job link showed "Company
+  identified: airbnb.com", "Request now · goes to Airbnb employees as they join" and the D-439 explainer. That
+  is the state #99 is about: a skimmer reads it as "Airbnb employees will see it", and the only thing that says
+  otherwise is the phrase "as they join". The owner's own #99 words for this state are "No verified employee
+  yet. You can still send; it waits privately", and the 27 Dec instruction is that the seeker learns before the
+  resume and is not left stuck. So at `/start` only: the waiting line is now "Nobody at <Company> can review
+  your request yet." with "You can still send it. It waits privately, and nothing is spent until a verified
+  <Company> employee joins SkipWait.", and beneath it SEEKER-meanwhile (D-456, live since D-538) lists up to
+  three companies where a verified employee can review the request today, with their matching open jobs, read
+  from `/api/companies/<slug>/similar`. `GET /api/company-coverage/:domain` now also returns the directory's
+  `companySlug` (the same public slug `/explore/<slug>` uses) so the offer needs no second lookup; it is still
+  SELECT-only and carries no person, email, exact count or request (D-174). D-439's label is unchanged on the
+  company page, the ask drawer and `/ask`, where it replaced a bare dead-end label. A failed coverage read still
+  shows nothing extra. No price, plan, money, login, identity, credit, request, migration or switch change.
