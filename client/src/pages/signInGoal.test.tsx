@@ -409,9 +409,25 @@ describe("goal /sign-in: referrer (work-email account only, D-030/D-057/D-494)",
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
   });
 
-  it("the referrer password form's Forgot password link carries intent=referrer", () => {
+  it("the referrer password form's Forgot password link carries intent=referrer and the safe destination (REFER-password-reset-return)", () => {
     stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });
     stubLocation("?intent=referrer&returnTo=%2Fqueue");
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
+    expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/forgot-password?intent=referrer&returnTo=%2Fqueue");
+  });
+
+  it("keeps the waiting request's returnTo on the password form's Forgot password? link (REFER-password-reset-return)", () => {
+    stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });
+    stubLocation("?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
+    expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+  });
+
+  it("a referrer password form with no destination keeps today's Forgot password? link", () => {
+    stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });
+    stubLocation("?intent=referrer");
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
     expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/forgot-password?intent=referrer");
@@ -484,6 +500,32 @@ describe("goal /forgot-password", () => {
     expect(document.body.textContent).toContain("If an account exists for asha@wipro.com, a reset link is on its way. It works for 1 hour, once.");
     expect(primary(container)?.closest("a")?.getAttribute("href")).toBe(referrerSignInHref());
     for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(referrerSignInHref());
+  });
+
+  it("?intent=referrer&returnTo=... keeps the destination on both Back to sign in links and the forgot POST body (REFER-password-reset-return)", async () => {
+    const { calls } = stubFetch({ "/api/auth/password/forgot": { status: 200, body: { ok: true } } });
+    window.history.replaceState({}, "", "/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    const { container } = render(<ForgotPassword />);
+    assertGoalPage(container, FORGOT_PAGE);
+    const expected = "/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123";
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(expected);
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "asha@wipro.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Check your email" })).toBeTruthy();
+    expect(calls).toEqual([{ url: "/api/auth/password/forgot", method: "POST", body: { email: "asha@wipro.com", returnTo: "/referrer?request=123" } }]);
+    expect(primary(container)?.closest("a")?.getAttribute("href")).toBe(expected);
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(expected);
+  });
+
+  it("an unsafe returnTo on the referrer forgot page falls back to /referrer-setup", async () => {
+    const { calls } = stubFetch({ "/api/auth/password/forgot": { status: 200, body: { ok: true } } });
+    window.history.replaceState({}, "", "/forgot-password?intent=referrer&returnTo=https%3A%2F%2Fevil.example%2Fx");
+    render(<ForgotPassword />);
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "asha@wipro.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Check your email" })).toBeTruthy();
+    expect(calls).toEqual([{ url: "/api/auth/password/forgot", method: "POST", body: { email: "asha@wipro.com", returnTo: "/referrer-setup" } }]);
   });
 });
 
@@ -600,6 +642,37 @@ describe("goal /reset-password", () => {
     window.history.replaceState({}, "", "/reset-password?intent=referrer");
     const { container } = render(<ResetPassword />);
     expect(screen.getByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
+    expect(primary(container)?.closest("a")?.getAttribute("href")).toBe("/forgot-password?intent=referrer");
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(referrerSignInHref());
+  });
+
+  it("?intent=referrer&returnTo=... keeps the destination on Back to sign in and Go to sign in (REFER-password-reset-return)", async () => {
+    stubFetch({ "/api/auth/password/reset/confirm": { status: 200, body: { ok: true } } });
+    window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    const { container } = render(<ResetPassword />);
+    const expected = "/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123";
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(expected);
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "longer-pass-1" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "longer-pass-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Reset complete" })).toBeTruthy();
+    expect(primary(container)?.closest("a")?.getAttribute("href")).toBe(expected);
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(expected);
+  });
+
+  it("?intent=referrer&returnTo=... carries the destination on Send a new link when the link is invalid (REFER-password-reset-return)", () => {
+    stubFetch({});
+    window.history.replaceState({}, "", "/reset-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    const { container } = render(<ResetPassword />);
+    expect(screen.getByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
+    expect(primary(container)?.closest("a")?.getAttribute("href")).toBe("/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+  });
+
+  it("an unsafe returnTo on the referrer reset page falls back to /referrer-setup", () => {
+    stubFetch({});
+    window.history.replaceState({}, "", "/reset-password?intent=referrer&returnTo=%2F%2Fevil.example%2Fx");
+    const { container } = render(<ResetPassword />);
     expect(primary(container)?.closest("a")?.getAttribute("href")).toBe("/forgot-password?intent=referrer");
     for (const link of screen.getAllByRole("link", { name: "Back to sign in" })) expect(link.getAttribute("href")).toBe(referrerSignInHref());
   });
