@@ -8,9 +8,16 @@ name: Decision id assign
 # three times and cost two hours in which no tip could be judged and production could not move.
 #
 # This converges instead of gating. It runs on a schedule, assigns anything still pending against
-# origin/main, and pushes only when it changed something. No required check, no merge-path hook: the
+# origin/main, and changes nothing when there is none. No required check, no merge-path hook: the
 # owner's 23 Dec decision removed required status checks and this does not reopen it. A quarter of an
 # hour is the worst case for a placeholder's life on main, and the run is a no-op when there is none.
+#
+# PROCESS-decision-id-assign-push-blocked (27 Dec 2026): the assignment lands through the protected
+# pull-request path (D-082, D-370) - a stable work branch, a pull request, auto-merge (merge commit) on
+# the required checks - instead of `git push origin HEAD:main`, which GitHub refuses with GH013
+# `Required status check "typecheck" is expected`. A pull request opened or updated with GITHUB_TOKEN
+# starts no pull_request workflow run, so CI and CodeQL are dispatched on the branch explicitly; the
+# required checks then report on its head and auto-merge lands it.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -22,6 +29,8 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: write
+  actions: write
 
 jobs:
   assign:
@@ -54,15 +63,50 @@ jobs:
             git status --porcelain
           fi
 
-      - name: Commit and push the assignment
+      # The assignment commit goes on the stable work branch that carries the pull request. Every run starts
+      # from main's tip, so an older commit on the branch is replaced (force-with-lease against the fetched
+      # remote tip; the branch belongs to this workflow only).
+      - name: Commit the assignment on its work branch
         if: steps.changed.outputs.changed == 'true'
         run: |
           set -euo pipefail
+          branch="docs/decision-id-assign-converge"
           git config user.name "decision-id-assign"
           git config user.email "decision-id-assign@users.noreply.github.com"
           git add -A docs
           git commit -m "chore(decisions): assign pending decision ids (scheduled)"
-          git push origin HEAD:main
+          git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || true
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            git push --force-with-lease="refs/heads/$branch:$(git rev-parse "refs/remotes/origin/$branch")" origin "HEAD:refs/heads/$branch"
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+
+      # Open or update the pull request, turn auto-merge (merge commit) on, and dispatch the required checks on
+      # the branch. Dispatch is needed because a pull request created or updated with GITHUB_TOKEN starts no
+      # pull_request workflow run; without it the required checks would never report and auto-merge would wait.
+      - name: Open or update the assignment pull request and dispatch required checks
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          branch="docs/decision-id-assign-converge"
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            body="Automated assignment of pending D-PENDING decision ids by the Decision id assign workflow (D-1275, D-1289; PROCESS-decision-id-assign-push-blocked). It uses the protected pull-request path (D-082, D-370) instead of a direct push to main, which GitHub refuses with GH013 Required status check \"typecheck\" is expected. CI and CodeQL are dispatched on the branch because a pull request opened with GITHUB_TOKEN starts no pull_request run. Run: ${RUN_URL}"
+            gh pr create --base main --head "$branch" \
+              --title "chore(decisions): assign pending decision ids" \
+              --body "$body"
+            existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          fi
+          if [ "$(gh pr view "$existing" --json autoMergeRequest --jq '.autoMergeRequest != null')" != "true" ]; then
+            gh pr merge --auto --merge "$existing"
+          fi
+          gh workflow run ci.yml --ref "$branch"
+          gh workflow run codeql.yml --ref "$branch"
 
       - name: Report the ids that were assigned
         if: steps.changed.outputs.changed == 'true'
@@ -72,4 +116,5 @@ jobs:
             echo '```'
             git show --stat --oneline HEAD
             echo '```'
+            echo "Pull request branch: \`docs/decision-id-assign-converge\`"
           } >> "$GITHUB_STEP_SUMMARY"

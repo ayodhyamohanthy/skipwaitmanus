@@ -140,3 +140,38 @@ describe("decision id assignment for decision files", () => {
     expect(names.filter(name => /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name))).toEqual([]);
   });
 });
+
+// PROCESS-decision-id-assign-push-blocked: the scheduled converge job lands its id assignment through the
+// protected pull-request path (D-082, D-370) instead of a direct push to main, which the required `typecheck`
+// status check refuses (GH013 "Required status check \"typecheck\" is expected"); and it dispatches CI and
+// CodeQL on the assignment branch, because a pull request opened or updated with GITHUB_TOKEN starts no
+// pull_request workflow run (only workflow_dispatch and repository_dispatch escape that rule).
+describe("decision id assign converge workflow", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/decision-id-assign.yml", import.meta.url), "utf8");
+  // Comments explain the old direct push; only the runnable lines are judged.
+  const runText = workflow.split("\n").filter(line => !/^\s*#/.test(line)).join("\n");
+
+  it("never pushes straight to main", () => {
+    expect(runText).not.toMatch(/git push[^\n]*HEAD:main/);
+    expect(runText).not.toMatch(/git push[^\n]*\borigin\s+main\b/);
+  });
+
+  it("lands the assignment through a pull request with auto-merge (merge commit) and no bypass", () => {
+    expect(runText).toMatch(/pull-requests: write/);
+    expect(runText).toMatch(/gh pr create/);
+    expect(runText).toMatch(/gh pr merge --auto --merge/);
+    expect(runText).not.toMatch(/--admin|--squash|--rebase/);
+  });
+
+  it("dispatches required CI and CodeQL on the assignment branch so the required checks report", () => {
+    expect(runText).toMatch(/actions: write/);
+    expect(runText).toMatch(/gh workflow run ci\.yml --ref/);
+    expect(runText).toMatch(/gh workflow run codeql\.yml --ref/);
+  });
+
+  it("keeps the 15-minute schedule, workflow_dispatch and the no-change fast path", () => {
+    expect(runText).toMatch(/cron:\s*"\*\/15 \* \* \* \*"/);
+    expect(runText).toMatch(/workflow_dispatch:/);
+    expect(runText).toMatch(/nothing pending on main/);
+  });
+});
