@@ -116,6 +116,20 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(f.calls).toContain(`/commits/${HEAD}/status?per_page=100`);
   });
 
+  it("DEPLOY-web-own-target: light 5 is green when the served page matches the web target even though it is newer than the live API commit", async () => {
+    // The web deployed its own newest green merge (WEB); the API stays on its older api-runtime commit (API).
+    const f = fixture(API);
+    f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
+    f.data.set(`/commits/${HEAD}/status?per_page=100`, { sha: HEAD, statuses: [
+      { context: "release/web-target", state: "success", description: WEB, created_at: DATE, updated_at: DATE },
+    ] });
+    const result = await f.read();
+    expect(result.sha).toBe(WEB);
+    expect(result.apiSha).toBe(API);
+    expect(result.lights[4]).toMatchObject({ label: "Verified live", state: "green" });
+    expect(result.lights[4].detail).toContain("API serves api-runtime");
+  });
+
   it("REL-web-target-verify: falls back to the run head when the release/web-target status is absent", async () => {
     const f = fixture();
     f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
