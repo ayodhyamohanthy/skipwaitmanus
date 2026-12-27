@@ -39605,7 +39605,7 @@
       "lane": "admin-funnel-ask-drafted",
       "branch": "agent/queue/admin-funnel-ask-drafted",
       "status": "todo",
-      "syncedTo": "D-1322",
+      "syncedTo": "D-1325",
       "dependsOn": [],
       "owns": [
         "shared/activationFunnel.ts",
