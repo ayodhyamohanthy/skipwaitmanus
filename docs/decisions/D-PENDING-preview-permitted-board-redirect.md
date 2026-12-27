@@ -1,5 +1,5 @@
 ---
-id: D-1355
+id: D-PENDING
 date: 2026-12-27
 status: active
 affects: ASK-preview-permitted-board-redirect
