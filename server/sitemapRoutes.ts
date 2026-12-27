@@ -20,6 +20,7 @@ import {
 } from "../shared/sitemap";
 import { catalogJobs } from "../drizzle/schema";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
+import { refusedSnapshotSource } from "./companySeoSources";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { createJobExplorerStore, JOB_SITEMAP_MAX_URLS, JOB_SITEMAP_PAGE_SIZE } from "./jobExplorerStore";
@@ -49,6 +50,9 @@ export function companySeoPublicationFromSnapshot(
   nowMs: number,
 ): CompanySeoPublication | null {
   const payload = snapshot.payload;
+  // JOBS-refused-snapshot: the sitemap feed publishes the same rows, so a copy whose own source is refused is not a
+  // publication at all. Checked on the copy, not on the writer, so it holds for every copy already in the store.
+  if (refusedSnapshotSource(payload)) return null;
   const identity = payload.identity;
   const lookup: CompanySeoLookup = identity.kind === "directory"
     ? { version: 1, kind: "directory", slug: identity.slug }
@@ -78,6 +82,9 @@ function verifiedPublicationFromSnapshot(
   nowMs: number,
 ): CompanySeoPublication | null {
   const payload = snapshot.payload;
+  // JOBS-refused-snapshot: the sitemap feed publishes the same rows, so a copy whose own source is refused is not a
+  // publication at all. Checked on the copy, not on the writer, so it holds for every copy already in the store.
+  if (refusedSnapshotSource(payload)) return null;
   const identity = payload.identity;
   const lookup: CompanySeoLookup = identity.kind === "directory"
     ? { version: 1, kind: "directory", slug: identity.slug }
