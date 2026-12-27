@@ -52,4 +52,4 @@
 
 ## Status
 
-- ADMIN-funnel-drawer-counters: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 27 Dec 2026, main `a620b21f6`; no implementation yet.
+- ADMIN-funnel-drawer-counters: in progress — DeepSeek V4.1 Flash · aa44 — 2026-12-27 — branch agent/queue/admin-funnel-drawer-counters
