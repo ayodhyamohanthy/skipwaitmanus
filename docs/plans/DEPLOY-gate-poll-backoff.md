@@ -57,4 +57,4 @@ Issue [#5811](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5811) (26 
 
 ## Status
 
-- DEPLOY-gate-poll-backoff: todo — registered by CEO review (D-1332; open bug issues focus, no uncovered labeled bug issue) on 27 Dec 2026, main `33515b00b`.
+- DEPLOY-gate-poll-backoff: in progress — ZCode DeepSeek · 7738 — 2026-12-27 — branch agent/queue/deploy-gate-poll-backoff. Doubling poll delay in `poll_product` only (`delay=10`, `sleep "$delay"` at both wait points, doubling clamped to 60 s so the waits are 10, 20, 40, 60, 60 s). Note: the packet's literal cap line `delay=$(( delay < 60 ? delay * 2 : 60 ))` doubles 40 to 80 and contradicts its own stated 60 s ceiling and `10 20 40 60 60` expectation, so the implemented clamp is `delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))`. Red-first `scripts/deployGatedProductProbe.test.ts` failed 3 new assertions on main and passes 7/7 after.
