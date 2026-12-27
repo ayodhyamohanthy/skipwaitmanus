@@ -5,34 +5,13 @@
 // with it off (rollback) nothing is fetched or rendered.
 import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { QueryClient, useQuery } from "@tanstack/react-query";
-import { z } from "zod";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { browserSupportsWebAuthn, usePlatformPasskeySupport } from "@/components/goal/usePlatformPasskeySupport";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
+import { useReferrerPasskeyAvailability, useReferrerPasskeyLead } from "./referrerPasskeyAvailability";
 
-const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
-
-let sharedClient: QueryClient | undefined;
-function availabilityClient(): QueryClient { return (sharedClient ??= new QueryClient()); }
-
-export function useReferrerPasskeyAvailability(active = true) {
-  const query = useQuery({
-    queryKey: ["referrer-passkey-availability"],
-    enabled: active,
-    queryFn: async ({ signal }) => {
-      const response = await fetch("/api/auth/passkey/referrer/availability", { credentials: "same-origin", cache: "no-store", signal });
-      if (!response.ok) throw new Error("Referrer passkey availability could not be checked");
-      return availabilitySchema.parse(await response.json());
-    },
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 0,
-    gcTime: 0,
-  }, availabilityClient());
-  return { enabled: query.isFetchedAfterMount && !query.isFetching && query.data?.enabled === true && !query.isError, pending: query.isPending || query.isFetching };
-}
+export { useReferrerPasskeyAvailability, useReferrerPasskeyLead };
 
 /** "Use a passkey" beside the work-email code. Renders nothing unless the switch is on and the server enables it. */
 export function ReferrerPasskeyButton({ enabled, onSignedIn, primary = false }: { enabled: boolean; onSignedIn?: () => void; primary?: boolean }) {
@@ -67,16 +46,6 @@ export function ReferrerPasskeySkipStep({ onDone }: { onDone: () => void }) {
   const done = useRef(false);
   useEffect(() => { if (done.current) return; done.current = true; onDone(); }, [onDone]);
   return null;
-}
-
-/**
- * D-817: whether the referrer passkey leads on this device: the device's last confirmed sign-in was a
- * referrer passkey, the switch is on, the server enables passkeys and the browser supports WebAuthn.
- * Gates use it to make the work-email link outline only when the passkey button is shown primary.
- */
-export function useReferrerPasskeyLead(active = true): boolean {
-  const { enabled } = useReferrerPasskeyAvailability(REFERRER_PASSKEY_SIGNIN_ENABLED && active);
-  return REFERRER_PASSKEY_SIGNIN_ENABLED && active && enabled && browserSupportsWebAuthn() && shouldLeadWithPasskey("referrer");
 }
 
 /**
