@@ -7,7 +7,7 @@
   "lane": "money-check-included-balance",
   "branch": "agent/queue/money-check-included-balance",
   "status": "todo",
-  "syncedTo": "D-1377",
+  "syncedTo": "D-1385",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
