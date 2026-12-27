@@ -55,3 +55,4 @@ The same defect class was fixed for `listUnmatchedRefunds` by D-803 (`:182-211`,
 ## Status
 
 - Registered by CEO review (D-085, D-515 stand-in; money and funnel numbers focus), 27 Dec 2026, main `44b2f59f0`; build pending.
+- in progress — DeepSeek V4.1 Flash 1214 · e12f — 2026-12-27 — branch agent/queue/money-check-banded-group-review-scans
