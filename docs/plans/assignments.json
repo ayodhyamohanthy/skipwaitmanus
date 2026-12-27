@@ -39573,6 +39573,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, agent-readiness focus: D-443, docs/AGENT_READY.md; D-1263, D-846, D-995, D-1250, D-437, D-434, D-200), 27 Dec 2026, main 04bb4fb4c. The person can remove one attached resume from a live referral request: DELETE /api/documents/:attachmentId (server/privateReferralRoutes.ts:842-876, owner-scoped removeOwnedReferralAttachment at server/db.ts:1656-1666, storage delete, document.removed activity, request stays open; ASK-resume-remove D-1263), wired to the UI at client/src/lib/threadApi.ts:310-313 and client/src/pages/conversation/SeekerConversation.tsx:217-239 ('Remove resume'). The agent API cannot: GET/POST/DELETE /api/agent/v1/resumes (server/seekerAgentRoutes.ts:4024,4039,4081) list and clear only unattached uploads (deps.listResumes filters isNull(referralAttachments.referralRequestId), server/seekerAgentDeps.ts:418-424; deps.clearResumes at :431 calls clearUnattachedResumeUploads, server/db.ts:1640-1646), the agent request view carries only attachmentCount (shared/seekerAgents.ts:177-201 at :190; requestView server/seekerAgentRoutes.ts:1085-1108), no /api/agent/v1/requests/:requestId/resumes route exists, and agent-sent requests do carry attached resumes (server/agentSendApproval.ts:194-214 attaches the chosen or most recent resume). No row or PR covered it (board 1,603 rows on 0926ba51c; open PRs checked 27 Dec 2026 08:50 IST). Fix per packet: add GET /api/agent/v1/requests/:requestId/resumes ({ resumes: [{ id, fileName, createdAt }] } via agentResumeSchema, owner-scoped, 404 not_available for foreign/unknown request) and DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (needs send scope with a new AGENT_ERROR message; owner and request scoped; same row delete, storage delete and document.removed activity as the person route; { removed: true }; agentActLimit; audit detail request id and attachment id only), with new owner+request db helpers beside removeOwnedReferralAttachment, deps in server/seekerAgentDeps.ts, schemas in shared/seekerAgents.ts, red-first server/seekerAgentRequestResumes.test.ts, the two routes in client/public/llms.txt:66 and pinned in scripts/llmsTxt.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-resume-remove.md."
+    },
+    {
+      "id": "REFER-queue-accept-consent-band",
+      "title": "The referral queue's accept step does not pay the consent band, so a first-visit phone can have its acceptance checkbox under the fixed consent card the same way the conversation page did (#5814)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-accept-consent-band.md",
+      "tier": 2,
+      "lane": "refer-queue-accept-consent-band",
+      "branch": "agent/queue/refer-queue-accept-consent-band",
+      "status": "todo",
+      "syncedTo": "D-1309",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+        "docs/plans/REFER-queue-accept-consent-band.md",
+        "docs/plans/tasks/1486-REFER-queue-accept-consent-band.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-153): issue #5814 (26 Dec 2026, Galaxy S23 Ultra device lane) recorded the fixed consent card covering the accept step's acknowledgement checkbox on /conversation/:id; 23b54ae2a (on main) fixed ReferrerConversation by giving its four inline steps STEP_CLASS \"mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]\", paying the band CookieConsent.tsx:186 publishes as --sw-consent-height. The referral queue's accept step (client/src/pages/MyCompanyInbox.tsx:576, #queue-accept-step) still has \"mt-4 scroll-mb-3\" only and no band padding; it opens inline under the buttons and scrollIntoView({block:\"nearest\"}) at :508 stops inside the fixed card's band. /queue is a phone surface (phoneBack/phonePosition at :534-535, max-gdesk rules at :543-560). No row, decision or open PR covers it (checked 27 Dec 2026 on main b8f87761a; open PR #5739 touches MyCompanyInbox only for route assets). Fix per packet: give #queue-accept-step the same scroll-margin and bottom padding classes, red-first test in client/src/pages/myCompanyInbox.acceptStep.test.tsx. No change to the accept flow, copy, data, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/REFER-queue-accept-consent-band.md."
     }
   ]
 }

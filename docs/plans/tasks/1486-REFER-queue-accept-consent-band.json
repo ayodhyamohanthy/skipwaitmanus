@@ -1,0 +1,20 @@
+{
+  "id": "REFER-queue-accept-consent-band",
+  "title": "The referral queue's accept step does not pay the consent band, so a first-visit phone can have its acceptance checkbox under the fixed consent card the same way the conversation page did (#5814)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-accept-consent-band.md",
+  "tier": 2,
+  "lane": "refer-queue-accept-consent-band",
+  "branch": "agent/queue/refer-queue-accept-consent-band",
+  "status": "todo",
+  "syncedTo": "D-1309",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+    "docs/plans/REFER-queue-accept-consent-band.md",
+    "docs/plans/tasks/1486-REFER-queue-accept-consent-band.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-153): issue #5814 (26 Dec 2026, Galaxy S23 Ultra device lane) recorded the fixed consent card covering the accept step's acknowledgement checkbox on /conversation/:id; 23b54ae2a (on main) fixed ReferrerConversation by giving its four inline steps STEP_CLASS \"mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]\", paying the band CookieConsent.tsx:186 publishes as --sw-consent-height. The referral queue's accept step (client/src/pages/MyCompanyInbox.tsx:576, #queue-accept-step) still has \"mt-4 scroll-mb-3\" only and no band padding; it opens inline under the buttons and scrollIntoView({block:\"nearest\"}) at :508 stops inside the fixed card's band. /queue is a phone surface (phoneBack/phonePosition at :534-535, max-gdesk rules at :543-560). No row, decision or open PR covers it (checked 27 Dec 2026 on main b8f87761a; open PR #5739 touches MyCompanyInbox only for route assets). Fix per packet: give #queue-accept-step the same scroll-margin and bottom padding classes, red-first test in client/src/pages/myCompanyInbox.acceptStep.test.tsx. No change to the accept flow, copy, data, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/REFER-queue-accept-consent-band.md."
+}
