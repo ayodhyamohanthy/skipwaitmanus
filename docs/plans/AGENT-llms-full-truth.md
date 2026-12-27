@@ -57,4 +57,4 @@ Not in scope: `client/public/llms.txt` (D-780's pins stay as they are; `AGENT-AC
 
 ## Status
 
-- AGENT-llms-full-truth: in progress — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/agent-llms-full-truth
+- AGENT-llms-full-truth: in progress — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/agent-llms-full-truth, [PR #6188](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6188) (commits e5937b4e2, d1250e680): llms-full.txt lines 8, 9, 47, 50, 57 and 58 brought to llms.txt's live truth; red-first `llms-full.txt (D-1367)` pins in `scripts/llmsTxt.test.ts` (3 failed before → 77 passed after); `pnpm check` 0; live readback of `GET https://skipwait.me/llms-full.txt` after Deploy Web unverified.
