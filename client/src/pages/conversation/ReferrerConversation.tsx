@@ -43,6 +43,7 @@ import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
+import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -464,6 +465,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             ) : null}
           </section>
         ) : null}
+
+        {accepted ? <ReferralCallPanel requestId={request.id} viewer="referrer" viewerId={viewerId} /> : null}
 
         <div className="mt-6 border-t border-g-hairline pt-4">
           <p className="text-g-meta text-g-ink">{accepted && props.ownName ? props.ownName : "You"}</p>
