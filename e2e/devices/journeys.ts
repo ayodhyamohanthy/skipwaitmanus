@@ -506,16 +506,16 @@ async function consentOverlap(page: Page, label: string): Promise<string> {
 
 /**
  * WHAT IS AT THE TAP POINT (runs 52067468283, 52074876277). Both Android runs had "Sign in to review" visible, enabled
- * and stable, and both had the tap intercepted by <main id="main-content">. That is either the page (an ancestor that
- * cannot take a pointer, or something painted over the button) or the instrument (a stale box while the visual viewport
- * moved under the soft keyboard). One reading settles which: the element at the button's own centre, and the pointer
- * events of the chain above it.
+ * and stable, and both had the tap intercepted by <main id="main-content">. That is either the page (something painted
+ * over the button) or the instrument (a box that went stale while the visual viewport moved under the soft keyboard).
+ * This reading separates them: the element at the button's own centre, the pointer-events of the chain above it, the
+ * layout viewport against the visual viewport, and which field still holds focus.
  */
-async function tapDiagnostics(page: Page, control: Locator): Promise<string> {
-  const box = await control.boundingBox().catch(() => null);
-  if (!box) return "control has no box";
-  return page.evaluate(point => {
-    const hit = document.elementFromPoint(point.x, point.y);
+type TapReading = { tappable: boolean; line: string };
+
+async function submitTappability(page: Page, point: { x: number; y: number }): Promise<TapReading> {
+  return page.evaluate(at => {
+    const hit = document.elementFromPoint(at.x, at.y) as HTMLElement | null;
     const chain: string[] = [];
     let node: Element | null = hit;
     while (node && chain.length < 6) {
@@ -523,13 +523,23 @@ async function tapDiagnostics(page: Page, control: Locator): Promise<string> {
       chain.push(`${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}[pe=${style.pointerEvents},pos=${style.position},z=${style.zIndex}]`);
       node = node.parentElement;
     }
+    const button = hit?.closest("button") as HTMLElement | null;
+    const tappable = Boolean(button && /sign in to review/i.test(button.textContent ?? ""));
     const viewport = window.visualViewport;
     const active = document.activeElement as HTMLElement | null;
-    return `point=${point.x},${point.y} hit=${chain.join(" < ") || "nothing"}`
-      + ` viewport=${window.innerWidth}x${window.innerHeight}`
-      + ` visual=${Math.round(viewport?.width ?? 0)}x${Math.round(viewport?.height ?? 0)}@${viewport?.scale ?? 1}`
-      + ` active=${active?.tagName?.toLowerCase() ?? "none"}${active?.id ? `#${active.id}` : ""}`;
-  }, { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }).catch(() => "unreadable");
+    return {
+      tappable,
+      line: `point=${at.x},${at.y} hit=${chain.join(" < ") || "nothing"}`
+        + ` viewport=${window.innerWidth}x${window.innerHeight}`
+        + ` visual=${Math.round(viewport?.width ?? 0)}x${Math.round(viewport?.height ?? 0)}@${viewport?.scale ?? 1}`
+        + ` active=${active?.tagName?.toLowerCase() ?? "none"}${active?.id ? `#${active.id}` : ""}`,
+    };
+  }, point).catch(() => ({ tappable: false, line: "unreadable" }));
+}
+
+async function submitPoint(page: Page, submit: Locator): Promise<{ x: number; y: number } | null> {
+  const box = await submit.boundingBox().catch(() => null);
+  return box ? { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) } : null;
 }
 
 async function dismissCookieConsent(page: Page): Promise<string> {
@@ -1131,9 +1141,10 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       // notice either way - the form submits on Enter, which is the same button without a hit test. The notice is what
       // this journey asserts; a tap that cannot land gets its own line with numbers, not a permanent red here.
       const submit = page.getByRole("button", { name: "Sign in to review", exact: true });
-      const tapTarget = await tapDiagnostics(page, submit);
+      const at = await submitPoint(page, submit);
+      const tapReading = at ? await submitTappability(page, at) : { tappable: false, line: "the submit has no box" };
       const tapped = await submit.click({ timeout: 8_000 }).then(() => true).catch(() => false);
-      console.warn(`suspended submit: ${tapped ? "tapped" : "tap intercepted, submitted with Enter"} | ${tapTarget}`);
+      console.warn(`suspended submit: ${tapped ? "tapped" : "tap intercepted, submitted with Enter"} | ${tapReading.line}`);
       if (!tapped) await page.getByLabel("Password", { exact: true }).press("Enter");
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date. If it is not, the
@@ -1145,7 +1156,7 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
         await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
           .toBeVisible({ timeout: STEP_TIMEOUT });
       } catch (error) {
-        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}] [consent: ${consentBefore} | cleared=${consentCleared}] [submit: ${tapped ? "tapped" : "tap intercepted"} | ${tapTarget}]`);
+        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}] [consent: ${consentBefore} | cleared=${consentCleared}] [submit: ${tapped ? "tapped" : "tap intercepted"} | ${tapReading.line}]`);
       }
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
@@ -1155,6 +1166,55 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       // And no session was created: the person stays on the sign-in form.
       await expect(page).toHaveURL(/\/reviewer-sign-in/, { timeout: STEP_TIMEOUT });
       await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+    });
+  } catch (error) {
+    failure = error as Error;
+  }
+  return { failure };
+}
+
+/**
+ * THE PRIMARY ACTION HAS TO TAKE A TAP (owner, 27 Dec 2026). Its own test, in the same run as the notice: a warn line
+ * is something a later reader skips, and an untappable sign-in button on a real Android device is not skippable. The
+ * notice test can pass through the Enter fallback while this one fails, so the run is red for the right reason and the
+ * notice is still tested.
+ *
+ * It fails when the element at the submit's own centre is not the submit. It does not call the page broken on its own:
+ * the reading it carries says whether something is painted over the button or the box went stale while the visual
+ * viewport moved, and only the first of those is a person unable to tap.
+ */
+export async function runSignInTapCheck(page: Page, info: TestInfo): Promise<SuspendedJourneyResult> {
+  const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
+  if (expectation !== "on") throw new Error("the sign-in tap check runs only when NO_SHOW_EXPECTED=on");
+  let failure: Error | null = null;
+  try {
+    await step(page, info, "suspended-submit-tappable", async () => {
+      await signOut(page);
+      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+      await dismissCookieConsent(page);
+      // Fill both fields first: a person taps this button with the keyboard already up, which is the state in which
+      // the button's box is most likely to have moved.
+      await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
+      await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
+      const submit = page.getByRole("button", { name: "Sign in to review", exact: true });
+      const at = await submitPoint(page, submit);
+      if (!at) throw new Error("suspended-submit-tappable: the submit has no box on the device");
+      const first = await submitTappability(page, at);
+      if (first.tappable) {
+        console.warn(`suspended submit tappable: yes | ${first.line}`);
+        return;
+      }
+      // One re-read half a second later: a box that moved under the keyboard settles, an overlay does not.
+      await page.waitForTimeout(500);
+      const again = await submitPoint(page, submit);
+      const second = again ? await submitTappability(page, again) : { tappable: false, line: "the submit has no box" };
+      if (second.tappable) {
+        console.warn(`suspended submit tappable: yes, after settling | first=${first.line} | second=${second.line}`);
+        return;
+      }
+      throw new Error(`suspended-submit-tappable: the element at the submit's own centre is not the submit`
+        + ` [first: ${first.line}] [second: ${second.line}]`);
     });
   } catch (error) {
     failure = error as Error;
