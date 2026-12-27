@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const bundle = (over: Record<string, unknown> = {}) => ({
   access: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" },
   preferences: { referralCapacity: 4, paused: false },
-  inboxNew: { requests: [row] }, inboxCompleted: { requests: [] },
+  inboxNew: { requests: [row] }, inboxSaved: { requests: [] }, inboxCompleted: { requests: [] },
   profile: { profile: { referralCapacity: 4 } }, impact: null, failed: [], ...over,
 });
 
@@ -153,6 +153,26 @@ describe("fetchReferrerHome", () => {
     expect(data.completed).toEqual([]);
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls.some(url => url.includes("/api/company-referrals/inbox") || url.includes("/api/referrer-preferences"))).toBe(false);
+  });
+});
+
+// REFERRER-home-waiting-truth: the saved asks ride in the same bundle, so the page stays one request and the home
+// can count what /queue lists. An older server that has not shipped the section is unknown, never an empty list.
+describe("fetchReferrerHome saved asks", () => {
+  const savedRow = { id: 9, companyDomain: "acme.com", jobFunction: null, status: "pending", createdAt: "2026-10-16T00:00:00.000Z" };
+  it("carries the saved asks from the bundle without a second request", async () => {
+    const fetchMock = vi.fn(async () => json(bundle({ inboxSaved: { requests: [savedRow] } })));
+    vi.stubGlobal("fetch", fetchMock);
+    const data = await fetchReferrerHome(async () => null);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(data.saved?.map(item => item.id)).toEqual([9]);
+  });
+  it("reads a missing saved section as unknown, never as an empty list", async () => {
+    const legacy = { ...bundle() } as Record<string, unknown>;
+    delete legacy.inboxSaved;
+    vi.stubGlobal("fetch", vi.fn(async () => json(legacy)));
+    const data = await fetchReferrerHome(async () => null);
+    expect(data.saved).toBeNull();
   });
 });
 
