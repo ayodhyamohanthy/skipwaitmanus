@@ -15,7 +15,7 @@ import {
 import type { PublicDemand } from "../shared/companyDemand";
 import type { JobCatalogProvider } from "../shared/jobCatalog";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
-import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
+import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, refusedSnapshotSource, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
 import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
 import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
@@ -293,6 +293,14 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       stale = read?.stale ?? false;
     } catch {
       snapshot = null;
+    }
+    // JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy that names a refused host is not served, even while
+    // it is still inside its fresh window. The writer guard stops the next copy; this stops the one already written,
+    // which is the copy a person and a crawler actually read. Dropping it also sends the request through the refresh
+    // below, which republishes the empty shape over the stored row instead of leaving the old rows in place.
+    if (snapshot && refusedSnapshotSource(snapshot.payload)) {
+      snapshot = null;
+      stale = false;
     }
     const fresh = snapshot !== null && now() - Date.parse(snapshot.payload.generatedAt) <= COMPANY_SEO_OPEN_FRESH_MS;
     let refreshed: CompanySeoRefreshResult | "pending" | "error" | null = null;
