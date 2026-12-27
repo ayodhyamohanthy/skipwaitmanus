@@ -39024,7 +39024,7 @@
       "tier": 2,
       "lane": "agent-act-coverage-invite",
       "branch": "agent/queue/agent-act-coverage-invite",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1295",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39042,6 +39042,51 @@
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
+      "id": "JOBS-catalog-seed-one-helper",
+      "title": "The company-jobs catalog seeds job sources through two separate closures in server/jobCatalogRoutes.ts (HTTP routes and the public MCP reader), so a seed fix must be made twice and a change that compiles in one leaves the other surface silently on the old behaviour (#5842)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-catalog-seed-one-helper.md",
+      "tier": 2,
+      "lane": "jobs-catalog-seed-one-helper",
+      "branch": "agent/queue/jobs-catalog-seed-one-helper",
+      "status": "todo",
+      "syncedTo": "D-1299",
+      "dependsOn": [],
+      "owns": [
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/publicMcp.test.ts",
+        "docs/plans/JOBS-catalog-seed-one-helper.md",
+        "docs/plans/tasks/1488-JOBS-catalog-seed-one-helper.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515, D-200, D-434, D-437, D-153, D-443; changeable; 6/10): issue #5842 — filed from the PR #5841 merge lane 27 Dec 2026 02:32Z on main c2fea36b0. server/_core/index.ts:448 registers registerJobCatalogRoutesWithDrizzle (Express company-jobs routes) and :476 registers registerPublicMcpRoutes with createPublicCompanyJobsReader() (public MCP surface); both build a store whose getSourceForCompany is sourceLookupWithSeed (server/jobCatalogRoutes.ts:979), each with its own inline seed closure: createPublicCompanyJobsReader :1019-1058 (closure :1026-1044, reconcileSeededJobSources(db) :1029, captureServerError lane job-sources-seed-conflict :1034) and registerJobCatalogRoutesWithDrizzle :1063-1100 (closure :1076-1094, reconcileSeededJobSources(db) :1081, lane :1084). The two closures are the same logic twice (getDb, return when no db, reconcileSeededJobSources, loop reconciled.conflicts into captureServerError with the same lane and six fields). PR #5841 changed the seed in one wiring and left the second calling seedJobSourcesIfMissing; typecheck failed there ('Cannot find name seedJobSourcesIfMissing'), which is how the duplication was found; a change that compiled would have left the MCP surface on the old behaviour with green tests. Decision in the issue: one shared seedAuthoritative() helper both wirings call; the MCP surface seeds on read like the HTTP catalog (public in the same way; no read-only constraint exists). Tests: server/jobCatalogRoutes.test.ts:656-700 tests sourceLookupWithSeed with local callbacks; server/publicMcp.test.ts:341-359 uses an injected store (bypasses seeded lookup); nothing pins the two wirings to one helper. Fix per packet: one named helper in server/jobCatalogRoutes.ts holding today's closure verbatim passed to both sourceLookupWithSeed calls (:1024, :1074), delete both closures, keep createSeededSourcePublisher() and memoization; red-first pin test that reconcileSeededJobSources( and job-sources-seed-conflict each appear once and both sourceLookupWithSeed calls name the same helper (plus a unit test of the helper if a db seam is added); existing tests green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-catalog-seed-one-helper.md."
+    },
+    {
+      "id": "JOBS-description-no-reader",
+      "title": "The job page says \"We couldn't reach <Company>'s careers site just now. Try again\" for providers SkipWait has no description reader for (Workday, SuccessFactors, Phenom, Workable, Personio, Teamtailor, Recruitee, JobTech, careers pages): answer a permanent no-reader reason and drop the dead-end retry",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-description-no-reader.md",
+      "tier": 2,
+      "lane": "jobs-description-no-reader",
+      "branch": "agent/queue/jobs-description-no-reader",
+      "status": "todo",
+      "syncedTo": "D-1301",
+      "dependsOn": [],
+      "owns": [
+        "server/jobDescriptionSources.ts",
+        "server/jobDescriptionSources.test.ts",
+        "shared/jobDescription.ts",
+        "shared/jobDescription.test.ts",
+        "client/src/pages/jobs/JobDescription.tsx",
+        "client/src/pages/jobs/jobDescription.test.tsx",
+        "docs/plans/JOBS-description-no-reader.md",
+        "docs/plans/tasks/1489-JOBS-description-no-reader.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-430, D-437, D-153, D-434, D-200), 27 Dec 2026 10:45-11:05 IST, live web/API b05c337c0, main 077798b86. Live: GET /api/jobs/747442/description (Cisco, phenom) -> 200 {state unavailable, jobId 747442, reason source_unavailable} twice in a row (0.79s, 0.78s, no read attempted); same for 748707 Salesforce workday, 776908 Genpact workday, 602554 Deloitte successfactors, 745139 Adobe phenom, 746842 Mastercard phenom; controls 769443 Bosch smartrecruiters available 12 blocks, 750316 Human Archive ashby available 9, 748155 EWOR lever available 15, 694967 Stripe greenhouse available 15. Signed-out rendered DOM at 390x844 and 1280x900 on /jobs/747442-software-engineer carries data-skipwait-job-description {state unavailable, jobId 747442, reason source_unavailable} and renders 'Full description / We couldn't reach Cisco's careers site just now. / Try again'; clicking Try again sends GET /api/jobs/747442/description again, same 200 source_unavailable, same sentence and button remain. /jobs/602554-assistant-manager-income-tax-laws-bengaluru-business-tax (Deloitte) shows 'The careers site has the full job description.' immediately above the same failed sentence. Six employers tested carry 7,392 open jobs: Cisco 1,210 phenom, Adobe 277 phenom, Mastercard 465 phenom, Deloitte 2,281 successfactors, Salesforce 1,158 published workday, Genpact 2,001 published workday. Cause: shared/jobCatalog.ts:27-48 lists 13 providers; server/jobDescriptionSources.ts:55-81 postingRequestFor builds requests only for greenhouse/lever/smartrecruiters/ashby and line 80 returns null for every other provider; line 280 if (!request) returns {ok:false, reason:source_unavailable} and line 156 repeats it in descriptionFromPayload, conflating 'no reader exists' with a transient failure; client/src/pages/jobs/JobDescription.tsx:35 maps source_unavailable to 'We couldn't reach {site} just now.' with retry:true, and :119 renders the Try again button that calls query.refetch(). Tests pin it: server/jobDescriptionSources.test.ts:542-559 expects source_unavailable for workable/personio/teamtailor; client/src/pages/jobs/jobDescription.test.tsx:151-159 expects the retry copy/button for source_unavailable; shared/jobDescription.test.ts:27 lists the eight reasons. Fix per packet: add a permanent no-reader reason in shared/jobDescription.ts (recommended unsupported_source, matching company-SEO vocabulary), return it at server/jobDescriptionSources.ts:280 and :156 when postingRequestFor is null, keep source_unavailable only for an attempted read that failed, map the new reason in client/src/pages/jobs/JobDescription.tsx to non-retry copy ('we don't read that careers site here; read it on {site}') with retry:false, red-first tests in the three test files. Not covered by JOBS-smartrecruiters-description (D-1256, SmartRecruiters reader only; workable/personio/teamtailor out of scope) nor by 052c3acfa (company-SEO card retry removal, #5801, other surface). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-description-no-reader.md."
+    },
+    {
       "id": "START-smartrecruiters-preview",
       "title": "The /start and /ask job-link preview cannot confirm a SmartRecruiters job SkipWait's own catalog holds (only 'Company identified: bosch.com', no 'From the posting' line): answer it from the verified catalog row by board token and posting id, never fetching the board",
       "row": "ROADMAP",
@@ -39050,7 +39095,7 @@
       "lane": "start-smartrecruiters-preview",
       "branch": "agent/queue/start-smartrecruiters-preview",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1296",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39096,6 +39141,58 @@
       "note": "Fixes issue: #5879\nCEO review (D-515 stand-in, uncovered bug issues; D-212, D-324, D-520, D-1241, D-1293, D-437, D-434, D-153, D-200, D-085), 27 Dec 2026, main 077798b86. Issue #5879 (open, filed 27 Dec 2026 05:09Z): a red commit on main freezes deploys at an older green commit, and the run reports success. Measured: Deploy API run 52059899443 (workflow_dispatch, head_sha 4b9bab53d, created 04:59:39Z, concluded success 05:15:33Z) resolve-target log at 05:01:12Z shows deploy target: b05c337c0d8c39d2d1516da14f3f086185b02011; this run: 4b9bab53d5768b6438a0ea35fee825be892dea23; main tip: 4b9bab53d5768b6438a0ea35fee825be892dea23; production: ec6457d17c650acef069677f79b5ff0ad59f101b; decision: is_tip=true. b05c337c0 (CI run 52055089068 success 04:43:03Z) is 9 first-parent merges / 61 commits behind 4b9bab53d; every first-parent merge after it through eb807b900, fab888f90, 8911b718c, c4822e588, c2fea36b0, 667120a45, 0e70786c5, f65fbc957 and 4b9bab53d had a failing CI run (unit tests shard 1/1 failed on scripts/goalUiCoverage.test.ts expecting DeferredMount.tsx in the component catalogue, fixed by #5880). The run summary (.github/workflows/deploy-api.yml Record sync status in workflow summary) and Notify sync status print ${{ github.sha }} with status success while production received b05c337c0; resolve-target's notice only fires when tip != HEAD_SHA so no summary named the fallback. Existing checks: deployTargetDecision.mjs answers ship with no gap notion; liveBehindMain.mjs measures against the newest green target; D-1293 handles catch-up on a per-head decision; D-1241 fails only blocked decisions. No row or open PR covered #5879 (1,589 rows on main 077798b86, 110 open PRs checked 27 Dec 2026 05:35Z). Fix per packet docs/plans/DEPLOY-red-fallback-loud.md: add scripts/deployFallbackReport.mjs + tests computing first-parent gap and reading recent ci.yml runs on main, write the loud fallback and cause to log and GITHUB_STEP_SUMMARY when target != tip, output fallback_red only for a >1 first-parent merge gap with concluded red CI in target..tip; add separate non-blocking red-fallback-check job that prints ::error:: and fails the run while release-gate/deploy still complete; make summary and Notify sync status name needs.resolve-target.outputs.target (update scripts/releaseSmoke.test.ts notifyScript substitution); keep target selection, release gates, triggers, concurrency and behind-check unchanged. No runtime, price, money, schema, migration, switch, env key, dependency, login, identity, privacy, legal or ranking-order change."
     },
     {
+      "id": "REFER-accept-ethics-target",
+      "title": "The official-process confirmation line in the conversation and queue accept steps is 40px tall at two-line phone widths (390 measured), under the 44x44 phone target rule, while the claimed review's identical line already has min-h-11 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-accept-ethics-target.md",
+      "tier": 2,
+      "lane": "refer-accept-ethics-target",
+      "branch": "agent/queue/refer-accept-ethics-target",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+        "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+        "docs/plans/REFER-accept-ethics-target.md",
+        "docs/plans/tasks/1487-REFER-accept-ethics-target.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey focus; D-437, D-153, D-434, D-200, D-085), 27 Dec 2026, main 6667aec93, live web 91dc60d58d. The accept steps at client/src/pages/conversation/ReferrerConversation.tsx:306 (#conversation-accept-step) and client/src/pages/MyCompanyInbox.tsx:597 (#queue-accept-step) render the official-process sentence as <label className=\"mt-3 flex items-start gap-3 text-g-meta text-g-ink\"> around a size-4 checkbox, with no min-h-11, padding or g-hit. --text-g-meta is 13px/20px (client/src/index.css:382); on the production-build capture design/goal-ui/captures/firstvisit-accept-confirm/after-accept-step-390x664.png the sentence wraps to two lines at y 506-517 and 526-537 (20px pitch), a 40px label box, under DEVICE_PRINCIPLES §1 rule 2 (44x44). At 320 it wraps to three lines (60px) and passes. The same sentence on client/src/components/referrer/ClaimedReview.tsx:92 already has min-h-11 items-start py-2; VouchChoice radios have min-h-11 (VouchChoice.tsx:27); GoalButton is h-11 on phone (GoalButton.tsx:54). No row or open PR covers it (board 1,588 rows, open PRs 27 Dec 2026); open PR #5849 (REFER-queue-accept-consent-band) covers the consent card over the queue step container, a different property of the same file. Fix per packet docs/plans/REFER-accept-ethics-target.md: give both ethics labels max-gdesk:min-h-11 (or g-hit) so the phone box is >=44px while desktop stays unchanged; red-first tests in ReferrerConversation.rules.test.tsx and myCompanyInbox.acceptStep.test.tsx. No change to the accept flow, wording, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order."
+    },
+    {
+      "id": "I18N-language-control",
+      "title": "There is no language control anywhere: /es, /pt-br and / offer no way to change language while the hreflang clusters already name every translated twin; add a route-aware control that offers only languages the current route exists in, else that language's landing (#5837)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/I18N-language-control.md",
+      "tier": 2,
+      "lane": "i18n-language-control",
+      "branch": "agent/queue/i18n-language-control",
+      "status": "todo",
+      "syncedTo": "D-1300",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/hreflang.ts",
+        "shared/hreflang.test.ts",
+        "client/src/components/goal/GoalLanguageLinks.tsx",
+        "client/src/components/goal/goalLanguageLinks.test.tsx",
+        "client/src/pages/LocalizedLanding.tsx",
+        "client/src/pages/goal/home/LandingBar.tsx",
+        "client/src/pages/goal/home/landingBar.test.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "docs/plans/I18N-language-control.md",
+        "docs/plans/tasks/1485-I18N-language-control.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-093, D-430, D-437, D-153, D-434, D-200): issue #5837 (open, 26 Dec 2026 22:19Z). Live browser read 27 Dec 2026 ~09:51 IST (Playwright, 390x844, fresh context, signed out, live web 91dc60d58): / lang=en, 0 selects, no language link; /es lang=en, 0 selects, no language link; /pt-br lang=en, 0 selects, no language link; /hi/job-referral-kaise-maange lang=hi shows twin links 'Read this guide in English', 'Leer en español', 'Ler em português'. shared/hreflang.ts:7-30 already holds HI_TWINS, ES_TWINS, PT_BR_TWINS (including {en:'/',es:'/es'} and {en:'/',ptBr:'/pt-br'}) and hreflangFor(path) (:47-60) returns en/hi/es/pt-BR/x-default, emitted by scripts/prerender-public-pages.tsx and client/src/lib/seo.ts; GoalGuidePage.tsx:60,79-81 is the only place rendering the twin links; LocalizedLanding.tsx:8-16 renders Home inside the locale providers with no language control; LandingBar.tsx has none; GoalLanguagePicker.tsx:42-45 returns null while selectableLanguages().length < 2, shared/i18n/catalog.ts:10-12,189-191 governs visibility by reviewed in shared/languages.ts, es/pt/hi are registered hidden until human review (I18N-es-pt-landing, I18N-hindi); FIRSTVISIT-language-switch (done) keeps the setting honest. Fix per packet: add languageLinksFor(path) in shared/hreflang.ts (twins for a clustered route, otherwise that language's landing), one GoalLanguageLinks component (endonyms, lang, hrefLang, no flags, accessible name Language), render on the two locale landings, the English landing's bar and guide pages; red-first tests in shared/hreflang.test.ts, goalLanguageLinks.test.tsx and landing tests. Not in scope: the html lang reset on /es and /pt-br (separate defect named in #5837), the D-093 reviewed-language gate, new translations, I18N-hindi (owner). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/I18N-language-control.md."
+    },
+    {
       "id": "DEPLOY-web-own-target",
       "title": "Deploy Web targets the live API's commit, so a client-only merge reaches nobody until the next API deploy: target the web's own merge (newest green main), keep the schema-skew gate, wait for the API only when API paths changed, and stamp page meta and worker cache with the web target (#5774)",
       "row": "ROADMAP",
@@ -39104,7 +39201,7 @@
       "lane": "deploy-web-own-target",
       "branch": "agent/queue/deploy-web-own-target",
       "status": "todo",
-      "syncedTo": "D-1303",
+      "syncedTo": "D-1306",
       "dependsOn": [],
       "owns": [
         "scripts/rollbackTarget.mjs",
