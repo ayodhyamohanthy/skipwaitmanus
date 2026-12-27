@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routeDataPreloadLinks, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -391,5 +391,21 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
     expect(withBrandFontPreloads(plain, { "index.html": { file: "assets/index.js", isEntry: true } })).toBe(plain);
     const once = withBrandFontPreloads(plain, brandManifest);
     expect(withBrandFontPreloads(once, brandManifest)).toBe(once);
+  });
+});
+
+// BUG-5926: /inbox's static HTML is served to every visitor, so its fetch preload links must not start the
+// referrer-only employee inbox lists — the referrer session gate answers 403 for a signed-in seeker (401 signed
+// out). sw-prefetch.js starts those two reads only in a browser already marked as a verified referrer.
+describe("route data preloads keep role-gated reads off /inbox's static HTML (BUG-5926)", () => {
+  it("does not preload the employee inbox lists, which a signed-in seeker would answer 403", () => {
+    const links = routeDataPreloadLinks("/inbox");
+    expect(links).not.toContain("/api/company-referrals/inbox");
+    expect(links).toContain('href="/api/company-referrals/mine"');
+    expect(links).toContain('href="/api/company-referrals/access"');
+  });
+
+  it("keeps /queue's referrer preloads, since /queue is a referrer surface", () => {
+    expect(routeDataPreloadLinks("/queue")).toContain("/api/company-referrals/inbox?scope=new");
   });
 });
