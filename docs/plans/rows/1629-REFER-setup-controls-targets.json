@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-setup-controls-targets",
   "branch": "agent/queue/refer-setup-controls-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1364",
   "dependsOn": [],
   "epic": "ROADMAP",
