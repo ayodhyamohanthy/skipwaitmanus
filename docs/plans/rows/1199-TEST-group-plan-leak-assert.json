@@ -1,0 +1,20 @@
+{
+  "id": "TEST-group-plan-leak-assert",
+  "title": "Fix the Group Plan request-id privacy assertion so it tests the body instead of substring-matching a small integer, which fails whenever a UUID contains the same digits and blocked every merge on 19 Dec 2026",
+  "row": "GROUP",
+  "packet": "docs/plans/TEST-group-plan-leak-assert.md",
+  "tier": 1,
+  "syncedTo": "D-766",
+  "lane": "test-group-plan-leak-assert",
+  "branch": "agent/queue/group-plan-leak-assert",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "e2e/group-plan.e2e.ts",
+    "e2e/privacyLeak.ts",
+    "scripts/privacyLeak.test.ts",
+    "docs/plans/TEST-group-plan-leak-assert.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-766 review of the 19 Dec 2026 merge block: e2e/group-plan.e2e.ts:446 asserted the absence of a numeric referral request id with JSON.stringify(body).includes(String(id)), which matches the same digits inside any generated UUID or ISO timestamp. Main failed this line on 26c4178b and 8cff7b7c (1 failed, 863 passed, 10.7m), and both open pull requests failed on it too, so no merge could land. The buyer proposal view was clean: id, groupId, state, createdAt, updatedAt, no request id. Replace the substring with a walk (e2e/privacyLeak.ts) that reports a leaf equal to the id as a number or string at any depth, inside arrays, or a requestId/requestIds key, and pin it with scripts/privacyLeak.test.ts, which requires the check to fail on each kind of planted leak and to pass the real body that broke the substring check. The distinctive-string check stays. No product, price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
+}

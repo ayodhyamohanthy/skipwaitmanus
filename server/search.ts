@@ -35,7 +35,7 @@ import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, type JobLinkCatalogJobRow, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
+import { APPLY_URL_VARIANTS, applyUrlQueryForms, createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, type JobLinkCatalogJobRow, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { interleaveEmployers } from "./jobExplorerStore";
@@ -2144,50 +2144,6 @@ async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getD
     ...(localTotal !== undefined && Number.isSafeInteger(localTotal) && localTotal >= 0 ? { localTotal } : {}),
     ...(updatedAt ? { updatedAt } : {}),
   };
-}
-
-/** Raw spellings read per link: canonical, without and with a trailing slash, each with and without `www.`. */
-const APPLY_URL_SPELLINGS = 8;
-/** The pasted link and, for an Ashby or Lever job, its posting page or application form (issue #3054). */
-const APPLY_URL_VARIANTS = APPLY_URL_SPELLINGS * 2;
-
-/** Raw apply URL spellings that share one canonical form, so the exact lookup stays an indexed equality read. */
-function applyUrlSpellings(canonicalUrl: string): string[] {
-  const forms = new Set<string>([canonicalUrl]);
-  try {
-    const url = new URL(canonicalUrl);
-    url.hash = "";
-    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
-    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
-    const bare = url.toString();
-    forms.add(bare);
-    const withSlash = url.pathname.length > 1 ? `${url.pathname}/` : url.pathname;
-    if (withSlash !== url.pathname) {
-      const slash = new URL(bare);
-      slash.pathname = withSlash;
-      forms.add(slash.toString());
-    }
-    if (!url.hostname.startsWith("www.")) {
-      for (const path of [url.pathname, withSlash]) {
-        const www = new URL(bare);
-        www.hostname = `www.${url.hostname}`;
-        www.pathname = path;
-        forms.add(www.toString());
-      }
-    }
-  } catch { /* canonicalUrl is already a parsed URL */ }
-  return Array.from(forms).slice(0, APPLY_URL_SPELLINGS);
-}
-
-/**
- * Every raw spelling of the pasted link and of its Ashby or Lever counterpart. The catalog stores the posting
- * page, while a row synced before issue #3054 holds the application form until the next hourly sync, and a
- * seeker may paste either one.
- */
-function applyUrlQueryForms(canonicalUrl: string): string[] {
-  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
-  const forms = new Set([...applyUrlSpellings(canonicalUrl), ...(counterpart ? applyUrlSpellings(counterpart) : [])]);
-  return Array.from(forms).slice(0, APPLY_URL_VARIANTS);
 }
 
 async function findCatalogJobByApplyUrl(canonicalUrl: string): Promise<CatalogJobRow | undefined> {

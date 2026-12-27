@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeCoverageGaps, countVerifiedCoverageByDomain, isVerifiedReferrerProfile, type CoverageReferrerCandidate } from "../shared/flowBaseline";
+import { getReferralFlowHealth } from "./db";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
 import type { BaselineReferrerRow, BaselineRequestRow, FlowBaselineSource } from "./flowBaselineSource";
 
@@ -35,7 +36,6 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
@@ -246,5 +246,23 @@ describe("D-828 coverage gaps across a listed company's domain family", () => {
     expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverageSummary?.totalCompanies).toBe(1);
     expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+  });
+});
+
+// ADMIN-funnel-ask-drafted (D-1325): the flow-health read passes `ask_draft.saved` rows to the
+// funnel when the database is available; with no database it keeps the zero funnel with the
+// drafted step not measured rather than inventing a count.
+describe("flow-health drafted step read (ADMIN-funnel-ask-drafted, D-1325)", () => {
+  it("keeps ask drafted not measured when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      const drafted = health.activationFunnel.steps.find(step => step.key === "ask_drafted");
+      expect(drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+      expect(health.activationFunnel.requestConversion).toEqual({ signedInAccounts: 0, sendingAccounts: 0, conversionPct: null });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
   });
 });

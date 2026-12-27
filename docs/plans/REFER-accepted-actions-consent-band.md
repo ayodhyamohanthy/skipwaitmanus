@@ -1,6 +1,6 @@
 # REFER-accepted-actions-consent-band: the accepted conversation's action row does not pay the consent band, so the fixed card covers `Mark as referred` and `I can’t refer this after all` on a first-visit phone
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-refer-accepted-actions-consent-band-20261227.md) · `agent/queue/refer-accepted-actions-consent-band` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1304.md) · `agent/queue/refer-accepted-actions-consent-band` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer on a phone accepts a request, then comes back to the conversation (or opens the accepted request from a link) with no consent choice stored on that browser session. The consent card is pinned to the bottom of the screen. The page's next-step action row sits below the referral packet, and when it is brought into view its buttons — `Mark as referred`, `Need 3 more days`, `I can’t refer this after all` — land under the card: visible, enabled, and not tappable until the card is dismissed or the page scrolled further. The accept step above it was fixed for this on 26 Dec (`23b54ae2a`, #5814); this accepted action row was not.
 
@@ -43,4 +43,5 @@ Not in scope: the consent card or its measurement, the four inline decision step
 
 ## Status
 
-- REFER-accepted-actions-consent-band: todo — registered by CEO review (27 Dec 2026); no build yet.
+- REFER-accepted-actions-consent-band: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dc26 — 2026-12-27 — branch agent/queue/refer-accepted-actions-consent-band
+- REFER-accepted-actions-consent-band: done — 923ef06a0 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dc26 — 2026-12-27 — the accepted action row in client/src/pages/conversation/ReferrerConversation.tsx now carries the same consent-band classes as the inline steps (scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] beside mt-3); red-first client/src/pages/conversation/ReferrerConversation.rules.test.tsx failed on the old className and passes after; focused ReferrerConversation.rules.test.tsx + referralConversation.test.tsx 81/81; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; full local vitest 33,399 passed / 70 skipped / 9 failed (5 server files pass alone; 4 scripts process tests fail on this host's environment and main's pending decision files, untouched by this diff); exact-head CI and the post-release live/device readback follow the landed release; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change.

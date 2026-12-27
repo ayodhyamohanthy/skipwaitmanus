@@ -1,0 +1,21 @@
+{
+  "id": "JOBS-index-seed-boards-2",
+  "title": "Add the second batch of D-570 proven employer boards to the jobs index seed (the rest of the owner's Firecrawl discovery), each re-proven before landing",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-index-seed-boards-2",
+  "branch": "agent/queue/jobs-index-seed-boards-2",
+  "status": "done",
+  "syncedTo": "D-570",
+  "dependsOn": [],
+  "owns": [
+    "server/jobsIndexSeedBoards.ts",
+    "server/jobsIndexSeedBoards.test.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.7 (D-570 (5)). Same rules as JOBS-index-seed-boards: public facts only, proven boards with open jobs only, polite re-run before landing.",
+  "epic": "JOBS-engine",
+  "priority": "P1",
+  "priorityBy": "D-570"
+}

@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "syncedTo": "D-486",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "MOBILE-install-release",
+  "title": "Turn on the install prompt: MOBILE_INSTALL_PROMPT true after the phone journeys and one owner install on a real phone (D-459)",
+  "tier": 2,
+  "lane": "mobile-install-release",
+  "branch": "agent/queue/mobile-install-release",
+  "owns": [
+    "client/src/components/install/InstallPrompt.tsx",
+    "client/src/components/install/installPrompt.test.tsx",
+    "docs/plans/MOBILE-app-experience.md",
+    "design/goal-ui/captures/mobile-install-release/**"
+  ],
+  "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's real-phone install done; land #2099 (or redo on current main) after exact-head CI."
+}

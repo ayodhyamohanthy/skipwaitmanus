@@ -1,0 +1,26 @@
+{
+  "id": "OPEN-seeker-optin",
+  "title": "Open to referrals: the seeker opts in after a sent request or in settings, picks companies and roles, previews the exact card (switch off, D-425)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-seeker",
+  "branch": "agent/queue/open-seeker-optin-complete",
+  "status": "done",
+  "syncedTo": "D-531",
+  "dependsOn": [
+    "OPEN-schema"
+  ],
+  "owns": [
+    "server/openToReferralsStore.ts",
+    "server/openToReferralsSeekerRoutes.ts",
+    "server/openToReferralsSeeker.test.ts",
+    "client/src/components/requests/OpenToReferralsPrompt.tsx",
+    "client/src/components/requests/openToReferralsPrompt.test.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsStore.ts, server/openToReferralsSeekerRoutes.ts, client/src/components/requests/OpenToReferralsPrompt.tsx, useAskComposer mount and their tests.",
+  "epic": "OPEN"
+}

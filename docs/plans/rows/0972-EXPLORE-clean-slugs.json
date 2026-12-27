@@ -1,0 +1,28 @@
+{
+  "row": "EXPLORE-clean-slugs",
+  "packet": "docs/plans/EXPLORE-clean-slugs.md",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "EXPLORE-clean-slugs",
+  "title": "Explore company pages carry clean slugs, and every hashed slug 301s to the clean one",
+  "tier": 2,
+  "lane": "explore-clean-slugs",
+  "branch": "agent/instinct/explore-clean-slugs",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/EXPLORE-clean-slugs.md",
+    "docs/plans/assignments.json",
+    "server/discoveredCompanyAdd.ts",
+    "shared/companies.ts",
+    "server/companySlugAliases.ts",
+    "server/companySlugAliases.test.ts",
+    "server/db.ts",
+    "server/_core/index.ts",
+    "drizzle/schema.ts",
+    "drizzle/deploy/0149_company_slug_aliases.sql",
+    "server/discoveredCompanyAdd.test.ts",
+    "server/jobsIndex.test.ts"
+  ],
+  "note": "SEO: 102 of 141 /explore slugs carry a sha256 tail from domainSlug(); clean rename plus 301 aliases.",
+  "syncedTo": "D-513"
+}

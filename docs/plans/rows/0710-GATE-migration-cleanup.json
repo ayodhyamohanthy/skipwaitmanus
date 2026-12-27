@@ -1,0 +1,20 @@
+{
+  "id": "GATE-migration-cleanup",
+  "title": "After the drift reference database exists, an S1/S2 snapshot or step-summary failure still attempts its cleanup, the primary is never dropped, and a failed cleanup no longer hides a FAILED verdict (D-212, D-283)",
+  "row": "D-212",
+  "packet": "docs/plans/GATE-migration-cleanup.md",
+  "tier": 2,
+  "lane": "ci-checks",
+  "branch": "agent/queue/gate-migration-cleanup",
+  "status": "done",
+  "syncedTo": "D-283",
+  "dependsOn": [
+    "GATE-migration-apply"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "scripts/e2e-server.mjs",
+    "scripts/migrationGateCleanup.test.ts"
+  ],
+  "note": "D-283: follow-up to the landed GATE-migration-apply (f305e2e3, PR #967) by the route in #967 comment 6581005262: CLI + owned regression test + packet, ci-checks serialization, no workflow, settings or DB schema change. Scope: after skipwait_head is created, the S1, S2 and summary-throw paths make at least one cleanup attempt, the normal paths keep exactly one drop, the primary is never dropped, and the raised error keeps the FAILED verdict when cleanup fails (CL-1 to CL-3c, ER-3a/b; the other settled items stay green). U1-U11 stay unsettled and undecided: no warning or fallback policy is added. prepare() only; the test is a Vitest .test.ts adapted from the W5 candidate (#967 comment 6579717344), with no committed skip; the H-2 and K controls run as red-first evidence. migrationGate.test.ts (24 tests) and ci.yml are unchanged. Builder: a development session other than the Claude Code session through the picker (D-225). Tier 2 is not a waiver: a separate independent final-head review and a separate lander are required before landing (packet section 9; prose, not machine-enforced). Probe for overlapping e2e-server.mjs work at claim time (Qoder 11b2 availability unconfirmed)."
+}

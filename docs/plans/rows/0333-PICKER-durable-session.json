@@ -1,0 +1,24 @@
+{
+  "id": "PICKER-durable-session",
+  "title": "A restarted agent keeps its own session name: each agent loop passes one name to every run, so its claim is resumed instead of lapsing and being taken over (D-401, D-402, D-415 (4)(a))",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-durable-session.md",
+  "tier": 2,
+  "lane": "picker-durable-session",
+  "branch": "agent/queue/picker-durable-session",
+  "status": "done",
+  "syncedTo": "D-415",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/agent-loop.mjs",
+    "scripts/agentLoop.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskShortSession.test.ts",
+    "docs/plans/PICKER-durable-session.md",
+    "docs/plans/PICKER-short-session.md",
+    "docs/BUILD_CONTINUITY.md (agent-loop usage only)"
+  ],
+  "note": "Owner, Nov 28 (D-415 (4)(a)): the biggest cause of claim churn (176 markers, 149 names, 48 merges since Nov 26). No eligibility, lease, hold or landing change."
+}

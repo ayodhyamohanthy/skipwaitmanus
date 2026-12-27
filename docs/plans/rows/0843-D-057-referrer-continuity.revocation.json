@@ -1,0 +1,27 @@
+{
+  "id": "D-057-referrer-continuity.revocation",
+  "title": "Logout, session revoke and suspension cancel pending continuity proof and that session's step-up (cutover step 7)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-revocation",
+  "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
+  "status": "done",
+  "syncedTo": "D-480",
+  "dependsOn": [
+    "D-057-referrer-continuity.routes",
+    "SESSION-per-device-signout"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/accountSessions.ts",
+    "server/accountSessions.test.ts",
+    "server/routers.ts",
+    "server/referrerContinuityRevocation.test.ts",
+    "server/referrerStepUp.ts",
+    "server/referrerStepUp.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation. Requires the actual routes/source/assertSessionTx boundary and SESSION-per-device-signout's durable selected-session check, not the partial #2128 contract repair or a new competing session ledger. D-373 (6) fresh runtime carrier prevents docs-only recovery PR #2369 from marking this unfinished row done; claim 609f920eb remains recovery history. Build-ahead is allowed but landing waits for both real outputs."
+}

@@ -6,10 +6,11 @@
 // recorded as not covered in the packet, never faked or left empty.
 //
 // JOBS-seed-authoritative (owner, 27 Dec 2026): for the companies named here, this file is the record of truth and the
-// admin UI is subordinate to it. A source added through the admin UI for a company in this list is replaced on the next
-// process start unless it matches the entry here (server/jobSources/seed.ts, reconcileSeededJobSources), except that a
-// row which is live and working is never replaced and a dead row newer than the entry here is never revived - both are
-// reported instead. So the place to record a board token you want to keep is this file.
+// admin UI is subordinate to it. On the first page read of each process, server/jobSources/seed.ts reconciles every
+// company named here against the row the catalog holds: a row that already matches is kept whatever its status, a row
+// that has never published anything (or a dead row this entry postdates) is replaced in place, and a row that is live and
+// working - or dead with a marker newer than this entry - is left alone and reported instead. So the place to record a
+// board token you want to keep is this file.
 
 import { z } from "zod";
 import { jobCatalogProviderSchema } from "./jobCatalog";
@@ -234,14 +235,50 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   // listed nothing while its live board published 10 postings (measured 27 Dec 2026; miro.com/careers links
   // boards.greenhouse.io/realtimeboardglobal/jobs, whose board answers name "Miro"). A token that does not match the
   // slug is normal here - 124 of 736 sources differ from their slug and 14 share no four-character run with it - so the
-  // employer's own careers page is the only test. The stale `miro` row is retired through the admin status route; this
-  // entry is what puts the jobs back on the page.
+  // employer's own careers page is the only test. The stale `miro` row is replaced by this entry on the first read after
+  // the deploy - it is the replace case because it has never published anything - and the 10 postings appear with it.
   {
     companySlug: "miro",
     provider: "greenhouse",
     boardToken: "realtimeboardglobal",
     evidenceUrl: "https://miro.com/careers/",
     verifiedAt: "2026-12-27T07:00:00.000Z",
+    status: "verified",
+  },
+
+  // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch, aimed at the absence gap rather than at easy
+  // boards - large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with the
+  // catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
+  // CrowdStrike 503 postings, Visa 988, Samsung 591. Target (2000, its cap) and Workday (338) were measured and are
+  // NOT here: both serve one cold 200 and then a Cloudflare challenge on every repeat, so a board that needs ~100 pages
+  // at 20 rows a page cannot be read whole. Flipkart was the other large absent employer checked and is not here: its
+  // careers site links flipkart.turbohire.co, which no reader of ours supports. Swiggy, Zepto, Dream11, Meesho and Canva
+  // serve their own portals with no ATS to read, and Booking.com and Atlassian are on iCIMS, which is also unread.
+  {
+    companySlug: "crowdstrike",
+    provider: "workday",
+    boardToken: "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+    evidenceUrl: "https://www.crowdstrike.com/en-us/careers/",
+    verifiedAt: "2026-12-27T12:45:00.000Z",
+    status: "verified",
+  },
+  // JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class, same day and same request, added to the same
+  // batch: Visa 988 postings, Samsung 591. Citi measured 2000 (its cap) and is deliberately absent - its robots.txt
+  // disallows the very segment that serves the board, and we do not read a path a site has closed.
+  {
+    companySlug: "visa",
+    provider: "workday",
+    boardToken: "visa.wd5.myworkdayjobs.com/Visa",
+    evidenceUrl: "https://usa.visa.com/careers.html",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "samsung",
+    provider: "workday",
+    boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
+    evidenceUrl: "https://www.samsung.com/us/careers/",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
     status: "verified",
   },
 ];

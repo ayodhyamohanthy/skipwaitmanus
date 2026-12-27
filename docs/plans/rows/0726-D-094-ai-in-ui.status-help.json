@@ -1,0 +1,22 @@
+{
+  "id": "D-094-ai-in-ui.status-help",
+  "title": "'What this means' on every ask in My asks, retrieved from a status catalogue keyed by what the seeker sees (switch off)",
+  "row": "D-094",
+  "packet": "docs/plans/D-094-ai-in-ui.md",
+  "tier": 1,
+  "lane": "ai-status-help",
+  "branch": "agent/queue/d094-status-help",
+  "status": "done",
+  "syncedTo": "D-279",
+  "dependsOn": [
+    "D-090-BYOR"
+  ],
+  "note": "Packet §4.7-4.10 and §6.2 (D-264 (3)): STATUS_HELP keyed by the askView label plus the pending queueStatus (F3); held_for_credit has no entry and keeps requestNote's money line; no entry states a credit movement; STATUS_HELP_ENABLED = false. The builder drafts candidate entries with their sources; the row stops before landing until the catalogue and localisation questions (§4.9-4.10) are accepted through Instinct. Declared Tier 1 above its Tier 2 floor per the Nov 1 coordinator tier ruling (packet §12).",
+  "epic": "D-094-ai-in-ui",
+  "owns": [
+    "client/src/components/requests/statusHelp.ts",
+    "client/src/components/requests/statusHelp.test.ts",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.statusHelp.test.tsx"
+  ]
+}

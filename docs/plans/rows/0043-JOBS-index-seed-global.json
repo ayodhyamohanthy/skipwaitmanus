@@ -1,0 +1,20 @@
+{
+  "id": "JOBS-index-seed-global",
+  "title": "The jobs index has 50 curated candidates; add a worldwide employer list (name and official domain), each checked with the D-424 (3) board proof before it lands, proven boards first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-index-seed-global",
+  "branch": "agent/queue/jobs-index-seed-global",
+  "status": "done",
+  "syncedTo": "D-512",
+  "dependsOn": [],
+  "owns": [
+    "server/jobsIndexSeed.ts",
+    "server/jobsIndexSeed.test.ts",
+    "server/jobsIndexSweep.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.2 (D-503, D-501 (4)). Public facts only; no guessed domain, no bulk Wikidata enumeration (D-465). The seed stays the last-priority origin. Carries the seed part of FIRSTVISIT-directory-top-employers.",
+  "epic": "JOBS-engine"
+}

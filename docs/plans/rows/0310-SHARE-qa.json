@@ -1,0 +1,25 @@
+{
+  "id": "SHARE-qa",
+  "title": "Prove request sharing across real privacy and recovery journeys",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-qa",
+  "branch": "agent/queue/share-qa",
+  "status": "done",
+  "syncedTo": "D-507",
+  "dependsOn": [
+    "SHARE-ui"
+  ],
+  "owns": [
+    "e2e/request-sharing.e2e.ts",
+    "scripts/live-qa-request-sharing.mjs",
+    ".github/workflows/live-qa.yml",
+    "docs/qa/request-sharing.md",
+    "design/goal-ui/captures/request-sharing/",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA. D-507: prove a company rename or secondary-domain move after publication closes the token page and shows publicationCurrent:false to the owner, preview_changed takes no cap slot, and the previewed text is byte-for-byte the created post.",
+  "epic": "ROADMAP"
+}

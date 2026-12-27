@@ -103,7 +103,8 @@ jobs:
     # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a conflict loop.
     # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
     # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
-    # the file and how many lines would be lost.
+    # the file and how many lines would be lost. PROCESS-assignments-per-row (D-1267) moved rows to one file per
+    # row under docs/plans/rows/, so the shared-file list now names docs/DECISIONS.md only.
     #
     # PROCESS-merge-group-queue-checks (D-1266): a merge-queue entry is checked out as the group ref (main
     # plus the entries), so this job runs on merge_group too; sharedFileDrift.mjs checks each entry against
@@ -486,6 +487,7 @@ jobs:
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
+        id: build
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
@@ -493,6 +495,14 @@ jobs:
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
+      # PERF-explore-company-lcp: the /explore/<slug> document inlines a hand-copied slice of the app stylesheet. This
+      # fails when that copy and the stylesheet the build just produced disagree about a class the company snapshot
+      # paints, when a class the renderer emits is styled by neither, or when there is no built sheet to compare to.
+      - name: Inlined company CSS agrees with the built stylesheet
+        # Gated on the build's own outcome rather than the classifier: the check needs dist and nothing else, and the
+        # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
+        if: ${{ steps.build.outcome == 'success' }}
+        run: node scripts/check-company-critical-css.mjs
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
@@ -735,7 +745,7 @@ jobs:
   # The planner runs only on pull requests, with Node and no install, and
   # names the surfaces to capture from client/src/lib/goalSurfaces.ts: the
   # release row whose branch is this pull request's head (looked up in
-  # docs/plans/assignments.json), every id the pull request adds to RELEASED,
+  # docs/plans/rows/), every id the pull request adds to RELEASED,
   # and the canary surfaces when the capture tooling itself changes. Any other
   # pull request plans nothing, and the capture job does not start.
   # GATE-e2e-shard: the required check keeps this exact name, so scripts/require-green-release.mjs and branch
