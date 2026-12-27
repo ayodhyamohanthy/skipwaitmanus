@@ -1450,8 +1450,24 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(openReferralsAvailable === undefined ? {} : { openReferralsAvailable }),
         ...(referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: referrerSearchAvailable && sessionPasses !== false }),
       };
+      // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the inbox may ask for its two employee lists in the same
+      // call as the verdict (`inbox=1`). This route is ungated so a seeker's browser no longer asks the
+      // referrer-only inbox endpoint and reads 403; the lists themselves are read only when the session gate
+      // passed as a verified referrer, the same rule /api/company-referrals/inbox enforces. A list that cannot
+      // be read is null here and the inbox asks for it again through the gated reads.
+      const inboxWanted = req.query.inbox === "1";
+      const readInboxList = async (scope: "new" | "completed") => {
+        try { return await loadInbox(identity.account.id, scope); } catch { return null; }
+      };
+      const [inboxNew, inboxCompleted] = inboxWanted && body.verifiedCompanyAccess && sessionPasses === true
+        ? await Promise.all([readInboxList("new"), readInboxList("completed")])
+        : [null, null];
       res.set("Cache-Control", "private, no-store");
-      res.json(typeof sessionPasses === "boolean" ? { ...body, ...extras, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...extras });
+      res.json({
+        ...body, ...extras,
+        ...(typeof sessionPasses === "boolean" ? { codeRequired: body.verifiedCompanyAccess && !sessionPasses } : {}),
+        ...(inboxWanted ? { inboxNew, inboxCompleted } : {}),
+      });
     } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {

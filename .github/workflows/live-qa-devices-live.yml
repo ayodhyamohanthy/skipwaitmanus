@@ -48,6 +48,8 @@ on:
 
 permissions:
   contents: read
+  # QA-device-no-republish: the served build a run tested is recorded as a commit status on that build.
+  statuses: write
 
 concurrency:
   group: live-qa-devices
@@ -55,7 +57,11 @@ concurrency:
 
 jobs:
   devices:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
+    # can be freed for work that is actually queued while the trigger is being changed. Unset means on.
+    if: |
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -107,7 +113,44 @@ jobs:
       # account has no free slot or too few minutes. Nothing is charged either way. DEVICE_BUILD_NAME is passed so the
       # Android SDK's browserstack.yml groups its sessions under this run's build, the same name the iOS path and the
       # sessions summary use.
+      # QA-device-no-republish (owner, 27 Dec 2026): the web deploy republishes the API's commit, so five deploy
+      # completions in one hour can all serve the same page build - and each one bought a device run that could only
+      # read what the last one had already read, 10 to 20 plan minutes at a time. A post-deploy run now starts only
+      # when the served page build differs from the one the last successful device run tested, recorded as a commit
+      # status on that build. The nightly and a manual dispatch always run: the first is the coverage cadence, the
+      # second is a person asking for a specific build.
+      - name: Decide whether this served build needs a device run
+        id: served
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to decide what to test"
+            exit 1
+          fi
+          echo "served build: $served"
+          echo "sha=$served" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" != "workflow_run" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$EVENT run: always proceeds"
+            exit 0
+          fi
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/served-build" and .state=="success")]|length' || echo 0)
+          if [ "${tested:-0}" != "0" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Resolve the devices and refuse the run when the plan cannot take it for free
+        if: ${{ steps.served.outputs.changed == 'true' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -118,6 +161,7 @@ jobs:
       # different one at the break, and the results list never mounted. Read the served sha twice, and only measure a
       # document that is holding still.
       - name: Refuse the run while production is being redeployed
+        if: ${{ steps.served.outputs.changed == 'true' }}
         shell: bash
         run: |
           read_sha() {
@@ -144,6 +188,7 @@ jobs:
       # successful state read with strict JSON and the matching unauthenticated calls status; missing or invalid
       # expectation, unavailable or malformed state, and either mismatch fail here before any device is allocated.
       - name: Prove the no-show ladder's state where this run is pointed
+        if: ${{ steps.served.outputs.changed == 'true' }}
         id: no_show_preflight
         env:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
@@ -158,6 +203,7 @@ jobs:
             pnpm exec tsx e2e/devices/noShowExpectation.ts
 
       - name: Run both journeys on the iPhone and iPad devices
+        if: ${{ steps.served.outputs.changed == 'true' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -177,7 +223,7 @@ jobs:
       # preflight gate keeps a failed no-show expectation at zero device allocations: an iOS failure alone still
       # permits Android, but a failed preflight skips both runners.
       - name: Run both journeys on the Android device
-        if: ${{ always() && steps.no_show_preflight.outcome == 'success' && hashFiles('browserstack.yml') != '' }}
+        if: ${{ steps.served.outputs.changed == 'true' && always() && steps.no_show_preflight.outcome == 'success' && hashFiles('browserstack.yml') != '' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -241,3 +287,18 @@ jobs:
           # session id and dashboard link out of the log, and the log is where a lane reads the session a UI report
           # must carry.
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # QA-device-no-republish: the record the next post-deploy run reads. Written only when this run actually read the
+      # build and every device step that was meant to run succeeded, so a failed run leaves the build untested and the
+      # next deploy retries it rather than skipping it.
+      - name: Record the build this run tested
+        if: ${{ steps.served.outputs.changed == 'true' && success() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.served.outputs.sha }}" \
+            -f state=success -f context=device/served-build \
+            -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
+          echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
