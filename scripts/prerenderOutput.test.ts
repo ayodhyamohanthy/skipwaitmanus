@@ -60,6 +60,11 @@ const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name =
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
+  "src/components/AppShell.tsx": {
+    file: "assets/AppShell-123.js", src: "src/components/AppShell.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_appshell-data.js"],
+  },
+  "_appshell-data.js": { file: "assets/appshell-data-123.js" },
   "src/pages/UnifiedInbox.tsx": {
     file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
@@ -382,17 +387,19 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }));
       await main(scratch);
       const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(guide).not.toContain(font(weight));
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
-      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
-      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same weights the
+      // early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
       const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(jobsShell).not.toContain(font(weight));
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -479,12 +486,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2178: both lazy levels of /inbox start with the HTML; the admin page GoalInbox may open later does not.
         {
           file: "inbox.html",
-          modules: ["/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
           styles: ["/assets/inbox-123.css"],
         },
         {
           file: "referrer-home.html",
-          modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
           styles: [],
         },
         // Refs #2664: the SignIn page graph starts with the HTML instead of after the app entry finishes.

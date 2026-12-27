@@ -261,6 +261,7 @@ export const GLOBAL_LANDING = {
   h1Sr: "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+  wordmarkLead: "Search open roles at these companies and ask; your request waits free until an employee joins.",
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
@@ -366,6 +367,8 @@ export type LandingGlobalContent = {
   h1Lines: readonly string[];
   h1Sr: string;
   wordmarks: readonly string[];
+  /** I18N-landing-wordmark-lead: the line under the wordmarks. It is copy, not a constant, so every locale says it in its own words. */
+  wordmarkLead: string;
   slotUnknownCompany: string;
   slotNeutralCompany: string;
   barPlaceholder: string;
