@@ -50,4 +50,4 @@
 
 ## Status
 
-- ADMIN-funnel-seen-referrer: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check) on `docs/ceo-review-funnel-seen-referrer-20261228`; `todo`, no implementation yet.
+- ADMIN-funnel-seen-referrer: in progress — DeepSeek v4.1 Flash · c2c1 — 2026-12-28 — branch `agent/queue/admin-funnel-seen-referrer`: added `SEEN_REFERRER_ACTIONS` and `viewedRequestIds` to `buildActivationFunnel` (seen from referrer view activity rows or claim/approve/review/pass/decline transitions, never `coverageVisibleAt` alone) and the distinct `getReferralFlowHealth` view read; red-first `shared/activationFunnel.test.ts` 6 failed → 67/67 pass, 104 focused tests pass, `pnpm check` clean. Required CI on the exact head pending.
