@@ -177,6 +177,41 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     expect(findings).toContainEqual(expect.stringContaining("group_plan_grant_receipt_mismatch: purchased receipt #2"));
   });
 
+  // D-1358 (GROUP-purchased-spend-reversal): a healthy group-plan purchased spend keeps the
+  // receipt's remainingUnits in step, and a withdrawal/expiry return nets the spend instead
+  // of being counted as spent.
+  it("does not flag a healthy purchased spend or a spend returned by a withdrawal", async () => {
+    const rows = store.rows(groupPlanGrantReceipts);
+    rows[1]!.remainingUnits = 1n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, rows],
+      [tokenTransactions, [
+        ...store.rows(tokenTransactions),
+        full(tokenTransactions, { id: 501, userId: 10, role: "job_seeker", tokenCount: -1, kind: "credit_spend", creditGrantId: 500, referenceType: "ask", referenceId: "1", idempotencyKey: "spend" }),
+      ]],
+    ]);
+    const spent = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(spent.filter(line => line.includes("group_plan_grant_receipt_mismatch"))).toEqual([]);
+
+    const restored = store.rows(groupPlanGrantReceipts);
+    restored[1]!.remainingUnits = 2n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, restored],
+      [tokenTransactions, [
+        ...store.rows(tokenTransactions),
+        full(tokenTransactions, { id: 502, userId: 10, role: "job_seeker", tokenCount: 1, kind: "withdrawal_refund", reversesTransactionId: 501, creditGrantId: 500, referenceType: "referral_request", referenceId: "1#refund1", idempotencyKey: "return" }),
+      ]],
+    ]);
+    const returned = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(returned.filter(line => line.includes("group_plan_grant_receipt_mismatch"))).toEqual([]);
+  });
+
   it("flags revoked units with no matching ledger reversal row", async () => {
     const rows = store.rows(groupPlanGrantReceipts);
     rows[1]!.revokedUnits = 2n;

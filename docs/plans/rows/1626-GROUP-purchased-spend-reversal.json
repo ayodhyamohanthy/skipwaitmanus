@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "group-purchased-spend-reversal",
   "branch": "agent/queue/group-purchased-spend-reversal",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1358",
   "dependsOn": [],
   "epic": "ROADMAP",
