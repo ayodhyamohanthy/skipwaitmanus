@@ -73,7 +73,7 @@ and cover the person surface and the claim door only.
 - **`server/seekerAgentRequests.test.ts`** (red first): the owner's active coverage code appears on
   their waiting request row; a covered or non-waiting request carries none; a foreign or inactive
   code never appears; the existing request-view whitelist contract stays.
-- **This packet**, **`docs/plans/tasks/1485-AGENT-ACT-coverage-invite.json`** and
+- **This packet**, **`docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json`** and
   **`docs/plans/assignments.json`**: row state only.
 
 Not in scope: any new scope, switch, route path, store, schema, migration, dependency, environment

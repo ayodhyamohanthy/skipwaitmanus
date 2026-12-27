@@ -36,7 +36,7 @@ Live probes, 27 Dec 2026, with a well-formed unknown `swa_…` grant key as the 
 
 ## (2) Ruling
 
-Register Tier 2 row `AGENT-ACT-coverage-invite` (lane `agent-act-coverage-invite`, branch `agent/queue/agent-act-coverage-invite`, packet `docs/plans/AGENT-ACT-coverage-invite.md`, `syncedTo: "D-1292"`, `dependsOn: []`, owns `server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts`, `shared/seekerAgents.ts`, `server/seekerAgentRequests.test.ts`, `client/public/llms.txt`, `scripts/llmsTxt.test.ts`, the packet, `docs/plans/tasks/1485-AGENT-ACT-coverage-invite.json` and `docs/plans/assignments.json`):
+Register Tier 2 row `AGENT-ACT-coverage-invite` (lane `agent-act-coverage-invite`, branch `agent/queue/agent-act-coverage-invite`, packet `docs/plans/AGENT-ACT-coverage-invite.md`, `syncedTo: "D-1292"`, `dependsOn: []`, owns `server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts`, `shared/seekerAgents.ts`, `server/seekerAgentRequests.test.ts`, `client/public/llms.txt`, `scripts/llmsTxt.test.ts`, the packet, `docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json` and `docs/plans/assignments.json`):
 
 - expose the grant owner's own active `coverageInviteCode` on `GET /api/agent/v1/requests` rows (`requestView` + `agentRequestViewSchema`, optional and absent when none) through the same owner-scoped `listActiveCoverageInviteCodesForRequests(userId, ids)` read the person's `/mine` route uses — no new store, no new scope, no new switch;
 - keep the D-178.read whitelist rule: only the owner's own active code on their own waiting request — never another user's row, never a covered or non-waiting row;
