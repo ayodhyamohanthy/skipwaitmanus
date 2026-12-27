@@ -39429,7 +39429,7 @@
       "tier": 2,
       "lane": "deploy-web-own-target",
       "branch": "agent/queue/deploy-web-own-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1312",
       "dependsOn": [],
       "owns": [
