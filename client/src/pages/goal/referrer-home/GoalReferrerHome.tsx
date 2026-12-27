@@ -68,11 +68,17 @@ function OfflineNotice() {
   );
 }
 
-function CountCard({ label, value, icon }: { label: string; value: number; icon?: ReactNode }) {
+function CountCard({ label, value, icon, checking = false }: { label: string; value: number; icon?: ReactNode; checking?: boolean }) {
   return (
     <section className="rounded-g-tile border border-g-hairline p-4">
       {icon ? <span className="mb-2 block text-g-ink-3">{icon}</span> : null}
-      <p><GoalNum>{value}</GoalNum></p>
+      {/* HOME-unconfirmed-zero: never print a zero this page cannot stand behind. The number appears the moment a read
+          made on this visit lands; a confirmed zero still prints 0. */}
+      {checking ? (
+        <p data-testid="goal-count-checking" aria-live="polite" className="text-g-heading text-g-ink-3">Checking…</p>
+      ) : (
+        <p><GoalNum>{value}</GoalNum></p>
+      )}
       <p className="mt-1 text-g-meta text-g-ink-2">{label}</p>
     </section>
   );
@@ -335,7 +341,7 @@ export default function GoalReferrerHome() {
             <ReferrerRewardBadge impact={home.data?.impact ?? null} />
 
             <div className="mt-5 grid gap-2 gdesk:grid-cols-3">
-              <CountCard label="Referral requests waiting" value={view.waiting.length} icon={<Inbox className="size-4" aria-hidden="true" />} />
+              <CountCard label="Referral requests waiting" value={view.waiting.length} checking={!view.waitingComplete} icon={<Inbox className="size-4" aria-hidden="true" />} />
               <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
