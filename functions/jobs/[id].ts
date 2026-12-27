@@ -101,6 +101,13 @@ export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyNam
   return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
 }
 
+/** JOBS-smartrecruiters-description (D-1256): when the posting's full description was read, the JobPosting
+ * description is that text (the same blocks the page shows), not the stored snippet. Without it D-871's one
+ * snippet string stands, so the markup never claims text the page does not show and never ends mid-word. */
+function jobPostingDescriptionText(blocks: readonly JobDescriptionBlock[]): string {
+  return blocks.map(block => block.type === "list" ? block.items.join("\n") : block.text).join("\n\n");
+}
+
 /** PERF-job-page-description-lcp (D-1214): the full description blocks as escaped text nodes, with the
  * same goal classes the React JobDescription uses, so the served HTML paints the LCP paragraph early and
  * the React repaint is not a larger element. Provider text is never interpreted as markup. */
@@ -163,19 +170,17 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
 
 /** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+export function jobPageJsonLd(job: JobsResultsJob, description: JobDescriptionResponse | null = null): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
   // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
-  // one whose location is "anywhere we may hire", and the schema has a shape for it. Google Search Central, JobPosting
-  // structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of the time,
-  // you must use jobLocationType"; "The jobLocation property isn't required if applicantLocationRequirements is
-  // present"; "At least one country is required". The country is the posting's own - the board's stated country, kept
-  // in locations or rawLocation by the reader - and a posting that names none still emits nothing, because a country we
-  // cannot source is a claim we cannot support. D-871 is unchanged for every posting that is not remote.
-  const remoteAddresses = addresses.length === 0 && job.workMode === "remote"
-    ? postalAddresses([...(job.rawLocation ? [job.rawLocation] : []), ...job.locations])
-    : [];
-  if (addresses.length === 0 && remoteAddresses.length === 0) return null;
+  // one whose location is "anywhere the employer may hire", and the schema has a shape for it. Google Search Central,
+  // JobPosting structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of
+  // the time, you must use jobLocationType"; "At least one country is required". The country is the posting's own:
+  // the Ashby reader keeps the board's stated address country in `locations` instead of collapsing it to "Remote", so
+  // this block (TELECOMMUTE plus applicantLocationRequirements) is emitted for those postings. A posting whose
+  // locations resolve to no country still emits nothing, because a country we cannot source is a claim we cannot
+  // support. D-871 is unchanged for every posting that is not remote.
+  if (addresses.length === 0) return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;
@@ -186,12 +191,10 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
-    description: jobPageSnippet(job),
+    description: description?.state === "available" ? jobPostingDescriptionText(description.blocks) : jobPageSnippet(job),
     directApply: false,
+    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
-  // A remote posting carries no jobLocation: the spec does not require it when applicantLocationRequirements is there,
-  // and a place we cannot name is what D-871 refused to invent in the first place.
-  if (addresses.length > 0) posting.jobLocation = addresses.map(address => ({ "@type": "Place", address }));
   if (posted) posting.datePosted = posted;
   // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
   // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
@@ -203,7 +206,7 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
-    posting.applicantLocationRequirements = applicantCountries(addresses.length > 0 ? addresses : remoteAddresses);
+    posting.applicantLocationRequirements = applicantCountries(addresses);
   }
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
@@ -267,7 +270,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const descriptionText = escapeHtml(jobPageDescription(job));
-  const jsonLd = jobPageJsonLd(job);
+  const jsonLd = jobPageJsonLd(job, description);
   const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${descriptionText}" />`)

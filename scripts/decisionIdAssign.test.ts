@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerIds } from "./decision-id-assign.mjs";
+import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerAt, registerIds } from "./decision-id-assign.mjs";
 import { decisionIdViolations } from "./decision-id-check.mjs";
 import { parseDecisionFile } from "./nextTaskCore.mjs";
 
@@ -103,6 +103,31 @@ describe("decision id assignment for decision files", () => {
     const result = assignPendingFiles(dir, { table: register(row("D-1257", "**Landed.**")) });
     expect(result.assigned).toBe(0);
     expect(readdirSync(dir)).toEqual(["D-1257.md"]);
+  });
+
+  it("takes the next free id above origin/main's register when the branch is behind main", () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "D-PENDING-1291.md"), decisionFile("D-PENDING", "Collides with main"));
+    const table = register(row("D-1257", "**Landed.**"));
+    const mainFiles = [parseDecisionFile(decisionFile("D-1291", "Already on main"))];
+    const result = assignPendingFiles(dir, { table, files: [], base: { table, files: mainFiles } });
+    expect(result.ids).toEqual(["D-1292"]);
+    expect(readdirSync(dir)).toEqual(["D-1292.md"]);
+    expect(readFileSync(join(dir, "D-1292.md"), "utf8")).toContain("id: D-1292");
+  });
+
+  it("gives pending register rows ids above the main register too", () => {
+    const branch = register(row("D-1257", "**A.**"), row("D-PENDING", "**Mine.**"));
+    const result = assignPendingIds(branch, [], { nextAtLeast: 1292 });
+    expect(result.ids).toEqual(["D-1292"]);
+  });
+
+  it("reads origin/main's register from a git ref for the next free id", () => {
+    const git = (args: string[]) => args[0] === "show"
+      ? register(row("D-1257", "**Landed.**"))
+      : "docs/decisions/D-1291.md\ndocs/decisions/D-PENDING-1291.md";
+    const base = registerAt("origin/main", git);
+    expect(base.next).toBe(1292);
   });
 
   it("origin/main carries no pending decision file", () => {
