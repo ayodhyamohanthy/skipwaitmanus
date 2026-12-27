@@ -130,7 +130,10 @@ decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked o
   the no-show control sends `reporterWasThere: true` and renders the server's refusal sentence;
   loading, empty and error states render; no user id, name or email appears in the panel.
 - **This packet**, `docs/plans/assignments.json` and
-  `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only).
+  `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only). The mechanical goal-UI
+  checks also require the new component's audited entry in
+  `client/src/test/goalPagesBoundary.test.ts` (D-241) and its catalogue line in
+  `docs/plans/GOAL_UI_COVERAGE.md` (D-167 §6.3); both are edited in this row's PR.
 
 No other files are in this row. No server, schema, migration, policy, route, switch, environment
 key, dependency, price, money, login, identity, privacy or legal-text change; the service
@@ -185,5 +188,4 @@ and admin decision stay unchanged.
 
 ## Status
 
-- NO-SHOW-call-ui: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026, main
-  `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file `D-1318` after landing, rows stamped `syncedTo: D-1318`); build pending.
+- NO-SHOW-call-ui: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 01b7 — 27 Dec 2026 — branch agent/queue/no-show-call-ui; panel, mounts and tests in 38d4df700 + the build commit, full gate and live check unverified.
