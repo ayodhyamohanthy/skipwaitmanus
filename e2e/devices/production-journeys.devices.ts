@@ -37,23 +37,5 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
 // NO-SHOW-ban (D-1141, D-1165): the third journey, in its own device session. It is read-only - the demo
 // identity it signs in as can never hold a session - so it leaves nothing behind to clean up. When the
 // switch is off, skip only this test at describe level, before opening an extra device.
-test.describe("suspended account notice", () => {
-  test.skip(!suspendedJourneyRequired(expectation), "NO_SHOW_EXPECTED=off: the suspended-account journey is skipped before a device is opened");
-  test("a suspended account is told the rule, the call and the appeal date", async ({}, info) => {
-    const device = deviceFor(info.project.name);
-    const browser = await openDevice(device, `suspended-notice ${device.device}`, process.env);
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    try {
-      const { failure } = await runSuspendedSignIn(page, info);
-      if (failure) {
-        await setSessionStatus(page, "failed", failure.message);
-        throw failure;
-      }
-      await setSessionStatus(page, "passed");
-    } finally {
-      await context.close().catch(() => {});
-      await browser.close().catch(() => {});
-    }
-  });
-});
+// QA-device probe branch: the suspended-notice journey is removed here, not skipped, so this run cannot spend
+// device minutes on a provisioning red (#6057). Main keeps the test; this branch exists to answer the queue-tap question.
