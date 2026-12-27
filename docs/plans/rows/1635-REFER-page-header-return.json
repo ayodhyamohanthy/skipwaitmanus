@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-page-header-return",
   "branch": "agent/queue/refer-page-header-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1375",
   "dependsOn": [],
   "epic": "ROADMAP",
@@ -15,6 +15,7 @@
     "client/src/lib/referrerSignIn.test.ts",
     "client/src/components/appShell.test.tsx",
     "client/src/components/goal/goalAppShell.signOut.test.tsx",
+    "client/src/components/goal/goalAppShell.giveReferral.test.tsx",
     "client/src/components/goal/goalAppShell.identity.test.tsx",
     "docs/plans/REFER-page-header-return.md",
     "docs/plans/rows/1635-REFER-page-header-return.json"

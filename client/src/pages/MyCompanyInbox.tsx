@@ -91,6 +91,8 @@ type ReferrerHomePayload = { home?: { routing?: { state?: string } } };
 type ReferrerPrefsPayload = { preferences?: { notifyNewAsk?: boolean } };
 
 const DAY_MS = 86_400_000;
+/** REFER-queue-stale-request (D-1390): one honest sentence for a linked request no longer in this queue. */
+export const STALE_REQUEST_NOTICE = "That referral request is no longer in your queue. It may have been withdrawn, closed, or accepted by another verified colleague.";
 
 /** Comp rule: "N days left" reads neutral until 2 days, then amber - never crimson in the queue. */
 function daysLeft(item: QueueItem, nowMs: number): { label: string; soon: boolean } | null {
@@ -144,6 +146,8 @@ export default function MyCompanyInbox() {
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState("");
+  // REFER-queue-stale-request (D-1390): a linked request id the person has already moved on from.
+  const [clearedStaleId, setClearedStaleId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -223,6 +227,13 @@ export default function MyCompanyInbox() {
   useEffect(() => { if (verified) void loadInbox(); }, [isSignedIn, verified]);
 
   const selected = useMemo(() => requests.find(row => row.id === selectedId) ?? null, [requests, selectedId]);
+
+  // REFER-queue-stale-request (D-1390): once the inbox has loaded, a valid linked id that is not in
+  // this account's queue is stated plainly instead of being silently ignored. It clears when the
+  // person selects or opens another request, or when that id appears in the queue.
+  const validRequestedId = Number.isInteger(requestedId) && requestedId > 0;
+  const staleRequest = verified && !loading && !loadFailed && validRequestedId && !requests.some(row => row.id === requestedId) && clearedStaleId !== requestedId;
+  const clearStaleNotice = () => { if (validRequestedId) setClearedStaleId(requestedId); };
 
   // /referrer-home rows link here as /queue?request=:id and open that ask directly.
   useEffect(() => {
@@ -332,6 +343,7 @@ export default function MyCompanyInbox() {
       if (key === "j" || key === "k") {
         if (!requests.length) return;
         event.preventDefault();
+        clearStaleNotice();
         const next = key === "j" ? Math.min(requests.length - 1, openIndex + 1) : Math.max(0, openIndex < 0 ? 0 : openIndex - 1);
         const nextAsk = requests[next];
         if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
@@ -350,6 +362,7 @@ export default function MyCompanyInbox() {
         <p className="mt-2 text-g-meta text-g-ink-2">Read one private referral request. Accept only when you can help through your company’s official process.</p>
       </header>
       {notice ? <p role="status" className="mx-4 my-3 text-g-meta text-g-ink-2">{notice}</p> : null}
+      {staleRequest && requests.length > 0 ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}
       {error && requests.length && !loadFailed && !selected ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{error}</p> : null}
       {body}
     </GoalAppShell>
@@ -407,33 +420,37 @@ export default function MyCompanyInbox() {
     </section>
   );
   else if (loadFailed || (error && !requests.length)) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
-  else if (!requests.length) body = routingState === "paused" ? (
-    <GoalEmptyState
-      title="New requests are paused"
-      body="You paused new private requests. Resume anytime from Setup & capacity."
-      action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
-    />
-  ) : routingState === "active" ? (
-    <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
-  ) : routingState === "at_capacity" ? (
-    <GoalEmptyState
-      title="Ready to help?"
-      body="Open one real referral slot. Only the next private request for your company is notified."
-      action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
-    />
-  ) : (
-    <GoalErrorState
-      title="We couldn't check your referral capacity"
-      body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
-      retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
-    />
-  );
+  else if (!requests.length) {
+    const emptyState = routingState === "paused" ? (
+      <GoalEmptyState
+        title="New requests are paused"
+        body="You paused new private requests. Resume anytime from Setup & capacity."
+        action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
+      />
+    ) : routingState === "active" ? (
+      <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
+    ) : routingState === "at_capacity" ? (
+      <GoalEmptyState
+        title="Ready to help?"
+        body="Open one real referral slot. Only the next private request for your company is notified."
+        action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+      />
+    ) : (
+      <GoalErrorState
+        title="We couldn't check your referral capacity"
+        body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
+        retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
+      />
+    );
+    body = <>{staleRequest ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}{emptyState}</>;
+  }
   else body = (
     <div className="gdesk:grid gdesk:content-start gdesk:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
       {!selected ? <section aria-labelledby="queue-next-step" className="m-4 border border-g-hairline p-4 gdesk:col-span-2">
         <h2 id="queue-next-step" className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-meta text-g-ink-2">Read a request before deciding. Names and resumes stay private until you accept.</p>
         <GoalButton variant="primary" className="mt-4" onClick={() => {
+          clearStaleNotice();
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
           if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
           else setSelectedId(next.id);
@@ -452,7 +469,7 @@ export default function MyCompanyInbox() {
                 key={item.id}
                 density="queue"
                 selected={item.id === selectedId}
-                onSelect={() => { setError(""); setNotice(""); if (claimed) go(`/conversation/${item.id}?from=inbox`); else setSelectedId(item.id); }}
+                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}?from=inbox`); else setSelectedId(item.id); }}
                 title={roleTitle(item)}
                 trailing={<GoalStatus status={claimed ? "queue_review" : "queue_new"} label={claimed ? "Under review" : "New"} />}
                 meta={<span>{displayJobFunction(item.jobFunction) ?? item.companyName ?? item.companyDomain}{left ? <>{" · "}<GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></> : null}{due ? <>{" · "}<GoalNum>{due}</GoalNum></> : null}</span>}
@@ -478,6 +495,7 @@ export default function MyCompanyInbox() {
             working={working}
             passOpen={passOpen}
             onMove={step => {
+              clearStaleNotice();
               const next = Math.max(0, Math.min(requests.length - 1, openIndex + step));
               const nextAsk = requests[next];
               if (nextAsk && nextAsk.id !== selected.id) {

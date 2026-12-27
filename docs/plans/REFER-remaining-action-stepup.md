@@ -55,4 +55,4 @@
 
 ## Status
 
-- REFER-remaining-action-stepup: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: review, accept), 28 Dec 2026, origin/main `07557a9c8`; no implementation yet.
+- REFER-remaining-action-stepup: done — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/refer-remaining-action-stepup, [PR #6220](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6220) merged as `0efc933dc`: `isWorkEmailCodeRequired` → `notifyWorkEmailCodeRequired()` added to `capacitySettingsData.ts` `authedJson`, `GoalReferrerImpact.tsx` `loadSummary`, `FitPacket.tsx` `load`, `Handoff.tsx` `submit` and `settingsApi.ts` `readReply`; red-first tests in the five files (7 new assertions failed before, 31 tests pass after; 43 with `loginRule.test.tsx`); `pnpm check` 0, token audit / migration lint / deploy triggers OK, `pnpm build` exit 0; required checks green on the exact head (18 pass, 2 skipping).
