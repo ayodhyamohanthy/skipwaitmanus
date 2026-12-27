@@ -1,6 +1,6 @@
 # AGENT-ACT-resume-remove: an agent cannot list or remove a resume attached to the seeker's referral request
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1319.md) · `agent/queue/agent-act-resume-remove` · `syncedTo: D-1307` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1321.md) · `agent/queue/agent-act-resume-remove` · `syncedTo: D-1307` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A job seeker asks their agent to take a resume off a live referral request — the person can do that in two taps on the conversation page, and their agent cannot: the grant API has no way to see which resume is attached or to remove it.
 
@@ -59,4 +59,4 @@ Not in scope: changing the person's `DELETE /api/documents/:attachmentId`; attac
 
 ## Status
 
-- AGENT-ACT-resume-remove: todo — registered by CEO review (decision file `D-1319`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.
+- AGENT-ACT-resume-remove: todo — registered by CEO review (decision file `D-1321`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.
