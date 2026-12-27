@@ -1064,6 +1064,9 @@ export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogSto
     if (!enabled) return { state: "unavailable" };
     const source = await store.getSourceForCompany(company.id);
     if (!source || source.status === "unverified") return { state: "unavailable" };
+    // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the same refusal the public route applies, applied to the
+    // agent read (D-448). An assistant must not see postings a person cannot.
+    if (refusedSourceHost(source.boardToken)) return { state: "unavailable" };
     const open = (await store.listCatalogJobs(company.id)).filter(job => !job.closedAt).sort(newestFirst);
     return { state: "listed", jobs: open.slice(0, Math.max(0, limit)).map(job => ({ title: job.title, locations: job.locations, applyUrl: job.applyUrl, publishedAt: job.publishedAt })) };
   };

@@ -360,15 +360,6 @@ jobs:
           npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
           echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 
-      # DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ is cached at the edge under the immutable
-      # rule, so one request for a hash a colo does not have yet poisons that colo for a year (IAD: 404 HIT age
-      # 6930 for three current hashes while the origin served 200). The publish is when a new hash set exists, so
-      # the purge belongs here. It purges everything, because the poisoned set is whatever each colo saw first.
-      - name: Purge the edge cache so a stale 404 cannot outlive the publish
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: bash scripts/purge-edge-cache.sh
-
       - name: Verify live site carries the deployed commit
         env:
           EXPECTED_SHA: ${{ steps.target.outputs.sha }}
@@ -395,6 +386,26 @@ jobs:
             -f state=success -f context=release/web-target \
             -f description="${TARGET_SHA}" \
             -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
+
+      # DEPLOY-purge-after-evidence (28 Dec 2026): the purge is the only step that depends on a permission this
+      # token may not hold (Zone Cache Purge is separate from the Pages write). It ran before the verification and
+      # the target record, so a 401 on a permission we cannot hold marked a correctly published deploy as failed,
+      # skipped "Verify live site carries the deployed commit" and "Record the deployed web target", and opened
+      # incident #6248 for a publish that had worked. Evidence now comes first and the purge cannot hide it.
+      #
+      # It stays non-fatal only while the token cannot purge, and it is never silent: the script prints a warning
+      # naming the HTTP status, the missing permission and #6248. Flip it back to fatal (drop continue-on-error and
+      # restore exit 4 in the script) the moment CLOUDFLARE_API_TOKEN carries Zone:Read + Zone Cache Purge.
+      #
+      # DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ is cached at the edge under the immutable
+      # rule, so one request for a hash a colo does not have yet poisons that colo for a year (IAD: 404 HIT age
+      # 6930 for three hashes while the origin served 200). The publish is when a new hash set exists, so the
+      # purge belongs here. It purges everything, because the poisoned set is whatever each colo saw first.
+      - name: Purge the edge cache so a stale 404 cannot outlive the publish
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash scripts/purge-edge-cache.sh
 
       - name: Record sync status in workflow summary
         if: always()

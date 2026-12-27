@@ -421,6 +421,19 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
   });
 
+  it("returns to the waiting queue request after verifying when returnTo targets /queue?request=<n>", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Fqueue%3Frequest%3D901");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-queue-request" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Review the request" });
+    expect(link.getAttribute("href")).toBe("/queue?request=901");
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("labels another safe page return Continue and keeps its href", async () => {
     window.history.replaceState({}, "", "/verify?returnTo=%2Freferrer-home");
     stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-page" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
