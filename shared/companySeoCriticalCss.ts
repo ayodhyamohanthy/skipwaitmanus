@@ -54,6 +54,16 @@ const SNAPSHOT_CSS = [
   '.text-g-ink{color:var(--g-ink)}',
   '.text-g-ink-2{color:var(--g-ink-2)}',
   '.text-g-surface{color:var(--g-surface)}',
+  '.block{display:block}',
+  '.min-w-0{min-width:calc(var(--spacing)*0)}',
+  '.py-2{padding-block:calc(var(--spacing)*2)}',
+  '.text-g-label{font-size:14px;line-height:var(--tw-leading,20px);letter-spacing:var(--tw-tracking,.01em);font-weight:var(--tw-font-weight,600)}',
+  // The ready state lists jobs with a divide-y list and hover-underlined links; the empty state does not, which is why
+  // the first cut of this list (read off a live empty-state page) missed these four. The pin below is generated from
+  // the renderer for exactly this reason.
+  ':where(.divide-y>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(1px*var(--tw-divide-y-reverse));border-bottom-width:calc(1px*calc(1 - var(--tw-divide-y-reverse)))}',
+  ':where(.divide-g-hairline>:not(:last-child)){border-color:var(--g-hairline)}',
+  '.hover\\:underline:hover{text-decoration-line:underline}',
   // gdesk is the app's desktop breakpoint; the snapshot's desktop padding lives there.
   '@media(min-width:40.0625rem){.gdesk\\:px-8{padding-inline:calc(var(--spacing)*8)}.gdesk\\:py-10{padding-block:calc(var(--spacing)*10)}}',
 ].join("");

@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { COMPANY_SEO_CRITICAL_CSS, withCriticalCompanyStyles } from "./companySeoCriticalCss";
+import type { CompanySeoDocument } from "./companySeo";
+import { renderCompanySeoHtml } from "./companySeoHtml";
+
+const NOW = Date.parse("2026-12-06T12:00:00.000Z");
+const CHECKED = "2026-12-06T11:50:00.000Z";
+
+/** One document per state the edge serves, shaped like shared/companySeoHtml.test.ts's fixture. */
+function seoDocument(state: "ready" | "empty" | "unavailable"): CompanySeoDocument {
+  return {
+    version: 1, state, identity: { kind: "directory", slug: "cedarworks", domain: "cedarworks.com" },
+    canonicalPath: "/explore/cedarworks", name: "Cedarworks", officialWebsite: "https://cedarworks.com/",
+    jobs: state === "ready" ? [{ id: "role-1", sourceKey: "board-1", title: "Software engineer", locations: ["London", "Remote"],
+      level: 4, jobFunction: null, publishedAt: "2026-12-05T09:00:00.000Z", applyUrl: "https://boards.greenhouse.io/cedarworks/jobs/1" }] : [],
+    sources: state === "ready" ? [{ key: "board-1", provider: "greenhouse", boardUrl: "https://boards.greenhouse.io/cedarworks", checkedAt: CHECKED }] : [],
+    checkedAt: CHECKED, total: state === "ready" ? 1 : 0, truncated: false,
+    generatedAt: new Date(NOW).toISOString(), validUntil: new Date(Date.parse(CHECKED) + 6 * 3600_000).toISOString(),
+    digest: "a".repeat(64), indexable: state === "ready", presence: "none",
+  } as CompanySeoDocument;
+}
 
 const SHELL = `<!doctype html><html><head><title>Generic</title><link rel="stylesheet" crossorigin href="/assets/index-abc.css"></head><body><div id="root"></div></body></html>`;
 
@@ -33,21 +52,22 @@ describe("company page first paint", () => {
     expect(withCriticalCompanyStyles(html)).toBe(html);
   });
 
-  // PERF-explore-company-lcp: every class companySeoHtml.ts emits for the snapshot must have its rule inlined, or the
-  // page paints unstyled and then restyles when the deferred sheet arrives. Pinned from the served document on
-  // production 167e2685. `.text-g-title` is emitted by the renderer but has no rule in the app stylesheet either, so
-  // it paints exactly as it does today and is not listed here.
-  const EMITTED_CLASSES = [
-    "mx-auto", "max-w-[696px]", "break-words", "px-4", "py-6", "text-g-body", "text-g-ink",
-    "gdesk:px-8", "gdesk:py-10", "text-g-meta", "inline-flex", "min-h-11", "items-center",
-    "text-g-ink-2", "underline", "underline-offset-[3px]", "mt-4", "mt-3", "mt-1", "mt-6",
-    "border-y", "border-g-hairline", "py-4", "text-g-heading", "mt-2", "justify-center",
-    "rounded-g-control", "bg-g-ink", "py-3", "text-g-surface", "border-t", "pt-4",
-  ];
+  // PERF-explore-company-lcp: the rules are a copy, so the check that keeps them honest is generated from the
+  // renderer rather than hand-maintained. Every class renderCompanySeoHtml emits, in each state the edge can serve,
+  // must have its rule inlined - otherwise the snapshot paints unstyled and restyles when the deferred sheet lands.
+  // `.text-g-title` is emitted for the h1 and has no rule in the app stylesheet either, so it paints as it does today.
+  const KNOWN_UNSTYLED = ["text-g-title"];
 
-  it("carries a rule for every class the company snapshot paints with", () => {
-    const selectorFor = (token: string) => "." + token.replace(/[:[\]]/g, character => `\\${character}`);
-    const missing = EMITTED_CLASSES.filter(token => !COMPANY_SEO_CRITICAL_CSS.includes(selectorFor(token)));
+  it("carries a rule for every class the renderer can emit", () => {
+    const documents = [seoDocument("ready"), seoDocument("empty")];
+    const tokens = new Set<string>();
+    for (const document of documents) {
+      for (const match of renderCompanySeoHtml(document, NOW).rootHtml.matchAll(/class="([^"]*)"/g)) {
+        for (const token of match[1].split(/\s+/)) if (token) tokens.add(token);
+      }
+    }
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    const missing = [...tokens].filter(token => !KNOWN_UNSTYLED.includes(token) && !COMPANY_SEO_CRITICAL_CSS.includes(selectorFor(token))).sort();
     expect(missing).toEqual([]);
   });
 });
