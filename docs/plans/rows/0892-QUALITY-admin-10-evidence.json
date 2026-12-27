@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-admin-10-evidence",
+  "title": "Close the 10/10 evidence gaps for the 19 admin routes: Gauge 8/8, Agent act proof and signed-in 1280/390 journeys in the sandbox (D-528 audit)",
+  "tier": 3,
+  "lane": "quality-admin-10-evidence",
+  "branch": "agent/queue/quality-admin-10-evidence",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-admin/**"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The admin routes (/admin and its 17 child routes, /admin-review) have no recorded Gauge 8/8, Agent Act proof or signed-in 1280/390 journey captures. Prove them at 1280/390 in the D-393 sandbox or local e2e with the administrator role, record Gauge and Agent lines, and keep production Live QA under QA-admin-demo-access (owner). No new admin authority, login change, money or legal-text change; queue every real defect as its own row (D-200)."
+}

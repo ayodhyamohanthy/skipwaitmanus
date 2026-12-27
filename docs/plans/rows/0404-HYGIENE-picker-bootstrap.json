@@ -1,0 +1,20 @@
+{
+  "id": "HYGIENE-picker-bootstrap",
+  "title": "A fresh clone runs the picker first time (install hint instead of a stack trace, one automatic unshallow fetch), and PRs and lock branches of finished work are closed (D-387, D-205)",
+  "row": "D-212",
+  "packet": "docs/plans/HYGIENE-picker-bootstrap.md",
+  "tier": 2,
+  "lane": "picker-bootstrap",
+  "branch": "agent/queue/hygiene-picker-bootstrap",
+  "status": "done",
+  "syncedTo": "D-387",
+  "dependsOn": [],
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskBootstrap.test.ts",
+    "docs/plans/HYGIENE-picker-bootstrap.md",
+    "docs/plans/BRANCH-HYGIENE.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-387). Fresh cloud sessions hit ERR_MODULE_NOT_FOUND (zod) and then STOP: complete history is required. 61 open PRs, 17 for done tasks. Shares scripts/next-task.mjs with PICKER-network-retry (D-314: second lander merges main and keeps both). Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

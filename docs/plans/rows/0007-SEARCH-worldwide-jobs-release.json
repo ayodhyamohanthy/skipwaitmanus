@@ -1,0 +1,24 @@
+{
+  "id": "SEARCH-worldwide-jobs-release",
+  "title": "Turn on a worldwide company's careers-board jobs: DISCOVERED_JOBS_ENABLED true (Base, D-424, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "search-worldwide-jobs-release",
+  "branch": "agent/queue/search-worldwide-jobs-release",
+  "status": "done",
+  "syncedTo": "D-426",
+  "dependsOn": [
+    "SEARCH-worldwide-company-jobs"
+  ],
+  "owns": [
+    "shared/discoveredJobs.ts",
+    "server/discoveredCompanyJobs.test.ts",
+    "client/src/pages/explore/discoveredCompanyJobs.test.tsx",
+    "design/goal-ui/captures/search-worldwide-jobs/",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Switch and its pins only. Local run against real boards, captures, then the live check and a 24 h Sentry watch. Rollback: false. Dec 3: live on skipwait.me (DISCOVERED_JOBS_ENABLED true; GET /api/discovered-companies/jobs?domain=figma.com answers state listed from Figma's Greenhouse board); PR #1862 merged.",
+  "epic": "ROADMAP"
+}

@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFERRER-search.md",
+  "syncedTo": "D-582",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RSEARCH-release",
+  "title": "Turn on referrer candidate search after signed-in journeys on desktop and phone, the owner's Privacy line and a 24 h Sentry watch (D-460)",
+  "tier": 1,
+  "lane": "rsearch-release",
+  "branch": "agent/queue/rsearch-release",
+  "dependsOn": [
+    "RSEARCH-seeker-ui",
+    "RSEARCH-referrer-ui",
+    "RSEARCH-privacy-text"
+  ],
+  "owns": [
+    "shared/referrerSearch.ts",
+    "docs/plans/REFERRER-search.md",
+    "client/src/pages/TrustPrivacy.tsx",
+    "client/src/pages/trustPrivacy.test.tsx"
+  ],
+  "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-526 (Dec 16): apply the owner-approved Privacy sentence word for word at its §05 placement in TrustPrivacy.tsx, pin it in trustPrivacy.test.tsx and set the updated date, in the same pull request as the switch flip; the line stays if the switch is rolled back."
+}

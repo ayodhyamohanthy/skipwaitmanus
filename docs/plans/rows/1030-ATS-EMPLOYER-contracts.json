@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ATS-EMPLOYER-contracts",
+  "title": "Employer ATS submit contracts: provider capability matrix (Greenhouse and Ashby attributed referral; Lever and Workable source-tag only, never labeled a referral), consent/receipt/truth-label schemas and ATS_EMPLOYER_SUBMIT_ENABLED = false (D-179, D-553)",
+  "lane": "ats-employer-contracts",
+  "branch": "agent/queue/ats-employer-contracts",
+  "owns": [
+    "shared/atsEmployerSubmit.ts",
+    "shared/atsEmployerSubmit.test.ts",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from ATS-employer-submit (D-179, D-553). Pure shared contracts and red-first tests: provider capability matrix from the design's current official docs (greenhouse and ashby attributed referral; lever and workable source-tag only, never labeled ATS referral), employer connection and two-sided consent, submission receipt and truthful labels, closed error codes, switch off. No route, migration, network call, credential or money change."
+}

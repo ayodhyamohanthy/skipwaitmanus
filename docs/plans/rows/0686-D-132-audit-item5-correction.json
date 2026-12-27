@@ -1,0 +1,18 @@
+{
+  "id": "D-132-audit-item5-correction",
+  "title": "Correct D-132-audit findings item 5: legacy waiting asks without a stored cost ARE re-priced at delivery (#619 P1)",
+  "row": "D-132",
+  "packet": "docs/plans/D-132-pricing-v2.md",
+  "tier": 2,
+  "lane": "money-core",
+  "branch": "agent/queue/d132-item5-correction",
+  "status": "done",
+  "syncedTo": "D-228",
+  "dependsOn": [
+    "D-132-audit"
+  ],
+  "owns": [
+    "docs/plans/D-132-audit-findings.md"
+  ],
+  "note": "Item 5's 'no path re-prices an existing ask' holds only when a stored askCosts row exists; flag-off-created waiting asks fall back to the CURRENT flag cost at delivery (server/db.ts:2718-2719 -> 4073-4076), per #619's P1 finding. Docs-only correction to docs/plans/D-132-audit-findings.md; any runtime repair still needs the cross-flag real-DB regression before ASK_LEVEL_COST activation. Registered under the Owner one-time grant Oct 24 12:34 IST (iMessage approval of the enumerated six-action registry exception, ask phonemsg-01M5PBJB6H50G3TAE6CXHZQVY1); exhausted on use; wider D-083 restriction intact. D-197: waits for D-132-audit, which rewrites the same findings doc. Write the correction against the code as it stands after #635, which charges a waiting ask with no stored cost the flat price."
+}
