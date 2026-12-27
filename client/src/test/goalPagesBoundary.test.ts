@@ -48,6 +48,7 @@ const AUDITED: AuditEntry[] = [
   { file: "contexts/ThemeContext.tsx", kind: "behavior-only", reason: "D-048-dark-mode per-device theme provider (sw-theme storage, exact dark-ready route containment); no DOM, className or style literals" },
   { file: "_core/auth.tsx", kind: "behavior-only", reason: "auth hooks; SignInButton is an unstyled wrapper that passes className through" },
   { file: "components/app-states/QuietBoundary.tsx", kind: "behavior-only", reason: "BUG-4817: reports lazy nudge and work-email step-up failures and returns only the caller's children, fallback or null; no markup or styling of its own" },
+  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500-next (26 Dec 2026): optional shell chrome mounts after the route's first paint; a timer and Suspense only, no markup, className or style literal, reached through GoalShell, GoalAppShell and ShellClaimOffer" },
   { file: "components/auth/DeviceAutoPrompt.tsx", kind: "behavior-only", reason: "D-510 browser-owned saved-account prompt coordinator; renders no UI and no className, reached through _core/auth.tsx" },
   { file: "components/auth/devicePromptStorage.ts", kind: "behavior-only", reason: "D-510 one-attempt-per-visit and 14-day quiet storage keys; no UI, reached through the prompt coordinator" },
   { file: "components/plans/billingApi.ts", kind: "behavior-only", reason: "billing API calls, no UI" },
