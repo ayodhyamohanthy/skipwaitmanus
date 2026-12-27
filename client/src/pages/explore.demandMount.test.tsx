@@ -18,6 +18,17 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { companyDemandDetailResponseSchema, companyDemandListResponseSchema } from "@shared/companyDemand";
 
+// PERF-explore-lcp: Explore warms the Ask drawer with a dynamic import from a mount effect (requestIdleCallback, or
+// rAF plus a timer where idle is missing). In a full shard the file can finish before that import resolves, and the
+// module graph behind it - ExploreAskDrawer -> PitchCardPanel -> PitchCardFields -> pitchCardForm - then loads into an
+// environment vitest has already torn down, which the shard reports as an unhandled EnvironmentTeardownError and
+// fails the job (main went red this way at 19:46Z on e42b3b3a0, and on thirteen commits before it).
+//
+// Importing the drawer here, once, before any test renders Explore, means the warm-up finds it in the module cache
+// and settles inside this file instead of after it. Nothing is mocked or skipped, and production still loads the
+// drawer lazily - this only removes the race in the test's own environment.
+await import("./explore/ExploreAskDrawer");
+
 const { routeState, searchState, authState, accessState, flag } = vi.hoisted(() => ({
   routeState: { path: "/explore", slug: "wipro" },
   searchState: { value: "" },
