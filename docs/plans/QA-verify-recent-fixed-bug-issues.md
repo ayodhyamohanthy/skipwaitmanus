@@ -73,4 +73,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-recent-fixed-bug-issues: in progress — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/qa-verify-recent-fixed-bug-issues.
+- QA-verify-recent-fixed-bug-issues: done — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/qa-verify-recent-fixed-bug-issues: live verification recorded in `docs/qa/fixed-bug-issues-verification-5.md` (live web/API `2af99eadf`, checked 27 Dec 19:25–19:55 UTC); 9 of the 10 issues verified fixed on live and closed with evidence (#5478, #5415, #5290, #5265, #5249, #5226, #4968, #4939, #4737); #5476 left open — D-1374 registers `ASK-composer-remount-link-loss` to find the composer-link-loss writer (probe live, no fix yet).
