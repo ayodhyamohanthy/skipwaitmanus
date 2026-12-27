@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-conversation-unverified-gate: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-conversation-unverified-gate-20261228`; `todo`, no implementation yet.
+- REFER-conversation-unverified-gate: in progress — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/refer-conversation-unverified-gate
