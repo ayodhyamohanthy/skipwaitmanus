@@ -7,7 +7,7 @@
   "lane": "deploy-web-own-target",
   "branch": "agent/queue/deploy-web-own-target",
   "status": "todo",
-  "syncedTo": "D-1306",
+  "syncedTo": "D-1309",
   "dependsOn": [],
   "owns": [
     "scripts/rollbackTarget.mjs",
