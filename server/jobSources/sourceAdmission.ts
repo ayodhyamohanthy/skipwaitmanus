@@ -194,6 +194,18 @@ export function phenomHostAdmitted(host: string): boolean {
 // most sweeps, and that is the accepted outcome - a challenge writes nothing and does not fail the board. Do not raise
 // the pacing to get a whole walk: 1,800 of 2,000 postings every sweep is worth more than a board blocked for a day
 // trying to read all of them.
+// JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch aimed at large employers the directory carries
+// with no feed. Both were measured on 27 Dec 2026 with the catalog's own request (POST /wday/cxs/<tenant>/<site>/jobs,
+// accept application/json, our user-agent, the 20-row body) and both answered 200 with postings.
+//   crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers   total 503 (a real total, not the cap), first "Sr. Engineer,
+//                                                          Falcon Seraphic Enterprise Browser"; robots.txt 200,
+//                                                          `Allow: /crowdstrikecareers/`, `Disallow: /refreshFacet/`;
+//                                                          linked from crowdstrike.com/en-us/careers/.
+//   target.wd5.myworkdayjobs.com/targetcareers             total 2000 (Workday's cap, so a floor and never a size);
+//                                                          robots.txt 200, `Allow: /targetcareers/`,
+//                                                          `Disallow: /refreshFacet/`; linked from
+//                                                          corporate.target.com/careers.
+// Target reporting the cap is the case a cap end must never close anything on, which #5471 already enforces.
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
@@ -202,6 +214,8 @@ export const ADMITTED_WORKDAY_TARGETS = [
   "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
   "browserstack.wd3.myworkdayjobs.com/External",
   "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+  "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+  "target.wd5.myworkdayjobs.com/targetcareers",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
