@@ -1,6 +1,6 @@
 # HOME-hero-link-attribution: a job link in the landing bar replaces the Ashby attribution for the 40%/3% figures with the company name
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1350.md) · `agent/queue/home-hero-link-attribution` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1351.md) · `agent/queue/home-hero-link-attribution` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on the landing page types or pastes a job link into the one bar. The heading's hidden completion, which normally reads "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.", switches to the company's name ("MongoDB."). The big claim stays on screen — "Referred applications reach an interview 40% of the time. Cold ones, 3%." — but its source, sample and date are gone from the page, so a screen-reader visitor hears a striking number with no attribution (D-088, D-153, D-437).
 
@@ -42,4 +42,4 @@ Not in scope: the claim's wording, the `h1Sr` copy, Spanish/Portuguese hero copy
 
 ## Status
 
-- HOME-hero-link-attribution: todo (registered 27 Dec 2026, decision D-1350; not yet built).
+- HOME-hero-link-attribution: todo (registered 27 Dec 2026, decision D-1351; not yet built).
