@@ -15,8 +15,9 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
@@ -48,7 +49,7 @@ import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
 import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, withRouteDataPreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -270,7 +271,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // The phone half renders without its header and hero too: both come from the island, which is responsive
   // on its own, so the document carries one h1 and one search field at every width instead of one per half.
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding heroIsland /></LandingContentProvider></Router>);
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${landingEarlyRevealScript()}</div>`;
+  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile" data-testid="goal-mobile-landing">${mobile}</div>${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
 
@@ -710,13 +711,15 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
-    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
+    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [], allowInlinedPage: true }) : null;
     // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
     // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
     // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
-    const html = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
-    shellTemplates.set(routePath, html);
-    return { file: outputFileFor(dist, routePath), html };
+    const bare = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
+    // Keep the template bare: `write` adds the route data preloads once to every final page, including
+    // entry snapshots built from this shell (otherwise the links were emitted twice).
+    shellTemplates.set(routePath, bare);
+    return { file: outputFileFor(dist, routePath), html: withRouteDataPreloads(bare, routePath) };
   });
   // PERF-tokenised-entry: bare shells for the parameterised token routes whose Pages handlers serve them
   // instead of the landing fallback. Token pages never use the landing's headline fonts, so those preloads
@@ -744,6 +747,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
   const write = (routePath: string, html: string, size: number) => {
+    html = withRouteDataPreloads(html, routePath);
     const file = outputFileFor(dist, routePath);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, html);
@@ -792,8 +796,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
+  // PERF-phone-budget-2500-next: the landing starts its React page graph with the HTML, so the
+  // route does not wait for the entry to download and execute before discovering those chunks.
+  const homePageInManifest = Boolean(manifest && (Object.hasOwn(manifest, "src/pages/Home.tsx") || Object.values(manifest).some(chunk => chunk.isDynamicEntry && chunk.name === "Home")));
+  const homeTemplate = homePageInManifest && manifest ? withPagePreloads(contactTemplate, pagePreloadFiles(manifest, "src/pages/Home.tsx", templateAssets)) : contactTemplate;
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", landingPage(renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
+  write("/", landingPage(renderPublicPage(homeTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
@@ -804,6 +812,31 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
   write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
+  precompressStatic(dist);
+}
+
+const PRECOMPRESS_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".webmanifest"]);
+
+/** Warm the brotli/gzip siblings once at build time so the server never compresses on a request's critical path. */
+export function precompressStatic(root: string): void {
+  const walk = (dir: string): void => {
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "functions") walk(file);
+        continue;
+      }
+      if (!entry.isFile() || !PRECOMPRESS_EXT.has(path.extname(entry.name).toLowerCase())) continue;
+      let raw;
+      try { raw = readFileSync(file); } catch { continue; }
+      if (raw.length < 1024) continue;
+      writeFileSync(`${file}.br`, brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }));
+      writeFileSync(`${file}.gz`, gzipSync(raw, { level: 9 }));
+    }
+  };
+  walk(root);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
