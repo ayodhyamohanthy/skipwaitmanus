@@ -392,12 +392,46 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
 
   // COMPANY-seo-stale-copy: the expired door is no longer an apology. The copy we hold is served with its jobs and
   // says when they were last checked, still noindex and still with a way forward - no dead end.
-  await page.goto(`/explore/${slugs.expired}`);
-  await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
-  // COMPANY-seo-stale-copy: the marker comes from the document, not from whichever read filled the list, so a door
-  // serving an expired copy says when its listings were last checked. The schema refuses this marker on a document
-  // still inside its validity, so a current page cannot carry it.
-  await expect(page.getByTestId("company-jobs-stale")).toContainText("Listings last checked");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
-  await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
+  //
+  // Read at 390 as well as 1280 (owner, 27 Dec 2026): the marker is one more line in the jobs section, and a narrow
+  // hero plus a longer footer line is exactly where a copy fix breaks layout. A suite that only looks at 1280 is how
+  // a narrow-screen defect ships green.
+  //
+  // Known gap, stated rather than chased: the twenty-four-hour boundary where a copy is old enough to go back to a
+  // 503 is not covered end to end here. It is covered in two halves - shared/companySeo.test.ts refuses a document one
+  // millisecond past COMPANY_SEO_STALE_MAX_AGE_MS, and company-seo-store.e2e.ts:198 covers the store handing back an
+  // expired snapshot - and the join between them is a line of code rather than a behaviour. If this harness ever gets
+  // a fixture past the limit, that is the case to add.
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/explore/${slugs.expired}`);
+    await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
+    // COMPANY-seo-stale-copy: the marker comes from the document, not from whichever read filled the list, so a door
+    // serving an expired copy says when its listings were last checked. The schema refuses this marker on a document
+    // still inside its validity, so a current page cannot carry it.
+    const marker = page.getByTestId("company-jobs-stale");
+    await expect(marker).toContainText("Listings last checked");
+    await expect(marker).toBeVisible();
+    // Visible is not enough at 390: a line pushed out of the section or overlapped by the ask bar reads as absent.
+    const markerBox = await marker.boundingBox();
+    expect(markerBox).not.toBeNull();
+    expect(markerBox!.width).toBeGreaterThan(0);
+    expect(markerBox!.x).toBeGreaterThanOrEqual(0);
+    expect(markerBox!.x + markerBox!.width).toBeLessThanOrEqual(width + 1);
+    // Vertical is the one that actually breaks at 390: the fixed ask bar sits over the bottom of the page, so a line
+    // fully inside the viewport horizontally can still be underneath it and unreadable. Ask what a tap would hit at
+    // the marker's centre rather than trusting the boxes - and scroll it in first, so "below the fold" is not
+    // mistaken for "covered".
+    await marker.scrollIntoViewIfNeeded();
+    const hit = await marker.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + Math.min(rect.height / 2, 8);
+      const top = document.elementFromPoint(x, y);
+      return { isSelf: !!top && (top === el || el.contains(top)), hitTag: top ? top.tagName : null, hitText: top ? (top.textContent || "").slice(0, 40) : null };
+    });
+    expect(hit, `elementFromPoint at the marker centre hit ${hit.hitTag} (${hit.hitText})`).toMatchObject({ isSelf: true });
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
+    await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
+  }
 });
