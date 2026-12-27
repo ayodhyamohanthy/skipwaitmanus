@@ -1,10 +1,10 @@
 # REFER-wall-link-header-return: the header Sign in on /referrer/wall-link loses the page to /referrer-setup
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1388.md) · `agent/queue/refer-wall-link-header-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1389.md) · `agent/queue/refer-wall-link-header-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer shares their "public referrals link" page or opens `/referrer/wall-link` on a new device while signed out. The page says "Your public referrals link" and its own **Sign in with your work email** keeps the page (`/refer?returnTo=%2Freferrer%2Fwall-link`). The shell's header **Sign in** also opens the work-email door, but with `returnTo=%2Freferrer-setup`, so after the door and the work-email code the person lands on `/referrer-setup` instead of the page they opened. It is the same miss `REFER-page-header-return` (D-1375) fixes for seven other referrer pages — `/referrer/wall-link` is the one it does not name.
 
-## Evidence (28 Dec 2026; origin/main `0d9f5cf13`; client files identical to `1e73d00e5` where the signed-out probe ran; local dev server, no-user fixture, signed out, 390x844 and 1280x900)
+## Evidence (28 Dec 2026; origin/main `056329fb2`; client files identical to `1e73d00e5` where the signed-out probe ran; local dev server, no-user fixture, signed out, 390x844 and 1280x900)
 
 - **The page is a work-email-only referrer surface in GoalAppShell.** `client/src/pages/goal/wall-link/GoalWallLink.tsx:141` renders `<GoalAppShell active="queue" pageTitle="Public link">`; `client/src/components/goal/GoalAppShell.tsx:30` defaults `referrerSurface = active === "queue"` and `:39` `onReferrerSurface` is true. Its own comment (`GoalWallLink.tsx:1-4`) calls it "Work-email-only surface: signed-out visitors are sent to the work-email sign-in (D-030)". The route is `client/src/App.tsx:252` (`WallLink`, `:72`); `/referrer-home`'s **Public referrals link** link (`GoalReferrerHome.tsx:394`) points here.
 - **Measured on `/referrer/wall-link`, signed out (same at 390x844 and 1280x900):**
@@ -13,7 +13,7 @@
   - the page's own **Sign in with your work email** (`GoalWallLink.tsx:87`, `referDoorHref("/referrer/wall-link")`) → `/refer?returnTo=%2Freferrer%2Fwall-link` (keeps the page).
 - **Why.** `GoalAppShell.tsx:34` computes `referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${window.location.search}`))` and `:76` renders it as the signed-out header **Sign in**; `client/src/lib/referrerSignIn.ts:58-65` `referrerPage(currentPath)` accepts only paths `/referrer` and `/queue`, so `referrerPageReturnTo` (`:113-118`) returns `/referrer-setup` for `/referrer/wall-link`, and `referrerDoorReturnTo` (`:130-141`, used by AppShell's give link) returns `/referrer-setup` too. `isReferrerSurfacePath("/referrer/wall-link")` is true (`referrer/` prefix at `:149-151`), so the shell opens the door rather than `/sign-in` but drops the page. After D-1378 (merged `6dce03456`) GoalAppShell passes `giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}`, so the give link becomes `/refer?returnTo=%2Freferrer-setup` — still not `/referrer/wall-link`.
 - **What it costs.** A colleague who opens `/referrer/wall-link` signed out and taps the header **Sign in** lands on `/referrer-setup` after the work-email door and sign-in instead of the "Your public referrals link" screen they opened; the page's own body link keeps it, so the two controls on the same board disagree.
-- **Not covered (28 Dec 2026, origin/main `0d9f5cf13`).** `REFER-page-header-return` (D-1375, open PR #6164) lists `/referrer-home`, `/referrer/impact`, `/referrer/find-candidates`, `/verified-history`, `/drives/new`, `/post-opportunity` and bare `/queue` by name and does not name `/referrer/wall-link`; `REFER-coverage-invite-header-return` (D-1340), `REFER-queue-request-return` (D-1356), `REFER-verify-invite-header-return` (D-1362, merged `a761ffdd6`) and `REFER-request-verify-return` (D-1281) name other pages; `REFER-goalappshell-give-referral-return` (D-1378, merged `6dce03456`) passes the door target in GoalAppShell but does not extend the helper; `REFER-wall-link-gate` (D-1347) is the page's own access gate, not the shell header. Board (`docs/plans/rows/`, 1,653 row files on `0d9f5cf13`) and open pull requests checked 28 Dec 2026 name none of this.
+- **Not covered (28 Dec 2026, origin/main `056329fb2`).** `REFER-page-header-return` (D-1375, merged `ab414b366`) lists `/referrer-home`, `/referrer/impact`, `/referrer/find-candidates`, `/verified-history`, `/drives/new`, `/post-opportunity` and bare `/queue` by name and does not name `/referrer/wall-link`; `REFER-coverage-invite-header-return` (D-1340), `REFER-queue-request-return` (D-1356), `REFER-verify-invite-header-return` (D-1362, merged `a761ffdd6`) and `REFER-request-verify-return` (D-1281) name other pages; `REFER-goalappshell-give-referral-return` (D-1378, merged `6dce03456`) passes the door target in GoalAppShell but does not extend the helper; `REFER-wall-link-gate` (D-1347) is the page's own access gate, not the shell header. Board (`docs/plans/rows/`, 1,667 row files on `056329fb2`) and open pull requests checked 28 Dec 2026 name none of this.
 
 ## What to build (`owns`)
 
@@ -23,7 +23,7 @@
   - `client/src/components/goal/goalAppShell.signOut.test.tsx` — signed out with `state.path = "/referrer/wall-link"` and `window.history.replaceState(null, "", "/referrer/wall-link")`, rendering `<GoalAppShell active="queue" pageTitle="Public link">` (as `GoalWallLink` does): the header **Sign in** link is `/refer?returnTo=%2Freferrer%2Fwall-link` (fails before at `/refer?returnTo=%2Freferrer-setup`); the existing `/queue` and non-referrer pins stay green.
 - **`docs/plans/REFER-wall-link-header-return.md`** and **`docs/plans/rows/1637-REFER-wall-link-header-return.json`** — row state only.
 
-**Not in scope:** `GoalWallLink.tsx`, `GoalAppShell.tsx`, `AppShell.tsx`, the door, copy, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Shared-file note: `client/src/lib/referrerSignIn.ts`, `client/src/lib/referrerSignIn.test.ts` and `client/src/components/goal/goalAppShell.signOut.test.tsx` are also edited by open row `REFER-page-header-return` (D-1375, PR #6164); whoever lands second merges current main and keeps both.
+**Not in scope:** `GoalWallLink.tsx`, `GoalAppShell.tsx`, `AppShell.tsx`, the door, copy, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Shared-file note: `client/src/lib/referrerSignIn.ts`, `client/src/lib/referrerSignIn.test.ts` and `client/src/components/goal/goalAppShell.signOut.test.tsx` are also edited by open row `REFER-page-header-return` (D-1375, merged `ab414b366`); whoever lands second merges current main and keeps both.
 
 ## 10/10 precheck (D-437)
 
@@ -42,11 +42,11 @@
 
 ## Sources
 
-- Code on origin/main `0d9f5cf13`: `client/src/App.tsx:72,252`; `client/src/pages/goal/wall-link/GoalWallLink.tsx:1-4,87,141`; `client/src/components/goal/GoalAppShell.tsx:30,34,39,76`; `client/src/components/AppShell.tsx:60,130`; `client/src/lib/referrerSignIn.ts:58-65,113-118,130-141,144-151`; `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:394`.
-- Local probe: Vite dev server from the fresh clone (`1e73d00e5`, client files unchanged on `0d9f5cf13`), Playwright at 390x844 and 1280x900, signed out (no-user fixture), `/referrer/wall-link`.
+- Code on origin/main `056329fb2`: `client/src/App.tsx:72,252`; `client/src/pages/goal/wall-link/GoalWallLink.tsx:1-4,87,141`; `client/src/components/goal/GoalAppShell.tsx:30,34,39,76`; `client/src/components/AppShell.tsx:60,130`; `client/src/lib/referrerSignIn.ts:58-65,113-118,130-141,144-151`; `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:394`.
+- Local probe: Vite dev server from the fresh clone (`1e73d00e5`, client files unchanged on `056329fb2`), Playwright at 390x844 and 1280x900, signed out (no-user fixture), `/referrer/wall-link`.
 - Tests: `client/src/lib/referrerSignIn.test.ts:9-43,110-145`; `client/src/components/goal/goalAppShell.signOut.test.tsx:75-95`; `client/src/pages/goal/wall-link/GoalWallLink.test.tsx:45-55`.
 - D-1281, D-1340, D-1356, D-1362, D-1375, D-1378, D-1347, D-437, D-153, D-434, D-085, D-515, D-200.
 
 ## Status
 
-- REFER-wall-link-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `0d9f5cf13`; no implementation yet.
+- REFER-wall-link-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `056329fb2`; no implementation yet.
