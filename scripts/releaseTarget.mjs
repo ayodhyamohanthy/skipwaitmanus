@@ -21,7 +21,7 @@
 //   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
-import { CI_WORKFLOW, RELEASE_BRANCH, gitHubClient, journeyProblem } from "./require-green-release.mjs";
+import { CI_WORKFLOW, RELEASE_BRANCH, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 
 /** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
 export const TARGET_CAP = 25;
@@ -50,8 +50,17 @@ export async function journeyEvidence({ gh, sha }) {
   const tested = prRuns.filter(r => r.conclusion === "success").sort((a, b) => b.id - a.id)[0];
   if (!tested) return { qualified: false, why: "its pull request has no completed green CI run, so no journey ran on it" };
   const jobs = await gh.ciJobs(tested.id);
-  if (!journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: true, run: tested, head };
-  return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  if (journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  // RELEASE-target-gate-agreement (28 Dec 2026): the pull request's journeys are only half of the gate's rule. It
+  // also requires every main commit between that run's merge base and this merge's first parent to have its own
+  // green CI run, and a red one there refuses the merge. On 28 Dec this resolver selected 6c7e4dba1 on the
+  // pull-request journeys alone, the gate then refused it for e42b3b3a0's red run, and the deploy could never pass:
+  // the catch-up kept dispatching and nothing shipped. Asking the gate's own evidence here means the thing that
+  // chooses a target and the thing that judges it read one rule, and the resolver steps over what the gate would
+  // refuse rather than handing it over to be refused.
+  const evidence = await prJourneyEvidence({ gh, sha, jobsByRun: new Map() });
+  if (evidence.state === "green") return { qualified: true, run: tested, head };
+  return { qualified: false, why: evidence.detail ?? evidence.reason ?? "the gate's own journey evidence refused this merge" };
 }
 
 /**
