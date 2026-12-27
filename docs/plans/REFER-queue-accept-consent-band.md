@@ -1,6 +1,6 @@
 # REFER-queue-accept-consent-band: the referral queue's accept step does not pay the consent band, so a first-visit phone can have its checkbox under the consent card
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1293.md) · `agent/queue/refer-queue-accept-consent-band` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1294.md) · `agent/queue/refer-queue-accept-consent-band` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A first-time referrer on a phone opens the referral queue at `/queue`, taps "Accept & connect", and the accept step opens under the buttons. A consent choice has not been stored on this session, so the fixed consent card sits over the foot of the screen, and the accept step's acknowledgement checkbox (and the Accept button beneath it) can be behind the card — visible, enabled, and not tappable until the bar is noticed and dismissed. The conversation page (`/conversation/:id`) had the same defect in #5814 and was fixed on 26 Dec (`23b54ae2a`); the queue's identical step was not.
 
@@ -18,7 +18,7 @@
 
 - **`client/src/pages/MyCompanyInbox.tsx`**: give `#queue-accept-step` the consent-band classes the conversation page uses beside its existing `mt-4` — `scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]` — so the focus scroll leaves its controls above the fixed card and the step's own box pays the band. Keep the flow, copy, focus move and behaviour unchanged.
 - **`client/src/pages/myCompanyInbox.acceptStep.test.tsx`** (red first): opening the accept step renders the `group` named "Accept this request" whose `className` carries both `pb-[var(--sw-consent-height,0px)]` and `scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]`.
-- **`docs/plans/REFER-queue-accept-consent-band.md`**, **`docs/plans/tasks/1485-REFER-queue-accept-consent-band.json`**, **`docs/plans/assignments.json`** — row state only.
+- **`docs/plans/REFER-queue-accept-consent-band.md`**, **`docs/plans/tasks/1486-REFER-queue-accept-consent-band.json`**, **`docs/plans/assignments.json`** — row state only.
 
 Not in scope: the conversation page, the consent card, the job page dock, the accept API or payload, layout beyond the step's band, copy, data source, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order.
 
