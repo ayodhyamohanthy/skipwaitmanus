@@ -506,6 +506,22 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("clearing that person's own saved draft resumes through the grant surface");
   });
 
+  it("documents the agent request-resume routes and the truthful acting sentence (D-443, D-1321)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/resumes`");
+    expect(line).toContain("`/requests/<id>/resumes/<attachmentId>`");
+    expect(line).toContain("The request-resume routes cover the grant owner's own request-attached resumes");
+    expect(line).toContain("`GET /api/agent/v1/requests/<id>/resumes` lists the grant owner's own resumes attached to that request");
+    expect(line).toContain("`DELETE /api/agent/v1/requests/<id>/resumes/<attachmentId>` needs the `send` scope");
+    expect(line).toContain("same owner-scoped row delete, stored-object delete, `document.removed` activity and open request as the person's own `DELETE /api/documents/:attachmentId` route");
+    expect(line).toContain("404 `not_available` for another person's or unknown request");
+    expect(line).toContain("answers `{ removed: true }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("removing that person's own resumes attached to a referral request through the grant surface");
+  });
+
   it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
     expect(line).toBeDefined();
@@ -960,6 +976,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("up to ten open jobs ranked by saved-profile fit then a verified employee who can see requests now");
     expect(line).toContain("the same honest `canReferNow` and `reason` as `/explore`");
     expect(line).toContain("any live grant, takes no filters (400 on any query), 404 while the feature is off, 503 when unavailable, never another person's profile or results");
+  });
+
+  it("documents the agent company-response-time route and the truthful acting sentence (D-443, AGENT-ACT-company-response-time)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own company answer-time line through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("`/company-response-time`"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-response-time`");
+    expect(line).toContain("`GET /api/agent/v1/company-response-time` returns the same answer-time state the person's `/api/company-response-time` shows for a listed `companySlug` or one of the grant owner's own `requestId`s");
+    expect(line).toContain("`insufficient` below the 3-answer/3-referrer floors or `shown` with `medianHoursRoundedUp`");
+    expect(line).toContain("any live grant, 400 when not exactly one selector, 404 for an unknown company or another person's request, 404 while the feature is off, 503 with `Retry-After` when unavailable, `private, no-store`, never a count, referrer, company identity or another person's request");
   });
 
   it("documents that /jobs reads loc=<place> from a link as a ranked place while its Location filter stays strict (D-1029)", () => {

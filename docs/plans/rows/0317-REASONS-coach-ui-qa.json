@@ -1,0 +1,29 @@
+{
+  "id": "REASONS-coach-ui-qa",
+  "title": "Prove optional coaching leaves both real composer Send paths unchanged (dark, v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REASONS-coach-release.md",
+  "tier": 1,
+  "lane": "reasons-coach-ui-qa",
+  "branch": "agent/queue/reasons-coach-ui-qa",
+  "status": "done",
+  "syncedTo": "D-540",
+  "dependsOn": [
+    "REASONS-coach-contracts",
+    "REASONS-coach-provider-route"
+  ],
+  "owns": [
+    "client/src/pages/explore/ReasonsCoach.tsx",
+    "client/src/pages/explore/reasonsCoach.test.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+    "client/src/pages/ask.reasonsCoach.test.tsx",
+    "e2e/reasons-coach.e2e.ts",
+    "design/goal-ui/captures/reasons-coach/",
+    "docs/plans/REASONS-coach-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet sections 4.4 and 7-8: explicit-click stable attempt keys, no automatic retries, late-output discard and help/dismissal. Actual drawer and /ask mounts with slow/empty/429/503/offline responses and unchanged Send payload/eligibility; no useAskComposer or askSend rewrite. Synthetic sandbox e2e plus 1280/390 captures; false shared flag and no production activation.",
+  "epic": "REASONS-coach-release"
+}

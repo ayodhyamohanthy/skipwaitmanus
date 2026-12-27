@@ -3,7 +3,7 @@
  *
  * These exist to answer questions a job seeker actually asks before they sign up
  * for anything: what the category is, how to compare services in it, and what
- * the employee on the inside is really doing. They follow three rules.
+ * the employee on the inside is really doing. They follow four rules.
  *
  * 1. No competitor is named. A comparison page that lists other products has to
  *    be correct about them, and nothing here can verify what another service
@@ -11,6 +11,8 @@
  * 2. No number, price, or outcome appears unless this repository produces it.
  * 3. Where skipwait.me is mentioned, it is described the way the product is
  *    built, not the way it would market itself.
+ * 4. Would this sentence be false if every other service in the category did the
+ *    opposite? If yes, it is not ours to write.
  *
  * Type, registry, and lookup live here; @client/src/pages/GuidePage renders
  * them. Titles, descriptions, and canonical URLs stay in @shared/publicRoutes.
@@ -98,10 +100,10 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "Three models you will run into",
       paragraphs: [
-        "Every service in this category does one of three things. They look similar from the outside and differ on the single question that matters most: who sees your application, and when.",
+        "There are three ways a referral service can work. The three models look similar from the outside and differ on the single question that matters most: who sees your application, and when.",
       ],
       points: [
-        "Direct submission. You apply normally, and the platform adds your name to a referral list inside the company. Your identity is usually visible to the employer immediately. This is fast and blunt: it works when the employee is genuinely willing to be associated with you, and it does nothing when they are not.",
+        "Direct submission. You apply normally, and the platform adds your name to a referral list inside the company. In this model the employer sees your identity at submission. This is fast and blunt: it works when the employee is genuinely willing to be associated with you, and it does nothing when they are not.",
         "Employee-mediated review. The employer does not see your application at all until an employee at that company chooses to forward it. Your identity is withheld unless they accept. This is the model that matters when you are not comfortable being one more name in an inbox, and it is the model where the platform's verification quality determines whether the whole thing works.",
         "Private talent pools. An employer hires from a pool of candidates who opted in, sometimes after a paid assessment. There is no referral from a specific person, so you are competing on a profile rather than on someone's judgement. This is a hiring pipeline rather than an introduction.",
       ],
@@ -118,12 +120,12 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
       ],
     },
     {
-      heading: "How these services usually charge",
+      heading: "Ways a referral service can charge",
       paragraphs: [
-        "Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is. If you are weighing a paid service, read [what a refund rule should say](/referral-refund-rules) first.",
+        "A service can charge in one of four shapes, and you can tell which one you are in from where the charge happens rather than how much it is. If you are weighing a paid service, read [what a refund rule should say](/referral-refund-rules) first.",
       ],
       points: [
-        "Free allowance for seekers, with a cap. Usually a handful of referral requests a month, and no charge at all for the employee reviewing one.",
+        "Free allowance for seekers, with a cap. A fixed number of referral requests each month, and no charge at all for the employee reviewing one.",
         "A per-request charge. A referral request is used only when a verified employee can see it. It comes back if you withdraw before anyone picks it up or the request expires unclaimed, and stays used once someone has picked it up, even if they pass. If a service keeps the charge when nobody ever picks up your request, that is the single most important thing to notice.",
         "Subscription for recurring volume. A monthly fee that includes a set number of referral requests, for people applying to many roles a month.",
         "Employer sponsorship. Companies pay to promote roles into seeker feeds. This costs a job seeker nothing, which is why it is the healthiest of the four from the seeker's side.",
@@ -155,7 +157,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     { question: "What is a job referral platform?", answer: "It is a service that connects a job seeker to an employee at the employer they are applying to, so that employee can pass the application on privately with their name on it." },
     { question: "Is a job referral platform the same as a job board?", answer: "No. A job board lists openings and takes your application. A referral platform routes that application to a specific person who already works at the company and lets them decide whether to pass it on." },
     { question: "Does a referral guarantee an interview?", answer: "No. The employee chooses whether to help, and the employer still runs its own process. A referral improves the chance that a human actually reads your application; it does not bypass the employer's requirements." },
-    { question: "What does a job referral platform cost a job seeker?", answer: "Most offer a free monthly allowance. Where there is a charge, it is usually per referral request, and the important detail is whether it is consumed when you send the request or only once an employee picks it up." },
+    { question: "What does a job referral platform cost a job seeker?", answer: "Check two things: whether a free monthly allowance is offered, and whether a charge happens when you send the request or only once an employee picks it up. The second detail decides whether silence costs you anything." },
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral, and a verified employee can always pass." },
     { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me: pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
@@ -376,7 +378,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
         "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
         "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
         "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
-        "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        "Cost. Check what it costs to apply on a job board. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
         "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
@@ -1004,7 +1006,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "Is a refund to a wallet the same as a refund?",
       answer:
-        "No. A wallet refund is a balance on that service, and on most services it can only be spent there and may expire. Some let you withdraw it to a card. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+        "No. A wallet refund is a balance on that service. It may be spendable only there and may expire, and some services let you withdraw it to a card. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
     },
     {
       question: "When is a referral request actually charged?",

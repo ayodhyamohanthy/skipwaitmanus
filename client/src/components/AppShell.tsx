@@ -15,8 +15,10 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
-import { lazy, useMemo, type ReactNode } from "react";
+import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
+import { useMemo, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { DeferredMount } from "@/components/DeferredMount";
 import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
 import { Link, useLocation } from "wouter";
@@ -51,6 +53,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Referrer surfaces show only the person's count, without plan/purchase linkage
   // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
   const onReferrerSurface = isReferrerSurfacePath(path);
+  // REFER-request-verify-return (D-1281): /referrer renders in this shell, so a signed-out header Sign in on
+  // /referrer?request=<id> carries the waiting request through the door and sign-in; any other referrer surface
+  // keeps the /referrer-setup default (GoalAppShell.tsx does the same for the goal shell).
+  const referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
+  // SHELL-appshell-signin-return: on seeker routes the signed-out Sign in keeps the page the person is on,
+  // the same rule GoalAppShell carries (signInRedirectTarget with the current location); referrer routes
+  // keep the employer-policy door (REFER-request-verify-return owns their return target).
+  const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
@@ -70,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         initials: "·",
         menu: (
           <GoalButton asChild variant="ghost" size="sm">
-            <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>Sign in</Link>
+            <Link href={onReferrerSurface ? referrerDoorHref : signInHref}>Sign in</Link>
           </GoalButton>
         ),
       };
@@ -82,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
       menu: <DeferredMount ms={1500}><AccountMenu /></DeferredMount>,
     };
-  }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
+  }, [isLoaded, isSignedIn, user, access, onReferrerSurface, referrerDoorHref, signInHref]);
 
   return (
     <GoalShell

@@ -1,0 +1,15 @@
+{
+  "id": "SKIPPY-redteam",
+  "title": "Skippy prompt-injection red-team suite in CI: resume, job page, note, admin tool output, agent drafts (pre-launch checklist, D-140)",
+  "row": "D-201",
+  "packet": "docs/plans/SKIPPY-fix.md",
+  "tier": 2,
+  "lane": "skippy-redteam",
+  "branch": "agent/queue/skippy-redteam",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "SKIPPY-fix"
+  ],
+  "note": "A permanent deterministic suite with a model fake that obeys the injection, so the guarantees are proved by the code around the model. A failing case is reported to the CEO with its string; never weaken the case."
+}

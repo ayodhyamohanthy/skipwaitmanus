@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-mail-hygiene",
+  "title": "Email: suppress sends to reviewer demo accounts and reserved test domains (hard-bounce rate 37%)",
+  "tier": 3,
+  "lane": "ops-mail-hygiene",
+  "branch": "agent/instinct/mail-hygiene",
+  "dependsOn": [],
+  "owns": [
+    "server/emailDelivery.ts",
+    "server/emailDelivery.test.ts",
+    "docs/plans/OPS-seo-what-is.md",
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/referralReviewDispatch.ts",
+    "server/reviewDeliveryRetry.ts",
+    "server/reviewDeliveryRetry.test.ts",
+    "server/poolReviewEmail.ts"
+  ],
+  "note": "Owner coordinator request Dec 6 2026: ZeptoMail dashboard shows 56 hard bounces of 149 in 15 days, mostly seeker@reviewer.skipwait.me."
+}

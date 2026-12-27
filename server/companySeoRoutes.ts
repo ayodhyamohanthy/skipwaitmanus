@@ -279,7 +279,10 @@ export function defaultCompanySeoService(): CompanySeoService {
     record: event => {
       if (event.outcome !== "error") return;
       const message = event.reason ? `Company SEO refresh failed: ${event.reason}` : "Company SEO refresh failed";
-      captureServerError(new Error(message), { lane: "company-seo", kind: event.kind });
+      // The provider is a closed enum value, never a board token or a domain: it names the class that failed without
+      // naming the company (owner, 27 Dec 2026). Without it a log said only "unsupported_source" for four companies
+      // whose provider was the one thing that explained them.
+      captureServerError(new Error(message), { lane: "company-seo", kind: event.kind, ...(event.provider ? { provider: event.provider } : {}) });
     },
   });
   return defaultService;

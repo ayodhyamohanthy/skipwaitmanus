@@ -1,0 +1,36 @@
+{
+  "id": "SESSION-per-device-signout",
+  "title": "Sign out ends only this device; sessions last 365 days sliding; 'sign out of all devices' stays explicit (Base, D-437 (1)(2))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SESSION-per-device.md",
+  "tier": 1,
+  "lane": "session-per-device-signout",
+  "branch": "agent/queue/session-per-device-signout",
+  "status": "done",
+  "syncedTo": "D-437",
+  "dependsOn": [
+    "SESSION-revocation-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/_core/sdk.ts",
+    "server/_core/sessionRevocations.ts",
+    "server/_core/sessionRevocations.test.ts",
+    "server/_core/sdk.test.ts",
+    "server/_core/sessionRenewal.ts",
+    "server/_core/cookies.ts",
+    "server/_core/workosAuth.ts",
+    "server/_core/otpLogin.ts",
+    "server/_core/devAuth.ts",
+    "server/_core/hostedSessionRevoke.ts",
+    "server/_core/workosAuth.test.ts",
+    "e2e/session-multi-device.e2e.ts",
+    "docs/plans/SESSION-per-device.md",
+    "docs/plans/assignments.json",
+    "server/schemaReconcile.test.ts",
+    "server/_core/signOutLimit.ts"
+  ],
+  "note": "Already built on main; closed as built 2026-12-23. Logout writes only a session-chain receipt (server/_core/sdk.ts:143-157 revokeSession -> revokeSessionChain) and never sessionsValidAfter, so other devices keep their sessions; all four sign-out paths use it (server/_core/otpLogin.ts:189, server/_core/workosAuth.ts:513 which revokes only its own hosted sid, server/_core/devAuth.ts:151, server/routers.ts:32). Sessions are 365-day sliding and renewed daily (server/_core/sdk.ts:10, server/_core/sessionRenewal.ts:9). Global cutoffs stay explicit and separate: server/db.ts:588 revokeUserSessions, called by password reset (server/db.ts:1514) and by revoke-others (server/accountSessions.ts:225). Pinned by server/_core/sdk.perDevice.test.ts:97 'refuses device A after logout while device B of the same person stays signed in' and its renewal/global-cutoff/TTL cases. Local run on main 7e8eeda: 5 files, 124 tests pass. The browser journey e2e/session-multi-device.e2e.ts exists but was not executed in this session.",
+  "epic": "ROADMAP"
+}
