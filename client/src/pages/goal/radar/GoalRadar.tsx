@@ -11,6 +11,7 @@ import { GoalButton, GoalEmptyState, GoalNextStep, useOnlineStatus } from "@/com
 import { SEEKER_RADAR_LOAD_ERROR, SEEKER_RADAR_PATH, SEEKER_RADAR_SIGN_IN_ERROR, seekerRadarSchema, type RadarTarget, type RadarTargetSource, type SeekerRadar } from "@shared/seekerRadar";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 
 export const GOAL_PAGE = { goalLine: "My radar." } as const;
 export const RADAR_LAST_VISIT_KEY = "sw:radar-last-visit";
@@ -143,12 +144,13 @@ export default function GoalRadar() {
   );
 
   if (isLoaded && !isSignedIn) {
+    const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
     return (
       <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the companies on your radar.">
-            <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={signInHref}>Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
       </div>
