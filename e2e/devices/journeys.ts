@@ -502,6 +502,12 @@ export type JourneyResult = { failure: Error | null; leftovers: string[]; reques
  */
 export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
+  // CONTROLLED TEST (owner, 26/27 Dec 2026): the runs that moved are exactly the runs whose document grew while the
+  // accept step was open (scrollHeight 1220 -> 1660). Delaying the API only for the accept step proved nothing, because
+  // the thread was already loaded by then. This holds the API back from before the conversation opens and clicks
+  // Accept & connect the moment it exists, so the panel opens while the thread is still arriving underneath it - the
+  // same session, only the load timing different. No product code and no assertion changes.
+  const slowAccept = Boolean((process.env.DEVICE_SLOW_ACCEPT ?? "").trim());
   // BUG-5226: the first reason starts with this run's own marker, so cleanup can find the request without its id.
   const marker = deviceRunMarker(randomUUID());
   const reasons = [
@@ -782,6 +788,13 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
+      if (slowAccept) {
+        await page.route("**/api/**", async route => {
+          await new Promise(resolve => setTimeout(resolve, 400));
+          await route.continue().catch(() => {});
+        });
+        measured.taken.push({ name: "accept.slow_network", value: "every /api/ request delayed 400ms from before the conversation opened" });
+      }
       await verifyRoleIdentity(page, "referrer", expectation);
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
@@ -798,18 +811,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "accept", async () => {
       measured.taken.push({ name: "accept.cookie_consent", value: await dismissCookieConsent(page) });
       const scrollTrace = Boolean((process.env.DEVICE_SCROLL_TRACE ?? "").trim());
-      // CONTROLLED TEST (owner, 26 Dec 2026): the runs that moved are exactly the runs whose document grew underneath the
-      // step (scrollHeight 1220 -> 1660), and the run that did not move had a settled document (1504 constant). This
-      // holds content back by 400ms a request so the panel opens while the thread is still arriving - the same session
-      // state, only the load timing different. It changes no product code and nothing about the assertions.
-      const slowAccept = Boolean((process.env.DEVICE_SLOW_ACCEPT ?? "").trim());
-      if (slowAccept) {
-        await page.route("**/api/**", async route => {
-          await new Promise(resolve => setTimeout(resolve, 400));
-          await route.continue().catch(() => {});
-        });
-        measured.taken.push({ name: "accept.slow_network", value: "every /api/ request delayed 400ms" });
-      }
+      if (slowAccept) measured.taken.push({ name: "accept.slow_network_at_step", value: "still delayed from before the conversation opened" });
       if (scrollTrace) await startScrollTrace(page);
       await page.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const group = page.getByRole("group", { name: "Accept this request" });
