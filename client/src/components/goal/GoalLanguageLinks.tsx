@@ -1,4 +1,4 @@
-// I18N-language-control (D-1300, #5837): one route-aware language control on the landings and the guides.
+// I18N-language-control (D-1300, issue 5837): one route-aware language control on the landings and the guides.
 // Every link is a plain anchor to a page that exists in that language today (its twin from the one
 // cluster table, or the language's landing), so the reader keeps the URL they asked for (no IP redirect).
 // Endonyms carry their own lang and hrefLang, no flags (D-093), and nothing to choose renders nothing.

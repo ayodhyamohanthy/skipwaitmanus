@@ -165,7 +165,7 @@ export function LandingBar({ bar, linkLabel, aside }: { bar: Bar; linkLabel: str
         </div>
         {aside}
       </div>
-      {/* I18N-language-control (D-1300, #5837): the landing's route-aware language links, from the same
+      {/* I18N-language-control (D-1300, issue 5837): the landing's route-aware language links, from the same
           hreflang cluster the head declares; each is a plain link to a page that exists in that language. */}
       <GoalLanguageLinks className="mt-2" />
     </div>

@@ -68,7 +68,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
               <a href={guide.callout.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
             </p>
           ) : null}
-          {/* I18N-language-control (D-1300, #5837): the shared control replaces the bespoke twin line. */}
+          {/* I18N-language-control (D-1300, issue 5837): the shared control replaces the bespoke twin line. */}
           <GoalLanguageLinks path={route.route} className="mt-3" />
         </header>
         {guide.sections.map(section => (
