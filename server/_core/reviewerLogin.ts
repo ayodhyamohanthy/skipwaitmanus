@@ -44,14 +44,22 @@ export function verifyReviewerPassword(password: string, stored: string | undefi
 }
 
 const WINDOW_MS = 15 * 60_000;
+/**
+ * BUG-5755: several live QA jobs sign the fixed demo accounts in at once (signed-in live QA, a11y, network and the
+ * real-device matrix), and a correct password is not a try to stop. The budget counts failed attempts only, so a
+ * burst of legitimate sign-ins no longer locks the demo seeker out of its own QA run; wrong passwords still hit it.
+ */
 function createLimiter(max: number) {
   const hits = new Map<string, number[]>();
-  return (key: string, now: number) => {
-    const recent = (hits.get(key) ?? []).filter(t => now - t < WINDOW_MS);
-    if (recent.length >= max) { hits.set(key, recent); return false; }
-    recent.push(now); hits.set(key, recent);
-    if (hits.size > 5000) hits.clear();
-    return true;
+  const recent = (key: string, now: number) => (hits.get(key) ?? []).filter(t => now - t < WINDOW_MS);
+  return {
+    exhausted: (key: string, now: number) => recent(key, now).length >= max,
+    recordFailure: (key: string, now: number) => {
+      const list = recent(key, now);
+      list.push(now);
+      hits.set(key, list);
+      if (hits.size > 5000) hits.clear();
+    },
   };
 }
 
@@ -94,13 +102,19 @@ export function registerReviewerLoginRoutes(app: Express) {
     if (process.env.REVIEWER_LOGIN_ENABLED !== "true") return res.status(404).json({ error: "Not found" });
     const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body?.password === "string" ? req.body.password : "";
-    const fail = () => res.status(401).json({ error: "Email or password is not right." });
     const now = Date.now();
-    // ADMIN-activity-log (D-393): every demo sign-in and attempt is logged like any other, never the password.
-    const event = (outcome: "success" | "failure" | "denied", extra: { reason?: "rate_limited" | "wrong_password" | "unavailable" | "suspended"; userId?: number } = {}) => void recordAuthEvent(req, { action: "auth.reviewer_sign_in", outcome, email, method: "reviewer", plane: "reviewer", ...extra });
     // The visitor's own address (P0-email-code-server, D-491 (2)); an unreadable one is held by the per-email limit only.
     const ip = requestIp(req);
-    if ((ip !== "unknown" && !perIp(ip, now)) || !perEmail(email.slice(0, 320), now)) { event("denied", { reason: "rate_limited" }); res.set("Retry-After", "900"); return res.status(429).json({ error: "Too many tries. Wait 15 minutes." }); }
+    const emailKey = email.slice(0, 320);
+    // BUG-5755: only a failed attempt spends the limit; a successful QA sign-in is not a try to stop.
+    const fail = () => {
+      perEmail.recordFailure(emailKey, now);
+      if (ip !== "unknown") perIp.recordFailure(ip, now);
+      return res.status(401).json({ error: "Email or password is not right." });
+    };
+    // ADMIN-activity-log (D-393): every demo sign-in and attempt is logged like any other, never the password.
+    const event = (outcome: "success" | "failure" | "denied", extra: { reason?: "rate_limited" | "wrong_password" | "unavailable" | "suspended"; userId?: number } = {}) => void recordAuthEvent(req, { action: "auth.reviewer_sign_in", outcome, email, method: "reviewer", plane: "reviewer", ...extra });
+    if ((ip !== "unknown" && perIp.exhausted(ip, now)) || perEmail.exhausted(emailKey, now)) { event("denied", { reason: "rate_limited" }); res.set("Retry-After", "900"); return res.status(429).json({ error: "Too many tries. Wait 15 minutes." }); }
     if (!password || password.length > 256) { event("failure", { reason: "wrong_password" }); return fail(); }
     const role = (Object.keys(ACCOUNTS) as ReviewerRole[]).find(r => ACCOUNTS[r].email === email && (r !== "admin" || process.env.REVIEWER_ALLOW_ADMIN === "true"));
     const ok = verifyReviewerPassword(password, role ? process.env[ACCOUNTS[role].hashEnv] : undefined);

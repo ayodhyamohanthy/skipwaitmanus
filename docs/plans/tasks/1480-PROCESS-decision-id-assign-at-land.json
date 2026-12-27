@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "process-decision-id-assign-at-land",
   "branch": "agent/queue/process-decision-id-assign-at-land",
-  "status": "todo",
-  "syncedTo": "D-1283",
+  "status": "done",
+  "syncedTo": "D-1290",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

@@ -6,6 +6,8 @@
 // @shared/publicRoutes so the <head> a crawler reads cannot drift from the
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
+import { getLanguage } from "./i18nStore";
+import { desiredDocumentLang } from "./documentLanguage";
 import { hreflangFor } from "@shared/hreflang";
 import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
 import { applyPageTitle, applyShellTitle, hostBrand, markTitleWritten, renameBrand, seoTitleVersion, suffix, upsertMeta } from "./pageTitle";
@@ -19,6 +21,13 @@ function siteOrigin(): string {
   return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
 }
 const JSON_LD_MARKER = "data-skipwait-jsonld";
+
+declare global {
+  interface Window {
+    /** What the first applySeo call on this document resolved and wrote for the document language. */
+    __swDocumentLang?: { path: string; locationPath: string; routeLang: string | null; locationLang: string | null; wrote: string; at: number };
+  }
+}
 
 export interface SeoInput {
   title?: string;
@@ -94,7 +103,26 @@ export function applySeo(input: SeoInput) {
   }
   if (input.robots) upsertMeta("name", "robots", input.robots);
   else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
-  document.documentElement.lang = publicRoute(path)?.lang ?? "en";
+  // I18N-lang-hydration (owner, 26 Dec 2026): this is the second writer of the document language, and it was the one
+  // that kept losing the server's answer. The default here said "en" whenever the caller's path did not resolve to a
+  // public route - and on /es and /pt-br the landing passes a path the registry does not resolve, so the Spanish page
+  // declared itself English after hydration while /hi kept its own language because its caller passes the route.
+  // A path that does not resolve is not evidence of English: the location the browser is actually on is, and only
+  // when that resolves to nothing too does the person's own language choice apply.
+  const routeLang = publicRoute(path)?.lang ?? null;
+  const locationLang = publicRoute(location.pathname)?.lang ?? null;
+  // I18N-lang-writer (owner, 27 Dec 2026): this used to fall back to the store's default when its own lookup
+  // resolved nothing, so a writer with no answer said "en". Measured on the live page at /how-to-ask-for-a-referral:
+  // routeLang null, locationLang null, wrote "en". The order is now the route's declaration, then the language the
+  // server declared for this document, then the person's own choice - and nothing is written when the answer is
+  // the one already on the document.
+  const wroteLang = desiredDocumentLang(path);
+  if (document.documentElement.lang !== wroteLang) document.documentElement.lang = wroteLang;
+  // I18N-lang-hydration (owner, 27 Dec 2026): what this writer resolved and what it wrote, kept on the page so the
+  // next person can read it from a live document instead of guessing which of the two writers moved the attribute.
+  if (typeof window !== "undefined" && !window.__swDocumentLang) {
+    window.__swDocumentLang = { path, locationPath: location.pathname, routeLang, locationLang, wrote: wroteLang, at: Date.now() };
+  }
   document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
   for (const item of hreflangFor(path) ?? []) {
     const link = document.createElement("link");

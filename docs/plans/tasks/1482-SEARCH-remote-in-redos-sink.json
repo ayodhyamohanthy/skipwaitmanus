@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-remote-in-redos-sink",
   "branch": "agent/instinct/search-remote-in-redos-sink",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-166",
   "dependsOn": [],
   "owns": [

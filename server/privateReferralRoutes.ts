@@ -1811,9 +1811,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
       const referrerSearch = verified && !skipHomeSections
         ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
-      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
+      const [preferences, fresh, saved, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
+        // REFERRER-home-waiting-truth: the asks this referrer opened and has not decided. scope=new drops them, so a
+        // home without this section calls the queue clear while /queue still lists the ask. Same helper as inboxNew.
+        section("inboxSaved", () => loadInbox(userId, "saved"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
         section("profile", () => (deps.getMyProfile ?? getMyProfile)(userId), skipHomeSections),
         section("impact", () => (deps.getPrivateReferrerImpactSummary ?? getPrivateReferrerImpactSummary)(userId), skipHomeSections),
@@ -1830,7 +1833,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           ...(openReferralsAvailable === null ? {} : { openReferralsAvailable }),
           ...(referrerSearchAvailable === null ? {} : { referrerSearchAvailable }),
         },
-        preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
+        preferences, inboxNew: fresh, inboxSaved: saved, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
       });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });

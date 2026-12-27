@@ -79,10 +79,10 @@ describe("criticalCssFor", () => {
     expect(kept).not.toContain("/unused.woff2");
   });
 
-  it("keeps @property rules and only the keyframes a kept rule runs", () => {
+  it("keeps only the keyframes a kept rule runs, and drops an @property nothing reads", () => {
     const css = "@property --tw-x{syntax:\"*\";inherits:false}@keyframes spin{to{transform:rotate(1turn)}}@keyframes pulse{50%{opacity:.5}}.sw-heading{animation:spin 1s linear infinite}.dashboard{animation:pulse 2s}";
     const kept = normalise(criticalCssFor(css, HERO));
-    expect(kept).toContain("@property--tw-x");
+    expect(kept).not.toContain("@property--tw-x");
     expect(kept).toContain("@keyframesspin");
     expect(kept).not.toContain("@keyframespulse");
   });
@@ -92,6 +92,30 @@ describe("criticalCssFor", () => {
     const kept = criticalCssFor(".sw-heading{content:\"</style>\"}", HERO);
     expect(kept).not.toMatch(/<\/style/i);
     expect(kept).toContain("content:");
+  });
+});
+
+// PERF-jobs-lcp-property-prelude (owner, 26 Dec 2026): the job page inlined Tailwind's whole `@property` prelude -
+// 25,401 of its 26,792 inline CSS bytes - for `--tw-*` defaults the snapshot's rules never read. Measured with five
+// Lighthouse runs: the LCP element is the description paragraph, and its paint waits behind a style/layout pass that
+// scaled with main-thread contention.
+describe("criticalCssFor keeps only the @property rules a kept rule can use", () => {
+  const MARKUP = '<main class="paint-me"><p class="paint-me">text</p></main>';
+  const CSS = "@layer properties{@property --tw-shadow{syntax:'*';inherits:false}"
+    + "@property --tw-translate-x{syntax:'*';inherits:false}}"
+    + "@layer utilities{.paint-me{translate:var(--tw-translate-x) 0;color:#0a0a0a}.app-only{display:grid}}";
+
+  it("drops the defaults nothing on the page reads, and the layer they left empty", () => {
+    const critical = criticalCssFor(CSS, MARKUP);
+    expect(critical).not.toContain("--tw-shadow");
+    expect(critical).toContain("--tw-translate-x");
+    expect(critical).toContain(".paint-me");
+    expect(critical).not.toContain("app-only");
+  });
+
+  it("keeps every default when the page reads one, so a shadow or transform still resolves", () => {
+    const withShadow = CSS.replace(".paint-me{", ".paint-me{box-shadow:var(--tw-shadow);");
+    expect(criticalCssFor(withShadow, MARKUP)).toContain("--tw-shadow");
   });
 });
 

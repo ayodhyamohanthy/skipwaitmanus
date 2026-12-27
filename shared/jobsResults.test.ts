@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JOB_CATALOG_MAX_LOCATIONS } from "./jobCatalog";
 import { JOB_FUNCTIONS } from "./jobFunctions";
 import { JOB_LEVEL_LABELS } from "./jobLevel";
+import { SEARCH_QUERY_MAX } from "./search";
 import {
   EMPTY_JOBS_RESULTS_FACETS,
   JOBS_RESULTS_EMPLOYMENT_TYPES,
@@ -39,6 +40,7 @@ import {
   placeFirstWorkModeQuery,
   placeOnlyJobQuery,
   roleRemotePlaceQuery,
+  remoteInPlace,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
@@ -1095,6 +1097,38 @@ describe("SEARCH-role-remote-place-query (D-957): role-before-remote phrase cand
   });
 });
 
+describe("SEARCH-remote-in-place (D-957, CodeQL alert 315): the place in a trailing remote-in location", () => {
+  it.each([
+    ["remote in india", "india"],
+    ["REMOTE IN New York", "New York"],
+    ["remote  in india", "india"],
+    ["remote in  bengaluru", "bengaluru"],
+    ["remote\tin\u00a0pune", "pune"],
+  ] as const)("reads %j as place %j", (location, place) => {
+    expect(remoteInPlace(location)).toBe(place);
+  });
+
+  it.each([
+    "remote in",
+    "remote india",
+    "remote injapan",
+    "india",
+    "remote in  ",
+    "remote in india\n",
+    "remote in in\ndia",
+    "",
+  ])("returns null for %j", location => {
+    expect(remoteInPlace(location)).toBeNull();
+  });
+
+  it("stays linear on the alert's pathological whitespace run (CodeQL js/polynomial-redos alert 315)", () => {
+    const startedAt = Date.now();
+    expect(remoteInPlace(`remote in ${" ".repeat(20_000)}\n`)).toBeNull();
+    expect(remoteInPlace(`remote in ${"  ".repeat(10_000)}`)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+});
+
 describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate", () => {
   it.each([
     ["jobs in india remote", "india", ""],
@@ -1125,6 +1159,27 @@ describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate
     "engineer in india remote hybrid",
   ])("leaves %j unchanged", query => {
     expect(inPlaceRemoteQuery(query)).toBeNull();
+  });
+
+  it("returns the same tokens for a long whitespace run inside the cap within the time budget", () => {
+    const startedAt = Date.now();
+    const insideCap = `engineer in ${"  ".repeat(60)}india remote`;
+    expect(insideCap.length).toBeLessThanOrEqual(SEARCH_QUERY_MAX);
+    expect(inPlaceRemoteQuery(insideCap)).toEqual({ place: "india", query: "engineer" });
+    expect(inPlaceRemoteQuery(`remote in ${" ".repeat(40_000)}`)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it("bounds the alert's whitespace run past SEARCH_QUERY_MAX (CodeQL js/polynomial-redos alert 315)", () => {
+    const startedAt = Date.now();
+    const pathological = `remote in ${"  ".repeat(200)}india remote`;
+    expect(pathological.length).toBeGreaterThan(SEARCH_QUERY_MAX);
+    expect(inPlaceRemoteQuery(pathological)).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it("has no quantified regex over the query string (CodeQL js/polynomial-redos alert 315)", () => {
+    expect(inPlaceRemoteQuery.toString()).not.toMatch(/\\s[+*{]/);
   });
 });
 
