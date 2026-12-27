@@ -63,14 +63,15 @@ export function normalizeCoverageDomain(value: string): string {
 export function companyCoverageLine(state: CompanyCoverageState, companyName?: string | null): string {
   if (state === "covered") return "Verified employees review requests here.";
   const name = companyName?.trim();
-  return name ? `Nobody at ${name} can review your request yet.` : "Nobody at this company can review your request yet.";
+  return name
+    ? `No one at ${name} can review your request yet, but your request is already in line.`
+    : "No one at this company can review your request yet, but your request is already in line.";
 }
 
 /** The one-sentence explanation under the waiting line; covered companies need none. */
 export function companyCoverageExplainer(state: CompanyCoverageState, companyName?: string | null): string | undefined {
   if (state === "covered") return undefined;
   const name = companyName?.trim();
-  return name
-    ? `You can still send it. It waits privately, and nothing is spent until a verified ${name} employee joins SkipWait.`
-    : "You can still send it. It waits privately, and nothing is spent until a verified employee there can see it.";
+  const joined = name ? `a verified ${name} employee` : "a verified employee there";
+  return `Send it now. It stays private and costs nothing. The moment ${joined} joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.`;
 }
