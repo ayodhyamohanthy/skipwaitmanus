@@ -1,6 +1,6 @@
 # ASK-composer-remount-link-loss: a typed job link disappears between typing and Send when the session or setup settles
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1372.md) · `agent/queue/ask-composer-remount-link-loss` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1374.md) · `agent/queue/ask-composer-remount-link-loss` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens `/ask` (or the `/explore` company drawer), types the job link and the reasons, attaches a resume, and taps Send. Instead of a request, the tap sends nothing and shows only the inline reason beside Send. Their typed link, reasons and contact details are gone with it — the composer was cleared between the fill and the tap, most likely a remount when the session or setup state settled after first paint (the failure snapshot still shows the first-visit welcome banner). The mount probe already counts composer mounts and reports them in the e2e failure message, but nobody has found and removed the writer.
 

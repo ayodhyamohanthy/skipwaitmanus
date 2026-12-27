@@ -7,7 +7,7 @@
   "lane": "ask-composer-remount-link-loss",
   "branch": "agent/queue/ask-composer-remount-link-loss",
   "status": "todo",
-  "syncedTo": "D-1372",
+  "syncedTo": "D-1374",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
