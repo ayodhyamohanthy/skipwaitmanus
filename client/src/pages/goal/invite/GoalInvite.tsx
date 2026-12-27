@@ -157,7 +157,7 @@ export default function GoalInvite() {
 
   return (
     <div data-skipwait-screen={isSignedIn ? "invite" : "invite-sign-in"} className="page-content bg-white font-g-sans text-g-ink">
-      <Link className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink" href={fromReferrer ? "/referrer-home" : "/explore"}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{fromReferrer ? "Back to referrer home" : "Back to explore"}</Link>
+      <Link className="inline-flex max-gdesk:min-h-11 items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink" href={fromReferrer ? "/referrer-home" : "/explore"}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{fromReferrer ? "Back to referrer home" : "Back to explore"}</Link>
       <div className="mt-6 max-w-[640px]">
         <Kicker>{mode === "request" ? "SEEKER DEMAND" : "REFERRER NETWORK"}</Kicker>
         <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[40px]">{copy.goal}</h1>
