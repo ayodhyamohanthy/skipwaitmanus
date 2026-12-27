@@ -209,8 +209,8 @@ export function SeekerConversation(props: Props) {
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw request</GoalButton> : null}
           {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
-          {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
-          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2">Share proof</Link> : null}
+          {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
+          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share proof</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
@@ -304,7 +304,7 @@ export function SeekerConversation(props: Props) {
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">
-          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={isAccepted(request) ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2">Report or block</Link>
+          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={isAccepted(request) ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Report or block</Link>
         </p>
         {props.extra}
       </div>

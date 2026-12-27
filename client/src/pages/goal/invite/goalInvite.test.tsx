@@ -200,6 +200,17 @@ describe("Goal /invite invite panel", () => {
     expect((await screen.findByRole("link", { name: "Back to explore" })).className).toContain("max-gdesk:min-h-11");
   });
 
+  // REFER-invite-copy-target (D-1470): the icon-only copy/share button beside the personal link must keep
+  // a 44x44 phone box (the icon 16px + 2x10px padding + 2px border is 38px wide without it).
+  it("gives the icon-only invite copy/share button a 44x44 phone target (D-1470)", async () => {
+    search.value = "mode=invite";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+    renderWithQuery(<Invite />);
+    const button = await screen.findByRole("button", { name: "Copy invitation link" });
+    expect(button.className).toContain("max-gdesk:min-w-11");
+    expect(button.className).toContain("max-gdesk:h-11");
+  });
+
   it("shows a retryable error instead of the generic /verify when a legacy locked payload arrives", async () => {
     search.value = "mode=invite";
     let available = false;
