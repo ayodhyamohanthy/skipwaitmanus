@@ -154,7 +154,7 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
               {link.status !== "absent"
                 ? <GoalEmailLinkConfirm link={link.status === "valid" ? link.link : null} returnTo={linkPlane === "r" ? referrerReturnTo : seekerReturnTo} onRestart={() => { setLink({ status: "absent" }); setIntent(intent); setRoleChosen(true); }} />
                 : intent === "referrer"
-                  ? <div data-testid="referrer-work-email-otp"><GoalReferrerCodeForm compact onSignedIn={() => window.location.assign(referrerReturnTo)} /></div>
+                  ? <div data-testid="referrer-work-email-otp"><GoalReferrerCodeForm compact returnTo={referrerReturnTo} onSignedIn={() => window.location.assign(referrerReturnTo)} /></div>
                   : <GoalSeekerForm compact returnTo={seekerReturnTo} emailLinkEnabled={emailLinkEnabled} />}
             </section>
             {intent === "referrer" ? <p className="mt-4 text-g-meta text-g-ink-2">Always free. Referrers are never paid.</p> : null}
@@ -202,7 +202,7 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
           {link.status !== "absent"
             ? <GoalEmailLinkConfirm link={link.status === "valid" ? link.link : null} returnTo={linkPlane === "r" ? referrerReturnTo : seekerReturnTo} onRestart={() => { setLink({ status: "absent" }); if (link.status === "valid") setIntent(link.link.plane === "r" ? "referrer" : "seeker"); }} />
             : intent === "referrer"
-              ? <div data-testid="referrer-work-email-otp" className="mt-4"><GoalReferrerCodeForm onSignedIn={() => window.location.assign(referrerReturnTo)} /></div>
+              ? <div data-testid="referrer-work-email-otp" className="mt-4"><GoalReferrerCodeForm returnTo={referrerReturnTo} onSignedIn={() => window.location.assign(referrerReturnTo)} /></div>
               : <GoalSeekerForm returnTo={seekerReturnTo} emailLinkEnabled={emailLinkEnabled} />}
         </GoalNextStep>
       </div>
