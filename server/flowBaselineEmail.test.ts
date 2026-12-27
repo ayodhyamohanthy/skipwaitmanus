@@ -28,7 +28,6 @@ const source: FlowBaselineSource = {
   loadAllocatedSlotCounts: async () => new Map([[13, 1]]),
   loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }, { companyId: 2, domain: "beta.com" }],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
 };
 
 const baseline = () => buildFlowBaseline(source, { nowMs: MONDAY, operatorDomains: ["skipwait.me"] });
