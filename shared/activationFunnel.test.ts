@@ -10,6 +10,7 @@ import {
   buildActivationFunnel,
   emptyActivationFunnel,
   FUNNEL_COUNTER_STEPS,
+  SEEN_REFERRER_ACTIONS,
   type ActivationFunnelAuthEventRow,
   type ActivationFunnelDraftSaveRow,
   type ActivationFunnelRequestRow,
@@ -91,7 +92,7 @@ describe("activation funnel contract and builder (D-054)", () => {
       transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
       transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
     ];
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents, viewedRequestIds: [1, 2, 3] });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.sign_in).toMatchObject({ measured: true, count: 5, conversionPct: null });
     expect(byKey.request_sent).toMatchObject({ measured: true, count: 4, conversionPct: null });
@@ -112,7 +113,7 @@ describe("activation funnel contract and builder (D-054)", () => {
       transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
       transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
     ];
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, sandboxSeekerId: 77, requests, transitions, authEvents: [signIn(88)] });
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, sandboxSeekerId: 77, requests, transitions, authEvents: [signIn(88)], viewedRequestIds: [1, 2] });
     expect(funnel.requestConversion).toEqual(conversion(1, 1, 100));
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.request_sent.count).toBe(1);
@@ -139,7 +140,7 @@ describe("activation funnel contract and builder (D-054)", () => {
       authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(40) }),
       authEvent({ action: "auth.password_sign_in", actorUserId: 2, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(1) }),
     ];
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents, viewedRequestIds: [1, 2, 3] });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.sign_in.count).toBe(1);
     expect(byKey.request_sent.count).toBe(2);
@@ -241,6 +242,7 @@ describe("observed account conversion (D-1154)", () => {
     const afterSend = (hours: number) => new Date(NOW - 2 * DAY + hours * 3_600_000);
     const funnel = buildActivationFunnel({
       nowMs: NOW, windowDays: 30, authEvents: actors.map(id => signIn(id)),
+      viewedRequestIds: senders.map((_, i) => i + 1),
       visitCounts: [{ day: at(4), step: "landing_link_valid", source: "search", device: "mobile", count: 1 }],
       requests: senders.map((jobSeekerId, i) => requestRow({
         id: i + 1, jobSeekerId, companyDomain: `company${i}.test`, createdAt: at(2), coverageVisibleAt: afterSend(1),
@@ -368,7 +370,7 @@ describe("activation funnel real-ask scope (D-807)", () => {
       transition({ referralRequestId: 5, action: "approve", resultingStatus: "approved" }),
     ];
     const authEvents = requests.map(row => signIn(row.jobSeekerId));
-    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents });
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents, viewedRequestIds: [1, 2, 3, 4, 5] });
     expect(funnel.requestConversion).toEqual(conversion(5, 1, 20));
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
     expect(byKey.request_sent.count).toBe(1);
@@ -593,5 +595,74 @@ describe("activation funnel drafted step from ask_draft.saved rows (ADMIN-funnel
       ],
     });
     expect(funnel.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: true, count: 1 });
+  });
+});
+
+// ADMIN-funnel-seen-referrer (D-1405): "Seen by a verified referrer" counts asks a referrer opened
+// (verified-employee-guarded view activity rows) or acted on (claim/approve/review/pass/decline),
+// never visibility alone (`coverageVisibleAt` is set at creation for covered asks).
+describe("activation funnel seen-by-referrer from views and referrer actions (ADMIN-funnel-seen-referrer, D-1405)", () => {
+  const seenStep = (input: Partial<Parameters<typeof buildActivationFunnel>[0]>) =>
+    buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], ...input })
+      .steps.find(step => step.key === "seen_by_referrer");
+
+  it("keeps the referrer action list closed", () => {
+    expect([...SEEN_REFERRER_ACTIONS]).toEqual(["claim", "approve", "review", "pass", "decline"]);
+  });
+
+  it("does not count an ask that only became visible as seen", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    expect(seenStep({ requests })).toMatchObject({ measured: true, count: 0, conversionPct: 0 });
+  });
+
+  it("counts a cohort request named once or twice in viewedRequestIds once", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) }), requestRow({ id: 2, coverageVisibleAt: at(1) })];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents: [], viewedRequestIds: [1, 1] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(2);
+    expect(byKey.seen_by_referrer).toMatchObject({ measured: true, count: 1, conversionPct: 50 });
+    expect(seenStep({ requests: requests.slice(0, 1), viewedRequestIds: [1, 1] })).toMatchObject({ count: 1 });
+    expect(seenStep({ requests, viewedRequestIds: [1, 2] })).toMatchObject({ count: 2 });
+  });
+
+  it.each(["claim", "approve", "review", "pass", "decline"])("counts a %s transition as seen with no view id", action => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    const transitions = [transition({ referralRequestId: 1, action, resultingStatus: "pending" })];
+    expect(seenStep({ requests, transitions })).toMatchObject({ measured: true, count: 1 });
+  });
+
+  it("does not count other transitions or a transition outside the window as seen", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    expect(seenStep({ requests, transitions: [transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" })] })).toMatchObject({ count: 0 });
+    expect(seenStep({ requests, transitions: [transition({ referralRequestId: 1, action: "seeker_confirmed_referred", resultingStatus: "intro_made" })] })).toMatchObject({ count: 0 });
+    expect(seenStep({ requests, transitions: [transition({ referralRequestId: 1, action: "claim", resultingStatus: "pending", createdAt: at(40) })] })).toMatchObject({ count: 0 });
+  });
+
+  it("counts a request with no coverageVisibleAt when a referrer viewed it", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: null })];
+    expect(seenStep({ requests, viewedRequestIds: [1] })).toMatchObject({ measured: true, count: 1 });
+  });
+
+  it("deduplicates a view and a referrer action on the same request", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    const transitions = [transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" })];
+    expect(seenStep({ requests, transitions, viewedRequestIds: [1] })).toMatchObject({ count: 1 });
+  });
+
+  it("ignores view ids outside the cohort and non-positive or non-safe ids", () => {
+    const requests = [
+      requestRow({ id: 1, jobSeekerId: 101, coverageVisibleAt: at(1) }),
+      requestRow({ id: 2, jobSeekerId: 77, coverageVisibleAt: at(1) }),
+      requestRow({ id: 3, jobSeekerId: 103, coverageVisibleAt: at(1), role: "admin" }),
+      requestRow({ id: 4, jobSeekerId: 104, coverageVisibleAt: at(1), createdAt: at(40) }),
+    ];
+    const viewedRequestIds = [1, 2, 3, 4, 5, 0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1];
+    expect(seenStep({ requests, sandboxSeekerId: 77, viewedRequestIds })).toMatchObject({ measured: true, count: 1 });
+  });
+
+  it("accepts an empty or absent view list without inventing seen asks", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    expect(seenStep({ requests, viewedRequestIds: [] })).toMatchObject({ count: 0 });
+    expect(seenStep({ requests })).toMatchObject({ count: 0 });
   });
 });
