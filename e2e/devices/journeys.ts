@@ -1021,14 +1021,26 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
       await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      // The same consent card that covered the accept checkbox sits over this form (run 52067468283: the click on
+      // "Sign in to review" was intercepted, the journey never submitted, so the notice was never tested). Clear it the
+      // way a person does first, and record it, so a red here is about the notice rather than about the card.
+      await dismissCookieConsent(page);
       await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
       await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
 
-      // The refusal is shown on the form, and it names the rule, the call and the appeal date.
-      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      // The refusal is shown on the form, and it names the rule, the call and the appeal date. If it is not, the
+      // failure carries what the device actually showed, so "the product does not say it" and "the harness never got
+      // there" stop looking the same in a red run.
+      const shown = () => page.locator("main").first().innerText({ timeout: 10_000 })
+        .then(text => text.replace(/\s+/g, " ").slice(0, 400)).catch(() => "unreadable");
+      try {
+        await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
+          .toBeVisible({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}]`);
+      }
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });
