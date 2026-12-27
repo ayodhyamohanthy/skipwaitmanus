@@ -425,7 +425,7 @@ export default function GoalVerify() {
     <Frame screen="verify-code" stage={2}>
       <GoalNextStep reason="Enter the six digits from your work email.">
         <Stage title="Enter the code">
-          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="g-hit underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
           <div className="mt-4 flex gap-2 gdesk:gap-3" role="group" aria-label="6-digit code">
             {code.map((digit, i) => (
               <input

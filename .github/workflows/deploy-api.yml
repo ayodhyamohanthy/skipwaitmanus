@@ -114,11 +114,14 @@ jobs:
           # The guarantee is unchanged — the commit deployed is one whose own CI concluded green — and this
           # costs one API read instead of one per candidate. The anchor is still the live tip of main.
           start=$(git rev-parse origin/main)
-          target=$(curl -sS --max-time 20 \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).workflow_runs||[])[0];process.stdout.write(r?String(r.head_sha):"")}catch{process.stdout.write("")}})')
+          # RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the target is the newest commit on main
+          # whose own tree actually executed and passed the journeys, not merely the newest green one. ci.yml runs
+          # the e2e shards only for a UI-relevant, non-documentation change, so a docs-only or scripts-only merge is
+          # green with the "Journeys" step skipped and the release gate refuses it. The resolver walks back with
+          # three guards - never a downgrade from the deployed commit, a bounded walk, every skipped commit reported
+          # with its reason - and prints the gap, so a production deliberately behind main says so in this output
+          # instead of looking current. Nothing qualifying inside the cap fails this step: production sits still.
+          target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)
           # D-1241 (25 Dec 2026): no fallback to this run's commit when CI reports no green run on main. A
           # missing target reaches deployTargetDecision.mjs as an empty --target and is answered `blocked`
           # (loudly red) instead of silently deploying the queued sha.

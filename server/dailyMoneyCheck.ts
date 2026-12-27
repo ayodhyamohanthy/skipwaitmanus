@@ -34,6 +34,7 @@ import { HELD_ASK_HISTORY_SINCE } from "./heldAsk";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { WEBHOOK_UNAUTHORIZED_ACTION } from "./webhookAuthAlarm";
+import { netPurchasedSpentUnits } from "./groupPlanGrants";
 
 /** A checkout still pending after this is stale enough to list (D-065: "checkouts older than a day"). */
 export const STALE_CHECKOUT_AGE_MS = 24 * 60 * 60_000;
@@ -1119,9 +1120,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       continue;
     }
     if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-      const spends = await db.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-        .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-      const spent = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+      // D-1358: a spend returned by a withdrawal/expiry is netted out, so a restored unit
+      // does not read as spent and a healthy spend matches the receipt's remainingUnits.
+      const ledgerRows = await db.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+        .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+      const spent = netPurchasedSpentUnits(ledgerRows);
       const expectedRemaining = Math.max(0, granted - revoked - spent);
       if (remaining !== expectedRemaining) {
         findings.push(`group_plan_grant_receipt_mismatch: purchased receipt #${receipt.id} has ${remaining} remaining but ${granted} granted - ${revoked} revoked - ${spent} spent = ${expectedRemaining}`);

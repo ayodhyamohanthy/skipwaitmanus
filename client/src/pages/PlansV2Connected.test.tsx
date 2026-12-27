@@ -277,3 +277,38 @@ describe("PLANS-claim-signin-return: a signed-in claim resumes its hosted checko
     expect(planPosts(fetchMock)).toHaveLength(1);
   });
 });
+
+describe("PLANS-cancelled-return-notice: a cancelled hosted checkout says nothing was charged", () => {
+  // The server returns a cancelled hosted checkout to /plans?payment=cancelled (bandedCheckoutRoutes.ts urlsFor).
+  // Production mounts PlansV2Connected; the legacy Plans body that carried the notice is the rollback only.
+  it.each(sessions)("shows one status line on /plans?payment=cancelled ($label)", async ({ isSignedIn }) => {
+    auth.isSignedIn = isSignedIn;
+    window.history.pushState({}, "", "/plans?payment=cancelled");
+    stubOffer(offerOf());
+    const { client } = renderConnected();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByRole("heading", { level: 1, name: "Choose your referrers." })).toBeTruthy();
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0].textContent).toBe("Checkout was cancelled. Nothing was charged.");
+  });
+
+  it.each(sessions)("shows no cancellation status on a plain /plans visit ($label)", async ({ isSignedIn }) => {
+    auth.isSignedIn = isSignedIn;
+    window.history.pushState({}, "", "/plans");
+    stubOffer(offerOf());
+    const { client } = renderConnected();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByText("Checkout was cancelled. Nothing was charged.")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps the pending return on the legacy recovery screen without a cancelled status", async () => {
+    window.history.pushState({}, "", "/plans?payment=pending");
+    stubOffer(offerOf());
+    renderConnected();
+    expect(await screen.findByText("Access starts only after the verified payment event reaches our server.")).toBeTruthy();
+    expect(screen.queryByText("Checkout was cancelled. Nothing was charged.")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
