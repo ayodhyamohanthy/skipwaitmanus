@@ -187,6 +187,19 @@ describe("jobs-results viewport layout regressions", () => {
     expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toMatch(/jobs|roles/);
     expect(Array.from(document.head.querySelectorAll('script[type="application/ld+json"]')).some(script => script.textContent?.includes('"JobPosting"'))).toBe(false);
   });
+
+  it("keeps the server-sent role title and og:title on a phone job path instead of the shell Roles fallback", async () => {
+    // JOBS-phone-job-title (D-1394): the worker has already written the role's head for /jobs/<id>-<slug>.
+    const roleTitle = "Platform Engineer 1 at Synthetic Co — skipwait.me";
+    document.title = roleTitle;
+    const og = document.createElement("meta"); og.setAttribute("property", "og:title"); og.setAttribute("content", roleTitle); document.head.appendChild(og);
+    window.history.replaceState(null, "", "/jobs/1-platform-engineer-1");
+    mount();
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    await waitFor(() => expect(document.title).toBe(roleTitle));
+    expect(document.head.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(roleTitle);
+    og.remove();
+  });
 });
 
 describe("full description on the job detail panel (SEARCH-full-description, switch per test)", () => {
