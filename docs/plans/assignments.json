@@ -39040,6 +39040,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEO-workday-workmode",
+      "title": "Workday stores every posting as workMode unknown, so a remote Workday role whose location resolves to a country is published to Google as a located job with no TELECOMMUTE (#5730): read the mode from the board's own location label and omit the JobPosting block for a mode that stays unknown",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-workday-workmode.md",
+      "tier": 2,
+      "lane": "seo-workday-workmode",
+      "branch": "agent/queue/seo-workday-workmode",
+      "status": "todo",
+      "syncedTo": "D-1294",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/workday.ts",
+        "server/jobSources/workday.test.ts",
+        "functions/jobs/[id].ts",
+        "server/jobPageJsonLd.test.ts",
+        "docs/plans/SEO-workday-workmode.md",
+        "docs/plans/tasks/1487-SEO-workday-workmode.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-871, SEO-remote-jobposting, D-595, D-769, D-153, D-437, D-434, D-200, D-085), 27 Dec 2026, main 8911b718c, live API 91dc60d58. Issue #5730 (open, bug+seo): server/jobSources/workday.ts:188 (workdayJobOf) stores every Workday posting with workMode: 'unknown'; live /api/companies/salesforce/jobs 50/50 unknown, genpact 50/50 unknown, postman 50/50 unknown. functions/jobs/[id].ts:196-209 (jobPageJsonLd) emits jobLocation for every resolved place and adds jobLocationType TELECOMMUTE + applicantLocationRequirements only when workMode === 'remote', so a remote Workday role is published as located: live /jobs/662754 Postman 'Remote, UK' has jobLocation addressCountry GB with no jobLocationType; /jobs/662755 'Remote, South Korea' jobLocation KR no TELECOMMUTE; /jobs/662720 'Remote, WA, US' jobLocation WA/US no TELECOMMUTE; /jobs/748707 'Taiwan - Remote' emits no block (place unresolved). Probed the Workday detail endpoint 27 Dec 2026: GET https://postman.wd108.myworkdayjobs.com/wday/cxs/postman/careers/job/Remote-UK/Business-Development-Associate_JR1000125-1 returns jobPostingInfo keys id, title, jobDescription, location ('Remote, UK'), postedOn, startDate, timeType, jobReqId, jobPostingId, jobPostingSiteId, country ({descriptor:'United Kingdom'}), canApply, posted, includeResumeParsing, jobRequisitionLocation, externalUrl, questionnaireId - no work-mode/remote/workplace field; the posting page's own JSON-LD has no jobLocationType either; the board's own location label is the only mode statement. parseGreenhouseLocation (server/jobSources/greenhouse.ts:756-768) already reads hybrid/remote from a label. Fix per packet docs/plans/SEO-workday-workmode.md: workdayJobOf derives the mode from the label (\\bhybrid\\b -> hybrid, \\bremote\\b -> remote, no word -> unknown, never onsite; locations unchanged), so jobPageJsonLd's existing remote branch emits TELECOMMUTE + applicantLocationRequirements; jobPageJsonLd omits the JobPosting block when workMode === 'unknown' (the issue's honest fallback); red-first tests in workday.test.ts and jobPageJsonLd.test.ts; known onsite/hybrid/remote blocks unchanged; stored rows heal on the next Workday sweep (no migration). No row or open PR covered #5730 (board 1,588 rows, main 8911b718c). Out of scope: greenhouse/careers_page/successfactors onsite default, Workday sweep/detail reads, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
