@@ -594,7 +594,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
               <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
               <VouchChoice name={`queue-vouch-${item.id}`} value={vouch} onChange={onVouch} />
-              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                 <input ref={attestRef} type="checkbox" checked={attested} onChange={event => onAttest(event.target.checked)} className="mt-1 size-4" />
                 I’ll refer only through {company}’s official process and won’t accept anything in return.
               </label>
@@ -613,7 +613,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       ) : (
         <div className="px-3 py-3 gdesk:px-4">
           {preview?.targetRoleUrl || item.targetRoleUrl ? (
-            <p className="mb-3 text-g-meta text-g-ink-3">Job posting <a className="ml-2 text-g-ink underline underline-offset-2" href={(preview?.targetRoleUrl ?? item.targetRoleUrl) as string} target="_blank" rel="noreferrer">{(preview?.targetRoleUrl ?? item.targetRoleUrl)?.replace(/^https?:\/\//, "")}</a></p>
+            <p className="mb-3 text-g-meta text-g-ink-3">Job posting <a className="ml-2 text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" href={(preview?.targetRoleUrl ?? item.targetRoleUrl) as string} target="_blank" rel="noreferrer">{(preview?.targetRoleUrl ?? item.targetRoleUrl)?.replace(/^https?:\/\//, "")}</a></p>
           ) : null}
           <section aria-labelledby="why-h">
             <h3 id="why-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">Why me</h3>

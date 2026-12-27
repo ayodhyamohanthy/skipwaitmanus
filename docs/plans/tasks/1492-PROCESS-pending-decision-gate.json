@@ -7,7 +7,7 @@
   "lane": "pending-decision-gate",
   "branch": "agent/queue/pending-decision-gate",
   "status": "todo",
-  "syncedTo": "D-1317",
+  "syncedTo": "D-1326",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
