@@ -53,7 +53,15 @@ const mount = (bootstrap: CompanySeoDocument) => render(
 beforeEach(() => {
   window.localStorage.removeItem("skipwait:preferred-location");
   window.localStorage.setItem("skipwait:preferred-location-source", "cleared");
-  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ opportunities: [] }), { status: 200, headers: { "content-type": "application/json" } })));
+  // A real, readable, empty answer from the source: the earlier stub returned a body the jobs schema refuses, so the page
+  // rendered its error line and every assertion about the empty state was really an assertion about a failed read.
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({
+    jobs: [],
+    facets: { locations: {}, levels: {}, functions: {} },
+    source: { companyId: 7, provider: "greenhouse", boardToken: "example", evidenceUrl: "https://careers.example.com", status: "verified" },
+    syncedAt: "2026-12-27T04:00:00.000Z",
+    completeness: "complete",
+  }), { status: 200, headers: { "content-type": "application/json" } })));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -63,7 +71,9 @@ describe("a stale copy with no listings", () => {
     const line = await screen.findByTestId("company-jobs-stale");
     expect(line.textContent).toContain("Listings last checked");
     expect(line.textContent).toMatch(/\d/);
-    expect(screen.getByText(/Our last check found no open roles on their careers site\./)).toBeTruthy();
+    // Presence before absence: the body says the read found nothing, and the stale line says when that was.
+    expect(await screen.findByText("No jobs were returned by this careers source.")).toBeTruthy();
+    expect(screen.getByText("Our last check found no open roles on their careers site.")).toBeTruthy();
   });
 
   it("says nothing when the same document is current", async () => {
@@ -71,7 +81,7 @@ describe("a stale copy with no listings", () => {
     // The heading is what is always there; the two stale lines are what must not be, and this asserts their absence rather
     // than the presence of a body sentence, because the body belongs to whichever read filled the list and this test is
     // about the document we were served, not about that read.
-    await screen.findByRole("heading", { name: /Jobs at Example Works/ });
+    expect(await screen.findByText("No jobs were returned by this careers source.")).toBeTruthy();
     expect(screen.queryByTestId("company-jobs-stale")).toBeNull();
     expect(screen.queryByTestId("company-jobs-stale-empty")).toBeNull();
   });
