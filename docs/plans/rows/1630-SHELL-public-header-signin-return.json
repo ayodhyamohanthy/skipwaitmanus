@@ -1,13 +1,13 @@
 {
   "id": "SHELL-public-header-signin-return",
-  "title": "The public pages' header Sign in drops the page the seeker is on: GoalStaticFrame defaults signInHref to bare /sign-in (GoalStaticFrame.tsx:31) and the direct PublicHeader callers pass none (PublicNav.tsx:82), so on /how-it-works, the seeker guides, the policy pages (/terms, /privacy, /about, …), /status and /for-companies signing in lands on /explore instead of the page opened (D-1367, D-1349, D-1281, D-1322, D-153)",
+  "title": "The public pages' header Sign in drops the page the seeker is on: GoalStaticFrame defaults signInHref to bare /sign-in (GoalStaticFrame.tsx:31) and the direct PublicHeader callers pass none (PublicNav.tsx:82), so on /how-it-works, the seeker guides, the policy pages (/terms, /privacy, /about, …), /status and /for-companies signing in lands on /explore instead of the page opened (D-1369, D-1349, D-1281, D-1322, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/SHELL-public-header-signin-return.md",
   "tier": 2,
   "lane": "shell-public-header-signin-return",
   "branch": "agent/queue/shell-public-header-signin-return",
   "status": "todo",
-  "syncedTo": "D-1367",
+  "syncedTo": "D-1369",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
