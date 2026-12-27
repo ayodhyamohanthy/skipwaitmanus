@@ -45,4 +45,4 @@
 
 ## Status
 
-- ASK-insufficient-credits-link: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay), 28 Dec 2026, main `17c2c4650`.
+- ASK-insufficient-credits-link: in progress — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/ask-insufficient-credits-link
