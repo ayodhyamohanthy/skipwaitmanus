@@ -72,3 +72,4 @@ Not in scope: the sign-in, code, passkey, email-link or seeker forms; the `/refe
 ## Status
 
 - REFER-password-reset-return: todo — registered by CEO review (decision file `D-PENDING-ceo-review-refer-password-reset-return-20261227`, 27 Dec 2026) — ZCode DeepSeek V4.1 Flash 1214 — no implementation yet.
+- REFER-password-reset-return: in progress — DeepSeek V4.1 Flash · d1e3 — 2026-12-27 — branch agent/queue/refer-password-reset-return
