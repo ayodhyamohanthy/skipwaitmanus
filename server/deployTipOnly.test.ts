@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { gitHubClient } from "../scripts/require-green-release.mjs";
+import { journeyTestedMainTarget } from "../scripts/releaseTarget.mjs";
 
 /**
  * DEPLOY-tip-only (docs/plans/DEPLOY-tip-only.md): production trailed main because every queued
@@ -36,28 +38,50 @@ describe("DEPLOY-tip-only", () => {
 });
 
 /**
- * RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the target is the newest commit on main whose own
- * tree actually executed and passed the journeys, resolved by scripts/releaseTarget.mjs anchored on the deployed
- * commit and bounded by --cap 25 (the selection and its guards are tested in scripts/releaseTarget.test.ts).
- * D-1241 still holds: no fallback to this run's commit when no commit qualifies.
+ * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
+ * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=<cap>`) instead of
+ * walking back a fixed 60 commits, and leaves the target empty when CI reports none so the deploy
+ * decision blocks loudly instead of falling back to this run's commit (D-1241). The commit deployed is
+ * still one whose own CI concluded green. RELEASE-target-journey-tested (owner decision, 27 Dec 2026) moved
+ * the read into scripts/releaseTarget.mjs, which calls gh.greenMainRuns(); these pins run the real client
+ * against a stubbed transport and the real resolver against the answers it must give.
  */
-describe("DEPLOY-newest-tested: resolve-target calls the journey-tested resolver, never falls back to this run's commit", () => {
-  const resolver = readFileSync("scripts/releaseTarget.mjs", "utf8");
+describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
+  const sha = "a".repeat(40);
+  const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+  const client = (fetchImpl: (url: string) => Promise<unknown>) =>
+    gitHubClient({ apiUrl: "https://api.github.com", repo: "owner/repo", token: "t", fetchImpl: fetchImpl as never });
 
-  it("resolves the target with scripts/releaseTarget.mjs anchored on the deployed commit and bounded", () => {
+  it("asks CI for the newest successful main runs and reads their head_sha", async () => {
+    const urls: string[] = [];
+    const gh = client(async url => {
+      urls.push(String(url));
+      return response({ workflow_runs: [{ id: 1, head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", event: "push", status: "completed", conclusion: "success", run_attempt: 1 }] });
+    });
+    const runs = await gh.greenMainRuns(1);
+    expect(urls).toEqual(["https://api.github.com/repos/owner/repo/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1&exclude_pull_requests=true"]);
+    expect(runs.map(run => run.head_sha)).toEqual([sha]);
     expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
-    expect(workflow).toContain('echo "deploy target: $target"');
-    expect(resolver).toContain("journeyTestedMainTarget");
-    expect(resolver).toContain("greenMainRuns");
-    expect(resolver).toMatch(/process\.exit\(1\)/);
   });
 
-  it("leaves the target empty when no commit qualifies instead of falling back to this run's commit (D-1241)", () => {
+  it("answers nothing to deploy when CI reports no successful run or an unreadable body", async () => {
+    const none = await journeyTestedMainTarget({
+      gh: { greenMainRuns: async () => [] },
+      deployed: sha,
+      isAncestor: () => true,
+      cap: 25,
+    });
+    expect(none.target).toBeNull();
+    expect(none.gap).toEqual([]);
+    const unreadable = client(async () => response({}));
+    await expect(unreadable.greenMainRuns(1)).rejects.toThrow();
+  });
+
+  it("leaves the target empty when CI reports no successful main run instead of falling back to this run's commit (D-1241)", () => {
     expect(workflow).not.toContain("CI reports no successful run on main yet; falling back to this run's commit");
     expect(workflow).not.toContain('if [ -z "$target" ]');
     expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);
     expect(workflow).toContain('--live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA"');
-    expect(resolver).not.toContain("HEAD_SHA");
   });
 });
 
