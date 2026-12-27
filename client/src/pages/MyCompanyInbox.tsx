@@ -40,6 +40,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { hasPrefetchedQueue, takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { referDoorRequestId } from "@shared/referDoorArrival";
 // PERF-phone-budget-2500-next: the review-pane panels (pre-accept question, rules review, vouch evidence) are
 // only for a selected request; loading them on demand keeps their chunks out of the queue's first-paint graph.
 const PostRulesReview = lazy(() => import("@/components/opportunities/PostRulesReview").then(module => ({ default: module.PostRulesReview })));
@@ -90,6 +91,8 @@ type ReferrerHomePayload = { home?: { routing?: { state?: string } } };
 type ReferrerPrefsPayload = { preferences?: { notifyNewAsk?: boolean } };
 
 const DAY_MS = 86_400_000;
+/** REFER-queue-stale-request (D-1390): one honest sentence for a linked request no longer in this queue. */
+export const STALE_REQUEST_NOTICE = "That referral request is no longer in your queue. It may have been withdrawn, closed, or accepted by another verified colleague.";
 
 /** Comp rule: "N days left" reads neutral until 2 days, then amber - never crimson in the queue. */
 function daysLeft(item: QueueItem, nowMs: number): { label: string; soon: boolean } | null {
@@ -116,7 +119,12 @@ function decisionDue(item: QueueItem, nowMs: number): string | null {
 
 export default function MyCompanyInbox() {
   const [, go] = useLocation();
-  const requestedId = Number(new URLSearchParams(useSearch()).get("request"));
+  const requestParam = new URLSearchParams(useSearch()).get("request");
+  const requestedId = Number(requestParam);
+  // REFER-queue-request-return (D-1356): a signed-out /queue?request=<n> keeps that request through
+  // the door and the passkey sign-in; a missing or invalid request keeps today's plain /queue.
+  const requestedGateId = referDoorRequestId(requestParam);
+  const gateReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
   const { isLoaded, isSignedIn, getToken } = useAuth();
   // D-838: a device whose last confirmed sign-in was a referrer passkey leads with the passkey here.
   // PERF-phone-budget-2500-next: loaded only on the signed-out branch, so a signed-in referrer queue does
@@ -138,6 +146,8 @@ export default function MyCompanyInbox() {
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState("");
+  // REFER-queue-stale-request (D-1390): a linked request id the person has already moved on from.
+  const [clearedStaleId, setClearedStaleId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -218,6 +228,13 @@ export default function MyCompanyInbox() {
 
   const selected = useMemo(() => requests.find(row => row.id === selectedId) ?? null, [requests, selectedId]);
 
+  // REFER-queue-stale-request (D-1390): once the inbox has loaded, a valid linked id that is not in
+  // this account's queue is stated plainly instead of being silently ignored. It clears when the
+  // person selects or opens another request, or when that id appears in the queue.
+  const validRequestedId = Number.isInteger(requestedId) && requestedId > 0;
+  const staleRequest = verified && !loading && !loadFailed && validRequestedId && !requests.some(row => row.id === requestedId) && clearedStaleId !== requestedId;
+  const clearStaleNotice = () => { if (validRequestedId) setClearedStaleId(requestedId); };
+
   // /referrer-home rows link here as /queue?request=:id and open that ask directly.
   useEffect(() => {
     if (!verified || !Number.isInteger(requestedId) || requestedId <= 0 || !requests.length || selectedId) return;
@@ -254,6 +271,9 @@ export default function MyCompanyInbox() {
     setWorking(true); setError("");
     const accepted = (outcome: ConfirmedAcceptance) => {
       setPassOpen(false); setAcceptOpen(false); setAttested(false); setVouch(null); setSelectedId(null); setPreview(null);
+      // QUEUE-decided-row-gone: the decided request leaves the list in the same render as the selection, so a stale
+      // row can never be re-selected and asked for a preview it is no longer allowed to have (that read is a 404).
+      setRequests(rows => rows.filter(row => row.id !== requestId));
       setNotice(acceptedNotice(outcome, vouch));
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
       notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
@@ -268,6 +288,10 @@ export default function MyCompanyInbox() {
         throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
       }
       setPassOpen(false); setSelectedId(null); setPreview(null);
+      // QUEUE-decided-row-gone: the declined row leaves the list immediately. Without this it stays clickable until
+      // the inbox refresh lands, and re-selecting it fetches a preview the server correctly refuses with 404 - which
+      // showed the referrer "We could not load this request. Try again before deciding" right after a successful pass.
+      setRequests(rows => rows.filter(row => row.id !== requestId));
       setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null ? "Declined. The job seeker sees the rule you named - never your name." : "Passed privately. The job seeker gets a short private note - never your name.");
       await loadInbox();
     } catch (reason) {
@@ -319,6 +343,7 @@ export default function MyCompanyInbox() {
       if (key === "j" || key === "k") {
         if (!requests.length) return;
         event.preventDefault();
+        clearStaleNotice();
         const next = key === "j" ? Math.min(requests.length - 1, openIndex + 1) : Math.max(0, openIndex < 0 ? 0 : openIndex - 1);
         const nextAsk = requests[next];
         if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
@@ -337,6 +362,7 @@ export default function MyCompanyInbox() {
         <p className="mt-2 text-g-meta text-g-ink-2">Read one private referral request. Accept only when you can help through your company’s official process.</p>
       </header>
       {notice ? <p role="status" className="mx-4 my-3 text-g-meta text-g-ink-2">{notice}</p> : null}
+      {staleRequest && requests.length > 0 ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}
       {error && requests.length && !loadFailed && !selected ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{error}</p> : null}
       {body}
     </GoalAppShell>
@@ -348,9 +374,9 @@ export default function MyCompanyInbox() {
       {/* D-838: a referrer passkey device leads with the passkey; the work-email action is its outline fallback. */}
       <div className="flex flex-wrap items-center gap-3 px-5 pb-6 max-gdesk:px-4">
         <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
-          <a href={referDoorHref("/queue")}>Use company email</a>
+          <a href={referDoorHref(gateReturnTo)}>Use company email</a>
         </GoalButton>
-        {isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} /></Suspense> : null}
+        {isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo={gateReturnTo} primary={passkeyLeads} /></Suspense> : null}
       </div>
     </>
   );
@@ -363,7 +389,12 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
+  if (!verified) {
+    // REFER-queue-verify-return (D-1396): a /queue?request=<n> link keeps its waiting request through /verify;
+    // GoalVerify turns a safe returnTo=/queue?request=<n> into the "Review the request" link (D-1356 helper).
+    const verifyHref = requestedGateId === null ? "/verify" : `/verify?returnTo=${encodeURIComponent(`/queue?request=${requestedGateId}`)}`;
+    return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
+  }
 
   const nowMs = Date.now();
   // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request
@@ -394,33 +425,37 @@ export default function MyCompanyInbox() {
     </section>
   );
   else if (loadFailed || (error && !requests.length)) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
-  else if (!requests.length) body = routingState === "paused" ? (
-    <GoalEmptyState
-      title="New requests are paused"
-      body="You paused new private requests. Resume anytime from Setup & capacity."
-      action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
-    />
-  ) : routingState === "active" ? (
-    <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
-  ) : routingState === "at_capacity" ? (
-    <GoalEmptyState
-      title="Ready to help?"
-      body="Open one real referral slot. Only the next private request for your company is notified."
-      action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
-    />
-  ) : (
-    <GoalErrorState
-      title="We couldn't check your referral capacity"
-      body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
-      retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
-    />
-  );
+  else if (!requests.length) {
+    const emptyState = routingState === "paused" ? (
+      <GoalEmptyState
+        title="New requests are paused"
+        body="You paused new private requests. Resume anytime from Setup & capacity."
+        action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
+      />
+    ) : routingState === "active" ? (
+      <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
+    ) : routingState === "at_capacity" ? (
+      <GoalEmptyState
+        title="Ready to help?"
+        body="Open one real referral slot. Only the next private request for your company is notified."
+        action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+      />
+    ) : (
+      <GoalErrorState
+        title="We couldn't check your referral capacity"
+        body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
+        retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
+      />
+    );
+    body = <>{staleRequest ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}{emptyState}</>;
+  }
   else body = (
     <div className="gdesk:grid gdesk:content-start gdesk:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
       {!selected ? <section aria-labelledby="queue-next-step" className="m-4 border border-g-hairline p-4 gdesk:col-span-2">
         <h2 id="queue-next-step" className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-meta text-g-ink-2">Read a request before deciding. Names and resumes stay private until you accept.</p>
         <GoalButton variant="primary" className="mt-4" onClick={() => {
+          clearStaleNotice();
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
           if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
           else setSelectedId(next.id);
@@ -439,7 +474,7 @@ export default function MyCompanyInbox() {
                 key={item.id}
                 density="queue"
                 selected={item.id === selectedId}
-                onSelect={() => { setError(""); setNotice(""); if (claimed) go(`/conversation/${item.id}?from=inbox`); else setSelectedId(item.id); }}
+                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}?from=inbox`); else setSelectedId(item.id); }}
                 title={roleTitle(item)}
                 trailing={<GoalStatus status={claimed ? "queue_review" : "queue_new"} label={claimed ? "Under review" : "New"} />}
                 meta={<span>{displayJobFunction(item.jobFunction) ?? item.companyName ?? item.companyDomain}{left ? <>{" · "}<GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></> : null}{due ? <>{" · "}<GoalNum>{due}</GoalNum></> : null}</span>}
@@ -465,6 +500,7 @@ export default function MyCompanyInbox() {
             working={working}
             passOpen={passOpen}
             onMove={step => {
+              clearStaleNotice();
               const next = Math.max(0, Math.min(requests.length - 1, openIndex + step));
               const nextAsk = requests[next];
               if (nextAsk && nextAsk.id !== selected.id) {
@@ -555,7 +591,11 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>
           <p className="mt-1 text-g-meta text-g-ink-3">By accepting, you confirm you&apos;ll refer only through {company}&apos;s official process.</p>
-          <div className="mt-3 flex items-center gap-1.5 max-gdesk:flex-wrap">
+          {/* REFER-pending-actions-consent-band (27 Dec 2026): the queue decision row pays the consent band the
+              inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit phone
+              leaves Accept & connect and Pass privately tappable when either the row or a button is brought into
+              view. #queue-accept-step keeps its own handling (open PR #5849). */}
+          <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex items-center gap-1.5 max-gdesk:flex-wrap">
             {/* Comp phone rule: position and K/J move to the sub bar (phonePosition
                 above); the two actions split the bar evenly, and stack full width
                 when a narrow phone (320) cannot fit both labels on one row. */}
@@ -565,7 +605,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <span className="text-g-meta text-g-ink-3"><GoalNum>{index + 1} / {count}</GoalNum></span>
             </span>
             <span className="ml-auto max-gdesk:hidden" />
-            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
+            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">Pass privately</GoalButton>
             <GoalButton
               ref={openerRef}
               variant="primary"
@@ -574,7 +614,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               busy={working}
               busyLabel="Working…"
               onClick={() => onAcceptOpen(true)}
-              className="max-gdesk:flex-1"
+              className="max-gdesk:flex-1 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
               title={`By accepting, you confirm you'll refer only through ${company}'s official process.`}
               aria-keyshortcuts="a"
               aria-expanded={acceptOpen}
@@ -594,7 +634,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
               <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
               <VouchChoice name={`queue-vouch-${item.id}`} value={vouch} onChange={onVouch} />
-              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                 <input ref={attestRef} type="checkbox" checked={attested} onChange={event => onAttest(event.target.checked)} className="mt-1 size-4" />
                 I’ll refer only through {company}’s official process and won’t accept anything in return.
               </label>
@@ -613,7 +653,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
       ) : (
         <div className="px-3 py-3 gdesk:px-4">
           {preview?.targetRoleUrl || item.targetRoleUrl ? (
-            <p className="mb-3 text-g-meta text-g-ink-3">Job posting <a className="ml-2 text-g-ink underline underline-offset-2" href={(preview?.targetRoleUrl ?? item.targetRoleUrl) as string} target="_blank" rel="noreferrer">{(preview?.targetRoleUrl ?? item.targetRoleUrl)?.replace(/^https?:\/\//, "")}</a></p>
+            <p className="mb-3 text-g-meta text-g-ink-3">Job posting <a className="ml-2 text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" href={(preview?.targetRoleUrl ?? item.targetRoleUrl) as string} target="_blank" rel="noreferrer">{(preview?.targetRoleUrl ?? item.targetRoleUrl)?.replace(/^https?:\/\//, "")}</a></p>
           ) : null}
           <section aria-labelledby="why-h">
             <h3 id="why-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">Why me</h3>

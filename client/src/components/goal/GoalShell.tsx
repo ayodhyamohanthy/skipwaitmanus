@@ -3,7 +3,8 @@
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft } from "lucide-react";
 import { DeferredMount } from "@/components/DeferredMount";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/pageTitle";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";

@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function listCalls() {
   return fetchMock.mock.calls.filter(([input]) => String(input) === "/api/referral-proof");
@@ -51,11 +51,19 @@ function listCalls() {
 describe("/referral-proof (REFERRAL-proof-link owner page)", () => {
   it("signed out keeps its goal line, one next step and one black commit and fetches nothing", () => {
     auth.isSignedIn = false;
+    window.history.replaceState(null, "", "/referral-proof");
     const { container } = render(<GoalReferralProof />);
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Share proof of a real referral.");
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Freferral-proof");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("carries the referral-proof path and query through the signed-out Sign in link", () => {
+    auth.isSignedIn = false;
+    window.history.replaceState(null, "", "/referral-proof?from=share");
+    render(<GoalReferralProof />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Freferral-proof%3Ffrom%3Dshare");
   });
 
   it("lists an accepted referral and creates a proof link with a client operation id", async () => {

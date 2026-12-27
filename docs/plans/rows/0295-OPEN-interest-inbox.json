@@ -1,0 +1,34 @@
+{
+  "id": "OPEN-interest-inbox",
+  "title": "Open to referrals: Interested in you tab; accept creates a normal request to that referrer for that role, cost shown first (switch off, D-425)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-inbox",
+  "branch": "agent/queue/open-interest-inbox-complete",
+  "status": "done",
+  "syncedTo": "D-531",
+  "dependsOn": [
+    "OPEN-seeker-optin",
+    "OPEN-referrer-cards"
+  ],
+  "owns": [
+    "server/openToReferralsInterest.ts",
+    "server/openToReferralsInterest.test.ts",
+    "client/src/components/requests/InterestedInYou.tsx",
+    "client/src/components/requests/interestedInYou.test.tsx",
+    "client/src/components/requests/requestsApi.ts",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.openToReferrals.test.tsx",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json",
+    "shared/openToReferrals.ts",
+    "shared/openToReferrals.test.ts",
+    "server/db.ts",
+    "server/db.opportunityFirstLook.test.ts",
+    "server/_core/index.ts",
+    "docs/qa/open-interest-inbox-preflight-20261207.md"
+  ],
+  "note": "17 Dec: built by DeepSeek V4.1 Flash · 94aa on agent/queue/open-interest-inbox-complete (code 86dda771b). server/openToReferralsInterest.ts adds GET /api/open-referrals/seeker/interests and POST .../:interestRef/decision behind OPEN_TO_REFERRALS_ENABLED=false (off 404 before identity/storage; private no-store; 120/min; strict contracts) with inbox/expiry closure, accept/decline, D-471 consent/role/own-employer/verified-referrer/block revalidation and one transaction; server/db.ts extracts createCompanyReferralRequestInTx(tx,userId,input) with server-only directReferrerId bound from the locked interest; outbox interest_accepted/request_created/interest_closed; replay returns the one request, stale quote/insufficient/attachment refusals keep the interest open. requestsApi fetchers, InterestedInYou quote-before-accept resume+pitch panel, MyRequests Interested in you / Pending / Shortlisted / Closed tabs (old layout unchanged while off). Focused 28+36+8+6 and 151 existing MyRequests/boundary tests green; pnpm check and token audit green; required CI, real-MySQL concurrency/e2e, outbox email worker, 1280/390 captures and activation unverified; switch remains false.",
+  "epic": "OPEN"
+}

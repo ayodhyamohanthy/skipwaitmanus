@@ -1,0 +1,34 @@
+{
+  "id": "SEEKER-wait-expectation",
+  "title": "Release verified company answer-time context and the v1 first-answer admin metric (v1, D-438)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-wait-expectation.md",
+  "status": "done",
+  "syncedTo": "D-596",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "lane": "seeker-wait-expectation",
+  "branch": "agent/queue/seeker-wait-expectation-release-20261218",
+  "dependsOn": [
+    "SEEKER-wait-backend",
+    "SEEKER-wait-ui"
+  ],
+  "owns": [
+    "shared/companyResponseTime.ts (switch only)",
+    "shared/companyResponseTime.test.ts",
+    "e2e/company-response-time.e2e.ts",
+    "design/goal-ui/captures/seeker-wait/**",
+    "docs/qa/seeker-wait-expectation.md",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/QUALITY-ten-gaps.md",
+    "docs/BUGFREE_GATE.md",
+    "docs/PRD.md",
+    "AGENTS.md",
+    "docs/DECISIONS.md",
+    "docs/plans/SEEKER-wait-expectation.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-596 CEO review (18 Dec): PR #2746 from the old branch was docs-only yet made the picker count this release row done while COMPANY_RESPONSE_TIME_ENABLED=false; re-carriered for D-373 (6) to agent/queue/seeker-wait-expectation-release-20261218 (status todo). Run the packet §9 composed real-MySQL e2e, both privacy floors and canonical alias handling, 1280/390/320 signed-in journeys and captures, exact required CI/seven lights and live readback, then flip only COMPANY_RESPONSE_TIME_ENABLED=true (false rollback) and record the 24 h watch; no sparse figures or per-referrer signals.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "D-100.authz-account",
+  "title": "Read-only audit: authorization and personal data on the account, messaging, employer, agent and public routes",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 3,
+  "lane": "security-audit-account",
+  "branch": "agent/queue/d100-authz-account",
+  "status": "done",
+  "syncedTo": "D-359",
+  "dependsOn": [],
+  "note": "D-223 audit of D-100. Details of security findings stay private (packet rule 1). D-260: audit delivered (13 published findings, CI green on 1012897c); one finding was withheld and the row parked for the owner. D-350: a private draft GitHub security advisory is the durable home for the withheld finding; this task's authorized handoff verified that private record and completed the audit row. The finding's details remain outside the public repository; remediation is separate work.",
+  "epic": "D-100",
+  "owns": [
+    "docs/reviews/D-100-authz-account.md"
+  ]
+}

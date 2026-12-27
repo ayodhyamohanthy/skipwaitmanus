@@ -2,7 +2,7 @@
 // application form one path segment below it. The catalog stores the posting page; a pasted link in
 // either form, and a row still holding the form until the next hourly sync, name the same job.
 import { describe, expect, it } from "vitest";
-import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl, sameJobApplyUrl, smartRecruitersJobLinkFromUrl } from "./jobLinkHosts";
+import { canonicalJobApplyUrl, isForbiddenJobLinkHost, isSuccessFactorsVendorHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl, sameJobApplyUrl, smartRecruitersJobLinkFromUrl } from "./jobLinkHosts";
 
 const ASHBY_POSTING = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
 const LEVER_POSTING = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
@@ -150,5 +150,29 @@ describe("sameJobApplyUrl", () => {
 
   it("leaves the canonical form of every link unchanged", () => {
     expect(canonicalJobApplyUrl(`${ASHBY_POSTING}/application`)).toBe(`${ASHBY_POSTING}/application`);
+  });
+});
+
+// START-successfactors-catalog-preview (D-1328): the vendor-host suffixes SuccessFactors career pages use
+// are a shared predicate so the preview route can consult the catalog by URL for them and never fetch one.
+describe("isSuccessFactorsVendorHost", () => {
+  it.each([
+    "deloitte.jobs.hr.cloud.sapsf.com",
+    "acme.successfactors.com",
+    "acme.successfactors.eu",
+    "acme.sapsf.eu",
+    "sapsf.com",
+  ])("recognises %s as a SuccessFactors vendor host", host => {
+    expect(isSuccessFactorsVendorHost(host)).toBe(true);
+  });
+
+  it.each([
+    "southasiacareers.deloitte.com",
+    "successfactors.com.evil.example",
+    "careers.example.com",
+    "sapsf.com.evil.example",
+    "",
+  ])("does not treat %s as a SuccessFactors vendor host", host => {
+    expect(isSuccessFactorsVendorHost(host)).toBe(false);
   });
 });

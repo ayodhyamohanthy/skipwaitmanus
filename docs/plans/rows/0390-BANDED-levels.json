@@ -1,0 +1,18 @@
+{
+  "id": "BANDED-levels",
+  "title": "Job level to plan band (owner, D-367): L1-L3 Early, L4 Mid, L5-L8 Senior, L9-L10 Executive, as pure shared functions with exhaustive tests",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-levels",
+  "branch": "agent/queue/banded-levels",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [],
+  "owns": [
+    "shared/planFamily.ts",
+    "shared/planFamily.test.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "D-366 (3) owner word to sell; D-367 answers. Packet docs/plans/PRICING-banded-checkout.md."
+}

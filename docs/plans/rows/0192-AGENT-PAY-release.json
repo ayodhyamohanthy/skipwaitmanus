@@ -1,0 +1,31 @@
+{
+  "id": "AGENT-PAY-release",
+  "title": "Turn on Agent Payment & Spend Grants (AGENT_PAYMENT_GRANTS_ENABLED true) after Chargebee TEST-site sandbox proof, 1280/390 captures and llms.txt sync (D-443, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "agent-pay-release",
+  "branch": "agent/queue/agent-pay-release",
+  "status": "owner",
+  "syncedTo": "D-544",
+  "dependsOn": [
+    "AGENT-PAY-backend",
+    "AGENT-PAY-ui",
+    "AGENT-release"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/agentPaymentGrants.ts",
+    "shared/agentPaymentGrants.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/AGENT_READY.md",
+    "design/goal-ui/captures/agent-payment-grants/**",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

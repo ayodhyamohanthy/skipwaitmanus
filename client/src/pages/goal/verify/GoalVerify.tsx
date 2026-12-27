@@ -130,10 +130,16 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnT
   const checkingPreferences = preferences.isPending || preferences.isFetching;
   // REFER-request-verify-return (D-1281): a safe same-origin returnTo becomes the post-verify
   // primary link; a waiting-request target gets its own label, everything else keeps today's.
+  // REFER-conversation-unverified-gate (D-1407): only a real /referrer?request=<n> or /queue?request=<n>
+  // target is a request target; any other safe page return keeps its href with a truthful label.
   const requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : "/referrer-setup";
-  const targetsRequest = requestReturnTo !== "/referrer-setup";
+  const targetsRequest = /^\/(?:referrer|queue)\?request=\d+$/.test(requestReturnTo);
   const finishHref = targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? "/referrer-home" : "/referrer-setup");
-  const finishLabel = targetsRequest ? "Review the request" : hasPreferences ? "Go to referrer home" : "Set up referring";
+  const finishLabel = targetsRequest
+    ? "Review the request"
+    : returnTo
+      ? /^\/conversation\/[^/?#]+/.test(returnTo) ? "Open the conversation" : "Continue"
+      : hasPreferences ? "Go to referrer home" : "Set up referring";
   const reason = preferences.isSuccess && !checkingPreferences
     ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
     : undefined;
@@ -375,7 +381,7 @@ export default function GoalVerify() {
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>
               ) : <GoalSkeletonRows density="company" count={4} className="mt-4 px-0" />}
-            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline">Suggest it</Link> — we add companies after review.</p>
+            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Suggest it</Link> — we add companies after review.</p>
             <div className="mt-5">
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>
@@ -425,7 +431,7 @@ export default function GoalVerify() {
     <Frame screen="verify-code" stage={2}>
       <GoalNextStep reason="Enter the six digits from your work email.">
         <Stage title="Enter the code">
-          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="g-hit underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
           <div className="mt-4 flex gap-2 gdesk:gap-3" role="group" aria-label="6-digit code">
             {code.map((digit, i) => (
               <input

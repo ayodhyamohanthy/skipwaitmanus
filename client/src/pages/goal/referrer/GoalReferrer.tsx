@@ -32,6 +32,7 @@ import { normalizeAlertDomain } from "@shared/alerts";
 import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
@@ -207,11 +208,11 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
                 <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Choose your lane.</h2>
                 <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Pick the main kind of role you can assess and how many referral requests you want to receive.</p>
                 <label className="mt-4 block text-g-label text-g-ink">Function
-                  <span className="relative mt-2 block"><select className="h-(--g-control-h) w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
+                  <span className="relative mt-2 block"><select className="h-(--g-control-h) max-gdesk:h-12 w-full appearance-none rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink" value={area} onChange={event => { setPicked(event.target.value); if (save.isError) save.reset(); }}>{WORK_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-ink-3" aria-hidden="true" /></span>
                 </label>
                 <label className="mt-4 grid gap-2 text-g-label text-g-ink">
                   <span>Monthly referral capacity <strong>{capacityValue}</strong></span>
-                  <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="accent-g-ink" />
+                  <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacityValue} aria-label="Monthly referral capacity" onChange={event => { setCapacity(Number(event.target.value)); if (save.isError) save.reset(); }} className="max-gdesk:h-11 accent-g-ink" />
                 </label>
                 <p className="mt-1 text-g-meta text-g-ink-2">{capacityValue} referral requests each month</p>
                 {settings.isError ? <p role="alert" className={`mt-3 ${alertClass}`}>{settings.error.message || "We could not load your referrer settings."} Finish tries again.</p> : null}
@@ -266,7 +267,7 @@ function GoalCapacityForm({ initial, getToken }: { initial: CapacitySettings; ge
     },
   });
   const edit = <T,>(setter: (value: T) => void) => (value: T) => { setSaved(false); setter(value); };
-  const selectClass = "h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink";
+  const selectClass = "h-(--g-control-h) max-gdesk:h-12 w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink outline-none focus:border-g-ink";
   return (
     <form className="grid gap-4 rounded-[10px] border border-g-hairline p-5" onSubmit={event => { event.preventDefault(); setSaved(false); save.mutate(); }}>
       <label className="grid gap-2 text-g-label text-g-ink">Company
@@ -283,7 +284,7 @@ function GoalCapacityForm({ initial, getToken }: { initial: CapacitySettings; ge
         </select>
       </label>
       <label className="grid gap-2 text-g-label text-g-ink"><span>Monthly request capacity <strong>{capacity}</strong></span>
-        <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacity} onChange={event => edit(setCapacity)(Number(event.target.value))} className="accent-g-ink" />
+        <input type="range" min={CAPACITY_MIN} max={CAPACITY_MAX} value={capacity} onChange={event => edit(setCapacity)(Number(event.target.value))} className="max-gdesk:h-11 accent-g-ink" />
       </label>
       <button type="button" aria-pressed={paused} onClick={() => edit(setPaused)(!paused)} className="flex items-center justify-between gap-3 rounded-[10px] border border-g-hairline p-4 text-left">
         <span className="flex items-center gap-3"><Pause className="h-4 w-4 text-g-ink-2" aria-hidden="true" /><span><strong className="block text-g-label text-g-ink">Pause new requests</strong><span className="block text-g-meta text-g-ink-3">Existing conversations stay available.</span></span></span>
@@ -451,6 +452,9 @@ export default function GoalReferrer() {
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
+  // REFER-claimed-review-revisit-state (D-1388): a reopened email link or reload reads the already-accepted
+  // request back with its post-approval status; show the recorded acceptance instead of the pending form.
+  if (claimedRequest?.status !== undefined && isPostApprovalReferralStatus(claimedRequest.status)) return <DecisionRecorded decision="approved" request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
     if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;

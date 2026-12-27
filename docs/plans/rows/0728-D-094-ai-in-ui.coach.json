@@ -1,0 +1,26 @@
+{
+  "id": "D-094-ai-in-ui.coach",
+  "title": "Reasons coach in the ask drawer and /ask, built behind REASONS_COACH_ENABLED = false (asks questions, never writes facts)",
+  "row": "D-094",
+  "packet": "docs/plans/D-094-ai-in-ui.md",
+  "tier": 1,
+  "lane": "ai-coach",
+  "branch": "agent/queue/d094-coach",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [],
+  "note": "Packet §4.11-4.16 and §6.3 (D-264 (1)): POST /api/ask/reasons-coach answers 404 while the switch is false; in-process caps are not the D-138 hard stop; routeChat's Forge fall-through is an enablement blocker; nothing but the reasons, role title and company name reaches the provider (D-139). Owns one AGENTS.md living-map row for the new route. No task output dependency; shared-file overlap follows D-314 and is integrated by merging current main. No env key, provider, account, migration or spend; switching on is the owner question in packet §13, never this row. Tier 1: owns client/src/pages/Ask.tsx and sends seeker text to a provider once on.",
+  "epic": "D-094-ai-in-ui",
+  "owns": [
+    "shared/reasonsCoach.ts",
+    "shared/reasonsCoach.test.ts",
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "server/_core/index.ts (switch only)",
+    "client/src/pages/explore/ReasonsCoach.tsx",
+    "client/src/pages/explore/reasonsCoach.test.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "AGENTS.md"
+  ]
+}

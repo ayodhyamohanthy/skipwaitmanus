@@ -7,7 +7,7 @@
   "lane": "jobs-workday-work-mode",
   "branch": "agent/queue/jobs-workday-work-mode",
   "status": "todo",
-  "syncedTo": "D-1304",
+  "syncedTo": "D-1321",
   "dependsOn": [],
   "owns": [
     "server/jobSources/workday.ts",

@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -40,7 +40,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[] } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string>, prRuns = [] as Partial<Run>[] } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -51,7 +51,13 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async ciRuns(sha: string) { gate(`runs ${sha}`); return runs; },
     async ciJobs(id: number) { gate(`jobs ${id}`); return jobsOf[id] ?? []; },
     async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
+    // A commit with one parent is not a merge, so nothing identifies a pull-request run for it: the default keeps
+    // every test that predates the merge-commit journey rule refusing exactly as it did.
+    async commitParents(sha: string) { gate(`parents ${sha}`); return parents[sha] ?? [OLDER]; },
+    async ciRunsOf(sha: string) { gate(`allruns ${sha}`); return allRuns[sha] ?? runs; },
+    async mergeBase(base: string, head: string) { gate(`mergebase ${base}...${head}`); return mergeBases[`${base}...${head}`] ?? OLDER; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
+    async prRuns(limit: number) { gate(`prruns ${limit}`); return prRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "pull_request", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
     async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
@@ -119,6 +125,20 @@ describe("CI verdict for the exact commit", () => {
     expect(verdict([run({ event: "workflow_dispatch" })]).state).toBe("green");
   });
 
+  // QUEUE-merge-group-evidence (28 Dec 2026): with the merge queue on, the commit that lands on main is the
+  // merge commit the queue built, and its CI run is a merge_group run on gh-readonly-queue/main/... . Judging it
+  // by head_branch alone calls it untested and refuses the deploy the queue just made safe, so the sha decides.
+  it("accepts a merge_group run of the exact commit the queue is landing, and nothing looser", () => {
+    const queued = run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef" });
+    expect(verdict([queued]).state).toBe("green");
+    // The queue run tests the tree that lands, so a run of another commit is not evidence for this one.
+    expect(verdict([run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", head_sha: NEWER })]).state).toBe("missing");
+    // A merge_group run outside the queue ref is not evidence either: only the queue builds these.
+    expect(verdict([run({ event: "merge_group", head_branch: "main" })]).state).toBe("missing");
+    // A red queue run decides against the commit, like any other real conclusion.
+    expect(verdict([run({ id: 4, event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", conclusion: "failure" })], { 4: jobs() }).state).toBe("red");
+  });
+
   it("never lets an older green run hide a newer red or running one on the same commit", () => {
     const pass = run({ id: 1 });
     expect(verdict([pass, run({ id: 2, event: "workflow_dispatch", conclusion: "failure" })], { 1: jobs(), 2: jobs() }).state).toBe("red");
@@ -175,6 +195,32 @@ describe("the journeys have to have run", () => {
     expect(verdict([run()], { 1: jobs({ journeyStep: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
   });
 
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): the merge commit's tree is the tree the pull request's merge ref
+  // tested, so a green pull-request run of that tree is evidence for it - but only when the journeys actually ran.
+  it("borrows a pull-request run of the identical tree, and only when its journeys ran", async () => {
+    const sameTree = "d".repeat(40);
+    const mergeRef = "e".repeat(40);
+    const borrow = (journeyStep: Partial<Step>) => fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: sameTree },
+      prRuns: [{ id: 11, head_sha: mergeRef, head_branch: "feat/x" }],
+      jobsOf: { 1: jobs(), 11: jobs({ journeyStep }, mergeRef) },
+    });
+    const passed = await sameTreeVerdict({ gh: borrow({}), sha: T, jobsByRun: new Map() });
+    expect(passed?.state).toBe("green");
+    expect(passed?.reason).toMatch(/merge ref/);
+    // The guard: a green pull-request run whose journeys were skipped is not evidence for the same bytes.
+    await expect(sameTreeVerdict({ gh: borrow({ conclusion: "skipped" }), sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+    // And a pull-request run of a different tree is not evidence either.
+    const other = fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: "f".repeat(40) },
+      prRuns: [{ id: 12, head_sha: mergeRef, head_branch: "feat/y" }],
+      jobsOf: { 1: jobs(), 12: jobs({}, mergeRef) },
+    });
+    await expect(sameTreeVerdict({ gh: other, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+  });
+
   it("does not borrow the evidence of a same-tree run whose journeys never ran", async () => {
     const sameTree = "d".repeat(40);
     const gh = fake({
@@ -184,6 +230,141 @@ describe("the journeys have to have run", () => {
       jobsOf: { 1: jobs(), 7: jobs({ journeyStep: { conclusion: "skipped" } }, NEWER) },
     });
     await expect(sameTreeVerdict({ gh, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+  });
+});
+
+describe("journeys evidence from the pull-request run of a merge's second parent", () => {
+  // QUEUE-main-light (owner, 27 Dec 2026): ci.yml runs the e2e shards for pull_request and schedule only, so a
+  // main push run has no "Journeys" step at all and every release was refused. Owner decision, 27 Dec: the
+  // journeys evidence for a merge commit comes from the pull-request run of its second parent, and only when
+  // every main commit that landed between that run's merge base and the merge's first parent has its own green
+  // CI run. The pass must say in plain words that the tested tree differs, so the next reader is not told the
+  // interaction was proven when it was not.
+  const FIRST = "e".repeat(40);
+  const HEAD = "f".repeat(40);
+  const BASE = "1".repeat(40);
+  const pushOnly = jobs().filter(j => !j.name.startsWith("e2e journeys"));
+  const merge = (extra: { parents?: Record<string, string[]>; allRuns?: Record<string, Run[]>; mergeBases?: Record<string, string>; jobsOf?: Record<number, Job[]> } = {}) => fake({
+    runs: [run({ status: "completed", conclusion: "success" })],
+    jobsOf: { 1: pushOnly, 42: jobs({}, HEAD), 7: jobs({}, FIRST), ...(extra.jobsOf ?? {}) },
+    parents: { [T]: [FIRST, HEAD], [FIRST]: [BASE], ...(extra.parents ?? {}) },
+    allRuns: {
+      [HEAD]: [run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD })],
+      [FIRST]: [run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST })],
+      ...(extra.allRuns ?? {}),
+    },
+    mergeBases: { [`${FIRST}...${HEAD}`]: BASE, ...(extra.mergeBases ?? {}) },
+  });
+  const evaluate = (gh: ReturnType<typeof fake>) => evaluateRelease({ gh, sha: T, target: "api", runId: "999" });
+
+  it("passes on that run and says plainly that the tested tree differs by the intervening commits", async () => {
+    const v = await evaluate(merge());
+    expect(v.state).toBe("green");
+    expect(v.reason).toContain("42");
+    expect(v.reason).toContain(HEAD);
+    expect(v.reason).toContain("differs");
+    expect(v.reason).toContain("interaction");
+  });
+
+  it("refuses when the pull-request run's Journeys step did not run", async () => {
+    const v = await evaluate(merge({ jobsOf: { 42: jobs({ journeyStep: { conclusion: "skipped" } }, HEAD) } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("Journeys");
+  });
+
+  it("refuses when the pull-request run itself failed", async () => {
+    const failed = run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD, conclusion: "failure" });
+    const v = await evaluate(merge({ allRuns: { [HEAD]: [failed] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("failure");
+  });
+
+  it("refuses when a main commit that landed after the merge base has no green run of its own", async () => {
+    const red = run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST, conclusion: "failure" });
+    const v = await evaluate(merge({ allRuns: { [FIRST]: [red] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain(FIRST);
+  });
+
+  it("refuses when an intervening main commit has no CI run at all", async () => {
+    const v = await evaluate(merge({ allRuns: { [FIRST]: [] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain(FIRST);
+  });
+
+  it("waits while the pull-request run is still going", async () => {
+    const open = run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD, status: "in_progress", conclusion: null });
+    expect((await evaluate(merge({ allRuns: { [HEAD]: [open] } }))).state).toBe("pending");
+  });
+
+  it("waits while an intervening main commit's run is still going", async () => {
+    const open = run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST, status: "queued", conclusion: null });
+    expect((await evaluate(merge({ allRuns: { [FIRST]: [open] } }))).state).toBe("pending");
+  });
+
+  it("refuses a commit that is not a merge, because no pull-request run identifies its journeys", async () => {
+    const v = await evaluate(merge({ parents: { [T]: [FIRST] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("not a merge commit");
+  });
+
+  it("refuses when the first parent's chain never reaches the pull request's merge base", async () => {
+    const v = await evaluate(merge({ parents: { [T]: [FIRST, HEAD], [FIRST]: [] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("merge base");
+  });
+
+  it("reads the pull-request run's jobs, never the main run's, for the journey lane", () => {
+    const gh = merge();
+    return evaluate(gh).then(() => {
+      expect(gh.calls).toContain("allruns " + HEAD);
+      expect(gh.calls).toContain("mergebase " + FIRST + "..." + HEAD);
+      expect(gh.calls).toContain("allruns " + FIRST);
+    });
+  });
+
+  // CI-docs-light: a documentation-only pull request reports the e2e shards green with the "Journeys" step skipped, so
+  // every docs-only merge at main's head has no run that executed a journey. Owner decision, 27 Dec: carry the evidence
+  // forward across a documentation-only tail, and only across documentation.
+  describe("a documentation-only tail carries the journeys forward", () => {
+    const DOCS_MERGE = "3".repeat(40);
+    const DOCS_HEAD = "4".repeat(40);
+    const CODE_MERGE = "5".repeat(40);
+    const CODE_HEAD = "6".repeat(40);
+    const docsTail = (files: string[], extra: { allRuns?: Record<string, Run[]> } = {}) => fake({
+      runs: [run({ status: "completed", conclusion: "success" })],
+      jobsOf: { 1: pushOnly, 51: jobs({ journeyStep: { conclusion: "skipped" } }, DOCS_HEAD), 52: jobs({}, CODE_HEAD) },
+      parents: { [T]: [DOCS_MERGE, DOCS_HEAD], [DOCS_MERGE]: [CODE_MERGE, CODE_HEAD], [CODE_MERGE]: [BASE] },
+      allRuns: {
+        [DOCS_HEAD]: [run({ id: 51, event: "pull_request", head_branch: "docs/x", head_sha: DOCS_HEAD })],
+        [CODE_HEAD]: [run({ id: 52, event: "pull_request", head_branch: "feat/x", head_sha: CODE_HEAD })],
+        [T]: [run({ id: 8, event: "push", head_branch: "main", head_sha: T })],
+        [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE })],
+        ...(extra.allRuns ?? {}),
+      },
+      files: { [`${DOCS_MERGE}...${T}`]: files, [`${CODE_MERGE}...${DOCS_MERGE}`]: files },
+    });
+
+    it("passes on the newest ancestor whose pull-request run ran the journeys, and says the evidence is carried forward", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "docs/plans/REFER-x.md"]));
+      expect(v.state).toBe("green");
+      expect(v.reason).toContain("carried forward");
+      expect(v.reason).toContain(CODE_HEAD);
+      expect(v.reason).toContain("cannot change what a journey does");
+    });
+
+    it("refuses when one commit in the tail is not documentation", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "server/companySeoRoutes.ts"]));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain("server/companySeoRoutes.ts");
+      expect(v.reason).toContain("not documentation");
+    });
+
+    it("refuses when a commit in the tail has no green run of its own", async () => {
+      const v = await evaluate(docsTail(["docs/plans/REFER-x.md"], { allRuns: { [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE, conclusion: "failure" })] } }));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain(DOCS_MERGE);
+    });
   });
 });
 
@@ -429,6 +610,16 @@ describe("strict compare responses", () => {
     expect(result.reason).toMatch(/unexpected GitHub response/);
   });
 
+  it("DEPLOY-web-own-target: a web target newer than the live API commit passes --target web on its own green CI", async () => {
+    // api-runtime still points at an older commit (OLDER); the web target is the web's own newest green merge (T)
+    // and the live page already carries it. The web gate reads the web's own marker and never requires the API.
+    const gh = fake({ runs: [run({ head_sha: T })], jobsOf: { 1: jobs() }, marker: OLDER, webMarker: T });
+    const result = await runGate({ ...opts, ...clock(), target: "web", gh });
+    expect(result.ok).toBe(true);
+    expect(gh.calls).toContain("webMarker");
+    expect(gh.calls).not.toContain("marker");
+  });
+
   it("refuses when main membership comes back malformed, for a release and a recovery alike", async () => {
     const release = await runGate({ ...opts, ...clock(), gh: fake({ compares: { [`${T}...main`]: { status: "ahead", ahead_by: 2, behind_by: "0" } } }) });
     expect(release.ok).toBe(false);
@@ -661,6 +852,10 @@ describe.each([
     // commit from /api/health, and it is what decides whether the gate runs at all. It is held to the same intent from
     // the other side: read-only permissions, and no production command anywhere in it.
     const preGate = "resolve-target";
+    // DEPLOY-red-fallback-loud (#5879): red-fallback-check is a read-only diagnostic job that must NOT depend on
+    // the release gate (the last-green deploy still finishes); held from the other side: needs resolve-target,
+    // read-only permissions and no production command.
+    const diagnostic = "red-fallback-check";
     const apiWorkflow = file === "deploy-api.yml";
     if (apiWorkflow) {
       expect(wf.jobs.has(preGate)).toBe(true);
@@ -668,9 +863,14 @@ describe.each([
       expect(preGateLines).toContain("contents: read");
       expect(preGateLines).not.toContain("contents: write");
       for (const s of wf.steps(preGate)) expect(has(s, PRODUCTION)).toBe(false);
+      expect(wf.jobs.has(diagnostic)).toBe(true);
+      expect(wf.needs(diagnostic)).toEqual([preGate]);
+      const diagnosticLines = (wf.jobs.get(diagnostic) ?? []).join("\n");
+      expect(diagnosticLines).toContain("permissions: {}");
+      for (const s of wf.steps(diagnostic)) expect(has(s, PRODUCTION)).toBe(false);
     }
     for (const job of wf.jobs.keys()) {
-      if (job === "release-gate" || (apiWorkflow && job === preGate)) continue;
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -706,6 +906,10 @@ describe.each([
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "red-fallback-check") {
+        // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
+        // more than one first-parent merge unshipped; it never gates or cancels the deploy jobs.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.fallback_red == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);

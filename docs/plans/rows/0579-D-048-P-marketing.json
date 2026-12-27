@@ -1,0 +1,16 @@
+{
+  "id": "D-048-P-marketing",
+  "title": "D-048 phase 3 marketing packet (landing, wall, jobs, public profile)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-marketing.md",
+  "tier": 3,
+  "lane": "d048-packets",
+  "branch": "agent/queue/d048-p-marketing",
+  "status": "done",
+  "dependsOn": [
+    "D-048-phase-3",
+    "D-048-P-account"
+  ],
+  "note": "Packet-only (D-134): packet prepared at docs/plans/D-048-marketing.md (AYO-11 design lane); the child rows below were added exactly from the packet and the split. Coordinator landing; the empty claim marker branch agent/architect/d048-p-marketing (Claude Code · e11c) is preserved.",
+  "epic": "D-048-p3"
+}

@@ -32,8 +32,11 @@ export function installPerformanceObservers(): void {
   w.__lcp = 0;
   w.__cls = 0;
   w.__firstInputAt = null;
-  w.__appMountedAt = null;
-  w.__bootGone = { shell: null, snapshot: null };
+  // EXPLORE-real-device-paint: on the real iPhone this init script can arrive after the app mounted (run 51913865581:
+  // `app_mounted_ms=not reported`). The page's own boot-timing script (scripts/prerender-public-pages.tsx) has then
+  // already recorded the mount time and the boot layers' removal times; keep them instead of resetting the reading.
+  if (typeof w.__appMountedAt !== "number") w.__appMountedAt = null;
+  if (!w.__bootGone || typeof w.__bootGone !== "object") w.__bootGone = { shell: null, snapshot: null };
   // EXPLORE-real-device-paint: the app announces its mount with `window.__swMounted = true` (client/src/main.tsx).
   // The time of that write is when the app replaced the boot layers, which no paint entry reports on its own.
   try {
@@ -55,10 +58,6 @@ export function installPerformanceObservers(): void {
     const watcher = new MutationObserver(records => {
       const gone = w.__bootGone;
       if (!gone) return;
-      // Both layers are accounted for, or the app has been up for ten seconds: nothing left to learn, so stop watching
-      // the journey's own DOM churn.
-      const settled = typeof w.__appMountedAt === "number" && globalThis.performance.now() - w.__appMountedAt > 10_000;
-      if ((gone.shell !== null && gone.snapshot !== null) || settled) { watcher.disconnect(); return; }
       for (const record of records) {
         for (const node of Array.from(record.removedNodes)) {
           if (!(node instanceof Element)) continue;
@@ -67,6 +66,10 @@ export function installPerformanceObservers(): void {
           if (gone.snapshot === null && (node.matches("[data-skipwait-snapshot]") || node.querySelector("[data-skipwait-snapshot]"))) gone.snapshot = now;
         }
       }
+      // Both layers are accounted for, or the app has been up for ten seconds: nothing left to learn, so stop watching
+      // the journey's own DOM churn.
+      const settled = typeof w.__appMountedAt === "number" && globalThis.performance.now() - w.__appMountedAt > 10_000;
+      if ((gone.shell !== null && gone.snapshot !== null) || settled) watcher.disconnect();
     });
     watcher.observe(document, { childList: true, subtree: true });
   } catch { /* no document yet on this engine; the layers are then reported as unknown */ }

@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
+import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN } from "./companies";
+import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -582,6 +583,97 @@ export const agentAskDraftResponseSchema = z.strictObject({ draft: agentAskDraft
 export type AgentAskDraftResponse = z.infer<typeof agentAskDraftResponseSchema>;
 
 /**
+ * D-443 (2), D-1346 (AGENT-ACT-skippy): the grant owner's own Skippy assistant state — the same
+ * `publicSession`, owned resumes and daily cap the person's GET /api/skippie/state returns, never
+ * the raw resume/job text, the idempotency key, a file key or another account's rows.
+ */
+export const agentSkippieResumeSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  fileName: z.string().max(255),
+  mimeType: z.string().max(120).optional(),
+});
+export type AgentSkippieResume = z.infer<typeof agentSkippieResumeSchema>;
+export const agentSkippieMoneyCardSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  level: z.number().int().min(1).max(10),
+  levelName: z.string().max(80),
+  quantity: z.number().int().min(0),
+  currency: z.enum(["INR", "USD"]),
+  unitAmount: z.number().int().min(0),
+  subtotal: z.number().int().min(0),
+  discountPct: z.number().min(0),
+  discount: z.number().int().min(0),
+  total: z.number().int().min(0),
+  expiresAt: z.iso.datetime(),
+});
+export const agentSkippieSessionSchema = z.strictObject({
+  step: z.enum(["job_link", "job_text", "resume", "consent", "fit", "tailor_skills", "tailor_review", "quote", "done"]),
+  targetRoleUrl: z.string().optional(),
+  submittedUrl: z.string().optional(),
+  jobSource: z.enum(["link", "pasted"]).optional(),
+  requirements: z.array(z.string()).optional(),
+  attachmentId: z.number().int().positive().optional(),
+  attachmentName: z.string().optional(),
+  resumeUnreadable: z.boolean().optional(),
+  consentToAi: z.boolean().optional(),
+  facts: z.array(z.strictObject({ id: z.string(), text: z.string(), source: z.string() })).optional(),
+  matches: z.array(z.strictObject({ requirement: z.string(), factId: z.string() })).optional(),
+  gaps: z.array(z.string()).optional(),
+  suggestedNote: z.string().optional(),
+  note: z.string().optional(),
+  noteSha256: z.string().optional(),
+  noteFlags: z.array(z.string()).optional(),
+  quote: z.strictObject({
+    level: z.number().int().min(1).max(10),
+    cost: z.number().int().min(0),
+    totalAvailable: z.number().int().min(0),
+    shortfall: z.number().int().min(0),
+    coverageStatus: z.enum(["covered", "waiting_for_company_coverage"]).optional(),
+    acceptedCost: acceptedAskCostSchema.nullable().optional(),
+  }).optional(),
+  moneyCard: agentSkippieMoneyCardSchema.optional(),
+  tailor: z.strictObject({
+    additions: z.array(z.strictObject({ skill: z.string(), confirmed: z.boolean().nullable() })),
+    generatedText: z.string().optional(),
+  }).optional(),
+  createdRequestId: z.number().int().positive().optional(),
+  companyDomain: z.string().optional(),
+  coverageStatus: z.enum(["covered", "waiting_for_company_coverage"]).optional(),
+  replayed: z.boolean().optional(),
+  notifiedEmployees: z.number().int().min(0).optional(),
+});
+export type AgentSkippieSession = z.infer<typeof agentSkippieSessionSchema>;
+/** GET /api/agent/v1/skippie: the same state shape the person's GET /api/skippie/state returns. */
+export const agentSkippieStateResponseSchema = z.strictObject({
+  session: agentSkippieSessionSchema,
+  resumes: z.array(agentSkippieResumeSchema),
+  dailyCap: z.number().int().positive(),
+});
+export type AgentSkippieStateResponse = z.infer<typeof agentSkippieStateResponseSchema>;
+/**
+ * POST /api/agent/v1/skippie/turn body: the same SkippieTurn kinds and limits as the person's own
+ * turnSchema (server/skippieSeekerRoutes.ts), validated strictly so unknown keys are refused.
+ */
+export const agentSkippieTurnSchema = z.strictObject({
+  kind: z.enum(["text", "choose_resume", "consent", "submit_note", "confirm_suggested_note", "tailor_start", "tailor_skip", "tailor_skill", "tailor_build", "tailor_approve", "confirm_send", "buy_referrals", "confirm_referrals", "restart"]),
+  text: z.string().max(4000).optional(),
+  attachmentId: z.number().int().positive().optional(),
+  allow: z.boolean().optional(),
+  skill: z.string().max(300).optional(),
+  knows: z.boolean().optional(),
+  approve: z.boolean().optional(),
+  send: z.boolean().optional(),
+  outcome: z.enum(["pending", "cancelled"]).optional(),
+});
+export type AgentSkippieTurn = z.infer<typeof agentSkippieTurnSchema>;
+/** POST /api/agent/v1/skippie/turn answer: the same replies and public session the person's route returns. */
+export const agentSkippieTurnResponseSchema = z.strictObject({
+  replies: z.array(z.string()),
+  session: agentSkippieSessionSchema,
+});
+export type AgentSkippieTurnResponse = z.infer<typeof agentSkippieTurnResponseSchema>;
+
+/**
  * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
  * accept, and the agent's view of one resume — the same fields the person's resume list returns,
  * never the file bytes or another account's rows.
@@ -602,6 +694,16 @@ export const agentResumeSchema = z.strictObject({
 export type AgentResume = z.infer<typeof agentResumeSchema>;
 export const agentResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
 export type AgentResumesResponse = z.infer<typeof agentResumesResponseSchema>;
+/**
+ * D-443 (2), D-1321 (AGENT-ACT-resume-remove): the resumes attached to the grant owner's own
+ * referral request, the same `{ id, fileName, createdAt }` view as the person's request page,
+ * never a file key, signed URL, MIME type or size.
+ */
+export const agentRequestResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
+export type AgentRequestResumesResponse = z.infer<typeof agentRequestResumesResponseSchema>;
+/** D-443 (2), D-1321: removing one request-attached resume answers only `{ removed: true }`. */
+export const agentResumeRemoveResponseSchema = z.strictObject({ removed: z.literal(true) });
+export type AgentResumeRemoveResponse = z.infer<typeof agentResumeRemoveResponseSchema>;
 export const agentResumeUploadResponseSchema = z.strictObject({
   resume: z.strictObject({
     id: z.number().int().positive().max(2_147_483_647),
@@ -846,6 +948,14 @@ export const agentTrustScoreResponseSchema = z.strictObject({
 });
 export type AgentTrustScoreResponse = z.infer<typeof agentTrustScoreResponseSchema>;
 /**
+ * D-443 (2), AGENT-ACT-company-response-time: the grant owner's own company answer-time read as the
+ * agent route answers it — the same strict `companyResponseTimeResponseSchema` the person's
+ * `GET /api/company-response-time` returns (`insufficient`, or `shown` with the rounded median).
+ * No second response type exists and nothing carries a count, id, person, company or activity.
+ */
+export const agentCompanyResponseTimeResponseSchema = companyResponseTimeResponseSchema;
+export type AgentCompanyResponseTimeResponse = CompanyResponseTimeResponse;
+/**
  * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own plan renewal state
  * after the agent cancels it — the same `{ status: "non_renewing", currentTermEnd }` the person's
  * `POST /api/chargebee/subscription-cancel` answers, with the term end as an ISO string or null;
@@ -947,6 +1057,83 @@ export const agentSafetyReportsResponseSchema = z.strictObject({
 });
 export type AgentSafetyReportsResponse = z.infer<typeof agentSafetyReportsResponseSchema>;
 
+/**
+ * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the grant owner's own referral calls, in the same
+ * status and attendance words the person's `/api/referrals/:id/calls` route answers. `proposedBy`
+ * is relative to the grant owner ("seeker" or "referrer"); never a user id, name or email.
+ */
+export const agentReferralCallSchema = z.strictObject({
+  id: z.number().int().positive(),
+  startsAt: z.iso.datetime(),
+  minutes: z.number().int().positive(),
+  status: z.enum(["proposed", "confirmed", "declined", "cancelled"]),
+  proposedBy: z.enum(["seeker", "referrer"]),
+  seekerAttendance: z.enum(["pending", "attended", "missed"]),
+  referrerAttendance: z.enum(["pending", "attended", "missed"]),
+});
+export type AgentReferralCall = z.infer<typeof agentReferralCallSchema>;
+export const agentReferralCallsResponseSchema = z.strictObject({
+  calls: z.array(agentReferralCallSchema),
+});
+export type AgentReferralCallsResponse = z.infer<typeof agentReferralCallsResponseSchema>;
+
+/**
+ * D-443 (2), D-1318: a propose body — an ISO 8601 timestamp (offset accepted; the policy checks it
+ * is in the future) and 10-120 minutes, default 15. No user id or request id in the body.
+ */
+export const agentReferralCallProposeSchema = z.strictObject({
+  startsAt: z.iso.datetime({ offset: true }),
+  minutes: z.number().int().min(10).max(120).optional(),
+});
+export type AgentReferralCallPropose = z.infer<typeof agentReferralCallProposeSchema>;
+
+/** D-443 (2), D-1318: the answering side's strict confirm or decline body. */
+export const agentReferralCallRespondSchema = z.strictObject({ accept: z.boolean() });
+export type AgentReferralCallRespond = z.infer<typeof agentReferralCallRespondSchema>;
+
+/** D-443 (2), D-1318: the grant owner's own strict attendance body. */
+export const agentReferralCallAttendanceSchema = z.strictObject({ attended: z.boolean() });
+export type AgentReferralCallAttendance = z.infer<typeof agentReferralCallAttendanceSchema>;
+
+/**
+ * D-443 (2), D-1318: a no-show report body. `reporterWasThere: false` is passed through so the
+ * policy itself answers it with its own sentence; `details` is optional and at most 2,000 characters.
+ */
+export const agentNoShowReportSchema = z.strictObject({
+  referralRequestId: z.number().int().positive(),
+  callId: z.number().int().positive(),
+  reporterWasThere: z.boolean(),
+  details: z.string().max(2000).optional(),
+});
+export type AgentNoShowReport = z.infer<typeof agentNoShowReportSchema>;
+
+/** D-443 (2), D-1318: a propose answer — the call id and whether this was a replay of the same proposal. */
+export const agentReferralCallProposedSchema = z.strictObject({
+  callId: z.number().int().positive(),
+  replayed: z.boolean(),
+});
+export type AgentReferralCallProposed = z.infer<typeof agentReferralCallProposedSchema>;
+
+/** D-443 (2), D-1318: the call's state after confirming or declining. */
+export const agentReferralCallAnsweredSchema = z.strictObject({
+  status: z.enum(["proposed", "confirmed", "declined", "cancelled"]),
+});
+export type AgentReferralCallAnswered = z.infer<typeof agentReferralCallAnsweredSchema>;
+
+/** D-443 (2), D-1318: the grant owner's own attendance after marking it. */
+export const agentReferralCallAttendanceResultSchema = z.strictObject({
+  attendance: z.enum(["pending", "attended", "missed"]),
+});
+export type AgentReferralCallAttendanceResult = z.infer<typeof agentReferralCallAttendanceResultSchema>;
+
+/** D-443 (2), D-1318: the filed no-show report's public handle only — never its details text or reported user. */
+export const agentNoShowReportedSchema = z.strictObject({
+  reportId: z.number().int().positive(),
+  reference: z.string().min(1),
+  suspended: z.boolean(),
+});
+export type AgentNoShowReported = z.infer<typeof agentNoShowReportedSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -1017,6 +1204,8 @@ export const AGENT_ERROR = {
   resumeScope: "This agent cannot upload a resume",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): clearing the person's saved draft resumes needs the `send` scope. */
   resumeClearScope: "This agent cannot clear saved resumes",
+  /** D-443 (2), D-1321 (AGENT-ACT-resume-remove): removing a resume attached to a referral request needs the `send` scope. */
+  resumeRemoveScope: "This agent cannot remove a resume from a request",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */
@@ -1095,6 +1284,10 @@ export const AGENT_ERROR = {
   bestBetsQuery: "Best bets takes no filters.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
   bestBetsUnavailable: "We could not load your best bets. Try again.",
+  /** D-443 (2), AGENT-ACT-company-response-time: the read takes exactly one listed company slug or one of the grant owner's own requests. */
+  companyResponseTimeTarget: "Give one company slug or one of your own requests",
+  /** D-443 (2), AGENT-ACT-company-response-time: the answer-time source is unavailable right now. */
+  companyResponseTimeUnavailable: "Answer-time information is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
   supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */
@@ -1113,6 +1306,14 @@ export const AGENT_ERROR = {
   safetyReportsUnavailable: "Safety reports are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the report body failed the strict schema. */
   safetyReportsInvalid: "Check your report and try again.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): proposing, answering, marking attendance or filing a no-show for the person's own call needs the `send` scope. */
+  referralCallsScope: "This agent cannot change your referral calls",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): the no-show service or store is unavailable right now. */
+  referralCallsUnavailable: "Your referral calls are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): the call or no-show body failed the strict schema. */
+  referralCallsInvalid: "Check the call details and try again.",
+  /** D-443 (2), D-1318 (AGENT-ACT-referral-calls): this reporter already filed a no-show report for this call. */
+  noShowAlreadyReported: "You have already reported this missed call.",
   /** D-443 (2), AGENT-ACT-privacy-requests: the privacy-requests store is unavailable right now. */
   privacyRequestsUnavailable: "Your privacy requests are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-quote: the quote needs a job link, a catalog job or an opportunity. */
@@ -1125,4 +1326,41 @@ export const AGENT_ERROR = {
   subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the payment-receipts store is unavailable right now. */
   billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the Skippy assistant state or turn is unavailable right now. */
+  skippieUnavailable: "Skippy is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the same sentence the person's own turn route answers for a malformed turn. */
+  skippieTurnInvalid: "That did not come through. Try again.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
+  skippieCapped: "You've reached today's Skippy limit (20 messages). It resets tomorrow.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's device push settings are unavailable right now. */
+  pushUnavailable: "Your notification settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the quiet-hour body is not the strict push-preferences shape. */
+  pushPreferencesInvalid: "Check your quiet hours and try again",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription is not one of the grant owner's own devices. */
+  pushSubscriptionNotFound: "That notification setting is not available",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription generation changed since it was read. */
+  pushStaleGeneration: "These notification settings changed. Read them again and retry.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
+  pushOperationConflict: "This operation was already used for different settings",
 } as const;
+
+/**
+ * D-443 (2), D-1379 (AGENT-ACT-push-notifications): one device subscription summary the agent
+ * read returns: ids, generation, enabled state and quiet hours only. Never an endpoint or key.
+ */
+export const agentPushSubscriptionSummarySchema = z.strictObject({
+  subscriptionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
+  generation: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  enabled: z.boolean(),
+  timeZone: z.string().min(1).max(100),
+  quietStartMinute: z.number().int().min(0).max(1439),
+  quietEndMinute: z.number().int().min(0).max(1439),
+});
+export type AgentPushSubscriptionSummary = z.infer<typeof agentPushSubscriptionSummarySchema>;
+
+/** GET /api/agent/v1/push: the grant owner's own device push settings, ids and quiet hours only. */
+export const agentPushSettingsResponseSchema = z.strictObject({
+  version: z.literal(1),
+  subscriptions: z.array(agentPushSubscriptionSummarySchema),
+});
+export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;

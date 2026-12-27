@@ -17,7 +17,7 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, re
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
-import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { COMPANY_COVERAGE_PATH, companyCoverageClientSchema, companyCoverageExplainer, companyCoverageLine, normalizeCoverageDomain, type CompanyCoverageClientResponse } from "@shared/companyCoverage";
 import { MeanwhileCompanies } from "@/pages/explore/MeanwhileCompanies";
 import { trackClarityEvent } from "@/lib/clarity";
 
@@ -64,7 +64,7 @@ export default function GoalStart() {
   const [previewing, setPreviewing] = useState(false);
   const [confirmedDomain, setConfirmedDomain] = useState("");
   const [previewError, setPreviewError] = useState("");
-  const [coverage, setCoverage] = useState<CompanyCoverageResponse>();
+  const [coverage, setCoverage] = useState<CompanyCoverageClientResponse>();
   const [retryNonce, setRetryNonce] = useState(0);
   const [targetUrl, setTargetUrl] = useState(() => extensionUrl || initialDraft?.targetUrl || "");
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || 0);
@@ -136,7 +136,7 @@ export default function GoalStart() {
       try {
         const response = await fetch(`${COMPANY_COVERAGE_PATH}/${encodeURIComponent(coverageDomain)}`, { signal: controller.signal });
         if (!response.ok) return;
-        const parsed = companyCoverageResponseSchema.safeParse(await response.json());
+        const parsed = companyCoverageClientSchema.safeParse(await response.json());
         if (parsed.success && !controller.signal.aborted && parsed.data.domain === coverageDomain) setCoverage(parsed.data);
       } catch { /* the coverage line is an addition to a preview that already named the company */ }
     })();

@@ -20,6 +20,9 @@ export function formatSupplyReadingEmail(input?: object): string {
     "Supply reading (D-064)",
     `Generated: ${baseline.generatedAt}. Companies outside operator and sandbox domains only.`,
     coverage ? `Verified companies: ${coverage.totalCompanies}` : `Verified companies: ${baseline.coverage.length} listed; the full count was not reported`,
+    `Verified referrers: ${coverage?.totalVerifiedReferrers ?? NOT_REPORTED}`,
+    `Available now: ${coverage?.totalAvailableReferrers ?? NOT_REPORTED}`,
+    `Paused or full: ${coverage?.totalPausedOrFull ?? NOT_REPORTED}`,
     `Companies with 1+ / 2+ / 3+ available referrers: ${[coverage?.atOrAboveOneAvailable, coverage?.atOrAboveTwoAvailable, coverage?.atOrAboveThreeAvailable].map(count => count ?? NOT_REPORTED).join(" / ")}`,
   ];
   if (!demand) lines.push(`Companies with waiting demand: ${baseline.demand.length} listed; the full count was not reported`);

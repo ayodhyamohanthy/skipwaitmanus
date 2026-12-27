@@ -2,7 +2,7 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -113,7 +113,7 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h2 id="referrer-requests-heading" className="text-g-heading text-g-ink">Referral requests waiting for your review</h2>
-        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2">Full referral queue</Link>
+        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Full referral queue</Link>
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="Your referral capacity is full." body="No requests are waiting right now. You can raise your capacity in referral settings." />
@@ -196,7 +196,7 @@ function ThankYouNotes({ wall, onRetry }: { wall: ReferrerHomeData["thankYous"];
   }
   const notes = wall.thankYous;
   const elsewhere = Math.max(0, wall.total - notes.length);
-  const inbox = <Link href="/inbox" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Open your inbox</Link>;
+  const inbox = <Link href="/inbox" className="g-hit mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Open your inbox</Link>;
   if (notes.length === 0) {
     if (elsewhere === 0) return <p className="mt-3 text-g-meta text-g-ink-2">Notes from people you help will appear here. Only you can see them.</p>;
     return (
@@ -262,6 +262,20 @@ export default function GoalReferrerHome() {
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
   }, [referrerAccess.status, home.data?.access.codeRequired, home.refetch]);
+  // REFER-home-prefetch-zero-stuck (D-1440): a page-load prefetched bundle treats an empty waiting list as
+  // unconfirmed (HOME-unconfirmed-zero) and waits for a read made on this visit; nothing started that read, so
+  // the page sat on "Checking…" for good. Start one fresh read for a prefetched zero, once per prefetched data:
+  // a prefetched non-zero, a failed saved read, a loading read and a code_required session do not refetch.
+  const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
+  useEffect(() => {
+    const data = home.data;
+    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (prefetchConfirmAttempted.current === data) return;
+    const view = deriveReferrerHome(data, Date.now());
+    if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
+    prefetchConfirmAttempted.current = data;
+    void home.refetch();
+  }, [home.data, home.isFetching, home.refetch]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -337,7 +351,7 @@ export default function GoalReferrerHome() {
               {nextStep ? (
                 <GoalButton variant="primary" touch="large" asChild><Link href={nextStep.href}>{nextStep.label}</Link></GoalButton>
               ) : (
-                <Link href="/referrer-setup" className="mt-3 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Edit referral settings</Link>
+                <Link href="/referrer-setup" className="g-hit mt-3 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Edit referral settings</Link>
               )}
             </GoalNextStep>
 
@@ -389,9 +403,9 @@ export default function GoalReferrerHome() {
 
             {/* ENTRY-live-pages (D-891): the verified referrer's own history and drive composer. */}
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-2">
-              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px]">Verified work history</Link>
-              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</Link>
-              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px]">Public referrals link</Link>
+              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Verified work history</Link>
+              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share a referral drive</Link>
+              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Public referrals link</Link>
             </p>
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
@@ -407,7 +421,7 @@ export default function GoalReferrerHome() {
                   <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
                     <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
                     <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
-                    <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
+                    <Link href="/invite?mode=invite" className="g-hit mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
                   </section>
                 )} /></Suspense>
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}

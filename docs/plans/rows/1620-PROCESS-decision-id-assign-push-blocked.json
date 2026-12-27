@@ -1,0 +1,24 @@
+{
+  "id": "PROCESS-decision-id-assign-push-blocked",
+  "title": "The scheduled Decision id assign workflow cannot push to main (required typecheck status check refuses the direct push), so D-PENDING decision files stay on main and keep main CI red until a manual assign PR",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-decision-id-assign-push-blocked.md",
+  "tier": 2,
+  "lane": "decision-id-assign-push-blocked",
+  "branch": "agent/queue/decision-id-assign-push-blocked",
+  "status": "owner",
+  "syncedTo": "D-1363",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/decision-id-assign.yml",
+    "scripts/decision-id-assign.mjs",
+    "scripts/decisionIdAssign.test.ts",
+    "docs/plans/PROCESS-decision-id-assign-push-blocked.md",
+    "docs/plans/tasks/1496-PROCESS-decision-id-assign-push-blocked.json",
+    "docs/plans/rows/1620-PROCESS-decision-id-assign-push-blocked.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered defect focus; D-1275, D-1289, D-1324, D-324, D-212, D-437, D-434, D-153, D-200), 27 Dec 2026, main 705bbde57. Owner direction PROCESS-decision-id-assign-converge (27 Dec) added .github/workflows/decision-id-assign.yml (commit f0391cde6): cron */15 * * * * + workflow_dispatch; runs node scripts/decision-id-assign.mjs --base origin/main and, when files changed, commits and runs git push origin HEAD:main. Run 52097180476 (workflow_dispatch, created 10:48:10Z, concluded failure) failed: remote: error: GH013: Repository rule violations found for refs/heads/main; remote: - Required status check \"typecheck\" is expected.; ! [remote rejected] HEAD -> main (push declined due to repository rule violations); error: failed to push some refs. AGENTS.md Dec 23: main requires the typecheck status check, pull requests are not required and bypass is off, a direct push whose head has not passed that check is refused. So the converge job cannot converge: at 13:55Z main still carried docs/decisions/D-PENDING-ceo-review-test-integrity-dead-20261227.md (from PR #6009, 12:35Z) and docs/decisions/D-PENDING-company-seo-503-sentence.md; main CI failed scripts/decisionIdAssign.test.ts > origin/main carries no pending decision file (run 52109410951 on 1244eb5c8, 12:35Z; 52110402739 on 33515b00b, 12:44Z); manual fix-main PR #6042 (agent/queue/fix-main-6bd08c1c) assigns D-1334/D-1335 by hand. gh run list --workflow decision-id-assign.yml shows only two workflow_dispatch runs (52090508024 success 09:49:25Z when nothing changed; 52097180476 failure 10:48:10Z) and no scheduled run listed. No row (docs/plans/rows on 705bbde57) and no open PR covers it. Fix per packet docs/plans/PROCESS-decision-id-assign-push-blocked.md: when the assigner changes files, land the assignment through the protected pull-request path (open/update a PR from a stable work branch, auto-merge on green required CI, D-082/D-370) instead of git push origin HEAD:main; keep the no-change fast path, workflow_dispatch and the 15-minute schedule; never request a bypass or weaken typecheck; red-first test that the workflow does not push directly to main plus a live dispatched proof (id lands on main by PR, scripts/decisionIdAssign.test.ts green on the next main commit); no product, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PROCESS-decision-id-assign-push-blocked.md. Unblock ruling D-1363 (ZCode · 7474, 27 Dec 2026): block valid — PR #6084 is built and green but live dispatch run 52134255289 was refused at gh pr create ('GitHub Actions is not permitted to create or approve pull requests', repo setting can_approve_pull_request_reviews=false); row todo -> owner, needsAccess actions-create-prs.",
+  "needsAccess": "actions-create-prs",
+  "needsAccessReason": "Owner GitHub setting: Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests (API can_approve_pull_request_reviews=false, 27 Dec). Release: with it on, dispatch Decision id assign (or wait for the schedule) with a D-PENDING file on main; the run opens/updates the decision-id-assign-converge PR, auto-merge lands the id, and scripts/decisionIdAssign.test.ts passes on next main CI. PR #6084 (green) lands on green main (D-324/D-212)."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "D-094-ai-in-ui",
+  "title": "Release D-094 wave 1: switch on the job-link line and the status help after QA, review and the CEO's sign-off; the reasons coach stays off",
+  "row": "D-094",
+  "packet": "docs/plans/D-094-ai-in-ui.md",
+  "tier": 1,
+  "lane": "ai",
+  "branch": "agent/claude/d094-ai-in-ui",
+  "status": "done",
+  "syncedTo": "D-379",
+  "dependsOn": [
+    "D-094-ai-in-ui.job-link",
+    "D-094-ai-in-ui.status-help",
+    "D-094-ai-in-ui.coach"
+  ],
+  "note": "D-264 (packet docs/plans/D-094-ai-in-ui.md §14): the D-223 release row of three pieces (job-link, status-help, coach). It flips JOB_LINK_PREFILL_ENABLED and STATUS_HELP_ENABLED only, after QA on the preview, captures at 1280 and 390, a review and the CEO's sign-off; STATUS_HELP_ENABLED also needs the catalogue and localisation acceptance (packet §4.9-4.10). REASONS_COACH_ENABLED is never set here: switching the coach on is the owner question in packet §13, after the §12 enablement gates. D-379 (2026-11-22): before release, make the waiting-for-coverage help state the 90-day close (red-first test); no indefinite-wait promise.",
+  "epic": "D-094",
+  "owns": [
+    "client/src/pages/explore/jobLinkPrefill.ts (switch only)",
+    "client/src/components/requests/statusHelp.ts",
+    "client/src/components/requests/statusHelp.test.ts"
+  ]
+}

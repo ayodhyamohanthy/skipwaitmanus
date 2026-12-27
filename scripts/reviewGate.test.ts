@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { writeSplit } from "./splitAssignments.mjs";
 import { REVIEW_GATE_FAIL, TIER_FLOOR_FAIL, findGateRow, isStatusOnlyChange, resolveReviewTarget, reviewGateViolation, reviewedOf } from "./review-gate.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -78,7 +79,7 @@ describe("GATE-merge-queue target binding", () => {
       g(root, "init", "-q", "--bare", "-b", "main", bare);
       g(root, "init", "-q", "-b", "main", src);
       mkdirSync(join(src, "docs/plans"), { recursive: true });
-      writeFileSync(join(src, "docs/plans/assignments.json"), JSON.stringify({ tasks: [task1] }));
+      writeSplit({ tasks: [task1] }, join(src, "docs/plans/rows"));
       g(src, "add", ".");
       g(src, "commit", "-qm", "main");
       g(src, "remote", "add", "origin", `file://${bare}`);
@@ -241,29 +242,29 @@ describe("PROCESS-review-gate", () => {
 });
 
 // The landing steps make one more commit after the review: the status commit (the task's
-// "status" in docs/plans/assignments.json and its line in the packet's Status section). PR #819
+// "status" in its row file under docs/plans/rows/ and its line in the packet's Status section). PR #819
 // (D-048-p3-plans) failed on exactly that: head 653125b4 changed only those two lines after the
 // reviewed 9f66f1ed. A status commit keeps the pass; anything else after the review does not.
 const PACKET_BEFORE = ["# D-048", "", "## Rows", "- `D-048-p3-plans`: owns client/src/pages/goal/plans/**", "", "## Status", "", "- `D-048-p3-plans`: review — branch — 02590e56", "- `D-048-p3-premium`: not started", ""].join("\n");
 const PACKET_AFTER = PACKET_BEFORE.replace("review — branch — 02590e56", "done — 9f66f1ed — landed");
-const ROWS_BEFORE = ['{', '  "tasks": [', '    {', '      "id": "D-048-p3-plans",', '      "tier": 1,', '      "status": "in-review",', '      "syncedTo": "D-227"', '    }', '  ]', '}', ''].join("\n");
+const ROWS_BEFORE = ['{', '  "id": "D-048-p3-plans",', '  "tier": 1,', '  "status": "in-review",', '  "syncedTo": "D-227"', '}', ''].join("\n");
 const ROWS_AFTER = ROWS_BEFORE.replace('"status": "in-review"', '"status": "done"');
 const statusCommitOf819 = [
   { path: "docs/plans/D-048-money.md", before: PACKET_BEFORE, after: PACKET_AFTER, removed: [8], added: [8] },
-  { path: "docs/plans/assignments.json", before: ROWS_BEFORE, after: ROWS_AFTER, removed: [6], added: [6] },
+  { path: "docs/plans/rows/0001-D-048-p3-plans.json", before: ROWS_BEFORE, after: ROWS_AFTER, removed: [4], added: [4] },
 ];
 
 describe("PROCESS-review-gate: the status commit a landing makes keeps the pass", () => {
-  it("reads the #819 status commit (assignments.json status + packet Status line) as status-only", () => {
+  it("reads the #819 status commit (row file status + packet Status line) as status-only", () => {
     expect(isStatusOnlyChange(statusCommitOf819)).toBe(true);
     expect(isStatusOnlyChange([statusCommitOf819[1]])).toBe(true);
     expect(isStatusOnlyChange([statusCommitOf819[0]])).toBe(true);
   });
 
-  it("does not read a code change, a packet edit outside Status, or another assignments field as status-only", () => {
+  it("does not read a code change, a packet edit outside Status, or another row field as status-only", () => {
     expect(isStatusOnlyChange([...statusCommitOf819, { path: "client/src/pages/Billing.tsx", before: "a\n", after: "b\n", removed: [1], added: [1] }])).toBe(false);
     expect(isStatusOnlyChange([{ path: "docs/plans/D-048-money.md", before: PACKET_BEFORE, after: PACKET_BEFORE.replace("owns client", "owns server"), removed: [4], added: [4] }])).toBe(false);
-    expect(isStatusOnlyChange([{ path: "docs/plans/assignments.json", before: ROWS_BEFORE, after: ROWS_BEFORE.replace('"tier": 1', '"tier": 2'), removed: [5], added: [5] }])).toBe(false);
+    expect(isStatusOnlyChange([{ path: "docs/plans/rows/0001-D-048-p3-plans.json", before: ROWS_BEFORE, after: ROWS_BEFORE.replace('"tier": 1', '"tier": 2'), removed: [3], added: [3] }])).toBe(false);
     expect(isStatusOnlyChange([{ path: "docs/plans/sub/x.md", before: PACKET_BEFORE, after: PACKET_AFTER, removed: [8], added: [8] }])).toBe(false);
     expect(isStatusOnlyChange([])).toBe(false);
   });
@@ -299,7 +300,7 @@ describe("GATE-tier-floor: the computed tier raises a declared Tier 2 row", () =
     const violation = gate({ task: task2WithWork, workMarkers: [], lockMarkers: [], tierOf: tierOfPaths, tierReasonPaths, changedPaths: money });
     expect(String(violation)).toContain(TIER_FLOOR_FAIL);
     expect(String(violation)).toContain("server/payments.ts");
-    expect(String(violation)).toContain("docs/plans/assignments.json");
+    expect(String(violation)).toContain("docs/plans/rows/");
   });
 
   it("passes that row once an independent pass on the head exists", () => {

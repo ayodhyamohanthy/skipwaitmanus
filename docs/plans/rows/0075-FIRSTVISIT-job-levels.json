@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-518",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-job-levels",
+  "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
+  "tier": 1,
+  "lane": "firstvisit-levels",
+  "branch": "agent/queue/firstvisit-job-levels",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "shared/jobLevel.ts",
+    "shared/jobLevel.test.ts",
+    "server/jobSources/sync.ts",
+    "scripts/relevel-catalog.ts"
+  ],
+  "note": "Packet §2.14. Money: charged by level."
+}

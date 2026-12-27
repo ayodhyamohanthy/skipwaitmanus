@@ -1,0 +1,13 @@
+{
+  "id": "ROW20-B",
+  "title": "Queue row 20 slice B (#311): seeker company demand counted as one vote per person",
+  "row": "20",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 2,
+  "lane": "row20",
+  "branch": "agent/qoder/row20b-company-demand",
+  "status": "done",
+  "dependsOn": [
+    "ROW20-A"
+  ]
+}

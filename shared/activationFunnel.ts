@@ -1,7 +1,8 @@
 // D-054 (D-018, D-204 (3)): the aggregate server-side activation funnel the admin flow-health
 // panel shows. Counts only: no person, email, request text or per-person row ever enters this
-// contract. Visit and ask drafted have no server-side event today and are marked not measured
-// rather than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
+// contract. Visit comes from the `funnelDaily` counter (D-937) and drafted from the explicit
+// `ask_draft.saved` activity rows (D-1325); an absent source keeps that step not measured rather
+// than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
 import { z } from "zod";
 import { isDemandEligibleSeeker } from "./companyDemand";
 import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySource } from "./journeyDimensions";
@@ -12,7 +13,21 @@ import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySourc
  * validates it and never infers it from the request's Referer. `ask_link_valid` is a valid
  * preview from the ask composer and never marks `ask_drafted` measured.
  */
-export const FUNNEL_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+export const FUNNEL_COUNTER_STEPS = [
+  "landing_link_valid", "ask_link_valid",
+  // FUNNEL-drawer-open: the first steps the app itself reports on its own path, so the funnel can
+  // finally see the person who signs up, opens the drawer and leaves. Closed labels only: no query
+  // text, no person, nothing that depends on a consent decision. `search_executed` is counted
+  // server-side in the jobs-results route; the other two come from the drawer through
+  // POST /api/funnel/step (server/funnelStepRoutes.ts).
+  "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+] as const;
+/**
+ * FUNNEL-drawer-open: the subset of counter steps that mean "a valid job-link preview was counted
+ * as a visit". The drawer steps are rows in the same table but they are not visits, so the visit
+ * total and its source/device breakdown keep reading only these two labels.
+ */
+export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
 export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
 export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
 export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
@@ -45,6 +60,13 @@ export const ACTIVATION_SIGN_IN_ACTIONS = [
   "auth.work_email_code_verified",
   "auth.passkey_sign_in",
 ] as const;
+
+/**
+ * ADMIN-funnel-seen-referrer (D-1405): referrer transitions that mean a verified referrer acted on
+ * the request, so they imply the ask was seen even when no view activity row exists.
+ */
+export const SEEN_REFERRER_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+const SEEN_REFERRER_ACTION_SET: ReadonlySet<string> = new Set(SEEN_REFERRER_ACTIONS);
 
 export const activationFunnelStepSchema = z.object({
   key: z.enum(ACTIVATION_FUNNEL_STEPS),
@@ -121,6 +143,14 @@ export type ActivationFunnelAuthEventRow = {
   metadata: string | null;
   createdAt: Date | string;
 };
+/** ADMIN-funnel-ask-drafted (D-1325): one `ask_draft.saved` activity row joined to the saver's account flags. */
+export type ActivationFunnelDraftSaveRow = {
+  actorUserId: number | null;
+  createdAt: Date | string;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
 /** One `funnelDaily` row: a UTC day, closed labels and a whole count. No identifier. */
 export type ActivationFunnelVisitRow = {
   day: Date | string;
@@ -140,6 +170,10 @@ export type ActivationFunnelInput = {
   authEvents: readonly ActivationFunnelAuthEventRow[];
   /** D-937: `funnelDaily` rows in the window; absent or null keeps the visit step not measured. */
   visitCounts?: readonly ActivationFunnelVisitRow[] | null;
+  /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
+  draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
+  /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
+  viewedRequestIds?: readonly number[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -260,8 +294,16 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
+  // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
+  // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
+  const seenIds = new Set<number>();
+  for (const id of input.viewedRequestIds ?? []) {
+    if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
@@ -276,7 +318,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const deviceTotals = new Map<JourneyDevice, number>();
   let visitTotal = 0;
   if (visitRows) {
-    const stepSet: ReadonlySet<string> = new Set(FUNNEL_COUNTER_STEPS);
+    const stepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
     const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
     const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
     for (const row of visitRows) {
@@ -300,12 +342,27 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
       }
     : null;
 
+  // D-1325: distinct real-seeker accounts that saved an ask draft in the window. Absent rows keep
+  // the drafted step not measured (never zero); sandbox, admin and suspended accounts are excluded
+  // by the same rule as the request cohort, and one account saving twice counts once.
+  const draftRows = input.draftSaves ?? null;
+  const draftMeasured = draftRows !== null;
+  const drafters = new Set<number>();
+  if (draftRows) {
+    for (const row of draftRows) {
+      const id = row.actorUserId;
+      if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
+      if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      drafters.add(id);
+    }
+  }
+
   const counts: Record<ActivationFunnelStepKey, number | null> = {
     visit: visitMeasured ? visitTotal : null,
     sign_in: people.size,
-    ask_drafted: null,
+    ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
-    seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
+    seen_by_referrer: seenIds.size,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };
@@ -313,7 +370,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const steps: ActivationFunnelStep[] = [];
   let previous: number | null = null;
   for (const key of ACTIVATION_FUNNEL_STEPS) {
-    const measured = key === "visit" ? visitMeasured : MEASURED_STEPS.has(key);
+    const measured = key === "visit" ? visitMeasured : key === "ask_drafted" ? draftMeasured : MEASURED_STEPS.has(key);
     const count = measured ? counts[key] : null;
     const conversionPct = key !== "sign_in" && key !== "request_sent" && count !== null && previous !== null && previous > 0
       ? Math.round((count / previous) * 100) : null;
