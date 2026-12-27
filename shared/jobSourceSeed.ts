@@ -247,12 +247,13 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   },
 
   // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch, aimed at the absence gap rather than at easy
-  // boards - both are large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with
-  // the catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
-  // CrowdStrike 503 postings, Target 2000 (Workday's cap, so a floor). Flipkart was the other large absent employer
-  // checked and is not here: its careers site links flipkart.turbohire.co, which no reader of ours supports, and a
-  // one-name reader for it was ruled out. Swiggy, Zepto, Dream11, Meesho and Canva serve their own portals with no ATS
-  // to read, and Booking.com and Atlassian are on iCIMS, which is also unread.
+  // boards - large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with the
+  // catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
+  // CrowdStrike 503 postings, Visa 988, Samsung 591. Target (2000, its cap) and Workday (338) were measured and are
+  // NOT here: both serve one cold 200 and then a Cloudflare challenge on every repeat, so a board that needs ~100 pages
+  // at 20 rows a page cannot be read whole. Flipkart was the other large absent employer checked and is not here: its
+  // careers site links flipkart.turbohire.co, which no reader of ours supports. Swiggy, Zepto, Dream11, Meesho and Canva
+  // serve their own portals with no ATS to read, and Booking.com and Atlassian are on iCIMS, which is also unread.
   {
     companySlug: "crowdstrike",
     provider: "workday",
@@ -261,17 +262,9 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-27T12:45:00.000Z",
     status: "verified",
   },
-  {
-    companySlug: "target",
-    provider: "workday",
-    boardToken: "target.wd5.myworkdayjobs.com/targetcareers",
-    evidenceUrl: "https://corporate.target.com/careers",
-    verifiedAt: "2026-12-27T12:45:00.000Z",
-    status: "verified",
-  },
   // JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class, same day and same request, added to the same
-  // batch: Visa 988 postings, Samsung 591, Workday 338. Citi measured 2000 (its cap) and is deliberately absent - its
-  // robots.txt disallows the very segment that serves the board, and we do not read a path a site has closed.
+  // batch: Visa 988 postings, Samsung 591. Citi measured 2000 (its cap) and is deliberately absent - its robots.txt
+  // disallows the very segment that serves the board, and we do not read a path a site has closed.
   {
     companySlug: "visa",
     provider: "workday",
@@ -285,14 +278,6 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     provider: "workday",
     boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
     evidenceUrl: "https://www.samsung.com/us/careers/",
-    verifiedAt: "2026-12-27T12:50:00.000Z",
-    status: "verified",
-  },
-  {
-    companySlug: "workday",
-    provider: "workday",
-    boardToken: "workday.wd5.myworkdayjobs.com/Workday",
-    evidenceUrl: "https://www.workday.com/en-us/company/careers.html",
     verifiedAt: "2026-12-27T12:50:00.000Z",
     status: "verified",
   },

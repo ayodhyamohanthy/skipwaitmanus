@@ -195,26 +195,30 @@ export function phenomHostAdmitted(host: string): boolean {
 // the pacing to get a whole walk: 1,800 of 2,000 postings every sweep is worth more than a board blocked for a day
 // trying to read all of them.
 // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch aimed at large employers the directory carries
-// with no feed. Both were measured on 27 Dec 2026 with the catalog's own request (POST /wday/cxs/<tenant>/<site>/jobs,
-// accept application/json, our user-agent, the 20-row body) and both answered 200 with postings.
+// with no feed. Every tenant below was measured on 27 Dec 2026 with the catalog's own request (POST
+// /wday/cxs/<tenant>/<site>/jobs, accept application/json, our user-agent, the 20-row body).
 //   crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers   total 503 (a real total, not the cap), first "Sr. Engineer,
 //                                                          Falcon Seraphic Enterprise Browser"; robots.txt 200,
 //                                                          `Allow: /crowdstrikecareers/`, `Disallow: /refreshFacet/`;
-//                                                          linked from crowdstrike.com/en-us/careers/.
+//                                                          linked from crowdstrike.com/en-us/careers/. ADMITTED.
 //   target.wd5.myworkdayjobs.com/targetcareers             total 2000 (Workday's cap, so a floor and never a size);
-//                                                          robots.txt 200, `Allow: /targetcareers/`,
-//                                                          `Disallow: /refreshFacet/`; linked from
-//                                                          corporate.target.com/careers.
+//                                                          robots.txt 200, `Allow: /targetcareers/`. NOT ADMITTED:
+//                                                          the board serves one cold 200 and then a Cloudflare
+//                                                          challenge on every repeat (429, cf-mitigated: challenge),
+//                                                          and at 20 rows a page a 2000-cap board needs ~100 pages -
+//                                                          so it cannot be read whole and page 1 alone is the zero-job
+//                                                          row the catalog refuses.
+//   workday.wd5.myworkdayjobs.com/Workday                  total 338, robots `Allow: /Workday/`. NOT ADMITTED for the
+//                                                          same reason: 200 cold, then challenged on every repeat.
+//   visa.wd5.myworkdayjobs.com/Visa                        total 988, robots `Allow: /Visa/` (disallows
+//                                                          /Visa_Talent_Portal/). ADMITTED.
+//   sec.wd3.myworkdayjobs.com/Samsung_Careers              total 591, robots `Allow: /Samsung_Careers/`. ADMITTED.
+//   citi.wd5.myworkdayjobs.com/2                           total 2000 (cap) and readable, but robots says
+//                                                          `Disallow: /2/` for that very segment, so it is excluded
+//                                                          rather than admitted - the same rule that keeps every other
+//                                                          disallowed path out.
+// The single cold read that admitted the rest proves the boards are public; it does not prove we can read them whole.
 // Target reporting the cap is the case a cap end must never close anything on, which #5471 already enforces.
-// JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class measured the same way on the same day, added to
-// the same batch. Three of the four measured tenants are admitted; Citi is NOT, and the reason is its robots.txt:
-//   visa.wd5.myworkdayjobs.com/Visa                     total 988, robots `Allow: /Visa/` (disallows /Visa_Talent_Portal/).
-//   sec.wd3.myworkdayjobs.com/Samsung_Careers           total 591, robots `Allow: /Samsung_Careers/`.
-//   workday.wd5.myworkdayjobs.com/Workday               total 338, robots `Allow: /Workday/`.
-//   citi.wd5.myworkdayjobs.com/2                        total 2000 (cap) and readable, but robots says `Disallow: /2/`
-//                                                       for that very segment, so it is excluded rather than admitted -
-//                                                       the same rule that keeps every other disallowed path out.
-// Each answered 200 to the catalog's own request (POST /wday/cxs/<tenant>/<site>/jobs, our user-agent, the 20-row body).
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
@@ -224,10 +228,8 @@ export const ADMITTED_WORKDAY_TARGETS = [
   "browserstack.wd3.myworkdayjobs.com/External",
   "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
   "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
-  "target.wd5.myworkdayjobs.com/targetcareers",
   "visa.wd5.myworkdayjobs.com/Visa",
   "sec.wd3.myworkdayjobs.com/Samsung_Careers",
-  "workday.wd5.myworkdayjobs.com/Workday",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
