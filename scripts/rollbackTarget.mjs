@@ -35,10 +35,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { RELEASE_BRANCH, ciVerdict, releaseRuns, gitHubClient } from "./require-green-release.mjs";
 import { apiPathsOf } from "./deployApiCatchUp.mjs";
 import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { gapLine, journeyTestedMainTarget } from "./releaseTarget.mjs";
 
 export const WEB_SYSTEMS = Object.freeze(["web", "all"]);
 export const PAGES_PROJECT = "skipwait";
-export const LIVE_SITE = "https://skipwait.me";
+export const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_REASON = 500;
 const MAX_API_ERRORS = 5;
@@ -317,21 +318,44 @@ async function main() {
   if (command === "web-target") {
     let sha;
     try {
-      sha = await newestGreenMainTarget({
-        apiUrl: env.GITHUB_API_URL || "https://api.github.com",
-        repo: env.GITHUB_REPOSITORY ?? "",
-        token: env.GITHUB_TOKEN ?? "",
-      });
+      // RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the web target is the newest commit on main
+      // whose own tree actually executed and passed the journeys - the same rule the API resolver uses, from the
+      // same function - so the two halves of a release agree on what a target is. A web target that merely had
+      // green CI would be refused by the release gate anyway, because ci.yml runs no journey on a docs-only or
+      // scripts-only change, and then the web would sit still while the API moved: a new API against an old page.
+      // Guard 1 anchors on what the live site actually serves, so this can never pick a commit the page does not
+      // descend from. rollback.yml does not come through here - it names its recovery commit explicitly - so the
+      // deliberate-downgrade path is untouched.
+      const live = pageCommit(await (await fetch(`${LIVE_SITE}/`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } })).text());
+      if (typeof live !== "string" || !FULL_SHA.test(live)) throw new Error(`the live site serves no full commit SHA (got ${live ?? "no git-commit meta tag"}), so no walk can prove it is not a downgrade`);
+      // REL-web-follows-api-exactly (owner, 28 Dec 2026): the web targets the commit the live API actually runs, not
+      // main's newest green. The page's contract is that it never serves ahead of its API, and the old shape honoured
+      // that with a twelve minute wait for the API to reach the web's own target - a race that main keeps losing,
+      // because the two halves resolved independently and main moved underneath both. On 28 Dec the web refused on
+      // that wait, the purge never ran and the page served 19:38Z assets while main was many commits ahead. The API
+      // catch-up is now the only resolver that decides forward motion; the web follows it, and the API wait becomes a
+      // check that passes by construction instead of a deadline to beat.
+      const apiRes = await fetch(`${LIVE_SITE}/api/health/ready?cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } });
+      const apiSha = liveApiCommit({ status: apiRes.status, body: await apiRes.json().catch(() => null) });
+      // The no-backwards rule stays: an API commit the served page does not descend from would regress the page.
+      if (live !== apiSha && !gitIsAncestor(live, apiSha)) throw new Error(`the live API runs ${apiSha}, which the served page ${live} does not descend from; serving it would go backwards`);
+      sha = apiSha;
+      // REL-skew-one-line (owner, 28 Dec 2026): the API's live sha, the web's target and what the page currently
+      // serves, on one line, every run whether it deploys or not. Tonight a skew between exactly these numbers cost
+      // an hour of forensics; two numbers on one line would have shown it immediately.
+      const skew = `api ${apiSha} target ${apiSha} served ${live}${live === apiSha ? " (converged)" : " (the page will follow the API)"}`;
+      console.log(`web/api skew: ${skew}`);
+      summary(`### WEB/API SKEW: ${skew}\n`);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      const verdict = `WEB TARGET REFUSED: main's newest green CI commit could not be read (${plain(why)}); a web deploy without a proven target does not run`;
+      const verdict = `WEB TARGET REFUSED: ${plain(why)}; a web deploy without a journey-tested target does not run`;
       console.log(`::error::${verdict}`);
       summary(`### ${verdict}`);
       process.exit(1);
     }
-    console.log(`web deploy target: ${sha} (the web's own newest green main commit)`);
+    console.log(`web deploy target: ${sha} (the commit the live API runs)`);
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${sha}\n`);
-    summary(`### WEB TARGET: ${sha} (the web's own newest green main commit)`);
+    summary(`### WEB TARGET: ${sha} (the commit the live API runs)`);
     process.exit(0);
   }
 

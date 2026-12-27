@@ -236,3 +236,42 @@ Changes:
 Local production-build score with the Slow-4G mock harness after these cuts: home 2255–2297, explore
 2170–2173, requests 1936–1950, referrer-home 2276–2280, queue 1962–2020, inbox 2045–2072 ms (all under 2500 on
 the loaded host). `pnpm check`, `pnpm build`, and focused suites pass; the next CI sample is pending.
+
+## 28 Dec 2026, round 10: entry cut and fewer request waves
+
+Reproduced the remaining cold-load boundary on current main with the local production build (390×844, Slow 4G,
+4× CPU, cache disabled, 144 ms RTT measured): the entry (81.5 KB br) and `goal-common` (76.3 KB br) download
+until ~1.7–1.8 s, then parse/hydrate runs until ~2.4–2.6 s; the route shell's fonts finish ~2.0 s and gate the
+reveal. The route graphs also carried a long tail of tiny chunks (14–27 JS requests per route).
+
+Changes:
+
+- **The public route registry leaves the entry.** `client/src/lib/documentLanguage.ts` imported `publicRoute()`
+  from `shared/publicRoutes.ts` for one field (`lang`), pulling the whole ~24.7 KB route table (and its
+  `moneyCopy` import) into the entry chunk on every route. It now reads `publicRouteLang()` from the new small
+  `shared/publicRouteLang.ts`, and `shared/publicRouteLang.test.ts` pins that table to `PUBLIC_ROUTES`.
+- **Tiny shared route chunks folded into `goal-common`.** `journeyEvents`, `moneyCopy`, `GoalLanguageConsent`,
+  `GoalVerifiedMark`, `useOnlineStatus`, `goalFlags` and the goal `pageTitle` each cost a separate HTTP/1.1
+  request on the perf routes. `vite.config.ts` groups them beside the other shared goal modules (and fixes the
+  stale `useOnlineStatus.tsx` suffix in the list; the file is `.ts`).
+
+Route preload graphs from the local production build (JS files, raw / brotli bytes):
+
+| Route | Before | After | JS br change |
+|---|---:|---:|---:|
+| `/` | 23 files, 762,535 / 213,160 | 22 files, 739,418 / 206,943 | −6,217 |
+| `/explore` | 27 files, 718,529 / 199,920 | 26 files, 695,497 / 193,934 | −5,986 |
+| `/requests` | 19 files, 709,795 / 193,440 | 16 files, 686,391 / 187,148 | −6,292 |
+| `/referrer-home` | 14 files, 712,429 / 194,083 | 10 files, 686,635 / 186,774 | −7,309 |
+| `/queue` | 22 files, 716,180 / 197,781 | 20 files, 693,421 / 191,665 | −6,116 |
+| `/inbox` | 14 files, 690,737 / 188,207 | 10 files, 665,455 / 181,128 | −7,079 |
+
+The local mock Slow-4G run (instant API fixtures) on this build measured 2107–2583 ms across the six routes on
+a heavily loaded host; `pnpm check`, `pnpm build`, and focused suites (245 tests) pass.
+
+CI perf-budget sample on the merged PR head (run 52184539744, artifact `perf-budget-52184539744-1-shard1`,
+6/6 valid routes, 0 integrity failures): home 2175.4, explore 2209.6, requests 2395.6, queue 2259.9, inbox
+2207.1 ms — 5/6 within the 2500 ms budget; referrer-home 2547.9 ms, 47.9 ms over. Issue #2239 stays open; the
+next cut is the referrer-home below-fold lazy panels that mount at first commit and fetch their chunks ~200 ms
+after it (defer them past first paint).
+

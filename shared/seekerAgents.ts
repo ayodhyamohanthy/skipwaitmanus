@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
+import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
@@ -581,6 +581,97 @@ export const agentAskDraftSchema = z.strictObject({
 export type AgentAskDraft = z.infer<typeof agentAskDraftSchema>;
 export const agentAskDraftResponseSchema = z.strictObject({ draft: agentAskDraftSchema.nullable() });
 export type AgentAskDraftResponse = z.infer<typeof agentAskDraftResponseSchema>;
+
+/**
+ * D-443 (2), D-1346 (AGENT-ACT-skippy): the grant owner's own Skippy assistant state — the same
+ * `publicSession`, owned resumes and daily cap the person's GET /api/skippie/state returns, never
+ * the raw resume/job text, the idempotency key, a file key or another account's rows.
+ */
+export const agentSkippieResumeSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  fileName: z.string().max(255),
+  mimeType: z.string().max(120).optional(),
+});
+export type AgentSkippieResume = z.infer<typeof agentSkippieResumeSchema>;
+export const agentSkippieMoneyCardSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  level: z.number().int().min(1).max(10),
+  levelName: z.string().max(80),
+  quantity: z.number().int().min(0),
+  currency: z.enum(["INR", "USD"]),
+  unitAmount: z.number().int().min(0),
+  subtotal: z.number().int().min(0),
+  discountPct: z.number().min(0),
+  discount: z.number().int().min(0),
+  total: z.number().int().min(0),
+  expiresAt: z.iso.datetime(),
+});
+export const agentSkippieSessionSchema = z.strictObject({
+  step: z.enum(["job_link", "job_text", "resume", "consent", "fit", "tailor_skills", "tailor_review", "quote", "done"]),
+  targetRoleUrl: z.string().optional(),
+  submittedUrl: z.string().optional(),
+  jobSource: z.enum(["link", "pasted"]).optional(),
+  requirements: z.array(z.string()).optional(),
+  attachmentId: z.number().int().positive().optional(),
+  attachmentName: z.string().optional(),
+  resumeUnreadable: z.boolean().optional(),
+  consentToAi: z.boolean().optional(),
+  facts: z.array(z.strictObject({ id: z.string(), text: z.string(), source: z.string() })).optional(),
+  matches: z.array(z.strictObject({ requirement: z.string(), factId: z.string() })).optional(),
+  gaps: z.array(z.string()).optional(),
+  suggestedNote: z.string().optional(),
+  note: z.string().optional(),
+  noteSha256: z.string().optional(),
+  noteFlags: z.array(z.string()).optional(),
+  quote: z.strictObject({
+    level: z.number().int().min(1).max(10),
+    cost: z.number().int().min(0),
+    totalAvailable: z.number().int().min(0),
+    shortfall: z.number().int().min(0),
+    coverageStatus: z.enum(["covered", "waiting_for_company_coverage"]).optional(),
+    acceptedCost: acceptedAskCostSchema.nullable().optional(),
+  }).optional(),
+  moneyCard: agentSkippieMoneyCardSchema.optional(),
+  tailor: z.strictObject({
+    additions: z.array(z.strictObject({ skill: z.string(), confirmed: z.boolean().nullable() })),
+    generatedText: z.string().optional(),
+  }).optional(),
+  createdRequestId: z.number().int().positive().optional(),
+  companyDomain: z.string().optional(),
+  coverageStatus: z.enum(["covered", "waiting_for_company_coverage"]).optional(),
+  replayed: z.boolean().optional(),
+  notifiedEmployees: z.number().int().min(0).optional(),
+});
+export type AgentSkippieSession = z.infer<typeof agentSkippieSessionSchema>;
+/** GET /api/agent/v1/skippie: the same state shape the person's GET /api/skippie/state returns. */
+export const agentSkippieStateResponseSchema = z.strictObject({
+  session: agentSkippieSessionSchema,
+  resumes: z.array(agentSkippieResumeSchema),
+  dailyCap: z.number().int().positive(),
+});
+export type AgentSkippieStateResponse = z.infer<typeof agentSkippieStateResponseSchema>;
+/**
+ * POST /api/agent/v1/skippie/turn body: the same SkippieTurn kinds and limits as the person's own
+ * turnSchema (server/skippieSeekerRoutes.ts), validated strictly so unknown keys are refused.
+ */
+export const agentSkippieTurnSchema = z.strictObject({
+  kind: z.enum(["text", "choose_resume", "consent", "submit_note", "confirm_suggested_note", "tailor_start", "tailor_skip", "tailor_skill", "tailor_build", "tailor_approve", "confirm_send", "buy_referrals", "confirm_referrals", "restart"]),
+  text: z.string().max(4000).optional(),
+  attachmentId: z.number().int().positive().optional(),
+  allow: z.boolean().optional(),
+  skill: z.string().max(300).optional(),
+  knows: z.boolean().optional(),
+  approve: z.boolean().optional(),
+  send: z.boolean().optional(),
+  outcome: z.enum(["pending", "cancelled"]).optional(),
+});
+export type AgentSkippieTurn = z.infer<typeof agentSkippieTurnSchema>;
+/** POST /api/agent/v1/skippie/turn answer: the same replies and public session the person's route returns. */
+export const agentSkippieTurnResponseSchema = z.strictObject({
+  replies: z.array(z.string()),
+  session: agentSkippieSessionSchema,
+});
+export type AgentSkippieTurnResponse = z.infer<typeof agentSkippieTurnResponseSchema>;
 
 /**
  * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
@@ -1235,4 +1326,41 @@ export const AGENT_ERROR = {
   subscriptionCancelUnavailable: "Plan cancellation is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the payment-receipts store is unavailable right now. */
   billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the Skippy assistant state or turn is unavailable right now. */
+  skippieUnavailable: "Skippy is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the same sentence the person's own turn route answers for a malformed turn. */
+  skippieTurnInvalid: "That did not come through. Try again.",
+  /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
+  skippieCapped: "You've reached today's Skippy limit (20 messages). It resets tomorrow.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's device push settings are unavailable right now. */
+  pushUnavailable: "Your notification settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the quiet-hour body is not the strict push-preferences shape. */
+  pushPreferencesInvalid: "Check your quiet hours and try again",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription is not one of the grant owner's own devices. */
+  pushSubscriptionNotFound: "That notification setting is not available",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription generation changed since it was read. */
+  pushStaleGeneration: "These notification settings changed. Read them again and retry.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
+  pushOperationConflict: "This operation was already used for different settings",
 } as const;
+
+/**
+ * D-443 (2), D-1379 (AGENT-ACT-push-notifications): one device subscription summary the agent
+ * read returns: ids, generation, enabled state and quiet hours only. Never an endpoint or key.
+ */
+export const agentPushSubscriptionSummarySchema = z.strictObject({
+  subscriptionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
+  generation: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  enabled: z.boolean(),
+  timeZone: z.string().min(1).max(100),
+  quietStartMinute: z.number().int().min(0).max(1439),
+  quietEndMinute: z.number().int().min(0).max(1439),
+});
+export type AgentPushSubscriptionSummary = z.infer<typeof agentPushSubscriptionSummarySchema>;
+
+/** GET /api/agent/v1/push: the grant owner's own device push settings, ids and quiet hours only. */
+export const agentPushSettingsResponseSchema = z.strictObject({
+  version: z.literal(1),
+  subscriptions: z.array(agentPushSubscriptionSummarySchema),
+});
+export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;

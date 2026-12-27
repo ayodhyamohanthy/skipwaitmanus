@@ -69,6 +69,10 @@
          static.cloudflareinsights.com (functions/_middleware.ts) and the beacon posts to the same origin,
          so connect-src 'self' covers it. -->
     <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>
+    <!-- PERF-zod-eval-csp-report (D-1370): sets Zod's jitless flag before any module chunk evaluates, so
+         Zod's cached allowsEval probe never calls new Function("") and the enforced CSP reports nothing.
+         External same-origin, not inline: the container CSP is script-src 'self' with no 'unsafe-inline'. -->
+    <script src="/zod-jitless.js"></script>
   </head>
   <body>
     <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />

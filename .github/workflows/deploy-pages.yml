@@ -104,7 +104,7 @@ jobs:
           # The target can predate these tools. Save this run's versions outside the checkout,
           # then run them from the target workspace so they use its Git history and build output.
           mkdir "$RUNNER_TEMP/pages-tools"
-          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs} "$RUNNER_TEMP/pages-tools/"
+          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,releaseTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs,purge-edge-cache.sh} "$RUNNER_TEMP/pages-tools/"
           node scripts/rollbackTarget.mjs web-target
 
       # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
@@ -386,6 +386,36 @@ jobs:
             -f state=success -f context=release/web-target \
             -f description="${TARGET_SHA}" \
             -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
+
+      # DEPLOY-purge-after-evidence (28 Dec 2026): the purge is the only step that depends on a permission this
+      # token may not hold (Zone Cache Purge is separate from the Pages write). It ran before the verification and
+      # the target record, so a 401 on a permission we cannot hold marked a correctly published deploy as failed,
+      # skipped "Verify live site carries the deployed commit" and "Record the deployed web target", and opened
+      # incident #6248 for a publish that had worked. Evidence now comes first and the purge cannot hide it.
+      #
+      # It stays non-fatal only while the token cannot purge, and it is never silent: the script prints a warning
+      # naming the HTTP status, the missing permission and #6248. Flip it back to fatal (drop continue-on-error and
+      # restore exit 4 in the script) the moment CLOUDFLARE_API_TOKEN carries Zone:Read + Zone Cache Purge.
+      #
+      # It files no incident, by design. continue-on-error keeps this step from failing the job, so the notify step
+      # never opens an incident for a permission we have not been granted: the owner closed #6248 himself while the
+      # 401 was still happening, and the next run on the same cause opened #6262 and closed it again, which is us
+      # asking him the same question twice. A warning in the run is the ceiling until the token can purge.
+      #
+      # DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ is cached at the edge under the immutable
+      # rule, so one request for a hash a colo does not have yet poisons that colo for a year (IAD: 404 HIT age
+      # 6930 for three hashes while the origin served 200). The publish is when a new hash set exists, so the
+      # purge belongs here. It purges everything, because the poisoned set is whatever each colo saw first.
+      - name: Purge the edge cache so a stale 404 cannot outlive the publish
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        # DEPLOY-tooling-from-own-commit (28 Dec 2026): run the saved copy, not the target workspace's copy.
+        # The deploy checks the target out on top of this run's commit, so `bash scripts/purge-edge-cache.sh`
+        # executed the TARGET's script - and on run 52179813450 the target (7645957b9) predated the fix that
+        # made this step warn instead of error, so the fix could not take effect on the run that carried it.
+        # Every other tool here is already copied out of this run's checkout for exactly that reason.
+        run: bash "$RUNNER_TEMP/pages-tools/purge-edge-cache.sh"
 
       - name: Record sync status in workflow summary
         if: always()

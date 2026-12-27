@@ -21,7 +21,7 @@ import { BoundedTtlCache } from "../boundedTtlCache";
 import { robotsAllows } from "./careerRobots";
 import { fetchGuardedText, type GuardedFetchOptions } from "./fetch";
 import type { FetchJobBoardResult, NormalizedCatalogJob } from "./greenhouse";
-import { sitemapHostAdmitted } from "./sourceAdmission";
+import { refusedCareerHost, sitemapHostAdmitted } from "./sourceAdmission";
 
 export const SITEMAP_MAX_BYTES = 6 * 1024 * 1024;
 export const SITEMAP_PAGE_MAX_BYTES = 1024 * 1024;
@@ -65,7 +65,10 @@ export function parseSitemapLocs(xml: string): string[] {
   const pattern = /<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
-    const value = match[1]?.trim();
+    // XML escaping: a <loc> is XML, so "&amp;" in it is a literal "&" in the URL. Leaving it encoded produced apply
+    // links with "&amp;" in the path on the served feed (measured 28 Dec 2026, 40 Capgemini jobs), and a job seeker
+    // who clicked one landed on a URL the server was never asked to serve.
+    const value = decodeEntities(match[1] ?? "").trim();
     if (value) locs.push(value);
   }
   return locs;
@@ -184,6 +187,20 @@ export function decodeEntities(value: string): string {
  * own spans, the first naming the country and the next the city list after a pipe. Nothing is invented: a page that
  * states neither returns nulls.
  */
+/**
+ * The place a posting page states in its own schema.org markup: `<meta itemprop="streetAddress" content="Navi Mumbai, IN">`.
+ * Read from the tag that carries the itemprop, so attribute order does not matter, and decoded like every other value
+ * from this page. Null when the page states none.
+ */
+function streetAddressOf(html: string): string | null {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    if (!/itemprop=["']streetAddress["']/i.test(tag)) continue;
+    const place = decodeEntities(/content=["']([^"']{1,120})["']/i.exec(tag)?.[1] ?? "").trim();
+    if (place) return place;
+  }
+  return null;
+}
+
 export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   const text = String(html ?? "");
   const rawTitle = /<title>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
@@ -194,7 +211,10 @@ export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
   const second = spans[1] ? spans[1].replace(/^\|\s*/, "").trim() : "";
   // A second span that is only digits is a postal code, not a place: Capgemini's header gives "India" then "600148".
   // Storing that as a location would put a number where a city belongs, so it is dropped and the country is kept.
-  const location = second && !/^\d[\d\s-]*$/.test(second) ? second : null;
+  // The place is stated in the page's own schema.org markup, which both sampled pages carry and which the header spans
+  // do not: "Navi Mumbai, IN" and "Diegem, BE" (measured 27 Dec 2026). The span rule stays as the fallback for a page
+  // that states no address, and a bare postal code is still refused as a place.
+  const location = streetAddressOf(text) ?? (second && !/^\d[\d\s-]*$/.test(second) ? second : null);
   return { title, country, location, postedAt: postedDateOf(text) };
 }
 
@@ -287,7 +307,17 @@ export async function fetchSitemapJobBoard(
   } = {},
 ): Promise<FetchJobBoardResult> {
   const host = sitemapHost(source.boardToken);
-  if (!host || !sitemapHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
+  if (!host) return { ok: false, reason: "invalid_input" };
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a host whose own terms forbid automated reading is refused
+  // before any request, robots.txt included - the same rule careersPage.ts already applies. A robots.txt that permits
+  // the path answers a different question from whether the employer permits the read at all. Checked before the
+  // allowlist so the refusal, not a bare invalid_input, is what an administrator reads.
+  const refused = refusedCareerHost(host);
+  if (refused) {
+    return { ok: false, reason: "refused_host",
+      detail: `${refused.host} is not read (${refused.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${refused.measured}, ${refused.evidenceUrl})` };
+  }
+  if (!sitemapHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
   const robots = await readCached(`https://${host}/robots.txt`, host, SITEMAP_TTL_MS, 64 * 1024, opts.fetchImpl, robotsCache);
   if (robots === null) return { ok: false, reason: "http_error", status: 403 };
   if (!robotsAllows(robots, "/sitemap.xml")) return { ok: false, reason: "invalid_input" };

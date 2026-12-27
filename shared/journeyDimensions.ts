@@ -52,6 +52,17 @@ function hostOf(value: string): string | null {
   }
 }
 
+/**
+ * A host-list entry matches the host itself or a proper subdomain, never a substring of another host
+ * (ANALYTICS-journey-source-match): `t.me` does not match skipwait.me and `x.com` does not match netflix.com.
+ * An entry ending in `.` keeps its subdomain-prefix meaning; a single-label entry (`mastodon`) matches a label.
+ */
+function hostMatches(host: string, entry: string): boolean {
+  if (entry.endsWith(".")) return host.startsWith(entry) || host.includes("." + entry);
+  if (entry.includes(".")) return host === entry || host.endsWith("." + entry);
+  return host.split(".").includes(entry);
+}
+
 /** Same host as the page → internal; no referrer → direct; a known engine → search; a known network → social; anything else → referral. */
 export function classifySource(referrer: string | null | undefined, selfHost: string | null | undefined): JourneySource {
   if (typeof referrer !== "string" || referrer.trim() === "") return "direct";
@@ -59,8 +70,8 @@ export function classifySource(referrer: string | null | undefined, selfHost: st
   if (host === null) return "unknown";
   const self = (selfHost ?? "").toLowerCase().replace(/^www\./, "");
   if (self !== "" && host.replace(/^www\./, "") === self) return "internal";
-  if (SEARCH_HOSTS.some(entry => host.includes(entry))) return "search";
-  if (SOCIAL_HOSTS.some(entry => host === entry || host.includes(entry))) return "social";
+  if (SEARCH_HOSTS.some(entry => hostMatches(host, entry))) return "search";
+  if (SOCIAL_HOSTS.some(entry => hostMatches(host, entry))) return "social";
   return "referral";
 }
 

@@ -149,6 +149,39 @@ describe("browser pass", () => {
     expect(evaluatePage({ route: "/", consoleErrors: ["Failed to load resource: the server responded with a status of 500 ()"] }).ok).toBe(false);
   });
 
+  // #6171 (D-1386): the browser's 404 console line carries no URL, so the detail names the recorded same-origin response.
+  it("names the same-origin 404 resource behind the browser's console line", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 404, url: "https://skipwait.me/assets/index-ABC123.js" }, { status: 200, url: "https://skipwait.me/" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("console: Failed to load resource: the server responded with a status of 404 ()");
+    expect(check.detail).toContain("404 /assets/index-ABC123.js");
+  });
+
+  it("names a 404 resource by its path only, never its query string", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 404, url: "https://skipwait.me/assets/index-ABC123.js?token=secret" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("404 /assets/index-ABC123.js");
+    expect(check.detail).not.toContain("token=secret");
+  });
+
+  it("keeps today's detail when the 404 console line has no matching recorded response", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 200, url: "https://skipwait.me/" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toBe("console: Failed to load resource: the server responded with a status of 404 ()");
+  });
+
   // #2835: Chrome prints this itself when FedCM finds no Google account to offer
   // a signed-out visitor; the smoke must not read the browser's "none" line as a defect.
   it("passes the browser's own FedCM line for a visitor with no Google account", () => {
@@ -547,6 +580,9 @@ function notifyScript(file: string, status: string, workflow: string, sha: strin
     // REL-web-follows-api: the incident names the commit the run actually deployed, which is the resolved target,
     // not the run head. The helper substitutes both so a workflow may use either.
     .replace(/\$\{\{\s*steps\.target\.outputs\.sha\s*\}\}/g, sha)
+    // DEPLOY-red-fallback-loud (#5879): the summary and incident name the shipped target and main tip.
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.target\s*\}\}/g, sha)
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.tip\s*\}\}/g, sha)
     .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
 }
 

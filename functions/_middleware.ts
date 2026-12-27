@@ -501,6 +501,12 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // already non-200 keeps its own status so real failures stay visible. Internal
   // built assets (/app-shell) are real files, not routes, and keep their 200.
   const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) && !isInternalAsset(url.pathname) ? 404 : response.status;
+  // DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ used to inherit the immutable policy the
+  // /assets/* rule sets, so a single request for a hash a colo did not have yet poisoned that colo for a year. IAD
+  // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
+  // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
+  // never be cached. A real asset keeps the long policy it earns.
+  if (status === 404 && url.pathname.startsWith("/assets/")) headers.set("Cache-Control", "private, no-store");
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.

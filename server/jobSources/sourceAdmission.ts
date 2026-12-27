@@ -250,12 +250,43 @@ export const ADMITTED_WORKDAY_TARGETS = [
  * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
  */
-export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com", "careers.capgemini.com"] as const;
+// JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com came off this list.
+// Both were on it, both were seeded, and both are on REFUSED_CAREER_HOSTS below for their own terms of use - so the
+// same file admitted and refused the same two hosts, and the sitemap reader only ever asked robots.txt, which is a
+// different question from whether the employer permits automated reading at all. 40 live postings each were being
+// published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
+// list AND no refusal covers it.
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com"] as const;
 export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
 
-/** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+let admittedSitemapHosts: readonly string[] = ADMITTED_SITEMAP_HOSTS;
+
+/**
+ * Test seam only: lets a test put a refused host back on the allowlist to prove the refusal still wins. Nothing in the
+ * server calls this. Pass null to go back to the production list.
+ */
+export function setAdmittedSitemapHostsForTests(hosts: readonly string[] | null): void {
+  admittedSitemapHosts = hosts ?? ADMITTED_SITEMAP_HOSTS;
+}
+
+/**
+ * A host is admitted only if it is on the list, exactly (no suffix match, no wildcard, no port, no scheme) and no
+ * refusal covers it. The refusal is checked first, so no allowlist, token or seed can re-admit a refused host.
+ */
 export function sitemapHostAdmitted(host: string): boolean {
-  return (ADMITTED_SITEMAP_HOSTS as readonly string[]).includes(host);
+  if (refusedCareerHost(host)) return false;
+  return admittedSitemapHosts.includes(host);
+}
+
+/**
+ * The refusal that covers a stored source's board token, or null. A token that names a host (sitemap, careers_page,
+ * workday's host/path) is checked; a bare provider token that is not a hostname (greenhouse, lever) matches nothing.
+ */
+export function refusedSourceHost(boardToken: string): RefusedCareerHost | null {
+  const token = String(boardToken ?? "").trim().toLowerCase();
+  if (!token) return null;
+  const host = token.split("/")[0];
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ? refusedCareerHost(host) : null;
 }
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
@@ -272,6 +303,7 @@ export function setAdmittedWorkdayTargetsForTests(targets: readonly string[] | n
 /** Admitted only on an exact host+site match: no suffix match, no wildcard, no bare host, no extra segment. */
 export function workdayTargetAdmitted(target: { host: string; site: string | null }): boolean {
   if (!target.site) return false;
+  if (refusedCareerHost(target.host)) return false;
   const wanted = `${target.host}/${target.site}`.toLowerCase();
   return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
 }
@@ -322,6 +354,7 @@ export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
 export function successFactorsHostAdmitted(host: string): boolean {
+  if (refusedCareerHost(host)) return false;
   return (ADMITTED_SUCCESS_FACTORS_HOSTS as readonly string[]).includes(host);
 }
 

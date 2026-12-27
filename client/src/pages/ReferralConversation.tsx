@@ -40,6 +40,11 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   // the work email; the page shows the in-session step-up and then opens the same thread in place.
   const [codeRequired, setCodeRequired] = useState(false);
   const access = useReferrerAccess();
+  // REFER-conversation-unverified-gate (D-1407): carry this conversation path (and ?from=inbox)
+  // through /verify so the person returns to the same thread after confirming their work email.
+  const verifyHref = typeof window !== "undefined"
+    ? `/verify?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
+    : "/verify";
   const [passed, setPassed] = useState(false);
   // #2078: a step back ends this referrer's access, so the page closes in place instead of reloading a refused request.
   const [steppedBack, setSteppedBack] = useState(false);
@@ -95,6 +100,17 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
     if (codeRequired && previous !== "verified" && access.status === "verified") void reload();
   }, [access.status, codeRequired, reload]);
 
+  // REFER-conversation-action-stepup (D-1361): a referrer action refused for this session's missing work-email
+  // proof switches the loaded thread to the same in-session step-up the first-load refusal shows; the same
+  // thread reopens in place once the code confirms (the access.status === "verified" reload above).
+  const stepUpOnCodeRequired = useCallback(async (action: () => Promise<void>) => {
+    try { await action(); }
+    catch (reason) {
+      if (reason instanceof ThreadCodeRequiredError) { setCodeRequired(true); setError(""); setMessageError(""); }
+      throw reason;
+    }
+  }, []);
+
   // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
   // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
   // or that changes nothing, is dropped, so the list never flickers and the scroll position is left alone.
@@ -129,7 +145,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         ) : null}
         {access.status === "unverified" ? (
           <div data-skipwait-screen="referral-conversation-step-up" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
-            <GoalEmptyState title="Verify your work email." body="A one-time code confirms your company before you can open this conversation." action={{ label: "Add work email", href: "/verify" }} />
+            <GoalEmptyState title="Verify your work email." body="A one-time code confirms your company before you can open this conversation." action={{ label: "Add work email", href: verifyHref }} />
           </div>
         ) : null}
         {access.status === "checking" || access.status === "verified" || access.status === "signed-out" ? (
@@ -139,15 +155,33 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
     );
   }
 
+  // REFER-conversation-unverified-gate (D-1407): a signed-in account without a verified work email is
+  // answered 404 by the preview and detail reads (never work_email_code_required), so codeRequired stays
+  // false and the seeker error card would offer a Try again that can never pass. Show the verify gate
+  // instead, carrying this conversation path through /verify; keep a seeker's own request as the seeker.
+  if (validId && !loading && error !== "" && role !== "seeker" && access.status === "unverified") {
+    return (
+      <GoalAppShell active={returnPath === "/inbox" ? "inbox" : "queue"} pageTitle="Conversation" referrerSurface>
+        <div data-skipwait-screen="referral-conversation-unverified" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
+          <GoalEmptyState title="Verify your work email." body="A one-time code confirms your company before you can open this conversation." action={{ label: "Add work email", href: verifyHref }} />
+        </div>
+      </GoalAppShell>
+    );
+  }
+
   const send = async () => {
     const body = draft.trim();
     if (!body || sendingRef.current || !request) return;
     sendingRef.current = true; sendGeneration.current += 1; setSending(true); messagesLoadFailed.current = false; setMessageError("");
     try {
-      await sendConversationMessage(request.id, body, fetchToken);
-      setDraft("");
-      setMessages((await loadConversation(request.id, fetchToken)).messages);
-    } catch (reason) { setMessageError(errorText(reason, "We could not send this private message")); }
+      await stepUpOnCodeRequired(async () => {
+        await sendConversationMessage(request.id, body, fetchToken);
+        setDraft("");
+        setMessages((await loadConversation(request.id, fetchToken)).messages);
+      });
+    } catch (reason) {
+      if (!(reason instanceof ThreadCodeRequiredError)) setMessageError(errorText(reason, "We could not send this private message"));
+    }
     finally { sendingRef.current = false; sendGeneration.current += 1; setSending(false); }
   };
 
@@ -202,12 +236,12 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         setDraft={setDraft}
         sending={sending}
         onSend={() => { void send(); }}
-        onAccept={async vouchBasis => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }}
-        onPass={async (reason, passReason) => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }}
-        onDeclineRule={async index => { await decideReview(request!.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index); setPassed(true); }}
-        onMarkReferred={async reference => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }}
-        onExtendReferredDeadline={async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }}
-        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }}
+        onAccept={async vouchBasis => { await stepUpOnCodeRequired(async () => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }); }}
+        onPass={async (reason, passReason) => { await stepUpOnCodeRequired(async () => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }); }}
+        onDeclineRule={async index => { await stepUpOnCodeRequired(async () => { await decideReview(request!.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index); setPassed(true); }); }}
+        onMarkReferred={async reference => { await stepUpOnCodeRequired(async () => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }); }}
+        onExtendReferredDeadline={async () => { await stepUpOnCodeRequired(async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }); }}
+        onStepBack={async () => { await stepUpOnCodeRequired(async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }); }}
       />
   );
 }
