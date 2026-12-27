@@ -132,8 +132,10 @@ decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked o
 - **This packet**, `docs/plans/assignments.json` and
   `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only). The mechanical goal-UI
   checks also require the new component's audited entry in
-  `client/src/test/goalPagesBoundary.test.ts` (D-241) and its catalogue line in
-  `docs/plans/GOAL_UI_COVERAGE.md` (D-167 §6.3); both are edited in this row's PR.
+  `client/src/test/goalPagesBoundary.test.ts` (D-241), its allowlist entry in
+  `client/src/components/goal/goalBoundary.test.ts` (goal-native surface) and its
+  catalogue line in `docs/plans/GOAL_UI_COVERAGE.md` (D-167 §6.3); all are edited in
+  this row's PR.
 
 No other files are in this row. No server, schema, migration, policy, route, switch, environment
 key, dependency, price, money, login, identity, privacy or legal-text change; the service

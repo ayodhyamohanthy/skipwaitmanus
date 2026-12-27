@@ -175,6 +175,8 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
   const whenId = useId();
   const minutesId = useId();
   const detailsId = useId();
+  const proposeFormId = useId();
+  const reportGroupId = useId();
 
   const [calls, setCalls] = useState<ReferralCall[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -187,7 +189,7 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
   const [minutes, setMinutes] = useState("15");
   const [reportCallId, setReportCallId] = useState<number | null>(null);
   const [reportDetails, setReportDetails] = useState("");
-  const [reportResult, setReportResult] = useState<{ callId: number; reference: string; suspended: boolean } | null>(null);
+  const [reportResult, setReportResult] = useState<{ callId: number; reportId: number; reference: string; suspended: boolean } | null>(null);
   const [reportedCallIds, setReportedCallIds] = useState<number[]>([]);
   const mounted = useRef(true);
   const generation = useRef(0);
@@ -196,6 +198,13 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
     mounted.current = true;
     return () => { mounted.current = false; generation.current += 1; };
   }, []);
+
+  // Another referral is another panel: nothing from the previous request carries over.
+  useEffect(() => {
+    setCalls(null); setLoading(true); setLoadError(""); setActionError(null);
+    setProposeOpen(false); setStartsAt(""); setMinutes("15");
+    setReportCallId(null); setReportDetails(""); setReportResult(null); setReportedCallIds([]);
+  }, [requestId]);
 
   useEffect(() => {
     if (!online) return;
@@ -304,7 +313,7 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
     setReportCallId(null);
     setReportDetails("");
     setReportedCallIds(current => (current.includes(callId) ? current : [...current, callId]));
-    setReportResult({ callId, reference: result.value.reference, suspended: result.value.suspended });
+    setReportResult({ callId, reportId: result.value.reportId, reference: result.value.reference, suspended: result.value.suspended });
     refresh();
   };
 
@@ -420,6 +429,7 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
                       flush
                       size="sm"
                       aria-expanded={false}
+                      aria-controls={reportGroupId}
                       disabledReason={otherBusyReason(`report:${call.id}`)}
                       onClick={() => { clear(); setReportDetails(""); setReportCallId(call.id); }}
                     >Report a missed call</GoalButton>
@@ -427,7 +437,7 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
                 ) : null}
 
                 {reportOpen ? (
-                  <div role="group" aria-label="Report a missed call" className="mt-3 rounded-g-tile border border-g-hairline bg-g-surface-sunken p-3">
+                  <div id={reportGroupId} role="group" aria-label="Report a missed call" className="mt-3 rounded-g-tile border border-g-hairline bg-g-surface-sunken p-3">
                     <p className="text-g-label text-g-ink">Report this missed call?</p>
                     <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{consequence}</p>
                     <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{REPORTER_CONSEQUENCE_LINE}</p>
@@ -457,7 +467,7 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
                 {itemError ? <p role="alert" className="mt-2 text-pretty text-g-meta font-semibold text-g-ink">{itemError}</p> : null}
                 {reportResult?.callId === call.id ? (
                   <p role="status" className="mt-2 text-pretty text-g-meta text-g-ink-2">
-                    Report filed. Reference {reportResult.reference}. {reportResult.suspended ? "Their account is suspended while we check." : "Nothing is suspended while we check both statements."}
+                    Report filed. Reference {reportResult.reference} (report {reportResult.reportId}). {reportResult.suspended ? "Their account is suspended while we check." : "Nothing is suspended while we check both statements."}
                   </p>
                 ) : null}
               </li>
@@ -469,9 +479,9 @@ function ActiveReferralCallPanel({ requestId, viewer, viewerId, otherPartyId, cl
       {calls !== null && online ? (
         <div className="mt-3">
           {!proposeOpen ? (
-            <GoalButton variant="outline" size="sm" aria-expanded={false} onClick={() => { clear(); setProposeOpen(true); }}>Propose a call</GoalButton>
+            <GoalButton variant="outline" size="sm" aria-expanded={false} aria-controls={proposeFormId} onClick={() => { clear(); setProposeOpen(true); }}>Propose a call</GoalButton>
           ) : (
-            <form aria-label="Propose a call" onSubmit={event => { event.preventDefault(); void submitPropose(); }}>
+            <form id={proposeFormId} aria-label="Propose a call" onSubmit={event => { event.preventDefault(); void submitPropose(); }}>
               <p className="text-g-label text-g-ink">Propose a call</p>
               <div className="mt-2 grid gap-3">
                 <div>

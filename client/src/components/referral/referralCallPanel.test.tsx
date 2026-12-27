@@ -301,6 +301,7 @@ describe("ReferralCallPanel (NO-SHOW-call-ui, D-1141)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
 
     expect(await screen.findByText(/NS-12/)).toBeTruthy();
+    expect(screen.getByText(/report 12/)).toBeTruthy();
     expect(screen.getByText(/account is suspended while we check/i)).toBeTruthy();
     const post = captured.find(call => call.url === "/api/safety-reports/no-show");
     expect(post?.body).toEqual({ referralRequestId: 601, callId: 77, reporterWasThere: true });
