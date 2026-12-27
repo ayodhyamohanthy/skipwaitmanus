@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ClipboardEvent, type DragEvent, type R
 import { ArrowRight, Check, CircleAlert, ClipboardPaste, Command, Link2, Search, X } from "lucide-react";
 import { JOB_LINK_INPUT_MAX } from "@/lib/jobLink/readJobLink";
 import { useLandingContent } from "@/lib/landingLocale";
+import { GoalLanguageLinks } from "@/components/goal/GoalLanguageLinks";
 import type { LandingBar as Bar } from "./useLandingBar";
 
 // The same input stays mounted when the destination changes. Its accessible
@@ -164,6 +165,9 @@ export function LandingBar({ bar, linkLabel, aside }: { bar: Bar; linkLabel: str
         </div>
         {aside}
       </div>
+      {/* I18N-language-control (D-1300, issue 5837): the landing's route-aware language links, from the same
+          hreflang cluster the head declares; each is a plain link to a page that exists in that language. */}
+      <GoalLanguageLinks className="mt-2" />
     </div>
   );
 }

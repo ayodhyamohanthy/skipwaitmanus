@@ -147,3 +147,4 @@ Shares `shared/jobLinkHosts.ts`, `server/jobLinkPreviewRoutes.ts` and the test f
 
 - START-smartrecruiters-preview: registered by CEO review (D-515 stand-in, seeker journey: search, request, pay; D-085, D-153, D-437, D-434, D-200) on 2026-12-27 from main `6667aec93`; `todo`.
 - START-smartrecruiters-preview: re-synced to D-1296 (D-202) — DeepSeek V4.1 Flash 1214 · 56ba — 2026-12-27 — read D-1296 in full: it is this row's own registration and matches the packet's scope, owns and acceptance (Tier 2, `agent/queue/start-smartrecruiters-preview`, task row 1490, syncedTo D-1295); no newer decision changes the packet; no code change. `syncedTo: D-1296`.
+- START-smartrecruiters-preview: in progress — DeepSeek V4.1 Flash 1214 · 9295 — 2026-12-27 — branch agent/queue/start-smartrecruiters-preview.
