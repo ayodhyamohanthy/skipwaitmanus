@@ -28,6 +28,8 @@ test("the attestation is shown before Accept", async ({ newContext, referrerPage
   // Pass first: its decision never carries the attestation.
   await openFirstNewAsk(page);
   const pass = page.waitForRequest(isDecision);
+  // Registered before the decision so the waiter cannot miss the refresh it is waiting for.
+  const refreshed = page.waitForResponse(response => response.request().method() === "GET" && response.url().includes("/api/company-referrals/inbox"));
   await page.getByRole("button", { name: "Pass privately" }).click();
   // Each reason is a plain button that posts at once (MyCompanyInbox.tsx, the
   // "Pass reason" list): no confirm step, so the first reason is the decision.
@@ -37,6 +39,9 @@ test("the attestation is shown before Accept", async ({ newContext, referrerPage
   const passBody = JSON.parse((await pass).postData() ?? "{}") as Record<string, unknown>;
   expect(passBody.decision).toBe("declined");
   expect(passBody).not.toHaveProperty("ethicsConfirmed");
+  // The list is briefly stale after a decision, so the second open waits for the inbox refresh that removes the
+  // passed row: clicking it again would select a request that is no longer previewable.
+  await refreshed;
 
   // Accept: the attestation was on screen. Neither the A key nor the button decides anything:
   // each opens the accept step, whose own Accept waits for the official-process line.

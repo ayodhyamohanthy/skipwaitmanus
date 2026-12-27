@@ -38,4 +38,4 @@
 
 ## Status
 
-- PICKER-landed-note-pr-merge: todo — registered by a CEO review (D-085, D-515 stand-in, board truth: red, blocked and re-sync rows) on `docs/ceo-review-picker-landed-note-pr-merge-20261227`; no implementation yet.
+- PICKER-landed-note-pr-merge: in progress — DeepSeek V4.1 Flash 1214 · 7d15 — 2026-12-27 — branch agent/queue/picker-landed-note-pr-merge.

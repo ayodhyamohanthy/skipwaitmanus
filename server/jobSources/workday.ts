@@ -17,8 +17,11 @@
 // sites (Accenture runs AccentureCareers, AccentureLeadershipCareers, AvanadeCareers and AvanadeLeadershipCareers on one
 // host). A bare host is still a valid token shape for every provider that only needs a host, so this widens the token
 // shape additively rather than changing it: `workdayTargetOf` accepts both and reports which it read.
+import { and, eq } from "drizzle-orm";
+import { catalogJobs } from "../../drizzle/schema";
+import { getDb } from "../db";
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
-import { fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
+import { fetchGuardedJson, fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
 import { boardCursorValue, boardPassStartedAt } from "./boardCursor";
 
@@ -163,7 +166,19 @@ export function workdayPageTotal(payload: unknown): number | null {
   return typeof total === "number" && Number.isFinite(total) && total >= 0 ? total : null;
 }
 
-/** One posting as a catalog job. The list carries no description, no real date and no work mode, so none is invented. */
+/**
+ * JOBS-workday-work-mode (#5730): the posting's own location label is the one mode signal the list payload carries
+ * ("Remote, UK", "Taiwan - Remote", "Hybrid - London"). A label with no mode word stays `unknown` - never the
+ * greenhouse parser's onsite default, which would publish a located role the employer never stated.
+ */
+export function workdayWorkModeFromLocation(location: string | null | undefined): "hybrid" | "remote" | "unknown" {
+  const text = typeof location === "string" ? location : "";
+  if (/\bhybrid\b/i.test(text)) return "hybrid";
+  if (/\bremote\b/i.test(text)) return "remote";
+  return "unknown";
+}
+
+/** One posting as a catalog job. The list carries no description or real date; the mode comes only from its label. */
 export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): NormalizedCatalogJob | null {
   const title = typeof posting.title === "string" ? posting.title.trim() : "";
   const externalPath = typeof posting.externalPath === "string" ? posting.externalPath.trim() : "";
@@ -185,7 +200,7 @@ export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): No
     title,
     rawLocation: location || null,
     locations: singlePlace ? [location] : [],
-    workMode: "unknown",
+    workMode: workdayWorkModeFromLocation(location),
     department: null,
     applyUrl,
     snippet: "",
@@ -252,6 +267,152 @@ export async function fetchWorkdayPostingFacts(
   if (!read.ok) return { ok: false, reason: read.reason };
   const facts = parseWorkdayPostingJsonLd(read.text);
   return facts ? { ok: true, facts, url } : { ok: false, reason: "invalid_payload" };
+}
+
+/**
+ * JOBS-workday-work-mode (#5730): the CXS detail endpoint for one posting. The list payload carries no mode; the
+ * detail's `jobPostingInfo.remoteType` states it on tenants that set one (observed 27 Dec 2026: Genpact "Hybrid"
+ * and "Office", Salesforce "Remote Home-Based" and "Office - Flexible"); Postman and Expedia answer no remoteType.
+ */
+export function workdayDetailUrl(target: WorkdayTarget, externalPath: string): string | null {
+  if (!target.site) return null;
+  const path = (externalPath ?? "").trim();
+  if (!path.startsWith("/job/") || path.includes("..") || path.includes("?") || path.includes("#")) return null;
+  return `https://${target.host}/wday/cxs/${target.tenant}/${target.site}${path}`;
+}
+
+/** The Workday target and posting path a public apply URL names, or null when it is not a Workday posting URL. */
+export function workdayDetailTargetOf(applyUrl: string): { target: WorkdayTarget; externalPath: string } | null {
+  try {
+    const raw = String(applyUrl ?? "");
+    if (/(?:^|[/?])\.\.(?:[/?#]|$)/.test(raw)) return null;
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const host = url.hostname.toLowerCase();
+    if (!host.endsWith(".myworkdayjobs.com")) return null;
+    const parts = url.pathname.split("/").filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+    const jobIndex = parts.indexOf("job");
+    if (jobIndex < 1) return null;
+    const siteParts = parts.slice(0, jobIndex);
+    if (siteParts.length > 1 && /^[a-z]{2}(?:-[A-Za-z]{2})?$/.test(siteParts[0])) siteParts.shift();
+    if (siteParts.length !== 1) return null;
+    const target = workdayTargetOf(`${host}/${siteParts[0]}`);
+    if (!target) return null;
+    const tail = parts.slice(jobIndex);
+    if (tail.length >= 2 && tail[tail.length - 1] === "apply") tail.pop();
+    const externalPath = `/${tail.join("/")}`;
+    return workdayDetailUrl(target, externalPath) ? { target, externalPath } : null;
+  } catch { return null; }
+}
+
+/**
+ * The mode a Workday detail `jobPostingInfo.remoteType` states, over the values observed on the admitted tenants
+ * (27 Dec 2026): "Remote Home-Based" -> remote; "Hybrid" -> hybrid; "Office" -> onsite; "Office - Flexible" and
+ * any unrecognised value stay unknown, because a flexible office is not a stated mode. A tenant with no
+ * remoteType keeps the mode its location label gave.
+ */
+export function workdayRemoteTypeMode(value: unknown): "onsite" | "hybrid" | "remote" | "unknown" {
+  if (typeof value !== "string") return "unknown";
+  const text = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!text || text.includes("flexible")) return "unknown";
+  if (/\bremote\b/.test(text)) return "remote";
+  if (/\bhybrid\b/.test(text)) return "hybrid";
+  if (/\b(?:on-?site|office)\b/.test(text)) return "onsite";
+  return "unknown";
+}
+
+/** The detail payload's jobPostingInfo.remoteType, or null when the answer is not a Workday detail payload. */
+export function parseWorkdayDetailRemoteType(payload: unknown): { remoteType: string | null } | null {
+  if (!payload || typeof payload !== "object") return null;
+  const info = (payload as { jobPostingInfo?: unknown }).jobPostingInfo;
+  if (!info || typeof info !== "object" || Array.isArray(info)) return null;
+  const remoteType = (info as { remoteType?: unknown }).remoteType;
+  return { remoteType: typeof remoteType === "string" && remoteType.trim() ? remoteType.trim() : null };
+}
+
+/**
+ * Read one posting's detail remoteType under the board reader's rules: an admitted target only, no request inside
+ * a host's 429 wait, the host's minimum interval held before the request, and a 429/403 remembered per host with
+ * no retry here.
+ */
+export async function fetchWorkdayDetailRemoteType(
+  target: WorkdayTarget,
+  externalPath: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"]; now?: () => number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ ok: true; remoteType: string | null } | { ok: false; reason: string }> {
+  const url = workdayDetailUrl(target, externalPath);
+  if (!url || !target.site) return { ok: false, reason: "invalid_input" };
+  if (!workdayTargetAdmitted(target) || !isSourceAdmitted("workday", `${target.host}/${target.site}`)) return { ok: false, reason: "invalid_input" };
+  const now = opts.now ?? (() => Date.now());
+  const readyAt = workdayHostReadyAt(target.host);
+  if (readyAt > now()) return { ok: false, reason: "throttled" };
+  const last = hostLastRequestAt.get(target.host);
+  if (last !== undefined) {
+    const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now() - last);
+    if (wait > 0) await (opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))))(wait);
+  }
+  hostLastRequestAt.set(target.host, now());
+  const read = await fetchGuardedJson(url, { allowedHost: [target.host], fetchImpl: opts.fetchImpl });
+  if (!read.ok) {
+    if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) noteWorkdayThrottle(target.host, read.retryAfterMs, now());
+    return { ok: false, reason: read.reason };
+  }
+  const parsed = parseWorkdayDetailRemoteType(read.payload);
+  if (!parsed) return { ok: false, reason: "invalid_payload" };
+  return { ok: true, remoteType: parsed.remoteType };
+}
+
+/** One job's mode read is not repeated on every page view; a failed, throttled or empty answer waits this long. */
+export const WORKDAY_DETAIL_RETRY_MS = 10 * 60_000;
+const detailAttemptedAt = new Map<number, number>();
+const detailInFlight = new Set<number>();
+
+/** Forget every in-flight and retry record. Tests only. */
+export function resetWorkdayDetailStateForTests(): void {
+  detailAttemptedAt.clear();
+  detailInFlight.clear();
+}
+
+/** Persist a sourced Workday mode over an unknown stored mode only; a stated mode is never overwritten. */
+export async function persistWorkdayWorkMode(jobId: number, mode: "onsite" | "hybrid" | "remote"): Promise<boolean> {
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) return false;
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.update(catalogJobs).set({ workMode: mode }).where(and(eq(catalogJobs.id, jobId), eq(catalogJobs.workMode, "unknown")));
+  const header = Array.isArray(result) ? result[0] : result;
+  return Number((header as { affectedRows?: number } | undefined)?.affectedRows ?? 0) > 0;
+}
+
+/**
+ * JOBS-workday-work-mode (#5730): when a job page reads a Workday job whose stored mode is still unknown, source
+ * the detail remoteType in the background and persist the mode so later reads carry it. Never awaited by a page
+ * request; at most one read per job at a time and none again inside WORKDAY_DETAIL_RETRY_MS; a 429 is remembered
+ * on the host and leaves the row unknown.
+ */
+export function resolveWorkdayWorkModeInBackground(
+  jobId: number,
+  applyUrl: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"]; now?: () => number; sleep?: (ms: number) => Promise<void>; persist?: (jobId: number, mode: "onsite" | "hybrid" | "remote") => Promise<boolean> } = {},
+): Promise<void> {
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) return Promise.resolve();
+  const parsed = workdayDetailTargetOf(applyUrl);
+  if (!parsed) return Promise.resolve();
+  const at = (opts.now ?? (() => Date.now()))();
+  const attempted = detailAttemptedAt.get(jobId);
+  if (attempted !== undefined && at - attempted < WORKDAY_DETAIL_RETRY_MS) return Promise.resolve();
+  if (detailInFlight.has(jobId)) return Promise.resolve();
+  detailAttemptedAt.set(jobId, at);
+  detailInFlight.add(jobId);
+  return (async () => {
+    try {
+      const read = await fetchWorkdayDetailRemoteType(parsed.target, parsed.externalPath, opts);
+      if (!read.ok || read.remoteType === null) return;
+      const mode = workdayRemoteTypeMode(read.remoteType);
+      if (mode === "unknown") return;
+      await (opts.persist ?? persistWorkdayWorkMode)(jobId, mode);
+    } catch { /* an unread or unsaved mode leaves the row unknown; the page has already answered */ }
+    finally { detailInFlight.delete(jobId); }
+  })();
 }
 
 /**

@@ -24,9 +24,10 @@ import RequestShare from "./RequestShare";
 const TOKEN = `${"B".repeat(42)}A`;
 const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body }) as Response;
 
-function stub(handlers: { landing?: () => Response; resolve?: () => Response } = {}) {
+function stub(handlers: { landing?: () => Response; resolve?: () => Response; access?: () => Response } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
+    if (path === "/api/company-referrals/access") return handlers.access ? handlers.access() : reply({ error: "not_found" }, 404);
     if (path.endsWith("/resolve") && init?.method === "POST") return handlers.resolve ? handlers.resolve() : reply({ state: "review", nextHref: "/queue?request=42" });
     if (path.startsWith("/api/request-shares/")) {
       if (handlers.landing) return handlers.landing();
@@ -110,5 +111,44 @@ describe("public request-share landing", () => {
     renderPage();
     expect(await screen.findByText(/isn.t available/i)).toBeTruthy();
     expect(screen.queryByText(/Acme|Senior Designer/)).toBeNull();
+  });
+
+  it("offers a Verify your work email link when a signed-in account has no verified work email", async () => {
+    h.auth.isSignedIn = true;
+    h.auth.userId = 7;
+    stub({
+      resolve: () => reply({ error: "work_email_code_required" }, 403),
+      access: () => reply({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null }),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /review/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("This share link needs a verified work email");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe(
+      `/sign-in?intent=referrer&returnTo=${encodeURIComponent(`/request-share/${TOKEN}`)}`,
+    );
+  });
+
+  it("keeps a failed work-email access read retryable instead of checking forever", async () => {
+    h.auth.isSignedIn = true;
+    h.auth.userId = 7;
+    let accessReads = 0;
+    stub({
+      resolve: () => reply({ error: "work_email_code_required" }, 403),
+      access: () => {
+        accessReads += 1;
+        return accessReads <= 2
+          ? reply({ error: "server_error" }, 500)
+          : reply({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });
+      },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /review/i }));
+    const alert = await screen.findByText(/couldn.t check your work email/i, {}, { timeout: 5000 });
+    expect(alert.closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByText("Checking your work email…")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Verify your work email" }, { timeout: 5000 })).toBeTruthy();
+    expect(accessReads).toBeGreaterThanOrEqual(3);
   });
 });

@@ -44,7 +44,8 @@ export { COMPANY_SEO_SOURCE_FAILURES };
 export type { CompanySeoSourceFailure };
 export type CompanySeoSourceOutcome =
   | { status: "healthy"; evidence: CompanySeoEvidence }
-  | { status: "unavailable"; reason: CompanySeoSourceFailure }
+  // The provider travels on the failure so a captured error names the class that failed, as a closed enum value.
+  | { status: "unavailable"; reason: CompanySeoSourceFailure; provider?: JobCatalogProvider }
   /** Worldwide only: discovery answered and no company has this exact official domain. */
   | { status: "unproven" };
 
@@ -81,12 +82,69 @@ const timeOf = (value: string | null): number | null => {
 export const officialWebsiteOf = (domain: string) => `https://${domain}`;
 
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+const SAFE_HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+/**
+ * SEARCH-jobs-workday (owner, 27 Dec 2026): a Workday token is "host/site" - two segments, and the only token that
+ * carries a "/". Each segment must pass the same rule a single-segment token does, the host must be a hostname, and
+ * nothing may smuggle a path segment: no empty segment, no "..", no leading or trailing slash.
+ *
+ * This is checked here, not by the single-segment gate below, because that gate rejected every real Workday token
+ * before any I/O: four directory companies answered "unavailable"/"unsupported_source" while their jobs read fine.
+ */
+function workdayBoardOf(token: string): { host: string; site: string } | null {
+  if (token.includes("..")) return null;
+  const parts = token.split("/");
+  if (parts.length !== 2) return null;
+  const [host, site] = parts;
+  if (!SAFE_TOKEN.test(host) || !SAFE_TOKEN.test(site)) return null;
+  if (!SAFE_HOST.test(host)) return null;
+  return { host: host.toLowerCase(), site };
+}
+
 /** Every public board path a provider serves this token on, the first one canonical. */
 export function boardUrlsFor(provider: JobCatalogProvider, token: string, evidenceUrl?: string | null): string[] {
   // JobTech is an official feed keyed by employer name, not a hosted board. Its hits link to the public
   // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
   // host-token check. The public path, not the API host, is the checked board for the company's job links.
   if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
+  // A token is one path segment for the providers below this switch. The cases here own a different shape - a host,
+  // or a host and a site - and check that shape themselves, before the single-segment rule can reject a token that
+  // was never a single segment.
+  switch (provider) {
+    case "workday": {
+      const board = workdayBoardOf(token);
+      return board ? [`https://${board.host}/${encodeURIComponent(board.site)}`] : [];
+    }
+    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
+    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
+    case "successfactors": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/search/?q=&startrow=0`];
+    }
+    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
+    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
+    case "careers_page": {
+      const host = token.toLowerCase().replace(/^www\./, "");
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
+    }
+    // JOBS-phenom (D-1126, owner, 23 Dec 2026): the token is the employer's own career-site host, and its public
+    // board is that host's own search page - the same page its /widgets endpoint feeds.
+    case "phenom": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/`];
+    }
+    // JOBS-sitemap (owner, 22 Dec 2026): the token is the host, and the board a reader proves itself against is that
+    // host's own sitemap.
+    case "sitemap": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/sitemap.xml`];
+    }
+  }
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {
@@ -99,46 +157,12 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     case "workable": return [`https://apply.workable.com/${t}/`];
     case "personio": return [`https://${t.toLowerCase()}.jobs.personio.de`, `https://${t.toLowerCase()}.jobs.personio.com`];
     case "teamtailor": return [`https://${t.toLowerCase()}.teamtailor.com`];
-    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
-    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
-    case "successfactors": {
-      const host = token.toLowerCase();
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/search/?q=&startrow=0`];
-    }
-    // SEARCH-jobs-workday: a Workday token is a host plus one site segment, and the public board is that site's own
-    // search page. The token is already checked by SAFE_TOKEN above, so only the shape of the two parts is checked.
-    case "workday": {
-      const [host, site, ...rest] = token.split("/");
-      if (rest.length || !site || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
-      return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
-    }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
-    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
-    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
-    case "careers_page": {
-      const host = token.toLowerCase().replace(/^www\./, "");
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
-    }
     // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): the token is the company identifier SmartRecruiters
     // uses in its own URLs, and its public board is that company's page on jobs.smartrecruiters.com.
     case "smartrecruiters": return [`https://jobs.smartrecruiters.com/${t}`];
-    // JOBS-phenom (D-1126, owner, 23 Dec 2026): the token is the employer's own career-site host, and its public
-    // board is that host's own search page - the same page its /widgets endpoint feeds.
-    case "phenom": {
-      const host = token.toLowerCase();
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/`];
-    }
-    // JOBS-sitemap (owner, 22 Dec 2026): the token is the host, and the board a reader proves itself against is that
-    // host's own sitemap.
-    case "sitemap": {
-      const host = token.toLowerCase();
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/sitemap.xml`];
-    }
   }
+  return [];
 }
 
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
@@ -293,7 +317,7 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const provider = jobCatalogProviderSchema.safeParse(source.provider);
       if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
       const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
-      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source" };
+      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       // One guarded on-open read with no conditional validator; a failed read still fails closed.
       const readFreshOnce = async (): Promise<NormalizedCatalogJob[] | null> => {
         try {
@@ -306,15 +330,15 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         // Issue #2912: the sync marked this board failing and only retries it hours later, so a page open
         // heals it with the same single guarded read the stale-copy path uses. A failed read stays unavailable.
         const fresh = await readFreshOnce();
-        if (!fresh) return { status: "unavailable", reason: "source_failing" };
+        if (!fresh) return { status: "unavailable", reason: "source_failing", provider: provider.data };
         const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       if (provider.data === "ashby") {
         const fresh = await deps.catalog.readFresh(source);
-        if (!fresh) return { status: "unavailable", reason: "read_failed" };
+        if (!fresh) return { status: "unavailable", reason: "read_failed", provider: provider.data };
         const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: "ashby", boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       const fetchedAt = source.lastFetchedAt?.getTime();
       const publishable = fetchedAt !== undefined && Number.isFinite(fetchedAt) && fetchedAt <= nowMs
@@ -324,13 +348,13 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         // rotation running behind the six-hour ceiling never turns a real company page into a 503. One guarded
         // read with no conditional validator; a failed read still fails closed.
         const fresh = await readFreshOnce();
-        if (!fresh) return { status: "unavailable", reason: "stale_source" };
+        if (!fresh) return { status: "unavailable", reason: "stale_source", provider: provider.data };
         const freshEvidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source" };
+        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       const jobs = (await deps.catalog.listJobs(company.id)).filter(job => job.sourceId === source.id && job.companyId === company.id && !job.closedAt);
       const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: fetchedAt, jobs: jobs.map(fromCatalog) });
-      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
     },
 
     /** The owned-board read for a worldwide company whose name `nameOf` just proved from its official domain. */
@@ -349,7 +373,7 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         domain, name: named.name, provider: provider.data, boardUrls, checkedAtMs, jobs: held.jobs.map(fromDiscovered),
         extraTotal: Math.max(0, held.total - held.jobs.length),
       });
-      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
     },
   };
 }

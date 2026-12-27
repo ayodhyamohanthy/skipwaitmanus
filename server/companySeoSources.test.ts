@@ -168,13 +168,13 @@ describe("company SEO directory read when the stored copy is too old to publish"
 
   it("still fails closed with stale_source when that one read returns null", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => null });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
   it("still fails closed with stale_source when that one read throws", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => { throw new Error("provider timeout"); } });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
@@ -191,12 +191,12 @@ describe("company SEO directory read when the stored copy is too old to publish"
     expect(await ok.sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "ready", total: 1, checkedAtMs: T0 } });
     expect(ok.calls).toEqual({ readFresh: 1, listJobs: 0 });
     const failed = sourcesWith({ source: storedSource({ provider: "ashby", boardToken: "cedarlabs" }), readFresh: async () => null });
-    expect(await failed.sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "read_failed" });
+    expect(await failed.sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "read_failed", provider: "ashby" });
   });
 
   it("keeps an unsupported provider unsupported without a re-read", async () => {
     const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday" }) });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });
@@ -221,13 +221,13 @@ describe("company SEO directory read when the selected source is failing (issue 
 
   it("keeps source_failing when that one read returns null", async () => {
     const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => null });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
   it("keeps source_failing when that one read throws", async () => {
     const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => { throw new Error("provider timeout"); } });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
@@ -248,7 +248,51 @@ describe("company SEO directory read when the selected source is failing (issue 
 
   it("keeps an unsupported failing provider unsupported without a re-read", async () => {
     const { sources, calls } = sourcesWith({ source: failing({ provider: "workday" }) });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+});
+
+// COMPANY-seo-workday-token (owner, 27 Dec 2026): a Workday token is "host/site" and carries a "/", which the
+// single-segment gate rejected before any I/O. Four directory companies answered "unavailable"/"unsupported_source"
+// - Salesforce, Expedia, Genpact, Postman - while /api/companies/<slug>/jobs read 50 jobs each, provider workday,
+// sourceStatus verified. These are their real tokens, and the traversal shapes the gate existed to stop.
+describe("company SEO workday tokens", () => {
+  const REAL: [string, string][] = [
+    ["salesforce.wd12.myworkdayjobs.com/External_Career_Site", "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"],
+    ["expedia.wd108.myworkdayjobs.com/search", "https://expedia.wd108.myworkdayjobs.com/search"],
+    ["genpact.wd108.myworkdayjobs.com/External_Careers", "https://genpact.wd108.myworkdayjobs.com/External_Careers"],
+    ["postman.wd108.myworkdayjobs.com/careers", "https://postman.wd108.myworkdayjobs.com/careers"],
+    ["sec.wd3.myworkdayjobs.com/Samsung_Careers", "https://sec.wd3.myworkdayjobs.com/Samsung_Careers"],
+  ];
+
+  it("builds the site's own search page for every real token", () => {
+    for (const [token, url] of REAL) expect(boardUrlsFor("workday", token)).toEqual([url]);
+  });
+
+  it("refuses a token that is not exactly two safe segments, so no path segment can be smuggled", () => {
+    const refused = [
+      "../etc/passwd", "host.com/../etc", "host.com/..", "salesforce.wd12.myworkdayjobs.com/../../admin",
+      "salesforce.wd12.myworkdayjobs.com/", "/External_Career_Site", "salesforce.wd12.myworkdayjobs.com",
+      "salesforce.wd12.myworkdayjobs.com/a/b", "salesforce.wd12.myworkdayjobs.com//site", "host.com/si te",
+      "host.com/site?x=1", "host.com/site#frag", "nodots/site", ".host.com/site", "host.com/-site",
+    ];
+    for (const token of refused) expect(boardUrlsFor("workday", token)).toEqual([]);
+  });
+
+  it("reads a workday directory company as healthy instead of unsupported_source", async () => {
+    const source = storedSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com/External_Career_Site", lastFetchedAt: new Date(T0 - 60_000) });
+    const { sources, calls } = sourcesWith({ source });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
+    expect(outcome.status === "healthy" && outcome.evidence.sources.map(entry => entry.boardUrl))
+      .toEqual(["https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+  });
+
+  it("still fails closed when a workday token has no site", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com" }) });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });

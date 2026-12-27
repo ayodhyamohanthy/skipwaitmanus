@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN } from "./companies";
+import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
@@ -856,6 +857,14 @@ export const agentTrustScoreResponseSchema = z.strictObject({
 });
 export type AgentTrustScoreResponse = z.infer<typeof agentTrustScoreResponseSchema>;
 /**
+ * D-443 (2), AGENT-ACT-company-response-time: the grant owner's own company answer-time read as the
+ * agent route answers it — the same strict `companyResponseTimeResponseSchema` the person's
+ * `GET /api/company-response-time` returns (`insufficient`, or `shown` with the rounded median).
+ * No second response type exists and nothing carries a count, id, person, company or activity.
+ */
+export const agentCompanyResponseTimeResponseSchema = companyResponseTimeResponseSchema;
+export type AgentCompanyResponseTimeResponse = CompanyResponseTimeResponse;
+/**
  * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own plan renewal state
  * after the agent cancels it — the same `{ status: "non_renewing", currentTermEnd }` the person's
  * `POST /api/chargebee/subscription-cancel` answers, with the term end as an ISO string or null;
@@ -1107,6 +1116,10 @@ export const AGENT_ERROR = {
   bestBetsQuery: "Best bets takes no filters.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
   bestBetsUnavailable: "We could not load your best bets. Try again.",
+  /** D-443 (2), AGENT-ACT-company-response-time: the read takes exactly one listed company slug or one of the grant owner's own requests. */
+  companyResponseTimeTarget: "Give one company slug or one of your own requests",
+  /** D-443 (2), AGENT-ACT-company-response-time: the answer-time source is unavailable right now. */
+  companyResponseTimeUnavailable: "Answer-time information is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-supply-rewards: the referral-reward summary store is unavailable right now. */
   supplyRewardsUnavailable: "We could not load your referral rewards right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-account-sessions: signing out one of the person's devices needs the `send` scope. */

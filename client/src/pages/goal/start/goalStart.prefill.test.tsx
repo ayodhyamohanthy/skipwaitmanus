@@ -198,6 +198,22 @@ describe("extension entry on the real Goal start page", () => {
     expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("shows the SuccessFactors catalog role title without the open-page warning (START-successfactors-catalog-preview)", async () => {
+    const deloitte = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    enter(deloitte);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: deloitte, status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Deloitte · Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+    expect(screen.queryByLabelText("Company domain")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
   it("keeps today's confirm suggestion for a Workday link with no catalog match (START-workday-catalog-preview control)", async () => {
     const workday = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Unknown_1/apply";
     enter(workday);

@@ -60,6 +60,13 @@ const CISCO: PublicCompany = {
 };
 const WITH_CISCO = directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), CISCO]);
 const CISCO_WORKDAY = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
+// START-successfactors-catalog-preview: a listed company outside the launch seed, reached through a SuccessFactors catalog match.
+const DELOITTE: PublicCompany = {
+  slug: "deloitte", name: "Deloitte", initials: "D", industry: "Professional services", location: "Global", functions: ["Consulting"],
+  blurb: "Fixture company.", domains: ["deloitte.com"], openToReferrals: true,
+};
+const WITH_DELOITTE = directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), DELOITTE]);
+const DELOITTE_SUCCESSFACTORS = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "visible", fastTrack: false, slots: { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null } };
@@ -197,6 +204,21 @@ describe("Ask composer page (goal, W2)", () => {
     expect(await screen.findByRole("heading", { name: "Get referred at Cisco." })).toBeTruthy();
     expect(screen.queryByText(UNREADABLE_JOB_LINK_HINT)).toBeNull();
     expect(screen.getByLabelText("Job link").getAttribute("aria-invalid")).not.toBe("true");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/job-link/preview")).toBe(true));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBeNull());
+  });
+
+  // START-successfactors-catalog-preview (D-1328): a SuccessFactors catalog job answers from the open catalog row,
+  // so /ask shows the company and the posting line and Send is available.
+  it("shows the company and the posting line for a SuccessFactors catalog match and keeps Send available", async () => {
+    const preview = { canonicalUrl: DELOITTE_SUCCESSFACTORS, status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte", roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true, reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume." };
+    const fetchMock = stub({ directory: WITH_DELOITTE, preview: () => ({ status: 200, body: preview }) });
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink(DELOITTE_SUCCESSFACTORS);
+    expect(await screen.findByText("From the posting: Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial at Deloitte", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Get referred at Deloitte." })).toBeTruthy();
+    expect(screen.queryByText(UNREADABLE_JOB_LINK_HINT)).toBeNull();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/job-link/preview")).toBe(true));
     await waitFor(() => expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBeNull());
   });

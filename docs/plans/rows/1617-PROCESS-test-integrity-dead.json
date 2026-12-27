@@ -7,7 +7,7 @@
   "lane": "test-integrity-dead",
   "branch": "agent/queue/test-integrity-dead",
   "status": "done",
-  "syncedTo": "D-1326",
+  "syncedTo": "D-1338",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
