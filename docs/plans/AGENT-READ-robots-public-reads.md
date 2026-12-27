@@ -46,7 +46,7 @@ What is true on main `b165b6cc8` and live `https://skipwait.me` (read 18:12Z, 27
 - **The pins that currently enforce the gap.** `scripts/llmsTxt.test.ts:47-54` pins the `/api/`
   allow list by exact equality (the seven paths above); `scripts/llmsTxt.test.ts:453-460` pins
   `/api/locations/near` and `/api/locations/near?q=Cambridge` as unreadable by crawlers;
-  `scripts/robotsTxt.test.ts:33-54` pins only the company-bonus and company-demand allows. The
+  `scripts/robotsTxt.test.ts:33-53` pins only the company-bonus and company-demand allows. The
   location test was written 7 Dec 2026 (`235d32914`) before `server/locationDefaultRoutes.ts`
   existed (12 Dec 2026, D-514), so its `near` entry was a then-private example, not a decision
   to keep the live public read closed.
@@ -138,7 +138,7 @@ price, money, login rule, identity, privacy, legal text or ranking order.
 - `client/public/robots.txt:24-37`; live `https://skipwait.me/robots.txt` (identical to main,
   27 Dec 2026).
 - `client/public/llms.txt:57,59,60,63,64,66,67`; `scripts/llmsTxt.test.ts:12-21,47-54,453-460`;
-  `scripts/robotsTxt.test.ts:33-54`.
+  `scripts/robotsTxt.test.ts:33-53`.
 - `server/privateReferralRoutes.ts:483`; `server/referralDrivesRoutes.ts:227,245`;
   `server/publicProofRoutes.ts:375`; `server/companyDirectoryRoutes.ts:167`;
   `shared/landingContent.ts:343`; `server/locationDefaultRoutes.ts:54,68`;
