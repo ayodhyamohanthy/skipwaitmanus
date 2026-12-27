@@ -15,7 +15,7 @@ type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
 export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt?: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
 export type BaselineTransitionRow = { requestId: number; actorUserId: number; action: string; createdAt: Date | string; resultingStatus?: string | null };
-export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionCurrentTermEnd: Date | null };
+export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionStatus: string | null; subscriptionCurrentTermStart: Date | null; subscriptionCurrentTermEnd: Date | null };
 
 export type FlowBaselineSource = {
   loadRequests(): Promise<BaselineRequestRow[]>;
@@ -25,7 +25,6 @@ export type FlowBaselineSource = {
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
   loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string; isPrimary?: boolean | null }>>;
   loadSubscriberWallets(): Promise<BaselineWalletRow[]>;
-  countRequestsWithoutTransitions(sinceMs: number): Promise<number>;
 };
 
 export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
@@ -61,22 +60,8 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
       .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
     // D-393 (4) / D-018: the two fixed sandbox accounts are never real paying subscribers. A wallet whose
     // user row has no email stays counted (null-safe filter), and everyone else is counted unchanged.
-    loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)
+    loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionStatus: tokenBalances.subscriptionStatus, subscriptionCurrentTermStart: tokenBalances.subscriptionCurrentTermStart, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)
       .leftJoin(users, eq(users.id, tokenBalances.userId))
       .where(or(isNull(users.email), and(ne(users.email, SANDBOX_SEEKER_EMAIL), ne(users.email, SANDBOX_REFERRER_EMAIL)))),
-    // An ask with no transition at all means the state machine never recorded it: a data-quality row, not a guess.
-    // D-727: the count is cut to the baseline's own window and the D-393 (a) sandbox exclusion, matching loadRequests,
-    // so the row means "asks in this window" rather than every request row ever written.
-    countRequestsWithoutTransitions: async (sinceMs: number) => {
-      const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
-      const rows = await db.select({ id: referralRequests.id }).from(referralRequests)
-        .leftJoin(referralTransitionEvents, eq(referralTransitionEvents.referralRequestId, referralRequests.id))
-        .where(and(
-          isNull(referralTransitionEvents.id),
-          gte(referralRequests.createdAt, new Date(sinceMs)),
-          ...(sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)]),
-        ));
-      return rows.length;
-    },
   };
 }

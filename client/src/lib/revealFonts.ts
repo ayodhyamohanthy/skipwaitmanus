@@ -3,7 +3,8 @@
  * weights load (index.html's timers are the failsafe), and starts them as soon as the bundle runs.
  */
 export const REVEAL_FONT_FAMILY = "Instrument Sans";
-export const REVEAL_FONT_WEIGHTS = Object.freeze(["400", "500", "600", "700"] as const);
+// PERF-phone-budget-2500-next: the app ships only the body (400) and display (600) weights; 500/700 map to them.
+export const REVEAL_FONT_WEIGHTS = Object.freeze(["400", "600"] as const);
 /** ASCII only, so the browser loads the latin subset the pages use first. */
 export const REVEAL_FONT_SAMPLE = "Abc 123 skipwait.me";
 

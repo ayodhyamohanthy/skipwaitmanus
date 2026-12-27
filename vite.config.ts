@@ -245,6 +245,46 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // PERF-phone-budget-2500-next: the icon-per-chunk split and the many tiny shared goal modules
+        // cost each route 10-20 extra HTTP/1.1 requests; one icons chunk and one common goal chunk cut
+        // those waves for a few extra KB of brotli (the modules are already on most signed-in routes).
+        manualChunks(id) {
+          if (id.includes("lucide-react/dist/esm/icons/")) return "icons";
+          const common = [
+            "/client/src/components/goal/GoalListRow.tsx",
+            "/client/src/components/goal/GoalStates.tsx",
+            "/client/src/components/goal/GoalStatus.tsx",
+            "/client/src/components/goal/GoalNum.tsx",
+            "/client/src/components/goal/GoalNextStep.tsx",
+            "/client/src/components/goal/GoalFilterChip.tsx",
+            "/client/src/components/goal/useOnlineStatus.tsx",
+            "/client/src/hooks/useReferrerAccess.ts",
+            "/client/src/hooks/usePersistFn.ts",
+            "/client/src/hooks/useSlowLoad.ts",
+            "/client/src/lib/pageTitle.ts",
+            "/client/src/lib/creditsPrefetch.ts",
+            "/client/src/lib/skippyAccess.ts",
+            "/client/src/pages/explore/SkippyEntry.tsx",
+            "/shared/planFamily.ts",
+            "/shared/planCatalog.ts",
+            "/shared/referral.ts",
+            "/shared/earlyBirdOffer.ts",
+            "/shared/jobFunctions.ts",
+            "/shared/jobLocation.ts",
+            "/shared/jobCatalog.ts",
+            "/shared/signedInRouteMeta.ts",
+            "/shared/landingMeta.ts",
+            "/shared/referralCircles.ts",
+            "/shared/openToReferrals.ts",
+            "/shared/requestSharing.ts",
+            "/shared/skippyAccess.ts",
+          ];
+          return common.some(suffix => id.endsWith(suffix)) ? "goal-common" : undefined;
+        },
+      },
+    },
   },
   server: {
     host: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seedJobSourcesIfMissing, type SeedJobSourcesDb } from "./seed";
+import { seedJobSourcesIfMissing, reconcileSeededJobSources, type SeedJobSourcesDb } from "./seed";
 import { type JobSourceSeed, getJobSourceForCompany } from "../../shared/jobSourceSeed";
 import { jobCatalogProviderSchema } from "../../shared/jobCatalog";
 import { permittedCareerRead } from "./careerRead";
@@ -167,5 +167,121 @@ describe("JOBS-neutrinos-board source policy (D-496, D-452)", () => {
     const refused = await permittedCareerRead(io, "https://neutrinos.keka.com/ats/documents/example.html", "text");
     expect(refused).toEqual({ ok: false, reason: "refused_host" });
     expect(calls).not.toContain("https://neutrinos.keka.com/ats/documents/example.html");
+  });
+});
+/**
+ * JOBS-seed-authoritative (owner, 27 Dec 2026): the rules that let a seed entry correct a wrong row, and the two cases
+ * where it must not.
+ */
+function createReconcileDb(
+  companyRows: Array<{ id: number; slug: string }>,
+  sourceRows: Array<{
+    id: number;
+    companyId: number;
+    provider: string;
+    boardToken: string;
+    status: "verified" | "unverified" | "failing" | "dead";
+    lastCount: number | null;
+    updatedAt: Date;
+  }>
+) {
+  const rows = sourceRows.map(r => ({ ...r }));
+  const updates: Array<{ values: Record<string, unknown> }> = [];
+  const inserted: Array<Record<string, unknown>> = [];
+  const listable = (value: unknown[]) => {
+    const promise = Promise.resolve(value) as Promise<unknown[]> & { limit: (n: number) => Promise<unknown[]> };
+    promise.limit = async () => value;
+    return promise;
+  };
+  const db: any = {
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () => (table === companies ? listable(companyRows) : listable(rows)),
+      }),
+    }),
+    insert: () => ({
+      values: async (values: Record<string, unknown>) => {
+        inserted.push(values);
+        return [{ insertId: rows.length + 1 }];
+      },
+    }),
+    update: () => ({
+      set: (values: Record<string, unknown>) => ({
+        where: async () => {
+          updates.push({ values });
+          return [{ affectedRows: 1 }];
+        },
+      }),
+    }),
+    updates,
+    inserted,
+    rows,
+  };
+  return db;
+}
+
+describe("reconcileSeededJobSources (JOBS-seed-authoritative)", () => {
+  const seed: JobSourceSeed[] = [
+    {
+      companySlug: "miro",
+      provider: "greenhouse",
+      boardToken: "realtimeboardglobal",
+      evidenceUrl: "https://miro.com/careers/",
+      verifiedAt: "2026-12-27T07:00:00.000Z",
+      status: "verified",
+    },
+  ];
+  const company = [{ id: 257, slug: "miro" }];
+
+  it("inserts when the company has no source at all", async () => {
+    const db = createReconcileDb(company, []);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result.inserted).toBe(1);
+    expect(db.inserted[0]).toMatchObject({ provider: "greenhouse", boardToken: "realtimeboardglobal" });
+  });
+
+  it("keeps a row that already matches the seed", async () => {
+    const db = createReconcileDb(company, [
+      { id: 9, companyId: 257, provider: "greenhouse", boardToken: "realtimeboardglobal", status: "verified", lastCount: 10, updatedAt: new Date("2026-12-27T06:00:00Z") },
+    ]);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result).toMatchObject({ inserted: 0, replaced: 0, kept: 1 });
+    expect(result.conflicts).toHaveLength(0);
+  });
+
+  it("replaces a row that has never published anything", async () => {
+    const db = createReconcileDb(company, [
+      { id: 9, companyId: 257, provider: "greenhouse", boardToken: "miro", status: "verified", lastCount: null, updatedAt: new Date("2026-12-01T00:00:00Z") },
+    ]);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result.replaced).toBe(1);
+    expect(db.updates).toHaveLength(1);
+  });
+
+  it("never overwrites a live and working row, and reports the conflict", async () => {
+    const db = createReconcileDb(company, [
+      { id: 9, companyId: 257, provider: "greenhouse", boardToken: "miro", status: "verified", lastCount: 42, updatedAt: new Date("2026-12-01T00:00:00Z") },
+    ]);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result.replaced).toBe(0);
+    expect(result.conflicts[0]).toMatchObject({ reason: "live-and-working", keptBoardToken: "miro" });
+    expect(db.updates).toHaveLength(0);
+  });
+
+  it("does not revive a dead row whose marker is newer than the seed entry", async () => {
+    const db = createReconcileDb(company, [
+      { id: 9, companyId: 257, provider: "greenhouse", boardToken: "miro", status: "dead", lastCount: 0, updatedAt: new Date("2026-12-28T00:00:00Z") },
+    ]);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result.replaced).toBe(0);
+    expect(result.conflicts[0]).toMatchObject({ reason: "dead-marker-newer" });
+  });
+
+  it("replaces a dead row the seed entry postdates", async () => {
+    const db = createReconcileDb(company, [
+      { id: 9, companyId: 257, provider: "greenhouse", boardToken: "miro", status: "dead", lastCount: 0, updatedAt: new Date("2026-12-20T00:00:00Z") },
+    ]);
+    const result = await reconcileSeededJobSources(db, seed);
+    expect(result.replaced).toBe(1);
   });
 });

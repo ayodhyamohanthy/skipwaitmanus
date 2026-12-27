@@ -13,16 +13,18 @@ import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
+import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { lazy, useMemo, type ReactNode } from "react";
+import { DeferredMount } from "@/components/DeferredMount";
+import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
 import { Link, useLocation } from "wouter";
 
-// PERF-phone-budget-2500-next: the account menu and welcome line are not needed for the first paint;
-// loading them on demand keeps their chunks out of the shell's static graph on a slow phone.
+// PERF-phone-budget-2500-next: the account menu is not needed for the first paint; loading it on demand
+// keeps its chunk out of the shell's static graph on a slow phone. The welcome line is tiny and sits above
+// the page content, so it stays static and never pulls a late chunk (or shifts layout) after first paint.
 const AccountMenu = lazy(() => import("./AccountMenu").then(module => ({ default: module.AccountMenu })));
-const SignedInWelcome = lazy(() => import("@/components/goal/SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));
 
 // DESIGN.md:72 + BRIEF.md §149: no bottom bar on an opened request (conversation, and its
 // /thread alias) or under sheets; sheets arrive with the W1 drawer and wire in there.
@@ -58,7 +60,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
-  const credits = useCreditBalance(Boolean(isSignedIn));
+  // PERF-phone-budget-2500-next: a referrer surface hides the credits pill (D-055), so it does not read it.
+  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {
@@ -77,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
       identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
-      menu: <Suspense fallback={null}><AccountMenu /></Suspense>,
+      menu: <DeferredMount ms={1500}><AccountMenu /></DeferredMount>,
     };
   }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
 
@@ -92,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       claimOfferSlot={claimOfferSlots.desktop}
       phoneClaimOfferSlot={claimOfferSlots.mobile}
       account={account}
-      welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
+      welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}

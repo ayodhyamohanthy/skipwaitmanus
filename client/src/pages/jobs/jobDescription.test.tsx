@@ -149,6 +149,7 @@ describe("full job description", () => {
     ["invalid_content", "We couldn’t show this description safely. Read it on Example Labs’s careers site.", false],
     ["over_cap", "We couldn’t show this description safely. Read it on Example Labs’s careers site.", false],
     ["source_unavailable", "We couldn’t reach Example Labs’s careers site just now.", true],
+    ["unsupported_source", "We don’t read Example Labs’s careers site here. Read it on Example Labs’s careers site.", false],
     ["timeout", "Example Labs’s careers site took too long to answer.", true],
     ["busy", "Example Labs’s careers site is busy. Try again in a few minutes.", true],
   ] as const)("says plainly what happened for %s", async (reason, words, retry) => {
