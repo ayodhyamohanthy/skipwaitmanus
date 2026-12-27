@@ -38806,7 +38806,7 @@
       "packet": "docs/plans/JOBS-workday-count-unobservable.md",
       "tier": 2,
       "lane": "jobs-workday-count-unobservable",
-      "branch": "agent/queue/jobs-workday-count-unobservable",
+      "branch": "agent/queue/jobs-workday-count-unobservable-20261227",
       "status": "todo",
       "syncedTo": "D-1283",
       "dependsOn": [],
