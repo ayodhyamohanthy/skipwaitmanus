@@ -1332,4 +1332,35 @@ export const AGENT_ERROR = {
   skippieTurnInvalid: "That did not come through. Try again.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
   skippieCapped: "You've reached today's Skippy limit (20 messages). It resets tomorrow.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's device push settings are unavailable right now. */
+  pushUnavailable: "Your notification settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the quiet-hour body is not the strict push-preferences shape. */
+  pushPreferencesInvalid: "Check your quiet hours and try again",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription is not one of the grant owner's own devices. */
+  pushSubscriptionNotFound: "That notification setting is not available",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the subscription generation changed since it was read. */
+  pushStaleGeneration: "These notification settings changed. Read them again and retry.",
+  /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
+  pushOperationConflict: "This operation was already used for different settings",
 } as const;
+
+/**
+ * D-443 (2), D-1379 (AGENT-ACT-push-notifications): one device subscription summary the agent
+ * read returns: ids, generation, enabled state and quiet hours only. Never an endpoint or key.
+ */
+export const agentPushSubscriptionSummarySchema = z.strictObject({
+  subscriptionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
+  generation: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  enabled: z.boolean(),
+  timeZone: z.string().min(1).max(100),
+  quietStartMinute: z.number().int().min(0).max(1439),
+  quietEndMinute: z.number().int().min(0).max(1439),
+});
+export type AgentPushSubscriptionSummary = z.infer<typeof agentPushSubscriptionSummarySchema>;
+
+/** GET /api/agent/v1/push: the grant owner's own device push settings, ids and quiet hours only. */
+export const agentPushSettingsResponseSchema = z.strictObject({
+  version: z.literal(1),
+  subscriptions: z.array(agentPushSubscriptionSummarySchema),
+});
+export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;
