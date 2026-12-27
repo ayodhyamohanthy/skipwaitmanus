@@ -54,4 +54,4 @@ Not in scope: `PublicHeader`, `DiscoveryFrame`, `GoalJobs`, `useAuth`, the sign-
 
 ## Status
 
-- WALL-header-account: registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay — discovery and sign-in) on `docs/ceo-review-wall-header-account-20261228`; `todo`, no implementation yet.
+- WALL-header-account: in progress — ZCode · 9a19 — 2026-12-28 — branch agent/queue/wall-header-account.
