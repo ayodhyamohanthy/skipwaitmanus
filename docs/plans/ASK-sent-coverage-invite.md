@@ -48,3 +48,5 @@
 ## Status
 
 - ASK-sent-coverage-invite: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply focus: companies seekers ask for most — D-064), 28 Dec 2026, main `d9a5f7e76`.
+- ASK-sent-coverage-invite: in progress — DeepSeek V4.1 Flash 1214 · b5f3 — 2026-12-28 — branch agent/queue/ask-sent-coverage-invite
+- ASK-sent-coverage-invite: done — bbbfbdcef — DeepSeek V4.1 Flash 1214 · b5f3 — 2026-12-28 — branch agent/queue/ask-sent-coverage-invite; parseSentAsk keeps trimmed coverageInviteCode (blank/null/malformed -> undefined), AskSentView carries the response's companyDomain and coverageInviteCode from setSent, and SentInviteOffer lazy-mounts CoverageInviteSheet beside the unchanged private link when the code is present; red-first tests in askApi.test.ts, askDrawer.invite.test.tsx and askPageSentInvite.test.tsx fail before and pass after (41/41 focused+related), pnpm check, design-token audit, migration lint, deploy-trigger check, pnpm build and scope check pass; exact-head CI and live check follow.

@@ -50,6 +50,9 @@ export type AskSentView = {
   requestId: number;
   roleTitle: string;
   waitingForCoverage: boolean;
+  /** D-1450: the response's own company domain and waiting-request coverage invitation code, when it returned one. */
+  companyDomain?: string | null;
+  coverageInviteCode?: string;
 };
 /** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
 export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
