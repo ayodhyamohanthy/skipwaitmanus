@@ -39040,6 +39040,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "DEPLOY-web-own-target",
+      "title": "Deploy Web targets the live API's commit, so a client-only merge reaches nobody until the next API deploy: target the web's own merge (newest green main), keep the schema-skew gate, wait for the API only when API paths changed, and stamp page meta and worker cache with the web target (#5774)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-web-own-target.md",
+      "tier": 2,
+      "lane": "deploy-web-own-target",
+      "branch": "agent/queue/deploy-web-own-target",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/rollbackTarget.test.ts",
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/nextTaskReleaseRead.test.ts",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/deployWebCatchUp.mjs",
+        "scripts/deployWebCatchUp.test.ts",
+        "scripts/deployPagesBuildInfo.test.ts",
+        "vite.config.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-web-target-verify.md",
+        "docs/plans/DEPLOY-web-own-target.md",
+        "docs/plans/tasks/1488-DEPLOY-web-own-target.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, open bug issues focus; D-085, D-212, D-1119, D-1085, D-1258, D-541, D-388, D-153, D-434, D-200), 27 Dec 2026: issue #5774 (open, label bug, created 26 Dec 2026 11:34:58Z); owner comment 26 Dec 17:39Z measured the served job page git-commit meta and /api/health both 3e40d6fe (merge #5757) while origin/main was ea196c22 (merge #5781) — served build 40 commits behind main, missing dd22c94 (merge #5768), so #5768's after-measurement was untakeable. Cause: deploy-pages.yml:72-75,96-105 resolves target with node scripts/rollbackTarget.mjs web-target; scripts/rollbackTarget.mjs:156-205 webTarget reads api-runtime tag and /api/health samples and returns the live API commit (REL-web-follows-api, owner 21 Dec 2026; D-1085/D-1119 the web may not run ahead of the verified release); a client/**-only merge starts no Deploy API run so the web target never advances to it until a later API-path merge deploys. deploy-pages.yml:198-215 wait-api refuses any target the live API does not contain. vite.config.ts:183-199 gitCommitMetaPlugin and :203-225 swBuildStampPlugin read commit-sha.txt (written only by deploy-api.yml:360, the API target) before git rev-parse HEAD, so page meta and __SW_BUILD__ are the API sha and do not change on a client-only merge. Readers already target-based: nextTaskReleaseRead.mjs:80-92 uses release/web-target as expectedWeb; releaseSmokeCore.mjs:401-434 records release/verified on the web target; require-green-release.mjs:370-410 supersededBy compares the web target with the live git-commit meta; D-1258 schema-skew gate (require-green-release.mjs:734-777, deploy-pages.yml:303-326) compares shared/ modules with the live API; deployWebCatchUp.mjs and deploy-api.yml:113-120 already resolve newest green main from ci.yml runs?branch=main&status=success&per_page=1. Fix per packet: rollbackTarget web-target returns that newest green ci.yml run head_sha (fail closed when unreadable/empty; never /api/health or api-runtime); both deploy-pages target steps get GITHUB_TOKEN/repo env; wait-api runs only when git diff live-api..target matches the classify-api-changes.sh runtime regex (apiPathsOf + matchesAnyPath), skipped for client-only; release reader/smoke/verify compare served meta with recorded release/web-target and API with api-runtime (no /api/health compare); vite meta and sw build stamps prefer VITE_GIT_COMMIT_SHA/TARGET_SHA over commit-sha.txt/git HEAD so a client-only target changes both; red-first tests in rollbackTarget.test.ts, requireGreenRelease.test.ts, nextTaskReleaseRead.test.ts, releaseSmoke.test.ts, releaseVerifyCatchUp.test.ts, deployWebCatchUp.test.ts, deployPagesBuildInfo.test.ts + stamp test; docs/DEPLOY.md and docs/plans/REL-web-target-verify.md updated. Amends D-1119's web-may-not-run-ahead clause for a web-only target per the owner's 26 Dec comment ('a web deploy should be able to name its own sha, and the page meta should be compared against main, not against /api/health'). Open PR #5866 registers DEPLOY-web-cache-headers for the static _headers part only and does not reopen this. No change to schema-skew rule, green-CI gate, rollback modes, deploy triggers, required CI or release gate red rules; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-web-own-target.md."
     }
   ]
 }
