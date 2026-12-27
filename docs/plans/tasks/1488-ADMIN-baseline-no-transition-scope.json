@@ -7,7 +7,7 @@
   "lane": "admin-baseline-no-transition-scope",
   "branch": "agent/queue/admin-baseline-no-transition-scope",
   "status": "todo",
-  "syncedTo": "D-1295",
+  "syncedTo": "D-1313",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
