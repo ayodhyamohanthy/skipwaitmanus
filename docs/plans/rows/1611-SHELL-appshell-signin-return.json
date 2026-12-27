@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "shell-appshell-signin-return",
   "branch": "agent/queue/shell-appshell-signin-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1322",
   "dependsOn": [],
   "epic": "ROADMAP",
