@@ -1,6 +1,6 @@
 # EXPLORE-results-touch-targets: the /explore See-all link and the request drawer's charging link are under 44 px on a phone
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1367.md) · `agent/queue/explore-results-touch-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1368.md) · `agent/queue/explore-results-touch-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On `/explore`, the link under the results ("See all 370 jobs for “product designer”") is the way to open the full `/jobs` list, and it is a 20 px-tall inline link on a phone — the rule is 44×44. Inside the request drawer the sentence beside Send says "You get it back if you withdraw before someone picks it up. How charging works" — the charging link is 16 px tall. Both are plain inline anchors with no `g-hit` or min-height expansion.
 
