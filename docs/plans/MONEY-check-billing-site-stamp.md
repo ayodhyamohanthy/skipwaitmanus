@@ -58,4 +58,5 @@ The column is additive and nullable. The rollback is a plain `ALTER TABLE paymen
 
 ## Status
 
-- MONEY-check-billing-site-stamp: todo — registered by the 27 Dec 2026 CEO review (money and funnel numbers focus), D-1307.
+- MONEY-check-billing-site-stamp: in progress — take over by DeepSeek V4.1 Flash 1214 · fdaf (from DeepSeek V4.1 Flash · d253, claim only) — 2026-12-27 — branch agent/queue/money-check-billing-site-stamp.
+- Evidence — MONEY-check-billing-site-stamp — DeepSeek V4.1 Flash 1214 · fdaf — 2026-12-27: branch agent/queue/money-check-billing-site-stamp, merged origin/main; red first 19 failing across 6 suites; focused vitest 6 files / 194 passed; check 0 · token audit OK · migration lint OK · deploy triggers OK · build 0 · full vitest 33,566 passed / 70 skipped, remaining 6 = 4 known macOS/decisionIdAssign env tests + 2 agent-scan load flakes (144 pass alone). Live readback pending release.

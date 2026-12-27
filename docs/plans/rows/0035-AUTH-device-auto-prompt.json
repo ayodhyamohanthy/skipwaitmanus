@@ -1,0 +1,32 @@
+{
+  "id": "AUTH-device-auto-prompt",
+  "title": "Seekers: the device offers its saved account from the first visit (passkey sheet on arrival where one exists, otherwise Google One Tap/FedCM 'Continue as <email>'), verified on the server to the same canonical person; referrers only their work-email passkey; behind DEVICE_AUTO_PROMPT_ENABLED (off)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-device-auto-prompt.md",
+  "tier": 1,
+  "lane": "auth-device-auto-prompt",
+  "branch": "agent/queue/auth-device-auto-prompt",
+  "status": "done",
+  "syncedTo": "D-511",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/auth/**",
+    "client/src/_core/auth.tsx",
+    "client/src/App.tsx",
+    "server/_core/googleOneTap.ts",
+    "server/_core/googleOneTap.test.ts",
+    "server/_core/workosAuth.ts",
+    "server/_core/index.ts",
+    "shared/deviceAutoPrompt.ts",
+    "shared/deviceAutoPrompt.test.ts",
+    "client/src/pages/loginRule.test.tsx",
+    "client/src/pages/signIn.test.tsx",
+    "client/src/pages/goal/sign-in/**",
+    ".env.example",
+    "src/worker.ts",
+    "e2e/device-auto-prompt.e2e.ts",
+    "docs/plans/AUTH-device-auto-prompt.md"
+  ],
+  "note": "Packet docs/plans/AUTH-device-auto-prompt.md (D-510, owner's say-so on the login rule). Once per visit, 14 days quiet after a dismissal, never on referrer surfaces except the work-email passkey (D-408). Build and test with a test Google client ID; the owner's production client ID is his dashboard step. No secret, no spend.",
+  "epic": "AUTH-device-auto-prompt"
+}

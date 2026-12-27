@@ -1,0 +1,11 @@
+{
+  "id": "FND-6",
+  "title": "Correct the stale status cells of the Oct 15-17 rows from evidence on main",
+  "row": "FND-6",
+  "packet": "docs/plans/FND-6-row-status-audit.md",
+  "tier": 3,
+  "lane": "docs-status",
+  "branch": "agent/queue/fnd6-row-audit",
+  "status": "done",
+  "dependsOn": []
+}

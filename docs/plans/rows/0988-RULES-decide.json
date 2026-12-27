@@ -1,0 +1,28 @@
+{
+  "row": "RULES-decide",
+  "packet": "docs/plans/RULES-referrer-posts.md",
+  "syncedTo": "D-517",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RULES-decide",
+  "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
+  "tier": 1,
+  "lane": "referrer-post-rules",
+  "branch": "agent/queue/rules-decide-20261214",
+  "dependsOn": [
+    "RULES-ask"
+  ],
+  "owns": [
+    "docs/plans/RULES-referrer-posts.md",
+    "docs/plans/assignments.json",
+    "server/firstLookRelease.ts",
+    "server/firstLookRelease.test.ts",
+    "client/src/components/opportunities/PostRulesReview.tsx",
+    "client/src/components/opportunities/postRulesReview.test.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.postRules.test.tsx"
+  ],
+  "priority": "P0",
+  "priorityBy": "D-517",
+  "note": "Amends D-220 for requests on posts with rules only; requests on posts without rules are released as today."
+}

@@ -107,9 +107,13 @@ import {
   agentResumesResponseSchema,
   agentResumeUploadResponseSchema,
   agentResumeClearResponseSchema,
+  agentRequestResumesResponseSchema,
+  agentResumeRemoveResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
   type AgentResumeClearResponse,
+  type AgentRequestResumesResponse,
+  type AgentResumeRemoveResponse,
   agentAtsConsentViewSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
@@ -623,6 +627,18 @@ export type SeekerAgentRouteDeps = {
    * stay single-sourced. Optional so an older caller answers 503 until wired.
    */
   clearResumes?: (userId: number) => Promise<{ cleared: number }>;
+  /**
+   * D-443 (2), D-1321 (AGENT-ACT-resume-remove): the owner-scoped resumes attached to the
+   * grant owner's own referral request (`listOwnedReferralRequestResumes returns null for a
+   * foreign or unknown request`) and the person's own removal semantics
+   * (`removeOwnedReferralRequestAttachment` + stored-object delete + `document.removed`
+   * activity, ASK-resume-remove D-1263), always on the grant owner's user id. Optional so
+   * an older caller answers 503 temporarily_unavailable until wired.
+   */
+  requestResumes?: {
+    list: (userId: number, requestId: number) => Promise<Array<{ id: number; fileName: string; createdAt: Date }> | null>;
+    remove: (userId: number, requestId: number, attachmentId: number) => Promise<{ removed: true } | undefined>;
+  };
   /**
    * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based profile and
    * reason suggestions (`runResumeAutofill`), always on the grant owner's user id; the
@@ -4098,6 +4114,87 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-remove (D-443 (2), D-1321): resumes attached to the grant owner's request ----
+  // Same owner-scoped view and removal the person's DELETE /api/documents/:attachmentId route
+  // gives (ASK-resume-remove, D-1263): any live grant may list the grant owner's own
+  // request-attached resumes; removing one needs the `send` scope and leaves the request open.
+  // Responses carry only the resume id, file name and upload time, never a file key, signed URL,
+  // MIME type or size; audit detail names only the request and attachment ids.
+  const requestResumeIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d*$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/resumes", agentActLimit, async (req, res) => {
+    const action = "agent.request_resumes_list";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = requestResumeIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!deps.requestResumes) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const rows = await deps.requestResumes.list(grant.userId, requestId);
+      if (rows === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "not_available" });
+      }
+      const view: AgentRequestResumesResponse = agentRequestResumesResponseSchema.parse({ resumes: rows.map(resumeView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+  });
+
+  app.delete("/api/agent/v1/requests/:requestId/resumes/:attachmentId", agentActLimit, async (req, res) => {
+    const action = "agent.request_resume_remove";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.resumeRemoveScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeRemoveScope });
+    }
+    const requestId = requestResumeIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const attachmentId = requestResumeIdOf(req.params.attachmentId);
+    if (attachmentId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} invalid attachment id` });
+      return noStore(res).status(400).json({ error: "Invalid document reference" });
+    }
+    const detail = `request ${requestId} attachment ${attachmentId}`;
+    if (!deps.requestResumes) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.requestResumes.remove(grant.userId, requestId, attachmentId);
+      if (!result) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "not_available" });
+      }
+      const view: AgentResumeRemoveResponse = agentResumeRemoveResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
     }
   });
 

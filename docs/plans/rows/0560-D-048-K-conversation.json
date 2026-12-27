@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-conversation",
+  "title": "Delete the old conversation design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-conversation",
+  "branch": "agent/queue/d048-k-conversation",
+  "status": "done",
+  "syncedTo": "D-359",
+  "dependsOn": [
+    "D-048-R-conversation"
+  ],
+  "owns": [
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+    "client/src/pages/referralConversation.test.tsx",
+    "client/src/pages/referralConversation.shareWin.test.tsx",
+    "client/src/components/thread/**"
+  ],
+  "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: conversation. Built by D-048-p3-conversation; released by D-048-R-conversation (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up.",
+  "epic": "D-048-p3"
+}

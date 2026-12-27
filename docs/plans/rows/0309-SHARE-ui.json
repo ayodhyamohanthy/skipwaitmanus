@@ -1,0 +1,38 @@
+{
+  "id": "SHARE-ui",
+  "title": "Connect sent requests to explicit sharing and normal verified review",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-ui",
+  "branch": "agent/queue/share-ui",
+  "status": "done",
+  "syncedTo": "D-507",
+  "dependsOn": [
+    "SHARE-api"
+  ],
+  "owns": [
+    "client/src/components/requests/RequestShareSheet.tsx",
+    "client/src/components/requests/RequestShareSheet.test.tsx",
+    "client/src/components/requests/requestSharingApi.ts",
+    "client/src/components/requests/requestSharingApi.test.ts",
+    "client/src/pages/RequestShare.tsx",
+    "client/src/pages/requestShare.test.tsx",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.share.test.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/askDrawer.share.test.tsx",
+    "client/src/App.tsx",
+    "client/src/lib/clarity.ts",
+    "client/src/lib/clarity.test.ts",
+    "functions/_middleware.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "vite.config.ts",
+    "design/goal-ui/captures/request-sharing/",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures. D-507: the preview shown before Create share link comes from GET …/share-link/preview and Create sends its publicationDigest; mint a fresh operationId per preview and keep it across that preview's retries; preview_changed shows the new preview; active metadata with publicationCurrent:false explains the company or role details changed and offers revoke, then a new preview.",
+  "epic": "ROADMAP"
+}

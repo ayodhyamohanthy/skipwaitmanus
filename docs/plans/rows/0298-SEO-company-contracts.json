@@ -1,0 +1,20 @@
+{
+  "id": "SEO-company-contracts",
+  "title": "Lock company SEO identity, public document, indexing and publication contracts (v1, D-426/D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-company-pages.md",
+  "tier": 2,
+  "lane": "seo-company-contracts",
+  "branch": "agent/queue/seo-company-contracts",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "shared/companySeo.ts",
+    "shared/companySeo.test.ts",
+    "docs/plans/SEO-company-pages.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet section 4: strict bounded public DTO, directory/domain canonical identity, honest presence and demand, real-job freshness/indexability and storage blueprint. COMPANY_SEO_ENABLED starts false. No runtime collection or release.",
+  "epic": "ROADMAP"
+}

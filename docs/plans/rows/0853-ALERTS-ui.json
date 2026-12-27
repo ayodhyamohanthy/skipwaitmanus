@@ -1,0 +1,38 @@
+{
+  "id": "ALERTS-ui",
+  "title": "Seeker job & referrer-arrival digest: goal-native Saved Searches on /alerts and one-tap Alert me on search results (D-455, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-referrer-joins.md",
+  "tier": 2,
+  "lane": "alerts-ui",
+  "branch": "agent/queue/alerts-ui",
+  "status": "done",
+  "syncedTo": "D-506",
+  "dependsOn": [
+    "ALERTS-contracts",
+    "D-048-K-kit-saved-alerts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/alerts/SavedJobAlerts.tsx",
+    "client/src/components/alerts/savedJobAlerts.test.tsx",
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/pages/explore/SaveSearchAlertButton.tsx",
+    "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+    "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "client/src/pages/alertsGoal.test.tsx",
+    "shared/seekerJobAlerts.ts",
+    "shared/seekerJobAlertsWire.test.ts",
+    "client/src/components/alerts/savedJobAlertsApi.ts",
+    "client/src/components/alerts/savedJobAlertsApi.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/ALERTS-referrer-joins.md",
+    "docs/plans/assignments.json",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/test/goalPagesBoundary.test.ts"
+  ],
+  "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false. Owns the exact /explore and /jobs mounts and their tests (a component alone mounts nothing); the CRUD wire envelope it calls is pinned in shared/seekerJobAlerts.ts for ALERTS-backend. Landed: PR #2463 merged as a5270bf22 on green required CI (Claude Code · db76, 2026-12-11); the switch stays off until its release row."
+}

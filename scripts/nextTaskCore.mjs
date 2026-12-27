@@ -157,7 +157,7 @@ const RESERVED = ["agent/review/", "agent/heartbeat/", "agent/architect/", "agen
 /** Marker-only refs nobody commits work to; local copies of them are never "your work". */
 const MARKER_ONLY = ["agent/review/", "agent/heartbeat/", "agent/reports/", LAND_SLOT];
 
-/** PICKER-bug-issues: issue rows are live GitHub work, not rows persisted in assignments.json. */
+/** PICKER-bug-issues: issue rows are live GitHub work, not rows persisted in docs/plans/rows/. */
 export const BUG_ISSUE_PAGE_SIZE = 100;
 export const BUG_ISSUE_PACKET = "docs/plans/QA-automated-testers.md";
 export const BUG_ISSUE_LANE = "picker-bug-issues";
@@ -1011,6 +1011,74 @@ export function mergeDecisionRegister(entries) {
   return [...entries].sort((a, b) => a.number - b.number);
 }
 
+/**
+ * PROCESS-assignments-per-row (D-1267): the row register is a directory, one file per row, the way decisions
+ * became one file per decision on 22 Dec 2026. `docs/plans/rows/<number>-<row-id>.json` holds one row object
+ * verbatim; `docs/plans/rows/_meta.json` holds the register's top-level fields. The number prefix keeps the
+ * queue's FIFO order (the old array order) and keeps two ids that differ only by case apart on a
+ * case-insensitive filesystem; two lanes adding rows still write different files and never conflict.
+ */
+export const ROWS_DIR = "docs/plans/rows";
+export const ROWS_META = "docs/plans/rows/_meta.json";
+
+/** One row file's canonical bytes: literal Unicode, two-space indent, one final newline. */
+export const canonicalRowJson = row => `${JSON.stringify(row, null, 2)}\n`;
+
+/** The file name for a row at a position in the register: 4-digit number prefix, then the row id. */
+export const rowFileName = (index, id) => `${String(index).padStart(4, "0")}-${id}.json`;
+
+/** Row files sort by their number prefix, then by name; a file without a number sorts after numbered ones. */
+export function rowFileOrder(a, b) {
+  const number = name => {
+    const match = /^(\d+)-/.exec(name);
+    return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+  };
+  return number(a) - number(b) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+/** One row file parsed: a JSON object carrying a non-empty string id. */
+export function parseRowFile(text, name = "row file") {
+  let row;
+  try { row = JSON.parse(text); } catch (error) { throw new Error(`${name} is not valid JSON: ${error.message}`); }
+  if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error(`${name} must hold one task row object`);
+  if (typeof row.id !== "string" || row.id.trim() === "") throw new Error(`${name} has no "id"`);
+  return row;
+}
+
+/** The row files in `dir`, in register order. A missing directory is an empty register. */
+export function rowFilesIn(dir = ROWS_DIR) {
+  let names;
+  try { names = readdirSync(dir); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  return names
+    .filter(name => name.endsWith(".json") && !name.startsWith("_"))
+    .sort(rowFileOrder)
+    .map(name => ({ name, row: parseRowFile(readFileSync(`${dir}/${name}`, "utf8"), `${dir}/${name}`) }));
+}
+
+/** The register's top-level fields from `_meta.json`; a missing file is an empty object. */
+export function rowMetaIn(dir = ROWS_DIR) {
+  let raw;
+  try { raw = readFileSync(`${dir}/_meta.json`, "utf8"); } catch (error) { if (error.code === "ENOENT") return {}; throw error; }
+  let meta;
+  try { meta = JSON.parse(raw); } catch (error) { throw new Error(`${dir}/_meta.json is not valid JSON: ${error.message}`); }
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error(`${dir}/_meta.json must hold the register's top-level fields`);
+  return meta;
+}
+
+/** The register as the old single-file document shape: top-level fields plus `tasks` in file order. */
+export function rowRegisterFromFiles(metaText, files) {
+  let meta;
+  try { meta = JSON.parse(metaText); } catch (error) { throw new Error(`_meta.json is not valid JSON: ${error.message}`); }
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("_meta.json must hold the register's top-level fields");
+  const rows = [...files].sort((a, b) => rowFileOrder(a.name, b.name)).map(file => parseRowFile(file.text, file.name));
+  return { ...meta, tasks: rows };
+}
+
+/** The working-tree register: `_meta.json` plus every row file, in register order. */
+export function readRowRegister(dir = ROWS_DIR) {
+  return { ...rowMetaIn(dir), tasks: rowFilesIn(dir).map(file => file.row) };
+}
+
 /** Every problem with the task list, or [] when it is valid. register: parseDecisionRegister output. */
 export function validateAssignments(doc, packetExists, register = null) {
   const errors = [];
@@ -1178,9 +1246,9 @@ export function reviewNeeded({ tier, paths }) {
 /** A view's review need: its pull request's changed paths when the loader read them for this tip, else its declared tier. */
 export const needsReview = v => INDEPENDENT_REVIEW_REQUIRED && reviewNeeded({ tier: v.task.tier, paths: v.reviewPaths });
 
-/** D-412 (3): a documentation path for one row: its packet, the task list, anything under docs/, or any Markdown file. */
+/** D-412 (3): a documentation path for one row: its packet, the row register under docs/plans/rows/, anything under docs/, or any Markdown file. */
 const isDocPath = (path, task) => typeof path === "string" && path !== ""
-  && (path === task.packet || path === "docs/plans/assignments.json" || path.startsWith("docs/") || /\.md$/i.test(path));
+  && (path === task.packet || path.startsWith("docs/") || /\.md$/i.test(path));
 
 /**
  * D-412 (3) (owner, Nov 27): a pull request whose every changed path is documentation, on a row whose `owns` names at
@@ -1517,7 +1585,7 @@ export function decisionsSince(register, syncedTo) {
 function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, claimant, avoid = new Set(), register = null, provenance = null, only = null, noAhead = false, fixMainMerges = [] }) {
   // PICKER-claim-task (D-353 (2)): `--task <id>` restricts the pick to that one task; anything it cannot be handed is refused.
   const target = only ? tasks.find(t => t.id === only) ?? null : null;
-  if (only && !target) return { kind: "ineligible", task: null, id: only, reason: `no task ${only} in docs/plans/assignments.json` };
+  if (only && !target) return { kind: "ineligible", task: null, id: only, reason: `no task ${only} in docs/plans/rows/` };
   const refuse = reason => ({ kind: "ineligible", task: target, reason });
   if (mainCi.state === "unknown") return { kind: "stop", reason: "cannot read main's CI runs from GitHub; nothing may be picked or pushed until it is known (D-082)" };
   // D-324 (owner, Nov 11: "0 waits 0 blocks"): red main holds every LANDING, not every session. Its one fix is still
@@ -2404,7 +2472,6 @@ export function releaseLandingHold(release) {
 export function isDocumentPath(path) {
   if (typeof path !== "string" || path.length === 0) return false;
   if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
-  if (path === "docs/plans/assignments.json") return true;
   if (path.endsWith(".md") && !path.includes("/")) return true;
   if (!path.startsWith(".github/")) return false;
   const underGithub = path.slice(".github/".length);

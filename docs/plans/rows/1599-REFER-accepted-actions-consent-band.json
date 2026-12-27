@@ -1,0 +1,21 @@
+{
+  "id": "REFER-accepted-actions-consent-band",
+  "title": "The accepted conversation's action row does not pay the consent band, so the fixed consent card covers Mark as referred and I can't refer this after all on a first-visit phone — the device lane's step-back cleanup fails on the card intercepting pointer events every run",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-accepted-actions-consent-band.md",
+  "tier": 2,
+  "lane": "refer-accepted-actions-consent-band",
+  "branch": "agent/queue/refer-accepted-actions-consent-band",
+  "status": "done",
+  "syncedTo": "D-1304",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "docs/plans/REFER-accepted-actions-consent-band.md",
+    "docs/plans/tasks/1491-REFER-accepted-actions-consent-band.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-153), 27 Dec 2026, main a40070b1b. Issue #5814 (26 Dec 2026, Galaxy S23 Ultra device lane) recorded the fixed consent card covering the accept step's acknowledgement checkbox on /conversation/:id; 23b54ae2a (on main) fixed ReferrerConversation by giving its four inline decision steps STEP_CLASS \"mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]\" (ReferrerConversation.tsx:135, used at :300/:317/:329/:339; pinned in ReferrerConversation.rules.test.tsx:101-103), paying the band CookieConsent.tsx:186 publishes as --sw-consent-height and phones keep pinned (CARD_FLOATING :124 z-[60] data-cookie-consent, no yield on phones :218-221). The accepted action row at ReferrerConversation.tsx:292 (<div className=\"mt-3 flex flex-wrap items-center gap-2\"> holding Mark as referred :293, Need 3 more days :294 and I can't refer this after all :295) carries no band classes. Real-device evidence: run 52063857041 (live-qa-devices-live, head 2e58da743) Android 05:51:44Z cleanup failed — locator resolved to the button, then <div role=\"dialog\" data-cookie-consent=\"true\" aria-label=\"Cookie choices\"> intercepted pointer events, 45s timeout, request 466 undone via API; iOS 05:46:17Z same cleanup failed (No elements found for selector internal:role=button[name=/I can.t refer this after all/]), request 465 undone via API. Same cleanup failure in runs 52062848305, 52060635350, 52055918968, 52049318795. e2e/devices/journeys.ts:622-629 cleanup signs out (clearing localStorage so the consent choice is lost), signs in, opens /conversation/:id and clicks the step-back button; the journey test itself passes (accept step pays the band). No row/decision/open PR covers it (checked 27 Dec 2026 on main a40070b1b: #5849 is the /queue accept step, #5893 the ethics label box, #5799 dismisses the card before the accept step in the journey only). Fix per packet: give the accepted action row the band classes the four inline steps use (scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]) so its buttons clear the card; red-first test in ReferrerConversation.rules.test.tsx asserting the accepted row carries both classes; keep flow, copy, aria and focus unchanged. No server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/REFER-accepted-actions-consent-band.md."
+}
