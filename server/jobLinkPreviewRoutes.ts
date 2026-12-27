@@ -1,6 +1,6 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl, smartRecruitersJobLinkFromUrl } from "../shared/jobLinkHosts";
 import { ownJobPageId } from "../shared/jobPath";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
@@ -170,13 +170,26 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
         }
       }
       // START-workday-catalog-preview (D-1308): a Workday-hosted link that matches an open catalog row
-      // answers from that row (read-only, never fetching the host); every other forbidden host and every
-      // link with no match keeps today's forbidden-host answer.
+      // answers from that row (read-only, never fetching the host); any link with no match keeps today's
+      // forbidden-host answer.
       if (!result && forbidden && deps.lookupCatalogJobByUrl && isWorkdayCatalogHost(host)) {
         try {
           const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJobByUrl(canonicalUrl));
           if (match) result = catalogPreview(canonicalUrl, match);
         } catch { /* A catalog read failure falls back to today's forbidden-host answer. */ }
+      }
+      // START-smartrecruiters-preview (D-1296): a SmartRecruiters job link the catalog holds answers
+      // from its verified catalog row by board token and posting id. The host stays forbidden and is
+      // never fetched; a miss, timeout or error falls through to today's forbidden-host answer. Every
+      // other forbidden host never reaches the catalog lookup.
+      if (!result && forbidden && deps.lookupCatalogJob) {
+        const job = smartRecruitersJobLinkFromUrl(canonicalUrl);
+        if (job) {
+          try {
+            const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJob(job));
+            if (match) result = catalogPreview(canonicalUrl, match);
+          } catch { /* A catalog read failure falls back to today's answer. */ }
+        }
       }
       if (!result) {
         result = forbidden

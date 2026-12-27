@@ -28,6 +28,7 @@ import {
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
+import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
@@ -175,6 +176,64 @@ async function signOut(page: Page): Promise<void> {
   await page.context().clearCookies();
 }
 
+const REVIEWER_FORM_LABEL = "Review account email";
+const REVIEWER_FORM_ATTEMPTS = 3;
+const REVIEWER_FORM_RETRY_GAP_MS = 1_000;
+
+/**
+ * SUSPENDED-signin-ios-form: on the iPhone the suspended journey's navigation after signOut ended at the home page
+ * instead of /reviewer-sign-in (runs 51806660160 and 52049318795: the step failed at getByLabel('Review account email')
+ * with the device on https://skipwait.me/), while the same device signed in through the same form in the same run's
+ * ask-and-accept journey and /reviewer-sign-in answers 200 with its own shell. The product did not redirect; the
+ * navigation did not arrive. Open the form by waiting for the form itself, and when the page lands anywhere else or a
+ * redirect moved it, navigate again (bounded) before the journey fails. The redirect chain is named in the error so a
+ * product redirect still reads differently from an incomplete journey navigation.
+ */
+export async function openReviewerSignInForm(
+  page: Page,
+  { attempts = REVIEWER_FORM_ATTEMPTS, timeoutMs = STEP_TIMEOUT, gapMs = REVIEWER_FORM_RETRY_GAP_MS } = {},
+): Promise<void> {
+  const redirects: string[] = [];
+  const broken: string[] = [];
+  type ResponseLike = { status(): number; url(): string; headers(): Record<string, string> };
+  const onResponse = (response: ResponseLike) => {
+    const status = response.status();
+    if (status >= 300 && status < 400) {
+      redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+    }
+    if (status >= 400) broken.push(`${status} ${new URL(response.url()).pathname}`);
+  };
+  page.on("response", onResponse as never);
+  try {
+    let lastError = "";
+    let landed = "";
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+        landed = page.url();
+        const pathname = new URL(landed).pathname.replace(/\/+$/, "") || "/";
+        // A redirect or a missed arrival cannot show the form on another path: retry at once rather than waiting out
+        // the whole form timeout on the wrong page.
+        if (pathname === "/reviewer-sign-in") {
+          // Wait for the form itself, not the document: it is client-rendered, so a document that answered is not proof.
+          const visible = await page.getByLabel(REVIEWER_FORM_LABEL)
+            .waitFor({ state: "visible", timeout: timeoutMs })
+            .then(() => true).catch(() => false);
+          if (visible) return;
+        }
+      } catch (error) {
+        lastError = (error as Error)?.message ?? String(error);
+      }
+      if (attempt < attempts) await page.waitForTimeout(gapMs);
+    }
+    throw new Error(`the reviewer sign-in form did not appear after ${attempts} attempts at /reviewer-sign-in (the device showed ${landed || page.url()})`
+      + `${lastError ? ` [last error: ${lastError.slice(0, 200)}]` : ""}`
+      + ` [redirects: ${redirects.join(" | ") || "none"}] [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
+  } finally {
+    page.off("response", onResponse as never);
+  }
+}
+
 /** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
 async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await signOut(page);
@@ -264,9 +323,7 @@ async function clickPointReport(page: Page, name: string): Promise<string> {
 }
 
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
-  await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
-  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+  await openReviewerSignInForm(page);
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
@@ -706,12 +763,16 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const vouch = group.getByRole("group", { name: "How do you know this person?" });
       const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
       try {
-        await expect.poll(async () => vouchRadio.evaluate(async element => {
-          const box = () => { const rect = element.getBoundingClientRect(); return `${Math.round(rect.x)},${Math.round(rect.y)}`; };
-          const first = box();
-          await new Promise(resolve => setTimeout(resolve, 150));
-          return box() === first ? "still" : first;
-        }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
+        // QA-device-accept-stability-ios (D-1319): the box is read by a synchronous evaluate and compared in Node.
+        // The first version polled an async locator.evaluate with a sleep inside; over the iOS bridge that promise
+        // comes back as {} (runs 52076315226, 52081756675), so the poll could never equal "still" on iPhone.
+        await expect(vouchRadio).toBeVisible({ timeout: STEP_TIMEOUT });
+        await waitForStillBox(() => page.evaluate(selector => {
+          const radio = document.querySelector<HTMLInputElement>(selector);
+          if (!radio) return null;
+          const rect = radio.getBoundingClientRect();
+          return `${Math.round(rect.x)},${Math.round(rect.y)}`;
+        }, ACCEPT_VOUCH_RADIO_SELECTOR), { timeoutMs: STEP_TIMEOUT });
         await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
         await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
       } catch (error) {
@@ -839,15 +900,22 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
-      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+      await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
-      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+      const refusal = page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/);
+      // QA-device-hit-checks (24 Dec 2026): on a real Android device the open soft keyboard shrinks the visual viewport
+      // after the password is filled and the click's hit test lands on the paragraph behind the button (run 52049318795
+      // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
+      // stays as the fallback after the keyboard is put away.
+      await page.getByLabel("Password", { exact: true }).press("Enter");
+      if (!(await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+        await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+      }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
-      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(refusal).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });

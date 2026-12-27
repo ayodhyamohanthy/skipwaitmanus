@@ -226,6 +226,20 @@ describe("extension entry on the real Goal start page", () => {
     expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("shows the catalog role title for a catalog-listed SmartRecruiters link (START-smartrecruiters-preview, D-1296)", async () => {
+    const smartRecruiters = "https://jobs.smartrecruiters.com/BoschGroup/744000169037209";
+    enter(smartRecruiters);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: smartRecruiters, status: "fresh", employerConfidence: "verified", companyDomain: "bosch.com", companyName: "Bosch",
+      roleTitle: "仓库主管（济南）_VM", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Bosch · 仓库主管（济南）_VM");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+  });
+
   it("keeps the existing warning for a hosted link that was never checked (START-catalog-preview control)", async () => {
     enter(LINK);
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({

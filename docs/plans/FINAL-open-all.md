@@ -597,3 +597,29 @@ deliberate-off decision**. No new row is needed.
   `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
   `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
   `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+
+### 5.17 December 27 recount (later): still no dark switch, 284 commits after §5.16 (D-481)
+
+Recounted on main `274e0b0b6`, 284 commits after §5.16's `b05c337c0d`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. No new row is needed.
+
+- **No dark switch was added in these 284 commits.** The only switch-file commit in the range is the PERF refactor
+  (`21d69bb3b`) that moved the four client route flags into `shared/clientRouteFlags.ts`; all four are still `true`
+  (`WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`).
+- **Off in production — the same set as §5.16.** `ENABLE_ADMIN_BOOTSTRAP` (off by design), `GROUP_PLAN_ENABLED` and
+  `VITE_GROUP_PLAN` (`GROUP-release`, owner), `VITE_REASONS_COACH_ENABLED` (`REASONS-coach-release`, owner; the
+  server flag is on — the deliberate hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`, owner). The
+  deliberately off constants are unchanged from §5.15: `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`,
+  `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD`
+  (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Finishing rows — unchanged from §5.16.** `FREE-credits-card-gate` is done, `FREE-credits-card-release` is
+  `owner`; the other finishing rows keep the status §5.16 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).

@@ -214,6 +214,17 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Sr. Backend Engineer at Zapier");
   });
 
+  it("names the role for a catalog-listed SmartRecruiters link the board never fetched (START-smartrecruiters-preview, D-1296)", () => {
+    const url = "https://jobs.smartrecruiters.com/BoschGroup/744000169037209";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "bosch.com", companyName: "Bosch",
+      roleTitle: "仓库主管（济南）_VM", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: 仓库主管（济南）_VM at Bosch");
+    expect(jobLinkLine({ url, preview: catalog, company: WIPRO })).toBe("This posting looks like Bosch’s, not Wipro’s.");
+  });
+
   it("says a closed catalog job is no longer listed without hiding the role (START-catalog-preview, D-754)", () => {
     const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
     const closed = preview(url, {
