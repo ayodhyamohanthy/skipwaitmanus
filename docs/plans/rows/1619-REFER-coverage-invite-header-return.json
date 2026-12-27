@@ -15,6 +15,7 @@
     "client/src/lib/referrerSignIn.test.ts",
     "client/src/components/AppShell.tsx",
     "client/src/components/appShell.test.tsx",
+    "client/src/pages/loginRule.test.tsx",
     "docs/plans/REFER-coverage-invite-header-return.md",
     "docs/plans/rows/1619-REFER-coverage-invite-header-return.json"
   ],

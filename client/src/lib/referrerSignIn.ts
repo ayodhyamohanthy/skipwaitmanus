@@ -54,22 +54,40 @@ export function referDoorSignInReturnTo(search: string): string {
   return safeReturnTo(params.get("returnTo"));
 }
 
+/** The query of a safe `/referrer?...` path, or null for any other path or unsafe value. */
+function referrerPageQuery(currentPath: string): URLSearchParams | null {
+  const safe = safeReturnTo(currentPath);
+  if (safe === "/referrer-setup") return null;
+  const queryAt = safe.indexOf("?");
+  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
+  if (path !== "/referrer") return null;
+  return new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+}
+
 /**
  * REFER-request-verify-return (D-1281): the safe return target for a referrer page's current path
  * and query. A `/referrer?request=<n>` with a positive safe-integer request is kept (base-10
- * digits, the same rule as referDoorRequestId).
- * REFER-coverage-invite-header-return (D-1340): a coverage invite link (`company` + `invite`) keeps
- * its normalised company and invite code through the door and sign-in so verify-work-email can
- * fulfil the invitation (D-1004); a valid request still wins. Anything unsafe or off-origin falls
- * back to the referrer setup default.
+ * digits, the same rule as referDoorRequestId); anything unsafe or off-origin falls back to the
+ * referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
-  const safe = safeReturnTo(currentPath);
-  if (safe === "/referrer-setup") return safe;
-  const queryAt = safe.indexOf("?");
-  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
-  if (path !== "/referrer") return "/referrer-setup";
-  const query = new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+  const query = referrerPageQuery(currentPath);
+  if (!query) return "/referrer-setup";
+  const request = referDoorRequestId(query.get("request"));
+  return request === null ? "/referrer-setup" : `/referrer?request=${request}`;
+}
+
+/**
+ * REFER-coverage-invite-header-return (D-1340): the safe return target for a referrer shell's
+ * door links (Sign in and Refer / Give a referral). A valid `request` is kept as
+ * referrerPageReturnTo does; otherwise a coverage invite link (`company` + `invite`) keeps its
+ * normalised company and invite code through the door and sign-in so verify-work-email can
+ * fulfil the invitation (D-1004). Anything unsafe or off-origin falls back to the referrer setup
+ * default.
+ */
+export function referrerDoorReturnTo(currentPath: string): string {
+  const query = referrerPageQuery(currentPath);
+  if (!query) return "/referrer-setup";
   const request = referDoorRequestId(query.get("request"));
   if (request !== null) return `/referrer?request=${request}`;
   const company = normalizeAlertDomain(query.get("company"));
