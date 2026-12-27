@@ -52,3 +52,4 @@ Not in scope: adding a description reader for any provider (separate supply work
 ## Status
 
 - JOBS-description-no-reader: todo — registered by CEO review (decision file `D-1301`, 27 Dec 2026) — DeepSeek · d1ee — no implementation yet.
+- JOBS-description-no-reader: re-synced to D-1301 (D-202) — ZCode DeepSeek V4.1 Flash 1214 · 5dd9 — 2026-12-27 — read D-1296 and D-1301 in full: D-1301 is this row's own registration decision and matches the packet (scope, owns, evidence, ruling, acceptance); D-1296 registers START-smartrecruiters-preview (job-link preview on /start and /ask) and does not change this packet; the code paths the packet cites (server/jobDescriptionSources.ts:55-83,156,280, shared/jobDescription.ts:42, client/src/pages/jobs/JobDescription.tsx:35) are unchanged on main `f45d02701`; no code change. `syncedTo: D-1301`.

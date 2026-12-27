@@ -39050,7 +39050,7 @@
       "lane": "jobs-description-no-reader",
       "branch": "agent/queue/jobs-description-no-reader",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1301",
       "dependsOn": [],
       "owns": [
         "server/jobDescriptionSources.ts",
