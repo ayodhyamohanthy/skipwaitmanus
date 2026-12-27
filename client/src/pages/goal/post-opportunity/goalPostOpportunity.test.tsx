@@ -83,7 +83,7 @@ describe("Goal /post-opportunity access gate", () => {
     vi.stubGlobal("fetch", vi.fn(async () => fail(503, { error: "We could not check your work-email verification." })));
     renderPost();
     expect(await screen.findByText("We couldn’t check your company access")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy());
     expect(screen.queryByText("Verify your work email first.")).toBeNull();
     expectPageHeading("Post an opportunity");
   });

@@ -1,6 +1,6 @@
 # I18N-language-control: the live locale landings carry no way to change language
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** Decision [D-1295](../decisions/D-1295.md) · `agent/queue/i18n-language-control` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** Decision [D-PENDING-i18n-language-control](../decisions/D-PENDING-i18n-language-control.md) (id assigned at landing, D-1275) · `agent/queue/i18n-language-control` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A Spanish- or Portuguese-speaking seeker arrives on `/es` or `/pt-br` from a search result or a shared link. The page is in their language, but there is no visible control to reach the English site, the other locale, or any translated guide — the relationship exists in the page head for crawlers (`hreflang`), not for the person reading it. They should be able to see the site in another language in one tap, without losing their place, and a reader on an English page should be able to find the Spanish and Portuguese twins. (Uncertainty reduction and lower effort, `docs/PSYCHOLOGY.md`.)
 
@@ -61,4 +61,4 @@ Code read on main `eb807b900`:
 
 ## Status
 
-- I18N-language-control: todo — registered by CEO review (decision file `D-1295`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 9fe8 — no implementation yet.
+- I18N-language-control: todo — registered by CEO review (decision file `D-PENDING-i18n-language-control.md`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 9fe8 — no implementation yet.
