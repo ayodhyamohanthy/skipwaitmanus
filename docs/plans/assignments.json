@@ -38689,7 +38689,7 @@
       "packet": "docs/plans/REFER-request-verify-return.md",
       "tier": 2,
       "lane": "refer-request-verify-return",
-      "branch": "agent/queue/refer-request-verify-return",
+      "branch": "agent/queue/refer-request-verify-return-20261227",
       "status": "todo",
       "syncedTo": "D-1286",
       "dependsOn": [],
