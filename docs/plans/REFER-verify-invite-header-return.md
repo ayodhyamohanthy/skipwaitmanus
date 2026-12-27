@@ -53,4 +53,4 @@
 
 ## Status
 
-- REFER-verify-invite-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in), 27 Dec 2026, main `3ac26a5ed`; no implementation yet.
+- REFER-verify-invite-header-return: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 63de — 2026-12-27 — branch agent/queue/refer-verify-invite-header-return
