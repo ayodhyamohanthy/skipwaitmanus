@@ -56,3 +56,10 @@ Not in scope: the company name, H1, functions line, jobs, presence, SEO metadata
 ## Status
 
 - COMPANY-seo-initials: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ad1 — 2026-12-27 — branch agent/queue/company-seo-initials
+- COMPANY-seo-initials: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ad1 — 2026-12-27 — branch agent/queue/company-seo-initials
+- Evidence — COMPANY-seo-initials — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ad1 — 2026-12-27
+  Branch agent/queue/company-seo-initials @ 8062bd248, merged with origin/main 4a5bd6c4c
+  Red first: 3 failing before the fix in client/src/pages/companySeo.test.tsx (ST, SK, KO; 17 existing passed)
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest companySeo.test.tsx 20 passed / 0 skipped / 0 failed · build 0; full suite 33,922 passed / 70 skipped / 11 failed (7 load flakes pass alone; 3 env+base branchHygiene/syncClone/syncTidy; decisionIdAssign from origin/main's pending file; employerBillingPrefetch pre-existing main failure, fails on untouched base clone and fixed by #6109)
+  Live: pending deployment
+  Left out / follow-ups: none
