@@ -472,13 +472,20 @@ export default function GoalEmailReviewAction() {
         {accepted && savedVouch ? (
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{VOUCH_QUESTION} <span className="text-g-ink">{vouchLabel(savedVouch)}</span> · only you see this answer.</p>
         ) : null}
-        {accepted ? null : (
+        {accepted ? (
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">You can now continue privately with this Job Seeker.</p>
+        ) : (
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">
             This referral request remains open to other verified colleagues.
           </p>
         )}
-        <div className="mt-6">
-          <GoalButton variant="primary" className="w-full" onClick={() => go("/inbox")}>
+        <div className="mt-6 grid gap-2">
+          {accepted && requestId ? (
+            <GoalButton variant="primary" className="w-full" onClick={() => go(`/conversation/${requestId}?from=inbox`)}>
+              Message Job Seeker
+            </GoalButton>
+          ) : null}
+          <GoalButton variant={accepted && requestId ? "ghost" : "primary"} className="w-full" onClick={() => go("/inbox")}>
             Open My Company Inbox
           </GoalButton>
         </div>

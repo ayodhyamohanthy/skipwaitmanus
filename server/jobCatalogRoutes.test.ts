@@ -186,6 +186,35 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(maybeRefresh).not.toHaveBeenCalled();
   });
 
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com were seeded sitemap
+  // sources and served 40 postings each while REFUSED_CAREER_HOSTS listed both hosts for their own terms of use. The
+  // refusal now wins at the point of serving too: the row answers with no postings and says why, rather than
+  // publishing a read the employer's terms forbid.
+  it("serves a refused source with no postings, and says the host is refused", async () => {
+    const source = { id: 5, companyId: 10, provider: "sitemap" as const, boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", status: "verified" as const, lastFetchedAt: new Date("2026-12-27T18:06:51Z") };
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.source).toMatchObject({ boardToken: "careers.hcltech.com", refused: true });
+    expect(res.body.jobs).toEqual([]);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(store.listCatalogJobs).not.toHaveBeenCalled();
+    expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
+  it("still serves an admitted source that no refusal covers", async () => {
+    const source = { id: 5, companyId: 10, provider: "sitemap" as const, boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml", status: "verified" as const, lastFetchedAt: new Date("2026-12-27T18:06:51Z") };
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.source).not.toHaveProperty("refused");
+    expect(res.body.jobs).toHaveLength(1);
+  });
+
   it("answers unavailable with the switch off", async () => {
     const { app } = appWith({ enabled: false });
     const res = await request(app).get("/api/companies/acme/jobs");
