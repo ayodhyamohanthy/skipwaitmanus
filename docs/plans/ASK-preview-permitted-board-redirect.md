@@ -48,3 +48,4 @@ Not in scope: changing `shared/jobLinkHosts.ts` classification (`permittedJobBoa
 ## Status
 
 - ASK-preview-permitted-board-redirect: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay) on 2026-12-27 from main `b145e9257`; no implementation yet.
+- in progress — DeepSeek V4.1 Flash 1214 · e12f — 2026-12-27 — branch agent/queue/ask-preview-permitted-board-redirect
