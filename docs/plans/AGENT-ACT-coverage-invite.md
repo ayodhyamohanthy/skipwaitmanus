@@ -103,5 +103,4 @@ approval responses; any change to who may read a request.
 
 ## Status
 
-- AGENT-ACT-coverage-invite: todo — registered by CEO review (D-515 stand-in, agent-readiness
-  focus) on 27 Dec 2026. `syncedTo: D-1292`.
+- AGENT-ACT-coverage-invite: in progress — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-27 — branch agent/queue/agent-act-coverage-invite
