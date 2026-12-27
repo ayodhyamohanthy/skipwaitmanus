@@ -49,3 +49,4 @@
 ## Status
 
 - REFER-coverage-invite-header-return: registered by CEO review (D-085, D-515 stand-in, D-064 supply focus) on `docs/ceo-review-refer-coverage-invite-header-return-20261227`; `todo`, no implementation yet.
+- REFER-coverage-invite-header-return: in progress — DeepSeek V4.1 Flash 1214 · cc48 — 2026-12-27 — branch agent/queue/refer-coverage-invite-header-return
