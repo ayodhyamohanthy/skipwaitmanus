@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-drawer-counters",
   "branch": "agent/queue/admin-funnel-drawer-counters",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1365",
   "dependsOn": [],
   "epic": "ROADMAP",
