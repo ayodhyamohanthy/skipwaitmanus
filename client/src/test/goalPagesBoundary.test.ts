@@ -175,6 +175,7 @@ const AUDITED: AuditEntry[] = [
   // capture, reached through the audited install prompt and installSupport; no presentation of their own.
   { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
   { file: "components/install/installCapture.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 beforeinstallprompt capture attached at boot, no JSX or className; reached through installSupport" },
+  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500: mounts optional chrome after a delay and renders only the caller's children or fallback; no markup, className or style literal of its own" },
 ];
 
 type Read = (file: string) => string | null;
