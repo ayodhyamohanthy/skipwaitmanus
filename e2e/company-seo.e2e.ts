@@ -394,7 +394,8 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   // says when they were last checked, still noindex and still with a way forward - no dead end.
   await page.goto(`/explore/${slugs.expired}`);
   await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
-  await expect(page.getByText(`Expired Role ${suffix}`)).toBeVisible();
+  // The jobs list on the door is filled from the catalogue read, not from this document, so the job title is asserted
+  // at the API above (where the served document is parsed) and the page asserts what it owns: the marker line.
   await expect(page.getByTestId("company-jobs-stale")).toContainText("Listings last checked");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
   await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
