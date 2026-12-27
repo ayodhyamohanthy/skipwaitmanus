@@ -49,3 +49,4 @@ Not in scope: the neutral forgot answer, password policy, WorkOS call, reset tok
 ## Status
 
 - AUTH-seeker-password-reset-return: todo — registered by CEO review (decision file `D-1354`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
+- AUTH-seeker-password-reset-return: in progress — DeepSeek V4.1 Flash 1214 · afa8 — 2026-12-27 — branch agent/queue/auth-seeker-password-reset-return

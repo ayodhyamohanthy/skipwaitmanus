@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "home-hero-link-attribution",
   "branch": "agent/queue/home-hero-link-attribution",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1353",
   "dependsOn": [],
   "epic": "ROADMAP",
