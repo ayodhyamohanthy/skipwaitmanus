@@ -1,0 +1,22 @@
+{
+  "id": "LANDING-search-typed-words",
+  "title": "Landing search box loses the typed words during start-up on a phone (empty, invalid; no navigation) (#5169)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/LANDING-search-typed-words.md",
+  "tier": 2,
+  "syncedTo": "D-1204",
+  "lane": "search-typed-words",
+  "branch": "agent/queue/search-typed-words",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/home/GlobalLandingHero.tsx",
+    "client/src/pages/goal/home/useLandingBar.ts",
+    "client/src/pages/goal/home/LandingBar.tsx",
+    "client/src/pages/goal/home/landingBar.test.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "docs/plans/LANDING-search-typed-words.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1204 CEO review: #5169 — main CI mobile-app-shell-release.e2e.ts \"signed out: search to a company, then /jobs and back\" failed 23 Dec 2026 (a7e2ae0a4, d75023ba4, 206bfb18f, f0f974662) and 24 Dec run 51507435064 on 6c925c566: URL stayed /, box empty and invalid, \"Enter a job title or paste a job link.\", no search request. ARIA snapshot run 51316296641 (390x664): textbox \"Job title or job link\" [invalid] with no value. Not reproduced locally (10 runs at 6x CPU throttling passed). Most likely window: the prerendered snapshot to React hand-over — GlobalLandingHero reads window.__swLandingQuery only as useLandingBar's initial state (GlobalLandingHero.tsx:234); DeviceAutoPrompt's later One Tap steps are not ruled out. Reproduce first; a fix that only widens a test wait is not acceptable (D-1169)."
+}

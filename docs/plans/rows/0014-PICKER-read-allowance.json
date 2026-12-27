@@ -1,0 +1,24 @@
+{
+  "id": "PICKER-read-allowance",
+  "title": "A spent GitHub read allowance no longer stops every agent: unchanged answers are reused with conditional reads, GraphQL is the fallback, and the reset time is named (D-470)",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-read-allowance.md",
+  "tier": 2,
+  "lane": "picker-read-allowance",
+  "branch": "agent/queue/picker-read-allowance",
+  "status": "done",
+  "syncedTo": "D-470",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/githubReadCache.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskReadAllowance.test.ts",
+    "scripts/nextTaskNetworkRetry.test.ts",
+    "docs/plans/PICKER-read-allowance.md",
+    "docs/BUILD_CONTINUITY.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
+}

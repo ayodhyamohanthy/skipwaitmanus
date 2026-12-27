@@ -1,0 +1,23 @@
+{
+  "id": "JOBS-cc-raw-fallback",
+  "title": "P0: Common Crawl board discovery reads the crawl's raw index files when the index server fails, so a new crawl is never stuck",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-cc-raw-fallback",
+  "branch": "agent/queue/jobs-cc-raw-fallback",
+  "status": "done",
+  "syncedTo": "D-608",
+  "dependsOn": [],
+  "owns": [
+    "server/boardDiscovery.ts",
+    "server/boardDiscovery.test.ts",
+    "server/boardDiscoveryIntegration.ts",
+    "server/boardDiscoveryIntegration.test.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.12 (D-608). Reference implementation scripts/jobs-discovery/cc_raw.py (lands with JOBS-index-seed-boards-4).",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-608"
+}

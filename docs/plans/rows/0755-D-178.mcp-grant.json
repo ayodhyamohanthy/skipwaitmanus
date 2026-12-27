@@ -1,0 +1,27 @@
+{
+  "id": "D-178.mcp-grant",
+  "title": "An MCP proposal made with a grant key is bound to its grant, so revoke, pause, expiry, send caps and the assistant label apply at approve (D-405)",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 1,
+  "lane": "d178-mcp-grant",
+  "branch": "agent/queue/d178-mcp-grant",
+  "status": "done",
+  "syncedTo": "D-405",
+  "epic": "D-178",
+  "owns": [
+    "server/mcpServer.ts",
+    "server/mcpRoutes.ts",
+    "server/mcpRoutes.test.ts",
+    "server/agentSendApproval.ts",
+    "server/seekerAgentSend.test.ts",
+    "server/db.ts",
+    "server/_core/index.ts",
+    "shared/seekerAgents.ts",
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json",
+    "docs/plans/D-178-agent-portal-access.md"
+  ],
+  "dependsOn": [],
+  "note": "D-405. Repairs the defect that failed the D-178.release local contract proof: propose_ask over MCP with a grant key wrote an unbound approval, so approve skipped the grant's revoke, expiry, pause and caps and the D-142 label. Red first: 2 MCP route and 2 approve-path failures. Legacy sw_ tokens unchanged; no migration, env key or flag change. Owns lists server/db.ts, server/_core/index.ts and shared/seekerAgents.ts as plain paths because scope-check only parses the '(switch only)' annotation; the change there is limited to proposeAssistantAsk, the MCP proposeAsk wiring line and MCP_GRANT_PROVIDER."
+}

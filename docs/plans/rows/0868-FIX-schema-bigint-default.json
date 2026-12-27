@@ -1,0 +1,19 @@
+{
+  "id": "FIX-schema-bigint-default",
+  "title": "drizzle-kit crashes on companySeoSnapshots.refreshGeneration's BigInt default, so e2e journeys fail at database setup on every pull request; use sql`0` and pin it with a test",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "fix-schema-bigint-default",
+  "branch": "agent/queue/fix-schema-bigint-default",
+  "status": "done",
+  "syncedTo": "D-449",
+  "dependsOn": [],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/drizzleSchemaSerializable.test.ts",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
+  "epic": "ROADMAP"
+}

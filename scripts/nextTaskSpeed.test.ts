@@ -34,7 +34,7 @@ const input = (row: ReturnType<typeof task>, paths: string[] | null, extra = {})
 
 describe("D-520 (5): one documentation rule for CI and the picker", () => {
   it("classifies documentation exactly as the queue gate always did", () => {
-    for (const p of ["docs/DECISIONS.md", "docs/plans/assignments.json", "AGENTS.md", "app/docs/x.md", ".github/pull_request_template.md"]) expect(isDocumentPath(p)).toBe(true);
+    for (const p of ["docs/DECISIONS.md", "docs/plans/rows/0001-A.json", "AGENTS.md", "app/docs/x.md", ".github/pull_request_template.md"]) expect(isDocumentPath(p)).toBe(true);
     for (const p of ["scripts/a.mjs", "server/x.ts", ".github/workflows/ci.yml", "client/README.md", "", null]) expect(isDocumentPath(p as string)).toBe(false);
     expect(documentationOnly([])).toBe(false);
     expect(documentationOnly(null)).toBe(false);
@@ -50,7 +50,7 @@ describe("D-520 (5): one documentation rule for CI and the picker", () => {
 
 describe("D-520 (5): documentation lands through a red live release; runtime stays held", () => {
   it("the picker hands out the landing of a documentation-only pull request while light 7 is red", () => {
-    const picked = core.pickNextTask(input(docsRow, ["docs/plans/x.md", "docs/plans/assignments.json"]));
+    const picked = core.pickNextTask(input(docsRow, ["docs/plans/x.md", "docs/plans/rows/0001-A.json"]));
     expect(picked).toMatchObject({ kind: "land", task: { id: "docs-row" } });
   });
 

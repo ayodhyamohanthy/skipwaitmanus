@@ -1,0 +1,11 @@
+{
+  "id": "FND-3",
+  "title": "The test kit throws production-shaped duplicate-key errors; two duplicate checks stop reading only code",
+  "row": "FND-3",
+  "packet": "docs/plans/FND-3-duplicate-key-fidelity.md",
+  "tier": 2,
+  "lane": "test-kit",
+  "branch": "agent/queue/fnd3-dup-keys",
+  "status": "done",
+  "dependsOn": []
+}
