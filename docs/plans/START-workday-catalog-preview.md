@@ -150,3 +150,7 @@ built on main in PR #3652). Whoever lands second merges current main and keeps b
   1280/390 captures are recorded in `design/goal-ui/captures/start-catalog-preview-workday/`.
 - No schema, migration, switch, environment key, dependency, provider call, price, money, login-rule,
   identity, privacy, legal-text or ranking change.
+
+## Status
+
+- START-workday-catalog-preview: in progress — DeepSeek V4.1 Flash · 9c76 — 2026-12-27 — branch agent/queue/start-workday-catalog-preview
