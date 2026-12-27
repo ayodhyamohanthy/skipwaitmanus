@@ -78,6 +78,14 @@ describe("FindCandidates", () => {
     expect(document.body.textContent).not.toMatch(/@|resume file|current employer:/i);
   });
 
+  it("gives the three filter selects a 48px phone control", async () => {
+    render(<FindCandidates />);
+    await screen.findByRole("heading", { name: "Product Designer" });
+    for (const label of ["Job function", "Level", "Location"]) {
+      expect(screen.getByLabelText(label).className, label).toContain("max-gdesk:h-12");
+    }
+  });
+
   it("sends the job-fact filters as query parameters", async () => {
     render(<FindCandidates />);
     await screen.findByRole("heading", { name: "Product Designer" });

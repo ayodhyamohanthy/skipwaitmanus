@@ -154,4 +154,13 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(calls.filter(call => call.path === "/api/company-referrals/verify-work-email").map(call => call.body.inviteCode)).toEqual(["cov-tcs-1", "cov-tcs-1"]);
     await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
   });
+
+  it("gives Suggest it a 44px phone target", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    const link = screen.getByRole("link", { name: "Suggest it" });
+    expect(link.getAttribute("href")).toBe("/suggest-company");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+  });
 });
