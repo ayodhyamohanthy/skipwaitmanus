@@ -1,0 +1,19 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFERRER-search.md",
+  "syncedTo": "D-526",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RSEARCH-privacy-text",
+  "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
+  "tier": 3,
+  "lane": "rsearch-privacy-text",
+  "branch": "agent/queue/rsearch-privacy-text",
+  "dependsOn": [
+    "RSEARCH-privacy-draft"
+  ],
+  "owns": [
+    "docs/plans/REFERRER-search.md"
+  ],
+  "note": "Done by D-526, Dec 16 2026: the owner approved the exact Privacy sentence in docs/plans/REFERRER-search.md (\"if its standard approve privacy\"). Publication on /privacy moves to RSEARCH-release, in the same pull request that turns the switch on. The separate Azure processor clause was not approved and stays an owner question. Terms and Privacy text is the owner's (D-434)."
+}

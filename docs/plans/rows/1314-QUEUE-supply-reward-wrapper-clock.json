@@ -1,0 +1,19 @@
+{
+  "row": "QUEUE",
+  "packet": "docs/plans/QUEUE-supply-reward-wrapper-clock.md",
+  "status": "done",
+  "epic": "QUEUE",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "QUEUE-supply-reward-wrapper-clock",
+  "title": "The supply-reward wrapper test compares a real-clock read against a fixed number, so it went red when a fixture grant expired at 12:00Z on 20 Dec and reddened every pull request",
+  "lane": "supply-reward-wrapper-clock",
+  "branch": "agent/queue/supply-reward-wrapper-clock",
+  "owns": [
+    "server/supplyReward.test.ts",
+    "docs/plans/QUEUE-supply-reward-wrapper-clock.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Measured 20 Dec 2026 17:45 IST: fails on main at every commit sampled including 09:00; NOW + 5 days = 2026-12-20T12:00Z. Test-only fix; unblocks every open pull request's unit shard.",
+  "syncedTo": "D-889"
+}

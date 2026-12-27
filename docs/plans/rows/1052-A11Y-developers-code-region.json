@@ -1,0 +1,20 @@
+{
+  "id": "A11Y-developers-code-region",
+  "title": "/developers: the quick-start code block that scrolls sideways on a phone is reachable and named for keyboard and screen-reader users (axe scrollable-region-focusable, serious, at 390)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "status": "done",
+  "syncedTo": "D-566",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "tier": 3,
+  "lane": "a11y-developers-code-region",
+  "branch": "agent/queue/a11y-developers-code-region",
+  "owns": [
+    "client/src/pages/goal/developers/GoalDevelopers.tsx",
+    "client/src/pages/goal/developers/developersGoal.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/a11y-developers-code-region/**"
+  ],
+  "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). A signed-out read-only Playwright probe of live web release ab353dd8 on 17 Dec 2026 ran axe WCAG 2.2 AA through scripts/liveQaA11y.mjs (summarizeScan, remeasureBottomBarTargets) on 53 public routes at 1280 and 390: the only serious violation was /developers at 390, scrollable-region-focusable on the quick-start <pre> (client/src/pages/goal/developers/GoalDevelopers.tsx line 71, overflow-x-auto with no tabIndex or name); 1280 passes because the code fits. Fix: make the scrolling region focusable and named (tabIndex 0, role region, an accessible name such as 'Quick start code') without changing the text, with a red-first component test and an axe pass at 390 and 1280. GoalDevelopers.tsx is also touched by FIRSTVISIT-pricing-consistency (PR #2965, wording only): the second lander merges main and keeps both (D-314). No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+}

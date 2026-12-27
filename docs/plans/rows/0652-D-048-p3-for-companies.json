@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-for-companies",
+  "title": "W6 /for-companies: employer price claims, D-040 fairness, no unbuilt programme promises",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-employer.md",
+  "tier": 1,
+  "lane": "d048-employer",
+  "branch": "agent/queue/d048-p3-for-companies",
+  "status": "done",
+  "syncedTo": "D-366",
+  "dependsOn": [
+    "D-048-p3-employer",
+    "D-107-claim-company",
+    "D-048-F-goal-check",
+    "DECISION-COPY-oct26",
+    "D-048-p3-admin-money"
+  ],
+  "owns": [
+    "client/src/pages/ForCompanies.tsx",
+    "client/src/pages/goal/for-companies/**",
+    "design/goal-ui/captures/for-companies/**",
+    "client/src/test/goalPagesBoundary.test.ts"
+  ],
+  "note": "Implementation row from the D-048-employer.md packet (AYO-11 design lane). flag: goalSurfaceOn('for-companies'); read-only: components/employer/employerPlans.ts. Coverage D-167 also assigns /company/claim and /company/dashboard/:slug to this row; they are already goal-built under D-107 (done), so this row owns no paths for them - the builder verifies that at build and stops and reports if wrong. Oct 27 (D-221 copy sync): waits for DECISION-COPY-oct26, which fixes the ForCompanies.tsx availability label first (shared file). D-296 clears its boundary block: goalPagesBoundary.test.ts is added to owns, so components/employer/employerPlans.ts can be admitted as behavior-only on the row's branch. D-302 records ordering: the scripts/nextTask.test.ts:175 oracle repair lands green on main before this row lands (no owns change). D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-366 (8): released in RELEASED on main; marked done Nov 19.",
+  "epic": "D-048-p3"
+}

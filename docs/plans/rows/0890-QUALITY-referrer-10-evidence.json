@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-560",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-referrer-10-evidence",
+  "title": "Close the 10/10 evidence gaps for the live referrer routes: Gauge 8/8, Agent act proof, 1280/390 journeys and true-today links (D-528 audit)",
+  "tier": 3,
+  "lane": "quality-referrer-10-evidence",
+  "branch": "agent/queue/quality-referrer-10-evidence",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-referrer/**"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live referrer routes (/referrer-home, /referrer-setup, /queue, /referrer, /referrer/impact, /invite, /inbox, /conversation/:requestId, /email-review/:linkToken, /verify) lack recorded Gauge 8/8 and Agent Act proof and, except the LQ-all navigate set, live 1280/390 captures. Score each at 1280/390 with evidence links (LQ-all, LQ-referrer-journey), record Gauge and Agent lines, and queue every real defect as its own row (D-200). No login, money, price or legal-text change."
+}

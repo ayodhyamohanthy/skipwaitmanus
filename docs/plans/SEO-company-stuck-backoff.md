@@ -6,7 +6,7 @@
 | Lane / branch | `seo-company-stuck-backoff` / `agent/queue/seo-company-stuck-backoff` |
 | Depends on | none |
 | Tracked issue | #5733 (open, 26 Dec 2026, no labels) |
-| Checked | main `c7fba6315`, D-1328, issue #5733 |
+| Checked | main `c7fba6315`, D-1329, issue #5733 |
 
 **Human:** A company page whose careers board cannot be read still answers honestly (the last valid copy, or the "we couldn't check" page with its reason). What the visitor never sees is that opening a stuck company page re-asks the refusing board on every open, about once a minute under any repeated probe or crawler, which is the pattern that earns a provider block. The service already counts consecutive failures; it just uses that count for an alert and never slows down.
 
@@ -65,4 +65,4 @@ Code read on main `c7fba6315`:
 
 ## Status
 
-- SEO-company-stuck-backoff: todo — registered by CEO review (D-1328; open bug issues focus, no uncovered labeled bug issue) on 27 Dec 2026, main `c7fba6315`.
+- SEO-company-stuck-backoff: todo — registered by CEO review (D-1329; open bug issues focus, no uncovered labeled bug issue) on 27 Dec 2026, main `c7fba6315`.
