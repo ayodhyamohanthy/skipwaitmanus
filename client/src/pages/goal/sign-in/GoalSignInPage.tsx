@@ -7,8 +7,9 @@
 // referrers use their work-email account (code first, with D-494 password or released
 // passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
+import { useAuth } from "@/_core/auth";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { safeReturnTo } from "@/lib/referrerSignIn";
@@ -65,6 +66,20 @@ function searchParam(name: string): string | null {
   return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
 }
 
+/**
+ * REFER-signin-existing-session (D-1421): the live session when /sign-in is mounted under
+ * AuthProvider. Unit tests that mount the page alone (no provider) are treated as a signed-out
+ * visit, exactly as before this change.
+ */
+function useSignInSession(): { isLoaded: boolean; isSignedIn: boolean } {
+  try {
+    const { isLoaded, isSignedIn } = useAuth();
+    return { isLoaded, isSignedIn };
+  } catch {
+    return { isLoaded: false, isSignedIn: false };
+  }
+}
+
 /** D-406: an emailed sign-in link opens /sign-in with the email and code in the fragment. */
 type EmailedLinkState = { status: "absent" } | { status: "invalid"; plane: EmailLinkPlane } | { status: "valid"; link: EmailSignInLink };
 
@@ -81,6 +96,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
   useGoalPageTitle("signIn");
+  const { isLoaded, isSignedIn } = useSignInSession();
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");
@@ -101,6 +117,20 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
   // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
   const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
+  // REFER-signin-existing-session (D-1421): a /sign-in visit opened with a live session skips the
+  // form and lands where a completed sign-in goes for the chosen side. Only the state on arrival
+  // counts: a session that becomes signed in during this visit keeps the form's own save steps
+  // (GoalReferrerCodeForm / GoalSeekerForm), and the passkey completion load, the emailed-link
+  // confirm and signed-out rendering stay unchanged.
+  const arrivedSignedIn = useRef<boolean | null>(null);
+  if (isLoaded && arrivedSignedIn.current === null) arrivedSignedIn.current = Boolean(isSignedIn);
+  const existingSession = arrivedSignedIn.current === true;
+  const linkAtArrival = useRef<EmailedLinkState>(link);
+  const passkeyCompletion = searchParam("completion") === "passkey";
+  useEffect(() => {
+    if (!existingSession || passkeyCompletion || linkAtArrival.current.status !== "absent") return;
+    window.location.assign(intent === "referrer" ? referrerReturnTo : seekerReturnTo);
+  }, [existingSession, passkeyCompletion, intent, referrerReturnTo, seekerReturnTo]);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
@@ -115,7 +145,7 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
 
   // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
   // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.
-  if (searchParam("completion") === "passkey") {
+  if (passkeyCompletion) {
     return (
       <div className="g-scope min-h-dvh bg-g-canvas px-4 py-8 font-g-sans text-g-ink gdesk:py-14">
         <GoalPostSignInCompletion search={typeof window === "undefined" ? "" : window.location.search} />
