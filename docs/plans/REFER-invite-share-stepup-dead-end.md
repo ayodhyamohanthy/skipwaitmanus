@@ -53,3 +53,4 @@
 ## Status
 
 - REFER-invite-share-stepup-dead-end: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-invite-share-stepup-20261227`; `todo`, no implementation yet.
+- REFER-invite-share-stepup-dead-end: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5108 — 2026-12-27 — branch agent/queue/refer-invite-share-stepup-dead-end
