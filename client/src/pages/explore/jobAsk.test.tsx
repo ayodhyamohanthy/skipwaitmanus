@@ -179,7 +179,11 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
-    await new Promise(resolve => setTimeout(resolve, 20));
+    // JOBS-ask-cost-race (owner, 28 Dec 2026): wait for the accepted quote to be applied rather than sleeping 20 ms.
+    // A fixed sleep raced under CI load and sent the request without expectedCost, which is how main d7aa315af went
+    // red (run 52183667328) with every test in this file passing five times locally. The drawer prints the accepted
+    // cost line exactly when the composer holds it, so the line is the condition to wait on, not the clock.
+    await waitFor(() => expect(within(heroDrawer).getByTestId("goal-ask-cost").textContent).toContain("Uses 1 from your balance"));
     await sendFrom(heroDrawer);
     expect(sentBody(fetchMock)).toHaveProperty("targetRoleUrl", "https://careers.wipro.com/jobs/custom-role");
     expect(sentBody(fetchMock)).not.toHaveProperty("catalogJobId");
