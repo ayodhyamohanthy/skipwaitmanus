@@ -811,6 +811,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         };
         return `${await read("new")} | ${await read("saved")}`;
       }).catch(() => "unreadable") });
+      // HOME-COUNTER, the other half: what the home page itself would count. /referrer-home reads the bundle's
+      // `inboxNew.requests` (or scope=new when the bundle fails) and shows 0 unless `access.verified` is true, so this
+      // records the bundle's own row count and the access verdict from the same session that just read the queue.
+      measured.taken.push({ name: "home.bundle_states", value: await page.evaluate(async () => {
+        const response = await fetch("/api/referrer/home-bundle", { credentials: "include" });
+        if (!response.ok) return `bundle:http ${response.status}`;
+        const body = await response.json().catch(() => null);
+        const rows: Record<string, unknown>[] = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests : [];
+        const access = body?.access ?? {};
+        const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
+        return `inboxNew=${rows.length}[${shapes.join(" ")}] verified=${String(access.verified)} codeRequired=${String(access.codeRequired)}`;
+      }).catch(() => "unreadable") });
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
