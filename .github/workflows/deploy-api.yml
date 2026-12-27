@@ -534,10 +534,9 @@ jobs:
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
         run: |
-          printf '### %s\n- shipped commit: `%s`\n- main tip: `%s`\n- status: `%s`\n- production before this run: `%s`\n' \
-            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" \
-            "${{ needs.resolve-target.outputs.tip }}" "${{ job.status }}" \
-            "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
+          printf '### %s\n- shipped commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
+            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" "${{ job.status }}" \
+            "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always() && steps.changes.outputs.classification != 'skip'
