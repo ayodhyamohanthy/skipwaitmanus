@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-supply-reading-totals",
   "branch": "agent/queue/admin-supply-reading-totals",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1335",
   "dependsOn": [],
   "epic": "ROADMAP",
