@@ -38964,7 +38964,7 @@
       "packet": "docs/plans/PROCESS-deploy-lag-structural.md",
       "tier": 2,
       "lane": "process-deploy-lag-structural",
-      "branch": "agent/instinct/deploy-lag-structural",
+      "branch": "agent/instinct/deploy-lag-structural-20261227",
       "status": "todo",
       "syncedTo": "D-1241",
       "dependsOn": [],
@@ -39406,7 +39406,7 @@
       "tier": 2,
       "lane": "admin-baseline-paid-subscribers",
       "branch": "agent/queue/admin-baseline-paid-subscribers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1315",
       "dependsOn": [],
       "owns": [
@@ -39585,7 +39585,7 @@
       "lane": "shell-appshell-signin-return",
       "branch": "agent/queue/shell-appshell-signin-return",
       "status": "todo",
-      "syncedTo": "D-1321",
+      "syncedTo": "D-1322",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
