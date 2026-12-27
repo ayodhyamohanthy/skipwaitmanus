@@ -389,7 +389,12 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
+  if (!verified) {
+    // REFER-queue-verify-return (D-1396): a /queue?request=<n> link keeps its waiting request through /verify;
+    // GoalVerify turns a safe returnTo=/queue?request=<n> into the "Review the request" link (D-1356 helper).
+    const verifyHref = requestedGateId === null ? "/verify" : `/verify?returnTo=${encodeURIComponent(`/queue?request=${requestedGateId}`)}`;
+    return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
+  }
 
   const nowMs = Date.now();
   // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request

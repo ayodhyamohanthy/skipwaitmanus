@@ -894,6 +894,25 @@ describe("activation funnel visit counts (D-937)", () => {
     expect(funnelTable.queryByText("Not measured")).toBeNull();
   });
 
+  // ADMIN-funnel-drafted-share-copy (D-1409): the footnote must name the drafted percentage's denominator
+  // ("Signed in") and keep the previous-request-step rule for the request steps from "Seen" onward.
+  it("states the drafted percentage is a share of Signed in and keeps the previous-step rule from Seen onward", async () => {
+    const drafted = {
+      ...MEASURED_VISIT,
+      steps: MEASURED_VISIT.steps.map(step => step.key === "sign_in" ? { ...step, conversionPct: null }
+        : step.key === "ask_drafted" ? { ...step, measured: true, count: 4, conversionPct: 80 }
+          : step.key === "request_sent" ? { ...step, conversionPct: 100 } : step),
+    };
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: drafted }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText("The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step.")).toBeTruthy();
+    expect(section.queryByText(/^From “Seen” onward, each percentage is a share of the previous request step\.$/)).toBeNull();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(within(funnelTable.getByRole("row", { name: /^Drafted a request / })).getByRole("cell", { name: "80%" })).toBeTruthy();
+  });
+
   it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {
     stub({ health: reply({ health: { ...HEALTH, activationFunnel: ACTIVATION }, baseline: BASELINE }) });
     renderPage(<GoalAdminFlowHealth />);
