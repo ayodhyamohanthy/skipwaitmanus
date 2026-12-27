@@ -35,10 +35,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { RELEASE_BRANCH, ciVerdict, releaseRuns, gitHubClient } from "./require-green-release.mjs";
 import { apiPathsOf } from "./deployApiCatchUp.mjs";
 import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { gapLine, journeyTestedMainTarget } from "./releaseTarget.mjs";
 
 export const WEB_SYSTEMS = Object.freeze(["web", "all"]);
 export const PAGES_PROJECT = "skipwait";
-export const LIVE_SITE = "https://skipwait.me";
+export const LIVE_SITE = process.env.LIVE_SITE_URL || "https://skipwait.me";
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_REASON = 500;
 const MAX_API_ERRORS = 5;
@@ -317,21 +318,34 @@ async function main() {
   if (command === "web-target") {
     let sha;
     try {
-      sha = await newestGreenMainTarget({
-        apiUrl: env.GITHUB_API_URL || "https://api.github.com",
-        repo: env.GITHUB_REPOSITORY ?? "",
-        token: env.GITHUB_TOKEN ?? "",
+      // RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the web target is the newest commit on main
+      // whose own tree actually executed and passed the journeys - the same rule the API resolver uses, from the
+      // same function - so the two halves of a release agree on what a target is. A web target that merely had
+      // green CI would be refused by the release gate anyway, because ci.yml runs no journey on a docs-only or
+      // scripts-only change, and then the web would sit still while the API moved: a new API against an old page.
+      // Guard 1 anchors on what the live site actually serves, so this can never pick a commit the page does not
+      // descend from. rollback.yml does not come through here - it names its recovery commit explicitly - so the
+      // deliberate-downgrade path is untouched.
+      const live = pageCommit(await (await fetch(`${LIVE_SITE}/`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } })).text());
+      if (typeof live !== "string" || !FULL_SHA.test(live)) throw new Error(`the live site serves no full commit SHA (got ${live ?? "no git-commit meta tag"}), so no walk can prove it is not a downgrade`);
+      const resolved = await journeyTestedMainTarget({
+        gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN ?? "" }),
+        deployed: live,
+        isAncestor: gitIsAncestor,
       });
+      if (!resolved.target) throw new Error(`${resolved.refused}${resolved.gap.length ? ` (${gapLine({ target: live, gap: resolved.gap })})` : ""}`);
+      sha = resolved.target;
+      if (resolved.gap.length) console.log(`web deploy gap: ${gapLine({ target: sha, gap: resolved.gap })}`);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      const verdict = `WEB TARGET REFUSED: main's newest green CI commit could not be read (${plain(why)}); a web deploy without a proven target does not run`;
+      const verdict = `WEB TARGET REFUSED: ${plain(why)}; a web deploy without a journey-tested target does not run`;
       console.log(`::error::${verdict}`);
       summary(`### ${verdict}`);
       process.exit(1);
     }
-    console.log(`web deploy target: ${sha} (the web's own newest green main commit)`);
+    console.log(`web deploy target: ${sha} (the newest main commit whose own tree executed the journeys)`);
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${sha}\n`);
-    summary(`### WEB TARGET: ${sha} (the web's own newest green main commit)`);
+    summary(`### WEB TARGET: ${sha} (the newest main commit whose own tree executed the journeys)`);
     process.exit(0);
   }
 

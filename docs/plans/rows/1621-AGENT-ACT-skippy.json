@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-skippy",
   "branch": "agent/queue/agent-act-skippy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1346",
   "dependsOn": [],
   "epic": "ROADMAP",
