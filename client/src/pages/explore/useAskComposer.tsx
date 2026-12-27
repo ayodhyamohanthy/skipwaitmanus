@@ -14,7 +14,7 @@ import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
+import { askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
@@ -1044,6 +1044,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         const pins = typeof payload.error === "string" ? payload.error : "Your plan puts fewer pieces of work in front of a referrer. Unpin one and send again.";
         setSendError(pins);
         announceSendProblem(pins);
+        return;
+      }
+      // ASK-insufficient-credits-link (D-1408): no referral requests available at the seeker's level. The
+      // server's sentence stays verbatim, and since it names Plans, link the page it names.
+      const insufficientCredits = parseInsufficientCredits(response.status, payload);
+      if (insufficientCredits) {
+        const words = insufficientCredits.error;
+        setSendError(<>{words} <Link href="/plans" className="underline decoration-g-control-edge underline-offset-[3px]">See Plans</Link></>);
+        announceSendProblem(words);
         return;
       }
       const created = response.ok ? parseSentAsk(payload) : null;

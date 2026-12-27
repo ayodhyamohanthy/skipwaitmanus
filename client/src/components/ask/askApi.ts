@@ -55,6 +55,17 @@ export function parsePlanLimit(status: number, payload: Record<string, unknown>)
   return parsed.success ? { limit: parsed.data.limit, cap: parsed.data.cap } : null;
 }
 
+// No referral requests available at the seeker's level (server/creditLedger.ts InsufficientCreditsError): the
+// server's own sentence names Plans, and the composer links the page it names.
+const insufficientCreditsSchema = z.object({ error: z.string().trim().min(1) });
+
+/** The server's typed 402 insufficient-credits refusal, or null for any other response. */
+export function parseInsufficientCredits(status: number, payload: Record<string, unknown>): { error: string } | null {
+  if (status !== 402 || payload.code !== "insufficient_credits") return null;
+  const parsed = insufficientCreditsSchema.safeParse(payload);
+  return parsed.success ? { error: parsed.data.error } : null;
+}
+
 /** The confirmed employer domain, only when it was confirmed for exactly this job link. */
 export function confirmedDomainFor(targetRoleUrl: string, stored: string | null): string | undefined {
   if (!stored) return undefined;

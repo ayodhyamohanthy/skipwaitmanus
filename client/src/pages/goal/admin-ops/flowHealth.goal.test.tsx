@@ -167,6 +167,22 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // D-1406 (ADMIN-instrumentation-health-window): the panel says what period the three
+  // instrumentation counts measured; an older answer without windowDays keeps today's sentence.
+  it("states the instrumentation window when the answer carries windowDays (D-1406)", async () => {
+    stub({ health: reply({ health: { ...HEALTH, instrumentation: { ...HEALTH.instrumentation, windowDays: 30 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Signal quality behind the numbers above. Last 30 days.")).toBeTruthy();
+  });
+
+  it("keeps the current instrumentation sentence on an older answer without windowDays (D-1406)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Signal quality behind the numbers above.")).toBeTruthy();
+  });
+
   it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
     // 12 waiting companies in the table, none with 3 available referrers; the summary counts
     // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.
@@ -876,6 +892,25 @@ describe("activation funnel visit counts (D-937)", () => {
     expect(within(row).getByRole("cell", { name: "4" })).toBeTruthy();
     expect(within(row).getByRole("cell", { name: "80%" })).toBeTruthy();
     expect(funnelTable.queryByText("Not measured")).toBeNull();
+  });
+
+  // ADMIN-funnel-drafted-share-copy (D-1409): the footnote must name the drafted percentage's denominator
+  // ("Signed in") and keep the previous-request-step rule for the request steps from "Seen" onward.
+  it("states the drafted percentage is a share of Signed in and keeps the previous-step rule from Seen onward", async () => {
+    const drafted = {
+      ...MEASURED_VISIT,
+      steps: MEASURED_VISIT.steps.map(step => step.key === "sign_in" ? { ...step, conversionPct: null }
+        : step.key === "ask_drafted" ? { ...step, measured: true, count: 4, conversionPct: 80 }
+          : step.key === "request_sent" ? { ...step, conversionPct: 100 } : step),
+    };
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: drafted }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText("The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step.")).toBeTruthy();
+    expect(section.queryByText(/^From “Seen” onward, each percentage is a share of the previous request step\.$/)).toBeNull();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(within(funnelTable.getByRole("row", { name: /^Drafted a request / })).getByRole("cell", { name: "80%" })).toBeTruthy();
   });
 
   it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {

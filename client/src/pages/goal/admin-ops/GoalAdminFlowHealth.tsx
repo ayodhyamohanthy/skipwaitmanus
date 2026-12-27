@@ -135,7 +135,7 @@ export default function GoalAdminFlowHealth() {
                       stepRate(step),
                     ])}
                   />
-                  <p className="mt-2 text-g-meta text-g-ink-2">From “Seen” onward, each percentage is a share of the previous request step.</p>
+                  <p className="mt-2 text-g-meta text-g-ink-2">The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step.</p>
                   {health.activationFunnel.visitCounts ? (
                     <div className="mt-4">
                       <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
@@ -260,7 +260,7 @@ export default function GoalAdminFlowHealth() {
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
             </OpsPanel>
-            <OpsPanel title="Instrumentation health" subtitle="Signal quality behind the numbers above.">
+            <OpsPanel title="Instrumentation health" subtitle={health.instrumentation.windowDays ? `Signal quality behind the numbers above. Last ${health.instrumentation.windowDays} days.` : "Signal quality behind the numbers above."}>
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
