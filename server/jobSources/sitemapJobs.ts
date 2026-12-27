@@ -21,7 +21,7 @@ import { BoundedTtlCache } from "../boundedTtlCache";
 import { robotsAllows } from "./careerRobots";
 import { fetchGuardedText, type GuardedFetchOptions } from "./fetch";
 import type { FetchJobBoardResult, NormalizedCatalogJob } from "./greenhouse";
-import { sitemapHostAdmitted } from "./sourceAdmission";
+import { refusedCareerHost, sitemapHostAdmitted } from "./sourceAdmission";
 
 export const SITEMAP_MAX_BYTES = 6 * 1024 * 1024;
 export const SITEMAP_PAGE_MAX_BYTES = 1024 * 1024;
@@ -287,7 +287,17 @@ export async function fetchSitemapJobBoard(
   } = {},
 ): Promise<FetchJobBoardResult> {
   const host = sitemapHost(source.boardToken);
-  if (!host || !sitemapHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
+  if (!host) return { ok: false, reason: "invalid_input" };
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a host whose own terms forbid automated reading is refused
+  // before any request, robots.txt included - the same rule careersPage.ts already applies. A robots.txt that permits
+  // the path answers a different question from whether the employer permits the read at all. Checked before the
+  // allowlist so the refusal, not a bare invalid_input, is what an administrator reads.
+  const refused = refusedCareerHost(host);
+  if (refused) {
+    return { ok: false, reason: "refused_host",
+      detail: `${refused.host} is not read (${refused.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${refused.measured}, ${refused.evidenceUrl})` };
+  }
+  if (!sitemapHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
   const robots = await readCached(`https://${host}/robots.txt`, host, SITEMAP_TTL_MS, 64 * 1024, opts.fetchImpl, robotsCache);
   if (robots === null) return { ok: false, reason: "http_error", status: 403 };
   if (!robotsAllows(robots, "/sitemap.xml")) return { ok: false, reason: "invalid_input" };
