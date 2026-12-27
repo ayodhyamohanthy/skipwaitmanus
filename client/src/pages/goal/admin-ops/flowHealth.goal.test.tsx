@@ -200,6 +200,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText(/top 12 of 18 verified companies/)).toBeTruthy();
   });
 
+  it("shows the all-company referrer totals from coverageSummary (D-1335)", async () => {
+    const withTotals = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 18, shownCompanies: 12, atOrAboveOneAvailable: 18, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 1, totalVerifiedReferrers: 42, totalAvailableReferrers: 27, totalPausedOrFull: 15 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: withTotals }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: 42 · Available now: 27 · Paused or full: 15/)).toBeTruthy();
+  });
+
+  it("prints not reported for referrer totals an older answer omits, never zero (D-1335)", async () => {
+    const older = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: not reported · Available now: not reported · Paused or full: not reported/)).toBeTruthy();
+  });
+
   it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
     const older = {
       ...BASELINE,

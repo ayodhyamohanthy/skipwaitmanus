@@ -63,6 +63,10 @@ export const flowBaselineSchema = z.object({
     atOrAboveOneAvailable: z.number().int().nonnegative().optional(),
     atOrAboveTwoAvailable: z.number().int().nonnegative().optional(),
     atOrAboveThreeAvailable: z.number().int().nonnegative(),
+    /** D-1335: the D-064 weekly reading's referrer totals over every verified company. Optional so older API answers still parse. */
+    totalVerifiedReferrers: z.number().int().nonnegative().optional(),
+    totalAvailableReferrers: z.number().int().nonnegative().optional(),
+    totalPausedOrFull: z.number().int().nonnegative().optional(),
   }).optional(),
   /** Counts over every company with waiting demand before the demand table's top-12 slice (D-799). Optional so older API answers still parse. */
   demandSummary: z.object({
@@ -320,7 +324,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
-    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 },
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
     demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },

@@ -13,6 +13,7 @@ import {
   type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage, type CompanySeoResolution,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
+import type { JobCatalogProvider } from "../shared/jobCatalog";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
 import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
 import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
@@ -61,7 +62,11 @@ export type CompanySeoAnswer =
  * replaced by "error" (owner, 26 Dec 2026). A stuck domain reported 25 captured errors with the one field that says
  * why every one of them failed computed and then dropped.
  */
-export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide"; reason?: string };
+export type CompanySeoEvent = {
+  event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide"; reason?: string;
+  /** The provider class that failed, as a closed enum value: never a board token, a domain or a query (owner, 27 Dec 2026). */
+  provider?: JobCatalogProvider;
+};
 
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
@@ -140,7 +145,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   // The directory cache gives readers the same immutable records until its next successful refresh.
   const resolverFor = createCompanySeoResolverCache();
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
-  const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
+  const inflight = new Map<string, Promise<{ result: CompanySeoRefreshResult; provider?: JobCatalogProvider }>>();
   const refreshFailures = new Map<string, number>();
   // SEO-company-stuck-backoff (D-1329): per-domain next attempt after consecutive failures; state is per process like
   // refreshFailures (no persistence, resets on a restart or deploy).
@@ -188,7 +193,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
    * One refresh of one identity. `reserveFirst` (the scheduler, known domains) rotates the row before any I/O;
    * a page open proves a worldwide name first so an unknown domain never gets an inventory row.
    */
-  async function refreshOnce(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
+  async function refreshOnce(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<{ result: CompanySeoRefreshResult; provider?: JobCatalogProvider }> {
     const domain = target.identity.domain;
     let token = options.reserveFirst ? await deps.store.reserveRefresh(domain, now()) : null;
     let outcome;
@@ -197,34 +202,36 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       outcome = await deps.sources.readDirectory({ id: target.company.id, name: target.company.name, primaryDomain: domain }, now());
     } else {
       const named = await deps.sources.nameOf(domain, options.clientKey);
-      if (named.status === "absent") return "unproven";
-      if (named.status === "degraded") return "unavailable:identity_degraded";
+      if (named.status === "absent") return { result: "unproven" };
+      if (named.status === "degraded") return { result: "unavailable:identity_degraded" };
       rememberName(domain, named.name);
       token ??= await deps.store.reserveRefresh(domain, now());
       outcome = await deps.sources.readWorldwide(domain, named.name, options.maxAgeMs);
     }
-    if (outcome.status === "unproven") return "unproven";
-    if (outcome.status === "unavailable") return `unavailable:${outcome.reason}`;
+    if (outcome.status === "unproven") return { result: "unproven" };
+    if (outcome.status === "unavailable") {
+      return { result: `unavailable:${outcome.reason}`, ...(outcome.provider ? { provider: outcome.provider } : {}) };
+    }
     // Visibility and aliases can change while a board is read: re-resolve before publishing.
-    if (!(await stillCurrent(target))) return "superseded";
-    return deps.store.upsertSuccessful({
+    if (!(await stillCurrent(target))) return { result: "superseded" };
+    return { result: await deps.store.upsertSuccessful({
       domain, generation: token, companyId: target.kind === "directory" ? target.company.id : null,
       payload: snapshotInputOf(target.identity, outcome.evidence, now()), nowMs: now(),
-    });
+    }) };
   }
 
   /** Concurrent refreshes of one domain share one run. */
   function refresh(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
     const key = target.identity.domain;
     const pending = inflight.get(key);
-    if (pending) return pending;
+    if (pending) return pending.then(({ result }) => result);
     // SEO-company-stuck-backoff (D-1329, #5733): inside the backoff window answer "deferred" at once - no reservation,
     // no source read and no change to the failure streak, reason or telemetry. A page open keeps its stored copy or
     // unavailable page without paying the answer wait.
     if (now() < (retryAfter.get(key)?.until ?? 0)) return Promise.resolve("deferred");
     const run = refreshOnce(target, options).finally(() => inflight.delete(key));
     inflight.set(key, run);
-    const failed = (outcome: string) => {
+    const failed = (outcome: string, provider?: JobCatalogProvider) => {
       const streak = (refreshFailures.get(key) ?? 0) + 1;
       refreshFailures.set(key, streak);
       // Exponential backoff per domain: 60 s, 120 s, 240 s ... capped at 30 minutes.
@@ -237,19 +244,19 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       // The outcome already names the closed code ("unavailable:read_failed"); keep it on the event so a captured
       // error says which one it was. A run that threw carries no code, so the field stays absent.
       const reason = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
-      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind, ...(reason ? { reason } : {}) });
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind, ...(reason ? { reason } : {}), ...(provider ? { provider } : {}) });
     };
     void run.then(
-      result => {
-        if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
+      ({ result, provider }) => {
+        if (typeof result === "string" && result.startsWith("unavailable")) { failed(result, provider); return; }
         refreshFailures.delete(key);
         retryAfter.delete(key);
         lastFailureReason.delete(key);
-        record({ event: "refresh", outcome: result, kind: target.kind });
+        record({ event: "refresh", outcome: result, kind: target.kind, ...(provider ? { provider } : {}) });
       },
       () => failed("error"),
     );
-    return run;
+    return run.then(({ result }) => result);
   }
 
   async function currentSnapshot(target: CompanySeoTarget, nowMs: number, allowStaleMs = 0): Promise<{ snapshot: CompanySeoStoredSnapshot; stale: boolean } | null> {
