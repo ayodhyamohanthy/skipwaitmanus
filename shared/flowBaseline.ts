@@ -81,6 +81,15 @@ export const flowBaselineSchema = z.object({
     availableReferrers: z.number().int().nonnegative(),
     pausedOrFull: z.number().int().nonnegative(),
   })),
+  /** D-1351: the complete sorted waiting-demand list before the top-12 slice. Optional so older API answers still parse. */
+  demandAll: z.array(z.object({
+    companyDomain: z.string(),
+    waitingAsks: z.number().int().nonnegative(),
+    oldestWaitingDays: z.number().int().nonnegative(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+  })).optional(),
   externalReferrers: z.object({
     activeLast7Days: z.number().int().nonnegative(),
     activeInWindow: z.number().int().nonnegative(),
@@ -327,6 +336,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
     demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],
+    demandAll: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },
     referredWithin7DaysPct: 0,
