@@ -68,14 +68,22 @@ function OfflineNotice() {
   );
 }
 
-function CountCard({ label, value, icon, checking = false }: { label: string; value: number; icon?: ReactNode; checking?: boolean }) {
+/**
+ * HOME-unconfirmed-zero: three states, not two. A number this page established prints as a number. A read still in
+ * flight prints "Checking..." and carries the testid the device instrument keys on. A read that FAILED prints a dash:
+ * nothing is in flight, the section below carries the retry, and "Checking..." there would claim progress the page is
+ * not making.
+ */
+function CountCard({ label, value, icon, state = "number" }: { label: string; value: number; icon?: ReactNode; state?: "number" | "checking" | "unavailable" }) {
   return (
     <section className="rounded-g-tile border border-g-hairline p-4">
       {icon ? <span className="mb-2 block text-g-ink-3">{icon}</span> : null}
       {/* HOME-unconfirmed-zero: never print a zero this page cannot stand behind. The number appears the moment a read
           made on this visit lands; a confirmed zero still prints 0. */}
-      {checking ? (
+      {state === "checking" ? (
         <p data-testid="goal-count-checking" aria-live="polite" className="text-g-heading text-g-ink-3">Checking…</p>
+      ) : state === "unavailable" ? (
+        <p data-testid="goal-count-unavailable" className="text-g-heading text-g-ink-3">—</p>
       ) : (
         <p><GoalNum>{value}</GoalNum></p>
       )}
@@ -109,6 +117,10 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="Your referral capacity is full." body="No requests are waiting right now. You can raise your capacity in referral settings." />
+      ) : view.waiting.length === 0 && !view.waitingConfirmed && !view.waitingUnavailable ? (
+        // HOME-unconfirmed-zero: nothing failed and nothing is established - a read is on its way. "Clear" here is the
+        // bug; "could not load" would be a different lie, so it gets its own words and its own testid.
+        <p data-testid="goal-waiting-checking" aria-live="polite" className="text-g-body text-g-ink-3">Checking your referral requests…</p>
       ) : view.waiting.length === 0 && !view.waitingComplete ? (
         // REFERRER-home-waiting-truth: the saved asks could not be read, so "clear" would be a claim this page cannot
         // support. Same words and retry affordance as the capacity read, and the retry re-reads both lists.
@@ -341,7 +353,12 @@ export default function GoalReferrerHome() {
             <ReferrerRewardBadge impact={home.data?.impact ?? null} />
 
             <div className="mt-5 grid gap-2 gdesk:grid-cols-3">
-              <CountCard label="Referral requests waiting" value={view.waiting.length} checking={!view.waitingComplete} icon={<Inbox className="size-4" aria-hidden="true" />} />
+              <CountCard
+                label="Referral requests waiting"
+                value={view.waiting.length}
+                state={view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking"}
+                icon={<Inbox className="size-4" aria-hidden="true" />}
+              />
               <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
