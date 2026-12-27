@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-invite-copy-target: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-invite-copy-target-20261228`; `todo`, no implementation yet.
+- REFER-invite-copy-target: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/refer-invite-copy-target
