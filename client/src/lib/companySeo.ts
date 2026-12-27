@@ -177,6 +177,23 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
   }
 }
 
+/** Whether the error's server Retry-After wait is still running; re-renders once when it ends. */
+export function useCompanySeoRetryWait(error: Error | null): boolean {
+  const [, expire] = useReducer((value: number) => value + 1, 0);
+  const deadline = useMemo(() => {
+    const seconds = error instanceof CompanySeoRequestError ? error.retryAfterSeconds : undefined;
+    return seconds ? Date.now() + seconds * 1000 : 0;
+  }, [error]);
+  useEffect(() => {
+    if (!deadline) return;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return;
+    const timer = setTimeout(expire, remaining);
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  return deadline > Date.now();
+}
+
 /** Reparse on render and wake at the hard source deadline, even while offline or a refresh fails. */
 export function useCompanySeo(lookup: CompanySeoLookup): CompanySeoQuery {
   const [, expire] = useReducer((value: number) => value + 1, 0);

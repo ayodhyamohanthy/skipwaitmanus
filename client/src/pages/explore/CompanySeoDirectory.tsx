@@ -6,7 +6,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalEmptyState } from "@/components/goal/GoalStates";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
-import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
+import { CompanySeoRequestError, useCompanySeo, useCompanySeoMetadata, useCompanySeoRetryWait } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 import { CompanyPresence } from "./CompanyPresence";
 
@@ -47,14 +47,15 @@ function DirectoryDoor({ slug, renderPage }: Props) {
   if (seoNotFound || directoryNotFound) {
     // Wait for the company detail read before answering 404 to an SEO not_found, so an opening-only
     // page is not replaced by "This door doesn’t lead anywhere." while that read is still pending.
-    if (seoNotFound && directory.isPending && !directory.isError) return <DirectoryProblem pending retry={query.refetch} />;
+    if (seoNotFound && directory.isPending && !directory.isError) return <DirectoryProblem pending retry={query.refetch} error={query.error} />;
     return <DirectoryProblem notFound />;
   }
-  return <DirectoryProblem pending={query.isPending} retry={query.refetch} />;
+  return <DirectoryProblem pending={query.isPending} retry={query.refetch} error={query.error} />;
 }
 
-function DirectoryProblem({ notFound = false, pending = false, retry }: { notFound?: boolean; pending?: boolean; retry?: () => void }) {
+function DirectoryProblem({ notFound = false, pending = false, retry, error = null }: { notFound?: boolean; pending?: boolean; retry?: () => void; error?: Error | null }) {
   const online = useOnlineStatus();
+  const retryWaiting = useCompanySeoRetryWait(error);
   if (!notFound && pending && online) return <GoalAppShell active="find" pageTitle="Find a referral"><CompanyPageSkeleton /></GoalAppShell>;
   return <GoalAppShell active="find" pageTitle="Find a referral">
     <div className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
@@ -62,8 +63,8 @@ function DirectoryProblem({ notFound = false, pending = false, retry }: { notFou
       {notFound ? <GoalEmptyState className="px-0" title="This door doesn’t lead anywhere." body="The company may have moved, or the link was mistyped." />
         : <div role="alert" className="mt-6">
           <h1 className="text-g-heading text-g-ink">We couldn’t confirm this company’s current jobs.</h1>
-          <p className="mt-2 text-g-body text-g-ink-2">{online ? "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>
-          {retry ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : undefined} onClick={retry}>Try again</GoalButton> : null}
+          <p className="mt-2 text-g-body text-g-ink-2">{online ? error instanceof CompanySeoRequestError ? error.message : "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>
+          {retry ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : retryWaiting ? "Wait for the server’s retry window before trying again" : undefined} onClick={retry}>Try again</GoalButton> : null}
         </div>}
     </div>
   </GoalAppShell>;

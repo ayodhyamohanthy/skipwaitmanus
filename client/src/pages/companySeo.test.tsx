@@ -283,4 +283,18 @@ describe("directory company SEO navigation", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/jobs"))).toBe(true));
     expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-seo/"))).toBe(false);
   });
+
+  // COMPANY-seo-503-sentence: a bare 503 shows the server's own sentence and holds Try again for its Retry-After wait.
+  it("shows the server's 503 sentence and holds Try again while its wait runs", async () => {
+    const sentence = "Company pages are unavailable right now. Try again in a minute.";
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/company-seo/")) return new Response(JSON.stringify({ error: sentence }), { status: 503, headers: { "content-type": "application/json", "retry-after": "60" } });
+      return response({ company });
+    }));
+    mount();
+    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(screen.queryByText("Try again or search for another company.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" }).getAttribute("aria-disabled")).toBe("true");
+  });
 });
