@@ -2,7 +2,7 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -11,7 +11,6 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
-import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
@@ -19,14 +18,13 @@ import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { referDoorHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { ReferrerRewardBadge } from "@/components/referrer-home/ReferrerRewardBadge";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
-import { applySeo } from "@/lib/seo";
-import { publicRoute } from "@shared/publicRoutes";
+import { applySignedInSeo } from "@/lib/pageTitle";
+import { REFERRER_HOME_ROUTE_META } from "@shared/signedInRouteMeta";
 
 // PERF-phone-budget-2500-next: the below-the-fold panels (candidate search, bonus tracker, trust score,
 // impact card, invite and wall picks) are not needed for the first paint; loading them on demand keeps
@@ -40,6 +38,10 @@ const WallCareersPicksPanel = lazy(() => import("@/components/wall-picks/WallCar
 const FindCandidatesEntry = lazy(() => import("@/pages/goal/referrer/FindCandidates").then(module => ({ default: module.FindCandidatesEntry })));
 const GoalImpactCard = lazy(() => import("./GoalImpactCard").then(module => ({ default: module.GoalImpactCard })));
 const ReferrerBonusTracker = lazy(() => import("@/components/bonus/referrerBonus").then(module => ({ default: module.ReferrerBonusTracker })));
+// PERF-phone-budget-2500-next: the signed-out passkey link and the code step-up are not on a verified reader's
+// path; lazy-loading them keeps their chunks out of the home's first-paint graph.
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const GoalWorkEmailStepUp = lazy(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
 
 export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
@@ -213,11 +215,21 @@ export default function GoalReferrerHome() {
   // QUALITY-referrer-routes-identity (D-PENDING): /referrer-home keeps its registry route's title,
   // description, canonical and noindex after hydration instead of the home shell's.
   useEffect(() => {
-    const route = publicRoute("/referrer-home");
-    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+    applySignedInSeo({ title: REFERRER_HOME_ROUTE_META.title, description: REFERRER_HOME_ROUTE_META.description, path: REFERRER_HOME_ROUTE_META.route, robots: "noindex, follow" });
   }, []);
-  const { isSignedIn, userId, getToken } = useAuth();
-  const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  // PERF-phone-budget-2500-next: only the signed-out branch needs the passkey lead; loading it through a
+  // dynamic import keeps the passkey chunks out of the signed-in referrer route graph.
+  const [passkeyLeads, setPasskeyLeads] = useState(false);
+  useEffect(() => {
+    if (isLoaded === false || isSignedIn) return undefined;
+    let live = true;
+    void import("../sign-in/referrerPasskeyAvailability")
+      .then(module => module.fetchReferrerPasskeyLead())
+      .then(value => { if (live) setPasskeyLeads(value); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [isLoaded, isSignedIn]);
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
@@ -239,7 +251,7 @@ export default function GoalReferrerHome() {
         <GoalIntro />
         <div className="mt-6 max-w-[640px]">
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-home")}>Sign in with work email</Link></GoalButton>{isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/referrer-home" /></Suspense> : null}</div>
           </GoalNextStep>
         </div>
       </div>
@@ -274,7 +286,7 @@ export default function GoalReferrerHome() {
 
       <div className="mt-6 max-w-[760px]">
         {stepUpAccess ? (
-          <GoalWorkEmailStepUp access={stepUpAccess} />
+          <Suspense fallback={null}><GoalWorkEmailStepUp access={stepUpAccess} /></Suspense>
         ) : home.isPending ? (
           <>
             <GoalNextStep reason="We are checking your verified access and referral queue.">

@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
 // PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
 const PREFETCH = readFileSync(path.resolve(__dirname, "../../../public/sw-prefetch.js"), "utf8");
-const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
+const PREFETCH_TAG = '<script src="/sw-prefetch.js" async fetchpriority="high"></script>';
+const TEMPLATE = RAW_TEMPLATE.replace(PREFETCH_TAG, `<script>${PREFETCH}</script>`);
 const HINT = "sw-home-prefetch-ok";
 const SIGNED_IN = "sw-signed-in";
 const ACCESS = "/api/company-referrals/access";
@@ -227,7 +228,7 @@ describe("the inbox starts its prefetch before the stylesheet and never waits on
   afterEach(() => { vi.unstubAllGlobals(); holder.__swInboxBundle = undefined; });
 
   it("loads the prefetch script in <head>, before the blocking stylesheet and entry script", () => {
-    const tagAt = RAW_TEMPLATE.indexOf('<script src="/sw-prefetch.js" async></script>');
+    const tagAt = RAW_TEMPLATE.indexOf(PREFETCH_TAG);
     expect(tagAt).toBeGreaterThan(0);
     expect(tagAt).toBeLessThan(RAW_TEMPLATE.indexOf("</head>"));
     expect(RAW_TEMPLATE.slice(RAW_TEMPLATE.indexOf("<body>"))).not.toContain(HINT);
