@@ -88,6 +88,8 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
     fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
     await screen.findByText("Enter the code");
+    // REFER-home-verify-inline-targets (D-1360): the code step's Change control needs a 44x44 phone hit box.
+    expect(screen.getByRole("button", { name: "Change" }).className.split(/\s+/)).toContain("g-hit");
     enterCode("123456");
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
     expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();

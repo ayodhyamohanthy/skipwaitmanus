@@ -25,7 +25,7 @@ import {
 import { REFERRAL_LEVELS, type ReferralLevel } from "../shared/planFamily";
 import { writeLedgerRow } from "./creditLedger";
 import {
-  grantGroupAllocation, groupCycleIdentity, groupIncludedCycleKey, groupProviderTermKey, groupWithdrawalLedgerKey,
+  grantGroupAllocation, groupCycleIdentity, groupIncludedCycleKey, groupProviderTermKey, groupWithdrawalLedgerKey, netPurchasedSpentUnits,
   type GroupGrantBalanceFacts, type GroupGrantReceiptFacts, type GroupPlanGrantStore,
 } from "./groupPlanGrants";
 import {
@@ -454,9 +454,9 @@ export function createGroupPlanRecoveryStore(db: GroupPlanDb): GroupPlanRecovery
         for (const receipt of receiptRows) {
           let spentUnits = 0;
           if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-            const spends = await tx.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-              .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-            spentUnits = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+            const ledgerRows = await tx.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+              .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+            spentUnits = netPurchasedSpentUnits(ledgerRows);
           }
           if (!REFERRAL_LEVELS.includes(receipt.level as ReferralLevel)) throw new GroupPlanRecoveryError("conflict");
           receipts.push({

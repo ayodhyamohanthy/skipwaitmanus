@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-queue-request-return: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-queue-request-return-20261227`; `todo`, no implementation yet.
+- REFER-queue-request-return: done — ZCode · 7474 — 2026-12-27 — `/queue?request=<n>` now survives `referrerPageReturnTo` and the MyCompanyInbox signed-out gate (Use company email and Use a passkey); red-first 96/96 focused + 105/105 related, `pnpm check`, token audit, migration lint, deploy triggers, build pass; PR #6120; live readback pending release.
