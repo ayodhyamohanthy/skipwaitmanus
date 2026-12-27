@@ -4,16 +4,22 @@
   "row": "ROADMAP",
   "packet": "docs/plans/SUSPENDED-signin-ios-form.md",
   "tier": 2,
-  "syncedTo": "D-1165",
+  "syncedTo": "D-1290",
   "lane": "suspended-signin-ios-form",
-  "branch": "agent/instinct/suspended-signin-ios-form",
+  "branch": "agent/instinct/suspended-signin-ios-form-20261226",
   "status": "todo",
   "dependsOn": [],
   "owns": [
     "docs/plans/SUSPENDED-signin-ios-form.md",
     "docs/plans/tasks/1476-SUSPENDED-signin-ios-form.json",
     "e2e/devices/journeys.ts",
+    "e2e/devices/signInNavigation.ts",
+    "scripts/deviceSignInNavigation.test.ts",
+    "src/worker.ts",
+    ".env.example",
+    "server/configContract.test.ts",
+    "docs/credentials-map.md",
     "docs/plans/assignments.json"
   ],
-  "note": "Live QA run 51806660160 (25 Dec 2026, 15:24Z, git-commit=2737201df) failed the suspended step on the iPhone 16 Pro Max at getByLabel('Review account email') - 'Element not found or stale' after 45,000 ms - with the device on https://skipwait.me/, the home page; ask-and-accept passed on that device in the same file. The Galaxy reached and submitted the form in the same run, and that refusal belongs to the reviewer reset, not here. Mechanism unmeasured: either signOut(page) plus page.goto('/reviewer-sign-in') did not complete on that session, or the product redirected the reviewer away from the form. Decide it from the run's artifacts (error-context.md, BrowserStack session) before changing anything, then fix the side that is wrong. Proof is a Live QA iPhone run whose suspended-account step reaches the form and reads the rule, the call and the appeal date. No product, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change beyond that."
+  "note": "Mechanism (27 Dec 2026, runs 51806660160/51983596638/51989306547/51997569824): no product redirect from /reviewer-sign-in (App.tsx:258 maps it, middleware:117 knows it as HTTP 200 max-age=0, no client/sw redirect); the iPhone landing on / was intermittent — runSuspendedSignIn fired one page.goto while the / landing was still booting after signOut (its stale-chunk guard can reload / over the navigation); the Galaxy reached the form and locator.click was intercepted by <main> with the soft keyboard open; and REVIEWER_SUSPENDED_PASSWORD_HASH is read via a computed key in server/_core/reviewerLogin.ts so src/worker.ts CONTAINER_ENV_KEYS never forwarded it and the server answered 'Email or password is not right.'. Fix: shared openReviewerSignIn (settle + form wait + 3 retryable attempts + per-attempt diagnostics), shared fillReviewerCredentials/submitReviewerSignIn (Enter first, closeKeyboard+click fallback), worker forwards the hash, .env.example declares it, configContract and deviceSignInNavigation tests pin it. Remaining: Live QA iPhone proof (live-qa-devices quick) after release; needs the owner's REVIEWER_SUSPENDED_PASSWORD_HASH Worker secret and the suspended demo identity."
 }

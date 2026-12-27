@@ -27,7 +27,7 @@ Two consequences worth knowing before you touch anything:
 | `VITE_SENTRY_DSN` | Browser Sentry DSN, baked into the Pages bundle at build time | `deploy-pages.yml`, `rollback.yml` |
 | `SKIPWAIT_NEWDB_PASSWORD` | The new database's password; combined with the `SKIPWAIT_NEWDB_*` variables into `DATABASE_URL` by `scripts/build-deploy-secrets.mjs` | `deploy-api.yml`, `db-cutover-secret.yml`, `db-rehearsal.yml` |
 | `SKIPWAIT_DB_PASSWORD` | Legacy database password, rehearsal only | `db-rehearsal.yml` |
-| `REVIEWER_SEEKER_PASSWORD`, `REVIEWER_REFERRER_PASSWORD`, `REVIEWER_EMPLOYER_PASSWORD`, `REVIEWER_ADMIN_PASSWORD` | Plaintext demo passwords: the signed-in QA runner signs in with them, and a protected reset derives the Worker hash bindings from them | `deploy-api.yml`, `live-qa.yml`, `live-qa-devices.yml`, `banded-test-card-qa.yml` |
+| `REVIEWER_SEEKER_PASSWORD`, `REVIEWER_REFERRER_PASSWORD`, `REVIEWER_EMPLOYER_PASSWORD`, `REVIEWER_ADMIN_PASSWORD`, `REVIEWER_SUSPENDED_PASSWORD` | Plaintext demo passwords: the signed-in QA runner signs in with them, and a protected reset derives the Worker hash bindings from them | `deploy-api.yml`, `live-qa.yml`, `live-qa-devices.yml`, `banded-test-card-qa.yml` |
 | `TESTMAIL_API_KEY` | QA inbox reader. Actions only; never forwarded to the Worker or container | `live-qa.yml` |
 | `TESTMAIL_NAMESPACE` | QA sandbox email routing namespace; also uploaded to the Worker | `deploy-api.yml`, `live-qa.yml` |
 | `QA_CHARGEBEE_TEST_API_KEY` | Chargebee TEST-site key for banded checkout QA | `banded-test-card-qa.yml` |
@@ -59,7 +59,7 @@ The API Worker, account `71102e7a2d820fb4ca21119099163dfc`. Each is read from `p
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay orders and webhook signature checks |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` | PayPal orders and webhook verification |
 | `CHARGEBEE_LIVE_API_KEY`, `CHARGEBEE_LIVE_WEBHOOK_SECRET` | Chargebee live site: hosted checkout and fulfilment webhook |
-| `REVIEWER_SEEKER_PASSWORD_HASH`, `REVIEWER_REFERRER_PASSWORD_HASH`, `REVIEWER_EMPLOYER_PASSWORD_HASH`, `REVIEWER_LOGIN_ENABLED` | Reviewer sign-in at `/reviewer-sign-in` |
+| `REVIEWER_SEEKER_PASSWORD_HASH`, `REVIEWER_REFERRER_PASSWORD_HASH`, `REVIEWER_EMPLOYER_PASSWORD_HASH`, `REVIEWER_ADMIN_PASSWORD_HASH`, `REVIEWER_SUSPENDED_PASSWORD_HASH`, `REVIEWER_LOGIN_ENABLED` | Reviewer sign-in at `/reviewer-sign-in` (the suspended demo's hash is forwarded to the container so its sign-in answers the suspension notice) |
 | `ADMIN_SMOKE_SECRET` | Admin smoke fixture |
 | `BILLING_LEDGER_READ_TOKEN` | Read-only `x-billing-ledger-token` access to `/api/admin/billing/ledger` |
 | `WORK_EMAIL_HMAC_KEY` | Work-email fingerprint, so rotating it does not rotate `JWT_SECRET` |

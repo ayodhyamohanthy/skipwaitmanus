@@ -28,6 +28,11 @@ import {
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
+import {
+  SIGN_IN_ANSWER_WAIT_MS, SIGN_IN_FORM_LABEL, SIGN_IN_FORM_WAIT_MS, SIGN_IN_NAV_ATTEMPTS, SIGN_IN_PATH, SIGN_IN_SETTLE_MS,
+  describeSignInNavigationFailure, formatSignInDiagnostics, shouldRetrySignInNavigation,
+  type SignInNavigationAttempt, type SignInNavigationDiagnostics,
+} from "./signInNavigation";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
@@ -175,73 +180,126 @@ async function signOut(page: Page): Promise<void> {
   await page.context().clearCookies();
 }
 
-/** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
-async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
-  await signOut(page);
-  // Where the sign-in page sent the device, when it did not stay put. On 23 Dec 2026 every device run started landing on
-  // the home page instead of /reviewer-sign-in, and the break line could only say "device showed https://skipwait.me/".
-  // A redirect chain in the error says who moved it: the server (3xx with a Location) or the client bundle (none).
-  const redirects: string[] = [];
-  const broken: string[] = [];
+type NavigationWatch = { diagnostics: SignInNavigationDiagnostics; stop: () => void };
+
+/**
+ * Where the sign-in page sent the device, when it did not stay put, and every request that failed on the way.
+ * On 23 Dec 2026 every device run started landing on the home page instead of /reviewer-sign-in; a redirect chain
+ * in the break line says who moved it: the server (3xx with a Location) or the client bundle (none).
+ */
+function watchNavigation(page: Page): NavigationWatch {
+  const diagnostics: SignInNavigationDiagnostics = { redirects: [], broken: [] };
   const onResponse = (response: { status(): number; url(): string; headers(): Record<string, string> }) => {
     const status = response.status();
     if (status >= 300 && status < 400) {
-      redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+      diagnostics.redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
     }
     // A chunk the shell asks for and the server does not have is the mechanism behind a stale shell, so name it.
-    if (status >= 400) broken.push(`${status} ${new URL(response.url()).pathname}`);
+    if (status >= 400) diagnostics.broken.push(`${status} ${new URL(response.url()).pathname}`);
   };
   const onFailed = (request: { url(): string; failure(): { errorText?: string } | null }) => {
-    broken.push(`failed ${new URL(request.url()).pathname} (${request.failure()?.errorText ?? "unknown"})`);
+    diagnostics.broken.push(`failed ${new URL(request.url()).pathname} (${request.failure()?.errorText ?? "unknown"})`);
   };
   page.on("response", onResponse as never);
   page.on("requestfailed", onFailed as never);
+  return {
+    diagnostics,
+    stop: () => {
+      page.off("response", onResponse as never);
+      page.off("requestfailed", onFailed as never);
+    },
+  };
+}
+
+/** What the document held at the moment the sign-in form was expected: the acceptance shape the deep-link fix uses. */
+async function readReviewerSignInDocument(page: Page): Promise<Record<string, unknown> | null> {
+  return page.evaluate(() => {
+    const headings = [...document.querySelectorAll("h1,h2")].map(element => (element.textContent ?? "").trim()).filter(Boolean).slice(0, 4);
+    const inputs = document.querySelectorAll("input").length;
+    const email = document.querySelector('input[type="email"], input[name="email"]');
+    const visible = (element: Element | null) => {
+      if (!element) return "absent";
+      const box = (element as HTMLElement).getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      if (box.width === 0 || box.height === 0) return "zero-box";
+      return style.visibility === "hidden" || style.display === "none" ? "hidden" : "visible";
+    };
+    const spinner = [...document.querySelectorAll('[role="status"],[aria-busy="true"],[class*="skeleton"],[class*="spinner"]')].length;
+    const scripts = [...document.querySelectorAll("script[src]")].map(script => (script.getAttribute("src") ?? "").split("/").pop()).slice(0, 4);
+    return { headings, inputs, emailField: visible(email), spinner, scripts, readyState: document.readyState };
+  }).catch(() => null);
+}
+
+/**
+ * Open the `/reviewer-sign-in` form the same way on both journeys, and wait for the form rather than the document.
+ * On a real iPhone the landing page is still booting right after `signOut`: its lazy imports can reject as the document
+ * unloads and its one-shot stale-chunk guard then reloads `/`, losing the navigation to the form that started a beat
+ * earlier (runs 51806660160, 51983596638 and 51997569824 landed on `/` with the home page showing). So the current
+ * document is allowed to settle first, and an attempt that lands anywhere but the form is recorded and retried instead
+ * of failed on the first miss. When every attempt misses, the break line names each landing and what the document held.
+ */
+async function openReviewerSignIn(page: Page): Promise<void> {
+  const attempts: SignInNavigationAttempt[] = [];
+  await page.waitForLoadState("load", { timeout: SIGN_IN_SETTLE_MS }).catch(() => {});
+  for (let attempt = 1; attempt <= SIGN_IN_NAV_ATTEMPTS; attempt += 1) {
+    let navigationError = "";
+    await page.goto(`${ORIGIN}${SIGN_IN_PATH}`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT })
+      .catch(error => { navigationError = String((error as Error)?.message ?? error).split("\n")[0].slice(0, 160); });
+    const reached = navigationError === ""
+      && await expect(page.getByLabel(SIGN_IN_FORM_LABEL)).toBeVisible({ timeout: SIGN_IN_FORM_WAIT_MS }).then(() => true, () => false);
+    if (reached) return;
+    const held = navigationError === "" ? await readReviewerSignInDocument(page) : null;
+    attempts.push({
+      landing: navigationError === "" ? page.url() : `${page.url()} (navigation failed: ${navigationError})`,
+      document: navigationError !== "" ? "not read" : held ? JSON.stringify(held) : "unreadable",
+    });
+    if (!shouldRetrySignInNavigation(attempt, reached)) break;
+    await page.waitForLoadState("load", { timeout: SIGN_IN_SETTLE_MS }).catch(() => {});
+  }
+  throw new Error(describeSignInNavigationFailure(attempts));
+}
+
+/** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
+async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
+  await signOut(page);
+  const navigation = watchNavigation(page);
   try {
     await signInAt(page, role);
   } catch (error) {
     // One good capture of the failure beats five passing runs: what the document held at the moment the form was missing.
     // This shape is the acceptance test for the deep-link fix - the same fields, read the same way.
-    const held = await page.evaluate(() => {
-      const headings = [...document.querySelectorAll("h1,h2")].map(element => (element.textContent ?? "").trim()).filter(Boolean).slice(0, 4);
-      const inputs = document.querySelectorAll("input").length;
-      const email = document.querySelector('input[type="email"], input[name="email"]');
-      const visible = (element: Element | null) => {
-        if (!element) return "absent";
-        const box = (element as HTMLElement).getBoundingClientRect();
-        const style = getComputedStyle(element as HTMLElement);
-        if (box.width === 0 || box.height === 0) return "zero-box";
-        return style.visibility === "hidden" || style.display === "none" ? "hidden" : "visible";
-      };
-      const spinner = [...document.querySelectorAll('[role="status"],[aria-busy="true"],[class*="skeleton"],[class*="spinner"]')].length;
-      const scripts = [...document.querySelectorAll("script[src]")].map(script => (script.getAttribute("src") ?? "").split("/").pop()).slice(0, 4);
-      return { headings, inputs, emailField: visible(email), spinner, scripts, readyState: document.readyState };
-    }).catch(() => null);
-    throw new Error(`${(error as Error)?.message ?? error} [redirects: ${redirects.join(" | ") || "none"}]`
-      + ` [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`
-      + ` [document: ${held ? JSON.stringify(held) : "unreadable"}]`);
+    const held = await readReviewerSignInDocument(page);
+    throw new Error(`${(error as Error)?.message ?? error}${formatSignInDiagnostics(navigation.diagnostics, held)}`);
   } finally {
-    page.off("response", onResponse as never);
-    page.off("requestfailed", onFailed as never);
+    navigation.stop();
   }
 }
 
+async function fillReviewerCredentials(page: Page, email: string, secret: string): Promise<void> {
+  await page.getByLabel(SIGN_IN_FORM_LABEL).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(secret);
+}
+
+/**
+ * Enter submits through the form's own onSubmit and needs no hit test. A real Android device keeps the soft keyboard
+ * open after the password is filled, and a click's hit test then lands on the page behind the button: run 51997569824
+ * had <main> intercept the pointer while "Sign in to review" was visible, enabled and stable. The click stays as the
+ * fallback, after the keyboard is put away, so a device whose Enter does not submit is still driven like a person.
+ */
+async function submitReviewerSignIn(page: Page): Promise<void> {
+  await page.getByLabel("Password", { exact: true }).press("Enter");
+}
+
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
-  await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+  await openReviewerSignIn(page);
   // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
-  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
-  await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
-  await page.getByLabel("Password", { exact: true }).fill(password(role));
-  // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
-  // lands on the page behind the button: on the S23 Ultra <main>, the next-step <section> and the lead paragraph
-  // each "intercepted pointer events" for 30 s while the button itself was visible, enabled and stable. Enter
-  // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
-  // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
+  await fillReviewerCredentials(page, ACCOUNTS[role].email, password(role));
   const home = role === "seeker" ? "/plans" : "/referrer-home";
   const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
     .then(() => true).catch(() => false);
-  await page.getByLabel("Password", { exact: true }).press("Enter");
+  await submitReviewerSignIn(page);
   if (!(await arrived(8_000))) {
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+    await closeKeyboard(page);
     await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
     await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
   }
@@ -705,23 +763,36 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
-      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
-      await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
-      await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
-      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+      const navigation = watchNavigation(page);
+      try {
+        await openReviewerSignIn(page);
+        await fillReviewerCredentials(page, SUSPENDED_ACCOUNT, password("suspended"));
+        await submitReviewerSignIn(page);
 
-      // The refusal is shown on the form, and it names the rule, the call and the appeal date.
-      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect(page.getByText(/skipwait\.me\/appeal/)).toBeVisible({ timeout: STEP_TIMEOUT });
+        // The refusal is shown on the form, and it names the rule, the call and the appeal date. Enter submits through
+        // the form's own onSubmit; a device whose Enter did not submit still gets the click with the keyboard away.
+        const answered = await page.getByRole("alert").first().waitFor({ state: "visible", timeout: SIGN_IN_ANSWER_WAIT_MS })
+          .then(() => true, () => false);
+        if (!answered) {
+          await closeKeyboard(page);
+          await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+        }
+        await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
+          .toBeVisible({ timeout: STEP_TIMEOUT });
+        await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
+        await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
+        await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });
+        await expect(page.getByText(/skipwait\.me\/appeal/)).toBeVisible({ timeout: STEP_TIMEOUT });
 
-      // And no session was created: the person stays on the sign-in form.
-      await expect(page).toHaveURL(/\/reviewer-sign-in/, { timeout: STEP_TIMEOUT });
-      await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+        // And no session was created: the person stays on the sign-in form.
+        await expect(page).toHaveURL(/\/reviewer-sign-in/, { timeout: STEP_TIMEOUT });
+        await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        const held = await readReviewerSignInDocument(page);
+        throw new Error(`${(error as Error)?.message ?? error}${formatSignInDiagnostics(navigation.diagnostics, held)}`);
+      } finally {
+        navigation.stop();
+      }
     });
   } catch (error) {
     failure = error as Error;

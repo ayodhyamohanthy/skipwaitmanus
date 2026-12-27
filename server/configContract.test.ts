@@ -373,9 +373,26 @@ describe("config contract", () => {
   it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
     const example = exampleKeys();
     const forwarded = new Set(workerPassthroughKeys());
-    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_ADMIN_PASSWORD"]) {
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_ADMIN_PASSWORD", "REVIEWER_SUSPENDED_PASSWORD"]) {
       expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
       expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
+    }
+  });
+
+  // SUSPENDED-signin-ios-form: server/_core/reviewerLogin.ts reads each demo hash through a computed key
+  // (process.env[ACCOUNTS[role].hashEnv]), so the static "read implies forwarded" scan could not see the suspended
+  // binding and the container never received it: a correct suspended password answered "Email or password is not
+  // right." instead of the suspension notice. Every reviewer demo hash the sign-in route reads must be declared and
+  // forwarded, and none of the plaintexts may be.
+  it("forwards every reviewer demo password hash the sign-in route reads", () => {
+    const example = exampleKeys();
+    const forwarded = new Set(workerPassthroughKeys());
+    for (const key of [
+      "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH",
+      "REVIEWER_ADMIN_PASSWORD_HASH", "REVIEWER_SUSPENDED_PASSWORD_HASH",
+    ]) {
+      expect(example.has(key), `missing reviewer hash declaration in .env.example: ${key}`).toBe(true);
+      expect(forwarded.has(key), `reviewer hash read by server/_core/reviewerLogin.ts must reach the container: ${key}`).toBe(true);
     }
   });
 
