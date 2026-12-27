@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -36,6 +36,23 @@ describe("isReferrerSurfacePath", () => {
 
   it("keeps the work-email sign-in href unchanged", () => {
     expect(referrerSignInHref()).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+});
+
+describe("referrerForgotPasswordHref (REFER-password-reset-return)", () => {
+  it("keeps a safe same-origin destination with intent=referrer", () => {
+    expect(referrerForgotPasswordHref("/referrer?request=123")).toBe("/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    expect(referrerForgotPasswordHref("/queue")).toBe("/forgot-password?intent=referrer&returnTo=%2Fqueue");
+  });
+
+  it("omits the default destination so a form with none renders today's link", () => {
+    expect(referrerForgotPasswordHref()).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref("/referrer-setup")).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref(null)).toBe("/forgot-password?intent=referrer");
+  });
+
+  it.each(["//host", "https://evil.example", "  "])("falls back to the default link for unsafe destination %j", value => {
+    expect(referrerForgotPasswordHref(value)).toBe("/forgot-password?intent=referrer");
   });
 });
 
