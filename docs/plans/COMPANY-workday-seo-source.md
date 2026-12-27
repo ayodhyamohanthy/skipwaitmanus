@@ -59,4 +59,4 @@ Not in scope: changing the Workday reader, the catalog sync, the seed, the clien
 
 ## Status
 
-- COMPANY-workday-seo-source: in progress — DeepSeek V4.1 Flash · 2a2b — 2026-12-27 — branch agent/queue/company-workday-seo-source.
+- COMPANY-workday-seo-source: done — 97f4c3bf9 — DeepSeek V4.1 Flash · 2a2b — 2026-12-27 — branch `agent/queue/company-workday-seo-source`: `server/companySeoSources.ts` handles `provider === "workday"` before the `SAFE_TOKEN` gate (split `host/site`, hostname regex + `SAFE_TOKEN` site) and `withinBoard` accepts an optional `/xx-YY` locale segment before the exact board path for `provider === "workday"` only in `server/companySeoSources.ts` and `shared/companySeo.ts`. Red-first tests in `server/companySeoSources.test.ts` and `shared/companySeo.test.ts` fail before the fix and pass after (2 files, 135/135 focused); `pnpm check` 0; design-token audit OK; migration lint OK; deploy triggers OK; `pnpm build` 0; local full vitest 33,359 passed / 6 unrelated load-timing failures (`companyDirectoryRoutes` + `reachRoutes` pass 120/120 isolated); PR #5852; required CI and live readback after release pending.

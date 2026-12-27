@@ -38955,7 +38955,7 @@
       "tier": 2,
       "lane": "company-workday-seo-source",
       "branch": "agent/queue/company-workday-seo-source",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1291",
       "dependsOn": [],
       "owns": [
