@@ -66,7 +66,9 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
 
   it("answers nothing to deploy when CI reports no successful run or an unreadable body", async () => {
     const none = await journeyTestedMainTarget({
-      gh: { greenMainRuns: async () => [] },
+      // The GitHub double implements the whole read surface the resolver now uses (QUEUE-pr-same-tree-target):
+      // no green main runs, no main runs at all, and no tree to match means nothing to deploy.
+      gh: { greenMainRuns: async () => [], recentMainRuns: async () => [], prRuns: async () => [], commitTree: async () => null, ciRunsOf: async () => [], ciJobs: async () => [] },
       deployed: sha,
       isAncestor: () => true,
       cap: 25,
