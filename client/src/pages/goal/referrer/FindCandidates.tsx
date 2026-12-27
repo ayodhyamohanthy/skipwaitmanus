@@ -416,7 +416,7 @@ function SignedInFindCandidates() {
               <li key={interest.interestRef} className="flex flex-wrap items-center justify-between gap-2 border-b border-g-hairline py-3">
                 <span className="text-g-label text-g-ink">{STATE_LABELS[interest.state]}</span>
                 <span className="flex items-center gap-3">
-                  {interest.state === "accepted" && interest.referralRequestId ? <Link href={`/conversation/${interest.referralRequestId}`} className="text-g-meta text-g-ink underline underline-offset-[3px]">Open the referral request</Link> : null}
+                  {interest.state === "accepted" && interest.referralRequestId ? <Link href={`/conversation/${interest.referralRequestId}`} className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink underline underline-offset-[3px]">Open the referral request</Link> : null}
                   {interest.state === "sent" ? <GoalButton size="sm" variant="ghost" busy={withdrawing === interest.interestRef} busyLabel="Withdrawing…" disabledReason={!online ? "Go online to withdraw" : undefined} onClick={() => { void withdraw(interest.interestRef); }}>Withdraw interest</GoalButton> : null}
                 </span>
               </li>
