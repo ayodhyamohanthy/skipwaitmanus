@@ -25,11 +25,15 @@ const prRun = (id: number, head_sha: string): Run => ({ ...mainRun(id, head_sha)
 const journeyJobs = (head: string, step: { conclusion: string | null } = { conclusion: "success" }): Job[] =>
   [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", ...step }] }));
 
-function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {}, mergeBaseOf = {} }: {
-  green: Run[]; parents?: Record<string, string[]>; prRuns?: Record<string, Run[]>; jobs?: Record<number, Job[]>; files?: Record<string, string[]>; mergeBaseOf?: Record<string, string>;
+function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {}, mergeBaseOf = {}, recentRuns = [], prRunList = [], trees = {} }: {
+  green: Run[]; parents?: Record<string, string[]>; prRuns?: Record<string, Run[]>; jobs?: Record<number, Job[]>; files?: Record<string, string[]>; mergeBaseOf?: Record<string, string>; recentRuns?: Run[]; prRunList?: Run[]; trees?: Record<string, string>;
 }) {
   return {
     async greenMainRuns(limit: number) { return green.slice(0, limit); },
+    // Main's newest runs whatever their conclusion, and the green pull-request runs the same-tree search reads.
+    async recentMainRuns(limit: number) { return recentRuns.slice(0, limit); },
+    async prRuns(limit: number) { return prRunList.slice(0, limit); },
+    async commitTree(sha: string) { return trees[sha] ?? `tree-${sha}`; },
     async commitParents(sha: string) { return parents[sha] ?? [DEPLOYED]; },
     async ciRunsOf(sha: string) { return prRuns[sha] ?? []; },
     async ciJobs(id: number) { return jobs[id] ?? []; },
@@ -163,5 +167,47 @@ describe("the resolver selects only what the gate will accept", () => {
     const result = await journeyTestedMainTarget({ gh: withRed, deployed: DEPLOYED, isAncestor: descendant });
     expect(result.target).not.toBe(MERGE);
     expect(result.gap.some((entry: { sha: string; why: string }) => entry.sha === MERGE && /unproven|concluded failure/.test(entry.why))).toBe(true);
+  });
+});
+
+// QUEUE-pr-same-tree-target (28 Dec 2026): the newest merge commit usually has no completed run of its own, so the
+// resolver shipped a target ten first-parent merges old. Its tree is the tree the pull request's merge ref tested, so
+// a green pull-request run of that identical tree qualifies it - but only when the run executed the journeys.
+describe("a commit whose own CI has not concluded may borrow an identical tree", () => {
+  const REQUIRED = ["typecheck", "unit + component + route tests", "production build"];
+  const requiredJobs = (head: string): Job[] => REQUIRED.map(name => ({ name, status: "completed", conclusion: "success", head_sha: head }));
+  const inFlight = (id: number, head_sha: string): Run => ({ ...mainRun(id, head_sha), status: "in_progress", conclusion: null });
+  const borrowFake = (journeyStep: { conclusion: string | null }, tipTree = "same-tree") => fake({
+    green: [],
+    recentRuns: [inFlight(50, TIP)],
+    prRunList: [prRun(40, TIP_HEAD)],
+    trees: { [TIP]: tipTree, [TIP_HEAD]: "same-tree" },
+    jobs: { 40: [...requiredJobs(TIP_HEAD), ...journeyJobs(TIP_HEAD, journeyStep)] },
+  });
+
+  it("selects the newest commit when a pull-request run of its tree executed the journeys", async () => {
+    const result = await journeyTestedMainTarget({ gh: borrowFake({ conclusion: "success" }), deployed: DEPLOYED, isAncestor: descendant });
+    expect(result.target).toBe(TIP);
+    expect(result.sameTree).toBe(true);
+    expect(result.run).toContain("40");
+  });
+
+  it("refuses a pull-request run whose journeys were skipped, and one of a different tree", async () => {
+    const skipped = await journeyTestedMainTarget({ gh: borrowFake({ conclusion: "skipped" }), deployed: DEPLOYED, isAncestor: descendant });
+    expect(skipped.target).toBeNull();
+    expect(skipped.gap[0].why).toMatch(/never tested|journeys/);
+    const otherTree = await journeyTestedMainTarget({ gh: borrowFake({ conclusion: "success" }, "a-different-tree"), deployed: DEPLOYED, isAncestor: descendant });
+    // A different tree is refused for TIP; the walk still refuses overall because nothing else qualifies.
+    expect(otherTree.target).toBeNull();
+  });
+
+  it("never borrows for a commit whose own CI concluded red", async () => {
+    const gh = {
+      ...borrowFake({ conclusion: "success" }),
+      async ciRunsOf(sha: string) { return sha === TIP ? [{ ...mainRun(51, TIP), conclusion: "failure" }] : []; },
+    };
+    const result = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(result.target).toBeNull();
+    expect(result.gap[0].why).toMatch(/concluded without success/);
   });
 });
