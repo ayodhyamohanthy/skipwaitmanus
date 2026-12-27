@@ -25,7 +25,7 @@ describe("client Sentry privacy (real SDK)", () => {
     });
     window.history.replaceState({}, "", `/reset-password?token=${TOKEN}#section`);
     const { captureClientError, initClientSentry } = await import("./sentry");
-    expect(initClientSentry({ transport })).toBe(true);
+    expect(await initClientSentry({ transport })).toBe(true);
 
     // What the reset page does once it holds the token, then a request with an email in its query string.
     window.history.replaceState(window.history.state, "", "/reset-password");
