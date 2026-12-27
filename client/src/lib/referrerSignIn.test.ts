@@ -229,7 +229,7 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
 // REFER-page-header-return (D-1375): the header Sign in on the remaining referrer pages keeps the
 // page through the employer-policy door, matching each page's own signed-out CTA.
 describe("referrer page header return (D-1375)", () => {
-  const PAGES = ["/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/verified-history", "/drives/new", "/post-opportunity", "/queue"] as const;
+  const PAGES = ["/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/referrer/wall-link", "/verified-history", "/drives/new", "/post-opportunity", "/queue"] as const;
 
   it.each(PAGES)("both helpers keep %s with its query and hash dropped", page => {
     expect(referrerPageReturnTo(page)).toBe(page);
@@ -257,7 +257,6 @@ describe("referrer page header return (D-1375)", () => {
     "/verify?invite=bad%20code",
     "/queue/other",
     "/referrer-home/extra",
-    "/referrer/wall-link",
     "//evil.com/referrer-home",
     "https://evil.com/referrer/impact",
     "javascript:alert(1)",
@@ -310,5 +309,28 @@ describe("verify link return target (D-1362)", () => {
   it("leaves referrerPageReturnTo's request-only rule unchanged for a /verify path", () => {
     expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/referrer-setup");
+  });
+});
+
+// REFER-wall-link-header-return (D-1389): the header Sign in on /referrer/wall-link keeps the page
+// through the employer-policy door, matching the page's own signed-out CTA.
+describe("referrer wall-link page return (D-1389)", () => {
+  it("both helpers keep /referrer/wall-link with its query and hash dropped", () => {
+    expect(referrerPageReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link?x=1")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link?x=1#y")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+  });
+
+  it.each([
+    "//evil.com/referrer/wall-link",
+    "https://evil.com/referrer/wall-link",
+    "javascript:alert(1)",
+    "",
+  ])("falls back for unsafe value %j", value => {
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
   });
 });
