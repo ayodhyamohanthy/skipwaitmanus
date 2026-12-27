@@ -20,7 +20,7 @@ import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
-import { refusedSourceHost } from "./jobSources/sourceAdmission";
+import { refusedCareerHost, refusedSourceHost, type RefusedCareerHost } from "./jobSources/sourceAdmission";
 
 /** Jobs a public document lists; the rest are counted in `total` and flagged `truncated`. */
 export const COMPANY_SEO_JOB_LIMIT = 50;
@@ -278,6 +278,21 @@ export function evidenceFromBoard(input: {
 }
 
 /** A successful check that found no readable board: healthy, empty, no source. */
+/**
+ * JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy is a publication. The refusal that covers a snapshot's
+ * own source URLs, or null when every source it names is admissible. A copy written before the refusal is still a
+ * copy, and the page and the crawler read it long after the writer stopped producing new ones.
+ */
+export function refusedSnapshotSource(payload: { sources: readonly { boardUrl: string }[] }): RefusedCareerHost | null {
+  for (const source of payload.sources) {
+    let host: string;
+    try { host = new URL(source.boardUrl).hostname; } catch { continue; }
+    const refusal = refusedCareerHost(host);
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
 function noBoard(domain: string, rawName: string, checkedAtMs: number): CompanySeoSourceOutcome {
   const name = plain(rawName, 160);
   if (!name) return { status: "unavailable", reason: "invalid_name" };
