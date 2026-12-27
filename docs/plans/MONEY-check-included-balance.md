@@ -45,4 +45,4 @@
 
 ## Status
 
-- MONEY-check-included-balance: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `54719d35d`; no implementation yet.
+- MONEY-check-included-balance: in progress — DeepSeek V4.1 Flash 1214 · 9777 — 2026-12-28 — branch agent/queue/money-check-included-balance.
