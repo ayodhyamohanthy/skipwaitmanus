@@ -184,7 +184,7 @@ describe("planCatalogSync", () => {
     expect(ids(dryRun.toCreate, "item_price")).toHaveLength(7);
   });
 
-  it("reuses the one existing family, creates one when absent and blocks ambiguous families", () => {
+  it("reuses the one existing family, creates one when absent, and gives an ambiguous site its own family", () => {
     const legacyIn = (family: string, suffix: string) => ({ item: { id: `skipwait_token_${suffix}`, type: "charge", status: "active", item_family_id: family }, price: { id: `skipwait_token_${suffix}-INR`, item_id: `skipwait_token_${suffix}`, item_family_id: family, item_type: "charge", status: "active", currency_code: "INR", price: 9900, pricing_model: "per_unit" } });
     const one = legacyIn("skipwait_credits", "1");
     const reused = plan({ families: [{ id: "skipwait_credits" }, { id: "other" }], items: [one.item], itemPrices: [one.price] });
@@ -198,13 +198,21 @@ describe("planCatalogSync", () => {
     for (const action of noFamily.toCreate) if (action.kind === "item") expect(action.params.itemFamilyId).toBeNull();
     const two = legacyIn("legacy_family", "5");
     const ambiguous = plan({ families: [], items: [one.item, two.item], itemPrices: [one.price, two.price] });
-    expect(ambiguous.family.action).toBe("blocked");
+    expect(ambiguous.family).toMatchObject({ id: "skipwait_banded", action: "create" });
     expect(ambiguous.family.reason).toMatch(/legacy_family/);
-    expect(ambiguous.toCreate.filter(action => action.kind !== "item_price")).toEqual([]);
-    expect(ambiguous.blocked).toHaveLength(14);
+    expect(ambiguous.blocked).toEqual([]);
+    expect(ids(ambiguous.toCreate, "item_family")).toEqual(["skipwait_banded"]);
+    for (const action of ambiguous.toCreate) if (action.kind === "item") expect(action.params.itemFamilyId).toBe("skipwait_banded");
+    expect(ids(ambiguous.toCreate, "item_price")).toEqual(EXPECTED_IDS);
+
+    // Deterministic: a second run finds the family it created and reuses it rather than making another one.
+    const rerun = plan({ families: [{ id: "skipwait_banded" }], items: [one.item, two.item], itemPrices: [one.price, two.price] });
+    expect(rerun.family).toMatchObject({ id: "skipwait_banded", action: "reuse" });
+    expect(rerun.toCreate.some(action => action.kind === "item_family")).toBe(false);
+    expect(rerun.blocked).toEqual([]);
   });
 
-  it("ignores retired (archived or deleted) SkipWait objects when choosing the family, and still blocks two active families (D-387)", () => {
+  it("ignores retired (archived or deleted) SkipWait objects when choosing the family, and still separates two active families (D-387)", () => {
     const legacyIn = (family: string, suffix: string, status = "active") => ({ item: { id: `skipwait_token_${suffix}`, type: "charge", status, item_family_id: family }, price: { id: `skipwait_token_${suffix}-INR`, item_id: `skipwait_token_${suffix}`, item_family_id: family, item_type: "charge", status, currency_code: "INR", price: 9900, pricing_model: "per_unit" } });
     const plans = legacyIn("skipwait_plans", "1");
     const archivedCredits = legacyIn("skipwait_credits", "2", "archived");
@@ -227,12 +235,18 @@ describe("planCatalogSync", () => {
     // Two active families still fail closed, naming each family with its active ids, and never the retired ones.
     const activeCredits = legacyIn("skipwait_credits", "4");
     const ambiguous = plan({ families: [], items: [plans.item, activeCredits.item, deletedTopups.item], itemPrices: [plans.price, activeCredits.price, deletedTopups.price] });
-    expect(ambiguous.family.action).toBe("blocked");
+    expect(ambiguous.family).toMatchObject({ id: "skipwait_banded", action: "create" });
     expect(ambiguous.family.reason).toContain("skipwait_credits: skipwait_token_4, skipwait_token_4-INR");
     expect(ambiguous.family.reason).toContain("skipwait_plans: skipwait_token_1, skipwait_token_1-INR");
     expect(ambiguous.family.reason).not.toContain("skipwait_topups");
-    expect(ambiguous.toCreate.filter(action => action.kind !== "item_price")).toEqual([]);
-    expect(ambiguous.blocked).toHaveLength(14);
+    expect(ambiguous.blocked).toEqual([]);
+    expect(ids(ambiguous.toCreate, "item_family")).toEqual(["skipwait_banded"]);
+
+    // An archived dedicated family cannot be reused or recreated, so that one case still fails closed.
+    const archivedDedicated = plan({ families: [{ id: "skipwait_banded", status: "archived" }], items: [plans.item, activeCredits.item], itemPrices: [plans.price, activeCredits.price] });
+    expect(archivedDedicated.family.action).toBe("blocked");
+    expect(archivedDedicated.family.reason).toMatch(/archived/);
+    expect(archivedDedicated.blocked).toHaveLength(14);
   });
 
   it("pins the hash to classifications, actions, site and environment rather than list order or volatile fields", () => {
