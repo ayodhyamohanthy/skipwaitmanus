@@ -387,6 +387,8 @@ describe("web-target as a process", () => {
       expect(written).toBe(`sha=${fixture.mergeTip}\n`);
       expect(code).toBe(0);
       expect(urls.some(u => u.includes("/api/health/ready"))).toBe(true);
+      // REL-skew-one-line: the API's live sha and the served page's sha on one line, so a skew is one reading.
+      expect(out).toMatch(new RegExp(`web/api skew: api ${fixture.mergeTip} target ${fixture.mergeTip} served ${fixture.apiChange}`));
     } finally { s.close(); fixture.close(); }
   });
 

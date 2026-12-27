@@ -340,7 +340,12 @@ async function main() {
       // The no-backwards rule stays: an API commit the served page does not descend from would regress the page.
       if (live !== apiSha && !gitIsAncestor(live, apiSha)) throw new Error(`the live API runs ${apiSha}, which the served page ${live} does not descend from; serving it would go backwards`);
       sha = apiSha;
-      console.log(`web deploy target: following the live API at ${apiSha}`);
+      // REL-skew-one-line (owner, 28 Dec 2026): the API's live sha, the web's target and what the page currently
+      // serves, on one line, every run whether it deploys or not. Tonight a skew between exactly these numbers cost
+      // an hour of forensics; two numbers on one line would have shown it immediately.
+      const skew = `api ${apiSha} target ${apiSha} served ${live}${live === apiSha ? " (converged)" : " (the page will follow the API)"}`;
+      console.log(`web/api skew: ${skew}`);
+      summary(`### WEB/API SKEW: ${skew}\n`);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       const verdict = `WEB TARGET REFUSED: ${plain(why)}; a web deploy without a journey-tested target does not run`;
