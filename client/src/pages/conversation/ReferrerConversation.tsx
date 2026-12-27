@@ -282,11 +282,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
               // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
-              // inline steps use, so the fixed card on a first-visit phone leaves Accept & connect and Pass privately
-              // tappable when the row is brought into view.
+              // inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit
+              // phone leaves Accept & connect and Pass privately tappable when either the row or a button is brought
+              // into view.
               <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
-                <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
-                <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
+                <GoalButton ref={openerRef} variant="primary" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
+                <GoalButton variant="ghost" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
             {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
