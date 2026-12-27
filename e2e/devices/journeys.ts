@@ -893,6 +893,13 @@ export type SuspendedJourneyResult = { failure: Error | null };
  * file, the journey fails and says so, because a notice that names no call is not the notice the owner
  * asked for.
  */
+/**
+ * PARKED, with no caller (27 Dec 2026). The suspended-account notice is not asserted by the device matrix because the
+ * state cannot be constructed there: the demo identity is not suspended, a provisional hold lapses only after seven days
+ * behind an admin door, and the sandbox admits two fixed addresses so the QA identity can be neither party of a sandbox
+ * request. docs/DEVICE-GUIDELINES.md carries the row, the reason and the three conditions that bring it back; the entries
+ * that used to call this are documented in the same change. It is kept rather than deleted so that day is a two-line edit.
+ */
 export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<SuspendedJourneyResult> {
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
   if (expectation !== "on") throw new Error("the suspended-account journey runs only when NO_SHOW_EXPECTED=on");
