@@ -39141,7 +39141,7 @@
       "tier": 2,
       "lane": "jobs-description-no-reader",
       "branch": "agent/queue/jobs-description-no-reader",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1301",
       "dependsOn": [],
       "owns": [
