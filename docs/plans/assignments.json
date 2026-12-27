@@ -38653,7 +38653,7 @@
       "tier": 2,
       "lane": "mobile-tab-bar-cls",
       "branch": "agent/queue/mobile-tab-bar-cls",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1277",
       "dependsOn": [],
       "owns": [
