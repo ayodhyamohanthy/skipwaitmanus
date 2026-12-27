@@ -42,4 +42,4 @@ Not in scope: the four links and three controls already owned by `REFER-journey-
 
 ## Status
 
-- REFER-home-verify-inline-targets: todo — registered by CEO review (decision file `D-1360`, 27 Dec 2026) — ZCode DeepSeek — no implementation yet.
+- REFER-home-verify-inline-targets: in progress — ZCode DeepSeek · 68c9 — 2026-12-27 — branch agent/queue/refer-home-verify-inline-targets. Adding `g-hit` to the three `/referrer-home` inline links and the `/verify` code-step `Change` button; red-first tests in `referrerHomeGoal.test.tsx` and `goal/verify/verifyGoal.test.tsx` failed 5 new assertions on main and pass 59/59 after.
