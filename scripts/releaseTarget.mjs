@@ -82,6 +82,12 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
   return { target: null, gap, refused: green.length >= cap ? `no commit among main's newest ${cap} green runs has journey evidence` : "no commit on main has journey evidence" };
 }
 
+/** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */
+export function targetLines(result) {
+  const line = gapLine(result);
+  return { stdout: result.target ?? "", stderr: line ? [`deploy gap: ${line}`] : [] };
+}
+
 /** One line per skipped commit, for the deploy output. */
 export function gapLine({ target, gap }) {
   if (!gap.length) return "";
@@ -102,9 +108,14 @@ async function main() {
     console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
     process.exit(1);
   }
-  console.log(`deploy target: ${result.target}`);
-  const line = gapLine(result);
-  if (line) console.log(`deploy gap: ${line}`);
+  // The caller captures this script's stdout into a shell variable, so stdout is the sha and nothing else. A
+  // "deploy target: " prefix or a gap line here becomes part of the target string and the deploy decision then
+  // refuses a sha it cannot parse - which is exactly what happened on the first dispatch (18:26Z, run 52152130587:
+  // "no readable green main commit" with a target of "deploy target: deploy target: 2af99eadf...\ndeploy gap: ...").
+  // The human lines go to stderr, where they still land in the run log.
+  const lines = targetLines(result);
+  console.log(lines.stdout);
+  for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");
     appendFileSync(env.GITHUB_STEP_SUMMARY, `- deploy target: \`${result.target}\`${line ? `\n- ${line}` : ""}\n`);
