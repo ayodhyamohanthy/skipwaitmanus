@@ -475,6 +475,35 @@ async function readScrollTrace(page: Page): Promise<string> {
  * the radio. A person sees the same thing - a first-time referrer has to clear the bar before the accept controls take
  * a tap. This clears it the way a person does, records which button it used, and never hides a bar that is absent.
  */
+/**
+ * DOES THE CONSENT CARD COVER THE PRIMARY ACTION (owner question, 27 Dec 2026). The card covered the accept panel's
+ * checkbox at 390 and 412 and that fix was local to the panel; if it also covers "Sign in to review" then it covers
+ * whatever the primary action is on a short viewport, and the fix belongs in the layout rather than in each surface.
+ */
+async function consentOverlap(page: Page, label: string): Promise<string> {
+  return page.evaluate(wanted => {
+    const card = document.querySelector('[data-cookie-consent="true"]') as HTMLElement | null;
+    const cardShown = Boolean(card && card.getBoundingClientRect().width > 0 && getComputedStyle(card).visibility !== "hidden");
+    const candidates = [...document.querySelectorAll("button, a[role=button]")] as HTMLElement[];
+    const wantedText = String(wanted).toLowerCase();
+    const text = (element: HTMLElement) => (element.textContent ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    const control = candidates.find(element => text(element) === wantedText) ?? candidates.find(element => text(element).includes(wantedText));
+    if (!control) return `${wanted}: control not found (${candidates.length} buttons on screen)`;
+    const box = control.getBoundingClientRect();
+    const round = (value: number) => Math.round(value);
+    const hit = document.elementFromPoint(round(box.x + box.width / 2), round(box.y + box.height / 2));
+    const hitIsControl = Boolean(hit && (hit === control || control.contains(hit)));
+    if (!cardShown || !card) {
+      return `${wanted}: no consent card up; control ${round(box.width)}x${round(box.height)}@${round(box.x)},${round(box.y)} tapHits=${hitIsControl ? "control" : (hit?.tagName?.toLowerCase() ?? "nothing")}`;
+    }
+    const cardBox = card.getBoundingClientRect();
+    const overlapX = Math.max(0, Math.min(box.right, cardBox.right) - Math.max(box.left, cardBox.left));
+    const overlapY = Math.max(0, Math.min(box.bottom, cardBox.bottom) - Math.max(box.top, cardBox.top));
+    const gap = box.bottom <= cardBox.top ? cardBox.top - box.bottom : (cardBox.bottom <= box.top ? box.top - cardBox.bottom : -1);
+    return `${wanted}: card ${round(cardBox.x)},${round(cardBox.top)}-${round(cardBox.bottom)} control ${round(box.x)},${round(box.top)}-${round(box.bottom)} overlap=${round(overlapX)}x${round(overlapY)} ${gap >= 0 ? `gap=${round(gap)}` : "OVERLAPPING"} tapHits=${hitIsControl ? "control" : (hit?.tagName?.toLowerCase() ?? "nothing")} viewport=${window.innerWidth}x${window.innerHeight}`;
+  }, label).catch(() => "unreadable");
+}
+
 async function dismissCookieConsent(page: Page): Promise<string> {
   const dialog = page.locator('[data-cookie-consent="true"]').first();
   if (!(await dialog.isVisible().catch(() => false))) return "absent";
@@ -1022,9 +1051,11 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       await signOut(page);
       await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       // The same consent card that covered the accept checkbox sits over this form (run 52067468283: the click on
-      // "Sign in to review" was intercepted, the journey never submitted, so the notice was never tested). Clear it the
-      // way a person does first, and record it, so a red here is about the notice rather than about the card.
-      await dismissCookieConsent(page);
+      // "Sign in to review" was intercepted, the journey never submitted, so the notice was never tested). Measure what
+      // it covers before clearing it, then clear it the way a person does, so a red here is about the notice.
+      const consentBefore = await consentOverlap(page, "Sign in to review");
+      const consentCleared = await dismissCookieConsent(page);
+      console.warn(`suspended consent: ${consentBefore} | cleared=${consentCleared}`);
       await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
@@ -1039,7 +1070,7 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
         await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
           .toBeVisible({ timeout: STEP_TIMEOUT });
       } catch (error) {
-        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}]`);
+        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}] [consent: ${consentBefore} | cleared=${consentCleared}]`);
       }
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
