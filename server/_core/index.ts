@@ -5,7 +5,7 @@ import { createDrizzleReconcileStore } from "../billingReviewReconcileStore";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
-import { createJobLinkCatalogLookup } from "../jobLinkCatalogLookup";
+import { createJobLinkCatalogLookup, createJobLinkCatalogPreviewByUrlLookup } from "../jobLinkCatalogLookup";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
@@ -279,7 +279,11 @@ async function startServer() {
     if (!identity) return undefined;
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
-  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl, lookupCatalogJob: createJobLinkCatalogLookup() });
+  registerJobLinkPreviewRoutes(app, {
+    resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl,
+    lookupCatalogJob: createJobLinkCatalogLookup(),
+    lookupCatalogJobByUrl: createJobLinkCatalogPreviewByUrlLookup(),
+  });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
   registerReasonsCoachRoutes(app, {
     resolveIdentity,

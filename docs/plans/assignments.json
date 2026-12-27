@@ -38806,7 +38806,7 @@
       "packet": "docs/plans/JOBS-workday-count-unobservable.md",
       "tier": 2,
       "lane": "jobs-workday-count-unobservable",
-      "branch": "agent/queue/jobs-workday-count-unobservable",
+      "branch": "agent/queue/jobs-workday-count-unobservable-20261227",
       "status": "todo",
       "syncedTo": "D-1283",
       "dependsOn": [],
@@ -39242,7 +39242,7 @@
       "tier": 2,
       "lane": "i18n-language-control",
       "branch": "agent/queue/i18n-language-control",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1300",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39364,7 +39364,7 @@
         "docs/plans/assignments.json"
       ],
       "note": "Issue #5774 (bug; filed 26 Dec 2026 11:34Z) separately lists /sw.js served cache-control public, max-age=14400 and points at the target policy. This row does not reopen the owner's REL-web-follows-api (21 Dec 2026; D-1085/D-1119). Live 27 Dec 2026 (web 91dc60d58): curl -sSI https://skipwait.me/sw.js answers cache-control public, max-age=14400, must-revalidate, etag 5ea822aa5dcb970bd4c38cb25d585497, cf-cache-status EXPIRED; /sw-prefetch.js same cache-control; hashed home-page asset /assets/index-BQY039o_.js same cache-control. docs/DESIGN-BENCHMARK-AUDIT.md:146 records static asset caching fails: /assets/* sends max-age=14400 with must-revalidate against the published bar hashed assets cached for a year, immutable. client/public/_headers holds only /.well-known/* and /.well-known/security.txt; vite.config.ts:243 publicDir client/public, :246 outDir dist/public, deploy-pages.yml:264,348 wrangler pages deploy dist/public, so a _headers rule is the Pages-supported way to set static-asset response headers (live responses carry Pages static etag and cache-control). Cost: a browser holding old /sw.js need not revalidate for up to 4h, delaying the new worker/update prompt; /sw-prefetch.js is loaded from client/index.html:63 and non-hashed; hashed /assets/* should be immutable. Fix per packet docs/plans/DEPLOY-web-cache-headers.md: add _headers rules /sw.js and /sw-prefetch.js Cache-Control public, max-age=0, must-revalidate; /assets/* Cache-Control public, max-age=31536000, immutable; keep .well-known rules byte for byte; no /* or HTML cache rule; red-first scripts/pagesCacheHeaders.test.ts parses _headers and pins the three rules plus existing .well-known rules and absence of HTML-specific cache rules. Not changed: REL-web-follows-api target policy, /sw.js build stamp and VERSION deletion, job-page HTML max-age=300, workflows, switches, env keys, dependencies, price, money, login, identity, privacy, legal, ranking. Packet docs/plans/DEPLOY-web-cache-headers.md.",
-      "syncedTo": "D-1307"
+      "syncedTo": "D-1321"
     },
     {
       "id": "START-workday-catalog-preview",
@@ -39585,7 +39585,7 @@
       "lane": "shell-appshell-signin-return",
       "branch": "agent/queue/shell-appshell-signin-return",
       "status": "todo",
-      "syncedTo": "D-1321",
+      "syncedTo": "D-1322",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39597,6 +39597,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (seeker journey: search, request, pay; D-085, D-515 stand-in; D-1269, D-1281, D-1316, D-1118, D-1206, D-437, D-153, D-434, D-200), 27 Dec 2026, main 66149d85e. Live web/API 4dfa145c8eada8b06517091e924cb18eddc26b36, signed out at 393x844: /plans?offer=early-bird renders two header Sign in links with href /sign-in; /alerts header Sign in is /sign-in; /inbox header Sign in is /sign-in while its work-email link carries /refer?returnTo=%2Finbox; /help header Sign in is /sign-in. GoalAppShell on the same build (/explore?q=... and /ask) renders /sign-in?returnTo=%2F..., using signInRedirectTarget(window.location) ?? /sign-in (GoalAppShell.tsx:52) and referDoorHref(referrerPageReturnTo(...)) (:33). Cause: client/src/components/AppShell.tsx:73 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; shared/authReturnTo.ts:25-50 has no returnTo so the post-sign-in default landing is /explore; page CTAs use openSignIn() which passes window.location.href (client/src/_core/auth.tsx:99-105). 25 routes wrap AppShell in client/src/App.tsx including /plans, /billing, /alerts, /inbox, /help, /settings, /profile, /work. Not covered by REFER-appshell-signin-nesting (same line, nesting only, keeps hrefs), REFER-request-verify-return (referrer /referrer?request=<n> leg), D-1281 (GoalAppShell) or D-1269/D-1316 (door and password recovery). Fix per packet docs/plans/SHELL-appshell-signin-return.md: non-referrer signed-out AppShell header uses signInRedirectTarget on current path+search+hash ?? /sign-in (as GoalAppShell), referrer routes keep referDoorHref(referrerPageReturnTo(...)), single interactive element preserved; update pins client/src/pages/loginRule.test.tsx:176 and client/src/components/appShell.test.tsx:127,136-145; red-first tests. No login-rule, copy, API, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal-text or ranking-order change."
+    },
+    {
+      "id": "ADMIN-funnel-ask-drafted",
+      "title": "The D-054 activation funnel's 'Drafted a request' step is marked not measured and the flow-health panel says drafted is not measured server-side, while PUT /api/ask-drafts records an ask_draft.saved activity event: measure it from those events for the same real-seeker cohort",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-funnel-ask-drafted.md",
+      "tier": 2,
+      "lane": "admin-funnel-ask-drafted",
+      "branch": "agent/queue/admin-funnel-ask-drafted",
+      "status": "todo",
+      "syncedTo": "D-1325",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "server/db.ts",
+        "server/flowHealth.test.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-funnel-ask-drafted.md",
+        "docs/plans/tasks/1493-ADMIN-funnel-ask-drafted.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-054, D-937, D-807, D-086, D-153, D-437, D-434, D-200), 27 Dec 2026, main fe93e473a. shared/activationFunnel.ts:21-26 lists the activation funnel steps; MEASURED_STEPS (:155) omits ask_drafted; counts.ask_drafted is null (:306) and measured is false (:316). The admin panel says so: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:120 'Visit counts valid job-link previews; drafted is not measured server-side.'; :134 renders 'Not measured'; :51 'Not measured server-side'. The server event already exists: server/askDraftRoutes.ts:35-46 PUT /api/ask-drafts calls record('ask_draft.saved', identity.account.id) -> recordActivity (recordOperationActivity) wired at server/_core/index.ts:656, writing operationalActivityLogs rows with actorUserId, action ask_draft.saved, outcome success; DELETE records ask_draft.discarded (:52). getReferralFlowHealth (server/db.ts:4856-4917) already reads operationalActivityLogs in the window for sign-in events (:4884-4886) and calls buildActivationFunnel (:4915), but has no query for ask_draft.saved. Real-seeker scope exists: shared/activationFunnel.ts:203-218 excludes sandbox, operator domains and admin/suspended seekers through isDemandEligibleSeeker (shared/companyDemand.ts:83-87); sign-in step counts distinct seeker-plane people (:220-253). D-937 kept ask_drafted unmeasured so a job-link preview (ask_link_valid) is never mapped to it (docs/plans/ANALYTICS-funnel-visit.md:65,103,114,146); ask_draft.saved is the actual draft save, not a preview. Fix per packet: optional draftSaves input rows { actorUserId, createdAt, role, userSuspended, personSuspended } on ActivationFunnelInput; builder counts distinct in-window real-seeker accounts with a save (not sandbox, isDemandEligibleSeeker), marks ask_drafted measured, repeats count once; getReferralFlowHealth adds one bounded query for action ask_draft.saved outcome success createdAt >= activationSince joined to users and canonicalPeople (no metadata/note/email); GoalAdminFlowHealth subtitle names the source and keeps 'Not measured' when measured false; red-first shared/activationFunnel.test.ts, client flowHealth.goal.test.tsx and server/flowHealth.test.ts. No schema or migration (rows and timestamps already exist); activationFunnelSchema unchanged; no switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-funnel-ask-drafted.md."
     }
   ]
 }
