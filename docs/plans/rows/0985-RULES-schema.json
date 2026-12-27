@@ -1,0 +1,25 @@
+{
+  "row": "RULES-schema",
+  "packet": "docs/plans/RULES-referrer-posts.md",
+  "syncedTo": "D-517",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RULES-schema",
+  "title": "Referrer post rules: Drizzle schema and reconcile for the new columns and unique key",
+  "tier": 1,
+  "lane": "referrer-post-rules",
+  "branch": "agent/queue/rules-schema-20261214",
+  "dependsOn": [
+    "RULES-migration"
+  ],
+  "owns": [
+    "docs/plans/RULES-referrer-posts.md",
+    "docs/plans/assignments.json",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/opportunityAskRulesSchema.test.ts"
+  ],
+  "priority": "P0",
+  "priorityBy": "D-517",
+  "note": "Schema matches the migration exactly. D-517. Merged main faf2df850; 0154 landed; schemaDeployGuard 21/21 and focused 179/179 pass; PR #2577."
+}

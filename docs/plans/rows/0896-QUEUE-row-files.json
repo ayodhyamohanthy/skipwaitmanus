@@ -1,0 +1,24 @@
+{
+  "row": "QUEUE",
+  "packet": "docs/plans/QUEUE-row-files.md",
+  "syncedTo": "D-849",
+  "status": "done",
+  "epic": "QUEUE",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "QUEUE-row-files",
+  "title": "Two lanes adding work to the queue conflict in docs/plans/assignments.json: a new row goes in its own file and a generator copies it in, keeping the picker's read path and every landing instruction unchanged (D-849)",
+  "lane": "queue-row-files",
+  "branch": "agent/queue/queue-row-files",
+  "owns": [
+    "scripts/taskRows.mjs",
+    "scripts/taskRows.test.ts",
+    "docs/plans/tasks/",
+    ".gitattributes",
+    "AGENTS.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/plans/QUEUE-row-files.md"
+  ],
+  "note": "Owner direction 20 Dec 2026: remove the gates that make a merge wait, one change per PR, do not wait for one merge before starting the next. Measured before the fix: one pull request (#3909) took three collisions in twenty-five minutes. Proof in D-849 (4)."
+}

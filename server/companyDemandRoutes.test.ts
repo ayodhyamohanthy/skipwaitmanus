@@ -3,7 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, type AdminCompany, type PublicCompany } from "../shared/companies";
-import type { DemandCompany } from "../shared/companyDemand";
+import { COMPANY_DEMAND_RATE_LIMIT, type DemandCompany } from "../shared/companyDemand";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { registerCompanyDemandRoutes, type CompanyDemandRouteDeps } from "./companyDemandRoutes";
 
@@ -161,5 +161,61 @@ describe("GET /api/admin/company-demand/unlisted", () => {
     expect(Object.keys(response.body.domains[0]).sort()).toEqual(["domain", "people"]);
     // A hidden company still owns its domain, so the loader is told about it.
     expect(loadUnlistedDemand).toHaveBeenCalledWith(["acme.com", "acme.io", "globex.com", "initech.com"], expect.any(Number));
+  });
+});
+
+// AGENT-READ-demand-list (D-443, D-086): the two public demand reads are rate limited per client; the admin route is unchanged.
+describe("public demand read rate limit", () => {
+  it("answers 200 up to the per-client limit and 429 with Retry-After past it, uncached", async () => {
+    const { app } = appWith();
+    for (let i = 0; i < COMPANY_DEMAND_RATE_LIMIT; i++) {
+      expect((await request(app).get("/api/company-demand")).status).toBe(200);
+    }
+    const limited = await request(app).get("/api/company-demand");
+    expect(limited.status).toBe(429);
+    expect(limited.headers["cache-control"]).toBe("no-store");
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+    expect(limited.body).toEqual({ error: "Too many demand reads. Wait a minute and try again." });
+  });
+
+  it("limits the single-company public read on the same per-client window", async () => {
+    const { app } = appWith();
+    for (let i = 0; i < COMPANY_DEMAND_RATE_LIMIT; i++) {
+      expect((await request(app).get("/api/company-demand/acme")).status).toBe(200);
+    }
+    const limited = await request(app).get("/api/company-demand/acme");
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+  });
+
+  it("allows the client again after the one-minute window passes", async () => {
+    let now = 1_000_000;
+    const { app } = appWith({ now: () => now });
+    for (let i = 0; i < COMPANY_DEMAND_RATE_LIMIT; i++) await request(app).get("/api/company-demand");
+    expect((await request(app).get("/api/company-demand")).status).toBe(429);
+    now += 60_000;
+    expect((await request(app).get("/api/company-demand")).status).toBe(200);
+  });
+
+  it("leaves the admin unlisted route unchanged and unlimited after the public limit is spent", async () => {
+    const loadUnlistedDemand = async () => [];
+    const { app } = appWith({ loadUnlistedDemand });
+    for (let i = 0; i < COMPANY_DEMAND_RATE_LIMIT + 1; i++) await request(app).get("/api/company-demand");
+    expect((await request(app).get("/api/company-demand")).status).toBe(429);
+    const admin = await request(app).get("/api/admin/company-demand/unlisted").set("x-test-user", "admin");
+    expect(admin.status).toBe(200);
+    expect(admin.headers["cache-control"]).toBe("private, no-store");
+    expect(admin.headers["retry-after"]).toBeUndefined();
+    expect(admin.body).toEqual({ domains: [] });
+  });
+
+  it("does not spend the allowance while the public switch is off", async () => {
+    let enabled = false;
+    const { app } = appWith({ publicDemandEnabled: () => enabled, now: () => 1_000_000 });
+    for (let i = 0; i < COMPANY_DEMAND_RATE_LIMIT + 5; i++) {
+      expect((await request(app).get("/api/company-demand")).status).toBe(404);
+    }
+    enabled = true;
+    expect((await request(app).get("/api/company-demand")).status).toBe(200);
   });
 });

@@ -1,0 +1,23 @@
+{
+  "id": "P0-discovered-empty-board",
+  "title": "P0: an empty or unproven job board (apply.workable.com/<name> for Microsoft, Razorpay, Swiggy, Flipkart, Zomato) is shown as the company's board with 0 jobs; treat it as absent and show the careers link plus request",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-search-coverage.md",
+  "tier": 2,
+  "lane": "p0-discovered-empty-board",
+  "branch": "agent/queue/p0-discovered-empty-board",
+  "status": "done",
+  "syncedTo": "D-500",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/careerBoards.ts",
+    "server/jobSources/careerBoards.test.ts",
+    "server/discoveredJobBoards.ts",
+    "server/discoveredCompanyJobs.ts",
+    "server/discoveredCompanyJobs.test.ts",
+    "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+    "docs/plans/P0-search-coverage.md"
+  ],
+  "note": "Packet docs/plans/P0-search-coverage.md (D-500). Reproduce with Microsoft/Razorpay fixtures; empty or self-named-only board = absent; bump the 6 h cache key; honest none state with careers link and Request a referral (D-363).",
+  "epic": "P0-search-coverage"
+}

@@ -6,10 +6,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChargebeePendingReconcile, listPendingChargebeePayments, PENDING_GRACE_MS, PENDING_MAX_AGE_MS, PENDING_RECHECK_MS, type PendingReconcileDeps } from "./chargebeePendingReconcile";
 
-type FixtureRow = { id: number; provider: string; status: string; providerEventId: string; providerHostedPageId: string; checkoutIntentId: string; amount: number; currency: string; createdAt: Date; lastCheckedAt: Date | null };
+type FixtureRow = { id: number; provider: string; status: string; providerEventId: string; providerHostedPageId: string; checkoutIntentId: string; amount: number; currency: string; billingSite?: "test" | "live" | null; createdAt: Date; lastCheckedAt: Date | null };
 
 // The exact query `listPendingChargebeePayments` renders on main. If it changes, this evidence must be re-read.
-const PENDING_QUERY = "select `id`, `providerHostedPageId`, `checkoutIntentId`, `amount`, `currency` from `paymentFulfillments` where (`paymentFulfillments`.`provider` = ? and `paymentFulfillments`.`status` = ? and `paymentFulfillments`.`providerEventId` like ? and `paymentFulfillments`.`createdAt` < ? and `paymentFulfillments`.`createdAt` > ? and (`paymentFulfillments`.`lastCheckedAt` is null or `paymentFulfillments`.`lastCheckedAt` < ?)) order by `paymentFulfillments`.`createdAt` asc, `paymentFulfillments`.`id` asc limit ?";
+// MONEY-check-billing-site-stamp (D-1307) adds `billingSite` to the projection so each row is asked of its own site.
+const PENDING_QUERY = "select `id`, `providerHostedPageId`, `checkoutIntentId`, `amount`, `currency`, `billingSite` from `paymentFulfillments` where (`paymentFulfillments`.`provider` = ? and `paymentFulfillments`.`status` = ? and `paymentFulfillments`.`providerEventId` like ? and `paymentFulfillments`.`createdAt` < ? and `paymentFulfillments`.`createdAt` > ? and (`paymentFulfillments`.`lastCheckedAt` is null or `paymentFulfillments`.`lastCheckedAt` < ?)) order by `paymentFulfillments`.`createdAt` asc, `paymentFulfillments`.`id` asc limit ?";
 
 const state = vi.hoisted(() => ({ rows: [] as FixtureRow[], queries: [] as Array<{ sql: string; params: unknown[] }> }));
 
@@ -120,7 +121,7 @@ const DAY = 24 * 60 * 60_000;
 
 const pendingRow = (id: number, createdAt: Date): FixtureRow => ({
   id, provider: "chargebee", status: "pending", providerEventId: `pending:${id}`, providerHostedPageId: `hp_${id}`,
-  checkoutIntentId: `ci_${id}`, amount: 9900, currency: "INR", createdAt, lastCheckedAt: null,
+  checkoutIntentId: `ci_${id}`, amount: 9900, currency: "INR", billingSite: "test", createdAt, lastCheckedAt: null,
 });
 
 // The provider says every page is paid in full and matches its row: a checkout the job credits whenever it sees it.
@@ -164,7 +165,7 @@ describe("aged-out paid checkout (GO-LIVE-1b-agedout-evidence, D-084)", () => {
     const deps = makeDeps();
     const output = await runAt(deps, NOW.getTime());
 
-    expect(deps.retrieveHostedPage.mock.calls).toEqual([["hp_72"]]);
+    expect(deps.retrieveHostedPage.mock.calls).toEqual([["hp_72", "test"]]);
     expect(deps.fulfill).toHaveBeenCalledTimes(1);
     expect(deps.fulfill).toHaveBeenCalledWith(expect.objectContaining({ hostedPageId: "hp_72", passThruContent: "ci_72" }));
     expect(deps.touch).not.toHaveBeenCalled();
@@ -242,6 +243,6 @@ describe("aged-out boundary controls (#973 review)", () => {
     expect(await reread(PENDING_MAX_AGE_MS + 1_000)).toEqual({ pages: [], output: { processed: 0, failed: 0 }, alerted: 0 });
   });
   it("one second younger than PENDING_MAX_AGE_MS: re-read and credited", async () => {
-    expect(await reread(PENDING_MAX_AGE_MS - 1_000)).toEqual({ pages: [["hp_80"]], output: { processed: 1, failed: 0 }, alerted: 0 });
+    expect(await reread(PENDING_MAX_AGE_MS - 1_000)).toEqual({ pages: [["hp_80", "test"]], output: { processed: 1, failed: 0 }, alerted: 0 });
   });
 });

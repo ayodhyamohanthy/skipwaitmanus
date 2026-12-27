@@ -35,13 +35,14 @@ export const PENDING_RECONCILE_BATCH = 50;
 /** A batch where this many rows or more cannot be read from Chargebee at all looks like a broken key or site, not abandoned checkouts. */
 export const UNVERIFIABLE_ALARM_MIN = 3;
 
-export type PendingPayment = { id: number; hostedPageId: string; checkoutIntentId: string; amount: number; currency: string };
+export type PendingPayment = { id: number; hostedPageId: string; checkoutIntentId: string; amount: number; currency: string; billingSite: "test" | "live" | null };
 export type ReconciledHostedPage = { hostedPageId: string; invoiceId?: string; passThruContent?: string; amount?: number; currency?: string; paid: boolean };
 export type ReviewReason = "provider_page_mismatch" | "provider_page_incomplete" | "reconciliation_rejected";
 
 export type PendingReconcileDeps = {
   listPending: (olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number) => Promise<PendingPayment[]>;
-  retrieveHostedPage: (hostedPageId: string) => Promise<ReconciledHostedPage | undefined>;
+  /** `billingSite` is the row's own stamp; the page is read from that site, never another. */
+  retrieveHostedPage: (hostedPageId: string, billingSite: "test" | "live") => Promise<ReconciledHostedPage | undefined>;
   fulfill: (input: { eventId: string; hostedPageId: string; invoiceId?: string; passThruContent: string; amount: number; currency: string }) => Promise<{ status: string }>;
   markReview: (paymentId: number, reason: ReviewReason) => Promise<void>;
   touch: (paymentId: number, checkedAt: Date) => Promise<void>;
@@ -51,7 +52,7 @@ export type PendingReconcileDeps = {
 export async function listPendingChargebeePayments(olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number): Promise<PendingPayment[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
-  const rows = await db.select({ id: paymentFulfillments.id, hostedPageId: paymentFulfillments.providerHostedPageId, checkoutIntentId: paymentFulfillments.checkoutIntentId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency })
+  const rows = await db.select({ id: paymentFulfillments.id, hostedPageId: paymentFulfillments.providerHostedPageId, checkoutIntentId: paymentFulfillments.checkoutIntentId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, billingSite: paymentFulfillments.billingSite })
     .from(paymentFulfillments)
     .where(and(
       eq(paymentFulfillments.provider, "chargebee"),
@@ -63,7 +64,7 @@ export async function listPendingChargebeePayments(olderThan: Date, newerThan: D
     ))
     .orderBy(asc(paymentFulfillments.createdAt), asc(paymentFulfillments.id))
     .limit(limit);
-  return rows.flatMap(row => row.hostedPageId && row.checkoutIntentId ? [{ id: row.id, hostedPageId: row.hostedPageId, checkoutIntentId: row.checkoutIntentId, amount: row.amount, currency: row.currency }] : []);
+  return rows.flatMap(row => row.hostedPageId && row.checkoutIntentId ? [{ id: row.id, hostedPageId: row.hostedPageId, checkoutIntentId: row.checkoutIntentId, amount: row.amount, currency: row.currency, billingSite: row.billingSite ?? null }] : []);
 }
 
 async function touchPending(paymentId: number, checkedAt: Date) {
@@ -72,14 +73,18 @@ async function touchPending(paymentId: number, checkedAt: Date) {
   await db.update(paymentFulfillments).set({ lastCheckedAt: checkedAt }).where(and(eq(paymentFulfillments.id, paymentId), eq(paymentFulfillments.status, "pending")));
 }
 
-async function retrieveFromConfiguredSite(hostedPageId: string): Promise<ReconciledHostedPage | undefined> {
-  const runtime = resolveChargebeeRuntime(undefined);
+/**
+ * MONEY-check-billing-site-stamp (D-1307): read a pending row's hosted page from the stamped site's own
+ * runtime. The row's stamp selects the site; an unstamped row is never queried at all.
+ */
+export async function retrievePendingHostedPage(hostedPageId: string, billingSite: "test" | "live"): Promise<ReconciledHostedPage | undefined> {
+  const runtime = resolveChargebeeRuntime(undefined, { ...process.env, BILLING_ENV: billingSite });
   return retrieveChargebeeHostedPage(hostedPageId, { site: runtime.site, apiKey: runtime.apiKey });
 }
 
 const DEFAULT_PENDING_RECONCILE_DEPS: PendingReconcileDeps = {
   listPending: listPendingChargebeePayments,
-  retrieveHostedPage: retrieveFromConfiguredSite,
+  retrieveHostedPage: retrievePendingHostedPage,
   fulfill: fulfillChargebeePayment,
   markReview: markChargebeePaymentForReview,
   touch: touchPending,
@@ -93,10 +98,14 @@ export function createChargebeePendingReconcile(injected?: PendingReconcileDeps)
     const pending = await deps.listPending(new Date(nowMs - PENDING_GRACE_MS), new Date(nowMs - PENDING_MAX_AGE_MS), new Date(nowMs - PENDING_RECHECK_MS), PENDING_RECONCILE_BATCH);
     const output: JobRunOutput = { processed: 0, failed: 0 };
     let unverifiable = 0;
+    let unstamped = 0;
     const fail = (error: unknown) => { output.failed += 1; if (output.firstError === undefined) output.firstError = error; };
     for (const row of pending) {
       try {
-        const page = await deps.retrieveHostedPage(row.hostedPageId);
+        // MONEY-check-billing-site-stamp (D-1307): ask a row's own stamped site, never a different site.
+        // A row with no stamp stays explicitly unverifiable rather than being queried at the wrong site.
+        if (!row.billingSite) { unstamped += 1; await deps.touch(row.id, now); continue; }
+        const page = await deps.retrieveHostedPage(row.hostedPageId, row.billingSite);
         if (!page) { unverifiable += 1; await deps.touch(row.id, now); continue; }
         if (!page.paid) { await deps.touch(row.id, now); continue; }
         if (!page.passThruContent || !Number.isInteger(page.amount) || !page.currency) {
@@ -122,6 +131,7 @@ export function createChargebeePendingReconcile(injected?: PendingReconcileDeps)
     // Every row unreadable at once points at a wrong key, site or an outage:
     // fail the window so it is retried and reaches Sentry instead of looking clean.
     if (unverifiable >= UNVERIFIABLE_ALARM_MIN && unverifiable === pending.length) fail(new Error(`Chargebee could not be read for ${unverifiable} pending checkouts in one window; check the API key, site and BILLING_ENV`));
+    if (unstamped > 0) output.notes = [`${unstamped} pending pack checkout row(s) have no billing-site stamp; left unverifiable without querying any site`];
     return output;
   };
   // QA-demo-test-billing-parts (D-393): the production job (no injected deps) also reconciles the fixed

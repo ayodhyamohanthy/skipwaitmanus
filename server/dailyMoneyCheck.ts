@@ -34,6 +34,8 @@ import { HELD_ASK_HISTORY_SINCE } from "./heldAsk";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { WEBHOOK_UNAUTHORIZED_ACTION } from "./webhookAuthAlarm";
+import { netPurchasedSpentUnits } from "./groupPlanGrants";
+import { cycleIdentity } from "./bandedGrants";
 
 /** A checkout still pending after this is stale enough to list (D-065: "checkouts older than a day"). */
 export const STALE_CHECKOUT_AGE_MS = 24 * 60 * 60_000;
@@ -83,8 +85,10 @@ type ProviderReceiptRead = {
   /** Banded checkout invoices (extra referrals and plan invoices) read for the configured site. */
   bandedInvoiceIds?: string[];
   unusableInvoiceIds: string[];
-  /** Fulfilled banded checkout intents stamped with another site than the one this check reads. */
-  siteMismatches?: { id: number; kind: "plan" | "referral"; site: "test" | "live"; checkoutIntentId: string }[];
+  /** Fulfilled banded checkout intents (and pack rows) stamped with another site than the one this check reads. */
+  siteMismatches?: { id: number; kind: "pack" | "plan" | "referral"; site: "test" | "live"; checkoutIntentId: string }[];
+  /** MONEY-check-billing-site-stamp (D-1307): Chargebee pack rows grouped by their billing-site stamp. */
+  packSiteStamps?: { test: number; live: number; unknown: number };
   /** Fulfilled banded plan intents with no successful provider payment for the subscription. */
   bandedPlanWithoutPayment?: { checkoutIntentId: string; subscriptionId: string; amount: number; currency: string; fulfilledAt: Date }[];
   bandedPlanRows?: number;
@@ -380,6 +384,13 @@ export async function listAskDeliverySpendsWhileWaiting(limit: number): Promise<
 }
 
 /**
+ * D-065-C/D-132: a ledger spend is stored as `${referenceId}#${n}`, one row per bucket drawn.
+ * The refund path (refundLedgerSpendTx, server/db.ts) reads at most this many rows per ask, so the
+ * ask-cost scan reads the same set. A spend drawn from more buckets needs this raised in both places.
+ */
+const ASK_COST_SPEND_REFERENCE_BOUND = 32;
+
+/**
  * D-132 audit item 6: an ask priced at creation (askCosts, written only while ASK_LEVEL_COST is on) must have
  * spent exactly that many credits once it has spent anything. Reads each stored cost and the ask's spend rows
  * (credit_spend and promo_spend; one row per bucket drawn) and lists any ask whose spend total differs. A waiting
@@ -393,9 +404,10 @@ export async function listAskCostMismatches(limit: number): Promise<AskCostMisma
     const costs = await db.select({ id: askCosts.id, requestId: askCosts.referralRequestId, creditCost: askCosts.creditCost }).from(askCosts)
       .where(gt(askCosts.id, afterId)).orderBy(asc(askCosts.id)).limit(MONEY_CHECK_BATCH);
     if (costs.length === 0) break;
+    const referenceKeys = costs.flatMap(row => Array.from({ length: ASK_COST_SPEND_REFERENCE_BOUND }, (_, n) => `${row.requestId}#${n + 1}`));
     const spends = await db.select({ referenceId: tokenTransactions.referenceId, tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind })
       .from(tokenTransactions)
-      .where(and(inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, costs.map(row => String(row.requestId)))));
+      .where(and(eq(tokenTransactions.referenceType, "referral_request"), inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, referenceKeys)));
     const spentBy = new Map<number, number>();
     for (const spend of spends) {
       const requestId = Number(String(spend.referenceId ?? "").split("#")[0]);
@@ -624,7 +636,18 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
     .orderBy(asc(operationalActivityLogs.id)).limit(RECEIPT_RECON_BATCH + 1);
   assertComplete(recentEvidence.length);
   const recentPaymentIds = recentEvidence.flatMap(row => row.resourceId && /^[1-9]\d*$/.test(row.resourceId) && Number.isSafeInteger(Number(row.resourceId)) ? [Number(row.resourceId)] : []);
-  const payments = await db.select({ id: paymentFulfillments.id, providerInvoiceId: paymentFulfillments.providerInvoiceId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, status: paymentFulfillments.status, creditedAt: paymentFulfillments.creditedAt, reconciliationReason: paymentFulfillments.reconciliationReason })
+  // MONEY-check-billing-site-stamp (D-1307): count every Chargebee pack row by its billing-site stamp, so the
+  // coverage line reports stamped test/live rows and the unknown (unstamped) count honestly.
+  const stampRows = await db.select({ billingSite: paymentFulfillments.billingSite, total: count() })
+    .from(paymentFulfillments).where(eq(paymentFulfillments.provider, "chargebee")).groupBy(paymentFulfillments.billingSite);
+  const packSiteStamps = { test: 0, live: 0, unknown: 0 };
+  for (const row of stampRows) {
+    const total = Number(row.total ?? 0);
+    if (row.billingSite === "test") packSiteStamps.test += total;
+    else if (row.billingSite === "live") packSiteStamps.live += total;
+    else packSiteStamps.unknown += total;
+  }
+  const payments = await db.select({ id: paymentFulfillments.id, providerInvoiceId: paymentFulfillments.providerInvoiceId, checkoutIntentId: paymentFulfillments.checkoutIntentId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, billingSite: paymentFulfillments.billingSite, status: paymentFulfillments.status, creditedAt: paymentFulfillments.creditedAt, reconciliationReason: paymentFulfillments.reconciliationReason })
     .from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), or(
       gte(paymentFulfillments.creditedAt, since),
       ...(invoiceIds.length ? [inArray(paymentFulfillments.providerInvoiceId, invoiceIds)] : []),
@@ -645,8 +668,16 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
   const receipts = new Map<string, ProviderReceiptRow>();
   const packInvoiceIds = new Set<string>();
   const unusableInvoiceIds = new Set<string>();
+  const siteMismatches: NonNullable<ProviderReceiptRead["siteMismatches"]> = [];
   let unverifiablePacks = 0;
   for (const payment of payments) {
+    // MONEY-check-billing-site-stamp (D-1307): a pack row stamped with the other site is never compared
+    // across sites or counted as a receipt here; it is a site-mismatch finding. An unstamped row is
+    // compared as today and reported as unknown in the coverage line.
+    if (payment.billingSite && payment.billingSite !== configuredSite) {
+      siteMismatches.push({ id: payment.id, kind: "pack", site: payment.billingSite, checkoutIntentId: payment.checkoutIntentId ?? "" });
+      continue;
+    }
     if (payment.providerInvoiceId) packInvoiceIds.add(payment.providerInvoiceId);
     const record = evidenceByPayment.get(String(payment.id));
     const paid = record ? parsePackPaidEvidence(record.metadata) : packPaidEvidenceSchema.safeParse({ paidAmount: payment.amount, paidCurrency: payment.currency });
@@ -687,7 +718,6 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
   assertComplete(bandedPlans.length, "banded plan receipt");
 
   const bandedInvoiceIds = new Set<string>();
-  const siteMismatches: NonNullable<ProviderReceiptRead["siteMismatches"]> = [];
   const bandedPlanWithoutPayment: NonNullable<ProviderReceiptRead["bandedPlanWithoutPayment"]> = [];
   let bandedPlanRows = 0;
   let bandedReferralRows = 0;
@@ -731,7 +761,7 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
     db.select({ total: count() }).from(giftSubscriptionFulfillments).where(or(gte(giftSubscriptionFulfillments.updatedAt, since), gte(giftSubscriptionFulfillments.creditedAt, since))),
     db.select({ total: count() }).from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee_paid"), eq(subscriptionEvents.eventType, "paid_evidence"), gte(subscriptionEvents.createdAt, since))),
   ]);
-  return { receipts: Array.from(receipts.values()).filter(row => !unusableInvoiceIds.has(row.providerInvoiceId)), packInvoiceIds: Array.from(packInvoiceIds), bandedInvoiceIds: Array.from(bandedInvoiceIds), unusableInvoiceIds: Array.from(unusableInvoiceIds), siteMismatches, bandedPlanWithoutPayment, bandedPlanRows, bandedReferralRows, unverifiableBanded, unverifiablePacks, employerRows: Number(employers[0]?.total ?? 0), giftRows: Number(gifts[0]?.total ?? 0), subscriptionPaidEvents: Number(subscriptions[0]?.total ?? 0) };
+  return { receipts: Array.from(receipts.values()).filter(row => !unusableInvoiceIds.has(row.providerInvoiceId)), packInvoiceIds: Array.from(packInvoiceIds), bandedInvoiceIds: Array.from(bandedInvoiceIds), unusableInvoiceIds: Array.from(unusableInvoiceIds), siteMismatches, packSiteStamps, bandedPlanWithoutPayment, bandedPlanRows, bandedReferralRows, unverifiableBanded, unverifiablePacks, employerRows: Number(employers[0]?.total ?? 0), giftRows: Number(gifts[0]?.total ?? 0), subscriptionPaidEvents: Number(subscriptions[0]?.total ?? 0) };
 }
 
 /** Unknown product kinds cannot be inferred from transaction invoice ids. Count
@@ -863,16 +893,33 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   }
 
   // 2. Paid unfulfilled banded intents (e.g. pending for > 24 hours with invoiceId or subscriptionId)
+  // MONEY-check-banded-group-review-scans: page every matching intent by id and keep the newest
+  // `limit` findings, so a paid intent written after 50 older ones is still reported.
   const staleBandedCutoff = new Date(nowMs - DAY_MS);
-  const unfulfilledIntents = await db
-    .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
-    .from(bandedCheckoutIntents)
-    .where(and(
-      inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
-      isNotNull(bandedCheckoutIntents.invoiceId),
-      lt(bandedCheckoutIntents.createdAt, staleBandedCutoff)
-    ))
-    .limit(limit);
+  const unfulfilledIntents: Array<{ id: number; checkoutIntentId: string; site: string; status: string; invoiceId: string | null }> = [];
+  let afterIntentId = 0;
+  for (;;) {
+    const page = await db
+      .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
+      .from(bandedCheckoutIntents)
+      .where(and(
+        inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
+        isNotNull(bandedCheckoutIntents.invoiceId),
+        lt(bandedCheckoutIntents.createdAt, staleBandedCutoff),
+        gt(bandedCheckoutIntents.id, afterIntentId)
+      ))
+      .orderBy(asc(bandedCheckoutIntents.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    for (const intent of page) {
+      unfulfilledIntents.push(intent);
+      if (unfulfilledIntents.length > limit) unfulfilledIntents.shift();
+    }
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterIntentId) throw new Error(`banded_unfulfilled_intents: the intent page after #${afterIntentId} did not move past it (last #${last.id})`);
+    afterIntentId = last.id;
+  }
   for (const intent of unfulfilledIntents) {
     findings.push(`banded_paid_unfulfilled_intent: intent #${intent.id} (${intent.site}/${intent.checkoutIntentId}, invoice ${intent.invoiceId}) is ${intent.status} despite invoice bound over a day ago`);
   }
@@ -994,12 +1041,17 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
       }
       totalSpent = debits.length - reversedDebits;
 
+      // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
+      // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
+      // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
+      // no reversal link) take units out of the purchased balance.
       const refunds = await db
         .select({ tokenCount: tokenTransactions.tokenCount })
         .from(tokenTransactions)
         .where(and(
           eq(tokenTransactions.userId, balance.userId),
           eq(tokenTransactions.kind, "withdrawal_refund"),
+          isNull(tokenTransactions.reversesTransactionId),
           inArray(tokenTransactions.creditGrantId, purchaseIds)
         ));
       totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
@@ -1008,6 +1060,26 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
     if (balance.purchasedRemaining !== expectedPurchased) {
       findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
+    }
+
+    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+    let expectedIncluded = 0;
+    if (balance.includedCycleKey) {
+      const includedRows = await db
+        .select({ tokenCount: tokenTransactions.tokenCount })
+        .from(tokenTransactions)
+        .where(and(
+          eq(tokenTransactions.userId, balance.userId),
+          eq(tokenTransactions.role, "job_seeker"),
+          eq(tokenTransactions.source, `banded:included:${balance.level}`),
+          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+        ));
+      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+    }
+    if (Number(balance.includedRemaining) !== expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
     }
   }
 
@@ -1103,9 +1175,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       continue;
     }
     if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-      const spends = await db.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-        .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-      const spent = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+      // D-1358: a spend returned by a withdrawal/expiry is netted out, so a restored unit
+      // does not read as spent and a healthy spend matches the receipt's remainingUnits.
+      const ledgerRows = await db.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+        .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+      const spent = netPurchasedSpentUnits(ledgerRows);
       const expectedRemaining = Math.max(0, granted - revoked - spent);
       if (remaining !== expectedRemaining) {
         findings.push(`group_plan_grant_receipt_mismatch: purchased receipt #${receipt.id} has ${remaining} remaining but ${granted} granted - ${revoked} revoked - ${spent} spent = ${expectedRemaining}`);
@@ -1132,21 +1206,48 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       findings.push(`group_plan_founding_reserved_count_mismatch: ${counter.site}/${counter.planId} counter has ${counter.reservedCount} reserved but memberships table has ${reserved.length}`);
     }
   }
+  // MONEY-check-banded-group-review-scans: page every requires_review allocation by id and keep the
+  // newest `limit` by (updatedAt, id), so a stuck allocation past 50 older rows is still reported.
   const reviewCutoff = new Date(nowMs - DAY_MS);
-  const reviewAllocations = await db.select({
-    id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
-  }).from(groupPlanAllocations)
-    .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff)))
-    .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
-  for (const allocation of reviewAllocations) {
+  const reviewAllocations: Array<{ id: string; orderId: string; updatedAt: Date }> = [];
+  let afterAllocationId = "";
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
+    }).from(groupPlanAllocations)
+      .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff), gt(groupPlanAllocations.id, afterAllocationId)))
+      .orderBy(asc(groupPlanAllocations.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewAllocations.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterAllocationId) throw new Error(`group_plan_review_allocations: the allocation page after ${afterAllocationId} did not move past it (last ${last.id})`);
+    afterAllocationId = last.id;
+  }
+  reviewAllocations.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const allocation of limit > 0 ? reviewAllocations.slice(-limit) : []) {
     findings.push(`group_plan_review_required: allocation ${allocation.id} (order ${allocation.orderId}) has been in requires_review since ${allocation.updatedAt.toISOString()}`);
   }
-  const reviewEmails = await db.select({
-    id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
-    failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
-  }).from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.providerState, "review"))
-    .orderBy(asc(groupPlanEmailOutbox.updatedAt), asc(groupPlanEmailOutbox.id)).limit(limit);
-  for (const email of reviewEmails) {
+  // MONEY-check-banded-group-review-scans: page every review-state activation email by id and keep the
+  // newest `limit` by (updatedAt, id), so a held email past 50 older rows is still reported.
+  const reviewEmails: Array<{ id: bigint; allocationId: string; failureCode: string | null; updatedAt: Date }> = [];
+  let afterEmailId = BigInt(0);
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
+      failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
+    }).from(groupPlanEmailOutbox)
+      .where(and(eq(groupPlanEmailOutbox.providerState, "review"), gt(groupPlanEmailOutbox.id, afterEmailId)))
+      .orderBy(asc(groupPlanEmailOutbox.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewEmails.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterEmailId) throw new Error(`group_plan_email_review: the outbox page after ${afterEmailId} did not move past it (last ${last.id})`);
+    afterEmailId = last.id;
+  }
+  reviewEmails.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const email of limit > 0 ? reviewEmails.slice(-limit) : []) {
     findings.push(`group_plan_email_review: activation email outbox #${email.id} (allocation ${email.allocationId}) is in review (${email.failureCode ?? "no reason"}) since ${email.updatedAt.toISOString()}`);
   }
   return findings.slice(0, limit);
@@ -1349,12 +1450,16 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
           const scoped = scopedProviderPayments(providerPayments, read, nowMs);
           const siteLabel = providerSite ? `reading Chargebee ${providerSite.environment} site ${providerSite.site}; ` : "";
           const siteMismatchCount = (read.siteMismatches ?? []).length;
-          const coverageLine = `provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`;
+          const packStamps = read.packSiteStamps ?? { test: 0, live: 0, unknown: 0 };
+          const coverageLine = `provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records: ${packStamps.test} stamped test, ${packStamps.live} stamped live, ${packStamps.unknown} without a billing-site stamp; site isolation is ${packStamps.unknown > 0 ? "unverified" : "verified"}`;
           const coverageGaps = scoped.skippedPayments + scoped.unknownInvoices + scoped.unusableInvoices + read.unverifiablePacks + (read.unverifiableBanded ?? 0) + siteMismatchCount;
           // D-707: a clean coverage line is informational and never counted; a real gap is a finding the owner must see.
           (coverageGaps > 0 ? findings : coverage).push(coverageLine);
           for (const mismatch of read.siteMismatches ?? []) {
-            findings.push(`provider_recon_site_mismatch: banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId}) is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
+            const subject = mismatch.kind === "pack"
+              ? `pack payment #${mismatch.id}${mismatch.checkoutIntentId ? ` (${mismatch.checkoutIntentId})` : ""}`
+              : `banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId})`;
+            findings.push(`provider_recon_site_mismatch: ${subject} is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
           }
           const reverseReceiptStart = nowMs - RECEIPT_REVERSE_LOOKBACK_MS;
           const reverseReceiptEnd = nowMs - RECEIPT_REVERSE_EDGE_MS;

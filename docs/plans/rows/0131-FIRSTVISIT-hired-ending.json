@@ -1,0 +1,26 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-hired-ending",
+  "title": "Hired is a happy ending: the referrer's thread stays readable, the alert says Hired, the thank-you reaches them",
+  "tier": 2,
+  "lane": "firstvisit-hired",
+  "branch": "agent/queue/firstvisit-hired-ending",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "server/privateReferralRoutes.ts",
+    "server/db.ts",
+    "server/referrerSessionGate.ts"
+  ],
+  "note": "Packet §2.22."
+}

@@ -184,11 +184,11 @@ describe("D-018 baseline aggregation", () => {
     // so counting only those rows reads 0 while the D-037 supply bar is met by 3 companies.
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
     expect(baseline.coverage.filter(row => row.availableReferrers >= 3)).toHaveLength(0);
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
 
     // An empty baseline reports zeros, never a missing count.
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
-    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 });
   });
 
   it("reports the D-064 1+ and 2+ available counts beside the 3+ bar across the full list before the top-12 slice (D-805)", async () => {
@@ -221,6 +221,9 @@ describe("D-018 baseline aggregation", () => {
       atOrAboveOneAvailable: 18,
       atOrAboveTwoAvailable: 3,
       atOrAboveThreeAvailable: 1,
+      totalVerifiedReferrers: 22,
+      totalAvailableReferrers: 22,
+      totalPausedOrFull: 0,
     });
   });
 
@@ -239,7 +242,7 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.coverage[0]).toMatchObject({ companyDomain: "waiting01.example", availableReferrers: 3 });
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 4, atOrAboveThreeAvailable: 4 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 4, atOrAboveThreeAvailable: 4, totalVerifiedReferrers: 23, totalAvailableReferrers: 23, totalPausedOrFull: 0 });
   });
 
   it("reports waiting demand with the age of the oldest ask", async () => {
@@ -290,10 +293,15 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand).toHaveLength(12);
     expect(baseline.demand.map(row => row.companyDomain)).toEqual(domains.slice(3).reverse());
     expect(baseline.demandSummary).toEqual({ totalCompanies: 15, shownCompanies: 12 });
+    expect(baseline.demandAll).toHaveLength(15);
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(domains.slice().reverse());
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(expect.arrayContaining(["demand01.example", "demand02.example", "demand03.example"]));
 
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
     expect(none.demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(none.demandAll).toEqual([]);
     expect(emptyFlowBaseline(NOW).demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(emptyFlowBaseline(NOW).demandAll).toEqual([]);
   });
 
   it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {
@@ -492,18 +500,47 @@ describe("D-018 baseline aggregation", () => {
   it("reports paying subscribers by plan and Free wallets inside the reverse trial", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadSubscriberWallets: async () => [
-        { plan: "momentum", trialEndsAt: null, subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
-        { plan: "start", trialEndsAt: null, subscriptionCurrentTermEnd: null },
-        { plan: "keep_warm", trialEndsAt: null, subscriptionCurrentTermEnd: new Date(NOW + 200 * DAY) },
-        { plan: "free", trialEndsAt: new Date(NOW + 5 * DAY), subscriptionCurrentTermEnd: null },
-        { plan: "free", trialEndsAt: new Date(NOW - DAY), subscriptionCurrentTermEnd: null },
-        { plan: "free", trialEndsAt: null, subscriptionCurrentTermEnd: null },
+        { plan: "momentum", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        { plan: "start", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: null },
+        { plan: "keep_warm", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 200 * DAY) },
+        { plan: "free", trialEndsAt: new Date(NOW + 5 * DAY), subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+        { plan: "free", trialEndsAt: new Date(NOW - DAY), subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+        { plan: "free", trialEndsAt: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+      ],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.subscribers.paid).toBe(2); // start has no term end, so it is not in force and is flagged below
+    expect(baseline.subscribers.trialing).toBe(1); // the expired trial and the plain Free wallet are not trialing
+    expect(baseline.subscribers.byPlan).toEqual([{ plan: "keep_warm", count: 1 }, { plan: "momentum", count: 1 }]);
+    expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
+  });
+
+  it("counts a paying subscriber only while the paid plan is in force (D-018, D-153)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadSubscriberWallets: async () => [
+        // Active banded inside its term: counted.
+        { plan: "mid_to_senior", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 20 * DAY) },
+        // Cancelled banded inside its term (PAY-cancel-keeps-term): counted.
+        { plan: "early_to_mid", trialEndsAt: null, subscriptionStatus: "cancelled", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Active catalog plan inside its term: counted.
+        { plan: "keep_warm", trialEndsAt: null, subscriptionStatus: "non_renewing", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Cancelled banded past its term end: not counted.
+        { plan: "early_to_mid", trialEndsAt: null, subscriptionStatus: "cancelled", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // Active banded past its term end (lapsed): not counted.
+        { plan: "senior_to_executive", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // Banded wallet missing its term start: not counted.
+        { plan: "mid_to_senior", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Lapsed catalog wallet: not counted.
+        { plan: "momentum", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // A stored plan outside the catalog and bands: not counted.
+        { plan: "pro", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // A stored non-free plan with no term end: flagged by data quality and not counted.
+        { plan: "start", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: null },
       ],
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.subscribers.paid).toBe(3);
-    expect(baseline.subscribers.trialing).toBe(1); // the expired trial and the plain Free wallet are not trialing
-    expect(baseline.subscribers.byPlan).toEqual([{ plan: "keep_warm", count: 1 }, { plan: "momentum", count: 1 }, { plan: "start", count: 1 }]);
+    expect(baseline.subscribers.byPlan).toEqual([{ plan: "early_to_mid", count: 1 }, { plan: "keep_warm", count: 1 }, { plan: "mid_to_senior", count: 1 }]);
     expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
   });
 
@@ -762,7 +799,7 @@ describe("D-828 listed company domain family", () => {
 
     expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage).toEqual([{ companyDomain: "neutrinos.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 3 }]);
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 1, totalAvailableReferrers: 1, totalPausedOrFull: 0 });
     expect(baseline.demandSummary).toEqual({ totalCompanies: 1, shownCompanies: 1 });
     expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 3, waiting: 3, uncovered: 0 });
   });

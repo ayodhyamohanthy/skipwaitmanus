@@ -95,6 +95,17 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
     if (codeRequired && previous !== "verified" && access.status === "verified") void reload();
   }, [access.status, codeRequired, reload]);
 
+  // REFER-conversation-action-stepup (D-1361): a referrer action refused for this session's missing work-email
+  // proof switches the loaded thread to the same in-session step-up the first-load refusal shows; the same
+  // thread reopens in place once the code confirms (the access.status === "verified" reload above).
+  const stepUpOnCodeRequired = useCallback(async (action: () => Promise<void>) => {
+    try { await action(); }
+    catch (reason) {
+      if (reason instanceof ThreadCodeRequiredError) { setCodeRequired(true); setError(""); setMessageError(""); }
+      throw reason;
+    }
+  }, []);
+
   // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
   // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
   // or that changes nothing, is dropped, so the list never flickers and the scroll position is left alone.
@@ -144,10 +155,14 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
     if (!body || sendingRef.current || !request) return;
     sendingRef.current = true; sendGeneration.current += 1; setSending(true); messagesLoadFailed.current = false; setMessageError("");
     try {
-      await sendConversationMessage(request.id, body, fetchToken);
-      setDraft("");
-      setMessages((await loadConversation(request.id, fetchToken)).messages);
-    } catch (reason) { setMessageError(errorText(reason, "We could not send this private message")); }
+      await stepUpOnCodeRequired(async () => {
+        await sendConversationMessage(request.id, body, fetchToken);
+        setDraft("");
+        setMessages((await loadConversation(request.id, fetchToken)).messages);
+      });
+    } catch (reason) {
+      if (!(reason instanceof ThreadCodeRequiredError)) setMessageError(errorText(reason, "We could not send this private message"));
+    }
     finally { sendingRef.current = false; sendGeneration.current += 1; setSending(false); }
   };
 
@@ -202,12 +217,12 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         setDraft={setDraft}
         sending={sending}
         onSend={() => { void send(); }}
-        onAccept={async vouchBasis => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }}
-        onPass={async (reason, passReason) => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }}
-        onDeclineRule={async index => { await decideReview(request!.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index); setPassed(true); }}
-        onMarkReferred={async reference => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }}
-        onExtendReferredDeadline={async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }}
-        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }}
+        onAccept={async vouchBasis => { await stepUpOnCodeRequired(async () => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }); }}
+        onPass={async (reason, passReason) => { await stepUpOnCodeRequired(async () => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }); }}
+        onDeclineRule={async index => { await stepUpOnCodeRequired(async () => { await decideReview(request!.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index); setPassed(true); }); }}
+        onMarkReferred={async reference => { await stepUpOnCodeRequired(async () => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }); }}
+        onExtendReferredDeadline={async () => { await stepUpOnCodeRequired(async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }); }}
+        onStepBack={async () => { await stepUpOnCodeRequired(async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }); }}
       />
   );
 }

@@ -6,7 +6,7 @@ import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDo
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
 import type { EmployerSuggestion } from "./employerSuggestion";
-import { permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { isPermittedJobBoardHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
 export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; catalogListed?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
@@ -40,7 +40,9 @@ export async function fetchPublicJobLink(input:string, options:PublicJobLinkFetc
   let current=new URL(input);
   for(let redirect=0;redirect<8;redirect++){
     if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");
-    if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current))throw Error("hosted_redirect_blocked");
+    // ASK-preview-permitted-board-redirect: a company link may redirect onto its own permitted board
+    // (e.g. transperfect.com -> transperfect.recruitee.com), which is a D-465 reader; forbidden hosts stay blocked.
+    if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current)&&!isPermittedJobBoardHost(current.hostname))throw Error("hosted_redirect_blocked");
     const dispatcher=await pinnedDispatcher(current.hostname);
     const response=await undiciFetch(current,{dispatcher,redirect:"manual",signal:AbortSignal.timeout(timeoutMs),headers:{"user-agent":"skipwait.me job preview","accept":"text/html,application/xhtml+xml"}});
     if(response.status>=300&&response.status<400){const location=response.headers.get("location");if(!location)throw Error("bad_redirect");current=new URL(location,current);continue}

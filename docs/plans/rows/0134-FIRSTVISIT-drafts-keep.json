@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-549",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-drafts-keep",
+  "title": "Drafts keep the résumé choice and private link; the phone request sheet gives the form room",
+  "tier": 2,
+  "lane": "firstvisit-drafts",
+  "branch": "agent/queue/firstvisit-drafts-keep",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/lib/askPrefill.ts",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/"
+  ],
+  "note": "Packet §2.26. Saved drafts keep selected resume reference and private-link code; phone request sheet collapses refund detail to one line + /refunds link (538px content at 390x844). Tests: draftsKeep 5, refundCollapse 1; existing 135 pass."
+}

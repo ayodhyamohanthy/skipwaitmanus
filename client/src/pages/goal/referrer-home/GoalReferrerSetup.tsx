@@ -65,7 +65,7 @@ function ChipGroup({ label, options, selected, onToggle }: { label: string; opti
       <h4 className="text-g-label font-semibold text-g-ink">{label}</h4>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={label}>
         {options.map(option => (
-          <button key={option} type="button" aria-pressed={selected.includes(option)} onClick={() => onToggle(option)} className={`min-h-9 rounded-g-control border px-3 text-g-meta transition-colors ${selected.includes(option) ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{option}</button>
+          <button key={option} type="button" aria-pressed={selected.includes(option)} onClick={() => onToggle(option)} className={`min-h-9 rounded-g-control border px-3 text-g-meta transition-colors max-gdesk:min-h-11 ${selected.includes(option) ? "border-g-ink font-semibold text-g-ink" : "border-g-hairline text-g-ink-2 hover:border-g-control-edge hover:text-g-ink"}`}>{option}</button>
         ))}
       </div>
     </div>
@@ -128,7 +128,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             <p className="mt-2 text-g-meta text-g-ink-2">Choose a limit you can keep. You can change it or pause new requests at any time.</p>
             <p className="mt-6 text-center text-g-body text-g-ink" aria-live="polite"><GoalNum>{capacity}</GoalNum> referral requests each month</p>
             <p className="mt-1 text-center text-g-meta text-g-ink-3">About <GoalNum>{minutesForCapacity(capacity)}</GoalNum> minutes of review time</p>
-            <input type="range" min={1} max={15} value={capacity} onChange={event => setCapacity(Number(event.target.value))} className="mt-5 w-full accent-g-ink" aria-label="Monthly referral capacity" />
+            <input type="range" min={1} max={15} value={capacity} onChange={event => setCapacity(Number(event.target.value))} className="mt-5 max-gdesk:h-11 w-full accent-g-ink" aria-label="Monthly referral capacity" />
             <p className="mt-4 rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink-2">When paused, you will not receive new referral-request emails.</p>
             <footer className="mt-6 flex justify-between">
               <GoalButton variant="ghost" onClick={() => setStep(0)}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>

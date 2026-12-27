@@ -195,4 +195,39 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(screen.getByText(/A opens the accept step/)).toBeTruthy();
     expect(screen.queryByText(/A accept and connect/)).toBeNull();
   });
+
+  // REFER-conversation-touch-targets (D-1311, DEVICE_PRINCIPLES §1 rule 2): the queue detail's Job posting link is
+  // a 16px text box on a phone; it gets a 44px phone box (max-gdesk:min-h-11) with desktop unchanged.
+  it("gives the queue Job posting link a 44px phone target", async () => {
+    stubFetch();
+    await openFirstRequest();
+    const job = await screen.findByRole("link", { name: /jobs\.quillmint\.example\/product-designer/ });
+    expect(job.className).toContain("max-gdesk:min-h-11");
+    expect(job.className).toContain("max-gdesk:inline-flex");
+  });
+
+  // REFER-accept-ethics-target (D-437, DEVICE_PRINCIPLES §1 rule 2): the official-process line is the last gate before
+  // Accept; at two-line phone widths the label is 40px tall. It takes a 44px phone box while desktop keeps today's height.
+  it("gives the official-process line a 44px phone box", async () => {
+    stubFetch();
+    const opener = await openFirstRequest();
+    fireEvent.click(opener);
+    const group = openStep();
+    const tick = within(group).getByRole("checkbox", { name: /official process/i });
+    const line = tick.closest("label");
+    expect(line?.className.split(/\s+/)).toEqual(expect.arrayContaining(["mt-3", "flex", "items-start", "max-gdesk:min-h-11"]));
+  });
+
+  // REFER-pending-actions-consent-band (27 Dec 2026): the queue decision row sits under the fixed consent card on
+  // a first-visit phone, so it pays the band the card publishes; otherwise the card covers Accept & connect and
+  // Pass privately and the buttons are not tappable.
+  it("pays the consent band under the queue decision row so its controls clear the card", async () => {
+    stubFetch();
+    const opener = await openFirstRequest();
+    const row = opener.parentElement;
+    expect(row).toBeTruthy();
+    expect(row?.className).toContain("pb-[var(--sw-consent-height,0px)]");
+    expect(row?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(row && within(row).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+  });
 });

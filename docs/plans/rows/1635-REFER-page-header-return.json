@@ -1,0 +1,24 @@
+{
+  "id": "REFER-page-header-return",
+  "title": "The signed-out header Sign in on the referrer pages that are not a request, verify-invite or coverage-invite link loses the page: referrerDoorReturnTo and referrerPageReturnTo fall back to /referrer-setup for /referrer-home, /referrer/impact, /referrer/find-candidates, /verified-history, /drives/new, /post-opportunity and bare /queue, while each page's own signed-out CTA keeps the page through referDoorHref(page) (D-1375, D-1281, D-1340, D-1356, D-1362)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-page-header-return.md",
+  "tier": 2,
+  "lane": "refer-page-header-return",
+  "branch": "agent/queue/refer-page-header-return",
+  "status": "done",
+  "syncedTo": "D-1375",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/appShell.test.tsx",
+    "client/src/components/goal/goalAppShell.signOut.test.tsx",
+    "client/src/components/goal/goalAppShell.giveReferral.test.tsx",
+    "client/src/components/goal/goalAppShell.identity.test.tsx",
+    "docs/plans/REFER-page-header-return.md",
+    "docs/plans/rows/1635-REFER-page-header-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-1281, D-1340, D-1356, D-1362, D-1322, D-1349, D-437, D-153, D-434, D-200), 28 Dec 2026, main a761ffdd6. AppShell.tsx:60 computes referrerDoorHref = referDoorHref(referrerDoorReturnTo(path + search)) for the signed-out header Sign in (:84) and Give a referral (:114); referrerDoorReturnTo (client/src/lib/referrerSignIn.ts:130-141 after D-1362) keeps only a valid request on /referrer or /queue and a coverage company+invite on /referrer, because referrerPage (:58-66) accepts only /referrer and /queue; every other path returns /referrer-setup. GoalAppShell.tsx:34 computes its door href with referrerPageReturnTo (:113-118), which keeps only /referrer?request=<n> or /queue?request=<n>, so bare /queue returns /referrer-setup (/queue renders in GoalAppShell, MyCompanyInbox.tsx:346-356). So the signed-out header Sign in on /referrer-home, /referrer/impact, /referrer/find-candidates, /verified-history, /drives/new, /post-opportunity and bare /queue opens /refer?returnTo=%2Freferrer-setup. Each page's own signed-out CTA already keeps the page: GoalReferrerHome.tsx:276 referDoorHref(/referrer-home)/passkey returnTo; GoalReferrerImpact.tsx:95 referDoorHref(/referrer/impact); FindCandidates.tsx:315 referDoorHref(/referrer/find-candidates); GoalVerifiedHistory.tsx:125 referDoorHref(/verified-history); GoalCreateDrive.tsx:227 referDoorHref(/drives/new); GoalPostOpportunity.tsx:100,191 referDoorHref(/post-opportunity); MyCompanyInbox.tsx:125,364,366 gateReturnTo /queue or /queue?request=<n> through referDoorHref and passkey returnTo. Existing tests pin the loss: appShell.test.tsx:132-141 expects /refer?returnTo=%2Freferrer-setup for all nine routes, goalAppShell.signOut.test.tsx:85-92 for /queue, referrerSignIn.test.ts:135-140,183 for /queue in both helpers. Not covered: D-1281 /referrer?request=, D-1340 coverage invite, D-1356 /queue?request=, D-1362 /verify?invite= merged a761ffdd6 (same file; its verifyReturnTo :92-101 branch stays), D-1322 non-referrer AppShell routes, D-1349 /radar and /referral-proof page CTAs; board 1,629 row files on main a761ffdd6 and open PRs checked 28 Dec 2026 name none of these pages' header return. Fix per packet docs/plans/REFER-page-header-return.md: in client/src/lib/referrerSignIn.ts extend both referrerDoorReturnTo and referrerPageReturnTo so a safe same-origin /referrer-home, /referrer/impact, /referrer/find-candidates, /verified-history, /drives/new, /post-opportunity or bare /queue (no request param) returns that path with query/hash dropped, keeping request/invite/verify branches (verifyReturnTo :92-101) and /referrer, /referrer?view=setup, /referrer-setup, invalid-request and off-origin fallbacks at /referrer-setup; red-first pins in referrerSignIn.test.ts, appShell.test.tsx (loop at :132-141), goalAppShell.signOut.test.tsx (:85-92), keeping goalAppShell.identity.test.tsx pins; D-1362 landed a761ffdd6; its /verify branch stays; no login rule, API, server, route, copy, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal or ranking-order change."
+}

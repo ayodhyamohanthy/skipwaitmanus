@@ -1,0 +1,35 @@
+{
+  "id": "SEARCH-dual-bar-chips",
+  "title": "Adopt dual Universal Search + Location bar and quick Try: chips on / and /explore without D-176 availability tags (D-477)",
+  "row": "D-174",
+  "packet": "docs/plans/SEARCH-universal.md",
+  "tier": 2,
+  "lane": "search-dual-bar-chips",
+  "branch": "agent/queue/search-dual-bar-chips",
+  "status": "done",
+  "syncedTo": "D-519",
+  "dependsOn": [
+    "LANDING-link-first",
+    "SEARCH-universal"
+  ],
+  "epic": "D-174",
+  "owns": [
+    "shared/landingContent.ts",
+    "client/src/pages/GoalLandingV9.tsx",
+    "client/src/pages/goalLandingV9.test.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/explore/universalSearch.test.tsx",
+    "docs/plans/SEARCH-universal.md",
+    "docs/plans/assignments.json",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "client/src/pages/GoalLanding.test.tsx",
+    "e2e/mobile-v2-release.e2e.ts",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "design/goal-ui/captures/**",
+    "client/src/pages/goal/home/GlobalLandingHero.tsx"
+  ],
+  "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels). D-508: builds on the LANDING-link-first bar (Job link first, Search tagged BETA), never replaces it."
+}

@@ -4,6 +4,7 @@
 // was removed, D-332). Like the planner, these tests resolve every registered
 // release row, even after the queue marks it done.
 import { execFileSync } from "node:child_process";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ import {
 } from "./release-captures.mjs";
 
 const root = join(__dirname, "..");
-const assignments = JSON.parse(readFileSync(join(root, "docs/plans/assignments.json"), "utf8")) as { tasks: Array<{ id: string; branch?: string }> };
+const assignments = readRowRegister(join(root, "docs/plans/rows")) as { tasks: Array<{ id: string; branch?: string }> };
 const tasks = assignments.tasks;
 const releaseRows = tasks.filter(task => /^D-048-R-/.test(task.id));
 const surfaces = SURFACE_ROUTES;

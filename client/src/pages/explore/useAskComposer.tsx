@@ -5,6 +5,7 @@
 // (idempotency key, slot and per-company caps, sign-in hand-off with a saved
 // prefill). The parent owns where the composer lives and what closing means.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { reportFunnelStep } from "@/lib/funnelStep";
 import { companyDirectoryKeys } from "@/lib/companyDirectory";
 import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
 import { emptyPostRuleAnswers, isPostRulesComplete, serializePostRuleAnswers, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -13,7 +14,7 @@ import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
+import { askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
@@ -1045,6 +1046,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         announceSendProblem(pins);
         return;
       }
+      // ASK-insufficient-credits-link (D-1408): no referral requests available at the seeker's level. The
+      // server's sentence stays verbatim, and since it names Plans, link the page it names.
+      const insufficientCredits = parseInsufficientCredits(response.status, payload);
+      if (insufficientCredits) {
+        const words = insufficientCredits.error;
+        setSendError(<>{words} <Link href="/plans" className="underline decoration-g-control-edge underline-offset-[3px]">See Plans</Link></>);
+        announceSendProblem(words);
+        return;
+      }
       const created = response.ok ? parseSentAsk(payload) : null;
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
@@ -1113,6 +1123,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     try {
       await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
+      // FUNNEL-drawer-open: a saved draft is the strongest abandonment signal we have - they asked us to keep it and
+      // did not send - so it is counted here, after the row is written, never on a failed save.
+      reportFunnelStep("ask_drafted_from_search");
       setDraftState("saved");
     } catch (reason) {
       setDraftState("idle");

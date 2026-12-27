@@ -1,0 +1,20 @@
+{
+  "id": "SEEKER-wait-contracts",
+  "title": "Lock private company answer-time and admin cohort contracts; shared switch starts off (v1, D-438)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-wait-expectation.md",
+  "status": "done",
+  "syncedTo": "D-438",
+  "epic": "ROADMAP",
+  "tier": 1,
+  "lane": "seeker-wait-contracts",
+  "branch": "agent/queue/seeker-wait-contracts",
+  "dependsOn": [],
+  "owns": [
+    "shared/companyResponseTime.ts",
+    "shared/companyResponseTime.test.ts",
+    "docs/plans/SEEKER-wait-expectation.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Strict company/admin schemas, first-visibility 90-day cohort and 3-request/3-canonical-deciding-referrer floors. COMPANY_RESPONSE_TIME_ENABLED=false; no routes or activation."
+}

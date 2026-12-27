@@ -11,6 +11,7 @@ import { companyDetailResponseSchema, companySlugSchema } from "../shared/compan
 import {
   renderCompanySeoHeadHtml, renderCompanySeoHtml, type CompanySeoHtml,
 } from "../shared/companySeoHtml";
+import { withCriticalCompanyStyles } from "../shared/companySeoCriticalCss";
 
 export const COMPANY_SEO_EDGE_FETCH_DEADLINE_MS = 8_000;
 /** A container document built while handling this request can carry a timestamp slightly ahead of the Worker's
@@ -455,7 +456,12 @@ async function rewriteTemplate(template: TemplateShell, rendered: CompanySeoHtml
   }
   rewriter.on("div#root", { element: element => { element.setInnerContent(rendered.rootHtml, { html: true }); } });
   rewriter.on("head", { element: element => { element.append(renderCompanySeoHeadHtml(rendered), { html: true }); } });
-  const copy = new Response(template.text, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  // PERF-explore-company-lcp: the shell carries the app stylesheet as a render-blocking <link> in <head>, so this
+  // document painted only when the sheet arrived (2819 ms on slow 4G, 912 ms with the sheet blocked). The snapshot's
+  // own rules go inline in its place and the full sheet loads without blocking; the body, head and #root rewrites
+  // below are unchanged.
+  const deferred = withCriticalCompanyStyles(template.text);
+  const copy = new Response(deferred, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   return await rewriter.transform(copy).text();
 }
 

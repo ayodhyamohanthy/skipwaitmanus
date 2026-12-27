@@ -63,4 +63,4 @@ No other files are in this row. The panel copy and `shared/flowBaseline.ts`'s `s
 
 ## Status
 
-- ADMIN-baseline-paid-subscribers: todo — registered by CEO review (D-085, money and funnel numbers focus), 27 Dec 2026, main `91dc60d58`; supersedes the unlanded D-1271 registration in PR #5631.
+- ADMIN-baseline-paid-subscribers: in progress — DeepSeek V4.1 Flash 1214 Free · 312e — 2026-12-27 — branch agent/queue/admin-baseline-paid-subscribers — red-first tests 7a40176e8 (3 failed: 3 vs 2, 9 vs 3, projection missing status/term start), fix db36b7c9e (isPaidWalletInForce in shared/flowBaseline.ts; source selects subscriptionStatus + subscriptionCurrentTermStart; paid/byPlan filtered; paid_wallet_without_term over stored non-free wallets), merged origin/main c5e01efdb; focused flowBaseline tests 67/67 green; `pnpm check` clean; design-token-audit, lint-deploy-migrations, check-deploy-triggers pass; `pnpm build` exit 0; full vitest 33,422 passed / 70 skipped / 9 failed (4 scripts env: git hook templates, /var vs /private/var, origin/main pending decision file; 5 server files pass alone 56/56, none touch flowBaseline).

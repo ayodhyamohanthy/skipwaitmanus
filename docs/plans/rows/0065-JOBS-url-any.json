@@ -1,0 +1,23 @@
+{
+  "id": "JOBS-url-any",
+  "title": "Any pasted link answers: exact job, a permitted board's job read once, own-domain JobPosting, or for forbidden hosts (LinkedIn, Indeed, Workday...) the company from the link text with careers link and request button, never a fetch",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 2,
+  "lane": "jobs-url-any",
+  "branch": "agent/queue/jobs-url-any",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "FIRSTVISIT-job-link-company"
+  ],
+  "owns": [
+    "server/jobLinkPreviewRoutes.ts",
+    "server/employerRouting.ts",
+    "server/search.ts",
+    "shared/jobLinkHosts.ts",
+    "docs/plans/JOBS-global-search.md"
+  ],
+  "note": "Packet §4.6 (D-501). Never fetch a host whose robots or terms forbid reading (D-452 (4)); unknown link -> 'We couldn't read this link' with the box prefilled. D-503: moved up behind FIRSTVISIT-job-link-company.",
+  "epic": "JOBS-global-search"
+}

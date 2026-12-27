@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-remaining-page-scans` / `agent/queue/money-check-remaining-page-scans` |
 | Depends on | none |
 | Tracked issue | none open (measured on main `f65fbc957`, 27 Dec 2026; D-065, D-393 (4), D-803, D-1145, D-1255) |
-| Checked | main `f65fbc957`, D-1295 |
+| Checked | main `f65fbc957`, D-1314, D-1295 |
 
 **Human:** The owner reads the daily money check email as the one place a money fault would surface. A `demo-test:` ledger row on a real account, a payment parked for review, or a retired pro/max wallet still holding a term is a fault the email must name wherever it sits. Today each of these three scans reads only the first 50 candidates by id, so the check can report clean while a fault beyond row 50 is never read.
 
@@ -58,5 +58,6 @@ The same defect class was fixed for `listUnmatchedRefunds` by D-803 (`:182-211`,
 
 ## Status
 
+- MONEY-check-remaining-page-scans: todo — registered by CEO review (D-1314; money and funnel numbers focus) on 27 Dec 2026, main `f65fbc957`.
 - MONEY-check-remaining-page-scans: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 4f91 — 2026-12-27 — branch agent/queue/money-check-remaining-page-scans
 - MONEY-check-remaining-page-scans: done — b242569cd — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 4f91 — 2026-12-27 — branch agent/queue/money-check-remaining-page-scans; merged with origin/main e743803c9. listDemoTestLedgerRows, listParkedPayments and listLegacyPlanWallets now page every matching row by id in MONEY_CHECK_BATCH batches (a non-advancing page throws); the demo-test read skips the expected demo-seeker rows inside the page using the same normalized-email compare and is exported for tests; parked/legacy keep the newest limit findings so a row after 50 older rows is reported. Red first: 3 new tests in server/dailyMoneyCheck.test.ts failed on the old first-page queries and pass after; all 7 dailyMoneyCheck suites 150/150; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; full local vitest 33,400 passed / 70 skipped / 10 failed in unrelated host/jsdom flakes (none in dailyMoneyCheck). Exact-head CI follows. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change.

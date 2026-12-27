@@ -13,7 +13,7 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { isDemandEligibleSeeker } from "../shared/companyDemand";
-import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isPaidWalletInForce, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
@@ -209,12 +209,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
   // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
+  // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {
     totalCompanies: coverageRows.length,
     shownCompanies: coverage.length,
     atOrAboveOneAvailable: coverageRows.filter(row => row.availableReferrers >= 1).length,
     atOrAboveTwoAvailable: coverageRows.filter(row => row.availableReferrers >= 2).length,
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+    totalVerifiedReferrers: coverageRows.reduce((total, row) => total + row.verifiedReferrers, 0),
+    totalAvailableReferrers: coverageRows.reduce((total, row) => total + row.availableReferrers, 0),
+    totalPausedOrFull: coverageRows.reduce((total, row) => total + row.pausedOrFull, 0),
   };
 
   const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => {
@@ -229,8 +233,10 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     shownCompanies: demand.length,
   };
 
-  // Subscribers: a paid plan is a plan other than free; a trial is a Free wallet inside its window.
-  const paidWallets = wallets.filter(wallet => wallet.plan !== "free");
+  // Subscribers (D-018, D-153): a wallet counts only while its paid plan is in force at nowMs
+  // (active banded including cancelled-inside-term, or an active catalog plan); a trial is a
+  // Free wallet inside its window. A stored non-free plan outside the rule is not a subscriber.
+  const paidWallets = wallets.filter(wallet => isPaidWalletInForce(wallet, nowMs));
   const byPlan = new Map<string, number>();
   for (const wallet of paidWallets) byPlan.set(wallet.plan, (byPlan.get(wallet.plan) ?? 0) + 1);
   let trialing = 0;
@@ -266,7 +272,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const dataQuality = [
     { id: "asks_without_transition", label: "Asks with no state-machine record", count: asksWithoutTransition, hint: "A request row in this window with no transition event at all; operator, admin, suspended and sandbox asks excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
-    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: paidWallets.filter(wallet => wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
+    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: wallets.filter(wallet => wallet.plan !== "free" && wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
   ].filter(row => row.count > 0);
 
   return {
@@ -279,6 +285,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     coverageSummary,
     demandSummary,
     demand,
+    demandAll: demandRows,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,
     referredWithin7DaysPct,

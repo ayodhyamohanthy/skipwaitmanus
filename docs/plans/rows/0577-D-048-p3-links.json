@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-links",
+  "title": "W7 /fast/:linkCode, /refer/:companySlug/:vanityAlias, /share-card/:token",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-public.md",
+  "tier": 2,
+  "lane": "d048-links",
+  "branch": "agent/queue/d048-p3-links",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-F-primitives",
+    "D-048-P-public",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/FastTrackLink.tsx",
+    "client/src/pages/VanityFastTrackLink.tsx",
+    "client/src/pages/ShareCard.tsx",
+    "client/src/pages/goal/links/**",
+    "design/goal-ui/captures/links/**"
+  ],
+  "note": "Implementation row from the D-048-public.md packet (AYO-11 design lane). flag: goalSurfaceOn('links'); intent survives sign-in (D-153).",
+  "epic": "D-048-p3"
+}

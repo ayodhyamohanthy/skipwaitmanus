@@ -1,0 +1,19 @@
+{
+  "id": "REQUEST-states-polish",
+  "title": "Fix the two RequestStates findings: 320px slow reassurance under the bottom bar at scrollY 0, and a 503 response duplicating the error title",
+  "row": "D-048",
+  "packet": "docs/plans/REQUEST-states-polish.md",
+  "tier": 2,
+  "lane": "request-states-polish",
+  "branch": "agent/queue/request-states-polish",
+  "status": "done",
+  "syncedTo": "D-1239",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/requests/RequestStates.tsx",
+    "client/src/components/requests/requestStates.goal.test.tsx",
+    "client/src/pages/goal/seeker-small/GoalLanded.tsx"
+  ],
+  "note": "D-1239: two findings from the D-048-K-kit-request-states verification (GPT-6.3 Astra (Xingchi 1) · 70cf, 23 Dec 2026): at 320px the slow reassurance sits under the sticky bottom bar at scrollY 0; a 503 response duplicates the error title. Fix both red-first; no copy, route, price, money or sign-in behaviour changes.",
+  "epic": "D-048-p3"
+}

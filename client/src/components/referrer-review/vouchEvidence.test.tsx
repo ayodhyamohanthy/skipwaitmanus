@@ -127,4 +127,15 @@ describe("VouchEvidence (D-572)", () => {
     expect(await screen.findByText("Billing reconciliation service")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  // REFER-conversation-touch-targets (D-1311, DEVICE_PRINCIPLES §1 rule 2): a pinned-work title link is a 20px
+  // line on a phone; it gets a 44px phone box (max-gdesk:py-3: 20px line + 24px padding) while keeping its
+  // truncation and desktop layout unchanged.
+  it("gives the pinned-work title link a 44px phone target and keeps truncation", async () => {
+    stubFetch(payload());
+    render(<VouchEvidence requestId={9} />);
+    const link = await screen.findByRole("link", { name: "Billing reconciliation service" });
+    expect(link.className).toContain("max-gdesk:py-3");
+    expect(link.className).toContain("truncate");
+  });
 });

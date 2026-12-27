@@ -1,0 +1,27 @@
+{
+  "id": "D-094-ai-in-ui.job-link",
+  "title": "The ask drawer and /ask show the company and role a pasted job link is for, and a link of another company is caught before Send (switch off)",
+  "row": "D-094",
+  "packet": "docs/plans/D-094-ai-in-ui.md",
+  "tier": 1,
+  "lane": "ai-job-link",
+  "branch": "agent/queue/d094-job-link",
+  "status": "done",
+  "syncedTo": "D-279",
+  "dependsOn": [
+    "D-174-fix-post-binding"
+  ],
+  "note": "Packet §4.1-4.6 and §6.1 (D-264 (2)): previewJobLink adds optional roleTitle and fetched (additive, no extra request); the composer calls the existing POST /api/job-link/preview behind JOB_LINK_PREFILL_ENABLED = false; F1 (another company's preview disables Send), F2 (no line for a link that was never fetched), F4 (/ask's local match counts only a company's own domains) and the §16 empty-field case are rulings here. Tier 1: owns client/src/pages/Ask.tsx (TIER1_CLIENT). The send body, askSend.ts and the server's employer resolution are untouched.",
+  "epic": "D-094-ai-in-ui",
+  "owns": [
+    "server/jobLinkPreview.ts",
+    "server/jobLinkPreview.roleTitle.test.ts",
+    "client/src/pages/explore/jobLinkPrefill.ts",
+    "client/src/pages/explore/JobLinkFromPosting.tsx",
+    "client/src/pages/explore/jobLinkPrefill.test.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/askHostedLink.test.tsx"
+  ]
+}
