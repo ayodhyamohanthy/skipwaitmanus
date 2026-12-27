@@ -61,4 +61,26 @@ describe("the document language after hydration", () => {
     expect(document.documentElement.getAttribute("lang")).toBe("es");
     stop();
   });
+
+  it("corrects a foreign write once and does not fight itself", async () => {
+    const mod = await loadWith("/es", "es");
+    const el = document.documentElement;
+    let writes = 0;
+    const orig = el.setAttribute.bind(el);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (el as any).setAttribute = (name: string, value: string) => {
+      if (String(name).toLowerCase() === "lang") writes += 1;
+      return orig(name, value);
+    };
+    const stop = mod.keepDocumentLanguage();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(writes).toBe(0);
+    el.setAttribute("lang", "en");
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(el.getAttribute("lang")).toBe("es");
+    expect(writes).toBe(2);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    expect(writes).toBe(2);
+    stop();
+  });
 });
