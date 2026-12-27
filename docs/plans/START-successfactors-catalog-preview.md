@@ -6,7 +6,7 @@
 | Lane / branch | `start-successfactors-catalog-preview` / `agent/queue/start-successfactors-catalog-preview` |
 | Packet | `docs/plans/START-successfactors-catalog-preview.md` |
 | Tracked issue | none open |
-| Checked | main `49e55677b`, D-1327, D-1325, D-1317, D-1296, D-754, D-763, D-866 |
+| Checked | main `49e55677b`, D-1328, D-1325, D-1317, D-1296, D-754, D-763, D-866 |
 | Depends on | none |
 
 ## Why
@@ -116,4 +116,4 @@ SuccessFactors reader, any new outbound request, and any claim about jobs outsid
 
 ## Status
 
-- START-successfactors-catalog-preview: todo — CEO review (D-1327), new row on `agent/queue/start-successfactors-catalog-preview`.
+- START-successfactors-catalog-preview: todo — CEO review (D-1328), new row on `agent/queue/start-successfactors-catalog-preview`.

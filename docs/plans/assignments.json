@@ -39029,7 +39029,7 @@
       "tier": 2,
       "lane": "deploy-catchup-once-target",
       "branch": "agent/queue/deploy-catchup-once-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1293",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39673,7 +39673,7 @@
       "lane": "guides-comparative-claim-guard",
       "branch": "agent/queue/guides-comparative-claim-guard",
       "status": "todo",
-      "syncedTo": "D-1321",
+      "syncedTo": "D-1327",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39694,7 +39694,7 @@
       "lane": "start-successfactors-catalog-preview",
       "branch": "agent/queue/start-successfactors-catalog-preview",
       "status": "todo",
-      "syncedTo": "D-1327",
+      "syncedTo": "D-1328",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
