@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
+import { deriveCompanyInitials } from "@shared/companies";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalEmptyState } from "@/components/goal/GoalStates";
@@ -37,7 +38,7 @@ function DirectoryDoor({ slug, renderPage }: Props) {
     const company: PublicCompany = {
       industry: "", location: "", functions: [], blurb: "", domains: [seoDocument.identity.domain],
       ...directory.data,
-      slug, initials: Array.from(seoDocument.name.trim()).slice(0, 2).join("").toUpperCase(),
+      slug, initials: directory.data?.initials ?? deriveCompanyInitials(seoDocument.name),
       name: seoDocument.name,
       referrerPresence: seoDocument.presence === "unknown" ? undefined : seoDocument.presence,
     };
