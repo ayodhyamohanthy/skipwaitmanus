@@ -654,11 +654,16 @@ describe("a seeded source publishes in the same read (JOBS-seed-publishes, 22 De
 
 // D-394 release: on the day the switch goes on, a company read seeds the reviewed boards once instead of waiting a day.
 describe("sourceLookupWithSeed", () => {
-  it("returns a found source without seeding", async () => {
+  it("returns a found source and still runs the authoritative seed once", async () => {
     const seed = vi.fn(async () => undefined);
     const lookup = sourceLookupWithSeed(async () => ({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") }), seed);
     expect(await lookup(10)).toEqual({ id: 1, lastFetchedAt: new Date("2026-10-25T10:00:00Z") });
-    expect(seed).not.toHaveBeenCalled();
+    // JOBS-seed-authoritative (27 Dec 2026): this assertion used to read `not.toHaveBeenCalled`. The seed ran only when a
+    // company had no source at all, so a stale row - Miro's `miro` board answering empty while realtimeboardglobal
+    // published ten jobs - could never be repaired without an admin delete. It now runs on the first lookup of the
+    // process whether or not a source exists, because for the sources it names the seed is the authority. Called exactly
+    // once is a narrower claim than never called, and it is the claim the new contract makes.
+    expect(seed).toHaveBeenCalledTimes(1);
   });
 
   it("seeds once on a miss, looks again, and never seeds twice in the same process", async () => {

@@ -1,5 +1,5 @@
 // SEARCH-full-description (D-465 (6)): read one posting's own description from the board that
-// proved it. D-452 (4) binds every read: only the three public, keyless board APIs the catalog
+// proved it. D-452 (4) binds every read: only the public, keyless board APIs the catalog
 // already reads; a request named as SkipWait's crawler; one request at a time per host; a pause
 // after a 429 or a refusal; a conditional request once the source has given a validator, so an
 // unchanged posting answers with no body; no redirect followed and no link from a caller ever
@@ -14,12 +14,13 @@ import { ASHBY_API_HOST } from "./jobSources/ashby";
 import { fetchGuardedJobBoardJson, fetchGuardedJobPostingJson, type GuardedFetchFailure } from "./jobSources/fetch";
 import { GREENHOUSE_API_HOST } from "./jobSources/greenhouse";
 import { LEVER_API_HOST, LEVER_EU_API_HOST, waitLeverCrawlDelay } from "./jobSources/lever";
+import { SMARTRECRUITERS_API_HOST } from "./jobSources/smartRecruiters";
 
 export type PostingDescriptionResult =
   | { ok: true; blocks: JobDescriptionBlock[] }
   | { ok: false; reason: JobDescriptionUnavailableReason };
 
-type DescriptionHost = typeof GREENHOUSE_API_HOST | typeof ASHBY_API_HOST | typeof LEVER_API_HOST | typeof LEVER_EU_API_HOST;
+type DescriptionHost = typeof GREENHOUSE_API_HOST | typeof ASHBY_API_HOST | typeof LEVER_API_HOST | typeof LEVER_EU_API_HOST | typeof SMARTRECRUITERS_API_HOST;
 /** `board` is true when the provider has no single-posting endpoint and the whole board is read (Ashby). */
 export type PostingRequest = { host: DescriptionHost; url: string; board: boolean };
 
@@ -46,6 +47,9 @@ const GREENHOUSE_TOKEN = /^[a-z0-9][a-z0-9-]{0,119}$/i;
 const DOTTED_TOKEN = /^[a-z0-9][a-z0-9.-]{0,119}$/i;
 const GREENHOUSE_ID = /^[1-9]\d{0,18}$/;
 const OPAQUE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+// SmartRecruiters uses the company identifier from its own URLs (Freshworks, BoschGroup) and a numeric posting id.
+const SMARTRECRUITERS_TOKEN = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
+const SMARTRECRUITERS_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i;
 
 /** The one request this record permits, or null when no safe request can be built from it. */
 export function postingRequestFor(record: JobDescriptionRecord): PostingRequest | null {
@@ -61,12 +65,18 @@ export function postingRequestFor(record: JobDescriptionRecord): PostingRequest 
     if (!DOTTED_TOKEN.test(token) || !OPAQUE_ID.test(record.externalId)) return null;
     return { host, url: `https://${host}/v0/postings/${token}/${record.externalId}`, board: false };
   }
+  if (record.provider === "smartrecruiters") {
+    // D-1256: SmartRecruiters publishes one posting at /v1/companies/<companyIdentifier>/postings/<postingId>
+    // on its public API. The request is built from the stored company identifier and posting id only.
+    if (!SMARTRECRUITERS_TOKEN.test(record.boardToken) || !SMARTRECRUITERS_ID.test(record.externalId)) return null;
+    return { host: SMARTRECRUITERS_API_HOST, url: `https://${SMARTRECRUITERS_API_HOST}/v1/companies/${record.boardToken}/postings/${record.externalId}`, board: false };
+  }
   // JOBPAGE-false-removal (25 Dec 2026): only Ashby has a board endpoint here. Every provider that was not
-  // Greenhouse or Lever used to fall through to this branch, so a SmartRecruiters board was requested from
-  // api.ashbyhq.com - a company that is not on Ashby at all - and that 404 was then read as "posting removed".
-  // Bosch job 747646 said "This posting is no longer on Bosch's careers site" while its SmartRecruiters page
-  // answered 200. A provider with no reader here has no request: null becomes source_unavailable below, which
-  // is retryable and makes no claim about the employer's board.
+  // Greenhouse, Lever or SmartRecruiters used to fall through to this branch, so a SmartRecruiters board was
+  // requested from api.ashbyhq.com - a company that is not on Ashby at all - and that 404 was then read as
+  // "posting removed". Bosch job 747646 said "This posting is no longer on Bosch's careers site" while its
+  // SmartRecruiters page answered 200. A provider with no reader here has no request: null becomes
+  // source_unavailable below, which is retryable and makes no claim about the employer's board.
   if (record.provider !== "ashby") return null;
   if (!DOTTED_TOKEN.test(record.boardToken) || !OPAQUE_ID.test(record.externalId)) return null;
   return { host: ASHBY_API_HOST, url: `https://${ASHBY_API_HOST}/posting-api/job-board/${record.boardToken}`, board: true };
@@ -82,6 +92,20 @@ const leverPostingSchema = z.object({
 const ashbyBoardSchema = z.object({
   jobs: z.array(z.object({ id: z.string(), descriptionHtml: optionalText, descriptionPlain: optionalText })),
 });
+const smartRecruitersSectionSchema = z.object({ title: optionalText, text: optionalText });
+const smartRecruitersPostingSchema = z.object({
+  id: z.string(),
+  jobAd: z.object({
+    sections: z.object({
+      companyDescription: smartRecruitersSectionSchema.nullable().optional(),
+      jobDescription: smartRecruitersSectionSchema.nullable().optional(),
+      qualifications: smartRecruitersSectionSchema.nullable().optional(),
+      additionalInformation: smartRecruitersSectionSchema.nullable().optional(),
+    }).nullable().optional(),
+  }).nullable().optional(),
+});
+/** The four sections SmartRecruiters publishes, in the order its own posting page reads. */
+const SMARTRECRUITERS_SECTION_KEYS = ["companyDescription", "jobDescription", "qualifications", "additionalInformation"] as const;
 type AshbyDescription = { html: string | null; plain: string | null };
 
 const present = (value: string | null | undefined): value is string => typeof value === "string" && value.trim().length > 0;
@@ -112,6 +136,20 @@ export function descriptionFromPayload(record: JobDescriptionRecord, payload: un
     const html = [posting.data.description, ...lists, posting.data.additional].filter(present).join("\n");
     if (html) return parseJobDescriptionContent(html, "html");
     return present(posting.data.descriptionPlain) ? parseJobDescriptionContent(posting.data.descriptionPlain, "text") : { ok: false, reason: "no_description" };
+  }
+  if (record.provider === "smartrecruiters") {
+    const posting = smartRecruitersPostingSchema.safeParse(payload);
+    if (!posting.success || posting.data.id !== record.externalId) return { ok: false, reason: "invalid_content" };
+    // SmartRecruiters splits the posting into four titled HTML sections; an absent or blank section is skipped,
+    // and a section this reader does not know is left alone.
+    const sections = posting.data.jobAd?.sections;
+    const html = SMARTRECRUITERS_SECTION_KEYS
+      .map(key => sections?.[key])
+      .flatMap(section => section && present(section.text)
+        ? [`${present(section.title) ? `<h3>${escapeText(section.title.trim())}</h3>` : ""}${section.text}`]
+        : [])
+      .join("\n");
+    return html ? parseJobDescriptionContent(html, "html") : { ok: false, reason: "no_description" };
   }
   // JOBPAGE-false-removal: the same guard as postingRequestFor. A payload from a provider this file has no
   // reader for is not an Ashby board, and parsing it as one would label a live posting invalid_content.
