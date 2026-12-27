@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-no-transition-scope` / `agent/queue/admin-baseline-no-transition-scope` |
 | Depends on | none |
 | Tracked issue | none open (#3466 fixed the window and sandbox only by D-727) |
-| Checked | main `f65fbc957`, D-1295, D-727, D-907, D-910 |
+| Checked | main `f65fbc957`, D-1313, D-1295, D-727, D-907, D-910 |
 
 ## Why
 
@@ -120,6 +120,6 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-no-transition-scope: registered by CEO review (D-515 stand-in, money and funnel numbers focus) on 2026-12-27 from main `f65fbc957`; `todo`.
+- ADMIN-baseline-no-transition-scope: registered by CEO review (D-1313; D-515 stand-in, money and funnel numbers focus) on 2026-12-27 from main `f65fbc957`; `todo`.
 - ADMIN-baseline-no-transition-scope: in progress — ZCode DeepSeek V4.1 Flash 1214 · e259 — 2026-12-27 — branch agent/queue/admin-baseline-no-transition-scope
 - ADMIN-baseline-no-transition-scope: built — ZCode DeepSeek V4.1 Flash 1214 · e259 — 2026-12-27 — `ddbfa45f5`: the row is computed in `buildFlowBaseline` from the loaded requests and transitions (`toMs(createdAt) >= windowStartMs`, `isRealAsk`, `!transitionedIds.has(id)`); `countRequestsWithoutTransitions` removed from `FlowBaselineSource` and `drizzleFlowBaselineSource`; hint names the scope; red-first `server/flowBaselineNoTransition.test.ts` drives `buildFlowBaseline` (seven-ask fixture answers 5 → 1); the `flowBaseline`/`flowHealth`/`flowBaselineEmail` fixtures drop the removed method and the D-910 test isolates its row; focused vitest 104/104 (7 files), `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass.

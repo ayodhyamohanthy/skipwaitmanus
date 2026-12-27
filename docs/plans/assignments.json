@@ -28668,7 +28668,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-no-transition-scope.md",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1313",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -39121,7 +39121,7 @@
       "lane": "money-check-remaining-page-scans",
       "branch": "agent/queue/money-check-remaining-page-scans",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1314",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39293,7 +39293,7 @@
       "lane": "refer-password-reset-return",
       "branch": "agent/queue/refer-password-reset-return",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1316",
       "dependsOn": [],
       "owns": [
         "client/src/lib/referrerSignIn.ts",
@@ -39375,7 +39375,7 @@
       "lane": "start-workday-catalog-preview",
       "branch": "agent/queue/start-workday-catalog-preview",
       "status": "todo",
-      "syncedTo": "D-1303",
+      "syncedTo": "D-1317",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39407,7 +39407,7 @@
       "lane": "admin-baseline-paid-subscribers",
       "branch": "agent/queue/admin-baseline-paid-subscribers",
       "status": "todo",
-      "syncedTo": "D-1293",
+      "syncedTo": "D-1315",
       "dependsOn": [],
       "owns": [
         "server/flowBaseline.ts",
