@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "test-integrity-dead",
   "branch": "agent/queue/test-integrity-dead",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1334",
   "dependsOn": [],
   "epic": "ROADMAP",
