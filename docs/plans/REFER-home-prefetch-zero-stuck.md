@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-home-prefetch-zero-stuck: in progress — DeepSeek V4.1 Flash 1214 · 3f0f — 2026-12-28 — branch agent/queue/refer-home-prefetch-zero-stuck
+- REFER-home-prefetch-zero-stuck: done — DeepSeek V4.1 Flash 1214 · 3f0f — 2026-12-28 — branch `agent/queue/refer-home-prefetch-zero-stuck`, [PR #6271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6271) merged as `d7aa315af`: `GoalReferrerHome.tsx` starts one confirming `/api/referrer/home-bundle` read when a page-load prefetched bundle has an empty waiting list (ref guarded once per prefetched data); red-first tests in `referrerHomeGoal.test.tsx`; row status set to `done` by resync PR #6284.
