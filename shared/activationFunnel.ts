@@ -12,7 +12,21 @@ import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySourc
  * validates it and never infers it from the request's Referer. `ask_link_valid` is a valid
  * preview from the ask composer and never marks `ask_drafted` measured.
  */
-export const FUNNEL_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+export const FUNNEL_COUNTER_STEPS = [
+  "landing_link_valid", "ask_link_valid",
+  // FUNNEL-drawer-open: the first steps the app itself reports on its own path, so the funnel can
+  // finally see the person who signs up, opens the drawer and leaves. Closed labels only: no query
+  // text, no person, nothing that depends on a consent decision. `search_executed` is counted
+  // server-side in the jobs-results route; the other two come from the drawer through
+  // POST /api/funnel/step (server/funnelStepRoutes.ts).
+  "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+] as const;
+/**
+ * FUNNEL-drawer-open: the subset of counter steps that mean "a valid job-link preview was counted
+ * as a visit". The drawer steps are rows in the same table but they are not visits, so the visit
+ * total and its source/device breakdown keep reading only these two labels.
+ */
+export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
 export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
 export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
 export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
@@ -276,7 +290,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const deviceTotals = new Map<JourneyDevice, number>();
   let visitTotal = 0;
   if (visitRows) {
-    const stepSet: ReadonlySet<string> = new Set(FUNNEL_COUNTER_STEPS);
+    const stepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
     const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
     const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
     for (const row of visitRows) {

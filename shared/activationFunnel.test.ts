@@ -463,8 +463,12 @@ describe("activation funnel visit counts by source and device (D-937)", () => {
     day: day(1), step: "landing_link_valid", source: "search", device: "mobile", count: 1, ...overrides,
   });
 
-  it("keeps the closed counter step set to the two valid-preview labels", () => {
-    expect([...FUNNEL_COUNTER_STEPS]).toEqual(["landing_link_valid", "ask_link_valid"]);
+  it("keeps the counter step set closed, and lists the drawer steps the app reports itself", () => {
+    // FUNNEL-drawer-open: the set gained the three self-reported steps; it stays a closed set, and
+    // every label in it is a label the server validates before a row is written.
+    expect([...FUNNEL_COUNTER_STEPS]).toEqual([
+      "landing_link_valid", "ask_link_valid", "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+    ]);
   });
 
   it("marks visit measured with the total and source/device breakdown, and keeps ask drafted not measured", () => {
