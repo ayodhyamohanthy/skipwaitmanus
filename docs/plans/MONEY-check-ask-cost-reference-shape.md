@@ -42,4 +42,4 @@
 
 ## Status
 
-- MONEY-check-ask-cost-reference-shape: registered by CEO review (D-085, D-515 stand-in, the money and funnel numbers focus) on `docs/ceo-review-money-check-ask-cost-shape-20261227`; `todo`, no implementation yet.
+- MONEY-check-ask-cost-reference-shape: in progress — DeepSeek V4.1 Flash · 8743 — 2026-12-27 — branch agent/queue/money-check-ask-cost-reference-shape.
