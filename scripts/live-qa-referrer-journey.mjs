@@ -12,7 +12,7 @@ import {
   SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, seekerRequests, transitionProblems,
   trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
-import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { installReadOnlyGuard } from "./live-qa-a11y.mjs";
 import { PHONE, evaluateBudget, throttleSlow4G } from "./liveQaNetwork.mjs";
@@ -83,11 +83,16 @@ const shown = locator => locator.waitFor({ state: "visible", timeout: TIMEOUT })
 const gone = locator => locator.waitFor({ state: "hidden", timeout: TIMEOUT }).then(() => true, () => false);
 const isDisabled = async locator => (await locator.getAttribute("aria-disabled").catch(() => null)) === "true" || await locator.isDisabled().catch(() => false);
 
-/** The demo seeker's request for this run: free allowance, the validated sandbox company, a demo resume, a replay-safe key. */
-async function createJourneyRequest(api, key) {
+/**
+ * The demo seeker's request for this run: free-only wallet, the validated sandbox company, a demo resume, a
+ * replay-safe key. The free bucket may read 0 while pending sandbox requests hold the 3-credit monthly allowance (and
+ * a passed sandbox request keeps its credit spent), because the server tops up the sandbox seeker's free bucket at
+ * creation (D-393/D-458, server/db.ts). Only the free-only wallet shape is required, not a currently available credit.
+ */
+export async function createJourneyRequest(api, key) {
   const wallet = await api.get("/api/credits/summary");
   const before = wallet.status === 200 ? freeWallet(wallet.body) : null;
-  if (!before || before.free < MIN_CREDITS) throw new Error("the demo seeker's free-only allowance is required; nothing was sent or bought");
+  if (!before) throw new Error("the demo seeker's free-only wallet is required; nothing was sent or bought");
   const directory = await api.get(`/api/companies/${SANDBOX_COMPANY.slug}`);
   if (directory.status !== 200 || !directoryCompany(directory.body)) throw new Error("the validated sandbox company is required; nothing was sent");
   const attachmentId = uploadedAttachment(await api.post("/api/documents", RESUME));

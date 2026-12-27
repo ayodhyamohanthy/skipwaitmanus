@@ -5,7 +5,7 @@ import {
   markdownOf, ownLinkPrivacyProblems, requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { runReferrerJourney } from "./live-qa-referrer-journey.mjs";
+import { createJourneyRequest, runReferrerJourney } from "./live-qa-referrer-journey.mjs";
 
 describe("referrer journey widths and names", () => {
   it("drives the three widths the proof asks for, phones first", () => {
@@ -134,6 +134,45 @@ describe("summary, exit code and bug filing", () => {
     expect(text).toContain("accept · 390px");
     expect(text).toContain("**FAIL:** Accept did not move the request to Accepted");
     expect(text).toContain("Requests made: 11, 12");
+  });
+});
+
+describe("the journey request preflight", () => {
+  const wallet = (remaining: number, purchased = 0) => ({
+    summary: {
+      plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: remaining, purchasedCreditsRemaining: purchased,
+      promoCreditsRemaining: 0, totalAvailable: remaining + purchased, ledger: { balance: remaining + purchased },
+    },
+  });
+  const apiFor = ({ remaining = 0, purchased = 0 } = {}) => {
+    const writes: Array<{ target: string; body: unknown }> = [];
+    const api = {
+      get: async (target: string) => {
+        if (target === "/api/credits/summary") return { status: 200, body: wallet(remaining, purchased) };
+        if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
+        throw new Error(`Unexpected fixture read ${target}`);
+      },
+      post: async (target: string, body: unknown) => {
+        writes.push({ target, body });
+        if (target === "/api/documents") return { status: 201, body: { id: 1, fileName: "qa-demo-resume.png", mimeType: "image/png", fileSize: 1, url: "/api/documents/1" } };
+        if (target === "/api/company-referrals") return { status: 201, body: { requestId: 42, companyDomain: "wipro.com", coverageStatus: "covered" } };
+        throw new Error(`Unexpected fixture write ${target}`);
+      },
+    };
+    return { api, writes };
+  };
+
+  it("sends when the free-only wallet reads zero remaining (pending sandbox requests hold the allowance, D-393/D-458)", async () => {
+    const { api, writes } = apiFor({ remaining: 0 });
+    await expect(createJourneyRequest(api, "qa-ref-journey-fixture-key")).resolves.toBe(42);
+    expect(writes.map(write => write.target)).toEqual(["/api/documents", "/api/company-referrals"]);
+    expect(writes[1].body).toMatchObject({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/job/Software-Engineer/213488-en_US", attachmentIds: [1] });
+  });
+
+  it("still refuses a wallet that is not the free-only sandbox wallet before uploading or creating", async () => {
+    const { api, writes } = apiFor({ remaining: 0, purchased: 1 });
+    await expect(createJourneyRequest(api, "qa-ref-journey-fixture-key")).rejects.toThrow("the demo seeker's free-only wallet is required; nothing was sent or bought");
+    expect(writes).toEqual([]);
   });
 });
 
