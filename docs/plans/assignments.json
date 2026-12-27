@@ -21416,7 +21416,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget-enforce-20261224",
       "status": "todo",
-      "syncedTo": "D-1290",
+      "syncedTo": "D-1320",
       "dependsOn": [
         "PERF-phone-budget-2500-next"
       ],
@@ -33432,9 +33432,9 @@
       "packet": "docs/plans/PERF-phone-budget-2500-next.md",
       "tier": 2,
       "lane": "perf-phone-budget-2500-next",
-      "branch": "agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226",
+      "branch": "agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227",
       "status": "todo",
-      "syncedTo": "D-1247",
+      "syncedTo": "D-1320",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -38293,7 +38293,7 @@
       "tier": 2,
       "lane": "agent-read-demand-list",
       "branch": "agent/queue/agent-read-demand-list",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1262",
       "dependsOn": [],
       "owns": [
@@ -38653,7 +38653,7 @@
       "tier": 2,
       "lane": "mobile-tab-bar-cls",
       "branch": "agent/queue/mobile-tab-bar-cls",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1277",
       "dependsOn": [],
       "owns": [
@@ -38715,7 +38715,7 @@
       "packet": "docs/plans/REFER-request-verify-return.md",
       "tier": 2,
       "lane": "refer-request-verify-return",
-      "branch": "agent/queue/refer-request-verify-return",
+      "branch": "agent/queue/refer-request-verify-return-20261227",
       "status": "todo",
       "syncedTo": "D-1286",
       "dependsOn": [],
@@ -38806,7 +38806,7 @@
       "packet": "docs/plans/JOBS-workday-count-unobservable.md",
       "tier": 2,
       "lane": "jobs-workday-count-unobservable",
-      "branch": "agent/queue/jobs-workday-count-unobservable",
+      "branch": "agent/queue/jobs-workday-count-unobservable-20261227",
       "status": "todo",
       "syncedTo": "D-1283",
       "dependsOn": [],
@@ -39141,7 +39141,7 @@
       "tier": 2,
       "lane": "jobs-description-no-reader",
       "branch": "agent/queue/jobs-description-no-reader",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1301",
       "dependsOn": [],
       "owns": [
@@ -39219,8 +39219,8 @@
       "tier": 2,
       "lane": "refer-accept-ethics-target",
       "branch": "agent/queue/refer-accept-ethics-target",
-      "status": "todo",
-      "syncedTo": "D-1295",
+      "status": "done",
+      "syncedTo": "D-1303",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39242,7 +39242,7 @@
       "tier": 2,
       "lane": "i18n-language-control",
       "branch": "agent/queue/i18n-language-control",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1300",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39292,7 +39292,7 @@
       "tier": 2,
       "lane": "refer-password-reset-return",
       "branch": "agent/queue/refer-password-reset-return",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1316",
       "dependsOn": [],
       "owns": [
@@ -39465,7 +39465,7 @@
       "lane": "refer-conversation-touch-targets",
       "branch": "agent/queue/refer-conversation-touch-targets",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1312",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39480,6 +39480,123 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, referrer journey focus; D-437, D-153, D-434, D-200, D-085), 27 Dec 2026, main 461f8e71e (the three source files unchanged since the measured 4a6bd0d27). Measured with the repo's own fixture-based Playwright harness (fictional data, /api mocked) at 390x844 and 320x568. /queue?request=7 (design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json): Job posting link 'careers.quillmint.example/jobs/4482' 230.6x16 at 390 (y864) and 320 (y1034), MyCompanyInbox.tsx:616 class ml-2 text-g-ink underline underline-offset-2; pinned-work title 'Checkout reconciliation case study' 240.9x20 at 390 (y1247) and 236.4x20 at 320 (y1477), VouchEvidence.tsx:102 class block truncate text-g-label. /conversation/601 pending (conversation__pending.json): Official job posting 137.4x20 at 390 (y216) and 320 (y252), ReferrerConversation.tsx:259 inline-flex items-center gap-1 underline; Report or block 97.2x16 at 320 (y1248) and two 16px fragments at 390 (43x16 y1140, 51x16 y1160; union 305.2x36), :472. Accepted (conversation__referrer-accepted.json) adds resume attachment 'Asha_Rao_Resume.pdf' 146.2x16 at 390 (y1032) and 320 (y1052), :419; input 'Message' 263x40 at 390 (y1416) and 193x40 at 320 (y1460), :454 class h-10 while GoalTextInput is max-gdesk:h-12 at GoalField.tsx:55; Share proof 74x16 at 390 (y1610) and 320 (y1654), :473. None carries g-hit, min-h-11 or padding meeting DEVICE_PRINCIPLES §1 rule 2 (44x44 CSS px). Claimed review /referrer?request=9 (claimed-review__pending.json) passes (its job link row is p-3 44px; radios/checkbox are inside min-h-11 labels) except the shell's 'Go to asking' 92.5x18 (SignedInWelcome.tsx:57-63, out of scope). No row, packet, decision or open PR names these targets (1,594 rows on 461f8e71e and open PRs checked 27 Dec 2026 06:45Z); REFER-accept-ethics-target (D-1303) owns ReferrerConversation.tsx:306 and MyCompanyInbox.tsx:597 ethics labels, open PR #5849 owns MyCompanyInbox.tsx:576 accept-step container - different lines. Fix per packet docs/plans/REFER-conversation-touch-targets.md: 44px phone hit box (max-gdesk:min-h-11 with alignment, or g-hit) on ReferrerConversation.tsx:259/419/472/473, MyCompanyInbox.tsx:616 and VouchEvidence.tsx:102; message input :454 max-gdesk:h-12; keep desktop, copy, hrefs and behaviour unchanged; red-first class pins in ReferrerConversation.rules.test.tsx, myCompanyInbox.acceptStep.test.tsx and vouchEvidence.test.tsx. No change to flow, wording, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order."
+    },
+    {
+      "id": "NO-SHOW-call-ui",
+      "title": "The live no-show ladder has no screen for agreeing a call or reporting a missed one: no client component calls the call routes under NO_SHOW_BAN_ENABLED=true (D-1141)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NO-SHOW-call-ui.md",
+      "tier": 2,
+      "lane": "no-show-call-ui",
+      "branch": "agent/queue/no-show-call-ui",
+      "status": "todo",
+      "syncedTo": "D-1318",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/referral/ReferralCallPanel.tsx",
+        "client/src/components/referral/referralCallPanel.test.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "docs/plans/NO-SHOW-call-ui.md",
+        "docs/plans/tasks/1477-NO-SHOW-call-ui.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (decision D-1318; D-515 stand-in); re-checked 27 Dec 2026 on main e743803c9 with the same live answers (NO_SHOW_BAN_ENABLED true, all five person routes 401 Sign in to continue, all five agent routes 404 Not found); as registered: (D-515 stand-in, D-085; D-1141, D-153, D-437, D-443, D-200): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106; session only; service server/noShowService.ts:78,111,128,149; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643). The warning is live on both sides (client/src/components/trust/NoShowConsequence.tsx:15-18 from client/src/lib/noShowBan.ts and the session noShowBan at client/src/_core/auth.tsx:163; /ask, AskDrawer.tsx:218, queue accept, conversation accept), but no client component calls any call route: grep over client/src for referral-calls, /api/referrals/, no-show, proposeCall, attendance and startsAt finds only the consequence paragraph; only e2e/no-show-ladder.e2e.ts:19 exercises the service directly. No open row or PR covers the screen: P0-device-no-show-state is the warning only; PR #5597 registers NO-SHOW-decision-evidence for the admin decision (D-1259); AGENT-ACT-referral-calls (registered with this packet) is the grant API, not a person screen. Build per packet docs/plans/NO-SHOW-call-ui.md: one goal-styled client/src/components/referral/ReferralCallPanel.tsx mounted on SeekerConversation.tsx and ReferrerConversation.tsx for an accepted referral, rendered only when useNoShowBan() is true; list from GET /api/referrals/:requestId/calls; propose (future startsAt, minutes 10-120 default 15) POST /api/referrals/:requestId/calls; Confirm/Decline only on the other side's proposed call POST /api/referral-calls/:callId/respond {accept}; mark own attendance after start POST /api/referral-calls/:callId/attendance {attended}; report a missed call POST /api/safety-reports/no-show {referralRequestId, callId, reporterWasThere: true, details?} only for a confirmed call past start with the consequence copy before confirming; every loading/empty/pending/error/offline state; the server's own refusal sentences shown plainly with no client re-implementation of the policy; accessible named controls, 44px targets, 1280/390/320, goal tokens; red-first client/src/components/referral/referralCallPanel.test.tsx. No server, schema, migration, policy, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Packet docs/plans/NO-SHOW-call-ui.md."
+    },
+    {
+      "id": "AGENT-ACT-referral-calls",
+      "title": "An agent acting for a seeker cannot list, propose, confirm, answer or mark attendance for a referral call, or file a no-show report: the live call routes are session-only and the agent API has no calls route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-referral-calls.md",
+      "tier": 2,
+      "lane": "agent-act-referral-calls",
+      "branch": "agent/queue/agent-act-referral-calls",
+      "status": "todo",
+      "syncedTo": "D-1318",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentReferralCalls.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-referral-calls.md",
+        "docs/plans/tasks/1478-AGENT-ACT-referral-calls.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (decision D-1318; D-515 stand-in); re-checked 27 Dec 2026 on main e743803c9 with the same live answers (NO_SHOW_BAN_ENABLED true, all five person routes 401 Sign in to continue, all five agent routes 404 Not found); as registered: (agent readiness, D-443; D-1141, D-178, D-141, D-153, D-437, D-434, D-200, D-085): live 25 Dec 2026 (main 601324e6e, web/API c9e0dcbe5): GET /api/no-show/state 200 {\"enabled\":true} (NO_SHOW_BAN_ENABLED true at wrangler.jsonc:147; server/noShowGate.ts:14); with a well-formed unknown swa_ grant bearer (64 hex) the five person routes GET/POST /api/referrals/1/calls, POST /api/referral-calls/1/respond, POST /api/referral-calls/1/attendance and POST /api/safety-reports/no-show answer 401 Sign in to continue (server/noShowRoutes.ts:45,60,80,93,106, session only); control GET /api/agent/v1/requests answers 401 This agent key is not valid; GET/POST /api/agent/v1/requests/1/calls, POST /api/agent/v1/referral-calls/1/respond, POST /api/agent/v1/referral-calls/1/attendance and POST /api/agent/v1/safety-reports/no-show answer 404 Not found. The service is complete: server/noShowService.ts:78 proposeCall, :111 respondToCall, :128 recordAttendance, :149 fileNoShow; policy shared/noShowPolicy.ts:25,27,78,165; schema drizzle/schema.ts:451-465 referralCalls; store server/noShowStore.ts:54,219; wired server/_core/index.ts:643. The grant surface (server/seekerAgentRoutes.ts, 126 /api/agent/v1/* routes, agentGuard :1176) has GET/POST /api/agent/v1/safety-reports (:2954, :2987) but no calls route; server/seekerAgentDeps.ts:271 has no call/no-show dep; shared/seekerAgents.ts AGENT_ERROR (:943, safetyReports* :1086-1090) has no calls sentence; client/public/llms.txt:66 lists the grant REST surface and never names calls or the no-show rule. No open row or PR covers it: PR #5597 registers NO-SHOW-decision-evidence for the admin screen (D-1259); no AGENT-ACT row covers calls or the no-show report. Fix per packet docs/plans/AGENT-ACT-referral-calls.md: add five routes behind deps.enabled() (404) and the no-show switch (404 before identity/parse/store), agentGuard and a 60/min limiter: GET /api/agent/v1/requests/:requestId/calls (any live grant; grant owner must be the request's jobSeekerId, 404 otherwise; view {calls:[{id, startsAt, minutes, status, proposedBy: seeker|referrer, seekerAttendance, referrerAttendance}]} with no user id, name or email), POST /api/agent/v1/requests/:requestId/calls (send scope, 403 AGENT_ERROR.referralCallsScope; strict {startsAt future ISO, minutes 10-120 default 15}; proposeCall on the grant owner; replay of the same proposer/request/startsAt/minutes returns the same callId 200 replayed:true, never a second row; 201 callId replayed:false), POST /api/agent/v1/referral-calls/:callId/respond (send; strict {accept}; respondToCall; same-answer replay 200 status), POST /api/agent/v1/referral-calls/:callId/attendance (send; strict {attended}; recordAttendance; same-answer replay 200 attendance), POST /api/agent/v1/safety-reports/no-show (send; strict {referralRequestId, callId, reporterWasThere, details? <=2000}; fileNoShow; same policy sentences; repeated report by the same reporter 409 AGENT_ERROR.noShowAlreadyReported and no new report; 201 {reportId, reference, suspended}); audit event per call with only the call/report id and state, never the details text, name, email or user id; strict shared schemas and AGENT_ERROR.referralCallsScope/referralCallsUnavailable/referralCallsInvalid/noShowAlreadyReported; wire referralCalls in server/seekerAgentDeps.ts reusing createNoShowStore and listReferralCalls; red-first server/seekerAgentReferralCalls.test.ts; document the routes and the live no-show rule in client/public/llms.txt:51,66 and pin scripts/llmsTxt.test.ts. No new scope, schema, migration, switch, environment key, MCP tool, dependency, price, money, login, identity, privacy or legal-text change; the person routes, service, policy, store, admin decision and NO-SHOW-call-ui screen stay unchanged. Packet docs/plans/AGENT-ACT-referral-calls.md."
+    },
+    {
+      "id": "QA-device-accept-stability-ios",
+      "title": "The accept step's new 'panel stops moving' poll (PR #5799) returns {} over the BrowserStack iOS bridge, so the iPhone device journey fails at accept every run that reaches it (ios-large accept: the accept panel stops moving, Received: {})",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-device-accept-stability-ios.md",
+      "tier": 2,
+      "lane": "qa-device-accept-stability-ios",
+      "branch": "agent/queue/qa-device-accept-stability-ios",
+      "status": "todo",
+      "syncedTo": "D-1319",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "e2e/devices/journeys.ts",
+        "e2e/devices/acceptStability.ts",
+        "scripts/deviceAcceptStability.test.ts",
+        "docs/plans/QA-device-accept-stability-ios.md",
+        "docs/plans/tasks/1492-QA-device-accept-stability-ios.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-1238, D-153), 27 Dec 2026, main 926a5e4a0. PR #5799 (merged 07:12:14Z, head agent/queue/qa-device-accept-radio) added a stability gate before the vouch-label tap in the accept step: e2e/devices/journeys.ts:765-770 polls expect.poll(async () => vouchRadio.evaluate(async element => { ... await new Promise(resolve => setTimeout(resolve, 150)); return box() === first ? \"still\" : first; })).toBe(\"still\"). After that merge the two iPhone runs that reached accept both failed at it: run 52076315226 (head 0d9f1b20f, 07:39Z) and run 52081756675 (head a6b922312, 08:30Z) — 'Error: ios-large accept: the accept panel stops moving', Expected \"still\", Received {} (an empty object, not a coordinate string); both logs' controlReport show input visible/enabled/hitIsInput=true, label 374x44 labelHitIsLabel=true, scrollY=454 viewport=440x796, overlays only the off-screen skip link, sticky header and bottom nav — the panel is settled. The journey's other expect.poll checks use synchronous page.evaluate (location.pathname) and reach accept on iPhone; the only async evaluate whose result is read in journeys.ts is this gate (the signOut async evaluate discards its result); a promise the iOS bridge does not await serializes as {}. Effect: on iPhone the journey stops before the label tap, Accept press, Mark as referred and install-sheet checks; last iPhone pass was run 52063857041 (05:35Z, before the gate); Android still passes (run 52083551545, 09:02Z). No row/decision/open PR names it (board and open PRs checked 27 Dec 2026, main 926a5e4a0). Fix per packet docs/plans/QA-device-accept-stability-ios.md: replace the async-evaluate poll with Node-side box samples (vouchRadio.boundingBox() or a synchronous evaluate returning the rounded x,y) across two polls 150 ms apart, two identical consecutive samples = still, then click the label and assert the input ends checked, keeping controlReport on failure; prove with the next live-qa-devices-live quick run naming its BrowserStack session. No product, copy, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/QA-device-accept-stability-ios.md."
+    },
+    {
+      "id": "AGENT-ACT-resume-remove",
+      "title": "An agent acting for a seeker cannot list or remove a resume attached to their referral request: DELETE /api/documents/:attachmentId is session-only and the agent resume routes list and clear only unattached uploads (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-remove.md",
+      "tier": 2,
+      "lane": "agent-act-resume-remove",
+      "branch": "agent/queue/agent-act-resume-remove",
+      "status": "todo",
+      "syncedTo": "D-1321",
+      "dependsOn": [],
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/db.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequestResumes.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-remove.md",
+        "docs/plans/tasks/1492-AGENT-ACT-resume-remove.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, agent-readiness focus: D-443, docs/AGENT_READY.md; D-1263, D-846, D-995, D-1250, D-437, D-434, D-200), 27 Dec 2026, main 04bb4fb4c. The person can remove one attached resume from a live referral request: DELETE /api/documents/:attachmentId (server/privateReferralRoutes.ts:842-876, owner-scoped removeOwnedReferralAttachment at server/db.ts:1656-1666, storage delete, document.removed activity, request stays open; ASK-resume-remove D-1263), wired to the UI at client/src/lib/threadApi.ts:310-313 and client/src/pages/conversation/SeekerConversation.tsx:217-239 ('Remove resume'). The agent API cannot: GET/POST/DELETE /api/agent/v1/resumes (server/seekerAgentRoutes.ts:4024,4039,4081) list and clear only unattached uploads (deps.listResumes filters isNull(referralAttachments.referralRequestId), server/seekerAgentDeps.ts:418-424; deps.clearResumes at :431 calls clearUnattachedResumeUploads, server/db.ts:1640-1646), the agent request view carries only attachmentCount (shared/seekerAgents.ts:177-201 at :190; requestView server/seekerAgentRoutes.ts:1085-1108), no /api/agent/v1/requests/:requestId/resumes route exists, and agent-sent requests do carry attached resumes (server/agentSendApproval.ts:194-214 attaches the chosen or most recent resume). No row or PR covered it (board 1,603 rows on 0926ba51c; open PRs checked 27 Dec 2026 08:50 IST). Fix per packet: add GET /api/agent/v1/requests/:requestId/resumes ({ resumes: [{ id, fileName, createdAt }] } via agentResumeSchema, owner-scoped, 404 not_available for foreign/unknown request) and DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (needs send scope with a new AGENT_ERROR message; owner and request scoped; same row delete, storage delete and document.removed activity as the person route; { removed: true }; agentActLimit; audit detail request id and attachment id only), with new owner+request db helpers beside removeOwnedReferralAttachment, deps in server/seekerAgentDeps.ts, schemas in shared/seekerAgents.ts, red-first server/seekerAgentRequestResumes.test.ts, the two routes in client/public/llms.txt:66 and pinned in scripts/llmsTxt.test.ts. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-resume-remove.md."
+    },
+    {
+      "id": "SHELL-appshell-signin-return",
+      "title": "The AppShell signed-out header Sign in drops the current page: on /plans?offer=early-bird it points at /sign-in with no returnTo, so a seeker who signs in there lands on /explore instead of the plans and offer; /alerts, /inbox, /help and every other non-referrer AppShell route lose their page while GoalAppShell carries returnTo",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-appshell-signin-return.md",
+      "tier": 2,
+      "lane": "shell-appshell-signin-return",
+      "branch": "agent/queue/shell-appshell-signin-return",
+      "status": "todo",
+      "syncedTo": "D-1321",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "docs/plans/SHELL-appshell-signin-return.md",
+        "docs/plans/tasks/1493-SHELL-appshell-signin-return.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (seeker journey: search, request, pay; D-085, D-515 stand-in; D-1269, D-1281, D-1316, D-1118, D-1206, D-437, D-153, D-434, D-200), 27 Dec 2026, main 66149d85e. Live web/API 4dfa145c8eada8b06517091e924cb18eddc26b36, signed out at 393x844: /plans?offer=early-bird renders two header Sign in links with href /sign-in; /alerts header Sign in is /sign-in; /inbox header Sign in is /sign-in while its work-email link carries /refer?returnTo=%2Finbox; /help header Sign in is /sign-in. GoalAppShell on the same build (/explore?q=... and /ask) renders /sign-in?returnTo=%2F..., using signInRedirectTarget(window.location) ?? /sign-in (GoalAppShell.tsx:52) and referDoorHref(referrerPageReturnTo(...)) (:33). Cause: client/src/components/AppShell.tsx:73 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; shared/authReturnTo.ts:25-50 has no returnTo so the post-sign-in default landing is /explore; page CTAs use openSignIn() which passes window.location.href (client/src/_core/auth.tsx:99-105). 25 routes wrap AppShell in client/src/App.tsx including /plans, /billing, /alerts, /inbox, /help, /settings, /profile, /work. Not covered by REFER-appshell-signin-nesting (same line, nesting only, keeps hrefs), REFER-request-verify-return (referrer /referrer?request=<n> leg), D-1281 (GoalAppShell) or D-1269/D-1316 (door and password recovery). Fix per packet docs/plans/SHELL-appshell-signin-return.md: non-referrer signed-out AppShell header uses signInRedirectTarget on current path+search+hash ?? /sign-in (as GoalAppShell), referrer routes keep referDoorHref(referrerPageReturnTo(...)), single interactive element preserved; update pins client/src/pages/loginRule.test.tsx:176 and client/src/components/appShell.test.tsx:127,136-145; red-first tests. No login-rule, copy, API, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal-text or ranking-order change."
     }
   ]
 }

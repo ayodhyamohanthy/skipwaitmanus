@@ -256,7 +256,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-g-meta text-g-ink-2">
           <span>{request.title ?? "Referral request"}</span>
           {request.targetRoleUrl ? (
-            <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
+            <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 max-gdesk:min-h-11">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
           ) : null}
         </p>
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
@@ -305,7 +305,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
                 <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
                 <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
-                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                   <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4" />
                   I’ll refer only through {company}’s official process and won’t accept anything in return.
                 </label>
@@ -418,7 +418,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {request.attachments.map(file => (
                 <li key={file.id} className="text-g-meta text-g-ink">
-                  {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{file.fileName}</a> : <span>{file.fileName}</span>}
+                  {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">{file.fileName}</a> : <span>{file.fileName}</span>}
                 </li>
               ))}
             </ul>
@@ -453,7 +453,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                       placeholder="Write a message…"
                       aria-label="Message"
                       maxLength={3000}
-                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem] max-gdesk:h-12"
                     />
                     <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
                   </div>
@@ -471,8 +471,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
-          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={accepted && !passed ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2">Report or block</Link>
-          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
+          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={accepted && !passed ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Report or block</Link>
+          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share proof</Link></> : null}
         </p>
       </div>
     </GoalAppShell>
