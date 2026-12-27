@@ -2798,12 +2798,12 @@ export function redactReconcileLogText(text: string): string {
 
 export type ReconcileFailureReason = "validation_error" | "db_unavailable" | "db_error" | "schema_mismatch";
 
-export function formatSafeReconcileDiagnostic(error: unknown, opts: { attempt: number; nextDelayMs?: number | null; reason: ReconcileFailureReason }): string {
+export function formatSafeReconcileDiagnostic(error: unknown, opts: { attempt: number; nextDelayMs?: number | null; reason: ReconcileFailureReason; dbMs?: number | null; connections?: number | null }): string {
   const code = reconcileErrorCode(error) ?? (opts.reason === "db_unavailable" ? "DB_UNAVAILABLE" : "UNKNOWN");
   const message = error instanceof Error ? error.message : String(error ?? opts.reason);
   const described = error === null || error === undefined ? opts.reason : describeReconcileError(error);
   return redactReconcileLogText(
-    `attempt=${opts.attempt} reason=${opts.reason} code=${code} nextDelayMs=${opts.nextDelayMs ?? "none"} message=${message} detail=${described}`,
+    `attempt=${opts.attempt} reason=${opts.reason} code=${code} nextDelayMs=${opts.nextDelayMs ?? "none"} dbMs=${opts.dbMs ?? "none"} connections=${opts.connections ?? "unknown"} message=${message} detail=${described}`,
   );
 }
 
@@ -2813,6 +2813,12 @@ let lastResults: ReconcileStatementResult[] = [];
 let inFlight: Promise<{ applied: string[]; skipped: string[] }> | null = null;
 let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
 let recoveryAttempts = 0;
+// DEPLOY-validating-window (28 Dec 2026): the forty second window a container roll hands traffic to was four failed
+// attempts with no reason attached, so the only way to describe it was to infer it from the backoff schedule. These
+// numbers are what separate a cold database from contention with the instance the rollout is still draining.
+export type ReconcileAttempt = { attempt: number; reason: ReconcileFailureReason; dbMs: number | null; connections: number | null; atMs: number };
+let lastAttempt: ReconcileAttempt | null = null;
+export function getLastReconcileAttempt(): ReconcileAttempt | null { return lastAttempt; }
 let recoveryBaseDelayMs = 1000;
 let recoveryMaxDelayMs = 30000;
 
@@ -2820,9 +2826,28 @@ function computeBackoffDelayMs(failedAttempt: number): number {
   return Math.min(recoveryBaseDelayMs * 2 ** Math.min(Math.max(failedAttempt - 1, 0), 5), recoveryMaxDelayMs);
 }
 
-function logFailedReconcileAttempt(error: unknown, reason: ReconcileFailureReason): void {
+function logFailedReconcileAttempt(error: unknown, reason: ReconcileFailureReason, timing?: { dbMs?: number | null; connections?: number | null }): void {
   recoveryAttempts += 1;
-  console.error("[schema-validation]", formatSafeReconcileDiagnostic(error, { attempt: recoveryAttempts, nextDelayMs: computeBackoffDelayMs(recoveryAttempts), reason }));
+  lastAttempt = { attempt: recoveryAttempts, reason, dbMs: timing?.dbMs ?? null, connections: timing?.connections ?? null, atMs: Date.now() };
+  console.error("[schema-validation]", formatSafeReconcileDiagnostic(error, { attempt: recoveryAttempts, nextDelayMs: computeBackoffDelayMs(recoveryAttempts), reason, dbMs: lastAttempt.dbMs, connections: lastAttempt.connections }));
+}
+
+/**
+ * How many connections the database server is holding right now, read from this process. During a roll the instance
+ * being drained keeps its pool open until it exits, so a new instance that cannot connect while this number is high is
+ * contending with the old one, which is a different fix from a cold or unhealthy database. Null when it cannot be read.
+ */
+async function observeConnections(db: unknown): Promise<number | null> {
+  try {
+    const handle = db as { execute?: (query: unknown) => Promise<unknown> } | null;
+    if (!handle?.execute) return null;
+    const result = await handle.execute(sql`SELECT COUNT(*) AS n FROM information_schema.PROCESSLIST`);
+    const rows = (result as Array<Array<{ n: number | string }>>)[0];
+    const n = Number(rows?.[0]?.n);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
 }
 
 type SchemaDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -2959,21 +2984,23 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
   if (reconciled) return { applied: [], skipped: [] };
   if (inFlight) return inFlight;
   let db: Awaited<ReturnType<typeof getDb>>;
+  const connectStartedMs = Date.now();
   try {
     db = await getDb();
   } catch (error) {
     // Preserve the throw contract (admin trigger answers 500) while emitting
     // the single per-attempt diagnostic through the centralized serializer.
     // The recovery loop's catch skips re-logging via the marker below.
-    logFailedReconcileAttempt(error, "db_error");
+    logFailedReconcileAttempt(error, "db_error", { dbMs: Date.now() - connectStartedMs, connections: null });
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { __reconcileLogged: true });
   }
   if (!db) {
-    logFailedReconcileAttempt(null, "db_unavailable");
+    logFailedReconcileAttempt(null, "db_unavailable", { dbMs: Date.now() - connectStartedMs, connections: null });
     console.error("[schema-validation] DB-unavailable: no database handle (DATABASE_URL unset or connect failed)");
     return { applied: [], skipped: [] };
   }
   const run = (async () => {
+    const attemptStartedMs = Date.now();
     const results: ReconcileStatementResult[] = [];
     lastError = null;
     try {
@@ -3045,7 +3072,7 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
     } catch (error) {
       lastError = "Schema validation unavailable";
       lastResults = [];
-      logFailedReconcileAttempt(error, "validation_error");
+      logFailedReconcileAttempt(error, "validation_error", { dbMs: Date.now() - attemptStartedMs, connections: await observeConnections(db) });
       return { applied: [], skipped: [] };
     }
   })();
