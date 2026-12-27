@@ -145,6 +145,27 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in?returnTo=%2Frequests");
   });
 
+  // REFER-request-verify-return (D-1281): /referrer renders inside AppShell (client/src/App.tsx:346-349). A signed-out
+  // visitor who opens the referral-request email link on /referrer?request=123 and taps the header Sign in used to
+  // lose the request at the door (returnTo=/referrer-setup). The header Sign in now carries the safe request returnTo.
+  it("signed out on /referrer?request=<id>, the header Sign in keeps the waiting request through the door", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?request=123");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Frequest%3D123");
+      unmount();
+      window.history.replaceState({}, "", "/referrer");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("signed out, renders Sign in as one interactive element - no button nested in the link and no link nested in a button", () => {
     state.signedIn = false;
     for (const route of ["/referrer", "/referrer-home", "/referrer-setup", "/referrer/impact", "/verify", "/settings"]) {
