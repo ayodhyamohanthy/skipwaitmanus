@@ -46,4 +46,4 @@
 
 ## Status
 
-- PLANS-cancelled-return-notice: registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay) on `docs/ceo-review-plans-cancelled-return-20261227`; `todo`, no implementation yet.
+- PLANS-cancelled-return-notice: done — 6315be94b — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · d273 — 2026-12-27 — branch agent/queue/plans-cancelled-return-notice. `PlansV2Connected` passes `paymentCancelled={payment === "cancelled"}` to `PlansV2`, which renders `<p role="status" data-testid="plans-cancelled-return">Checkout was cancelled. Nothing was charged.</p>` after the heading; the `payment=pending` legacy swap and `Plans.tsx:113` notice are unchanged. Red-first tests in `PlansV2Connected.test.tsx` (the two cancelled-return cases failed before and pass after; 65 tests across the four plans suites pass); `pnpm check`, `design-token-audit`, `check-deploy-triggers` and `pnpm build` pass; live readback after release.

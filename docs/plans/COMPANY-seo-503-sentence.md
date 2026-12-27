@@ -82,3 +82,8 @@ dependency, provider call, price, money, login, identity, privacy, legal-text or
 - `client/src/lib/companySeo.ts:115-152`; `server/companySeoRoutes.ts:35-38,117-144`; `client/src/lib/apiResponse.ts`
   (`serverFailureMessage`); `client/src/components/outcomes/outcomesApi.ts` (Retry-After read pattern).
 - D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- COMPANY-seo-503-sentence: in progress — DeepSeek 4.1 Flash · a8f1 — 2026-12-27 — branch agent/queue/company-seo-503-sentence
+- COMPANY-seo-503-sentence: built, gate green — DeepSeek 4.1 Flash · a8f1 — 2026-12-27 — branch agent/queue/company-seo-503-sentence @ `10b3b45b8` plus the page wiring (merged origin/main `0315fc751`). Bare 503 now rejects with `CompanySeoRequestError` carrying the server's own sentence and its bounded `Retry-After` wait (seconds or HTTP date, capped at 24 h); unreadable/empty 503 body falls back to `PUBLIC_ERROR` while still exposing the wait; non-503 and transport errors keep `PUBLIC_ERROR`; `captureClientError` and the aborted rethrow are unchanged. The directory pages (`CompanySeoDirectory.tsx` and `ExploreDiscoveredCompany.tsx`, outside the packet's listed `owns` but required for the live acceptance) show `error.message` for this error and hold Try again while its wait runs (the `companySeoWorld` test mock now spreads the real module). Red first: 4 new lib tests failed on main (sentence replaced and wait absent). Focused suites 92/92 pass; `pnpm check` 0; token audit OK; migration lint 0; deploy triggers OK; `pnpm build` 0. Left: required CI on the PR, landing once main CI is green, live check.
