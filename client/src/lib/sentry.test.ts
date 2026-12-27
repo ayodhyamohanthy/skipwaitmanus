@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureClientError, initClientSentry, isClientSentryActive, scrubClientTelemetryUrl, scrubSentryUrl } from "./sentry";
 
 describe("client Sentry wiring", () => {
-  it("stays inactive without VITE_SENTRY_DSN and never throws", () => {
-    expect(initClientSentry()).toBe(false);
+  it("stays inactive without VITE_SENTRY_DSN and never throws", async () => {
+    expect(await initClientSentry()).toBe(false);
     expect(isClientSentryActive()).toBe(false);
     expect(() => captureClientError(new Error("boom"))).not.toThrow();
   });
@@ -54,7 +54,7 @@ describe("client Sentry breadcrumbs never carry a one-time token", () => {
     vi.resetModules();
     const Sentry = await import("@sentry/react");
     const fresh = await import("./sentry");
-    expect(fresh.initClientSentry()).toBe(true);
+    expect(await fresh.initClientSentry()).toBe(true);
     const envelopes: string[] = [];
     Sentry.getClient()?.on("beforeEnvelope", envelope => { envelopes.push(JSON.stringify(envelope)); });
     await run();
@@ -91,7 +91,7 @@ describe("client Sentry event fields never carry a one-time token", () => {
     vi.resetModules();
     const Sentry = await import("@sentry/react");
     const fresh = await import("./sentry");
-    expect(fresh.initClientSentry()).toBe(true);
+    expect(await fresh.initClientSentry()).toBe(true);
     const envelopes: string[] = [];
     Sentry.getClient()?.on("beforeEnvelope", envelope => { envelopes.push(JSON.stringify(envelope)); });
     Sentry.captureEvent(event as Parameters<typeof Sentry.captureEvent>[0]);

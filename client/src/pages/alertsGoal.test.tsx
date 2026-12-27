@@ -67,6 +67,14 @@ describe("goal alerts", () => {
     expect(screen.getByRole("heading", { name: /Earlier/ })).toBeTruthy();
   });
 
+  it("gives Choose what notifies you a 44px phone target", async () => {
+    renderPage();
+    expect(await screen.findByTestId("goal-alerts")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Choose what notifies you" });
+    expect(link.getAttribute("href")).toBe("/settings");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+  });
+
   it("opens a notification, marks it read, and routes by category", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Open it" }));

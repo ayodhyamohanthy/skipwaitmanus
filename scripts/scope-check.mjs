@@ -142,6 +142,11 @@ async function testIntegrity() {
 }
 
 async function main() {
+  // GATE-test-integrity (D-212, PROCESS-test-integrity-dead): the required typecheck job runs this CLI, so the
+  // test-integrity check must run before the ownership pass-through below returns 0. It passes at once unless
+  // the event is a pull_request. The ownership, review and ten-gate removals of 20 Dec stay removed.
+  const testIntegrityExit = await testIntegrity();
+  if (testIntegrityExit !== 0) return testIntegrityExit;
   // Founder instruction, 20 Dec 2026: speed, not gates. Ownership enforcement is removed from the merge
   // path; the judging functions are kept for anything that imports them.
   console.log("scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.");
@@ -152,8 +157,6 @@ async function main() {
   if (reviewGateExit !== 0) return reviewGateExit;
   const idCheckExit = await idCheck();
   if (idCheckExit !== 0) return idCheckExit;
-  const testIntegrityExit = await testIntegrity();
-  if (testIntegrityExit !== 0) return testIntegrityExit;
 
   const taskId = process.argv[2];
   if (!taskId) {

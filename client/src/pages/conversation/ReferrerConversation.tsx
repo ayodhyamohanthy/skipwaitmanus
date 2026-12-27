@@ -43,6 +43,7 @@ import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
+import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -281,9 +282,13 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
-                <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
+              // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
+              // inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit
+              // phone leaves Accept & connect and Pass privately tappable when either the row or a button is brought
+              // into view.
+              <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
+                <GoalButton ref={openerRef} variant="primary" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
+                <GoalButton variant="ghost" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
             {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
@@ -464,6 +469,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             ) : null}
           </section>
         ) : null}
+
+        {accepted ? <ReferralCallPanel requestId={request.id} viewer="referrer" viewerId={viewerId} /> : null}
 
         <div className="mt-6 border-t border-g-hairline pt-4">
           <p className="text-g-meta text-g-ink">{accepted && props.ownName ? props.ownName : "You"}</p>

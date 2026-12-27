@@ -11,6 +11,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
+import { apiFetch } from "@/lib/apiFetch";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -40,7 +41,7 @@ export default function GoalForgotPassword() {
     if (!valid || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/forgot", {
+      const response = await apiFetch("/api/auth/password/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

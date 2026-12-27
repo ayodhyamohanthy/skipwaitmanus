@@ -849,16 +849,33 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   }
 
   // 2. Paid unfulfilled banded intents (e.g. pending for > 24 hours with invoiceId or subscriptionId)
+  // MONEY-check-banded-group-review-scans: page every matching intent by id and keep the newest
+  // `limit` findings, so a paid intent written after 50 older ones is still reported.
   const staleBandedCutoff = new Date(nowMs - DAY_MS);
-  const unfulfilledIntents = await db
-    .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
-    .from(bandedCheckoutIntents)
-    .where(and(
-      inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
-      isNotNull(bandedCheckoutIntents.invoiceId),
-      lt(bandedCheckoutIntents.createdAt, staleBandedCutoff)
-    ))
-    .limit(limit);
+  const unfulfilledIntents: Array<{ id: number; checkoutIntentId: string; site: string; status: string; invoiceId: string | null }> = [];
+  let afterIntentId = 0;
+  for (;;) {
+    const page = await db
+      .select({ id: bandedCheckoutIntents.id, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, site: bandedCheckoutIntents.site, status: bandedCheckoutIntents.status, invoiceId: bandedCheckoutIntents.invoiceId })
+      .from(bandedCheckoutIntents)
+      .where(and(
+        inArray(bandedCheckoutIntents.status, ["creating", "pending"]),
+        isNotNull(bandedCheckoutIntents.invoiceId),
+        lt(bandedCheckoutIntents.createdAt, staleBandedCutoff),
+        gt(bandedCheckoutIntents.id, afterIntentId)
+      ))
+      .orderBy(asc(bandedCheckoutIntents.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    for (const intent of page) {
+      unfulfilledIntents.push(intent);
+      if (unfulfilledIntents.length > limit) unfulfilledIntents.shift();
+    }
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterIntentId) throw new Error(`banded_unfulfilled_intents: the intent page after #${afterIntentId} did not move past it (last #${last.id})`);
+    afterIntentId = last.id;
+  }
   for (const intent of unfulfilledIntents) {
     findings.push(`banded_paid_unfulfilled_intent: intent #${intent.id} (${intent.site}/${intent.checkoutIntentId}, invoice ${intent.invoiceId}) is ${intent.status} despite invoice bound over a day ago`);
   }
@@ -1123,21 +1140,48 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       findings.push(`group_plan_founding_reserved_count_mismatch: ${counter.site}/${counter.planId} counter has ${counter.reservedCount} reserved but memberships table has ${reserved.length}`);
     }
   }
+  // MONEY-check-banded-group-review-scans: page every requires_review allocation by id and keep the
+  // newest `limit` by (updatedAt, id), so a stuck allocation past 50 older rows is still reported.
   const reviewCutoff = new Date(nowMs - DAY_MS);
-  const reviewAllocations = await db.select({
-    id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
-  }).from(groupPlanAllocations)
-    .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff)))
-    .orderBy(asc(groupPlanAllocations.updatedAt), asc(groupPlanAllocations.id)).limit(limit);
-  for (const allocation of reviewAllocations) {
+  const reviewAllocations: Array<{ id: string; orderId: string; updatedAt: Date }> = [];
+  let afterAllocationId = "";
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId, updatedAt: groupPlanAllocations.updatedAt,
+    }).from(groupPlanAllocations)
+      .where(and(eq(groupPlanAllocations.state, "requires_review"), lt(groupPlanAllocations.updatedAt, reviewCutoff), gt(groupPlanAllocations.id, afterAllocationId)))
+      .orderBy(asc(groupPlanAllocations.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewAllocations.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterAllocationId) throw new Error(`group_plan_review_allocations: the allocation page after ${afterAllocationId} did not move past it (last ${last.id})`);
+    afterAllocationId = last.id;
+  }
+  reviewAllocations.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const allocation of limit > 0 ? reviewAllocations.slice(-limit) : []) {
     findings.push(`group_plan_review_required: allocation ${allocation.id} (order ${allocation.orderId}) has been in requires_review since ${allocation.updatedAt.toISOString()}`);
   }
-  const reviewEmails = await db.select({
-    id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
-    failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
-  }).from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.providerState, "review"))
-    .orderBy(asc(groupPlanEmailOutbox.updatedAt), asc(groupPlanEmailOutbox.id)).limit(limit);
-  for (const email of reviewEmails) {
+  // MONEY-check-banded-group-review-scans: page every review-state activation email by id and keep the
+  // newest `limit` by (updatedAt, id), so a held email past 50 older rows is still reported.
+  const reviewEmails: Array<{ id: bigint; allocationId: string; failureCode: string | null; updatedAt: Date }> = [];
+  let afterEmailId = BigInt(0);
+  for (;;) {
+    const page = await db.select({
+      id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId,
+      failureCode: groupPlanEmailOutbox.failureCode, updatedAt: groupPlanEmailOutbox.updatedAt,
+    }).from(groupPlanEmailOutbox)
+      .where(and(eq(groupPlanEmailOutbox.providerState, "review"), gt(groupPlanEmailOutbox.id, afterEmailId)))
+      .orderBy(asc(groupPlanEmailOutbox.id)).limit(MONEY_CHECK_BATCH);
+    if (page.length === 0) break;
+    reviewEmails.push(...page);
+    const last = page[page.length - 1];
+    if (!last || page.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterEmailId) throw new Error(`group_plan_email_review: the outbox page after ${afterEmailId} did not move past it (last ${last.id})`);
+    afterEmailId = last.id;
+  }
+  reviewEmails.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const email of limit > 0 ? reviewEmails.slice(-limit) : []) {
     findings.push(`group_plan_email_review: activation email outbox #${email.id} (allocation ${email.allocationId}) is in review (${email.failureCode ?? "no reason"}) since ${email.updatedAt.toISOString()}`);
   }
   return findings.slice(0, limit);

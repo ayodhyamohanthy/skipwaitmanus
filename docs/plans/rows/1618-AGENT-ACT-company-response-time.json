@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-company-response-time",
   "branch": "agent/queue/agent-act-company-response-time",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1323",
   "dependsOn": [],
   "owns": [

@@ -94,6 +94,19 @@ describe("listBandedMoneyCheckFindings (BANDED-grants D-367)", () => {
     expect(findings.some(f => f.includes("banded_paid_unfulfilled_intent"))).toBe(true);
   });
 
+  it("reports a paid unfulfilled intent past the first 50 candidates (MONEY-check-banded-group-review-scans)", async () => {
+    const intent = (id: number, createdAt: Date) => ({
+      id, site: "test", checkoutIntentId: `br_unfulfilled_${id}`, status: "pending",
+      invoiceId: `inv_unfulfilled_${id}`, createdAt,
+    });
+    const intents = Array.from({ length: 50 }, (_, i) => intent(i + 1, new Date(NOW - 5 * DAY_MS)));
+    intents.push(intent(51, new Date(NOW - 2 * DAY_MS)));
+    store.reset([[bandedCheckoutIntents, intents]]);
+
+    const findings = await listBandedMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual("banded_paid_unfulfilled_intent: intent #51 (test/br_unfulfilled_51, invoice inv_unfulfilled_51) is pending despite invoice bound over a day ago");
+  });
+
   it("flags duplicate purchase grants and duplicate term grants", async () => {
     store.reset([
       [tokenTransactions, [

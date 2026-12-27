@@ -203,6 +203,20 @@ describe("navigation-scoped successful API evidence", () => {
       expect(perfDataReady("inbox", evidence)).toBe(verdict === access);
     }
   });
+  it("accepts one verdict-and-lists call for inbox, and refuses it without the lists or the verification", () => {
+    const ready = (verdict: object, inboxNew: unknown, inboxCompleted: unknown, path = "/api/company-referrals/access?inbox=1") => {
+      const evidence = newPerfEvidence();
+      observe(evidence, "/api/trpc/auth.me?batch=1", [{ result: { data: { json: { id: 123 } } } }]);
+      observe(evidence, "/api/company-referrals/mine", list);
+      observe(evidence, path, { ...verdict, inboxNew, inboxCompleted });
+      return perfDataReady("inbox", evidence);
+    };
+    expect(ready(access, list, list)).toBe(true);
+    expect(ready(access, null, list)).toBe(false);
+    expect(ready({ ...access, verifiedCompanyAccess: false }, list, list)).toBe(false);
+    expect(ready({ ...access, codeRequired: true }, list, list)).toBe(false);
+    expect(ready(access, list, list, "/api/company-referrals/access")).toBe(false);
+  });
   it("checks exact auth identity, malformed lists, and navigation-only queue data", () => {
     const evidence = newPerfEvidence();
     observe(evidence, "/api/trpc/other,auth.me?batch=1", [{ result: { data: { json: null } } }, { result: { data: { json: { id: 999 } } } }]);

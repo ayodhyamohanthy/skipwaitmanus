@@ -255,6 +255,16 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Software Engineer at Cisco");
   });
 
+  it("shows the catalog role title for a SuccessFactors catalog-listed preview even though the page was not fetched (START-successfactors-catalog-preview)", () => {
+    const url = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial at Deloitte");
+  });
+
   it("keeps today's unreadable answer for a Workday link with no catalog match (START-workday-catalog-preview control)", () => {
     const url = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Unknown_1/apply";
     const unreachable = preview(url, {

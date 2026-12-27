@@ -200,6 +200,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText(/top 12 of 18 verified companies/)).toBeTruthy();
   });
 
+  it("shows the all-company referrer totals from coverageSummary (D-1335)", async () => {
+    const withTotals = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 18, shownCompanies: 12, atOrAboveOneAvailable: 18, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 1, totalVerifiedReferrers: 42, totalAvailableReferrers: 27, totalPausedOrFull: 15 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: withTotals }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: 42 · Available now: 27 · Paused or full: 15/)).toBeTruthy();
+  });
+
+  it("prints not reported for referrer totals an older answer omits, never zero (D-1335)", async () => {
+    const older = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Verified referrers: not reported · Available now: not reported · Paused or full: not reported/)).toBeTruthy();
+  });
+
   it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
     const older = {
       ...BASELINE,
@@ -237,6 +265,24 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     stub({ health: reply({ health: HEALTH, baseline: truncated }) });
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeTruthy();
+  });
+
+  it("lists every waiting-demand company when the answer carries the full demandAll list (D-1351)", async () => {
+    const fullDemand = Array.from({ length: 15 }, (_, index) => ({
+      companyDomain: `demand${String(index + 1).padStart(2, "0")}.example`,
+      waitingAsks: 1, oldestWaitingDays: index + 1, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0,
+    }));
+    const complete = {
+      ...BASELINE,
+      demandSummary: { totalCompanies: 15, shownCompanies: 12 },
+      demand: fullDemand.slice(0, 12),
+      demandAll: fullDemand,
+    };
+    stub({ health: reply({ health: HEALTH, baseline: complete }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Waiting demand by company" });
+    for (const row of fullDemand) expect(within(region).getByText(row.companyDomain)).toBeTruthy();
+    expect(screen.queryByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeNull();
   });
 
   it("shows Available now and Paused or full in the Waiting demand by company table (D-1092)", async () => {

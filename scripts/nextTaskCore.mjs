@@ -1424,6 +1424,18 @@ export function reportMergeSha(note) {
 }
 
 /**
+ * D-1330: the pull request number a landed note names ("PR #5972 merged (docs-only re-sync ...)",
+ * "pull request #4321 merged"). Null when the note names none; the caller then keeps today's
+ * fail-open state (D-1125).
+ */
+export function reportMergePrNumber(note) {
+  if (typeof note !== "string") return null;
+  const match = /\b(?:PR|pull\s+request)\s*#(\d+)\b/i.exec(note);
+  const number = match ? Number(match[1]) : NaN;
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
+/**
  * D-1125: a landed report whose named merge changed only documentation is not the row's build landing.
  * The picker sets `mergeDocsOnly` from one `git diff --name-only <merge>^ <merge>`; an unreadable diff
  * leaves it unset, which counts as a landing (fail-open).

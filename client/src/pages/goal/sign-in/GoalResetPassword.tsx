@@ -12,6 +12,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
+import { apiFetch } from "@/lib/apiFetch";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
 import { referrerForgotPasswordHref, referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
@@ -94,7 +95,7 @@ function OrdinaryResetPassword() {
     if (!rulesPass || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/reset/confirm", {
+      const response = await apiFetch("/api/auth/password/reset/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

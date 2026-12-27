@@ -9,6 +9,7 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import type { ReferralProofListItem, ReferralProofListResponse } from "@shared/referralProof";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import {
   consentReferralProof, createReferralProof, fetchReferralProofs, newProofOperationId,
   referralProofDateLabel, referralProofErrorMessage, revokeReferralProof,
@@ -180,12 +181,13 @@ export default function GoalReferralProof() {
   );
 
   if (isLoaded && !isSignedIn) {
+    const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
     return (
       <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the referrals you can share proof of.">
-            <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={signInHref}>Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
       </div>

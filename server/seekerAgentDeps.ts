@@ -61,6 +61,8 @@ import {
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { getBestBets } from "./bestBets";
 import { BEST_BETS_ENABLED } from "../shared/bestBets";
+import { COMPANY_RESPONSE_TIME_ENABLED } from "../shared/companyResponseTime";
+import { readCompanyResponseTimeForUser } from "./companyResponseTimeRoutes";
 import { defaultReferralBonusStore } from "./referralBonusStore";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
 import { GIVE_FEEDBACK_ENABLED, type FeedbackScreenshotUploadRequest } from "../shared/feedback";
@@ -85,6 +87,9 @@ import { AGENT_EXPIRY_DEFAULT_DAYS, AGENT_EXPIRY_MAX_DAYS, AGENT_LIMIT_DEFAULTS 
 import { hashAgentKey, mintAgentKey } from "./agentGrantAuth";
 import { AgentAskQuotePreviewError, AgentVouchEvidenceError } from "./seekerAgentRoutes";
 import type { DraftRow, EventRow, GrantRow, SeekerAgentRouteDeps, SeekerAgentStore } from "./seekerAgentRoutes";
+import { createNoShowStore, listReferralCalls } from "./noShowStore";
+import { fileNoShow, proposeCall, recordAttendance, respondToCall, type NoShowStore } from "./noShowService";
+import { noShowBanEnabled } from "./noShowGate";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -298,8 +303,75 @@ export function withCoverageInviteCodes(
   });
 }
 
+type ReferralCallsDep = NonNullable<SeekerAgentRouteDeps["referralCalls"]>;
+type ReferralCallListRow = { id: number; startsAt: string; minutes: number; status: string; proposedByUserId: number; seekerAttendance: string; referrerAttendance: string };
+
+/**
+ * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the referral-call dep the agent routes call. Every
+ * read and write goes through the same no-show service, policy and store the person's own
+ * /api/referrals/:id/calls routes use, always on the grant owner's own seeker-side request (an
+ * agent never acts as a referrer). A retried propose of the same time and length returns the
+ * existing call; a repeated answer returns its state without a second write. Injectable so the
+ * replay rules can be proved in memory without MySQL.
+ */
+export function createReferralCallsDep(options: {
+  store?: () => Promise<NoShowStore>;
+  list?: (requestId: number) => Promise<ReferralCallListRow[]>;
+  now?: () => Date;
+} = {}): ReferralCallsDep {
+  const loadStore = options.store ?? (() => createNoShowStore());
+  const listCalls = options.list ?? listReferralCalls;
+  const now = options.now ?? (() => new Date());
+  const notFound = { ok: false as const, error: "That call could not be found." };
+
+  return {
+    enabled: noShowBanEnabled,
+    async list(userId, requestId) {
+      const store = await loadStore();
+      const request = await store.loadRequest(requestId);
+      if (!request || request.jobSeekerId !== userId) return null;
+      return { calls: await listCalls(requestId) };
+    },
+    async propose(userId, input) {
+      const store = await loadStore();
+      const request = await store.loadRequest(input.referralRequestId);
+      if (!request || request.jobSeekerId !== userId) return { ok: false, error: "That referral could not be found." };
+      const existing = (await listCalls(input.referralRequestId)).find(call =>
+        call.proposedByUserId === userId &&
+        call.minutes === input.minutes &&
+        new Date(call.startsAt).getTime() === input.startsAt.getTime() &&
+        (call.status === "proposed" || call.status === "confirmed"));
+      if (existing) return { ok: true, value: { callId: existing.id, replayed: true } };
+      const result = await proposeCall({ store, now }, userId, input);
+      return result.ok ? { ok: true, value: { callId: result.value.callId, replayed: false } } : result;
+    },
+    async respond(userId, input) {
+      const store = await loadStore();
+      const call = await store.loadCall(input.callId);
+      if (!call || call.seekerId !== userId) return notFound;
+      const target = input.accept ? "confirmed" : "declined";
+      if (call.proposedByUserId !== userId && call.status === target) return { ok: true, value: { status: target } };
+      return respondToCall({ store, now }, userId, input);
+    },
+    async attendance(userId, input) {
+      const store = await loadStore();
+      const call = await store.loadCall(input.callId);
+      if (!call || call.seekerId !== userId) return notFound;
+      const target = input.attended ? "attended" : "missed";
+      if (call.seekerAttendance === target) return { ok: true, value: { attendance: target } };
+      return recordAttendance({ store, now }, userId, input);
+    },
+    async fileNoShow(userId, input) {
+      const store = await loadStore();
+      const request = await store.loadRequest(input.referralRequestId);
+      if (!request || request.jobSeekerId !== userId) return { ok: false, error: "That referral could not be found." };
+      return fileNoShow({ store, now }, userId, input);
+    },
+  };
+}
+
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -643,6 +715,13 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       list: userId => listMySafetyReports(userId),
       create: (userId, input) => createSafetyReport(userId, input),
     },
+    /**
+     * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the person's own referral calls through the
+     * same no-show service, policy and store the person's /api/referrals/:id/calls routes call
+     * (`createNoShowStore`, `listReferralCalls`, `proposeCall`, `respondToCall`, `recordAttendance`,
+     * `fileNoShow`), always on the grant owner's own seeker-side request.
+     */
+    referralCalls: createReferralCallsDep(),
     /**
      * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for employer
      * talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
@@ -1057,6 +1136,16 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     bestBets: {
       enabled: () => BEST_BETS_ENABLED,
       load: (userId: number) => getBestBets(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-company-response-time: the grant owner's own company answer-time line
+     * through the same `readCompanyResponseTimeForUser` helper and process source the person's
+     * `GET /api/company-response-time` route uses, always on the grant owner's user id; the query
+     * schema, listed-company lookup, owned-request check and strict response stay single-sourced.
+     */
+    companyResponseTime: {
+      enabled: () => COMPANY_RESPONSE_TIME_ENABLED,
+      read: (userId: number, query: unknown) => readCompanyResponseTimeForUser(userId, query),
     },
     /**
      * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the person's own job-seeker plan

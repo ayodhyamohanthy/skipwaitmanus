@@ -41,10 +41,14 @@ import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
+import { noShowBanEnabled } from "./noShowGate";
+import type { Result as ReferralCallResult } from "./noShowService";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
+import { COMPANY_RESPONSE_TIME_ENABLED, companyResponseTimeQuerySchema } from "../shared/companyResponseTime";
+import type { CompanyResponseTimeReadResult } from "./companyResponseTimeRoutes";
 import { REASONS_COACH_LIMIT_MESSAGE, reasonsCoachInputSchema, reasonsCoachRequestKeySchema, reasonsCoachResponseSchema, type ReasonsCoachInput } from "../shared/reasonsCoach";
 import { RESUME_AUTOFILL_ENABLED, resumeAutofillInputSchema, resumeAutofillResponseSchema } from "../shared/resumeAutofill";
 import type { ResumeAutofillRunResult } from "./resumeAutofillRoutes";
@@ -154,6 +158,7 @@ import {
   agentAskQuoteResponseSchema,
   type AgentAskQuoteResponse,
   agentTrustScoreResponseSchema,
+  agentCompanyResponseTimeResponseSchema,
   agentSubscriptionCancelResponseSchema,
   agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
@@ -162,6 +167,15 @@ import {
   agentSafetyReportCreateSchema,
   agentSafetyReportCreatedSchema,
   agentSafetyReportsResponseSchema,
+  agentReferralCallProposeSchema,
+  agentReferralCallRespondSchema,
+  agentReferralCallAttendanceSchema,
+  agentNoShowReportSchema,
+  agentReferralCallProposedSchema,
+  agentReferralCallAnsweredSchema,
+  agentReferralCallAttendanceResultSchema,
+  agentNoShowReportedSchema,
+  agentReferralCallsResponseSchema,
   agentCompanyAlertSchema,
   agentCompanyAlertListResponseSchema,
   agentCompanyAlertResponseSchema,
@@ -558,6 +572,22 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: { reason: string; details?: string; referralRequestId?: number; reportedUserId?: number; messageId?: number; urgent?: boolean }) => Promise<{ id: number; reference: string; urgent: boolean }>;
   };
   /**
+   * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the grant owner's own referral calls through the
+   * same no-show service, policy and store the person's /api/referrals/:id/calls routes call
+   * (`server/noShowService.ts`, `createNoShowStore`), always on the grant owner's own seeker-side
+   * request (an agent never acts as a referrer). Optional so an older caller answers 503 until wired.
+   */
+  referralCalls?: {
+    /** Defaults to the live NO_SHOW_BAN_ENABLED switch when the dep does not answer it. */
+    enabled?: () => boolean;
+    /** Null when the request is unknown, another person's or one where the grant owner is the referrer. */
+    list: (userId: number, requestId: number) => Promise<{ calls: Array<{ id: number; startsAt: string; minutes: number; status: string; proposedByUserId: number; seekerAttendance: string; referrerAttendance: string }> } | null>;
+    propose: (userId: number, input: { referralRequestId: number; startsAt: Date; minutes: number }) => Promise<ReferralCallResult<{ callId: number; replayed: boolean }>>;
+    respond: (userId: number, input: { callId: number; accept: boolean }) => Promise<ReferralCallResult<{ status: string }>>;
+    attendance: (userId: number, input: { callId: number; attended: boolean }) => Promise<ReferralCallResult<{ attendance: string }>>;
+    fileNoShow: (userId: number, input: { referralRequestId: number; callId: number; reporterWasThere: boolean; details?: string | null }) => Promise<ReferralCallResult<{ reportId: number; reference: string; suspended: boolean }>>;
+  };
+  /**
    * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
    * employer talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
    * `removeSeekerTalentHide` in server/db.ts), always on the grant owner's user id. Directory
@@ -904,6 +934,17 @@ export type SeekerAgentRouteDeps = {
   bestBets?: {
     enabled: () => boolean;
     load: (userId: number) => Promise<BestBetsResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-company-response-time: the grant owner's own company answer-time line
+   * through the same `readCompanyResponseTimeForUser` helper, listed-company lookup, owned-request
+   * check, process source, snapshot and strict response the person's
+   * `GET /api/company-response-time` route uses, always on the grant owner's user id. Optional so an
+   * older caller answers 503 until wired; `enabled` defaults to COMPANY_RESPONSE_TIME_ENABLED.
+   */
+  companyResponseTime?: {
+    enabled?: () => boolean;
+    read: (userId: number, query: unknown) => Promise<CompanyResponseTimeReadResult>;
   };
   /**
    * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own job-seeker plan
@@ -3167,6 +3208,251 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
       return noStore(res).status(400).json({ error: refusal.message });
+    }
+  });
+
+  // ---- AGENT-ACT-referral-calls (D-443 (2), D-1318): the grant owner's own referral calls ----
+  // Same no-show service, policy and store the person's /api/referrals/:id/calls routes call. The
+  // ladder switch is read the way those routes were registered: a 404 before identity, body or
+  // store work while NO_SHOW_BAN_ENABLED is off (the person's routes do not exist then either).
+  // Any live grant may read; the four writes need `send`; an agent never acts as the referrer.
+  // Audit detail names only the call or report id and state — never details text, name or email.
+  const referralCallsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referralCallsOn = () => deps.referralCalls?.enabled?.() ?? noShowBanEnabled();
+  const referralCallsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referralCallsUnavailable });
+  const positiveIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+
+  /**
+   * D-443 (2), D-1318: the grant owner's own calls on their own seeker-side request, in the same
+   * fields the person's GET /api/referrals/:id/calls answers, with `proposedBy` relative to the
+   * grant owner. No user id, name or email. Any live grant may read; audit names outcome only.
+   */
+  app.get("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_calls_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = positiveIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "That referral could not be found." });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.list(grant.userId, requestId);
+      if (!result) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: "That referral could not be found." });
+      }
+      const view = agentReferralCallsResponseSchema.parse({
+        calls: result.calls.map(call => ({
+          id: call.id,
+          startsAt: call.startsAt,
+          minutes: call.minutes,
+          status: call.status,
+          proposedBy: call.proposedByUserId === grant.userId ? "seeker" : "referrer",
+          seekerAttendance: call.seekerAttendance,
+          referrerAttendance: call.referrerAttendance,
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: propose a call on the grant owner's own accepted referral. Needs `send`.
+   * The service's own proposals rule (accepted request, future time, 10-120 minutes) stays in
+   * shared/noShowPolicy.ts. A retried propose of the same time and length returns the existing
+   * call with 200 { callId, replayed: true }; a first proposal answers 201 { callId, replayed: false }.
+   */
+  app.post("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_propose";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const requestId = positiveIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "That referral could not be found." });
+    }
+    const parsed = agentReferralCallProposeSchema.safeParse(req.body);
+    const startsAt = parsed.success ? new Date(parsed.data.startsAt) : new Date(Number.NaN);
+    if (!parsed.success || Number.isNaN(startsAt.getTime())) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.propose(grant.userId, { referralRequestId: requestId, startsAt, minutes: parsed.data.minutes ?? 15 });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallProposedSchema.parse({ callId: result.value.callId, replayed: result.value.replayed });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${view.callId} ${view.replayed ? "replayed" : "proposed"}` });
+      return noStore(res).status(view.replayed ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: confirm or decline the other side's proposal on the grant owner's own call.
+   * Needs `send`; replaying the same answer on a call already in that state answers 200 { status }.
+   */
+  app.post("/api/agent/v1/referral-calls/:callId/respond", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_respond";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const callId = positiveIdOf(req.params.callId);
+    if (callId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
+      return noStore(res).status(404).json({ error: "That call could not be found." });
+    }
+    const parsed = agentReferralCallRespondSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.respond(grant.userId, { callId, accept: parsed.data.accept });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|only answer a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallAnsweredSchema.parse({ status: result.value.status });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.status}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: mark the grant owner's own attendance after a confirmed call has started.
+   * Needs `send`; repeating the same answer stays 200 { attendance }.
+   */
+  app.post("/api/agent/v1/referral-calls/:callId/attendance", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_attendance";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const callId = positiveIdOf(req.params.callId);
+    if (callId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
+      return noStore(res).status(404).json({ error: "That call could not be found." });
+    }
+    const parsed = agentReferralCallAttendanceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.attendance(grant.userId, { callId, attended: parsed.data.attended });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|only answer for a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallAttendanceResultSchema.parse({ attendance: result.value.attendance });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.attendance}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: file the grant owner's own no-show report through the person's policy and
+   * service (confirmed call, 15-minute grace, 14-day window, one report per call per reporter).
+   * Needs `send`; a repeat is 409 AGENT_ERROR.noShowAlreadyReported and creates nothing. The
+   * details text never reaches the audit.
+   */
+  app.post("/api/agent/v1/safety-reports/no-show", referralCallsLimit, async (req, res) => {
+    const action = "agent.no_show_report";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const parsed = agentNoShowReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.fileNoShow(grant.userId, {
+        referralRequestId: parsed.data.referralRequestId,
+        callId: parsed.data.callId,
+        reporterWasThere: parsed.data.reporterWasThere,
+        details: parsed.data.details ?? null,
+      });
+      if (!result.ok) {
+        if (/already reported this call/i.test(result.error)) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `call ${parsed.data.callId} already reported` });
+          return noStore(res).status(409).json({ error: AGENT_ERROR.noShowAlreadyReported });
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|does not belong to this referral|only report a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentNoShowReportedSchema.parse(result.value);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.reportId}` });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
     }
   });
 
@@ -5942,6 +6228,61 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-company-response-time (D-443 (2)): the grant owner's own company answer-time line ----
+  // Same `readCompanyResponseTimeForUser` helper, listed-company lookup, owned-request check, process
+  // source, snapshot and strict response the person's GET /api/company-response-time route uses; any
+  // live grant reads it for a listed company slug or one of the grant owner's own requests, read-only.
+  // The response carries no counts, request state, referrer id, company identity or activity, and the
+  // audit detail names only the selector kind, never the slug, id, company or number.
+  const companyResponseTimeLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyResponseTimeOn = () => (deps.companyResponseTime?.enabled ? deps.companyResponseTime.enabled() : COMPANY_RESPONSE_TIME_ENABLED);
+
+  app.get("/api/agent/v1/company-response-time", companyResponseTimeLimit, async (req, res) => {
+    const action = "agent.company_response_time";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!companyResponseTimeOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = companyResponseTimeQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+    }
+    const selector = "companySlug" in parsed.data ? "company" : "request";
+    const detail = `selector ${selector}`;
+    if (!deps.companyResponseTime) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+    }
+    try {
+      const outcome = await deps.companyResponseTime.read(grant.userId, req.query);
+      if (outcome.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+        return noStore(res).json(agentCompanyResponseTimeResponseSchema.parse(outcome.body));
+      }
+      if (outcome.kind === "invalid_query") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+      }
+      if (outcome.kind === "company_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "not_available" });
+      }
+      if (outcome.kind === "request_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "request_not_available" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
     }
   });
 
