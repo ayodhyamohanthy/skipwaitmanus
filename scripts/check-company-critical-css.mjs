@@ -16,9 +16,12 @@ const MODULE = join(ROOT, "shared/companySeoCriticalCss.ts");
 const RENDERER = join(ROOT, "shared/companySeoHtml.ts");
 const ASSETS = join(ROOT, "dist/public/assets");
 
-// `.text-g-title` is emitted by the renderer and has no rule in the app stylesheet either, so it paints exactly as it
-// does today (shared/companySeoCriticalCss.test.ts records the same fact).
-const ALLOWED_UNSTYLED = new Set(["text-g-title"]);
+// A class may be emitted with no rule on either side only for a stated reason, and the reason has to say why it cannot
+// be inlined. An allowlist without reasons becomes a list of everything and the check stops checking.
+const ALLOWED_UNSTYLED = new Map([
+  ["text-g-title", "the app stylesheet has no rule for it either (shared/companySeoCriticalCss.test.ts records the same), "
+    + "so it paints exactly as it does today; inlining a rule we invent would change the page"],
+]);
 
 /** The module's own source, evaluated for its constant. It is our source, and it has no imports. */
 function inlinedCss() {
@@ -122,7 +125,7 @@ for (const [selector, decls] of inlined) {
 
 // 3: every class the renderer emits must be styled by one side or the other.
 for (const token of emittedClasses()) {
-  if (ALLOWED_UNSTYLED.has(token)) continue;
+  if (ALLOWED_UNSTYLED.has(token)) continue; // reason above
   const selector = selectorFor(token);
   const styled = [...inlined.keys()].some(key => key.split(/\s+/).includes(selector))
     || [...built.keys()].some(key => key.split(/\s+/).includes(selector));
