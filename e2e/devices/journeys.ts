@@ -736,6 +736,10 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const openQueue = page.getByRole("link", { name: /open referral queue/i })
         .or(page.getByRole("button", { name: /open referral queue/i })).first();
+      // Wait for the home to settle before deciding: run 52156129768 checked one tick after domcontentloaded, found no
+      // link on the S23 Ultra, and fell back to /inbox - so the tap path was never exercised. Give the card the same
+      // twenty seconds every other assertion in this file gets.
+      await openQueue.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
       const tappedQueue = await openQueue.isVisible().catch(() => false);
       if (tappedQueue) {
         await openQueue.click();
