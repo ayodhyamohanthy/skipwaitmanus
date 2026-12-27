@@ -15,7 +15,8 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referDoorHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, useMemo, type ReactNode } from "react";
 import { DeferredMount } from "@/components/DeferredMount";
 import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
@@ -51,6 +52,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Referrer surfaces show only the person's count, without plan/purchase linkage
   // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
   const onReferrerSurface = isReferrerSurfacePath(path);
+  // SHELL-appshell-signin-return: the signed-out Sign in keeps the page the person is on, the same rule
+  // GoalAppShell carries: seeker pages return to the current path, query and hash; referrer pages keep the
+  // employer-policy door and the safe request return (D-1281).
+  const signInHref = onReferrerSurface
+    ? referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`))
+    : typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
@@ -70,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         initials: "·",
         menu: (
           <GoalButton asChild variant="ghost" size="sm">
-            <Link href={onReferrerSurface ? referDoorHref() : "/sign-in"}>Sign in</Link>
+            <Link href={signInHref}>Sign in</Link>
           </GoalButton>
         ),
       };
@@ -82,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
       menu: <DeferredMount ms={1500}><AccountMenu /></DeferredMount>,
     };
-  }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
+  }, [isLoaded, isSignedIn, user, access, onReferrerSurface, signInHref]);
 
   return (
     <GoalShell
