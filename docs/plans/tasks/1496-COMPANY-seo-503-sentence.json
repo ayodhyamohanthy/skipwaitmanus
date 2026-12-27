@@ -1,0 +1,22 @@
+{
+  "id": "COMPANY-seo-503-sentence",
+  "title": "A company-page 503 shows the generic refresh error and never reads Retry-After: the server's own sentence thrown for a bare 503 is caught and replaced by PUBLIC_ERROR, and the wait header is never read (#5729)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COMPANY-seo-503-sentence.md",
+  "tier": 2,
+  "lane": "company-seo-503-sentence",
+  "branch": "agent/queue/company-seo-503-sentence",
+  "status": "todo",
+  "syncedTo": "D-1329",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/companySeo.ts",
+    "client/src/lib/companySeo.test.ts",
+    "client/src/pages/companySeo.test.tsx",
+    "docs/plans/COMPANY-seo-503-sentence.md",
+    "docs/plans/tasks/1496-COMPANY-seo-503-sentence.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (seeker journey: search, request, pay; D-085, D-515 stand-in; D-153, D-437, D-434, D-200), 27 Dec 2026, main 1244eb5c8, issue #5729. server/companySeoRoutes.ts:131-144 sends Retry-After: 60 and {error:'Company pages are unavailable right now. Try again in a minute.'} on a 503 (file record: 2,118 503s in a week for one slug, about 300 a day). client/src/lib/companySeo.ts:135-138 throws new Error(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR)) on a bare 503, but that throw is inside the try (:122) whose catch (:147-151) replaces every non-aborted error with new Error(PUBLIC_ERROR) ('Company information could not be refreshed. Please try again.'), so the server sentence is dead code; no retry-after read exists in the file (the 429 pattern is in client/src/components/outcomes/outcomesApi.ts:47, client/src/lib/referrerStepUpApi.ts:43, client/src/lib/referrerContinuityApi.ts:76). Issue #5729 records WEBAPP-6V/WEBAPP-6W where a 503 surfaced a wrong-surface generic string. No row or open PR covers it (assignments.json main 1244eb5c8; COMPANY-workday-seo-source, COMPANY-phenom-jobs-empty, P0-api-slowdown-no-deploy and JOBS-description-no-reader are other surfaces). Fix per packet docs/plans/COMPANY-seo-503-sentence.md: let the bare-503 serverFailureMessage sentence survive the catch, read Retry-After (seconds or HTTP date, bounded) and expose the wait honestly; keep PUBLIC_ERROR for every other failure, keep captureClientError and the aborted rethrow; red-first tests in client/src/lib/companySeo.test.ts (bare 503 with Retry-After: 60 shows the server sentence and 60s wait; unreadable 503 body falls back to PUBLIC_ERROR; non-503/transport keep PUBLIC_ERROR; aborted rethrows) and pin the user-visible message in client/src/pages/companySeo.test.tsx if needed. No server copy change, schema, migration, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal text or ranking change."
+}
