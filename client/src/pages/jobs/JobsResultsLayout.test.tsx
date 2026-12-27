@@ -192,6 +192,7 @@ describe("jobs-results viewport layout regressions", () => {
     // JOBS-phone-job-title (D-1394): the worker has already written the role's head for /jobs/<id>-<slug>.
     const roleTitle = "Platform Engineer 1 at Synthetic Co — skipwait.me";
     document.title = roleTitle;
+    document.head.querySelectorAll('meta[property="og:title"]').forEach(node => node.remove());
     const og = document.createElement("meta"); og.setAttribute("property", "og:title"); og.setAttribute("content", roleTitle); document.head.appendChild(og);
     window.history.replaceState(null, "", "/jobs/1-platform-engineer-1");
     mount();
