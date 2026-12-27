@@ -8,10 +8,30 @@ import {
 import { companySlugSchema } from "@shared/companies";
 import { applyOwnedSeo } from "./seo";
 import { captureClientError } from "./sentry";
-import { serverFailureMessage } from "@/lib/apiResponse";
+import { serverFailureMessage, retryAfterSeconds } from "@/lib/apiResponse";
 
 export const COMPANY_SEO_BOOTSTRAP_ID = "skipwait-company-seo-data";
 const PUBLIC_ERROR = "Company information could not be refreshed. Please try again.";
+const MAX_RETRY_AFTER_SECONDS = 86_400;
+/** A company-SEO request failure; on a bare 503 it carries the server's own sentence and bound wait. */
+export class CompanySeoRequestError extends Error {
+  readonly status: number;
+  /** The server's Retry-After wait in seconds on a 503, bounded to 24 hours. */
+  readonly retryAfterSeconds?: number;
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "CompanySeoRequestError";
+    this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** RFC 9110 §10.2.3 Retry-After: delay-seconds or an HTTP date, bounded to 24 hours. */
+function boundedRetryAfterSeconds(response: Response): number | undefined {
+  const wait = retryAfterSeconds(response);
+  if (wait === null || wait <= 0) return undefined;
+  return Math.min(wait, MAX_RETRY_AFTER_SECONDS);
+}
 export interface CompanySeoFetchResult {
   document: CompanySeoDocument | undefined;
   redirectPath: string | null;
@@ -119,6 +139,7 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
   const key = input.data.kind === "directory" ? input.data.slug : input.data.domain;
   const endpoint = `/api/company-seo/${input.data.kind}/${encodeURIComponent(key)}`;
   let status: 200 | 308 | 404 | 503 | "unexpected" | undefined;
+  let retryAfter: number | undefined;
   try {
     const response = await fetch(endpoint, { credentials: "omit", cache: "no-store", signal, headers: { Accept: "application/json" } });
     status = response.status === 200 || response.status === 308 || response.status === 404 || response.status === 503
@@ -130,12 +151,15 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
     }
     if (response.redirected) return { document: undefined, redirectPath: directoryRedirect(response.url) };
     if (response.status !== 200 && response.status !== 404 && response.status !== 503) throw new Error(PUBLIC_ERROR);
+    retryAfter = response.status === 503 ? boundedRetryAfterSeconds(response) : undefined;
     const text = await responseText(response);
     const document = parseDocument(text, input.data);
     // A 503 with no document is the bare-error shape, and it carries the server's own sentence for a person -
-    // "Company pages are unavailable right now. Try again in a minute." Throwing PUBLIC_ERROR there discards the
-    // only copy written for this case.
-    if (!document && response.status === 503) throw new Error(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR));
+    // "Company pages are unavailable right now. Try again in a minute." The catch below keeps this error so the
+    // sentence and its Retry-After wait reach the caller instead of being replaced by PUBLIC_ERROR.
+    if (!document && response.status === 503) {
+      throw new CompanySeoRequestError(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR), response.status, retryAfter);
+    }
     // COMPANY-seo-thin-page: the directory door answers a company we know but have not gathered with 200 and state
     // "unavailable", so the status no longer tells a thin page from a real one - the document's own state does. A 200
     // is a ready, empty or unavailable document; a 503 still has to be unavailable, and a 404 still has to be not_found.
@@ -147,6 +171,8 @@ export async function fetchCompanySeo(lookup: CompanySeoLookup, signal?: AbortSi
   } catch (error) {
     if (signal?.aborted) throw error;
     captureClientError(new Error(PUBLIC_ERROR), { source: "company-seo", ...(status === undefined ? {} : { status }) });
+    if (error instanceof CompanySeoRequestError) throw error;
+    if (status === 503) throw new CompanySeoRequestError(PUBLIC_ERROR, status, retryAfter);
     throw new Error(PUBLIC_ERROR);
   }
 }
