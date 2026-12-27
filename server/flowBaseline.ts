@@ -209,12 +209,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
   // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
+  // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {
     totalCompanies: coverageRows.length,
     shownCompanies: coverage.length,
     atOrAboveOneAvailable: coverageRows.filter(row => row.availableReferrers >= 1).length,
     atOrAboveTwoAvailable: coverageRows.filter(row => row.availableReferrers >= 2).length,
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+    totalVerifiedReferrers: coverageRows.reduce((total, row) => total + row.verifiedReferrers, 0),
+    totalAvailableReferrers: coverageRows.reduce((total, row) => total + row.availableReferrers, 0),
+    totalPausedOrFull: coverageRows.reduce((total, row) => total + row.pausedOrFull, 0),
   };
 
   const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => {
