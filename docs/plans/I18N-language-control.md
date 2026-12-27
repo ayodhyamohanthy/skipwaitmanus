@@ -61,4 +61,4 @@ Code read on main `eb807b900`:
 
 ## Status
 
-- I18N-language-control: todo — registered by CEO review (decision file `D-1300`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 9fe8 — no implementation yet.
+- I18N-language-control: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 88db — 2026-12-27 — branch agent/queue/i18n-language-control

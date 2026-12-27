@@ -1,0 +1,12 @@
+{
+  "id": "D-132-catalog-record",
+  "title": "Record the live Chargebee v2 catalog apply (#528, docs only) so docs/PRICING.md states the truth",
+  "row": "D-132",
+  "packet": "docs/plans/STRANDED-OCT23.md",
+  "tier": 2,
+  "lane": "pricing-docs",
+  "branch": "agent/instinct/v2-live-catalog-audit",
+  "status": "done",
+  "dependsOn": [],
+  "note": "D-165: the v2 plan and credit items were created on the LIVE Chargebee site on Oct 23 (create-only, zero subscriptions) on the founder's instruction, but main's PRICING.md does not say so. Merge main, check D-059 (no secrets, customer data or account ids), required CI, land. Reviewer or lander: a model other than Instinct. D-186: the Workers Builds hold is lifted (D-182); first replace the live invoice and payment-source counts in the audit and in PRICING.md step 3 with what the apply touched (exact lines in D-186 (3)), then focused checks, a separate delta review, required CI on the exact head, land."
+}

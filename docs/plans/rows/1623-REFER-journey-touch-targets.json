@@ -1,0 +1,30 @@
+{
+  "id": "REFER-journey-touch-targets",
+  "title": "The referrer journey's remaining phone targets are below the 44x44 rule: /referrer-setup's 14 role and level chips are 36 px tall, /referrer-home's four quick links, /verify's Suggest it and /alerts' Choose what notifies you are 16-20 px tall, /post-opportunity's Back and Your openings are 24 px tall, and /referrer/find-candidates' three filter selects are 40 px tall (D-1350)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-journey-touch-targets.md",
+  "tier": 2,
+  "lane": "refer-journey-touch-targets",
+  "branch": "agent/queue/refer-journey-touch-targets",
+  "status": "done",
+  "syncedTo": "D-1350",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+    "client/src/pages/goal/referrer/FindCandidates.tsx",
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/pages/referrerSetup.test.tsx",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "client/src/pages/goal/verify/verifyGoal.test.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+    "client/src/pages/goal/referrer/findCandidates.test.tsx",
+    "client/src/pages/alertsGoal.test.tsx",
+    "docs/plans/REFER-journey-touch-targets.md",
+    "docs/plans/rows/1623-REFER-journey-touch-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main 10926aa89. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 every interactive target at least 44x44 CSS px, checked by measuring each target's box on the route. Measured with the repo's fictional fixture design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json on a local dev server at 390x844 and 320x568 (1280x900 reference), fresh context per route, after document.fonts.ready: /referrer-setup step 0 has 14 ChipGroup buttons (GoalReferrerSetup.tsx:68, min-h-9, no g-hit) 36 px tall — Engineering 100.5x36, Product 75.2x36, Design 68.9x36, Data 54.8x36, Marketing 88.3x36, Operations 93.7x36, Sales 58.1x36, Finance 74.3x36, HR 44.4x36; Intern 62.5x36, Early career 97.8x36, Mid-level 83.9x36, Senior 65.3x36, Lead+ 63.6x36. /referrer-home links (GoalReferrerHome.tsx:116,392-394): Verified work history 124.8x20, Share a referral drive 125x20, Public referrals link 115.2x20, Full referral queue 109.7x20. /verify Suggest it (GoalVerify.tsx:378) 61.5x16. /post-opportunity Back 55.8x24 and Your openings 105.6x24 (GoalPostOpportunity.tsx:128-129). /referrer/find-candidates three selects (FindCandidates.tsx:365,371,380, h-(--g-control-h)) 358x40 at 390 and 288x40 at 320. /alerts Choose what notifies you (GoalAlerts.tsx:220) 152.9x16. No horizontal overflow; /queue?request=7, /referrer, /referrer/impact, /verified-history, /drives/new, /referrer/wall-link measure 0 targets under 44 at both phone widths. Live bundle check 27 Dec 2026 20:20 UTC (skipwait.me, /api/health d0864f95): ReferrerSetup-D8rTTYi4.js, ReferrerHome-vDcjWbeR.js, Verify-CM-lDURK.js, FindCandidates-BOgUYGdU.js carry the same classes. Not covered: D-1182 (workspace nav + Your private impact only), D-1084 (sign-in dialog), D-1311 (conversation/queue links + message field), D-1337 (welcome role switch), SEEKER-touch-targets (explore demand, /jobs Roles, cookie Privacy, /pricing, /sign-in Terms/Privacy); board (1,630 row files, 75 open) and 100 open PRs checked 27 Dec 2026 20:0x UTC name none of these for target sizes. Fix per packet: max-gdesk:min-h-11 or g-hit on the chips, links and buttons, max-gdesk:h-12 on the three selects, desktop boxes unchanged; red-first assertions in referrerSetup.test.tsx, referrerHomeGoal.test.tsx, verifyGoal.test.tsx, goalPostOpportunity.test.tsx, findCandidates.test.tsx, alertsGoal.test.tsx; no copy, route, API, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/REFER-journey-touch-targets.md."
+}

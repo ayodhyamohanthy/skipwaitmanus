@@ -1,0 +1,21 @@
+{
+  "id": "AUDIT-upload-active-content-release",
+  "title": "Turn UPLOAD_ACTIVE_CONTENT_CHECK on after fixtures and a live upload journey; count stored files that would now fail (no names)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-upload-active-content-release",
+  "branch": "agent/queue/audit-upload-active-content-release",
+  "status": "done",
+  "syncedTo": "D-490",
+  "dependsOn": [
+    "AUDIT-upload-active-content"
+  ],
+  "owns": [
+    "server/documentValidation.ts",
+    "server/documentValidation.test.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B2-3. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

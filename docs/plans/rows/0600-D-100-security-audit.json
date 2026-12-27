@@ -1,0 +1,13 @@
+{
+  "id": "D-100-security-audit",
+  "title": "Security, availability and payments hardening: read-only audit first, then flagged fixes (D-100)",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 3,
+  "lane": "security",
+  "branch": "agent/claude/d100-security-audit",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Packet-only (D-223): its work is the D-100.* rows that follow, written in docs/plans/D-100-security-audit.md.",
+  "epic": "D-100"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "JOBS-workday-work-mode",
+  "title": "Workday postings store workMode unknown, so a remote role is published as a located onsite JobPosting while the page says 'Work mode not stated': source remoteType from the Workday detail endpoint on a bounded cached read and emit no JobPosting for unknown-mode rows (#5730)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-workday-work-mode.md",
+  "tier": 2,
+  "lane": "jobs-workday-work-mode",
+  "branch": "agent/queue/jobs-workday-work-mode",
+  "status": "todo",
+  "syncedTo": "D-1321",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/workday.ts",
+    "server/jobSources/workday.test.ts",
+    "server/jobSources/catalogSyncStore.ts",
+    "server/jobExplorerRoutes.ts",
+    "functions/jobs/[id].ts",
+    "server/jobPageJsonLd.test.ts",
+    "docs/plans/JOBS-workday-work-mode.md",
+    "docs/plans/tasks/1487-JOBS-workday-work-mode.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085 stand-in; D-430, D-437, D-434, D-153, D-871, D-200): issue #5730 (bug, seo, filed 26 Dec 2026 07:27Z). Live 27 Dec 2026 01:35-01:45 IST: GET https://skipwait.me/api/companies/genpact/jobs -> 50 jobs all workMode unknown; job 751651 'Associate - Trust & Safety 5A' rawLocation '1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia'; GET https://skipwait.me/jobs/751651-associate-trust-safety-5a embeds a JobPosting block with jobLocation addressCountry MY and no jobLocationType while the visible page renders 'Work mode not stated'; the employer's own CXS detail endpoint (GET https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654) answers jobPostingInfo.remoteType 'Remote Home-Based' for that same posting. Same endpoint on Salesforce: JR371573 'Remote Home-Based'; JR373465 Amsterdam 'Office - Flexible'. The posting page JSON-LD stamps jobLocationType TELECOMMUTE on every posting checked including the Amsterdam office role, so the page JSON-LD is not a source for the mode. Code on main 91dc60d58: server/jobSources/workday.ts:188 workdayJobOf stores workMode unknown by construction (the search payload at :3-10 carries no mode); functions/jobs/[id].ts:173-210 jobPageJsonLd returns null only when no country resolves (:183), emits jobLocation (:196) and adds TELECOMMUTE only for workMode remote (:207-209), so unknown is published as located onsite; :49-51 shows unknown as 'Work mode not stated'. Also /jobs/748707-manager-tableau (Salesforce rawLocation 'Taiwan - Remote') emits no JobPosting at all because postalAddress('Taiwan - Remote') resolves no country. Fix per packet: jobPageJsonLd emits no block when workMode is unknown (all sources); source Workday's mode from the CXS detail endpoint jobPostingInfo.remoteType with an explicit observed-value mapping (Remote Home-Based -> remote; office/on-site -> onsite; clear hybrid -> hybrid; Office - Flexible and unrecognised stay unknown), read per posting on demand and cached per row (never board-wide), respecting WORKDAY_MIN_HOST_INTERVAL_MS 3s, the per-host 429 stop and WORKDAY_SWEEP_PAGE_BUDGET; the job page render must never wait on Workday; protect a sourced mode from the 304 re-parse (catalogSyncStore.ts:334 BOARD_STATES_MODE). Red-first tests: jobPageJsonLd unknown -> null, onsite block, remote TELECOMMUTE; workday detail mapper and 429/malformed leaves unknown without retry. Measure and record catalog counts by source/workMode and JobPosting block presence on a named Workday page sample before and after. Out of scope: label-driven readers' onsite default (greenhouse.ts:767, careerJson.ts:20-23); no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-workday-work-mode.md."
+}

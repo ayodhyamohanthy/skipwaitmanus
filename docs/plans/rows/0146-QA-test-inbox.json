@@ -1,0 +1,26 @@
+{
+  "id": "QA-test-inbox",
+  "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "qa-test-inbox",
+  "branch": "agent/queue/qa-test-inbox-2-20261227",
+  "status": "todo",
+  "syncedTo": "D-1342",
+  "dependsOn": [
+    "QA-test-inbox-signin"
+  ],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/liveQaInbox.mjs",
+    "scripts/liveQaInbox.test.ts",
+    "docs/plans/FINAL-open-all.md",
+    "scripts/live-qa-inbox.mjs",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link. Packet §§4.2–4.2.2, D-491/D-516: prerequisite QA-test-inbox-signin supplies real fixed-identity OTP sign-in proof and pure reusable mailbox helpers; retain this row's seeker sign-in/data-export-ready/Referred scope and full acceptance. Reader fails closed on missing protected keys; use strict namespace/tag/time/new-message-id and in-memory challenge correlation, ordinary verification and the fixed canonical identity. Reuse the prerequisite's fake-provider/MySQL and exact green-main deployment/binding proof; no transport constant flip belongs to this row and a missing owner secret binding cannot fake success. Mask code, email, link and cookies; no HAR, sensitive traces or body artifacts. Referred-mail proof remains mandatory when FIRSTVISIT-seeker-email-steps lands, as a separate later phase without adding a row dependency. Partial OTP proof never marks this whole inbox row done; all required emails must arrive once with the right link. SANDBOX_EMAIL_TRANSPORT_ENABLED=false remains the rollback owned by the focused sign-in row. | Reopened todo by D-1342 (CEO review, D-481 final-version list, D-373 (6)) on fresh carrier agent/queue/qa-test-inbox-2-20261227: done was only the branch-merge effect of PR #2575 (b28c48216), whose own body says no real email run happened, and the packet §4.2.3 keeps the row open until the sign-in code, data-export-ready, Referred and digest emails (scripts/liveQaInbox.mjs INBOX_STEPS) arrive once in a real Testmail inbox with the right link; dependsOn QA-test-inbox-signin unchanged, needsAccess testmail-inbox; no covering row or PR; no transport, schema, switch or money change.",
+  "epic": "FINAL-open-all",
+  "needsAccess": "testmail-inbox",
+  "needsAccessReason": "The live inbox proof waits on the same owner Testmail delivery check D-1294 names for QA-test-inbox-signin: sends return 200 and the poll sees zero matches since 24 Dec (healthy 23 Dec baseline). After delivery is confirmed and a stable inbox-signin run proves 8/8, dispatch live-qa.yml mode=inbox and record the redacted summary."
+}

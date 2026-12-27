@@ -368,3 +368,32 @@ describe("the hero says when its intro has finished", () => {
     expect(root.dataset.landingIntro).toBeUndefined();
   }, 10_000);
 });
+
+describe("the served landings carry the Language control (I18N-language-control, D-1300)", () => {
+  const linksIn = (html: string) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const nav = doc.querySelector('nav[aria-label="Language"]');
+    return nav ? Array.from(nav.querySelectorAll("a")).map(a => [(a.textContent ?? "").trim(), a.getAttribute("href"), a.getAttribute("lang")]) : [];
+  };
+
+  it("serves the English landing with links to /es and /pt-br", () => {
+    expect(linksIn(landingIsland())).toEqual([
+      ["español", "/es", "es"],
+      ["Português (Brasil)", "/pt-br", "pt-BR"],
+    ]);
+  });
+
+  it("serves the Spanish landing with links to / and /pt-br", () => {
+    expect(linksIn(landingIsland("es"))).toEqual([
+      ["English", "/", "en"],
+      ["Português (Brasil)", "/pt-br", "pt-BR"],
+    ]);
+  });
+
+  it("serves the Portuguese landing with links to / and /es", () => {
+    expect(linksIn(landingIsland("pt-BR"))).toEqual([
+      ["English", "/", "en"],
+      ["español", "/es", "es"],
+    ]);
+  });
+});

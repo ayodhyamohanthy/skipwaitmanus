@@ -1,0 +1,20 @@
+{
+  "id": "COMPANY-seo-initials",
+  "title": "The SEO company page badge shows the first two letters of the company name instead of the directory's initials: /explore/stripe shows ST while the search result it is opened from shows S (Wipro WI not W, Korn Ferry KO not KF) — 854 of 875 directory companies differ because CompanySeoDirectory.tsx:40 computes initials from Array.from(name).slice(0,2) and overwrites the API company's initials (D-1352)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COMPANY-seo-initials.md",
+  "tier": 2,
+  "lane": "company-seo-initials",
+  "branch": "agent/queue/company-seo-initials",
+  "status": "done",
+  "syncedTo": "D-1352",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/explore/CompanySeoDirectory.tsx",
+    "client/src/pages/companySeo.test.tsx",
+    "docs/plans/COMPANY-seo-initials.md",
+    "docs/plans/rows/1624-COMPANY-seo-initials.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay; D-536, D-153, D-437, D-434, D-200), 27 Dec 2026, main 10926aa89. Live skipwait.me, fresh signed-out contexts at 1280x800 and 390x844: /explore/stripe header badge (aria-hidden span) renders ST beside 'How to get a referral at Stripe', while /explore?q=stripe result tile renders 'S Stripe Engineering · Product · Operations' and GET /api/companies/stripe returns initials S. Code: client/src/pages/explore/CompanySeoDirectory.tsx:35-43 builds the PublicCompany with ...directory.data then overrides initials: Array.from(seoDocument.name.trim()).slice(0, 2).join('').toUpperCase() — first two characters, not two initials, and it overwrites the canonical field even after useCompany(slug) has loaded it. Scale: GET /api/companies?limit=500 lists 875 companies, 854 (97.6%) have directory initials different from that two-character string (Wipro W->WI, TCS T->TC, Korn Ferry KF->KO, skipwait.me SW->SK, MongoDB M->MO, Snowflake S->SN); deriveCompanyInitials (shared/companies.ts:208-211) matches 848/875, the rest admin overrides (SW, 1P, IBM, BNP). Not covered: board (1,629 rows on main 10926aa89) and open pull requests checked 27 Dec 2026, GitHub issues searched — no row, packet, decision or open PR names the SEO company-page initials; D-536 (companyInitialsFromDomain) is the opening-only domain path, not this directory branch. Fix per packet docs/plans/COMPANY-seo-initials.md: in the SEO directory branch use directory.data?.initials when loaded and deriveCompanyInitials(seoDocument.name) otherwise; red-first tests in client/src/pages/companySeo.test.tsx (Stripe S not ST; pending Korn Ferry KF not KO). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

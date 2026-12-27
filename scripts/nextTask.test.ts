@@ -2,6 +2,7 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,7 +17,7 @@ import { nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
-const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
+const real = core.readRowRegister(path.join(root, "docs/plans/rows"));
 // decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
 const realRegister = mergeDecisionRegister([
   ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
@@ -155,7 +156,7 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
   return { kind: "none", id: null };
 };
 
-describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => {
+describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
   it("is valid and every packet it names exists", () => {
     expect(validateAssignments(real, exists, realRegister)).toEqual([]);
   });
@@ -801,7 +802,7 @@ describe("Claude Code sessions build too (D-200)", () => {
     const text = renderPick({ kind: "ceo", skipped: [{ id: "A", reason: "in progress by Qwen · s1 on agent/queue/a" }] }, { who: ceo, date: "2026-10-20", claimed: true });
     expect(text).toContain("NEXT: CEO REVIEW");
     expect(text).toContain("rate");
-    expect(text).toContain("docs/plans/assignments.json");
+    expect(text).toContain("docs/plans/rows/");
   });
 });
 
@@ -857,7 +858,7 @@ describe("markers and printed steps", () => {
     expect(t1).not.toContain("different session");
     const t2 = renderPick({ kind: "build", task: task("N"), ciRunning: true }, ctx);
     expect(t2).toContain("Land under D-082");
-    expect(t2).toContain('"status" to "done" in docs/plans/assignments.json');
+    expect(t2).toContain('"status" to "done" in its row file docs/plans/rows/*-N.json');
     expect(t2).toContain("push nothing to main until it is green");
     expect(renderPick({ kind: "build", task: task("N"), ciRunning: false }, { ...ctx, claimed: false })).toContain("--claim");
   });
@@ -1631,14 +1632,14 @@ describe("actual next-task --status integration", () => {
         "| D-003 | 2026-10-21 | **Three** | e | Affects tasks: A. | adopted |",
         "",
       ].join("\n"));
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+      writeSplit({
         version: 1,
         repo: "o/r",
         tasks: [{
           id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
           lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
         }],
-      }, null, 2) + "\n");
+      }, path.join(work, "docs/plans/rows"));
       run(["add", "."]);
       run(["commit", "-m", "root"]);
       run(["commit", "--allow-empty", "-m", "main-only 1"]);
@@ -1705,14 +1706,14 @@ globalThis.fetch = async input => {
         "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
         "",
       ].join("\n"));
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+      writeSplit({
         version: 1,
         repo: "o/r",
         tasks: [{
           id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
           lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
         }],
-      }, null, 2) + "\n");
+      }, path.join(work, "docs/plans/rows"));
       run(["add", "."]);
       run(["commit", "-m", "root"]);
       run(["push", "-u", "origin", "main"]);
@@ -1764,10 +1765,10 @@ describe("actual next-task --verdict integration", () => {
       "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
       "| D-001 | 2026-10-19 | **One** | e | — | adopted |", "",
     ].join("\n"));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r",
       tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 1, lane: "process", branch: "agent/queue/a", status: "in-review", dependsOn: [], syncedTo: "D-001" }],
-    }, null, 2) + "\n");
+    }, path.join(work, "docs/plans/rows"));
     run(["add", "."]);
     run(["commit", "-m", "root"]);
     run(["push", "-u", "origin", "main"]);
@@ -1904,7 +1905,7 @@ describe("PICKER-owns-scope: the scope check", () => {
 
   it("always allows the task's own packet and its status line", () => {
     const owns = ["client/src/pages/"];
-    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/assignments.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
+    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/rows/0001-A.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
   });
 
   it("fails on a test file it does not own", () => {
@@ -2509,6 +2510,145 @@ describe("D-1125: a docs-only merge landing is not the row's landing", () => {
   });
 });
 
+// D-1330: a landed report that names only its PR (no merge sha) resolves the PR's merge commit from the
+// merged pull requests the picker already loaded, and runs the same docs-only diff on it (D-1125).
+describe("D-1330: a landed note naming only its PR is still checked for a docs-only merge", () => {
+  const NOTE_5972 = "PR #5972 merged (docs-only re-sync to D-1321: packet Status line + assignments.json syncedTo D-1321; all queue checks passed; D-1310..D-1321 read, only own registration D-1321 applies)";
+
+  it("reads a PR number from a landed note and leaves the merge-sha forms to reportMergeSha", () => {
+    expect(core.reportMergePrNumber(NOTE_5972)).toBe(5972);
+    expect(core.reportMergePrNumber("Pull request #4321 merged: docs only")).toBe(4321);
+    expect(core.reportMergePrNumber("PR #4420 merged: fixed the row")).toBe(4420);
+    expect(core.reportMergePrNumber("docs-only re-sync without a number")).toBeNull();
+    expect(core.reportMergePrNumber(null)).toBeNull();
+    expect(core.reportMergeSha(NOTE_5972)).toBeNull();
+    expect(core.reportMergeSha("PR #4705 merged as 07441e860: verification re-sync")).toBe("07441e860");
+  });
+
+  it("decides docs-only from the resolved PR merge diff and keeps unknown or unreadable PRs fail-open", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "next-task-pr-merge-docs-"));
+    const run = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    try {
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      mkdirSync(path.join(dir, "docs/plans"), { recursive: true });
+      mkdirSync(path.join(dir, "server"), { recursive: true });
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\n");
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 1;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["switch", "-c", "docs-only"]);
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\nchanged\n");
+      run(["add", "."]);
+      run(["commit", "-m", "docs only"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+      const docsMerge = run(["rev-parse", "HEAD"]);
+      run(["switch", "-c", "code-change"]);
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 2;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "code change"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+      const codeMerge = run(["rev-parse", "HEAD"]);
+      const read = (cmd: string, ...args: string[]) => {
+        try { return execFileSync("git", [cmd, ...args], { cwd: dir, encoding: "utf8" }); }
+        catch { return null; }
+      };
+      const merged = new Map<number, string>([[5972, docsMerge], [5973, codeMerge], [5974, "0".repeat(40)]]);
+      expect(reportMergeDocsOnly(NOTE_5972, read, merged)).toBe(true);
+      expect(reportMergeDocsOnly("PR #5973 merged (changed server code and tests green)", read, merged)).toBe(false);
+      expect(reportMergeDocsOnly("PR #9999 merged (unknown pull request)", read, merged)).toBeUndefined();
+      expect(reportMergeDocsOnly("PR #5974 merged (no readable merge commit)", read, merged)).toBeUndefined();
+      expect(reportMergeDocsOnly(NOTE_5972, read)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("hands the row as a build for a docs-only PR merge, a resync for a code merge, and stays fail-open for an unknown or unreadable PR", () => {
+    const pickerWith = (note: string) => {
+      const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-pr-note-cli-"));
+      const work = path.join(fixture, "work"), origin = path.join(fixture, "origin.git"), mock = path.join(fixture, "mock.mjs");
+      const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" }).trim();
+      try {
+        mkdirSync(work, { recursive: true });
+        execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+        run(["init", "-b", "main"]);
+        run(["config", "user.name", "Fixture"]);
+        run(["config", "user.email", "fixture@example.test"]);
+        run(["remote", "add", "origin", origin]);
+        mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+        mkdirSync(path.join(work, "server"), { recursive: true });
+        writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+        writeFileSync(path.join(work, "server/a.ts"), "export const a = 1;\n");
+        writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+          "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
+          "| D-001 | 2026-10-19 | **One** | e | Affects tasks: none. | adopted |", "",
+        ].join("\n"));
+        writeSplit({
+          version: 1, repo: "o/r",
+          tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "A", branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
+        }, path.join(work, "docs/plans/rows"));
+        run(["add", "."]);
+        run(["commit", "-m", "root"]);
+        run(["switch", "-c", "docs-only"]);
+        writeFileSync(path.join(work, "docs/plans/a.md"), "# a\n");
+        run(["add", "."]);
+        run(["commit", "-m", "docs only"]);
+        run(["switch", "main"]);
+        run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+        const docsMerge = run(["rev-parse", "HEAD"]);
+        run(["switch", "-c", "code-change"]);
+        writeFileSync(path.join(work, "server/a.ts"), "export const a = 2;\n");
+        run(["commit", "-am", "code change"]);
+        run(["switch", "main"]);
+        run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+        const codeMerge = run(["rev-parse", "HEAD"]);
+        const rootSha = run(["rev-list", "--max-parents=0", "HEAD"]);
+        run(["push", "-u", "origin", "main"]);
+        const reportSha = run(["commit-tree", `${codeMerge}^{tree}`, "-p", codeMerge, "-m", "Report A: landed — Builder · fixture", "-m", note]);
+        run(["push", "origin", `${reportSha}:refs/heads/agent/reports/log`]);
+        run(["fetch", "origin"]);
+        const pull = (number: number, sha: string | undefined, ref: string) => ({ number, merged_at: "2026-12-27T11:25:20Z", ...(sha ? { merge_commit_sha: sha } : {}), head: { ref, sha: rootSha, repo: { full_name: "o/r" } }, html_url: `https://example.test/pr/${number}` });
+        const closed = [pull(5972, docsMerge, "agent/architect/fixture-docs-only"), pull(5973, codeMerge, "agent/architect/fixture-code-change"), pull(5974, undefined, "agent/architect/fixture-no-merge")];
+        writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: '${codeMerge}', head_branch: 'main', updated_at: '2026-12-27T12:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  if (url.includes('/actions/workflows/ci.yml/runs')) return response({ workflow_runs: [] });
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response(${JSON.stringify(closed)});
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+        return spawnSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--claim", "Builder · fixture"], {
+          cwd: work, encoding: "utf8", timeout: 30_000,
+          env: { ...process.env, NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-not-real" },
+        });
+      } finally {
+        rmSync(fixture, { recursive: true, force: true });
+      }
+    };
+    const docsOnly = pickerWith(NOTE_5972);
+    expect(docsOnly.status, docsOnly.stderr).toBe(0);
+    expect(docsOnly.stdout).toContain("NEXT: BUILD A");
+    expect(docsOnly.stdout).not.toContain("NEXT: RESYNC A");
+    const code = pickerWith("PR #5973 merged (changed the server job link code and tests green)");
+    expect(code.status, code.stderr).toBe(0);
+    expect(code.stdout).toContain("NEXT: RESYNC A");
+    const unknown = pickerWith("PR #9999 merged (unknown pull request)");
+    expect(unknown.status, unknown.stderr).toBe(0);
+    expect(unknown.stdout).toContain("NEXT: RESYNC A");
+    const noMerge = pickerWith("PR #5974 merged (no readable merge commit)");
+    expect(noMerge.status, noMerge.stderr).toBe(0);
+    expect(noMerge.stdout).toContain("NEXT: RESYNC A");
+  });
+});
+
 describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
   const merge = "b".repeat(40);
   const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
@@ -2516,7 +2656,7 @@ describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request m
     const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
       ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
       ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
-    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    if (!found) throw new Error("SEARCH-api-paging row missing from docs/plans/rows/");
     return { ...(found as Record<string, unknown>), status: "todo" };
   };
 

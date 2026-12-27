@@ -11,7 +11,13 @@ import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@share
 import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
-import { JobsResultsDetail } from "./JobsResultsDetail";
+// PERF-jobs-script-budget: the detail is a full-viewport sheet over the still-mounted results list, so it
+// cannot be dropped from the job route - but it does not belong in the results route's eager graph either.
+// JobsResultsDetail's first import is @radix-ui/react-dialog, so a cold /jobs view was paying for the sheet's
+// portal, focus trap and scroll lock before anything was tapped. Loaded on demand, the catalogue stops paying
+// for a sheet nobody opened; a direct job URL still paints from the served snapshot and the preloaded job
+// JSON while this chunk arrives (JobDetailFallback), so nothing flashes.
+const JobsResultsDetail = lazyWithReload(() => import("./JobsResultsDetail").then(module => ({ default: module.JobsResultsDetail })));
 import { JobsResultsList } from "./JobsResultsList";
 import { JobsResultsPagination } from "./JobsResultsPagination";
 import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, jobsResultsAskHref, prepareJobsResultsReferral } from "./jobsResultsClient";
@@ -151,6 +157,32 @@ function useRemoveServerList(): void {
   useLayoutEffect(() => {
     document.querySelectorAll('[data-skipwait-snapshot="jobs"]').forEach(node => node.remove());
   }, []);
+}
+
+/**
+ * PERF-jobs-script-budget: what a direct job URL shows while the detail sheet's chunk loads. It is drawn from
+ * the job and description the page function already put in the document, in the sheet's own classes, so the
+ * first commit keeps the role, its facts and its description on screen instead of flashing the list behind it.
+ */
+function JobDetailFallback({ job }: { job: JobsResultsJob }) {
+  const preload = readJobPagePreload();
+  const blocks = preload.description && preload.description.state === "available" ? preload.description.blocks : [];
+  return (
+    <div className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-4">
+        <p className="text-g-meta text-g-ink-2">{job.companyName}</p>
+        <h1 className="mt-1 text-g-ink">{job.title}</h1>
+        <section aria-labelledby="job-description" className="mt-6">
+          <h2 id="job-description" className="text-g-label text-g-ink">Description</h2>
+          {blocks.map((block, index) => block.type === "heading"
+            ? <h3 key={index} className="mt-5 text-g-label text-g-ink [overflow-wrap:anywhere]">{block.text}</h3>
+            : block.type === "list"
+              ? <ul key={index} className="mt-3 list-disc pl-5 text-g-body text-g-ink-2">{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+              : <p key={index} className="mt-3 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{block.text}</p>)}
+        </section>
+      </div>
+    </div>
+  );
 }
 
 export default function JobsResultsPage() {
@@ -434,7 +466,7 @@ export default function JobsResultsPage() {
             before the list read answers instead of waiting for the whole results page. */}
         {!first && selected ? <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="min-w-0 gdesk:pr-3" />
-          <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} />
+          <Suspense fallback={desktop ? null : <JobDetailFallback job={selected} />}><JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /></Suspense>
         </div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{resultsErrorMessage}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={resultsErrorMessage} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
@@ -465,7 +497,7 @@ export default function JobsResultsPage() {
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
             </div>
-            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+            {selected ? <Suspense fallback={desktop ? null : <JobDetailFallback job={selected} />}><JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /></Suspense> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
               {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
                   a retry instead of "not in these results": the same job usually loads on the next try. */}
               {directJob.isError || !online ? <>

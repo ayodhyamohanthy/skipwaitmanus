@@ -1,0 +1,25 @@
+{
+  "id": "OUTCOME-qa",
+  "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-qa",
+  "branch": "agent/queue/outcome-qa",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [
+    "OUTCOME-ui"
+  ],
+  "owns": [
+    "e2e/referral-outcomes.e2e.ts",
+    "scripts/live-qa-referral-outcomes.mjs",
+    ".github/workflows/live-qa.yml",
+    "docs/qa/referral-outcomes.md",
+    "design/goal-ui/captures/referral-outcomes/",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
+  "epic": "ROADMAP"
+}

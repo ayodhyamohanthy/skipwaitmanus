@@ -269,8 +269,9 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
           <h1 className="sw-heading" id="landing-heading">
             <span className="sw-heading-line">{copy.h1Lines[0]} </span>
             <span className="sw-heading-line">{copy.h1Lines[1]} </span>
-            {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
-            <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
+            {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2));
+                the attribution stays beside it so the 40%/3% figures never lose their source (D-088, HOME-hero-link-attribution). */}
+            <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}. ${copy.h1Sr}` : copy.h1Sr}</span>
           </h1>
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
           {/* 23 Dec 2026: the wordmarks leave the hero and sit in the search section, under a line that

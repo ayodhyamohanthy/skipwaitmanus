@@ -115,6 +115,29 @@ function firstStepBoxes(): Box[] {
 
 const isWideWindow = () => typeof window.matchMedia === "function" && window.matchMedia("(min-width: 641px)").matches;
 
+// PERF-consent-font-swap: the card's copy is set in the app's Instrument Sans, and a landing never loads those
+// faces - its own early reveal waits for SW Instrument Sans instead - so the card's own mount started the fetch.
+// The copy painted in the fallback at three lines, the face landed about 400ms later, and the copy rewrapped to
+// two. A fixed, bottom-anchored card moves its top edge when its content shrinks: measured on the live landing
+// at 412x823, the card went from 135px tall at y688 to 113px at y710 at 3.9s, 0.0534 CLS. Loading the faces
+// before the first render makes the first render the final one. On every route whose reveal already waits for
+// these faces (index.html loads 400/500/600/700 before it shows) the check is true at mount and nothing waits.
+const CONSENT_FACES = ['400 13px "Instrument Sans"', '700 13px "Instrument Sans"', '400 1rem "Instrument Sans"', '700 1rem "Instrument Sans"'];
+const CONSENT_FACE_TEXT = "Abc 123 skipwait.me";
+const CONSENT_FACE_WAIT_MS = 1200;
+
+/** True when the card's faces are already in, so that its first render is its final one. */
+export function consentFacesSettled(): boolean {
+  // A browser without the API, or one that has it and fails on it, renders the card: an invisible consent
+  // notice is worse than a card that shifts, and a throw here would take the whole app down with it.
+  try {
+    if (typeof document === "undefined" || !document.fonts || typeof document.fonts.load !== "function") return true;
+    return CONSENT_FACES.every(face => document.fonts.check(face, CONSENT_FACE_TEXT));
+  } catch {
+    return true;
+  }
+}
+
 // The card's look, then where it sits. Desktop floats a card; phones pin an edge-to-edge bar, above the shell's
 // tab bar where one shows (GoalShell's marker).
 // BUG-1948: an open modal sheet hides the page (aria-hidden) and traps focus and taps, so the notice steps
@@ -140,6 +163,22 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
+  // PERF-consent-font-swap: the card waits for the faces it is set in, so it appears once at its final height
+  // instead of appearing a line too tall and shrinking. The bar and inline variants are unaffected.
+  const [facesSettled, setFacesSettled] = useState(consentFacesSettled);
+  useEffect(() => {
+    if (facesSettled) return;
+    let live = true;
+    const settle = () => { if (live) setFacesSettled(true); };
+    // CONSENT-visible (owner, 24 Dec 2026): a first-time visitor must see the notice without scrolling, so a
+    // slow or broken face shows the fallback rather than holding the notice back.
+    const failsafe = setTimeout(settle, CONSENT_FACE_WAIT_MS);
+    const loading = CONSENT_FACES.map(face => {
+      try { return document.fonts.load(face, CONSENT_FACE_TEXT).catch(() => []); } catch { return Promise.resolve([]); }
+    });
+    Promise.all(loading).then(settle, settle);
+    return () => { live = false; clearTimeout(failsafe); };
+  }, [facesSettled]);
   // D-490 A5 / D-715: no analytics project id built in (Clarity or Mixpanel) -> an essential-cookies notice, not a choice.
   const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured();
   const dialogLabel = essentialOnly ? "Cookie notice" : "Cookie choices";
@@ -163,7 +202,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   // clear of the sheet and is clickable without accepting anything. The space is removed the moment the choice is
   // made, and a page that already reserves a bottom bar keeps its own space rather than getting two.
   useEffect(() => {
-    if (!visible || variant !== "card" || place === "flow") return;
+    if (!visible || variant !== "card" || !facesSettled || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
     // CONSENT-dock-offset (owner, 26 Dec 2026): the body reserve cannot move a fixed dock. The job page's referral CTA
@@ -210,9 +249,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       document.body.style.paddingBottom = "";
       document.documentElement.style.removeProperty("--sw-consent-height");
     };
-  }, [visible, variant, place]);
+  }, [visible, variant, facesSettled, place]);
   useLayoutEffect(() => {
-    if (!visible || variant !== "card" || place === "flow") return;
+    if (!visible || variant !== "card" || !facesSettled || place === "flow") return;
     const node = bannerRef.current;
     if (!node) return;
     // A phone keeps the pinned sheet: it is the only place a first-time visitor can see the notice without
@@ -248,12 +287,12 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [visible, variant, place, lift, measureRun]);
+  }, [visible, variant, facesSettled, place, lift, measureRun]);
 
   // A resized window is a new layout: start again from the centred place. A phone's notice that has joined the
   // page stays there (a phone "resizes" every time its address bar hides); turning it to landscape measures again.
   useEffect(() => {
-    if (!visible || variant !== "card") return;
+    if (!visible || variant !== "card" || !facesSettled) return;
     const measureAgain = () => {
       setPlace(current => (current === "flow" && !isWideWindow() ? current : "default"));
       setLift(0);
@@ -261,12 +300,12 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     };
     window.addEventListener("resize", measureAgain);
     return () => window.removeEventListener("resize", measureAgain);
-  }, [visible, variant]);
+  }, [visible, variant, facesSettled]);
 
   // The banner is fixed, so reserve the same height in flow: footer content and
   // links stay reachable and nothing renders underneath the dialog.
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!visible || !facesSettled) return;
     const node = bannerRef.current;
     if (!node) return;
     const measure = () => setBannerHeight(node.getBoundingClientRect().height + 24);
@@ -279,9 +318,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     observer.observe(node);
     window.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [visible]);
+  }, [visible, facesSettled]);
 
-  if (!visible) return null;
+  if (!visible || !facesSettled) return null;
 
   const save = (choice: CookieConsentChoice) => {
     saveCookieConsent(choice);

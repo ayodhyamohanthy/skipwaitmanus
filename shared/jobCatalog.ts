@@ -46,6 +46,9 @@ export const jobCatalogProviderSchema = z.enum([
   // JOBS-phenom (D-1126, owner, 23 Dec 2026): the career site's own widget endpoint, POST <host>/widgets. The token
   // is the employer's career-site host, admitted per host and never as a blanket provider - see sourceAdmission.
   "phenom",
+  // JOBS-sitemap (owner, 22 Dec 2026): a career site whose own JSON endpoint sits on a robots-disallowed path but
+  // which publishes its postings in /sitemap.xml; the token is the host. Admitted per host - see sourceAdmission.
+  "sitemap",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 

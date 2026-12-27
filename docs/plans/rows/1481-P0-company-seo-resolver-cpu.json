@@ -1,0 +1,15 @@
+{
+  "id": "P0-company-seo-resolver-cpu",
+  "title": "The company SEO identity resolver rebuilds the whole directory index on every request: 1,227.5 ms median over 316 company requests against 5.8 ms with one resolver per directory view",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-company-seo-resolver-cpu.md",
+  "tier": 2,
+  "lane": "p0-company-seo-resolver-cpu",
+  "branch": "agent/queue/p0-company-seo-resolver-cpu",
+  "status": "done",
+  "syncedTo": "D-1128",
+  "dependsOn": [],
+  "priority": "P0",
+  "priorityBy": "D-1128",
+  "note": "Coordinator direction (23 Dec 2026, 00:08 IST), recorded in D-1128. Evidence: local synthetic benchmark, 875 directory records and 316 distinct lookups, repository resolver; serial CPU on the container that also serves the API and the cron. Synthetic measurement: it does not by itself explain any production 503, and the production trigger is unverified. A local patch on branch local/company-seo-directory-resolver reuses the resolver per directory view; not merged or pushed."
+}

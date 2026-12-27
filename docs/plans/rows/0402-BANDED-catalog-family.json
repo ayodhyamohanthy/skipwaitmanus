@@ -1,0 +1,21 @@
+{
+  "id": "BANDED-catalog-family",
+  "title": "The reviewed catalog sync ignores archived SkipWait items when choosing a product family, so a site whose retired packs sit in other families can be provisioned; still fails closed on two active families (D-387)",
+  "row": "PRICING",
+  "packet": "docs/plans/BANDED-catalog-family.md",
+  "tier": 1,
+  "lane": "banded-catalog-family",
+  "branch": "agent/queue/banded-catalog-family",
+  "status": "done",
+  "syncedTo": "D-387",
+  "dependsOn": [],
+  "owns": [
+    "server/catalogSyncPlan.ts",
+    "server/catalogSyncPlan.test.ts",
+    "server/catalogSyncFixtures.ts",
+    "docs/plans/BANDED-catalog-family.md",
+    "docs/qa/banded-release-qa.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-387). chooseFamily (server/catalogSyncPlan.ts:92) counts archived items, so the TEST site refuses all 14 banded prices over skipwait_credits/plans/topups (run 45287747237). Read the real TEST catalog through GitHub Actions first; create-only apply (D-069) unchanged; an older-id mapping on TEST is an owner ruling, not this code. Coordinate with BANDED-release (Qoder · 4e6f).",
+  "epic": "BANDED-release"
+}

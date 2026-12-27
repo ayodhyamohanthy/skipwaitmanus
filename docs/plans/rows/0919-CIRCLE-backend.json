@@ -1,0 +1,30 @@
+{
+  "id": "CIRCLE-backend",
+  "title": "Trusted Referral Circles: create/join/revoke API, canonical own-employer privacy filter, aggregate insider coverage and erasure cleanup (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "circle-backend",
+  "branch": "agent/queue/circle-backend",
+  "status": "done",
+  "syncedTo": "D-476",
+  "dependsOn": [
+    "CIRCLE-contracts",
+    "CIRCLE-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/referralCirclesStore.ts",
+    "server/referralCirclesRoutes.ts",
+    "server/referralCircles.test.ts",
+    "server/privacyErasureSteps.ts",
+    "server/privacyErasureSteps.test.ts",
+    "server/_core/index.ts",
+    "AGENTS.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(c). Never exposes individual employee names or seeker identities before acceptance; zero paid/priority circle boosts (D-006, D-055)."
+}

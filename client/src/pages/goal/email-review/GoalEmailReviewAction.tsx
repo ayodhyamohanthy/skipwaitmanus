@@ -27,6 +27,7 @@ import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@
 import { referrerReviewAskSummarySchema, referrerReviewRulesSchema, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "@shared/referrerAskView";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 
@@ -417,7 +418,7 @@ export default function GoalEmailReviewAction() {
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>
         <VouchChoice name="email-review-vouch" value={vouch} onChange={setVouch} className="mt-4" />
-        <label className="mt-4 flex items-start gap-3 text-g-small text-g-ink">
+        <label className="mt-4 flex max-gdesk:min-h-11 items-start gap-3 text-g-small text-g-ink">
           <input
             type="checkbox"
             checked={ethicsConfirmed}
@@ -426,6 +427,8 @@ export default function GoalEmailReviewAction() {
           />
           I’ll refer only through my company’s official process and won’t accept anything in return.
         </label>
+        {/* REFER-email-review-no-show (D-1344, D-1141 (5)): the same consequence a seeker reads, said before a referrer accepts from the private review link. */}
+        <NoShowConsequence role="referrer" className="mt-4 text-g-meta text-g-ink-2" />
         <div className="mt-5">
           <GoalNextStep reason="Answer how you know this person and confirm the official process line before accepting.">
             <div className="mt-3">

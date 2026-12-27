@@ -132,6 +132,23 @@ it("admin demo release ships the switch in production and keeps the plaintext wo
   expect(deploy).toContain("REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}");
 });
 
+// NO-SHOW-ban (D-1141): the suspended demo identity's derived hash is read by the reviewer door in the API container
+// via process.env[ACCOUNTS[role].hashEnv], which the literal-key config scan cannot see. Without it forwarded, the
+// reset uploads REVIEWER_SUSPENDED_PASSWORD_HASH to the Worker and the container never receives it, so the suspended
+// sign-in answers 401 "Email or password is not right." instead of the notice (device run 52070018097, 27 Dec 2026).
+it("forwards the suspended demo hash to the container and keeps its plaintext workflow-only", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^REVIEWER_SUSPENDED_PASSWORD_HASH=$/m);
+  expect(example).toMatch(/^REVIEWER_SUSPENDED_PASSWORD=$/m);
+  const forwarded = workerPassthroughKeys();
+  expect(forwarded).toContain("REVIEWER_SUSPENDED_PASSWORD_HASH");
+  expect(forwarded).not.toContain("REVIEWER_SUSPENDED_PASSWORD");
+  const deploy = readFileSync(join(ROOT, ".github/workflows/deploy-api.yml"), "utf8");
+  expect(deploy).toContain("REVIEWER_SUSPENDED_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SUSPENDED_PASSWORD || '' }}");
+  const build = readFileSync(join(ROOT, "scripts", "build-deploy-secrets.mjs"), "utf8");
+  expect(build).toContain("REVIEWER_SUSPENDED_PASSWORD_HASH");
+});
+
 // D-099-bonus-release (D-099, D-374, D-538): production turns the sourced referral-programme fact on
 // through the reviewed release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for
 // the web). Both readers accept only the exact string "true"; local examples stay blank so a fresh

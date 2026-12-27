@@ -41,6 +41,15 @@ describe("Goal /post-opportunity is the only design", () => {
     expect(screen.queryByText("What are you sharing?")).toBeNull();
     expectPageHeading("Share one useful signal.");
   });
+
+  it("gives Back and Your openings a 44px phone target", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(verified)));
+    renderPost();
+    expect(await screen.findByText("Share one useful signal.")).toBeTruthy();
+    for (const name of ["Back", "Your openings"]) {
+      expect(screen.getByRole("button", { name }).className, name).toContain("max-gdesk:min-h-11");
+    }
+  });
 });
 
 describe("Goal /post-opportunity access gate", () => {

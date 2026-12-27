@@ -1,0 +1,24 @@
+{
+  "id": "D-048-p3-public-profile",
+  "title": "W7 /p/:handle; reuses profile lane goal parts; shows only what visibility allows",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-marketing.md",
+  "tier": 1,
+  "lane": "d048-profile",
+  "branch": "agent/queue/d048-p3-public-profile",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-p3-profile",
+    "D-048-P-marketing",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/PublicProfile.tsx",
+    "client/src/pages/goal/public-profile/**",
+    "design/goal-ui/captures/public-profile/**"
+  ],
+  "note": "Implementation row from the D-048-marketing.md packet (AYO-11 design lane). flag: goalSurfaceOn('public-profile'). Landed as 8855f4a4 (PR #1162, switch still off) on Nov 13 by the coordinating session on the owner's instruction (D-333 (1)), after an independent Tier 1 pass and green required CI on the exact head.",
+  "epic": "D-048-p3"
+}

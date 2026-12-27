@@ -1,0 +1,30 @@
+{
+  "id": "PAYFORWARD-contracts-backend",
+  "title": "Hired-to-Insider Pay-It-Forward loop: start-date reminder & new-employer D-057 verification bridge (PAY_FORWARD_INSIDER_ENABLED = false) (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "payforward-contracts-backend",
+  "branch": "agent/queue/payforward-contracts-backend",
+  "status": "done",
+  "syncedTo": "D-513",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/payForwardInsider.ts",
+    "shared/payForwardInsider.test.ts",
+    "server/payForwardInsider.ts",
+    "server/payForwardInsider.test.ts",
+    "server/_core/index.ts",
+    "AGENTS.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json",
+    ".env.example",
+    "docs/BRIEF.md",
+    "docs/PRD.md",
+    "docs/DECISIONS.md",
+    "docs/plans/DECISION-REVIEW.md",
+    "docs/SYSTEM_MAP.md"
+  ],
+  "note": "D-476 (2)(e). Turns hired seekers into active verified referrers at their new company via in-portal D-057 OTP or a single D-060 start-date reminder."
+}

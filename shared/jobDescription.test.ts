@@ -25,7 +25,7 @@ const available = {
 } satisfies JobDescriptionResponse;
 const reasons = [
   "policy_disallowed", "source_unavailable", "posting_removed", "no_description",
-  "invalid_content", "over_cap", "timeout", "busy",
+  "invalid_content", "over_cap", "timeout", "busy", "unsupported_source",
 ] as const satisfies readonly JobDescriptionUnavailableReason[];
 
 describe("job description contract (SEARCH-full-description)", () => {

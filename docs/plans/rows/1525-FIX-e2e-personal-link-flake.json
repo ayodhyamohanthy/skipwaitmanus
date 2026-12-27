@@ -1,0 +1,21 @@
+{
+  "id": "FIX-e2e-personal-link-flake",
+  "title": "Flaky on main: personal-link e2e — \"Sign in and send\" starts no sign-in within 15 s (passed on the next commit)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-e2e-personal-link-flake.md",
+  "tier": 2,
+  "lane": "fix-e2e-personal-link-flake",
+  "branch": "agent/queue/fix-e2e-personal-link-flake",
+  "status": "done",
+  "syncedTo": "D-1215",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/personal-link.e2e.ts",
+    "e2e/fixtures.ts",
+    "docs/plans/FIX-e2e-personal-link-flake.md",
+    "docs/plans/tasks/1446-FIX-e2e-personal-link-flake.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5358. Main CI run 51581655020 on 8f57a40b4 (#5353, docs-only) failed in e2e shard 4/4: e2e/personal-link.e2e.ts:7:1 a personal link survives sign-in timed out at await expect.poll(() => signIn.returnTo()).toBe(composer) (line 30) with Received: null after 15 s; the next main run 51582055500 on 5b8095b50 passed the same test in 2.4 s. After Sign in and send is clicked on the signed-out composer (e2e/personal-link.e2e.ts:27), the dev-plane sign-in route (routeSignInThroughDevPlane, e2e/fixtures.ts:93-102) never saw a sign-in request: the click either did not reach the button or did not start sign-in. Signed-out send path: client/src/pages/explore/useAskComposer.tsx:877-904 (send(): if (!isSignedIn) { saveAskPrefill(...); goToSeekerSignIn(...) }); button client/src/pages/Ask.tsx:223; goToSeekerSignIn client/src/pages/explore/signInHandoff.ts:10-12 calls window.location.assign(...); blocked at useAskComposer.tsx:758 can disable the button when the job link is blocked. Fix per packet docs/plans/FIX-e2e-personal-link-flake.md: read the failure screenshots from run 51581655020 (test-failed-1.png, test-failed-2.png), reproduce the failure, then fix the cause (composer first-click or the test's state wait) without lengthening the 15 s wait alone (D-1169). No copy, price, money, login method, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/FIX-e2e-personal-link-flake.md."
+}
