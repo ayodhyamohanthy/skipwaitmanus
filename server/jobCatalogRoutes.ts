@@ -965,6 +965,30 @@ export function createSeededSourcePublisher(timeoutMs = SEED_PUBLISH_TIMEOUT_MS)
 }
 
 /**
+ * JOBS-catalog-seed-one-helper (issue #5842): the one authoritative seed pass both public wirings run once per
+ * process on their first lookup (JOBS-seed-authoritative). It lives here once so the Express company-jobs route
+ * and the public MCP reader cannot drift apart; conflicts are reported, never resolved here.
+ */
+export async function seedAuthoritativeJobSources(): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const reconciled = await reconcileSeededJobSources(db);
+  // A conflict is two sources disagreeing about one company, and nothing here resolves it: it is reported so a person
+  // can settle it, because the seed winning over a working row would be as wrong as the row winning over the seed.
+  for (const conflict of reconciled.conflicts) {
+    captureServerError(new Error(`seed and job source disagree for ${conflict.companySlug}`), {
+      lane: "job-sources-seed-conflict",
+      companySlug: conflict.companySlug,
+      keptProvider: conflict.keptProvider,
+      keptBoardToken: conflict.keptBoardToken,
+      seededProvider: conflict.seededProvider,
+      seededBoardToken: conflict.seededBoardToken,
+      reason: conflict.reason,
+    });
+  }
+}
+
+/**
  * D-394 release: the reviewed boards are seeded by the daily job-catalog-sync, so on the day the switch goes on
  * no company has a source until the next run. When a company has none, seed the reviewed boards once per process
  * (insert-if-missing, idempotent) and look again; the existing stale-source refresh then fetches that board. A
@@ -1023,24 +1047,7 @@ export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogSto
     findCompanyBySlug: async (slug: string) => (await lazy()).findCompanyBySlug(slug),
     getSourceForCompany: sourceLookupWithSeed(
       async (companyId: number) => (await lazy()).getSourceForCompany(companyId),
-      async () => {
-      const db = await getDb();
-      if (!db) return;
-      const reconciled = await reconcileSeededJobSources(db);
-      // A conflict is two sources disagreeing about one company, and nothing here resolves it: it is reported so a person
-      // can settle it, because the seed winning over a working row would be as wrong as the row winning over the seed.
-      for (const conflict of reconciled.conflicts) {
-        captureServerError(new Error(`seed and job source disagree for ${conflict.companySlug}`), {
-          lane: "job-sources-seed-conflict",
-          companySlug: conflict.companySlug,
-          keptProvider: conflict.keptProvider,
-          keptBoardToken: conflict.keptBoardToken,
-          seededProvider: conflict.seededProvider,
-          seededBoardToken: conflict.seededBoardToken,
-          reason: conflict.reason,
-        });
-      }
-    },
+      seedAuthoritativeJobSources,
       createSeededSourcePublisher(),
     ),
     listCatalogJobs: async (companyId: number) => (await lazy()).listCatalogJobs(companyId),
@@ -1073,24 +1080,7 @@ export function registerJobCatalogRoutesWithDrizzle(
       findCompanyBySlug: async (slug) => (await store()).findCompanyBySlug(slug),
       getSourceForCompany: sourceLookupWithSeed(
         async (companyId) => (await store()).getSourceForCompany(companyId),
-        async () => {
-          // JOBS-seed-authoritative: the same authoritative pass as the other wiring, so the production route repairs a
-          // wrong row on the next read. Conflicts are reported, never resolved here.
-          const db = await getDb();
-          if (!db) return;
-          const reconciled = await reconcileSeededJobSources(db);
-          for (const conflict of reconciled.conflicts) {
-            captureServerError(new Error(`seed and job source disagree for ${conflict.companySlug}`), {
-              lane: "job-sources-seed-conflict",
-              companySlug: conflict.companySlug,
-              keptProvider: conflict.keptProvider,
-              keptBoardToken: conflict.keptBoardToken,
-              seededProvider: conflict.seededProvider,
-              seededBoardToken: conflict.seededBoardToken,
-              reason: conflict.reason,
-            });
-          }
-        },
+        seedAuthoritativeJobSources,
         createSeededSourcePublisher(),
       ),
       listCatalogJobs: async (companyId) => (await store()).listCatalogJobs(companyId),
