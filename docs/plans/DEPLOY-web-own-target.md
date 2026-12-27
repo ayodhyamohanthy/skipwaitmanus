@@ -69,4 +69,5 @@ The issue corrects an earlier service-worker attribution (`/sw.js` handles navig
 
 ## Status
 
+- DEPLOY-web-own-target: in progress — DeepSeek V4.1 Flash 1214 · 9815 — 2026-12-27 — branch agent/queue/deploy-web-own-target
 - DEPLOY-web-own-target: todo — registered by CEO review (decision file `D-1312`, 27 Dec 2026) — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 190e — no implementation yet.
