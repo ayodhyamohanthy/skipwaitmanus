@@ -1,5 +1,13 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { writeSplit } from "./splitAssignments.mjs";
 import { isPinnedTestFile, parseDiff, pullRequestBody, testIntegrityViolations } from "./testIntegrityCore.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // The focus and skip markers are assembled at runtime, so this file never adds the very
 // lines the check forbids (it runs on its own pull request).
@@ -250,5 +258,59 @@ describe("GATE-test-integrity: what passes at once", () => {
   it("reads the PR body from the event, empty when the body is null", () => {
     expect(pullRequestBody({ pull_request: { number: 1, body: "## Ported assertions" } })).toBe("## Ported assertions");
     expect(pullRequestBody({ pull_request: { number: 1, body: null } })).toBe("");
+  });
+});
+
+// PROCESS-test-integrity-dead: the required typecheck job runs `node scripts/scope-check.mjs --branch`, and
+// GATE-test-integrity was only reachable from scope-check's `main()` behind the 20 Dec ownership pass-through.
+// These fixture-clone runs exercise that CLI the way CI does, with a pull_request event at GITHUB_EVENT_PATH.
+function scopeCheckPullRequest(mode: "thin" | "delete" | "clean") {
+  const dir = mkdtempSync(join(tmpdir(), "test-integrity-dead-"));
+  try {
+    mkdirSync(join(dir, "scripts"));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs", "rowRegister.mjs", "test-integrity.mjs", "testIntegrityCore.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    writeSplit({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo", owns: [] }] }, join(dir, "docs", "plans", "rows"));
+    mkdirSync(join(dir, "client", "src"), { recursive: true });
+    const testPath = join(dir, "client", "src", "a.test.ts");
+    writeFileSync(testPath, 'import { expect, it } from "vitest";\nit("works", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n');
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "init", "-q", "-b", "main"], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "add", "."], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "base"], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "update-ref", "refs/remotes/origin/main", "HEAD"], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "checkout", "-q", "-b", "agent/queue/a"], { cwd: dir, stdio: "pipe" });
+    if (mode === "thin") writeFileSync(testPath, 'import { expect, it } from "vitest";\nit("works", () => {\n  expect(1).toBe(1);\n});\n');
+    if (mode === "delete") execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "rm", "-q", "client/src/a.test.ts"], { cwd: dir, stdio: "pipe" });
+    if (mode === "clean") writeFileSync(join(dir, "client", "src", "note.ts"), "export const note = 1;\n");
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "add", "."], { cwd: dir, stdio: "pipe" });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "change"], { cwd: dir, stdio: "pipe" });
+    const eventPath = join(dir, "event.json");
+    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 1, body: "## What\nTidy." } }));
+    return spawnSync("node", ["scripts/scope-check.mjs", "--branch"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "agent/queue/a", GITHUB_EVENT_PATH: eventPath },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("GATE-test-integrity runs from the scope-check CLI the required typecheck job calls (PROCESS-test-integrity-dead)", () => {
+  it("fails a pull request that removes an assertion line from a test", () => {
+    const run = scopeCheckPullRequest("thin");
+    expect(run.status).not.toBe(0);
+    expect(`${run.stdout}${run.stderr}`).toMatch(/test-integrity: .*a\.test\.ts/);
+  });
+
+  it("fails a pull request that deletes a test file", () => {
+    const run = scopeCheckPullRequest("delete");
+    expect(run.status).not.toBe(0);
+    expect(`${run.stdout}${run.stderr}`).toMatch(/test-integrity: .*a\.test\.ts/);
+  });
+
+  it("passes a clean pull request through the CLI", () => {
+    const run = scopeCheckPullRequest("clean");
+    expect(run.status).toBe(0);
+    expect(`${run.stdout}${run.stderr}`).toContain("test-integrity: no test deleted, focused, skipped or thinned.");
   });
 });
