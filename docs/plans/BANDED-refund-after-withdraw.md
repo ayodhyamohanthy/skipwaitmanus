@@ -52,4 +52,4 @@
 
 ## Status
 
-- BANDED-refund-after-withdraw: todo — registered by CEO review (D-1326; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.
+- BANDED-refund-after-withdraw: in progress — DeepSeek V4.1 Flash · 0c78 — 2026-12-27 — branch agent/queue/banded-refund-after-withdraw
