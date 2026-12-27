@@ -220,7 +220,7 @@ jobs:
           timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
             playwright test "${serial_args[@]}" < /dev/null
           code=$?
-          echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
+          echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
           exit $code
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
