@@ -3,7 +3,7 @@
 // waiting request; the server alone verifies and admits it on Send. This local
 // handoff is short-lived, consumed only on /ask, and cleared on sign-out.
 import { z } from "zod";
-import { ASK_PREFILL_TTL_MS } from "@/lib/askPrefill";
+import { ASK_PREFILL_TTL_MS } from "@/lib/askPrefillTtl";
 import { discoveredCompanyRequestSchema, type DiscoveredCompanyRequest } from "@shared/companies";
 
 export const DISCOVERY_HANDOFF_KEY = "skipwait:discovery-handoff";

@@ -46,7 +46,7 @@ describe("llms.txt (D-443)", () => {
 
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
-    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/company-bonuses", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/company-bonuses", "/api/company-demand", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
       expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
@@ -392,6 +392,24 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
   });
 
+  // AGENT-READ-demand-list (D-443, D-086): the public demand reads and the plain-HTML demand list are documented.
+  it("documents the public company-demand reads and the plain-HTML demand list (D-443, D-086)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/company-demand") && entry.includes("GET /api/company-demand/<slug>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("public, max-age=300");
+    expect(line).toContain("three or more");
+    expect(line).toContain("few");
+    expect(line).toContain("zero");
+    expect(line).toContain("404");
+    expect(line).toContain("60 calls per client per minute");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("plain HTML");
+    expect(line).toContain("/explore");
+    expect(crawlerMayRead("/api/company-demand")).toBe(true);
+    expect(crawlerMayRead("/api/company-demand/sigmoid")).toBe(true);
+  });
+
   // AGENT-READ-company-bonus (D-443, D-374): the public company-bonus reads and the plain-HTML fact are documented.
   it("documents the public company-bonus reads and the plain-HTML bonus fact (D-443, D-374)", () => {
     const line = text.split("\n").find(entry => entry.includes("GET /api/company-bonuses") && entry.includes("GET /api/company-bonuses/<slug>"));
@@ -726,6 +744,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`POST /api/agent/v1/requests/<id>/invite-link` and `POST /api/agent/v1/requests/<id>/invite-link/revoke` need the `send` scope");
     expect(line).toContain("same owner-only, waiting-only, one-live-link, five-per-rolling-seven-days, seven-day expiry and idempotent-revoke rules as the person's own invite link");
     expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
+  });
+
+  it("documents the agent company-coverage invitation code and the truthful acting sentence (D-443, AGENT-ACT-coverage-invite)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own company-coverage invitation link on a waiting request through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("coverageInviteCode"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`coverageInviteCode`");
+    expect(line).toContain("the same owner-scoped code the person's `/api/company-referrals/mine` returns");
+    expect(line).toContain("omitted when the request is not waiting or has no active invitation");
   });
 
   it("documents the agent account-preferences routes and the truthful acting sentence (D-443, D-911)", () => {

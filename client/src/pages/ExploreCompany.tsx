@@ -33,7 +33,6 @@ import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCo
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
-import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 import { CompanyReplySignal } from "./explore/CompanyReplySignal";
@@ -49,6 +48,10 @@ import type { CompanyAskRequest, CompanyAskRequestInput } from "./explore/Compan
 
 const loadCompanyAskDrawer = () => import("./explore/CompanyAskDrawer");
 const CompanyAskDrawer = lazy(loadCompanyAskDrawer);
+// Refs #5796 (network-public /explore/wipro slow-4G LCP): the jobs catalogue and its warm-path/meanwhile
+// modules load after the door's first paint (and not at all on an empty careers-source state). The hero's
+// LCP and Ask stay first; the built company shell drops from 72 to 58 modulepreloads.
+const CompanyJobs = lazy(() => import("./explore/CompanyJobs").then(module => ({ default: module.CompanyJobs })));
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -252,10 +255,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
                   sources line stays honest about what it could not check; the catalogue read is what the visitor came for,
                   so it renders below it. Only for unavailable: an empty check found nothing, and a not_found has no page. */}
               {COMPANY_JOBS_ENABLED && seoDocument.state === "unavailable"
-                ? <CompanyJobs company={company} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} />
+                ? <Suspense fallback={null}><CompanyJobs company={company} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
                 : null}
             </>
-              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
+              : COMPANY_JOBS_ENABLED ? <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>

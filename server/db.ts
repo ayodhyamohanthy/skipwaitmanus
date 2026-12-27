@@ -6898,10 +6898,10 @@ export async function spendCredits(userId: number, role: WalletRole, input: { cr
   });
 }
 
-export async function createChargebeePaymentIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; tokenCount: number; amount: number; currency: string }) {
+export async function createChargebeePaymentIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; tokenCount: number; amount: number; currency: string; billingSite: "test" | "live" }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const result = await db.insert(paymentFulfillments).values({ provider: "chargebee", providerEventId: `pending:${input.hostedPageId}`, providerHostedPageId: input.hostedPageId, checkoutIntentId: input.checkoutIntentId, userId: input.userId, role: input.role, tokenCount: input.tokenCount, amount: input.amount, currency: input.currency });
+  const result = await db.insert(paymentFulfillments).values({ provider: "chargebee", providerEventId: `pending:${input.hostedPageId}`, providerHostedPageId: input.hostedPageId, checkoutIntentId: input.checkoutIntentId, userId: input.userId, role: input.role, tokenCount: input.tokenCount, amount: input.amount, currency: input.currency, billingSite: input.billingSite });
   return { id: Number(result[0].insertId), hostedPageId: input.hostedPageId };
 }
 
@@ -8695,9 +8695,16 @@ export async function getReferrerHome(userId: number, now: Date = new Date()) {
     allocated = counts.get(userId) ?? 0;
     const claimed = await db.select({ requestId: referralTransitionEvents.referralRequestId }).from(referralTransitionEvents).where(and(eq(referralTransitionEvents.actorUserId, userId), gte(referralTransitionEvents.createdAt, monthStartUtc(now)), or(eq(referralTransitionEvents.action, "claim"), eq(referralTransitionEvents.action, "approve"), and(eq(referralTransitionEvents.action, "review"), eq(referralTransitionEvents.resultingStatus, "approved"))))).groupBy(referralTransitionEvents.referralRequestId);
     used = claimed.length;
-    const fresh = await listCompanyReferralInboxByState(userId, "new");
-    waiting = fresh.length;
-    expiringSoon = fresh.filter(row => { const at = row.expiresAt ? Date.parse(row.expiresAt) : NaN; return Number.isFinite(at) && at - now.getTime() <= 86_400_000 && at > now.getTime(); }).length;
+    // REFERRER-home-waiting-truth: scope=new drops an ask the moment the referrer saves it, so counting it alone
+    // reports a clear queue while /queue still lists the ask - and this number is the read model /queue follows for
+    // capacity, so an understated count is worse here than on the home label. Both lists are pending asks the
+    // referrer can still act on; the union is deduped by id so one ask is never counted twice.
+    const [fresh, saved] = await Promise.all([listCompanyReferralInboxByState(userId, "new"), listCompanyReferralInboxByState(userId, "saved")]);
+    const pendingById = new Map<number, (typeof fresh)[number]>();
+    for (const row of [...fresh, ...saved]) if (row.status === "pending") pendingById.set(Number(row.id), row);
+    const pending = Array.from(pendingById.values());
+    waiting = pending.length;
+    expiringSoon = pending.filter(row => { const at = row.expiresAt ? Date.parse(row.expiresAt) : NaN; return Number.isFinite(at) && at - now.getTime() <= 86_400_000 && at > now.getTime(); }).length;
   }
   return buildReferrerHome({ verified, paused: Boolean(profile?.paused), capacity: profile?.referralCapacity ?? 3, allocated, usedThisMonth: used, waiting, expiringSoon });
 }

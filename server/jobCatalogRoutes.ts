@@ -15,7 +15,7 @@ import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
-import { seedJobSourcesIfMissing } from "./jobSources/seed";
+import { reconcileSeededJobSources } from "./jobSources/seed";
 import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
 import { createDrizzleCatalogSyncStore, boardCursorOffset, boardEndedAtCap, boardReadWholeEver, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
@@ -981,14 +981,16 @@ export function sourceLookupWithSeed<T>(
   seed: () => Promise<unknown>,
   publish?: (source: T) => Promise<boolean>,
 ): (companyId: number) => Promise<T | null> {
+  // JOBS-seed-authoritative (owner, 27 Dec 2026): the seed runs on the first lookup of the process whether or not this
+  // company has a source, because for the sources the seed names it is the authority - an entry carries an evidence URL
+  // and a date, and a row in the database may be a mistake nobody remembers making. It stays memoized, so the cost is one
+  // pass per process and later lookups pay nothing. A seed that throws does not take the page down: the read continues
+  // with whatever the database holds.
   let seeded: Promise<boolean> | null = null;
   return async (companyId) => {
+    seeded ??= seed().then(() => true, (error: unknown) => { seeded = null; captureServerError(error, { lane: "job-catalog-seed-on-read" }); return false; });
+    await seeded;
     let found = await getSource(companyId);
-    if (!found) {
-      seeded ??= seed().then(() => true, (error: unknown) => { seeded = null; captureServerError(error, { lane: "job-catalog-seed-on-read" }); return false; });
-      if (!(await seeded)) return null;
-      found = await getSource(companyId);
-    }
     // An unverified row is not admitted to the catalog sync, so opening the page must not publish it either: it is
     // served as registered-and-unverified, which the route can now say out loud.
     if (!found || !publish || (found as { status?: string }).status === "unverified") return found;
@@ -1021,7 +1023,24 @@ export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogSto
     findCompanyBySlug: async (slug: string) => (await lazy()).findCompanyBySlug(slug),
     getSourceForCompany: sourceLookupWithSeed(
       async (companyId: number) => (await lazy()).getSourceForCompany(companyId),
-      async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+      async () => {
+      const db = await getDb();
+      if (!db) return;
+      const reconciled = await reconcileSeededJobSources(db);
+      // A conflict is two sources disagreeing about one company, and nothing here resolves it: it is reported so a person
+      // can settle it, because the seed winning over a working row would be as wrong as the row winning over the seed.
+      for (const conflict of reconciled.conflicts) {
+        captureServerError(new Error(`seed and job source disagree for ${conflict.companySlug}`), {
+          lane: "job-sources-seed-conflict",
+          companySlug: conflict.companySlug,
+          keptProvider: conflict.keptProvider,
+          keptBoardToken: conflict.keptBoardToken,
+          seededProvider: conflict.seededProvider,
+          seededBoardToken: conflict.seededBoardToken,
+          reason: conflict.reason,
+        });
+      }
+    },
       createSeededSourcePublisher(),
     ),
     listCatalogJobs: async (companyId: number) => (await lazy()).listCatalogJobs(companyId),
@@ -1054,7 +1073,24 @@ export function registerJobCatalogRoutesWithDrizzle(
       findCompanyBySlug: async (slug) => (await store()).findCompanyBySlug(slug),
       getSourceForCompany: sourceLookupWithSeed(
         async (companyId) => (await store()).getSourceForCompany(companyId),
-        async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+        async () => {
+          // JOBS-seed-authoritative: the same authoritative pass as the other wiring, so the production route repairs a
+          // wrong row on the next read. Conflicts are reported, never resolved here.
+          const db = await getDb();
+          if (!db) return;
+          const reconciled = await reconcileSeededJobSources(db);
+          for (const conflict of reconciled.conflicts) {
+            captureServerError(new Error(`seed and job source disagree for ${conflict.companySlug}`), {
+              lane: "job-sources-seed-conflict",
+              companySlug: conflict.companySlug,
+              keptProvider: conflict.keptProvider,
+              keptBoardToken: conflict.keptBoardToken,
+              seededProvider: conflict.seededProvider,
+              seededBoardToken: conflict.seededBoardToken,
+              reason: conflict.reason,
+            });
+          }
+        },
         createSeededSourcePublisher(),
       ),
       listCatalogJobs: async (companyId) => (await store()).listCatalogJobs(companyId),

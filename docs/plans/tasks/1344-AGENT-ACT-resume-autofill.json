@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-resume-autofill",
   "branch": "agent/queue/agent-act-resume-autofill",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1009",
   "dependsOn": [],
   "epic": "ROADMAP",

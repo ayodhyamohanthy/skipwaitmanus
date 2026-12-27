@@ -9,10 +9,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { PRE_ACCEPT_QUESTION_ERRORS } from "../shared/preAcceptQuestion";
 import { AskReconfirmError } from "./db";
+import * as db from "./db";
+import { createSeekerAgentSourceDeps } from "./seekerAgentDeps";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { PlanLimitError } from "./planGates";
 import { RequestShareStoreError } from "./requestShareStore";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
+
+// AGENT-ACT-coverage-invite: the deps-level projection test drives listRequests without a database;
+// the shared review-state layer is a pass-through here so the test sees exactly the projected row.
+vi.mock("./agentRequestReviewState", async importOriginal => {
+  const actual = await importOriginal<typeof import("./agentRequestReviewState")>();
+  return {
+    ...actual,
+    applyAgentRequestReviewState: async ({ rows }: { rows: Array<Record<string, unknown>> }) => rows.map(row => ({ ...row, reviewState: null })),
+  };
+});
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -1760,5 +1772,103 @@ describe("AGENT-ACT-profile: the grant owner's own profile, setup and work items
       "agent.profile", "agent.profile_update", "agent.profile_setup_update",
       "agent.work_item_create", "agent.work_item_update", "agent.work_item_delete",
     ]);
+  });
+});
+
+describe("AGENT-ACT-coverage-invite: the owner's company-coverage invitation link through the agent API (D-443)", () => {
+  const waitingRow = (overrides: Record<string, unknown> = {}) => ({
+    id: 51,
+    title: "Senior Designer",
+    targetRoleUrl: "https://jobs.wipro.com/role/51",
+    companyDomain: "wipro.com",
+    compensation: null,
+    status: "pending",
+    referrerId: null,
+    waitingForCoverage: true,
+    referrerMessage: null,
+    unreadMessageCount: 0,
+    attachmentCount: 0,
+    createdAt: new Date("2026-12-20T10:00:00Z"),
+    updatedAt: new Date("2026-12-21T10:00:00Z"),
+    ...overrides,
+  });
+  const asReferrals = (rows: Array<Record<string, unknown>>) =>
+    rows as unknown as Awaited<ReturnType<typeof db.listJobSeekerCompanyReferrals>>;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("projects the owner's active coverage code onto their own waiting request row", async () => {
+    vi.spyOn(db, "listJobSeekerCompanyReferrals").mockResolvedValue(asReferrals([waitingRow()]));
+    const codes = vi.spyOn(db, "listActiveCoverageInviteCodesForRequests").mockResolvedValue(new Map([[51, "code-51"]]));
+    const { listRequests } = createSeekerAgentSourceDeps();
+    const rows = await listRequests(7);
+    expect(codes).toHaveBeenCalledWith(7, [51]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 51, coverageInviteCode: "code-51" });
+  });
+
+  it("carries no code on a covered, non-waiting or referrer-assigned row", async () => {
+    const rows = [
+      waitingRow({ id: 51 }),
+      waitingRow({ id: 52, waitingForCoverage: false }),
+      waitingRow({ id: 53, status: "approved", referrerId: 88 }),
+      waitingRow({ id: 54, waitingForCoverage: 0 }),
+    ];
+    vi.spyOn(db, "listJobSeekerCompanyReferrals").mockResolvedValue(asReferrals(rows));
+    const codes = vi.spyOn(db, "listActiveCoverageInviteCodesForRequests").mockResolvedValue(
+      new Map([[51, "code-51"], [52, "code-52"], [53, "code-53"], [54, "code-54"]]),
+    );
+    const { listRequests } = createSeekerAgentSourceDeps();
+    const listed = await listRequests(7);
+    expect(codes).toHaveBeenCalledWith(7, [51]);
+    expect(listed.find(row => row.id === 51)).toMatchObject({ coverageInviteCode: "code-51" });
+    for (const id of [52, 53, 54]) {
+      expect("coverageInviteCode" in (listed.find(row => row.id === id) ?? {})).toBe(false);
+    }
+  });
+
+  it("never attaches a code that is not the lookup's answer for that row", async () => {
+    vi.spyOn(db, "listJobSeekerCompanyReferrals").mockResolvedValue(asReferrals([waitingRow({ id: 51 })]));
+    vi.spyOn(db, "listActiveCoverageInviteCodesForRequests").mockResolvedValue(new Map([[999, "foreign-code"]]));
+    const { listRequests } = createSeekerAgentSourceDeps();
+    const rows = await listRequests(7);
+    expect(rows).toHaveLength(1);
+    expect("coverageInviteCode" in rows[0]).toBe(false);
+  });
+
+  it("does not call the invite read when no request is waiting for coverage", async () => {
+    vi.spyOn(db, "listJobSeekerCompanyReferrals").mockResolvedValue(asReferrals([waitingRow({ waitingForCoverage: false })]));
+    const codes = vi.spyOn(db, "listActiveCoverageInviteCodesForRequests").mockResolvedValue(new Map());
+    const { listRequests } = createSeekerAgentSourceDeps();
+    const rows = await listRequests(7);
+    expect(codes).not.toHaveBeenCalled();
+    expect("coverageInviteCode" in rows[0]).toBe(false);
+  });
+
+  it("still lists the row without a code when the invite projection fails", async () => {
+    vi.spyOn(db, "listJobSeekerCompanyReferrals").mockResolvedValue(asReferrals([waitingRow()]));
+    vi.spyOn(db, "listActiveCoverageInviteCodesForRequests").mockRejectedValue(new Error("coverage read failed"));
+    const { listRequests } = createSeekerAgentSourceDeps();
+    const rows = await listRequests(7);
+    expect(rows).toHaveLength(1);
+    expect("coverageInviteCode" in rows[0]).toBe(false);
+  });
+
+  it("answers the same code on GET /api/agent/v1/requests and keeps the whitelist closed", async () => {
+    const withCode = makeApp({ rows: [sourceRow({ status: "pending", waitingForCoverage: true, referrerId: null, coverageInviteCode: "code-51" })] });
+    const ok = await request(withCode.app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.requests[0].coverageInviteCode).toBe("code-51");
+    expect(JSON.stringify(ok.body)).not.toMatch(/referrerId|referrerName|referrerTitle|Priya Sharma|Design Lead/);
+
+    const without = makeApp({ rows: [sourceRow()] });
+    const none = await request(without.app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(none.status).toBe(200);
+    expect("coverageInviteCode" in none.body.requests[0]).toBe(false);
+
+    const odd = makeApp({ rows: [sourceRow({ coverageInviteCode: 12345 })] });
+    const notString = await request(odd.app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
+    expect(notString.status).toBe(200);
+    expect("coverageInviteCode" in notString.body.requests[0]).toBe(false);
   });
 });
