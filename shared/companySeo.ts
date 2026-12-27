@@ -243,6 +243,9 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
     // Only a marked stale copy may be past its validity, and only a copy that is not stale may claim to be current.
     if (!stale && expires <= now) issue("Document generation/expiry must be current, ordered and bounded to six hours");
     if (stale && document.indexable) issue("A stale document is never indexable");
+    // And the marker is only ever true of a copy that has actually gone past its validity: a current page never says
+    // it is old, because a marker that shows up on a fresh page teaches people to ignore it when it is real.
+    if (stale && expires > now) issue("A stale document is a copy past its validity");
     if (!payloadFits(document)) issue("Public document exceeds 256 KiB UTF-8");
     if (document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
     if (document.state === "not_found") return;
