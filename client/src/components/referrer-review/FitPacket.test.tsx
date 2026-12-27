@@ -4,9 +4,11 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FitPacket } from "./FitPacket";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
+const auth = vi.hoisted(() => ({ getToken: vi.fn().mockResolvedValue("test-token") }));
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ getToken: vi.fn().mockResolvedValue("test-token") }),
+  useAuth: () => ({ getToken: auth.getToken }),
 }));
 
 const packet = (over: Record<string, unknown> = {}) => ({
@@ -104,5 +106,15 @@ describe("FitPacket", () => {
     stubFetch({ requestId: 9, verified: [{ key: "score", label: "Strong fit" }] });
     render(<FitPacket requestId={9} />);
     expect(await screen.findByText("We could not load the fit packet.")).toBeTruthy();
+  });
+
+  it("raises the work-email step-up signal when the fit packet read is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    stubFetch({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, false, 403);
+    render(<FitPacket requestId={9} />);
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });
