@@ -45,7 +45,10 @@ describe("app toast focus order", () => {
         action: { label: "Other ways to sign in", onClick: () => {} },
       });
     });
-    const toastItem = await screen.findByText(/We couldn't reach SkipWait/);
+    // AppToaster is a lazy component behind Suspense (PERF-phone-budget-2500), so the toast cannot render until its
+    // chunk resolves. The default 1s findBy window is shorter than that on a loaded runner, which is how this went red
+    // on 3804bda40 without anything in that merge touching a toast. Wait as long as the page does above.
+    const toastItem = await screen.findByText(/We couldn't reach SkipWait/, undefined, { timeout: 10_000 });
     // DOM order is the forward tab order: the routed page and its controls come before the toast region.
     expect(giveReferral.compareDocumentPosition(toastItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     document.getElementById("sw-skip-link")?.focus();
