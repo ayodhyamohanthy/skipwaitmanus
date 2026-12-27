@@ -5,6 +5,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
+// D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
+const fullText = readFileSync(path.join(__dirname, "..", "client/public/llms-full.txt"), "utf8");
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
@@ -1151,5 +1153,44 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("promises no acceptance or referral");
     expect(line).toContain("omits foreign and blocked rows before its 25-row cap and `truncated` count");
     expect(line).toContain("legacy `sw_` tokens keep the old output without `reviewState`");
+  });
+});
+
+// D-1367: the long companion file at /llms-full.txt must state the same live truth as /llms.txt — a
+// second agent-facing file that drifts is the defect this pins shut.
+describe("llms-full.txt (D-1367)", () => {
+  it("states the founder-locked referrer sign-in rule, not the retired one-time-code-only sentence", () => {
+    const referrer = fullText.split("\n").find(entry => entry.includes('Employees ("referrers")'));
+    expect(referrer).toBeDefined();
+    expect(referrer).toContain("sign in only with their work email");
+    expect(referrer).toContain("one-time code");
+    expect(referrer).toContain("one-click sign-in link");
+    expect(referrer).toContain("work-email passkey");
+    expect(referrer).toContain("work-email password set after the first sign-in");
+    expect(referrer).toContain("never a personal email or a social login");
+    expect(fullText).not.toContain("sign in only with a one-time code sent to their work email");
+    const faq = fullText.split("\n").find(entry => entry.startsWith("- How do employees sign in?"));
+    expect(faq).toBeDefined();
+    expect(faq).toContain("work-email passkey");
+    expect(faq).toContain("work-email password set after the first sign-in");
+    expect(faq).toContain("never a personal email or a social login");
+  });
+
+  it("states the live-grant acting sentence and the real grant scope names (D-178, D-444, D-780)", () => {
+    expect(fullText).toContain("only under that person's own live grant");
+    expect(fullText).not.toContain("only inside that person's own signed-in account");
+    const grant = fullText.split("\n").find(entry => entry.includes("A grant has scopes"));
+    expect(grant).toBeDefined();
+    expect(grant).toContain("`lookup`, `draft` and `send`");
+    expect(grant).toContain("OAuth-connected assistant starts with `lookup` and `draft`");
+    expect(grant).toContain("personal grant key created under `/agents` can include `send`");
+    expect(fullText).not.toContain("read, draft and send");
+    expect(fullText).not.toContain("scopes (read and draft)");
+  });
+
+  it("uses the same waiting-request sentence as llms.txt and the no-guarantee statement", () => {
+    expect(fullText).toContain("it reaches the first employee there who verifies a work email");
+    expect(fullText).not.toContain("and is delivered when one can");
+    expect(fullText).toContain("No referral or interview is guaranteed.");
   });
 });
