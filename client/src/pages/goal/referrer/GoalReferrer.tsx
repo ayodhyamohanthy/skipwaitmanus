@@ -26,6 +26,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
@@ -52,6 +53,18 @@ function pendingWorkEmailHandoff() {
 
 function markWorkEmailHandoff(marker: typeof WORK_EMAIL_PENDING_LANDING | typeof WORK_EMAIL_LANDED) {
   try { window.sessionStorage.setItem(WORK_EMAIL_SIGN_IN_KEY, marker); } catch { /* storage is best effort */ }
+}
+
+type CompanyFetchFailure = Error & { status?: number };
+
+/** REFER-claimed-review-load-error (D-1345): an honest sentence for a failed request read (never "not available"). */
+function claimedReadFailureMessage(reason: unknown): string {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (offline) return "You are currently offline. Check your connection and try again.";
+  const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror/i.test(reason.message));
+  if (network) return "Unable to reach the server. Please check your connection and try again.";
+  const message = reason instanceof Error ? reason.message.trim() : "";
+  return message || "We could not load this private request. Try again.";
 }
 
 function Kicker({ children }: { children: string }) {
@@ -355,6 +368,9 @@ export default function GoalReferrer() {
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
   const [inboxError, setInboxError] = useState("");
+  // REFER-claimed-review-load-error (D-1345): a failed claimed-request read can be retried, except a 404.
+  const [claimedRetryable, setClaimedRetryable] = useState(false);
+  const [claimedAttempt, setClaimedAttempt] = useState(0);
   const [workEmailError, setWorkEmailError] = useState("");
   const [coverageRewardMessage, setCoverageRewardMessage] = useState("");
   const [employeeEnrollmentReady, setEmployeeEnrollmentReady] = useState(false);
@@ -383,8 +399,21 @@ export default function GoalReferrer() {
   const companyFetch = async (path: string, init?: RequestInit) => {
     const token = await getToken();
     const response = await fetch(path, { ...init, headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: "include" });
-    const payload = await readApiJson<CompanyResponse>(response, "We could not complete that private company request");
-    if (!response.ok) throw new Error(payload.error || "We could not complete that private company request");
+    let payload: CompanyResponse;
+    try {
+      payload = await readApiJson<CompanyResponse>(response, "We could not complete that private company request");
+    } catch (reason) {
+      // Keep the status so a 404 can be told apart from a failed read (REFER-claimed-review-load-error, D-1345).
+      const failure: CompanyFetchFailure = reason instanceof Error ? reason : new Error("We could not complete that private company request");
+      failure.status = response.status;
+      throw failure;
+    }
+    if (isWorkEmailCodeRequired(response.status, payload as Record<string, unknown>)) notifyWorkEmailCodeRequired();
+    if (!response.ok) {
+      const failure: CompanyFetchFailure = new Error(payload.error || "We could not complete that private company request");
+      failure.status = response.status;
+      throw failure;
+    }
     return payload;
   };
 
@@ -413,14 +442,34 @@ export default function GoalReferrer() {
     const path = hasClaimedRequestId ? `/api/company-referrals/${claimedRequestId}` : "/api/company-referrals/inbox";
     void companyFetch(path).then(payload => {
       if (!active) return;
-      if (hasClaimedRequestId) { setClaimedRequest(payload.request || null); setActiveDocument(0); }
+      if (hasClaimedRequestId) {
+        if (payload.request) { setClaimedRequest(payload.request); setActiveDocument(0); }
+        else { setClaimedRetryable(true); setInboxError("We could not load this private request. Try again."); }
+      }
     }).catch((error: unknown) => {
       if (!active) return;
-      if (hasClaimedRequestId) setInboxError("This private request is not available to your verified employee account.");
-      else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
+      if (hasClaimedRequestId) {
+        // REFER-claimed-review-load-error (D-1345): only a 404 says the request is not available to this account;
+        // every other failure keeps the server's own message (or an honest offline/network sentence) and can be retried.
+        if ((error as CompanyFetchFailure | null)?.status === 404) {
+          setClaimedRetryable(false);
+          setInboxError("This private request is not available to your verified employee account.");
+        } else {
+          setClaimedRetryable(true);
+          setInboxError(claimedReadFailureMessage(error));
+        }
+      } else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
     }).finally(() => { if (active) setInboxReady(true); });
     return () => { active = false; };
-  }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view]);
+  }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view, claimedAttempt]);
+
+  const retryClaimedRequest = () => {
+    if (!hasClaimedRequestId) return;
+    setClaimedRetryable(false);
+    setInboxError("");
+    setInboxReady(false);
+    setClaimedAttempt(value => value + 1);
+  };
 
   useEffect(() => {
     if (!isSignedIn || !verified || !employeeEnrollmentReady || workEmailError || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
@@ -457,9 +506,12 @@ export default function GoalReferrer() {
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">
-          {inboxReady
-            ? <p role="alert" className={alertClass}>{inboxError || "This private request is not available to your verified employee account."}</p>
-            : <GoalSkeletonRows density="company" count={3} />}
+          {inboxReady ? (
+            <>
+              <p role="alert" className={alertClass}>{inboxError || "This private request is not available to your verified employee account."}</p>
+              {claimedRetryable ? <div className="mt-4"><GoalButton variant="primary" size="sm" onClick={retryClaimedRequest}>Try again</GoalButton></div> : null}
+            </>
+          ) : <GoalSkeletonRows density="company" count={3} />}
         </div>
       </ReviewFrame>
     );
