@@ -229,7 +229,8 @@ jobs:
           # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
           # A probe runs the ask-and-accept journey only, and only on the tier's large Android: one session, one click.
           probe_args=()
-          if [ -n "${DEVICE_RADIO_PROBE:-}" ]; then probe_args=(-g "seeker asks for a referral and the referrer accepts it"); fi
+          if [ "${DEVICE_RADIO_PROBE:-}" = "suspended" ]; then probe_args=(-g "a suspended account is told the rule");
+          elif [ -n "${DEVICE_RADIO_PROBE:-}" ]; then probe_args=(-g "seeker asks for a referral and the referrer accepts it"); fi
           timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
             playwright test "${probe_args[@]}" < /dev/null
           code=$?
