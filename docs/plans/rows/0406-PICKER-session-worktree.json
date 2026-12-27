@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-session-worktree",
+  "title": "Two sessions on one machine never share a working folder: every printed worktree path carries the session tag, and an existing folder with uncommitted changes is reported, not reused (D-388)",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-session-worktree.md",
+  "tier": 2,
+  "lane": "picker-session-worktree",
+  "branch": "agent/queue/picker-session-worktree",
+  "status": "done",
+  "syncedTo": "D-388",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskText.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskWorktree.test.ts",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-session-worktree.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-388). scripts/nextTaskText.mjs prints ../skipwaitmanus-wt/<slug> (and -fix, architect- forms) for every session; D-178.read (Qoder · 2b1b) stopped because another session was writing uncommitted files in that folder. Printed folder name only; branches, claims and markers unchanged. Shares scripts/next-task.mjs with HYGIENE-picker-bootstrap and PICKER-network-retry (D-314). Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

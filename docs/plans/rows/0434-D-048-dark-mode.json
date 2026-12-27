@@ -1,0 +1,31 @@
+{
+  "id": "D-048-dark-mode",
+  "title": "Light and dark mode across the goal UI: dark tokens, a per-device toggle, light unchanged and the default (#646)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-dark-mode.md",
+  "tier": 2,
+  "lane": "design-theme",
+  "branch": "agent/queue/d048-dark-mode-20261224",
+  "status": "done",
+  "syncedTo": "D-413",
+  "dependsOn": [
+    "SHELL-focus-clearance",
+    "D-048-K-kit"
+  ],
+  "note": "Owner hold, recorded as D-230 (Oct 28): PR #766 stays draft; do not merge it and do not run --landed on it - a slot claim is not landing authorization, and this CLI's only release path writes a false Landed marker. Built and passing on head fc6072a4 (do not rebuild): the 27-token client/src/styles/goalDark.css, its R9 admission and fixtures in scripts/designTokenAuditCore.mjs, the switchable provider, sw-theme persistence and the pre-paint script; node scripts/design-token-audit.mjs exits 0 there, so D-224's contract is met. Open before the owner accepts: containment (html.dark still restyles the legacy kit surfaces; neither client/index.html:9 nor ThemeContext.tsx tests a route), the reported 1.19-1.67:1 cross-fade dip, and both-mode 1280/390 captures of every rendered state including fictional signed-in fixtures per admitted route. status owner parks the row so the picker stops handing that landing to the next idle session - the D-216 precedent used to hold draft PR #710; the owner's answer to the D-230 question returns it to the queue. Background: owner direction relayed in #645/#646 ('Have light and dark mode', 'In our platform'); the dark colour counterpart was approved Oct 25 00:52 IST (verified mark #60A5FA, commit #FAFAFA, light palette pixel-unchanged, no default or system-follow change). Tier 2: visual only. D-333 (3), owner in session Nov 13: \"Release shell parts only\", so this row stays owner. Release condition (D-321 rule 2): D-048-K-kit lands, because html.dark still restyles the legacy kit surfaces (D-230's containment item), or the owner says otherwise. D-413 (2): owner chose to wait for the kit removal; releases only after D-048-K-kit lands.",
+  "owns": [
+    "client/src/styles/goalDark.css",
+    "client/src/contexts/themeContext.test.tsx",
+    "client/src/components/goal/goalTheme.test.tsx",
+    "client/src/index.css (switch only)",
+    "client/src/contexts/ThemeContext.tsx",
+    "client/src/App.tsx (switch only)",
+    "client/src/components/goal/GoalMoreMenu.tsx",
+    "client/src/components/goal/goalMoreMenu.test.tsx",
+    "client/index.html (switch only)",
+    "DESIGN.md",
+    "scripts/designTokenAuditCore.mjs",
+    "scripts/designTokenAudit.test.ts",
+    "design/goal-ui/captures/dark-mode/**"
+  ]
+}

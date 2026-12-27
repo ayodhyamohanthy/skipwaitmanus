@@ -1,0 +1,28 @@
+{
+  "id": "SEARCH-find-every-company",
+  "title": "A company whose name is also a word (Notion, Rippling) is still found as a company (Base, D-431)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 2,
+  "lane": "search-find-every-company",
+  "branch": "agent/queue/search-find-every-company",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [],
+  "owns": [
+    "server/search.ts",
+    "server/searchRoutes.ts",
+    "server/companyDiscovery.ts",
+    "server/companyDiscoverySources.ts",
+    "server/companyDiscoverySources.test.ts",
+    "server/companyDiscovery.test.ts",
+    "server/search.test.ts",
+    "shared/search.ts",
+    "client/src/pages/explore/universalSearch.ts",
+    "client/src/pages/explore/useCompanySearch.ts",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Live Dec 1: 'Notion' and 'Rippling' returned nothing (read as job titles).",
+  "epic": "ROADMAP"
+}
