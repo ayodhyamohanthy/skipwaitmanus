@@ -5,7 +5,8 @@ import { collectInvoicePayment, listPaymentSources, paymentMethodFromSource } fr
 import { availablePriceIds, clearPriceAvailabilityCache, isPriceAvailable, itemPriceMatches } from "./billingAvailability";
 import { createChangeCheckout, createPackCheckout, createPlanCheckout, pauseAtTermEnd, retrieveItemPrice, scheduleSubscriptionChange } from "./chargebeeSubscriptionApi";
 
-const credentials = { site: "fixture-test", apiKey: "fixture-key" };
+// LIVE billing: these cases pin the Razorpay-safe rewrite (BILLING-checkout-host), which applies to LIVE only.
+const credentials = { site: "fixture-test", apiKey: "fixture-key", environment: "live" as const };
 type Call = { url: string; method: string; form: URLSearchParams | null };
 let calls: Call[];
 

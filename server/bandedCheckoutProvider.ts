@@ -37,7 +37,7 @@ async function open(credentials: ChargebeeCredentials, path: string, form: URLSe
   // Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts).
   const body = await chargebeeRequest(credentials, { method: "POST", path, form, timeoutMs: 25_000, idempotencyKey }, hostedPageSchema);
   // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
-  return { checkoutUrl: publicCheckoutUrl(body.hosted_page.url), hostedPageId: body.hosted_page.id };
+  return { checkoutUrl: publicCheckoutUrl(body.hosted_page.url, { environment: credentials.environment }), hostedPageId: body.hosted_page.id };
 }
 
 /** A new monthly subscription to one banded plan item price; it renews until cancelled (no fixed cycle count). */

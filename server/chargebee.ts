@@ -322,7 +322,7 @@ export function buildCheckoutForm(input: { itemPriceId: ChargebeeTokenPackId; qu
   return form;
 }
 
-export async function createChargebeeCheckout(input: { itemPriceId: ChargebeeTokenPackId; quantity?: number; email?: string; firstName?: string; lastName?: string; billingAddress?: ChargebeeBillingAddress; site?: string; apiKey?: string; redirectUrl: string; cancelUrl: string; checkoutIntentId?: string }) {
+export async function createChargebeeCheckout(input: { itemPriceId: ChargebeeTokenPackId; quantity?: number; email?: string; firstName?: string; lastName?: string; billingAddress?: ChargebeeBillingAddress; site?: string; apiKey?: string; environment?: "test" | "live"; redirectUrl: string; cancelUrl: string; checkoutIntentId?: string }) {
   const site = input.site ?? process.env.CHARGEBEE_SITE ?? "skipwait-test";
   const apiKey = input.apiKey ?? process.env.CHARGEBEE_API_KEY;
   if (!apiKey) throw new Error("Chargebee API key is not configured");
@@ -351,7 +351,7 @@ export async function createChargebeeCheckout(input: { itemPriceId: ChargebeeTok
   const hostedPageId = hostedPage?.id;
   if (typeof checkoutUrl !== "string" || typeof hostedPageId !== "string") throw new Error("Chargebee returned an incomplete hosted checkout");
   // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
-  return { checkoutUrl: publicCheckoutUrl(checkoutUrl), hostedPageId, checkoutIntentId, customerId: typeof hostedPage?.customer?.id === "string" ? hostedPage.customer.id : undefined };
+  return { checkoutUrl: publicCheckoutUrl(checkoutUrl, { environment: input.environment }), hostedPageId, checkoutIntentId, customerId: typeof hostedPage?.customer?.id === "string" ? hostedPage.customer.id : undefined };
 }
 
 export async function scheduleChargebeeSubscriptionCancellation(input: { subscriptionId: string; site?: string; apiKey?: string }) {

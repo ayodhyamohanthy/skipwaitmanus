@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBandedPlanPage, createBandedReferralPage } from "./bandedCheckoutProvider";
 
-const credentials = { site: "fixture-test", apiKey: "fixture-key" };
+// LIVE billing: these cases pin the Razorpay-safe rewrite (BILLING-checkout-host), which applies to LIVE only.
+const credentials = { site: "fixture-test", apiKey: "fixture-key", environment: "live" as const };
 const urls = { redirectUrl: "https://skipwait.me/plans?payment=pending", cancelUrl: "https://skipwait.me/plans?payment=cancelled" };
 
 function stubProvider() {

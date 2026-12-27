@@ -5,7 +5,9 @@
 import { z } from "zod";
 import { resolveBillingEnvironment, resolveChargebeeRuntime } from "./chargebeeEnvironment";
 
-export type ChargebeeCredentials = { site: string; apiKey: string };
+/** `environment` is set when the caller resolved the billing pair (server/chargebeeEnvironment.ts); a hosted
+ * page's host rewrite depends on it (BILLING-checkout-host-env), so it travels with the credentials. */
+export type ChargebeeCredentials = { site: string; apiKey: string; environment?: "test" | "live" };
 /** The configured billing site; `environment` keeps test and live ids apart in our tables. */
 export type ChargebeeSite = ChargebeeCredentials & { environment: "test" | "live" };
 
