@@ -196,6 +196,16 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(screen.queryByText(/A accept and connect/)).toBeNull();
   });
 
+  // REFER-conversation-touch-targets (D-1311, DEVICE_PRINCIPLES §1 rule 2): the queue detail's Job posting link is
+  // a 16px text box on a phone; it gets a 44px phone box (max-gdesk:min-h-11) with desktop unchanged.
+  it("gives the queue Job posting link a 44px phone target", async () => {
+    stubFetch();
+    await openFirstRequest();
+    const job = await screen.findByRole("link", { name: /jobs\.quillmint\.example\/product-designer/ });
+    expect(job.className).toContain("max-gdesk:min-h-11");
+    expect(job.className).toContain("max-gdesk:inline-flex");
+  });
+
   // REFER-accept-ethics-target (D-437, DEVICE_PRINCIPLES §1 rule 2): the official-process line is the last gate before
   // Accept; at two-line phone widths the label is 40px tall. It takes a 44px phone box while desktop keeps today's height.
   it("gives the official-process line a 44px phone box", async () => {
