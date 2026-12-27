@@ -394,11 +394,10 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   // says when they were last checked, still noindex and still with a way forward - no dead end.
   await page.goto(`/explore/${slugs.expired}`);
   await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
-  // What a person sees on this door is the server-rendered check line, which carries the old check time by itself:
-  // "Careers check: <date>. This check covers the checked sources, not every company opening." (shared/companySeoHtml).
-  // The job title and the marked document are asserted at the API above, where the served document is parsed, and the
-  // schema refuses the stale marker on anything still inside its validity, so a current page can never claim to be old.
-  await expect(page.getByText(/Careers check:/)).toBeVisible();
+  // COMPANY-seo-stale-copy: the marker comes from the document, not from whichever read filled the list, so a door
+  // serving an expired copy says when its listings were last checked. The schema refuses this marker on a document
+  // still inside its validity, so a current page cannot carry it.
+  await expect(page.getByTestId("company-jobs-stale")).toContainText("Listings last checked");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
   await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
 });

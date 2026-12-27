@@ -182,13 +182,16 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   <WarmFirstSection company={{ slug: company.slug, name: company.name }} variant="company" />
   <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
+    {/* COMPANY-seo-stale-copy (owner, 27 Dec 2026): a copy served past its validity says so here, in the jobs section
+        and nowhere else, and it says it from the document itself rather than from whichever read filled the list - so a
+        stale page never looks current, and a current page never carries the line. The schema refuses the marker on a
+        document still inside its validity, so the only way this can render is the way it is meant to. */}
+    {bootstrap?.listingsStale && bootstrap.checkedAt
+      ? <p data-testid="company-jobs-stale" className="mt-2 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(bootstrap.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
+      : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
-      {/* COMPANY-seo-stale-copy (owner, 27 Dec 2026): a copy served past its validity says so here, in the jobs
-          section and nowhere else, so a stale page never looks current. Only a marked copy renders this line. */}
-      {initial.listingsStale && initial.checkedAt
-        ? <p data-testid="company-jobs-stale" className="mt-3 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(initial.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
-        : <p className="mt-3 text-g-meta text-g-ink-3"><GoalNum>{initial.jobs.length}</GoalNum> of <GoalNum>{initial.total}</GoalNum> jobs from the latest source check.{initial.checkedAt ? <> Checked <GoalNum>{formatDay(initial.checkedAt)}</GoalNum>.</> : null}</p>}
+      <p className="mt-3 text-g-meta text-g-ink-3"><GoalNum>{initial.jobs.length}</GoalNum> of <GoalNum>{initial.total}</GoalNum> jobs from the latest source check.{initial.checkedAt ? <> Checked <GoalNum>{formatDay(initial.checkedAt)}</GoalNum>.</> : null}</p>
       {initial.truncated ? <p className="mt-1 text-g-meta text-g-ink-2">This preview is partial. Open a careers source to see its full list.</p> : null}
       <ul aria-label="Checked careers sources" className="mt-1">{initial.sources.map(source => <li key={source.key}><a href={source.boardUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Open {company.name}’s {source.provider} careers source<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul>
       {query.isError ? <p role="status" className="text-g-meta text-g-ink-2">The latest refresh failed. These jobs remain within their checked source window.</p> : null}
