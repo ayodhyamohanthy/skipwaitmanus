@@ -1,6 +1,6 @@
 # FIX-unit-explore-teardown-flake: a late ask-drawer import started by `Explore` fails the unit job with unhandled `EnvironmentTeardownError` rejections although every test passed
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1368.md) · `agent/queue/fix-unit-explore-teardown-flake` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1372.md) · `agent/queue/fix-unit-explore-teardown-flake` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Main CI on merge `72187a96b` (27 Dec 2026) failed its unit job with 1,835 files and 34,018 tests passing and zero test failures: Vitest reported three unhandled `EnvironmentTeardownError` rejections from `client/src/pages/Explore.tsx` loading the lazy AskDrawer graph (`ExploreAskDrawer` → `AskDrawer` → `NoShowConsequence`) after the test file's jsdom environment was torn down. The graph is started by two fire-and-forget `import()` calls that `Explore` mounts — the lazy drawer and a post-paint warm-up — with no rejection handler and a leaked inner `setTimeout` in the `requestAnimationFrame` branch. One late chunk load therefore turns a green suite into red main CI, which holds landings and releases (D-082, D-520).
 

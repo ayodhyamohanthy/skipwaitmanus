@@ -7,7 +7,7 @@
   "lane": "fix-unit-explore-teardown-flake",
   "branch": "agent/queue/fix-unit-explore-teardown-flake",
   "status": "todo",
-  "syncedTo": "D-1368",
+  "syncedTo": "D-1372",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
