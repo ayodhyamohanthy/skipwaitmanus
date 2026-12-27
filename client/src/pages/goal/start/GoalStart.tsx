@@ -18,6 +18,7 @@ import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionH
 import { jobLinkPreviewSchema, previewSourceLabel, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { COMPANY_COVERAGE_PATH, companyCoverageExplainer, companyCoverageLine, companyCoverageResponseSchema, normalizeCoverageDomain, type CompanyCoverageResponse } from "@shared/companyCoverage";
+import { MeanwhileCompanies } from "@/pages/explore/MeanwhileCompanies";
 import { trackClarityEvent } from "@/lib/clarity";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
@@ -250,6 +251,16 @@ export default function GoalStart() {
               <StatusLine tone={coverage.state === "covered" ? "pass" : "warn"}>{companyCoverageLine(coverage.state, coverage.companyName)}</StatusLine>
               {companyCoverageExplainer(coverage.state, coverage.companyName) ? (
                 <p data-testid="start-coverage-explainer" className="mt-2 max-w-sm text-g-meta text-g-ink-2">{companyCoverageExplainer(coverage.state, coverage.companyName)}</p>
+              ) : null}
+              {/* #99 + SEEKER-meanwhile (D-456): a company nobody has verified at yet is not a dead end.
+                  The seeker sees up to three companies where a verified employee can review the request
+                  today, with their matching open jobs, before spending a resume here. */}
+              {coverage.state === "waiting" && coverage.companySlug ? (
+                <MeanwhileCompanies
+                  company={{ slug: coverage.companySlug, name: coverage.companyName ?? coverage.companySlug, referrerPresence: "none" }}
+                  title={preview?.roleTitle ?? ""}
+                  ready
+                />
               ) : null}
             </>
           ) : null}
