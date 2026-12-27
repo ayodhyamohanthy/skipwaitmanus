@@ -1,0 +1,28 @@
+{
+  "id": "D-093.capture",
+  "title": "Language capture (D-093): browser language at signup (primary subtag, write-once, under 24 h) and the chosen language as an account setting; one additive guarded migration; switch starts false",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 1,
+  "lane": "i18n-capture",
+  "branch": "agent/queue/d093-capture",
+  "status": "done",
+  "syncedTo": "D-275",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-090-BYOR"
+  ],
+  "owns": [
+    "shared/languages.ts",
+    "shared/languages.test.ts",
+    "shared/accountPreferences.ts",
+    "server/accountPreferences.ts",
+    "server/accountPreferences.test.ts",
+    "server/accountLanguage.ts",
+    "server/accountLanguage.test.ts",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "drizzle/deploy/*_account_language.sql"
+  ],
+  "note": "D-093 packet §5.1. Waits for D-090-BYOR (and through it D-057-session-gate): all three own drizzle/schema.ts and server/schemaReconcile.ts. Does not edit server/db.ts or server/_core/index.ts (optional deps default to server/accountLanguage.ts). LANGUAGE_CAPTURE_ENABLED stays false; only English is visible. Tier 1: independent D-151 review."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "ASK-draft-role-match",
+  "title": "Keep the selected job and its reasons when an older account draft loads on /ask",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-draft-role-match.md",
+  "tier": 2,
+  "syncedTo": "D-1162",
+  "lane": "ask-draft-role-match",
+  "branch": "agent/queue/ask-draft-role-match",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/ask.remoteDraft.test.tsx",
+    "design/goal-ui/captures/ask-draft-role-match/",
+    "docs/plans/ASK-draft-role-match.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1162: a signed-in fixture mixed the prior employer into 6/6 forms and reused reasons for a different role at the same employer in 3/3. Preserve explicit job choices, active edits and plain draft restore. Zero sends; live impact unverified."
+}

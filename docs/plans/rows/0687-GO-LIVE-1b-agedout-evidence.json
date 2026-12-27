@@ -1,0 +1,16 @@
+{
+  "id": "GO-LIVE-1b-agedout-evidence",
+  "title": "Land the aged-out reconciliation coverage-gap evidence test",
+  "row": "D-084",
+  "packet": "docs/plans/GO-LIVE-1b-pass-activation.md",
+  "tier": 2,
+  "lane": "payments",
+  "branch": "agent/queue/agedout-evidence-test",
+  "status": "done",
+  "syncedTo": "D-285",
+  "dependsOn": [],
+  "owns": [
+    "server/agedOutCoverageGap.evidence.test.ts"
+  ],
+  "note": "Evidence-only test (local 2/2 PASS, Oct 24 5:36 IST): a paid checkout older than PENDING_MAX_AGE_MS is invisible to the reconcile job, so no alert fires. Grounds the repair proposal for todo-01M5K14ZT8K9BS7QPZ7WFQMVC1. Test file only, no runtime change. Registered under the Owner one-time grant Oct 24 12:34 IST (iMessage approval of the enumerated six-action registry exception, ask phonemsg-01M5PBJB6H50G3TAE6CXHZQVY1); exhausted on use; wider D-083 restriction intact."
+}

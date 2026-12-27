@@ -1,0 +1,24 @@
+{
+  "id": "D-048-p3-invite",
+  "title": "W4 /invite company request and invite-link panels",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 2,
+  "lane": "d048-referrer-home",
+  "branch": "agent/queue/d048-p3-invite",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-referrer",
+    "ROW20-B",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Invite.tsx",
+    "client/src/pages/goal/invite/**",
+    "design/goal-ui/captures/invite/**"
+  ],
+  "note": "Implementation row from the D-048 referrer packet; flag: goalSurfaceOn('invite').",
+  "epic": "D-048-p3"
+}

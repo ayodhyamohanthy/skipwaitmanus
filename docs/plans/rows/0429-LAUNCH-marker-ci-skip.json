@@ -1,0 +1,16 @@
+{
+  "id": "LAUNCH-marker-ci-skip",
+  "title": "CI skips marker-branch pull requests (reports, review, heartbeat, architect locks, landing slot), which never merge",
+  "row": "LAUNCH",
+  "packet": "docs/plans/LAUNCH-oct25.md",
+  "tier": 2,
+  "lane": "launch-ci",
+  "branch": "agent/queue/launch-marker-ci-skip",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/ciMarkerSkip.test.ts"
+  ],
+  "note": "About 40 of the newest 100 CI runs are marker PRs (#455 agent/reports/log and the lock branches); the picker reads CI from the newest 100 runs, so real pull requests show 'unknown'. Job-level skip on those head refs only; never on push to main or on task branches."
+}

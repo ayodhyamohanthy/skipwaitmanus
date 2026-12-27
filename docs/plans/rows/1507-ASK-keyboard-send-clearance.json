@@ -1,0 +1,30 @@
+{
+  "id": "ASK-keyboard-send-clearance",
+  "title": "Android: the ask composer's Send button's lower 36 of 48 px sit under the sticky bottom navigation while the keyboard is open (issue #5219)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-keyboard-send-clearance.md",
+  "tier": 2,
+  "lane": "ask-keyboard-send-clearance",
+  "branch": "agent/queue/ask-keyboard-send-clearance-20261224",
+  "status": "done",
+  "syncedTo": "D-1246",
+  "dependsOn": [
+    "QA-device-hit-checks"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/components/goal/GoalDrawer.tsx",
+    "client/src/index.css",
+    "client/src/components/goal/goalShell.focusClearance.test.tsx",
+    "client/src/pages/ask.test.tsx",
+    "client/src/pages/GoalSignIn.test.tsx",
+    "design/goal-ui/captures/ask-keyboard-send-clearance/",
+    "docs/plans/ASK-keyboard-send-clearance.md",
+    "docs/plans/tasks/1430-ASK-keyboard-send-clearance.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey ask/send on Android; DEVICE_PRINCIPLES §1 rule 2, D-437, D-153, D-434, D-200, D-085): issue #5219 (open, labels bug,mobile) measured on a real Samsung Galaxy S23 Ultra, Chrome 13.0, production build 922ef22b4 (run 51519200888): with the ask composer focused and the soft keyboard open (layout viewport 384x692, visual viewport 384x382 top=310), the Send referral request button is 229x48 at y 625-673 and the sticky bottom navigation is y 637-693, overlapping the button's lower 36 of 48 px. The send action is the product's core action and its bottom third shares a band with a navigation control. Fix: while the soft keyboard is open on a phone, hide the bottom nav or lift the composer/send action clear of it; keep the bottom nav on every other phone screen and the desktop layout unchanged; check the sign-in form and any other sticky-bottom-nav + keyboard-open action. Red-first tests in goalShell.focusClearance.test.tsx and ask.test.tsx; real-device BrowserStack proof at 360/390 and the sign-in form. No copy, price, money, login, identity, privacy, legal-text, schema, migration, switch, environment key or dependency change. Packet docs/plans/ASK-keyboard-send-clearance.md."
+}

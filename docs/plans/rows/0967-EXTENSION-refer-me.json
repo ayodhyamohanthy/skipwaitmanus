@@ -1,0 +1,25 @@
+{
+  "id": "EXTENSION-refer-me",
+  "title": "Prove unpacked Refer me MV3 extension end-to-end in Chromium and assemble store-ready zip + screenshots (v2, D-426, D-428, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXTENSION-refer-me.md",
+  "tier": 2,
+  "lane": "extension-refer-me",
+  "branch": "agent/queue/extension-refer-me",
+  "status": "done",
+  "syncedTo": "D-545",
+  "dependsOn": [
+    "EXTENSION-handoff",
+    "EXTENSION-mv3-package"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "design/goal-ui/captures/extension-refer-me/**",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/EXTENSION-refer-me.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3) retained QA & store-kit carrier. Done (Claude Sonnet 4.5 · b607, Dec 17): built package (ZIP SHA-256 672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5) loaded unpacked in Chromium on a real Greenhouse job posting; popup job/fallback captures, live /start?jobUrl=...&src=ext receiver resolving Anthropic · 3P Revenue Accounting & Reporting, store listing and one-step founder upload checklist in packet §4. A real toolbar-click activeTab grant, Firefox target and store review remain unverified; upload/fee stays with EXTENSION-store-publish at owner.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}
