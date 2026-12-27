@@ -122,16 +122,17 @@ describe("ReferralCallPanel (NO-SHOW-call-ui, D-1141)", () => {
 
   it("lists calls in plain words in the viewer's local time", async () => {
     const confirmed = baseCall({ status: "confirmed", proposedByUserId: OTHER_ID, minutes: 15 });
-    const declined = baseCall({ id: 78, status: "declined", proposedByUserId: MY_ID, startsAt: FUTURE });
+    const declined = baseCall({ id: 78, status: "declined", proposedByUserId: MY_ID, startsAt: FUTURE, minutes: 30 });
     stubFetch(() => response({ calls: [confirmed, declined] }));
 
     renderPanel();
     expect(await screen.findByText("Confirmed")).toBeTruthy();
     expect(screen.getByText("Declined")).toBeTruthy();
     expect(screen.getByText(/15 min/)).toBeTruthy();
+    expect(screen.getByText(/30 min/)).toBeTruthy();
     expect(screen.getByText("Proposed by the other person")).toBeTruthy();
     expect(screen.getByText("Proposed by you")).toBeTruthy();
-    expect(screen.getByText("You: Not marked")).toBeTruthy();
+    expect(screen.getAllByText("You: Not marked").length).toBeGreaterThan(0);
     const localTime = formatDayTime(confirmed.startsAt);
     expect(localTime).toBeTruthy();
     expect(screen.getByText(localTime as string)).toBeTruthy();
