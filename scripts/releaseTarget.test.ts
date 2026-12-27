@@ -4,7 +4,7 @@
 // step skipped, so it is not a target: production rides on the last tree a journey really ran on, and the deploy
 // output says which commits it stepped over and why.
 import { describe, expect, it } from "vitest";
-import { TARGET_CAP, journeyTestedMainTarget } from "./releaseTarget.mjs";
+import { TARGET_CAP, journeyTestedMainTarget, targetLines } from "./releaseTarget.mjs";
 
 const DEPLOYED = "a".repeat(40);
 const TIP = "b".repeat(40);
@@ -111,5 +111,22 @@ describe("the deploy target has journey evidence", () => {
     expect(got.target).toBeNull();
     expect(got.refused).toContain(String(TARGET_CAP));
     expect(got.gap).toHaveLength(TARGET_CAP);
+  });
+});
+
+describe("the resolver's stdout is the sha and nothing else", () => {
+  // deploy-api.yml does `target=$(node scripts/releaseTarget.mjs ...)`, so anything else on stdout becomes part of the
+  // target string. Run 52152130587 refused a sha it could not parse for exactly that reason.
+  it("prints a bare target on stdout and sends the gap line to stderr", () => {
+    const lines = targetLines({ target: ANCESTOR, gap: [{ sha: TIP, why: "documentation only, so no journey ran on it" }] });
+    expect(lines.stdout).toBe(ANCESTOR);
+    expect(lines.stdout).toMatch(/^[0-9a-f]{40}$/);
+    expect(lines.stderr).toHaveLength(1);
+    expect(lines.stderr[0]).toContain("deploy gap:");
+    expect(lines.stderr[0]).toContain(TIP.slice(0, 9));
+  });
+
+  it("sends nothing to stderr when nothing was skipped", () => {
+    expect(targetLines({ target: ANCESTOR, gap: [] }).stderr).toEqual([]);
   });
 });
