@@ -1,0 +1,22 @@
+{
+  "id": "PITCH-contracts",
+  "title": "Dignified Zero-Begging Pitch Builder: 3-slot factual brief schema, anti-begging tone lint and PITCH_BUILDER_ENABLED = false (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "pitch-contracts",
+  "branch": "agent/queue/pitch-contracts",
+  "status": "done",
+  "syncedTo": "D-556",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/pitchBuilder.ts",
+    "shared/pitchBuilder.test.ts",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(a). Replaces LinkedIn begging with a 3-slot factual composer (shipped work, measurable scope, why this team), deterministic 3/3 readiness meter and non-intrusive tone suggestions.",
+  "priority": "P1",
+  "priorityBy": "D-556"
+}

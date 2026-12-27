@@ -1,0 +1,29 @@
+{
+  "id": "SHARE-waiting-request",
+  "title": "One honest share post per request; only verified employees at that company can act on its link (v1, D-427)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-waiting-request",
+  "branch": "agent/queue/share-waiting-request",
+  "status": "done",
+  "syncedTo": "D-497",
+  "dependsOn": [
+    "SHARE-qa"
+  ],
+  "owns": [
+    "shared/requestSharing.ts (switch only)",
+    "shared/requestSharing.test.ts",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "AGENTS.md",
+    "docs/BUGFREE_GATE.md",
+    "docs/qa/request-sharing.md",
+    "design/goal-ui/captures/request-sharing/"
+  ],
+  "note": "Release parent retained at its v1 position. Six packet-backed children build default off; only this row activates REQUEST_SHARING_ENABLED after composed QA, exact canonical release, 1280/390 captures and 24h scoped Sentry. D-430 founder pitching waits for the full first-experience bar. No price, login, legal, money, external-post or BYOR-switch change. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+  "epic": "ROADMAP"
+}

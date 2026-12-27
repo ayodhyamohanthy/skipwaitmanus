@@ -1,0 +1,20 @@
+{
+  "id": "AGENT-PAY-contracts",
+  "title": "Agent payment & spend grants: strict Zod schemas for bounded paid-balance spend and Chargebee hosted-checkout preparation (AGENT_PAYMENT_GRANTS_ENABLED = false) (D-443, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "agent-pay-contracts",
+  "branch": "agent/queue/agent-pay-contracts",
+  "status": "done",
+  "syncedTo": "D-481",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/agentPaymentGrants.ts",
+    "shared/agentPaymentGrants.test.ts",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (6)(c), packet Feature 3. Closes docs/AGENT_READY.md §5 gap: user-bounded maxReferralsPerGrant (0..10), allowedBands, quote-locked spend, and hosted-checkout URL preparation (human completes 3DS; agent never sees card data)."
+}

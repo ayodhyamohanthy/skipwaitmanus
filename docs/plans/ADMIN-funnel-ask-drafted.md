@@ -58,4 +58,4 @@ Not in scope: counting in-page typing or autosave that does not reach `PUT /api/
 
 ## Status
 
-- ADMIN-funnel-ask-drafted: todo — registered by CEO review (decision file `D-1325`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.
+- ADMIN-funnel-ask-drafted: in progress — DeepSeek V4.1 Flash 1214 · afa8 — 2026-12-27 — branch agent/queue/admin-funnel-ask-drafted.

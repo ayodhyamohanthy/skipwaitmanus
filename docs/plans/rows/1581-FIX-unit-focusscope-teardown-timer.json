@@ -1,0 +1,21 @@
+{
+  "id": "FIX-unit-focusscope-teardown-timer",
+  "title": "Unit suite: a Radix FocusScope unmount timer can fire after jsdom teardown and fail main with an unhandled CustomEvent error (jobAsk.test.tsx, #5615)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+  "tier": 2,
+  "syncedTo": "D-1289",
+  "lane": "fix-unit-focusscope-teardown-timer",
+  "branch": "agent/queue/fix-unit-focusscope-teardown-timer",
+  "status": "done",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "vitest.setup.ts",
+    "client/src/test/focusScopeTeardown.test.tsx",
+    "docs/plans/FIX-unit-focusscope-teardown-timer.md",
+    "docs/plans/tasks/1477-FIX-unit-focusscope-teardown-timer.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-1169, D-153, D-437, D-434, D-200, D-085): issue #5615. Main CI run 51755905356 on 1e8581c9f (25 Dec 08:51 UTC, job 159999485448) failed the unit job with every test passing: TypeError: Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event', originating in client/src/pages/explore/jobAsk.test.tsx (jsdom, afterEach cleanup at :150). @radix-ui/react-focus-scope@1.1.7 dist/index.mjs:89-99 schedules setTimeout(0) on unmount and constructs CustomEvent from the global scope; if it fires after Vitest tears down the file's jsdom, Node's CustomEvent is passed to jsdom's dispatchEvent. Issue records the mechanism as likely, 0/9 reproduction attempts, seen once in roughly 100 main runs since 24 Dec 06:16, and the candidate DOM-only afterAll drain in vitest.setup.ts:42-48 not applied because the cause was not shown. Reproduce the ordering first; if it cannot be reproduced, close the row with that evidence and no change (D-1169). If reproduced, apply the smallest bounded DOM-only drain that lets pending zero-delay unmount timers run while jsdom is alive, pinned by a red-first test in client/src/test/focusScopeTeardown.test.tsx. No weakened/skipped test; no product code, copy, price, money, login, identity, privacy, legal, schema, migration, switch, env key or dependency change."
+}

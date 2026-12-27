@@ -1,0 +1,28 @@
+{
+  "id": "D-057-referrer-continuity.employment-access.sessions",
+  "title": "After an employment change, earlier step-up proofs, work-code sessions and work-email passkeys cannot act for the new employer, and a gap has no referrer powers (cutover step 6, sessions)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-employment-sessions",
+  "branch": "agent/queue/d057-continuity-employment-sessions",
+  "status": "done",
+  "syncedTo": "D-569",
+  "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/referrerSessionGate.ts",
+    "server/referrerSessionGate.test.ts",
+    "server/referrerSessionGate.requestId.test.ts",
+    "server/referrerStepUp.ts",
+    "server/referrerStepUp.test.ts",
+    "server/_core/passkeyLogin.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet step 6, session half: the session gate and D-245 step-up compare the selected session's employment version with the current one through the guard; uses the actual D-408 passkey code, never a second one; D-245 stays separate from the standalone code login. Red-first: gap/retired OTP/passkey/step-up refusal (packet acceptance).",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

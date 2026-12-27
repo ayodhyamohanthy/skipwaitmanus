@@ -1,7 +1,8 @@
 // D-054 (D-018, D-204 (3)): the aggregate server-side activation funnel the admin flow-health
 // panel shows. Counts only: no person, email, request text or per-person row ever enters this
-// contract. Visit and ask drafted have no server-side event today and are marked not measured
-// rather than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
+// contract. Visit comes from the `funnelDaily` counter (D-937) and drafted from the explicit
+// `ask_draft.saved` activity rows (D-1325); an absent source keeps that step not measured rather
+// than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
 import { z } from "zod";
 import { isDemandEligibleSeeker } from "./companyDemand";
 import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySource } from "./journeyDimensions";
@@ -121,6 +122,14 @@ export type ActivationFunnelAuthEventRow = {
   metadata: string | null;
   createdAt: Date | string;
 };
+/** ADMIN-funnel-ask-drafted (D-1325): one `ask_draft.saved` activity row joined to the saver's account flags. */
+export type ActivationFunnelDraftSaveRow = {
+  actorUserId: number | null;
+  createdAt: Date | string;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
 /** One `funnelDaily` row: a UTC day, closed labels and a whole count. No identifier. */
 export type ActivationFunnelVisitRow = {
   day: Date | string;
@@ -140,6 +149,8 @@ export type ActivationFunnelInput = {
   authEvents: readonly ActivationFunnelAuthEventRow[];
   /** D-937: `funnelDaily` rows in the window; absent or null keeps the visit step not measured. */
   visitCounts?: readonly ActivationFunnelVisitRow[] | null;
+  /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
+  draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -300,10 +311,25 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
       }
     : null;
 
+  // D-1325: distinct real-seeker accounts that saved an ask draft in the window. Absent rows keep
+  // the drafted step not measured (never zero); sandbox, admin and suspended accounts are excluded
+  // by the same rule as the request cohort, and one account saving twice counts once.
+  const draftRows = input.draftSaves ?? null;
+  const draftMeasured = draftRows !== null;
+  const drafters = new Set<number>();
+  if (draftRows) {
+    for (const row of draftRows) {
+      const id = row.actorUserId;
+      if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
+      if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      drafters.add(id);
+    }
+  }
+
   const counts: Record<ActivationFunnelStepKey, number | null> = {
     visit: visitMeasured ? visitTotal : null,
     sign_in: people.size,
-    ask_drafted: null,
+    ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
     seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
@@ -313,7 +339,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const steps: ActivationFunnelStep[] = [];
   let previous: number | null = null;
   for (const key of ACTIVATION_FUNNEL_STEPS) {
-    const measured = key === "visit" ? visitMeasured : MEASURED_STEPS.has(key);
+    const measured = key === "visit" ? visitMeasured : key === "ask_drafted" ? draftMeasured : MEASURED_STEPS.has(key);
     const count = measured ? counts[key] : null;
     const conversionPct = key !== "sign_in" && key !== "request_sent" && count !== null && previous !== null && previous > 0
       ? Math.round((count / previous) * 100) : null;
