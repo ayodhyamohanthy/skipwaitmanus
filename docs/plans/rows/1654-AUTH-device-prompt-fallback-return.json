@@ -1,13 +1,13 @@
 {
   "id": "AUTH-device-prompt-fallback-return",
-  "title": "The device auto-prompt's One Tap failure toast 'Other ways to sign in' navigates to bare /sign-in and drops the page the seeker is on: notifyOneTapFailure (DeviceAutoPrompt.tsx:263-264) ignores the validated returnTo already held by runGoogleOneTap (:271, from devicePromptReturnTo :388), so a seeker on /ask?jobUrl=… or /explore?q=… lands on /explore after signing in (D-1436, D-1369, D-1349, D-1322, D-153)",
+  "title": "The device auto-prompt's One Tap failure toast 'Other ways to sign in' navigates to bare /sign-in and drops the page the seeker is on: notifyOneTapFailure (DeviceAutoPrompt.tsx:263-264) ignores the validated returnTo already held by runGoogleOneTap (:271, from devicePromptReturnTo :388), so a seeker on /ask?jobUrl=… or /explore?q=… lands on /explore after signing in (D-1451, D-1369, D-1349, D-1322, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/AUTH-device-prompt-fallback-return.md",
   "tier": 2,
   "lane": "auth-device-prompt-fallback-return",
   "branch": "agent/queue/auth-device-prompt-fallback-return",
   "status": "todo",
-  "syncedTo": "D-1436",
+  "syncedTo": "D-1451",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

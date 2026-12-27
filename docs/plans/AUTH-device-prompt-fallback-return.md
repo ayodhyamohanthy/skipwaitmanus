@@ -1,6 +1,6 @@
 # AUTH-device-prompt-fallback-return: the One Tap failure toast's "Other ways to sign in" drops the page the seeker is on
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1436.md) · `agent/queue/auth-device-prompt-fallback-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1451.md) · `agent/queue/auth-device-prompt-fallback-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-out seeker on a phone opens `/ask?jobUrl=https://…` (or `/explore?q=stripe`); the device offers its saved Google account and the One Tap prompt fails (unavailable, script blocked, verify refused or a flaky network). The toast says "Other ways to sign in" and takes them to bare `/sign-in` with no destination, so after signing in they land on `/explore` instead of the job link or search they started from. The page destination is already computed and validated in the same function; only this recovery action drops it.
 
@@ -38,7 +38,7 @@ Not in scope: `devicePromptReturnTo`, `seekerSignInReturnTo`, the passkey or ref
 
 - `client/src/components/auth/DeviceAutoPrompt.tsx:68-71,263-265,271,281,293,299,318,327,329,343,388,409`; `client/src/_core/auth.tsx:173`; `client/src/pages/goal/sign-in/seekerReturnTo.ts`; `shared/authReturnTo.ts:33-40,47-50`.
 - Tests: `client/src/components/auth/deviceAutoPrompt.test.tsx:105-113,421-435`.
-- D-1436, D-1369, D-1349, D-1322, D-925, D-437, D-153, D-434, D-200, D-085, D-515.
+- D-1451, D-1369, D-1349, D-1322, D-925, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
