@@ -1,6 +1,6 @@
 # AGENT-ACT-push-notifications: an agent acting for a signed-in person cannot read or change the person's device push notification settings
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1365.md) · `agent/queue/agent-act-push-notifications` · `syncedTo: D-1365` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-agent-act-push-notifications-20261227.md) · `agent/queue/agent-act-push-notifications` · `syncedTo: D-1364` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in person turns device notifications on or off and sets quiet hours in Settings → Notifications; their assistant acting on the same account's grant cannot read those settings, change the quiet hours, or open the safe preview.
 
