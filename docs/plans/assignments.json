@@ -39040,6 +39040,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "E2E-stepback-keepalive-race",
+      "title": "e2e: step-back clean-up POST fails with ECONNRESET (likely keep-alive reuse race at the server's 5 s timeout) (#5391)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/E2E-stepback-keepalive-race.md",
+      "tier": 2,
+      "syncedTo": "D-1295",
+      "lane": "e2e-stepback-keepalive-race",
+      "branch": "agent/queue/e2e-stepback-keepalive-race",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "scripts/e2e-server.mjs",
+        "server/_core/index.ts",
+        "docs/plans/E2E-stepback-keepalive-race.md",
+        "docs/plans/tasks/1488-E2E-stepback-keepalive-race.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, referrer journey focus; D-085, D-200, D-324): issue #5391 (24 Dec 2026, open, no labels). Main CI run 51597429680 (6ee062e9d), job e2e journeys shard 3/4 failed e2e/mobile-app-shell-release.e2e.ts:376 (phone 320x568 referrer: home, Queue by tab, accept to the conversation, back) in its finally clean-up at :448 with apiRequestContext.post: read ECONNRESET on POST /api/company-referrals/50/step-back; the journey passed and 270 other tests passed, so the server stayed up. Likely cause (unproven): the e2e server answers connection: keep-alive, keep-alive: timeout=5 (Node's default server.keepAliveTimeout); nothing in server/ or scripts/e2e-server.mjs sets keepAliveTimeout or headersTimeout; the request context was idle several seconds before the POST and reused a socket at the moment the server closed it. Not covered by any row (1,589 checked 27 Dec 2026), open PR, or decision; issue #5391 has no label so the picker never queued it. Settle it per packet: reproduce first with a Playwright APIRequestContext (request, idle ~5 s, request in a loop), then either set keepAliveTimeout with headersTimeout above it after checking Cloudflare production semantics (server/_core/index.ts server.listen :211/:814) or use a fresh connection for the e2e clean-up requests; a retry around the clean-up call is not a fix. No schema, migration, switch, env key, dependency, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
