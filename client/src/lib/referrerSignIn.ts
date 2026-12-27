@@ -12,6 +12,18 @@ export function referrerSignInHref(returnTo = "/referrer-setup"): string {
 }
 
 /**
+ * REFER-password-reset-return: where a referrer's "Forgot password?" link goes. It always carries the
+ * referrer intent and keeps a safe same-origin destination (for example /referrer?request=<id>); the
+ * default /referrer-setup is omitted so a form with no destination renders today's plain forgot link.
+ */
+export function referrerForgotPasswordHref(returnTo?: string | null): string {
+  const safe = safeReturnTo(returnTo);
+  const params = new URLSearchParams({ intent: "referrer" });
+  if (safe !== "/referrer-setup") params.set("returnTo", safe);
+  return `/forgot-password?${params}`;
+}
+
+/**
  * Where a signed-out referrer entry goes first (D-508 (5), D-511 (1), D-973): the door asks the
  * employer-policy question and shows the five rules before the work-email sign-in. The safe
  * same-origin return target survives the door and the sign-in.

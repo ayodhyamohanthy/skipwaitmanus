@@ -5,8 +5,9 @@
 // root.lang = "en" unconditionally, and applySeo wrote the store default when its own lookup resolved nothing.
 // Both are fixed at the writer. This module keeps the one answer both of them now read: the route's declaration,
 // the language the server declared for this document, and a language the person actually chose on this device.
+import { useEffect } from "react";
 import { publicRoute } from "@shared/publicRoutes";
-import { getLanguage, hasChosenLanguage } from "./i18nStore";
+import { getLanguage, hasChosenLanguage, useLanguage } from "./i18nStore";
 
 /** The path the server rendered this document for, and the language it declared for it. */
 const bootPath = typeof location === "undefined" ? "" : location.pathname;
@@ -28,4 +29,20 @@ export function desiredDocumentLang(path: string = typeof location === "undefine
   if (hasChosenLanguage()) return getLanguage();
   const here = typeof location === "undefined" ? path : location.pathname;
   return publicRoute(path)?.lang ?? publicRoute(here)?.lang ?? serverLangFor(path) ?? getLanguage();
+}
+
+/**
+ * I18N-lang-choice (owner, 27 Dec 2026): a person's language choice has to reach the document on any route, not
+ * only on the ones that mount useT. The observer that used to cover this was removed with the write it was
+ * masking, so the applier is explicit now: called once from the app root, it writes the resolved answer when the
+ * store changes, and only when that answer differs from what the document already says - so a page the server
+ * declared keeps its language until someone actually chooses, and then the choice wins.
+ */
+export function useDocumentLanguage(): void {
+  const code = useLanguage();
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const want = desiredDocumentLang();
+    if (document.documentElement.lang !== want) document.documentElement.lang = want;
+  }, [code]);
 }

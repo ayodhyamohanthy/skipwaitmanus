@@ -2265,6 +2265,8 @@ export const paymentFulfillments = mysqlTable("paymentFulfillments", {  id: int(
   tokenCount: int("tokenCount").notNull(),
   amount: int("amount").notNull(),
   currency: varchar("currency", { length: 3 }).notNull(),
+  // MONEY-check-billing-site-stamp (D-1307): the Chargebee site that created the checkout page; null on rows that predate it.
+  billingSite: mysqlEnum("billingSite", ["test", "live"]),
   status: mysqlEnum("status", ["pending", "credited", "requires_review", "rejected", "refunded"]).default("pending").notNull(),
   reconciliationReason: varchar("reconciliationReason", { length: 120 }),
   lastCheckedAt: timestamp("lastCheckedAt"),
