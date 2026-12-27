@@ -1,6 +1,6 @@
 # ONBOARDING-signin-answers-lost: signed-out `/onboarding` answers are lost on sign-in although the page says "Sign in to keep these answers"
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1421.md) · `agent/queue/onboarding-signin-answers-lost` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1424.md) · `agent/queue/onboarding-signin-answers-lost` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-out seeker opens `/onboarding` (from a link or the Profile setup prompt) and answers the checklist — search goal, up to three target roles, experience level, work links, current city, countries and work authorization. The header line says **"Not saved yet. Sign in to keep these answers."** When the resume step asks them to sign in to upload (or they tap the shell header **Sign in**), they go to `/sign-in?returnTo=%2Fonboarding`, sign in, and come back to `/onboarding` with **none** of it: the page mounts from `emptyOnboarding()` and shows the account's saved (default) setup. They re-enter everything they just typed, and the line that promised to keep it was wrong.
 
