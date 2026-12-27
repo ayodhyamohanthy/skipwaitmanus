@@ -28666,6 +28666,28 @@
       "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-no-transition-scope.md",
+      "syncedTo": "D-1295",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-baseline-no-transition-scope",
+      "title": "The D-018 baseline 'Asks with no state-machine record' data-quality row counts in-window operator-domain, admin-role and suspended asks: count the same real-ask cohort as the weekly table",
+      "lane": "admin-baseline-no-transition-scope",
+      "branch": "agent/queue/admin-baseline-no-transition-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaselineNoTransition.test.ts",
+        "docs/plans/ADMIN-baseline-no-transition-scope.md",
+        "docs/plans/tasks/1488-ADMIN-baseline-no-transition-scope.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-727, D-800, D-910, D-153, D-437, D-200), 27 Dec 2026, main f65fbc957. Code read: buildFlowBaseline reads source.countRequestsWithoutTransitions(windowStartMs) (server/flowBaseline.ts:64-66) and reports it as the asks_without_transition data-quality row (:255-259); drizzleFlowBaselineSource.countRequestsWithoutTransitions (server/flowBaselineSource.ts:67-78) filters only isNull(referralTransitionEvents.id), gte(createdAt, sinceMs) and ne(jobSeekerId, sandboxSeekerId), never joining users/canonicalPeople or reading role/suspended/company domain; the weekly table, latency, north-star share, expiries, waiting demand and the sibling companies_off_directory row (D-910) apply isRealAsk (!operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request), server/flowBaseline.ts:108-110; shared/companyDemand.ts:83-87), which rejects admin role and suspended user/person. D-910's comment at :247-248 already says data-quality rows count the same real-ask cohort inside the window as the weekly table. Reproduced 27 Dec 2026 in Vitest with the in-memory drizzle testkit on main f65fbc957: clock 2026-12-27 12:00 UTC, operatorDomains [skipwait.me], listed acme.com, seven asks (real in-window, skipwait.me operator domain, admin role, suspended user, suspended canonical person, sandbox seeker, 60-day-old real) with no transitions -> source.countRequestsWithoutTransitions(NOW-28d) = 5, buildFlowBaseline weekly asks = 1, dataQuality asks_without_transition count = 5; real-ask answer = 1. Panel says 'Every data-quality check passed in this window.' when empty (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:108-109). Fix per packet docs/plans/ADMIN-baseline-no-transition-scope.md: in buildFlowBaseline compute the count from the already-loaded requests and windowed transitions with isRealAsk (transitionedIds set, requests with createdAt >= windowStartMs and no transition), remove the duplicate SQL method from FlowBaselineSource/drizzleFlowBaselineSource, update the hint to name the scope, red-first tests in server/flowBaselineNoTransition.test.ts via buildFlowBaseline(drizzleFlowBaselineSource(db)) for the seven-ask fixture (1), an added transition-less real ask (2), a transitioned real ask (not counted) and the D-727 case (1). Shares server/flowBaseline.ts and server/flowBaselineSource.ts with ADMIN-baseline-hired-outcome (todo) and the in-flight ADMIN-baseline-paid-subscribers registration (PR #5855). No schema, migration, API shape, panel copy, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. No row or open PR covered it at registration (board 1,589 rows, main f65fbc957).",
+      "tier": 2
+    },
+    {
       "id": "AGENT-copy-auto-send-snapshot",
       "title": "AGENT-copy-auto-send follow-up: the no-JS /developers prerender snapshot still says \"You approve every send\"",
       "row": "ROADMAP",
@@ -38736,7 +38758,7 @@
       "tier": 2,
       "lane": "explore-snapshot-copy",
       "branch": "agent/queue/explore-snapshot-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1290",
       "dependsOn": [],
       "owns": [
@@ -39061,6 +39083,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515, D-200, D-434, D-437, D-153, D-443; changeable; 6/10): issue #5842 — filed from the PR #5841 merge lane 27 Dec 2026 02:32Z on main c2fea36b0. server/_core/index.ts:448 registers registerJobCatalogRoutesWithDrizzle (Express company-jobs routes) and :476 registers registerPublicMcpRoutes with createPublicCompanyJobsReader() (public MCP surface); both build a store whose getSourceForCompany is sourceLookupWithSeed (server/jobCatalogRoutes.ts:979), each with its own inline seed closure: createPublicCompanyJobsReader :1019-1058 (closure :1026-1044, reconcileSeededJobSources(db) :1029, captureServerError lane job-sources-seed-conflict :1034) and registerJobCatalogRoutesWithDrizzle :1063-1100 (closure :1076-1094, reconcileSeededJobSources(db) :1081, lane :1084). The two closures are the same logic twice (getDb, return when no db, reconcileSeededJobSources, loop reconciled.conflicts into captureServerError with the same lane and six fields). PR #5841 changed the seed in one wiring and left the second calling seedJobSourcesIfMissing; typecheck failed there ('Cannot find name seedJobSourcesIfMissing'), which is how the duplication was found; a change that compiled would have left the MCP surface on the old behaviour with green tests. Decision in the issue: one shared seedAuthoritative() helper both wirings call; the MCP surface seeds on read like the HTTP catalog (public in the same way; no read-only constraint exists). Tests: server/jobCatalogRoutes.test.ts:656-700 tests sourceLookupWithSeed with local callbacks; server/publicMcp.test.ts:341-359 uses an injected store (bypasses seeded lookup); nothing pins the two wirings to one helper. Fix per packet: one named helper in server/jobCatalogRoutes.ts holding today's closure verbatim passed to both sourceLookupWithSeed calls (:1024, :1074), delete both closures, keep createSeededSourcePublisher() and memoization; red-first pin test that reconcileSeededJobSources( and job-sources-seed-conflict each appear once and both sourceLookupWithSeed calls name the same helper (plus a unit test of the helper if a db seam is added); existing tests green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-catalog-seed-one-helper.md."
+    },
+    {
+      "id": "MONEY-check-remaining-page-scans",
+      "title": "The daily money check still reads three scans through a fixed first page of 50 candidates (listDemoTestLedgerRows, listParkedPayments, listLegacyPlanWallets), so expected QA demo-test rows can hide a TEST-marked ledger row on a real account and a parked payment or legacy pro/max wallet after the first 50 is never reported (D-065): page each through every row by id",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-remaining-page-scans.md",
+      "tier": 2,
+      "lane": "money-check-remaining-page-scans",
+      "branch": "agent/queue/money-check-remaining-page-scans",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "docs/plans/MONEY-check-remaining-page-scans.md",
+        "docs/plans/tasks/1487-MONEY-check-remaining-page-scans.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-393 (4), D-803, D-1145, D-1255, D-153, D-434, D-200, D-437), 27 Dec 2026, main f65fbc957. The daily money check is the owner's only automated money-safety net; FINDINGS_PREVIEW_LIMIT = 50 is documented as the examples cap with complete counts, but three scans still cap candidates: (1) listDemoTestLedgerRows (server/dailyMoneyCheck.ts:1122-1131) reads referenceId LIKE 'demo-test:%' orderBy asc(id) limit 50, called at :1173; only then the caller skips the fixed demo seeker's expected rows (:1174-1177), while QA demo-test billing writes the same marker on every TEST write (server/demoTestBilling.ts:16,49-55) — once 50 expected demo rows exist, a TEST-marked row on a non-demo account with a higher id is never read and demo_test_ledger_on_non_demo_account goes quiet; (2) listParkedPayments (:175-180) reads status requires_review orderBy asc(id) limit 50, called :1201 — a later parked payment is hidden while 50 older rows remain and no total is emailed; (3) listLegacyPlanWallets (:297-302) reads active pro/max wallets orderBy asc(id) limit 50, called :1241 — a later missed normalization is hidden. Same class fixed for listUnmatchedRefunds by D-803 (:182-211), listRefundsAfterPickup by D-1145 (:436-473), and six banded/group/referred scans by D-1255; these three were outside D-1255's list. Tests mock listDemoTestLedgerRows (server/dailyMoneyCheck.test.ts:68-88); no test drives the real query past 50. No row or open PR covers it (1,590 rows on f65fbc957; open PRs checked 27 Dec 2026: #5627 MONEY-verify-0187-obligations; #4575/#3592 older superseded money-check PRs). Fix per packet docs/plans/MONEY-check-remaining-page-scans.md: page all three scans by id in MONEY_CHECK_BATCH pages collecting up to limit findings, throw if a page does not advance, skip expected demo-seeker rows inside listDemoTestLedgerRows (export it), keep finding text and FINDINGS_PREVIEW_LIMIT=50; red-first in-memory drizzle tests in server/dailyMoneyCheck.test.ts. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "JOBS-description-no-reader",
