@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-instrumentation-health-window",
   "branch": "agent/queue/admin-instrumentation-health-window",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1406",
   "dependsOn": [],
   "epic": "ROADMAP",
