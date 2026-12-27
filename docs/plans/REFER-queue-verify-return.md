@@ -1,6 +1,6 @@
 # REFER-queue-verify-return: the queue's unverified gate drops `?request=<n>` on the way to `/verify`
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1395.md) · `agent/queue/refer-queue-verify-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1396.md) · `agent/queue/refer-queue-verify-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in person without a verified work email (a personal-email account, or a referrer between employers) opens a queue link for one request — `/queue?request=<n>`, from a request-share resolve, a copied link or a bookmark — and taps **Add work email**. The queue sends them to bare `/verify` with no return target, so after the work-email code confirms, the done panel lands on `/referrer-home` or `/referrer-setup` and the request the link named is dropped. The sibling `/referrer?request=<n>` verify gate already carries its request through `/verify` (D-1281), and `referrerPageReturnTo` already accepts `/queue?request=<n>` (D-1356).
 
@@ -19,7 +19,7 @@
 - **`client/src/pages/MyCompanyInbox.tsx`** — in the `if (!verified)` gate (`:379`), derive the verify target from the page's own `request` query using the D-1356 `requestedGateId` rule (`:124`): when `requestedGateId !== null`, use `/verify?returnTo=${encodeURIComponent(`/queue?request=${requestedGateId}`)}`; otherwise keep `/verify`. Keep the single action, its label, title and body, and the rest of the gate unchanged; keep the `go(...)` navigation (or an anchor to the same href) so the existing no-request test still sees `/verify`. Do not change the signed-out gate, `gateReturnTo`, the selection effect or `code_required`/`error` states.
 - **`client/src/pages/myCompanyInbox.goalReview.test.tsx`** — red-first pins: make the wouter `useSearch` mock settable (`:61`, e.g. a mutable `searchState` like `authState`/`accessState`); add a case with `?request=901` and the unverified access state where **Add work email** calls `go("/verify?returnTo=%2Fqueue%3Frequest%3D901")`; keep the existing no-request pin at `:360-367` on `go("/verify")`; add an invalid-request case (`?request=0`, `?request=abc`) that keeps `go("/verify")`.
 - **`client/src/pages/verifyGoal.test.tsx`** — a case at `/verify?returnTo=%2Fqueue%3Frequest%3D901` whose done panel shows the primary "Review the request" link with `href="/queue?request=901"`; keep the `/referrer?request=901` and unsafe-`returnTo` pins green.
-- **`docs/plans/REFER-queue-verify-return.md`** and its row file **`docs/plans/rows/1649-REFER-queue-verify-return.json`** — row state only.
+- **`docs/plans/REFER-queue-verify-return.md`** and its row file **`docs/plans/rows/1652-REFER-queue-verify-return.json`** — row state only.
 
 **Not in scope:** no change to the login rule, `/verify` itself, `referrerSignIn.ts`, any server route, API, schema, migration, switch, environment key, dependency, price, money, identity, privacy, legal text or ranking order; no copy change.
 
