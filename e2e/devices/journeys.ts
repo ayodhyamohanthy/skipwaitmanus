@@ -1201,20 +1201,31 @@ export async function runSignInTapCheck(page: Page, info: TestInfo): Promise<Sus
       const at = await submitPoint(page, submit);
       if (!at) throw new Error("suspended-submit-tappable: the submit has no box on the device");
       const first = await submitTappability(page, at);
+      // One re-read half a second later: a box that moved under the keyboard settles, an overlay does not. Both
+      // readings are kept and the one that decided is named, because "failed then passed" means the keyboard moved the
+      // box and not that something is painted over it, and that difference is the whole finding - a retry that quietly
+      // turned it green would throw the finding away (owner, 27 Dec 2026).
+      let second: TapReading | null = null;
+      if (!first.tappable) {
+        await page.waitForTimeout(500);
+        const again = await submitPoint(page, submit);
+        second = again ? await submitTappability(page, again) : { tappable: false, line: "the submit has no box" };
+      }
+      await info.attach("tap-readings", {
+        body: `first: ${first.line}\n${second ? `second: ${second.line}\n` : ""}`,
+        contentType: "text/plain",
+      });
       if (first.tappable) {
-        console.warn(`suspended submit tappable: yes | ${first.line}`);
+        console.warn(`suspended submit tappable: yes, the first reading decided it | ${first.line}`);
         return;
       }
-      // One re-read half a second later: a box that moved under the keyboard settles, an overlay does not.
-      await page.waitForTimeout(500);
-      const again = await submitPoint(page, submit);
-      const second = again ? await submitTappability(page, again) : { tappable: false, line: "the submit has no box" };
-      if (second.tappable) {
-        console.warn(`suspended submit tappable: yes, after settling | first=${first.line} | second=${second.line}`);
+      if (second?.tappable) {
+        console.warn(`suspended submit tappable: yes, the second reading decided it - the box was still settling under`
+          + ` the keyboard, which is not an overlay | first=${first.line} | second=${second.line}`);
         return;
       }
-      throw new Error(`suspended-submit-tappable: the element at the submit's own centre is not the submit`
-        + ` [first: ${first.line}] [second: ${second.line}]`);
+      throw new Error(`suspended-submit-tappable: the element at the submit's own centre is not the submit on either`
+        + ` reading [first: ${first.line}] [second: ${second?.line ?? "no second reading"}]`);
     });
   } catch (error) {
     failure = error as Error;
