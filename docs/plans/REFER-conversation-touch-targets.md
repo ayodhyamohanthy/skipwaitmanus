@@ -52,5 +52,5 @@ Not in scope: any change to the review/accept flow, wording, validation, API, sc
 
 ## Status
 
-- REFER-conversation-touch-targets: registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-conversation-touch-targets-20261227`; row `todo`, no implementation yet.
+- REFER-conversation-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · 7b9e — 2026-12-27 — branch agent/queue/refer-conversation-touch-targets.
 - Re-synced to D-1312 (D-202, 27 Dec 2026, session `DeepSeek V4.1 Flash 1214 · 057e`): D-1296, D-1297, D-1299, D-1300, D-1301, D-1302, D-1303, D-1304, D-1307, D-1310, D-1311 and D-1312 were read in full. Every one except D-1311 registers a different row; D-1311 is this row's own registration (the source of this packet). Scope, owns, dependencies, acceptance and the row's `todo` state are unchanged by the re-sync.
