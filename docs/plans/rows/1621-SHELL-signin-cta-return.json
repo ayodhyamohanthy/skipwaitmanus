@@ -1,13 +1,13 @@
 {
   "id": "SHELL-signin-cta-return",
-  "title": "The signed-out page CTAs on /radar and /referral-proof link to bare /sign-in with no returnTo, so a seeker who signs in there lands on /explore instead of the page they opened (D-1346, D-1322, D-1281, D-153)",
+  "title": "The signed-out page CTAs on /radar and /referral-proof link to bare /sign-in with no returnTo, so a seeker who signs in there lands on /explore instead of the page they opened (D-1349, D-1322, D-1281, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/SHELL-signin-cta-return.md",
   "tier": 2,
   "lane": "shell-signin-cta-return",
   "branch": "agent/queue/shell-signin-cta-return",
   "status": "todo",
-  "syncedTo": "D-1346",
+  "syncedTo": "D-1349",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

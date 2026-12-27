@@ -1,6 +1,6 @@
 # SHELL-signin-cta-return: the signed-out page CTAs on `/radar` and `/referral-proof` drop the page at sign-in
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1346.md) · `agent/queue/shell-signin-cta-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1349.md) · `agent/queue/shell-signin-cta-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker whose session has expired (or who opens a shared link) on `/radar` or `/referral-proof` sees one control: `Sign in`. Tapping it opens `/sign-in` with no `returnTo`, so after signing in they land on `/explore` instead of the radar or the referral proofs they chose — the page is lost and has to be found again. Every other signed-out page CTA already brings the person back to their page.
 
@@ -41,8 +41,8 @@ Not in scope: the loading, error, empty and signed-in branches of either page; t
 - `client/src/pages/goal/radar/GoalRadar.tsx:145-154`; `client/src/pages/goal/referral-proof/GoalReferralProof.tsx:182-190`; `client/src/pages/goal/radar/radar.test.tsx:52`; `client/src/pages/goal/referral-proof/referralProof.test.tsx:57`.
 - `client/src/lib/signInRedirect.ts:22-28`; `client/src/components/AppShell.tsx:63,111`; `client/src/components/goal/GoalAppShell.tsx:52-53,90`; `client/src/_core/auth.tsx:99-105`; `client/src/pages/goal/sign-in/seekerReturnTo.ts:5,16-20`; `client/src/pages/goal/sign-in/postSignInCompletion.ts:33-35`; `shared/authReturnTo.ts:25-50`.
 - `client/src/App.tsx:302-307`; `client/src/components/goal/nav.ts:25`; `client/src/components/AccountMenu.tsx:221`; `client/src/pages/conversation/SeekerConversation.tsx:213`; `client/src/pages/conversation/ReferrerConversation.tsx:478`.
-- D-1346, D-1322, D-1281, D-095, D-437, D-153, D-434, D-200, D-085, D-515.
+- D-1349, D-1322, D-1281, D-095, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- SHELL-signin-cta-return: todo — registered by CEO review (decision file `D-1346`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
+- SHELL-signin-cta-return: todo — registered by CEO review (decision file `D-1349`, 27 Dec 2026) — DeepSeek V4.1 Flash 1214 · 50a3 — no implementation yet.
