@@ -54,3 +54,4 @@
 ## Status
 
 - ONBOARDING-signin-answers-lost: registered by CEO review (D-085, D-515 stand-in, seeker journey focus) on `docs/ceo-review-onboarding-signin-answers-20261228`; `todo`, no implementation yet.
+- ONBOARDING-signin-answers-lost: in progress — DeepSeek V4.1 Flash 1214 · f665 — 2026-12-28 — branch agent/queue/onboarding-signin-answers-lost
