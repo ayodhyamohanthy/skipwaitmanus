@@ -45,4 +45,4 @@ Not in scope: the session gate, `useReferrerAccess`, `GoalWorkEmailStepUp`, `thr
 
 ## Status
 
-- REFER-conversation-action-stepup: todo — registered by CEO review (decision file `D-1361`, 27 Dec 2026) — ZCode DeepSeek — no implementation yet.
+- REFER-conversation-action-stepup: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 16ae — 2026-12-27 — branch agent/queue/refer-conversation-action-stepup
