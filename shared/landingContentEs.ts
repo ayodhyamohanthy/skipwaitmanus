@@ -137,6 +137,7 @@ export const LANDING_ES: LandingContent = {
     h1Lines: ["Consigue un referido de", "personas que trabajan en"],
     h1Sr: "la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+    wordmarkLead: "Busca puestos abiertos en estas empresas y pide un referido; tu solicitud espera gratis hasta que se una un empleado.",
     slotUnknownCompany: "esa empresa",
     slotNeutralCompany: "la empresa donde quieres entrar",
     barPlaceholder: "Puesto o enlace",

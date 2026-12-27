@@ -43,3 +43,4 @@ Fixes incident [#5808](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5
 ## Status
 
 - DEPLOY-catchup-once-target: registered by CEO review (D-515 stand-in) on 27 Dec 2026 for incident #5808 (D-1293); `todo`.
+- DEPLOY-catchup-once-target: in progress — ZCode DeepSeek V4.1 Flash 1214 · 6ff9 — 2026-12-27 — branch agent/queue/deploy-catchup-once-target.

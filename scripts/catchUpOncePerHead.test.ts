@@ -10,11 +10,11 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/catchUpOncePerHead.mjs");
 const directories: string[] = [];
 
-function run({ runs, headSha = "abc123", runId = "999", fail = false, api }: { runs?: unknown[]; headSha?: string | null; runId?: string; fail?: boolean; api?: string }) {
+function run({ runs, headSha = "abc123", runId = "999", fail = false, api, ciUpdatedAt }: { runs?: unknown[]; headSha?: string | null; runId?: string; fail?: boolean; api?: string; ciUpdatedAt?: string }) {
   const dir = mkdtempSync(join(tmpdir(), "catch-up-once-"));
   directories.push(dir);
   const event = join(dir, "event.json");
-  writeFileSync(event, JSON.stringify(headSha === null ? {} : { workflow_run: { head_sha: headSha } }));
+  writeFileSync(event, JSON.stringify(headSha === null ? {} : { workflow_run: { head_sha: headSha, ...(ciUpdatedAt ? { updated_at: ciUpdatedAt } : {}) } }));
   const env = {
     PATH: process.env.PATH,
     GITHUB_TOKEN: "t",
@@ -78,6 +78,32 @@ describe("one catch-up decision per head", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("skip=false");
     expect(result.stderr).toContain("skipped before deciding");
+  });
+
+  it("decides the head when the earlier decision ran before the head's own CI concluded (#5808)", async () => {
+    const api = await serveRuns(
+      [{ id: 51964332976, status: "completed", conclusion: "success", created_at: "2026-12-26T14:54:56Z", updated_at: "2026-12-26T14:55:32Z" }],
+      { "51964332976": [{ steps: [{ name: "Decide this head once", conclusion: "success" }, { name: "Decide whether the live API is owed a deploy", conclusion: "success" }] }] },
+    );
+    const result = run({ api: api.url, runId: "51965690092", ciUpdatedAt: "2026-12-26T15:07:02Z" });
+    await api.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("skip=false");
+    expect(result.stderr).toContain("before");
+    expect(result.stderr).toContain("2026-12-26T14:55:32Z");
+    expect(result.stderr).toContain("2026-12-26T15:07:02Z");
+  });
+
+  it("skips when the earlier decision ran after the head's own CI concluded", async () => {
+    const api = await serveRuns(
+      [{ id: 1, status: "completed", conclusion: "success", created_at: "2026-12-26T15:07:03Z", updated_at: "2026-12-26T15:07:35Z" }],
+      { "1": [{ steps: [{ name: "Decide this head once", conclusion: "success" }, { name: "Decide whether the live API is owed a deploy", conclusion: "success" }] }] },
+    );
+    const result = run({ api: api.url, runId: "2", ciUpdatedAt: "2026-12-26T15:07:02Z" });
+    await api.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("skip=true");
+    expect(result.stderr).toContain("already decided by run 1");
   });
 
   it("skips when the earlier run reached its decision step, so one head still gets one real decision", async () => {
