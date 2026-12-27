@@ -61,6 +61,13 @@ export const ACTIVATION_SIGN_IN_ACTIONS = [
   "auth.passkey_sign_in",
 ] as const;
 
+/**
+ * ADMIN-funnel-seen-referrer (D-1405): referrer transitions that mean a verified referrer acted on
+ * the request, so they imply the ask was seen even when no view activity row exists.
+ */
+export const SEEN_REFERRER_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+const SEEN_REFERRER_ACTION_SET: ReadonlySet<string> = new Set(SEEN_REFERRER_ACTIONS);
+
 export const activationFunnelStepSchema = z.object({
   key: z.enum(ACTIVATION_FUNNEL_STEPS),
   label: z.string(),
@@ -165,6 +172,8 @@ export type ActivationFunnelInput = {
   visitCounts?: readonly ActivationFunnelVisitRow[] | null;
   /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
   draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
+  /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
+  viewedRequestIds?: readonly number[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -285,8 +294,16 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
+  // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
+  // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
+  const seenIds = new Set<number>();
+  for (const id of input.viewedRequestIds ?? []) {
+    if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
@@ -345,7 +362,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     sign_in: people.size,
     ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
-    seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
+    seen_by_referrer: seenIds.size,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };
