@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "picker-landed-note-pr-merge",
   "branch": "agent/queue/picker-landed-note-pr-merge",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1330",
   "dependsOn": [],
   "epic": "ROADMAP",
