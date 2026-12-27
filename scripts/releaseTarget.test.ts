@@ -124,9 +124,12 @@ describe("the resolver's stdout is the sha and nothing else", () => {
     expect(lines.stderr).toHaveLength(1);
     expect(lines.stderr[0]).toContain("deploy gap:");
     expect(lines.stderr[0]).toContain(TIP.slice(0, 9));
+    expect(lines.summary).toContain(ANCESTOR);
+    expect(lines.summary).toContain("deploy gap:");
   });
 
   it("sends nothing to stderr when nothing was skipped", () => {
     expect(targetLines({ target: ANCESTOR, gap: [] }).stderr).toEqual([]);
+    expect(targetLines({ target: ANCESTOR, gap: [] }).summary).not.toContain("deploy gap:");
   });
 });
