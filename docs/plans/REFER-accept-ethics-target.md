@@ -38,4 +38,4 @@ Not in scope: any change to the accept flow, wording, validation, API, schema, m
 
 ## Status
 
-- REFER-accept-ethics-target: registered by a CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-accept-ethics-target-20261227`; row `todo`, no implementation yet.
+- REFER-accept-ethics-target: in progress — DeepSeek V4.1 Flash 1214 · cbc3 — 2026-12-27 — branch agent/queue/refer-accept-ethics-target.
