@@ -29,6 +29,9 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const pipelineCounts = oneAvailable !== undefined && twoAvailable !== undefined
     ? ` Companies with 1 or more: ${number(oneAvailable)} · 2 or more: ${number(twoAvailable)}.`
     : "";
+  // D-1335: the D-064 weekly reading's referrer totals over every verified company, or "not reported" on an older answer.
+  const totalOr = (value: number | undefined) => value === undefined ? "not reported" : number(value);
+  const referrerTotals = `Verified referrers: ${totalOr(coverageSummary?.totalVerifiedReferrers)} · Available now: ${totalOr(coverageSummary?.totalAvailableReferrers)} · Paused or full: ${totalOr(coverageSummary?.totalPausedOrFull)}`;
   // D-051: the reverse trial shows only while it is on offer, or when a wallet is inside one anyway.
   const showTrial = REVERSE_TRIAL_ON_OFFER || baseline.subscribers.trialing > 0;
 
@@ -65,6 +68,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             <>
               <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
               <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
+              <p className="mt-2 text-g-meta text-g-ink-2">{referrerTotals}</p>
               {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
                 <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
               ) : null}
