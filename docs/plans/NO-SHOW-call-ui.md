@@ -129,7 +129,7 @@ decision-id collision and a `docs/plans/assignments.json` conflict. Re-checked o
   proposal shows no answer control to its proposer; attendance appears only after the start time;
   the no-show control sends `reporterWasThere: true` and renders the server's refusal sentence;
   loading, empty and error states render; no user id, name or email appears in the panel.
-- **This packet**, `docs/plans/assignments.json` and
+- **This packet**, `docs/plans/rows/1607-NO-SHOW-call-ui.json` and
   `docs/plans/tasks/1477-NO-SHOW-call-ui.json` (row state only). The mechanical goal-UI
   checks also require the new component's audited entry in
   `client/src/test/goalPagesBoundary.test.ts` (D-241), its allowlist entry in
