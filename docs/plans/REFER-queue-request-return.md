@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-queue-request-return: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-queue-request-return-20261227`; `todo`, no implementation yet.
+- REFER-queue-request-return: in progress — ZCode · 7474 — 2026-12-27 — branch agent/queue/refer-queue-request-return
