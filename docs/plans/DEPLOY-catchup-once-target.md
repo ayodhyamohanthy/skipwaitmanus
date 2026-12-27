@@ -1,6 +1,6 @@
 # DEPLOY-catchup-once-target: a catch-up decision made before the head's own CI concluded spends the head, so the newest green commit cannot ship on its own
 
-Fixes incident [#5808](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5808). Registered by CEO review (D-085; D-515 stand-in, open incident focus; D-541, D-388, D-551, D-212, D-324, D-965, D-153, D-434, D-200) on 27 Dec 2026 from main `922e42d76`. Tier 2 · no dependencies.
+Fixes incident [#5808](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5808). Registered by CEO review (D-1292; D-085; D-515 stand-in, open incident focus; D-541, D-388, D-551, D-212, D-324, D-965, D-153, D-434, D-200) on 27 Dec 2026 from main `922e42d76`. Tier 2 · no dependencies.
 
 **Human:** A seeker, referrer or candidate does not see this happening: production simply sits on an older commit while every deploy run reads green and nothing is refused. The newest green commit never ships on its own; it reaches production only by riding a newer merge, or not at all when `main` goes quiet.
 
@@ -42,4 +42,4 @@ Fixes incident [#5808](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5
 
 ## Status
 
-- DEPLOY-catchup-once-target: registered by CEO review (D-515 stand-in) on 27 Dec 2026 for incident #5808; `todo`.
+- DEPLOY-catchup-once-target: registered by CEO review (D-515 stand-in) on 27 Dec 2026 for incident #5808 (D-1292); `todo`.
