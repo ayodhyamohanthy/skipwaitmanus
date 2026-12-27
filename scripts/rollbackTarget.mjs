@@ -328,14 +328,24 @@ async function main() {
       // deliberate-downgrade path is untouched.
       const live = pageCommit(await (await fetch(`${LIVE_SITE}/`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } })).text());
       if (typeof live !== "string" || !FULL_SHA.test(live)) throw new Error(`the live site serves no full commit SHA (got ${live ?? "no git-commit meta tag"}), so no walk can prove it is not a downgrade`);
-      const resolved = await journeyTestedMainTarget({
-        gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN ?? "" }),
-        deployed: live,
-        isAncestor: gitIsAncestor,
-      });
-      if (!resolved.target) throw new Error(`${resolved.refused}${resolved.gap.length ? ` (${gapLine({ target: live, gap: resolved.gap })})` : ""}`);
-      sha = resolved.target;
-      if (resolved.gap.length) console.log(`web deploy gap: ${gapLine({ target: sha, gap: resolved.gap })}`);
+      // REL-web-follows-api-exactly (owner, 28 Dec 2026): the web targets the commit the live API actually runs, not
+      // main's newest green. The page's contract is that it never serves ahead of its API, and the old shape honoured
+      // that with a twelve minute wait for the API to reach the web's own target - a race that main keeps losing,
+      // because the two halves resolved independently and main moved underneath both. On 28 Dec the web refused on
+      // that wait, the purge never ran and the page served 19:38Z assets while main was many commits ahead. The API
+      // catch-up is now the only resolver that decides forward motion; the web follows it, and the API wait becomes a
+      // check that passes by construction instead of a deadline to beat.
+      const apiRes = await fetch(`${LIVE_SITE}/api/health/ready?cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } });
+      const apiSha = liveApiCommit({ status: apiRes.status, body: await apiRes.json().catch(() => null) });
+      // The no-backwards rule stays: an API commit the served page does not descend from would regress the page.
+      if (live !== apiSha && !gitIsAncestor(live, apiSha)) throw new Error(`the live API runs ${apiSha}, which the served page ${live} does not descend from; serving it would go backwards`);
+      sha = apiSha;
+      // REL-skew-one-line (owner, 28 Dec 2026): the API's live sha, the web's target and what the page currently
+      // serves, on one line, every run whether it deploys or not. Tonight a skew between exactly these numbers cost
+      // an hour of forensics; two numbers on one line would have shown it immediately.
+      const skew = `api ${apiSha} target ${apiSha} served ${live}${live === apiSha ? " (converged)" : " (the page will follow the API)"}`;
+      console.log(`web/api skew: ${skew}`);
+      summary(`### WEB/API SKEW: ${skew}\n`);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       const verdict = `WEB TARGET REFUSED: ${plain(why)}; a web deploy without a journey-tested target does not run`;
@@ -343,9 +353,9 @@ async function main() {
       summary(`### ${verdict}`);
       process.exit(1);
     }
-    console.log(`web deploy target: ${sha} (the newest main commit whose own tree executed the journeys)`);
+    console.log(`web deploy target: ${sha} (the commit the live API runs)`);
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${sha}\n`);
-    summary(`### WEB TARGET: ${sha} (the newest main commit whose own tree executed the journeys)`);
+    summary(`### WEB TARGET: ${sha} (the commit the live API runs)`);
     process.exit(0);
   }
 

@@ -372,17 +372,42 @@ describe("web-target as a process", () => {
     return { status: 200, body: {} };
   };
 
-  it("writes the newest main commit whose tree ran the journeys, and reads no health endpoint", async () => {
+  // REL-web-follows-api-exactly (owner, 28 Dec 2026): the web targets the commit the live API runs, not main's
+  // newest green. The old shape raced the API with a twelve-minute wait and lost whenever main moved; the page must
+  // never serve ahead of its API, and the simplest way to honour that is to serve exactly what the API serves. This
+  // test used to assert the opposite contract - a journey-tested target and no health read - so it is rewritten
+  // deliberately, not relaxed: it now requires the health read and the API's commit as the target.
+  it("writes the commit the live API runs", async () => {
     const fixture = targetFixture();
     const urls: string[] = [];
-    const s = await serveApi(journeyApi(fixture, urls));
+    const s = await serveApi((n: number, url: string) => {
+      urls.push(url);
+      if (url.startsWith("/api/health/ready")) return { status: 200, body: { ok: true, state: "ready", commitSha: fixture.mergeTip } };
+      return journeyApi(fixture, urls)(n, url);
+    });
     try {
       const { code, out, written } = await fixture.target(s.base);
       expect(out).toContain(`web deploy target: ${fixture.mergeTip}`);
       expect(written).toBe(`sha=${fixture.mergeTip}\n`);
       expect(code).toBe(0);
-      expect(urls.some(u => u.includes("/api/health"))).toBe(false);
-      expect(urls.some(u => u.includes("per_page=25"))).toBe(true);
+      expect(urls.some(u => u.includes("/api/health/ready"))).toBe(true);
+      // REL-skew-one-line: the API's live sha and the served page's sha on one line, so a skew is one reading.
+      expect(out).toMatch(new RegExp(`web/api skew: api ${fixture.mergeTip} target ${fixture.mergeTip} served ${fixture.apiChange}`));
+    } finally { s.close(); fixture.close(); }
+  });
+
+  // The no-backwards rule survives the change: an API commit the served page does not descend from is refused.
+  it("refuses an API commit the served page does not descend from", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi((n: number, url: string) => {
+      if (url.startsWith("/api/health/ready")) return { status: 200, body: { ok: true, state: "ready", commitSha: fixture.clientOnly } };
+      return journeyApi(fixture, [])(n, url);
+    });
+    try {
+      const { code, out, written } = await fixture.target(s.base);
+      expect(code).toBe(1);
+      expect(out).toContain("does not descend from");
+      expect(written).toBe("");
     } finally { s.close(); fixture.close(); }
   });
 
