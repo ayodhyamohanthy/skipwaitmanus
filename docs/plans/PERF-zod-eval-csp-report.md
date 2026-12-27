@@ -46,4 +46,4 @@
 
 ## Status
 
-- PERF-zod-eval-csp-report: registered by CEO review (D-085, D-515 stand-in, seeker journey focus) on `docs/ceo-review-perf-zod-eval-csp-report-20261227`; `todo`, no implementation yet.
+- PERF-zod-eval-csp-report: in progress — DeepSeek V4.1 Flash 1214 · 87f0 — 2026-12-28 — branch agent/queue/perf-zod-eval-csp-report.
