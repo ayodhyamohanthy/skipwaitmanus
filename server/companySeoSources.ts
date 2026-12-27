@@ -87,6 +87,14 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
   // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
   // host-token check. The public path, not the API host, is the checked board for the company's job links.
   if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
+  // SEARCH-jobs-workday / COMPANY-workday-seo-source (D-1291): a Workday token is a host plus one site segment
+  // (`host/site`), so the slash fails the host-only SAFE_TOKEN gate. Validate the host and the site here, before
+  // that gate, and keep the gate unchanged for every other provider: host-only or extra-segment tokens stay [].
+  if (provider === "workday") {
+    const [host, site, ...rest] = token.split("/");
+    if (rest.length || !site || !SAFE_TOKEN.test(site) || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
+    return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
+  }
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {
@@ -105,13 +113,6 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       const host = token.toLowerCase();
       if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
       return [`https://${host}/search/?q=&startrow=0`];
-    }
-    // SEARCH-jobs-workday: a Workday token is a host plus one site segment, and the public board is that site's own
-    // search page. The token is already checked by SAFE_TOKEN above, so only the shape of the two parts is checked.
-    case "workday": {
-      const [host, site, ...rest] = token.split("/");
-      if (rest.length || !site || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
-      return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
     }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
     // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
@@ -135,9 +136,17 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
 }
 
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
-function withinBoard(apply: URL, board: URL): boolean {
+/** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
+const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (apply.origin !== board.origin) return false;
   const base = board.pathname.replace(/\/$/, "");
-  return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+  const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (onBoardPath(apply.pathname)) return true;
+  if (provider !== "workday") return false;
+  // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
+  const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
+  return locale !== undefined && onBoardPath(apply.pathname.slice(locale.length));
 }
 
 type RawJob = { externalId: string; title: string; locations: readonly string[]; level: number; jobFunction: string | null; publishedAt: string | null; applyUrl: string };
@@ -195,7 +204,7 @@ export function evidenceFromBoard(input: {
     let apply: URL;
     try { apply = new URL(raw.applyUrl); } catch { continue; }
     const onDomain = withinDomain(apply.hostname, input.domain);
-    const boardIndex = boards.findIndex(board => withinBoard(apply, board));
+    const boardIndex = boards.findIndex(board => withinBoard(apply, board, input.provider));
     const onPhenomApplyHost = phenomApplyHost !== null && apply.hostname === phenomApplyHost;
     if (!onDomain && boardIndex < 0 && !onPhenomApplyHost) continue;
     const index = boardIndex >= 0 ? boardIndex : 0;

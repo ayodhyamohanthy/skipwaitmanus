@@ -120,6 +120,76 @@ describe("company SEO source evidence for a phenom board (COMPANY-phenom-jobs-em
   });
 });
 
+// COMPANY-workday-seo-source (D-1291): a real Workday token is `host/site` (salesforce.wd12.myworkdayjobs.com/
+// External_Career_Site) and every posting applies on the site's locale-prefixed path (/en-US/<site>/job/...).
+// The locale allowance is Workday-only and same-site: another career site on the same host or another host is dropped.
+describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-source)", () => {
+  const workdayToken = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+  const workdayBoardUrl = "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+  const workdayRaw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+    raw(index, { applyUrl: `https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Role_${index}`, ...over });
+  const workdayInput = (jobs: ReturnType<typeof raw>[], over: Partial<Parameters<typeof evidenceFromBoard>[0]> = {}) => ({
+    domain: "salesforce.com", name: "Salesforce", provider: "workday" as const,
+    boardUrls: boardUrlsFor("workday", workdayToken), checkedAtMs: T0, jobs, ...over,
+  });
+
+  it("builds the board URL from a host/site token and refuses host-only, extra-segment and bad-character tokens", () => {
+    expect(boardUrlsFor("workday", workdayToken)).toEqual([workdayBoardUrl]);
+    expect(boardUrlsFor("workday", "Salesforce.WD12.MyWorkdayJobs.com/External_Career_Site")).toEqual([workdayBoardUrl]);
+    for (const token of [
+      "salesforce.wd12.myworkdayjobs.com",
+      "salesforce.wd12.myworkdayjobs.com/",
+      "salesforce.wd12.myworkdayjobs.com/External_Career_Site/extra",
+      "salesforce.wd12.myworkdayjobs.com/External Career Site",
+      "salesforce.wd12.myworkdayjobs.com/../Other_Site",
+      "not a host/External_Career_Site",
+    ]) expect(boardUrlsFor("workday", token)).toEqual([]);
+  });
+
+  it("lists a verified Workday source's locale-prefixed jobs as ready with the true total", async () => {
+    const fetchedAt = new Date(T0 - 60 * 60_000);
+    const applyUrl = "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1";
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ provider: "workday", boardToken: workdayToken, lastFetchedAt: fetchedAt }),
+      storedJobs: [{
+        id: 1, companyId: directoryCompany.id, sourceId: 7, externalId: "JR371573",
+        title: "Manager, Tableau", rawLocation: "Taiwan - Remote", locations: ["Taiwan - Remote"], workMode: "remote",
+        department: "Engineering", jobFunction: "Engineering", level: 4, applyUrl, snippet: "",
+        publishedAt: new Date(T0 - 2 * 60 * 60_000).toISOString(), closedAt: null,
+      }],
+    });
+    const outcome = await sources.readDirectory({ id: 3, name: "Salesforce", primaryDomain: "salesforce.com" }, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({
+      state: "ready", total: 1, checkedAtMs: fetchedAt.getTime(),
+      sources: [{ key: "workday-1", provider: "workday", boardUrl: workdayBoardUrl, checkedAt: fetchedAt.toISOString() }],
+    });
+    expect(outcome.status === "healthy" && outcome.evidence.jobs.map(item => item.applyUrl)).toEqual([applyUrl]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+  });
+
+  it("drops a Workday job from another site on the same host or from another host", () => {
+    const otherLocale = "https://salesforce.wd12.myworkdayjobs.com/en-GB/External_Career_Site/job/Role_5";
+    const evidence = evidenceFromBoard(workdayInput([
+      workdayRaw(1),
+      workdayRaw(2, { applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/Other_Site/job/Taiwan---Remote/Role_2" }),
+      workdayRaw(3, { applyUrl: "https://othercorp.wd5.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Role_3" }),
+      workdayRaw(4, { applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site-evil/job/Taiwan---Remote/Role_4" }),
+      workdayRaw(5, { applyUrl: otherLocale }),
+    ]))!;
+    expect(evidence.jobs.map(item => item.applyUrl)).toEqual([workdayRaw(1).applyUrl, otherLocale]);
+    expect(evidence.sources).toEqual([{ key: "workday-1", provider: "workday", boardUrl: workdayBoardUrl, checkedAt: new Date(T0).toISOString() }]);
+  });
+
+  it("keeps today's containment rule for non-Workday providers with a locale-looking path", () => {
+    const evidence = evidenceFromBoard(input([
+      raw(1, { applyUrl: "https://job-boards.greenhouse.io/en-US/cedarlabs/jobs/1" }),
+      raw(2, { applyUrl: "https://job-boards.greenhouse.io/cedarlabs/jobs/2" }),
+    ]))!;
+    expect(evidence.jobs.map(item => item.applyUrl)).toEqual(["https://job-boards.greenhouse.io/cedarlabs/jobs/2"]);
+  });
+});
+
 const NORMALIZED = (index: number, over: Partial<NormalizedCatalogJob> = {}): NormalizedCatalogJob => ({
   externalId: `PROVIDER-ID-${index}`, title: `Role ${index}`, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
   department: "Engineering", applyUrl: `https://job-boards.greenhouse.io/cedarlabs/jobs/${index}`, snippet: "",
