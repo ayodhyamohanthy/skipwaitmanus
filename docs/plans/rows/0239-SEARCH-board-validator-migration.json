@@ -1,0 +1,23 @@
+{
+  "id": "SEARCH-board-validator-migration",
+  "title": "Store each job board's ETag so hourly re-reads can be conditional: an additive nullable validator column (Base, D-452 (8))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 1,
+  "lane": "search-board-validator-migration",
+  "branch": "agent/queue/search-board-validator-migration",
+  "status": "done",
+  "syncedTo": "D-468",
+  "dependsOn": [
+    "SEARCH-jobs-index"
+  ],
+  "owns": [
+    "drizzle/deploy/*_company_job_source_validator.sql",
+    "e2e/company-job-source-validator-schema.e2e.ts",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "0136_company_job_source_validator.sql reserved by GPT-6.1 Sol · 74ce, Dec 4: guarded nullable companyJobSources.etag VARCHAR(255), apply twice, unchanged existing rows, no backfill or reader. SQL-only migration-first handoff follows SESSION-per-device; matching model/readiness belongs to SEARCH-board-conditional-reads after recorded production apply/checksum/schema proof. No runtime activation.",
+  "epic": "ROADMAP"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "REFER-conversation-touch-targets",
+  "title": "The referrer conversation and queue detail's inline links and the conversation message field are below the 44x44 phone target rule: Official job posting 137.4x20, resume link 146.2x16, Report or block 97.2x16 (320), Share proof 74x16, queue Job posting 230.6x16, pinned-work title 240.9x20, message field 263x40 (DEVICE_PRINCIPLES §1 rule 2, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-conversation-touch-targets.md",
+  "tier": 2,
+  "lane": "refer-conversation-touch-targets",
+  "branch": "agent/queue/refer-conversation-touch-targets",
+  "status": "done",
+  "syncedTo": "D-1312",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/components/referrer-review/VouchEvidence.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+    "client/src/components/referrer-review/vouchEvidence.test.tsx",
+    "docs/plans/REFER-conversation-touch-targets.md",
+    "docs/plans/tasks/1491-REFER-conversation-touch-targets.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, referrer journey focus; D-437, D-153, D-434, D-200, D-085), 27 Dec 2026, main 461f8e71e (the three source files unchanged since the measured 4a6bd0d27). Measured with the repo's own fixture-based Playwright harness (fictional data, /api mocked) at 390x844 and 320x568. /queue?request=7 (design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json): Job posting link 'careers.quillmint.example/jobs/4482' 230.6x16 at 390 (y864) and 320 (y1034), MyCompanyInbox.tsx:616 class ml-2 text-g-ink underline underline-offset-2; pinned-work title 'Checkout reconciliation case study' 240.9x20 at 390 (y1247) and 236.4x20 at 320 (y1477), VouchEvidence.tsx:102 class block truncate text-g-label. /conversation/601 pending (conversation__pending.json): Official job posting 137.4x20 at 390 (y216) and 320 (y252), ReferrerConversation.tsx:259 inline-flex items-center gap-1 underline; Report or block 97.2x16 at 320 (y1248) and two 16px fragments at 390 (43x16 y1140, 51x16 y1160; union 305.2x36), :472. Accepted (conversation__referrer-accepted.json) adds resume attachment 'Asha_Rao_Resume.pdf' 146.2x16 at 390 (y1032) and 320 (y1052), :419; input 'Message' 263x40 at 390 (y1416) and 193x40 at 320 (y1460), :454 class h-10 while GoalTextInput is max-gdesk:h-12 at GoalField.tsx:55; Share proof 74x16 at 390 (y1610) and 320 (y1654), :473. None carries g-hit, min-h-11 or padding meeting DEVICE_PRINCIPLES §1 rule 2 (44x44 CSS px). Claimed review /referrer?request=9 (claimed-review__pending.json) passes (its job link row is p-3 44px; radios/checkbox are inside min-h-11 labels) except the shell's 'Go to asking' 92.5x18 (SignedInWelcome.tsx:57-63, out of scope). No row, packet, decision or open PR names these targets (1,594 rows on 461f8e71e and open PRs checked 27 Dec 2026 06:45Z); REFER-accept-ethics-target (D-1303) owns ReferrerConversation.tsx:306 and MyCompanyInbox.tsx:597 ethics labels, open PR #5849 owns MyCompanyInbox.tsx:576 accept-step container - different lines. Fix per packet docs/plans/REFER-conversation-touch-targets.md: 44px phone hit box (max-gdesk:min-h-11 with alignment, or g-hit) on ReferrerConversation.tsx:259/419/472/473, MyCompanyInbox.tsx:616 and VouchEvidence.tsx:102; message input :454 max-gdesk:h-12; keep desktop, copy, hrefs and behaviour unchanged; red-first class pins in ReferrerConversation.rules.test.tsx, myCompanyInbox.acceptStep.test.tsx and vouchEvidence.test.tsx. No change to flow, wording, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order."
+}

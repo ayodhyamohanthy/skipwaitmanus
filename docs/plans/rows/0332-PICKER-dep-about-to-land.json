@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-dep-about-to-land",
+  "title": "A dependency parked at owner, blocked or waiting on its own dependencies never counts as about to land, so withheld drafts such as D-048-dark-mode stop being refreshed (D-412 (3), D-415 (4)(c))",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-dep-about-to-land.md",
+  "tier": 2,
+  "lane": "picker-dep-about-to-land",
+  "branch": "agent/queue/picker-dep-about-to-land",
+  "status": "done",
+  "syncedTo": "D-415",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskRefreshDrafts.test.ts",
+    "docs/plans/PICKER-dep-about-to-land.md"
+  ],
+  "note": "Owner, Nov 28 (D-415 (4)(c)): stop the D-048-dark-mode refresh loop (8 takeovers; the latest turned PR #1691 red). Picker only; PR #1691 is not repaired here."
+}

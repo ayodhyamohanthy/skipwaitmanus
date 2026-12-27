@@ -32,7 +32,7 @@ export function registerPasswordResetRoutes(app: Express, ctx: PasswordRouteCont
       if (!(await passLimits(ctx, res, forgotLimits(body.email, requestIp(req))))) return recordPasswordActivity(res, body.email, "auth.password_forgot", "denied", { code: "rate_limited" });
       res.set("Cache-Control", "no-store").status(200).json({ ok: true });
       recordPasswordActivity(res, body.email, "auth.password_forgot", "success");
-      ctx.defer(() => startPasswordReset(ctx, client, body.email));
+      ctx.defer(() => startPasswordReset(ctx, client, body.email, body.returnTo));
     } catch (error) {
       failUnexpectedly(res, "forgot", error);
     }

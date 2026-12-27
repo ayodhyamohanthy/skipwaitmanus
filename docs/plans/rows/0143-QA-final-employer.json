@@ -1,0 +1,20 @@
+{
+  "id": "QA-final-employer",
+  "title": "Live QA 'employer' mode: employer tools (talent, intro to consent, billing view, sponsorship) and publishing/closing an opening on /post-opportunity",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "qa-final-employer",
+  "branch": "agent/queue/qa-final-employer",
+  "status": "done",
+  "syncedTo": "D-536",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-employer.mjs",
+    "scripts/liveQaEmployer.mjs",
+    "scripts/liveQaEmployer.test.ts"
+  ],
+  "note": "D-481, packet §2.3. D-536 (Dec 16 2026): built the manual-only employer Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-employer.mjs, scripts/liveQaEmployer.mjs and scripts/liveQaEmployer.test.ts. The fixed demo employer opens /employer, /employer/talent, /employer/billing (view only: purchase and sponsor mutations are blocked at the browser boundary) and /employer/opportunities at 1280 and 390 with every shown number compared with the API; unlock is probed only when the balance cannot pay and an intro request goes only up to seeker consent. The fixed demo referrer publishes a QA-marked walk-in opening on /post-opportunity, verifies My openings, /wall and the company page when one exists, and closes it. The demo referrer's reviewer.skipwait.me domain has no listed company page, registered as EMPLOYER-opening-company-page (Tier 2, todo). No checkout, payment or sponsorship purchase.",
+  "epic": "FINAL-open-all"
+}

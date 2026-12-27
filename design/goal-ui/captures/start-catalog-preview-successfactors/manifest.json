@@ -1,0 +1,138 @@
+{
+  "kind": "synthetic-start-catalog-preview-successfactors-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-27T13:22:29.723Z",
+  "sourceCommit": "44060c30a1a8b22176929d0564e1f05df9fb85e6",
+  "component": "client/src/pages/goal/start/GoalStart.tsx, client/src/pages/Ask.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "start-successfactors",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-successfactors",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "ask-successfactors",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-successfactors",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "start-successfactors",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-successfactors",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "ask-successfactors",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-successfactors",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/start-catalog-preview-successfactors/start-successfactors-1280.png",
+    "design/goal-ui/captures/start-catalog-preview-successfactors/ask-successfactors-1280.png",
+    "design/goal-ui/captures/start-catalog-preview-successfactors/start-successfactors-390.png",
+    "design/goal-ui/captures/start-catalog-preview-successfactors/ask-successfactors-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/catalog lookup",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-27T13:22:37.683Z"
+}

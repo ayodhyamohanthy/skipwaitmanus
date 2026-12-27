@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-snapshot-scope",
+  "title": "A marker write compares only its own task's refs and judges a moved main by content, so other agents' activity never starves a claim",
+  "row": "D-085",
+  "packet": "docs/plans/PICKER-snapshot-scope.md",
+  "tier": 2,
+  "lane": "picker-snapshot-scope",
+  "branch": "agent/queue/picker-snapshot-scope",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [],
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskAuthoritativeRefs.test.ts",
+    "docs/plans/PICKER-snapshot-scope.md",
+    "docs/plans/PICKER-authoritative-ref-refresh.md",
+    "docs/plans/assignments.json",
+    "docs/BUILD_CONTINUITY.md",
+    "AGENTS.md"
+  ],
+  "note": "Owner, Nov 21: 'all agents should be able to get work'. Fixes 'STOP: authoritative refs kept changing' (D-321 (11), D-324): the pre-write check compared every task's refs and main, so any heartbeat, claim, push or landing during the GitHub reads aborted every claim. Now scoped to the write's task refs, report log, landing slot and fix-main locks; main by the task's row, dependencies, decision sync and landed state. PR #1421 (registered by #1422); red-first CLI tests; all picker suites pass. Completion is carried in this PR; required CI is the landing gate."
+}

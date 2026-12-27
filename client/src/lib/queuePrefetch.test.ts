@@ -19,13 +19,14 @@ type Started = { at: number; access?: Promise<Response>; fresh?: Promise<Respons
 const opened: JSDOM[] = [];
 afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
 
-function boot(url: string, marks: { signedIn?: boolean; cookie?: string } = {}) {
+function boot(url: string, marks: { signedIn?: boolean; cookie?: string; homeHint?: boolean } = {}) {
   const calls: Array<{ url: string; credentials: unknown }> = [];
   const dom = new JSDOM(`<!doctype html><html><head><script>${PREFETCH}</script></head><body></body></html>`, {
     url,
     runScripts: "dangerously",
     beforeParse(window) {
       if (marks.signedIn) window.localStorage.setItem("sw-signed-in", "1");
+      if (marks.homeHint) window.localStorage.setItem("sw-home-prefetch-ok", "1");
       if (marks.cookie) window.document.cookie = marks.cookie;
       Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
         // PERF-phone-budget-2500-next: auth.me is started on every route; the route-specific reads are asserted here.
@@ -76,8 +77,23 @@ describe("sw-prefetch.js starts the /queue reads early (PERF-phone-budget-2500-n
     expect(started.__swQueue?.access).toBeDefined();
   });
 
-  it("starts the inbox lists, the seeker list and the access verdict directly when the server marked the browser signed in", () => {
+  // BUG-5926: a signed-in session on /inbox may be a seeker, and GET /api/company-referrals/inbox is
+  // referrer-only (the referrer session gate answers 403 for a seeker). The signed-in cookie alone cannot
+  // say the account is a referrer, so only the seeker's own list and the ungated access check start here.
+  it("starts only the seeker list and the access check on /inbox when the server marked the browser signed in, leaving the referrer-only lists for the verdict", () => {
     const { calls, started } = boot("https://skipwait.me/inbox", { cookie: "sw_signed_in=1" });
+    expect(calls).toEqual([
+      { url: "/api/company-referrals/mine", credentials: "include" },
+      { url: ACCESS, credentials: "include" },
+    ]);
+    expect(calls.some(call => call.url.includes("/api/company-referrals/inbox"))).toBe(false);
+    expect(started.__swInboxMine).toBeDefined();
+    expect(started.__swInboxBundle).toBeDefined();
+    expect(started.__swQueue).toBeUndefined();
+  });
+
+  it("starts the inbox lists directly beside the seeker list and the access verdict in a browser that already loaded a verified referrer bundle", () => {
+    const { calls, started } = boot("https://skipwait.me/inbox", { cookie: "sw_signed_in=1", homeHint: true });
     expect(calls).toEqual([
       { url: "/api/company-referrals/mine", credentials: "include" },
       { url: ACCESS, credentials: "include" },

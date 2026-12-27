@@ -5,7 +5,7 @@ import { createDrizzleReconcileStore } from "../billingReviewReconcileStore";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
-import { createJobLinkCatalogLookup } from "../jobLinkCatalogLookup";
+import { createJobLinkCatalogLookup, createJobLinkCatalogPreviewByUrlLookup } from "../jobLinkCatalogLookup";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
@@ -141,6 +141,7 @@ import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
+import { registerFunnelStepRoutes } from "../funnelStepRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
 import { registerNoShowRoutes } from "../noShowRoutes";
 import { noShowBanEnabled } from "../noShowGate";
@@ -279,7 +280,11 @@ async function startServer() {
     if (!identity) return undefined;
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
-  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl, lookupCatalogJob: createJobLinkCatalogLookup() });
+  registerJobLinkPreviewRoutes(app, {
+    resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl,
+    lookupCatalogJob: createJobLinkCatalogLookup(),
+    lookupCatalogJobByUrl: createJobLinkCatalogPreviewByUrlLookup(),
+  });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
   registerReasonsCoachRoutes(app, {
     resolveIdentity,
@@ -654,6 +659,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // Seeker/referrer profiles, work showcases, and shareable public profiles.
   registerAskDraftRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // FUNNEL-drawer-open: the aggregate counter the drawer reports through. Public on purpose -
+  // the cohort it exists to count is the one with no session yet (server/funnelStepRoutes.ts).
+  registerFunnelStepRoutes(app);
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
   // NO-SHOW-ban (D-1141): the switch is read once, here, from server/noShowGate.ts, and both the

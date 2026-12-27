@@ -1,0 +1,26 @@
+{
+  "id": "GROUP-qa",
+  "title": "Group Plan: prove the full purchase, claim, one-seat addition, on-behalf send and recovery journeys on isolated data",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-qa",
+  "branch": "agent/queue/group-qa",
+  "status": "done",
+  "syncedTo": "D-758",
+  "dependsOn": [
+    "GROUP-buyer-ui",
+    "GROUP-candidate-ui"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "e2e/group-plan.e2e.ts",
+    "e2e/group-plan-fixtures.ts",
+    "docs/qa/group-plan-acceptance.md",
+    "design/goal-ui/captures/groups/acceptance/**",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

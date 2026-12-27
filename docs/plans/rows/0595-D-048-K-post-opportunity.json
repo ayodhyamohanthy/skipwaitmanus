@@ -1,0 +1,25 @@
+{
+  "id": "D-048-K-post-opportunity",
+  "title": "Delete the old post-opportunity design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-post-opportunity",
+  "branch": "agent/queue/d048-k-post-opportunity-fresh",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [
+    "D-048-R4",
+    "D-048-p3-post-link-parity"
+  ],
+  "owns": [
+    "docs/DECISIONS.md",
+    "client/src/pages/PostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/**",
+    "client/src/pages/postOpportunity.stepUp.test.tsx",
+    "client/src/pages/postOpportunity.test.tsx",
+    "client/src/components/opportunities/**"
+  ],
+  "note": "D-332 retirement of the released post-opportunity surface (D-048-p3-post, D-048-R4). Keep draft PR #1297 and its tests; D-368 adds the actual missing output, D-048-p3-post-link-parity. Do not remove the Kit form or land until that goal-build follow-up has shipped with current acceptance evidence. Re-run the drift gate in D-048-retire.md §3, reconcile the same regression from both branches, and preserve or explicitly port every legacy assertion before deleting the body/switch. No behavior, copy, route or price change in retirement. D-349 suspends the seven-day soak in launch mode, not parity, CI or exact-release verification. D-388 launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 28, preserving queue order, current claims and every surface release/parity condition. Rebuild on fresh branch agent/queue/d048-k-post-opportunity-fresh from current main instead of merging stale PR #1297 (on agent/queue/d048-k-post-opportunity, over 1,100 commits behind main); close #1297 with a comment linking the new pull request. A signed-in Live QA run (OPS-live-qa-runner) capturing this surface at 1280 and 390 on the current release may serve as the signed-in acceptance its release row lacked; link the run.",
+  "epic": "D-048-p3"
+}

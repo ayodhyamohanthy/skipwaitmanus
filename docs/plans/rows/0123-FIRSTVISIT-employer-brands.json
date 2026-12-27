@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-employer-brands",
+  "title": "The employer page stops listing 38 brands as 'Companies on skipwait.me'",
+  "tier": 2,
+  "lane": "firstvisit-brands",
+  "branch": "agent/queue/firstvisit-employer-brands",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
+    "shared/landingContent.ts"
+  ],
+  "note": "Packet §2.17. D-323. D-569: unblocked — QUALITY-public-agent-read landed (PR #3086, merge b3d28b70a); merge current main into PR #2934, prove /for-companies Agent/Gauge scores and land with the D-528 evidence lines."
+}

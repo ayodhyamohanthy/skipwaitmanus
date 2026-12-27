@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-company-response-time",
+  "title": "An agent acting for a seeker cannot read the private company answer-time line: GET /api/company-response-time is session-only and the grant API has no route for it (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-company-response-time.md",
+  "tier": 2,
+  "lane": "agent-act-company-response-time",
+  "branch": "agent/queue/agent-act-company-response-time",
+  "status": "done",
+  "syncedTo": "D-1323",
+  "dependsOn": [],
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/companyResponseTimeRoutes.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentCompanyResponseTime.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-company-response-time.md",
+    "docs/plans/tasks/1495-AGENT-ACT-company-response-time.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent-readiness focus: D-443, docs/AGENT_READY.md; D-438, D-528, D-437, D-434, D-153, D-178, D-141, D-200), 27 Dec 2026, main fe93e473ac, live web/API b2d9be4eb. The person can read the private company answer-time line: GET /api/company-response-time?companySlug=<slug>|requestId=<id> (server/companyResponseTimeRoutes.ts:101-145; session resolveIdentity only, 401 Sign in to continue.; listed company :120-123; own request via resolveOwnedRequestCompany :125-131; shared contract shared/companyResponseTime.ts:5-10,19-22,33-37: 90-day window, 3-answered/3-deciding-referrer floors, insufficient or shown medianHoursRoundedUp; enabled in shared/companyResponseTime.ts:5, gated server/_core/index.ts:315 and registered :421; UI client/src/components/requests/CompanyResponseTime.tsx on /ask client/src/pages/Ask.tsx:202 and /requests client/src/pages/MyRequests.tsx:147 via client/src/lib/companyResponseTimeApi.ts:103). Live 27 Dec 2026 with a well-formed unknown swa_ bearer: GET /api/company-response-time?companySlug=openai (no cookie and with bearer) -> 401 {\"error\":\"Sign in to continue.\"}; GET /api/agent/v1/company-response-time?companySlug=openai -> 404 {\"error\":\"Not found\"}; control GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}. Code: server/seekerAgentRoutes.ts registers 130 /api/agent/v1/* routes (99 distinct literal paths) and companyResponseTime/responseTime/response-time appear in neither it, server/seekerAgentDeps.ts nor shared/seekerAgents.ts; client/public/llms.txt:51,66 name no answer-time read. No row or PR covered it (1,610 rows on fe93e473ac; SEEKER-wait-* rows are done and person-only). Fix per packet docs/plans/AGENT-ACT-company-response-time.md: one shared read helper in server/companyResponseTimeRoutes.ts reused by the person route and a new GET /api/agent/v1/company-response-time (any live grant, agentGuard, 60/min limiter, exactly one of companySlug/requestId; 400 companyResponseTimeTarget for neither/both/malformed; 404 for unknown slug or foreign/unknown request without reading the snapshot; 404 while COMPANY_RESPONSE_TIME_ENABLED is false; 503 with Retry-After 60 and AGENT_ERROR.companyResponseTimeUnavailable; same strict companyResponseTimeResponseSchema output only, no counts/ids/names/activity; audit agent.company_response_time with selector kind only), shared/seekerAgents.ts schemas and AGENT_ERROR entries, server/seekerAgentDeps.ts companyResponseTime dep, red-first server/seekerAgentCompanyResponseTime.test.ts, llms.txt:51,66 and scripts/llmsTxt.test.ts pins. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-ACT-company-response-time.md."
+}

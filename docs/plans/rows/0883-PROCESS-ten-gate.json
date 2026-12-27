@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-528",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "PROCESS-ten-gate",
+  "title": "10/10 gate: the PR template asks for the 10/10 evidence and a CI check refuses a client or public-endpoint PR without Gauge 8/8 and Agent 4/4 lines with links, or a P0 exception (D-528)",
+  "tier": 2,
+  "lane": "process-ten-gate",
+  "branch": "agent/queue/process-ten-gate",
+  "owns": [
+    "scripts/ten-gate.mjs",
+    "scripts/tenGate.test.ts",
+    ".github/workflows/ci.yml",
+    ".github/pull_request_template.md",
+    "docs/plans/QUALITY-ten.md"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md. Red-first tests: missing line, score below the bar, line without a link, P0 exception. Runs in required CI."
+}

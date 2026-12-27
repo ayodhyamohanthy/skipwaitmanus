@@ -214,6 +214,17 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Sr. Backend Engineer at Zapier");
   });
 
+  it("names the role for a catalog-listed SmartRecruiters link the board never fetched (START-smartrecruiters-preview, D-1296)", () => {
+    const url = "https://jobs.smartrecruiters.com/BoschGroup/744000169037209";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "bosch.com", companyName: "Bosch",
+      roleTitle: "仓库主管（济南）_VM", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: 仓库主管（济南）_VM at Bosch");
+    expect(jobLinkLine({ url, preview: catalog, company: WIPRO })).toBe("This posting looks like Bosch’s, not Wipro’s.");
+  });
+
   it("says a closed catalog job is no longer listed without hiding the role (START-catalog-preview, D-754)", () => {
     const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
     const closed = preview(url, {
@@ -232,6 +243,36 @@ describe("the line builder (packet T3)", () => {
       reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
     });
     expect(jobLinkLine({ url, preview: closed, company: WIPRO })).toBe("This posting looks like Zapier’s, not Wipro’s.");
+  });
+
+  it("shows the catalog role title for a Workday catalog-listed preview even though the page was not fetched (START-workday-catalog-preview)", () => {
+    const url = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "cisco.com", companyName: "Cisco",
+      roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Software Engineer at Cisco");
+  });
+
+  it("shows the catalog role title for a SuccessFactors catalog-listed preview even though the page was not fetched (START-successfactors-catalog-preview)", () => {
+    const url = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial at Deloitte");
+  });
+
+  it("keeps today's unreadable answer for a Workday link with no catalog match (START-workday-catalog-preview control)", () => {
+    const url = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Unknown_1/apply";
+    const unreachable = preview(url, {
+      status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, fetched: false,
+      companySuggestion: { name: "Cisco", domain: "cisco.com" },
+      reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+    });
+    expect(jobLinkLine({ url, preview: unreachable, company: null })).toBeNull();
   });
 });
 
@@ -262,6 +303,25 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     const drawer = await openDoorDrawer();
     fillLink(drawer, url);
     expect(await within(drawer).findByText("From the posting: Sr. Backend Engineer at Wipro")).toBeTruthy();
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("shows the catalog role line for a Workday-hosted catalog link and keeps Send enabled (START-workday-catalog-preview)", async () => {
+    const url = "https://wipro.wd5.myworkdayjobs.com/Wipro_Careers/job/Armenia/Software-Engineer_1/apply";
+    stub({
+      previewReply: () => ({
+        status: 200,
+        body: preview(url, {
+          status: "fresh", employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro",
+          roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+          reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+        }),
+      }),
+    });
+    const drawer = await openDoorDrawer();
+    fillLink(drawer, url);
+    expect(await within(drawer).findByText("From the posting: Software Engineer at Wipro")).toBeTruthy();
+    expect(within(drawer).queryByText(/We don’t read links from this job board/)).toBeNull();
     expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
   });
 
