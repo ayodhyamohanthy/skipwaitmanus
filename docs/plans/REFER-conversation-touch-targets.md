@@ -1,6 +1,6 @@
 # REFER-conversation-touch-targets: the referrer conversation and queue detail's inline links and message field are under the 44x44 phone target rule
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · L2.** Decision `D-1304` (decision file `docs/decisions/D-1304.md`) · `agent/queue/refer-conversation-touch-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · L2.** Decision `D-1308` (decision file `docs/decisions/D-1308.md`) · `agent/queue/refer-conversation-touch-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer on a phone reviews a request in the queue, opens the role to read the job posting, accepts, then opens the resume and writes a message on the conversation page. The links that do that are 16-20px tall (their text box, with no 44px hit area), below the owner's 44px minimum; the message field is 40px tall while the design system's text input is 48px on a phone. Each miss is small and the fix is a class per control.
 
