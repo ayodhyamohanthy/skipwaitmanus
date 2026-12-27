@@ -153,7 +153,13 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </div>;
   } else if (!available && !initial) {
     // B8 (D-490, D-431 (4)): a company with no readable source is not an outage; the page keeps the careers link below and this line says what is true.
-    body = sourceUnverified
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): an empty copy we hold and a source we could not read are two different
+    // facts, and this branch used to say the second for both. "We have not managed to look" is a lie about a board we read
+    // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
+    // above carries when that check was; this line carries what it found, and neither repeats the other.
+    body = staleCopy && staleCopy.state === "empty"
+      ? <p className="mt-4 text-g-meta text-g-ink-2">Our last check found no open roles on their careers site.</p>
+      : sourceUnverified
       ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
       : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {

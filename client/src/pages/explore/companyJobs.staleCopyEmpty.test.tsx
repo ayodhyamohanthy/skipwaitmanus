@@ -63,12 +63,12 @@ describe("a stale copy with no listings", () => {
     const line = await screen.findByTestId("company-jobs-stale");
     expect(line.textContent).toContain("Listings last checked");
     expect(line.textContent).toMatch(/\d/);
-    expect(screen.getByText(/No listed jobs were found in the latest careers-source check\./)).toBeTruthy();
+    expect(screen.getByText(/Our last check found no open roles on their careers site\./)).toBeTruthy();
   });
 
   it("says nothing when the same document is current", async () => {
     mount(documentFor(false));
-    await screen.findByText(/No listed jobs were found in the latest careers-source check\./);
+    await screen.findByText(/Our last check found no open roles on their careers site\./);
     expect(screen.queryByTestId("company-jobs-stale")).toBeNull();
   });
 });
