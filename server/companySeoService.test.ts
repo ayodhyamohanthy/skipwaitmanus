@@ -425,12 +425,14 @@ describe("worldwide company documents", () => {
     const events: { event: string; outcome: string }[] = [];
     const h = harness({ board: nowMs => heldBoard(nowMs, [], "degraded"), answerWaitMs: 20, record: event => events.push(event) });
     const refreshes = () => events.filter(event => event.event === "refresh" && event.outcome === "error").length;
+    // SEO-company-stuck-backoff (D-1329): a failed refresh backs the domain off, so the next attempt advances the clock.
+    const nextAttempt = async () => { h.setClock(h.at() + 5 * MIN); await h.service.lookup(world("northwind.com")); await settle(); };
     await h.service.lookup(world("northwind.com")); await settle();
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(0);
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(1);
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(1);
   });
 
@@ -544,5 +546,99 @@ describe("page open", () => {
     expect(answer).toMatchObject({ kind: "document", status: 200 });
     expect(documentOf(answer)).toMatchObject({ state: "unavailable", name: "Cedar Labs", indexable: false });
     expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
+  });
+});
+
+describe("refresh backoff (#5733, D-1329)", () => {
+  const target = { kind: "directory" as const, identity: { kind: "directory" as const, slug: "cedar-labs", domain: "cedar-labs.com" }, company: directory().bySlug.get("cedar-labs")! };
+  const options = { reserveFirst: true, maxAgeMs: 0 };
+  const failingSource = () => greenhouseSource({ status: "failing" });
+  const freshJobs: NormalizedCatalogJob[] = [{
+    externalId: "g-1", title: "Platform engineer", rawLocation: null, locations: ["Remote"], workMode: "remote", department: "Engineering",
+    applyUrl: "https://job-boards.greenhouse.io/cedarlabs/jobs/g-1", snippet: "fresh", publishedAt: iso(T0 - HOUR),
+  }];
+
+  it("backs off a failing domain after one source read and answers deferred until the base wait passes", async () => {
+    const h = harness({ source: failingSource() });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
+  });
+
+  it("doubles the wait on successive failures and caps it at 30 minutes", async () => {
+    const h = harness({ source: failingSource() });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    let clock = T0;
+    let calls = 1;
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+    for (const wait of [60_000, 120_000, 240_000, 480_000, 960_000, 1_800_000, 1_800_000]) {
+      clock += wait - 1;
+      h.setClock(clock);
+      expect(await h.service.refresh(target, options)).toBe("deferred");
+      expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+      clock += 1;
+      h.setClock(clock);
+      expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+      await settle();
+      calls += 1;
+      expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+    }
+  });
+
+  it("a successful refresh clears the backoff and a later failure starts again at the base wait", async () => {
+    let healthy = false;
+    const h = harness({ source: failingSource(), fresh: () => healthy ? freshJobs : null });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000);
+    healthy = true;
+    expect(await h.service.refresh(target, options)).toBe("published");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("published");
+    await settle();
+    healthy = false;
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000 + 60_000 - 1);
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000 + 60_000);
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+  });
+
+  it("a page open while backed off answers unavailable without calling the source or waiting the answer wait", async () => {
+    const h = harness({ source: failingSource(), answerWaitMs: 500 });
+    expect(await h.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 200, document: { state: "unavailable", indexable: false } });
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    const started = Date.now();
+    const answer = await h.service.lookup(dir("cedar-labs"));
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(answer).toMatchObject({ kind: "document", status: 200, document: { state: "unavailable", indexable: false } });
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps serving a stored copy while backed off, with no source read", async () => {
+    const memory = memoryStore();
+    const first = harness({ memory });
+    expect(documentOf(await first.service.lookup(dir("cedar-labs"))).state).toBe("ready");
+    const later = harness({ memory, source: failingSource(), answerWaitMs: 500 });
+    later.setClock(T0 + 20 * MIN);
+    expect(documentOf(await later.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    await settle();
+    expect(later.catalog.getSource).toHaveBeenCalledTimes(1);
+    later.setClock(T0 + 20 * MIN + 30_000);
+    const started = Date.now();
+    expect(documentOf(await later.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    expect(Date.now() - started).toBeLessThan(200);
+    await settle();
+    expect(later.catalog.getSource).toHaveBeenCalledTimes(1);
   });
 });

@@ -661,6 +661,23 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     expect((await store.applyFetch(lever, { notModified: true }, NOW)).applied).toBe(true);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune"]', workMode: "remote" });
   });
+
+  // JOBS-workday-work-mode (#5730): the Workday reader derives the mode from the label and its detail endpoint may
+  // source it further; the generic re-parse would rewrite that sourced mode (e.g. "Remote Home-Based" -> onsite).
+  it("keeps a Workday row's sourced mode when its location label names no mode", async () => {
+    const row = storedJob(1, {
+      rawLocation: "1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia", locations: '["Malaysia"]', workMode: "remote",
+    });
+    const workday = { ...source, provider: "workday" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...workday, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(workday, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ workMode: "remote" });
+  });
 });
 
 // JOBS-absence-by-pass (owner, 24 Dec 2026): the pass stamp rides in the cursor value, so the reader carries it across
