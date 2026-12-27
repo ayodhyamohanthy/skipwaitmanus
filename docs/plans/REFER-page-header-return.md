@@ -55,3 +55,4 @@ Not in scope: any login rule, API, server, route, copy, schema, migration, switc
 
 - REFER-page-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `a761ffdd6`.
 - REFER-page-header-return: in progress — DeepSeek V4.1 Flash 1214 · a20c — 2026-12-28 — branch agent/queue/refer-page-header-return
+- REFER-page-header-return: done — 0a760588a — DeepSeek V4.1 Flash 1214 · a20c — 2026-12-28 — `referrerPageReturnTo` and `referrerDoorReturnTo` keep the seven standalone referrer paths (query and hash dropped) behind the existing request, coverage-invite and `/verify` branches; red-first 162/162 across referrerSignIn, appShell, goalAppShell.signOut, goalAppShell.identity and loginRule; `pnpm check`/`build`, token audit, migration lint and deploy triggers pass on the merged head `1b2b6eb0f`; live readback pending release.
