@@ -400,6 +400,7 @@ describe("Goal /referrer workspace", () => {
     stubWorkspace();
     renderWithQuery(<Referrer />);
     expect(await screen.findByText("Protect your time.")).toBeTruthy();
+    expect(await screen.findByDisplayValue("Acme")).toBeTruthy();
     expect(screen.getByLabelText("Company").className).toContain("max-gdesk:h-12");
     expect(screen.getByLabelText("Work function").className).toContain("max-gdesk:h-12");
     expect(screen.getByRole("slider").className).toContain("max-gdesk:h-11");
