@@ -44,4 +44,4 @@ Not in scope: changing when or what the seed writes, the MCP reader's read-only 
 
 ## Status
 
-- JOBS-catalog-seed-one-helper: todo — registered by CEO review (decision file `D-1299`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 83fa — no implementation yet.
+- JOBS-catalog-seed-one-helper: in progress — Kimi k3.1 pro · 2393 — 2026-12-27 — branch agent/queue/jobs-catalog-seed-one-helper.
