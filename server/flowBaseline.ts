@@ -285,6 +285,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     coverageSummary,
     demandSummary,
     demand,
+    demandAll: demandRows,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,
     referredWithin7DaysPct,
