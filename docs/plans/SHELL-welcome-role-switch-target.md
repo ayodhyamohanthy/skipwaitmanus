@@ -42,4 +42,4 @@ Not in scope: the welcome line's copy or role logic, `AccountMenu`, the sign-in 
 
 ## Status
 
-- SHELL-welcome-role-switch-target: todo — registered by CEO review (decision file `D-1337`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6082 — no implementation yet.
+- SHELL-welcome-role-switch-target: in progress — ZCode DeepSeek · 893d — 2026-12-27 — branch agent/queue/shell-welcome-role-switch-target. Added `g-hit` to the welcome role-switch link (`SignedInWelcome.tsx:57-63`) so its `::after` hit area reaches 44x44 on phones without changing the label, href or desktop box; red-first `signedInWelcome.test.tsx` new g-hit assertion failed on main and the file passes 9/9 after.
