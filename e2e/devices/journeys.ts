@@ -854,6 +854,43 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       }).catch(() => "unreadable") });
       // THE NUMBER A PERSON SEES. Both API paths can agree and the screen can still print something else, so this reads
       // the rendered "Referral requests waiting" card in the same session, then returns to the queue to carry on.
+      //
+      // HOME-unconfirmed-zero PROOF (owner, 27 Dec 2026): with DEVICE_HOME_STALE set, the bundle is doctored to an empty
+      // inboxNew/inboxSaved before the page loads - the shape a stale page-load prefetch has - and the card is read.
+      // The fix must show "Checking..." there, not 0. Then the route is removed, the page reloaded, and the card read
+      // again: the number a confirmed read produces. Hardware, not jsdom.
+      const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
+      const readHomeCard = async () => {
+        const card = page.getByText("Referral requests waiting", { exact: true }).first();
+        await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+        return card.evaluate(element => {
+          const checking = document.querySelector('[data-testid="goal-count-checking"]');
+          let node: HTMLElement | null = element as HTMLElement;
+          for (let depth = 0; depth < 4 && node; depth += 1) {
+            const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+            const digits = /(\d+)/.exec(text.replace("Referral requests waiting", "").trim());
+            if (digits) return `${text.slice(0, 50)} -> value ${digits[1]}${checking ? " (checking state present)" : ""}`;
+            node = node.parentElement;
+          }
+          return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
+        }).catch(() => "unreadable");
+      };
+      if (staleHome) {
+        await page.route("**/api/referrer/home-bundle", async route => {
+          const response = await route.fetch();
+          const body = await response.json().catch(() => null);
+          if (body?.inboxNew) body.inboxNew.requests = [];
+          if (body?.inboxSaved) body.inboxSaved.requests = [];
+          await route.fulfill({ response, json: body ?? {} }).catch(() => {});
+        });
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: await readHomeCard() });
+        await page.unroute("**/api/referrer/home-bundle").catch(() => {});
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.rendered_count_confirmed", value: await readHomeCard() });
+        await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        return;
+      }
       await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       // Exact label only: the loose match hit the next-step sentence "Review the referral requests waiting for you"
       // (run 52071507965) and read the wrong card. The count card's label is the exact string.
