@@ -429,6 +429,16 @@ describe("strict compare responses", () => {
     expect(result.reason).toMatch(/unexpected GitHub response/);
   });
 
+  it("DEPLOY-web-own-target: a web target newer than the live API commit passes --target web on its own green CI", async () => {
+    // api-runtime still points at an older commit (OLDER); the web target is the web's own newest green merge (T)
+    // and the live page already carries it. The web gate reads the web's own marker and never requires the API.
+    const gh = fake({ runs: [run({ head_sha: T })], jobsOf: { 1: jobs() }, marker: OLDER, webMarker: T });
+    const result = await runGate({ ...opts, ...clock(), target: "web", gh });
+    expect(result.ok).toBe(true);
+    expect(gh.calls).toContain("webMarker");
+    expect(gh.calls).not.toContain("marker");
+  });
+
   it("refuses when main membership comes back malformed, for a release and a recovery alike", async () => {
     const release = await runGate({ ...opts, ...clock(), gh: fake({ compares: { [`${T}...main`]: { status: "ahead", ahead_by: 2, behind_by: "0" } } }) });
     expect(release.ok).toBe(false);

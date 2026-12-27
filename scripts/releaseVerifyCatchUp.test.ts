@@ -84,6 +84,15 @@ describe("activeVerifyRun", () => {
 });
 
 describe("decideVerifyCatchUp", () => {
+  it("DEPLOY-web-own-target: checks a web target newer than the live API commit at its own SHAs", () => {
+    // WEB is the web's own newest green merge; OLD is the older api-runtime commit. Neither side depends on
+    // the other's position: the unverified side is the one verified, each by its own SHA.
+    const olderApi = { ...base, expectedWebSha: WEB, expectedApiSha: OLD, apiVerified: { state: "success", sha: OLD } };
+    expect(decideVerifyCatchUp({ ...olderApi, webVerified: null })).toMatchObject({ verify: true, notice: false, sha: WEB });
+    expect(decideVerifyCatchUp({ ...olderApi, webVerified: { state: "success", sha: WEB } })).toMatchObject({ verify: false, sha: null });
+    expect(decideVerifyCatchUp({ ...olderApi, webVerified: { state: "success", sha: WEB }, apiVerified: null })).toMatchObject({ verify: true, sha: OLD });
+  });
+
   it("dispatches a verification when the settled live web SHA has no green release/verified status", () => {
     for (const webVerified of [null, { state: "failure", sha: WEB }, { state: "pending", sha: WEB }]) {
       expect(decideVerifyCatchUp({ ...base, webVerified })).toMatchObject({ verify: true, notice: false, sha: WEB });

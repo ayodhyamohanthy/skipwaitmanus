@@ -180,16 +180,32 @@ const developmentPlugins = [
   vitePluginManusDebugCollector(),
 ];
 
+/**
+ * DEPLOY-web-own-target (D-1312, issue #5774): the build's own commit sha. The target env deploy-pages.yml sets
+ * (VITE_GIT_COMMIT_SHA / TARGET_SHA, the web's own newest green merge) wins over commit-sha.txt (the API build's
+ * file) and git HEAD, so a client-only web deploy stamps its own target into the git-commit meta and the
+ * __SW_BUILD__ cache stamp. Null when none of them names a commit.
+ */
+export function buildCommitSha({ env = process.env, commitShaFile = () => null as string | null, gitHead = () => null as string | null }: { env?: Record<string, string | undefined>; commitShaFile?: () => string | null; gitHead?: () => string | null } = {}): string | null {
+  for (const raw of [env.VITE_GIT_COMMIT_SHA, env.TARGET_SHA]) {
+    const target = String(raw || "").trim();
+    if (/^[0-9a-f]{40}$/.test(target)) return target;
+  }
+  try {
+    const fromFile = commitShaFile()?.trim();
+    if (fromFile) return fromFile;
+  } catch { /* no commit-sha.txt (a Pages checkout) */ }
+  try {
+    return gitHead()?.trim() || null;
+  } catch { return null; }
+}
+
 /** Bakes the deployed commit into the git-commit meta tag (dev: live HEAD). */
 function gitCommitMetaPlugin(): Plugin {
-  let sha = "dev";
-  try {
-    sha = fs.readFileSync(path.join(PROJECT_ROOT, "commit-sha.txt"), "utf8").trim() || sha;
-  } catch {
-    try {
-      sha = execSync("git rev-parse --short HEAD", { cwd: PROJECT_ROOT }).toString().trim() || sha;
-    } catch { /* detached source tree; keep dev */ }
-  }
+  const sha = buildCommitSha({
+    commitShaFile: () => fs.readFileSync(path.join(PROJECT_ROOT, "commit-sha.txt"), "utf8"),
+    gitHead: () => execSync("git rev-parse --short HEAD", { cwd: PROJECT_ROOT }).toString(),
+  }) ?? "dev";
   return {
     name: "skipwait-git-commit-meta",
     transformIndexHtml(html) {
@@ -201,12 +217,10 @@ function gitCommitMetaPlugin(): Plugin {
 
 /** Stamps the worker's cache name with the build so every deploy gets a fresh shell cache and an update prompt. */
 function swBuildStampPlugin(): Plugin {
-  let stamp = String(Date.now());
-  try {
-    stamp = (fs.readFileSync(path.join(PROJECT_ROOT, "commit-sha.txt"), "utf8").trim() || execSync("git rev-parse --short HEAD", { cwd: PROJECT_ROOT }).toString().trim() || stamp).slice(0, 12);
-  } catch {
-    try { stamp = execSync("git rev-parse --short HEAD", { cwd: PROJECT_ROOT }).toString().trim() || stamp; } catch { /* keep timestamp */ }
-  }
+  const stamp = (buildCommitSha({
+    commitShaFile: () => fs.readFileSync(path.join(PROJECT_ROOT, "commit-sha.txt"), "utf8"),
+    gitHead: () => execSync("git rev-parse --short HEAD", { cwd: PROJECT_ROOT }).toString(),
+  }) ?? String(Date.now())).slice(0, 12);
   return {
     name: "skipwait-sw-build-stamp",
     apply: "build",
