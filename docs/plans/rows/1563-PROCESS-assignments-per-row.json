@@ -6,7 +6,7 @@
   "tier": 1,
   "lane": "assignments-per-row",
   "branch": "agent/queue/assignments-per-row",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1267",
   "dependsOn": [],
   "epic": "ROADMAP",
