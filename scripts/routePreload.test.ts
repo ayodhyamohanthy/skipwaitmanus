@@ -396,13 +396,14 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
 
 // BUG-5926: /inbox's static HTML is served to every visitor, so its fetch preload links must not start the
 // referrer-only employee inbox lists — the referrer session gate answers 403 for a signed-in seeker (401 signed
-// out). sw-prefetch.js starts those two reads only in a browser already marked as a verified referrer.
+// out). One ungated verdict-and-lists call carries the access verdict and, only for a verified referrer whose
+// session passed the gate, both lists.
 describe("route data preloads keep role-gated reads off /inbox's static HTML (BUG-5926)", () => {
-  it("does not preload the employee inbox lists, which a signed-in seeker would answer 403", () => {
+  it("preloads the one verdict-and-lists call instead of the employee inbox endpoints a seeker would answer 403", () => {
     const links = routeDataPreloadLinks("/inbox");
     expect(links).not.toContain("/api/company-referrals/inbox");
     expect(links).toContain('href="/api/company-referrals/mine"');
-    expect(links).toContain('href="/api/company-referrals/access"');
+    expect(links).toContain('href="/api/company-referrals/access?inbox=1"');
   });
 
   it("keeps /queue's referrer preloads, since /queue is a referrer surface", () => {

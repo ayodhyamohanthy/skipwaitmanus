@@ -42,4 +42,4 @@
 
 ## Status
 
-- AUTH-password-outage-capture: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-auth-password-outage-capture-20261227`; `todo`, no implementation yet.
+- AUTH-password-outage-capture: done — ZCode · 5772 — 2026-12-27 — three password/recovery forms now call `apiFetch` (red-first F3 tests 17/17; related 39/39; `pnpm check`, token audit, migration lint, deploy triggers, build pass); PR #6097; live readback pending release.
