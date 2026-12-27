@@ -51,6 +51,18 @@ export function isForbiddenJobLinkHost(hostname: string): boolean {
   return HOSTED_JOB_PLATFORMS.some(domain => under(host, domain)) || under(host, "workday.com");
 }
 
+const SUCCESSFACTORS_VENDOR_HOSTS = ["successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu"];
+
+/**
+ * START-successfactors-catalog-preview (D-1328): a SuccessFactors vendor-host career link
+ * (`*.successfactors.com`, `*.successfactors.eu`, `*.sapsf.com`, `*.sapsf.eu`). Such a host stays
+ * forbidden and is never fetched; the preview may only answer it from a verified catalog row.
+ */
+export function isSuccessFactorsVendorHost(hostname: string): boolean {
+  const host = normalizedHost(hostname);
+  return Boolean(host) && SUCCESSFACTORS_VENDOR_HOSTS.some(domain => under(host, domain));
+}
+
 export function classifyJobLinkHost(hostname: string): JobLinkHostKind {
   if (isPermittedJobBoardHost(hostname)) return "permitted-board";
   return isForbiddenJobLinkHost(hostname) ? "forbidden" : "company";
