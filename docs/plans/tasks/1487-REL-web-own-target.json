@@ -1,0 +1,26 @@
+{
+  "id": "REL-web-own-target",
+  "title": "A client-only fix merged to main waits for the next API deploy before it reaches the live web (#5774): let Deploy Web target a green web-only commit while the live API is its ancestor, keeping REL-web-follows-api for every API-affecting merge",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REL-web-own-target.md",
+  "tier": 2,
+  "lane": "rel-web-own-target",
+  "branch": "agent/queue/rel-web-own-target",
+  "status": "todo",
+  "syncedTo": "D-1295",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "scripts/rollbackTarget.mjs",
+    "scripts/rollbackTarget.test.ts",
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    "scripts/deployWebCatchUp.mjs",
+    "scripts/deployWebCatchUp.test.ts",
+    "docs/plans/REL-web-own-target.md",
+    "docs/plans/tasks/1487-REL-web-own-target.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, D-481 final-version list focus; D-085, D-481, D-434, D-437, D-153, D-200), 27 Dec 2026, main f65fbc957. Owner issue #5774 (ayodhyamohanthy, 26 Dec 2026 11:34Z, open, label bug): a client-only fix does not go live when it merges because .github/workflows/deploy-pages.yml resolves its target with node scripts/rollbackTarget.mjs web-target (the commit the live API serves) and builds that commit, not the run's head. Owner's 26 Dec 12:09Z measurement: served job page git-commit and /api/health both 3e40d6fe, origin/main ea196c22, served build 40 commits behind main and missing #5768 (dd22c94). Measured again 27 Dec 2026 (main f65fbc957): live API and live web both 91dc60d58, 65 commits behind main; PR #5851 (merge eb807b900, 04:22Z) changed only client/src/pages/goal/home/GlobalLandingHero.tsx and shared/landingContent*.ts, and Deploy Web run 52056189007 (head eb807b900, 04:22:10Z-04:25:28Z, success) recorded release/web-target = 91dc60d58, not eb807b900; the live page still carries 91dc60d58. Code: deploy-pages.yml:72-76 and :96-106 run web-target; rollbackTarget.mjs:156-199 webTarget returns the live API commit matched to refs/tags/api-runtime; :202-219 wait-api requires the live API to run the target or a descendant; deployWebCatchUp.mjs:109-135 resolves the newest successful main CI head but only dispatches a Pages run whose target is the API commit again. Safety already on main: scripts/require-green-release.mjs:734-777 (--schema-skew, D-1258 PROCESS-api-schema-skew-guard) and deploy-pages.yml:303-314; release/web-target records the deployed target. No row, open PR or decision covered it at registration (board 1,589 rows on main f65fbc957; PROCESS-deploy-lag-structural is the 14-minute deploy-lag decision brief; DEPLOY-web-catch-up-no-retry shares only scripts/deployWebCatchUp.mjs; REL-web-target-verify and DEPLOY-gate-the-target are done). Fix per packet docs/plans/REL-web-own-target.md: rollbackTarget.mjs web-target returns the newest green main commit T when apiSha is an ancestor of T, T has its own green ci.yml push run, and every path changed between apiSha and T is web-only (no server/**, drizzle/**, wrangler.jsonc, functions/**, and the shared schema contract schemaSkewFindings reads is byte-identical), otherwise apiSha; deploy-pages.yml gate checks CI on T, wait-api accepts the live API as an ancestor of a web-only T and stays fail-closed, --schema-skew stays the last refusal before production and release/web-target records T; deployWebCatchUp.mjs resolves the same target; red-first tests in rollbackTarget.test.ts, requireGreenRelease.test.ts and deployWebCatchUp.test.ts; live acceptance a client-only merge reaches the live web on its own Pages run with no Deploy API run between. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REL-web-own-target.md."
+}
