@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SEEKER-request-inline-touch-targets (D-1422, D-1311, D-1350, DEVICE_PRINCIPLES §1 rule 2):
 // /requests' full-capacity "See plans" link and the empty-tab circles link are plain inline
-// anchors under the 44x44 phone target rule. Both gain a phone hit area (g-hit) while the
+// anchors under the 44x44 phone target rule. Both gain a 44px-tall phone box while the
 // copy, hrefs and desktop presentation stay unchanged.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -56,7 +56,10 @@ function renderPage() {
   );
 }
 
-const phoneHit = (link: HTMLElement) => (link.getAttribute("class") ?? "").split(/\s+/).includes("g-hit");
+const phoneBox = (link: HTMLElement) => (link.getAttribute("class") ?? "").split(/\s+/);
+const expectPhoneBox = (link: HTMLElement) => {
+  expect(phoneBox(link)).toEqual(expect.arrayContaining(["max-gdesk:inline-flex", "max-gdesk:min-h-11", "max-gdesk:items-center"]));
+};
 
 afterEach(() => {
   cleanup();
@@ -71,7 +74,7 @@ describe("SEEKER-request-inline-touch-targets: /requests links carry a 44px phon
     stubApi([request(51, "Role A", "pending"), request(52, "Role B", "pending"), request(53, "Role C", "pending")], fullSlots);
     renderPage();
     const link = await screen.findByRole("link", { name: "See plans" });
-    expect(phoneHit(link)).toBe(true);
+    expectPhoneBox(link);
     expect(link.getAttribute("href")).toBe("/plans");
     expect(link.textContent).toBe("See plans");
   });
@@ -80,7 +83,7 @@ describe("SEEKER-request-inline-touch-targets: /requests links carry a 44px phon
     stubApi([], { plan: "free", planLabel: "Free", open: 0, cap: 3, full: false, nextPlan: null });
     renderPage();
     const link = await screen.findByRole("link", { name: "Get referred by people you already know in your circles" });
-    expect(phoneHit(link)).toBe(true);
+    expectPhoneBox(link);
     expect(link.getAttribute("href")).toBe("/circles");
     expect(link.textContent).toBe("Get referred by people you already know in your circles");
   });
