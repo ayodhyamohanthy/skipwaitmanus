@@ -117,3 +117,4 @@ SuccessFactors reader, any new outbound request, and any claim about jobs outsid
 ## Status
 
 - START-successfactors-catalog-preview: todo — CEO review (D-1328), new row on `agent/queue/start-successfactors-catalog-preview`.
+- START-successfactors-catalog-preview: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · f7a8 — 2026-12-27 — branch agent/queue/start-successfactors-catalog-preview

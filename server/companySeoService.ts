@@ -35,13 +35,17 @@ export const COMPANY_SEO_COLD_WORLDWIDE_PER_MINUTE = 30;
 // A build that never converges must alert rather than sit behind a page that says "gathering" forever, so a domain
 // that fails this many refreshes in a row reports itself to the error tracker, then again on every further multiple.
 export const COMPANY_SEO_STUCK_AFTER = 3;
+// SEO-company-stuck-backoff (D-1329, #5733): a domain that keeps failing is backed off per process so page opens do
+// not re-ask a refusing board on every open. In-memory like refreshFailures: a restart or deploy starts at the base wait.
+export const COMPANY_SEO_RETRY_BASE_MS = 60_000;
+export const COMPANY_SEO_RETRY_MAX_MS = 30 * 60_000;
 
 export type CompanySeoTarget =
   | { kind: "directory"; identity: Extract<CompanySeoIdentity, { kind: "directory" }>; company: CompanySeoDirectoryCompany }
   | { kind: "worldwide"; identity: Extract<CompanySeoIdentity, { kind: "worldwide" }> };
 
 export type CompanySeoRefreshResult =
-  | "published" | "replay" | "stale" | "conflict" | "unproven" | "superseded" | `unavailable:${CompanySeoSourceFailure}`;
+  | "published" | "replay" | "stale" | "conflict" | "unproven" | "superseded" | "deferred" | `unavailable:${CompanySeoSourceFailure}`;
 
 export type CompanySeoAnswer =
   | { kind: "redirect"; location: string }
@@ -138,6 +142,9 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
   const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
   const refreshFailures = new Map<string, number>();
+  // SEO-company-stuck-backoff (D-1329): per-domain next attempt after consecutive failures; state is per process like
+  // refreshFailures (no persistence, resets on a restart or deploy).
+  const retryAfter = new Map<string, { until: number; strikes: number }>();
   // COMPANY-seo-unavailable-reason: the closed code of the last failure for this domain, so the document a visitor
   // gets while it is failing says why. Not persisted: it is the reason of the last attempt this process saw.
   const lastFailureReason = new Map<string, CompanySeoSourceFailure>();
@@ -211,11 +218,18 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     const key = target.identity.domain;
     const pending = inflight.get(key);
     if (pending) return pending;
+    // SEO-company-stuck-backoff (D-1329, #5733): inside the backoff window answer "deferred" at once - no reservation,
+    // no source read and no change to the failure streak, reason or telemetry. A page open keeps its stored copy or
+    // unavailable page without paying the answer wait.
+    if (now() < (retryAfter.get(key)?.until ?? 0)) return Promise.resolve("deferred");
     const run = refreshOnce(target, options).finally(() => inflight.delete(key));
     inflight.set(key, run);
     const failed = (outcome: string) => {
       const streak = (refreshFailures.get(key) ?? 0) + 1;
       refreshFailures.set(key, streak);
+      // Exponential backoff per domain: 60 s, 120 s, 240 s ... capped at 30 minutes.
+      const wait = Math.min(COMPANY_SEO_RETRY_BASE_MS * 2 ** (streak - 1), COMPANY_SEO_RETRY_MAX_MS);
+      retryAfter.set(key, { until: now() + wait, strikes: streak });
       const code = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
       if (code && (COMPANY_SEO_SOURCE_FAILURES as readonly string[]).includes(code)) lastFailureReason.set(key, code as CompanySeoSourceFailure);
       // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
@@ -229,6 +243,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       result => {
         if (typeof result === "string" && result.startsWith("unavailable")) { failed(result); return; }
         refreshFailures.delete(key);
+        retryAfter.delete(key);
         lastFailureReason.delete(key);
         record({ event: "refresh", outcome: result, kind: target.kind });
       },

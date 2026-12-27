@@ -57,4 +57,4 @@ Issue [#5811](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5811) (26 
 
 ## Status
 
-- DEPLOY-gate-poll-backoff: todo — registered by CEO review (D-1332; open bug issues focus, no uncovered labeled bug issue) on 27 Dec 2026, main `33515b00b`.
+- DEPLOY-gate-poll-backoff: done — abe8d02f7 — ZCode DeepSeek · 7738 — 2026-12-27 — branch agent/queue/deploy-gate-poll-backoff. `poll_product` now starts at a local `delay=10`, sleeps `"$delay"` at both wait points and grows it after each wait clamped to 60 s (`delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))`; waits 10, 20, 40, 60, 60 s). The packet's literal `delay < 60 ? delay * 2 : 60` doubles 40 to 80, contradicting its stated 60 s ceiling and `10 20 40 60 60` schedule, so the clamp is corrected. Red-first `scripts/deployGatedProductProbe.test.ts`: 3 new assertions failed on main, 7/7 pass after; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 33,696 passed / 6 failed (3 known macOS git-hook/path scripts, 2 server tests pass 36/36 alone, `decisionIdAssign` fails on main's pending decision files), 70 skipped; required CI and live readback pending.

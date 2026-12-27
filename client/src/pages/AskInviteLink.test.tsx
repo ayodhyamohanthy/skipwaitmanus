@@ -209,6 +209,39 @@ describe("/r/:token BYOR landing", () => {
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
   });
 
+  it("uses the invite company and offers a Verify your work email link for the real unverified access shape", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, lockedFileCount: 0 });
+    api.claim.mockRejectedValue(new AskInviteApiError(403, "work_email_code_required"));
+    access.fetch.mockResolvedValue({ verified: false, domain: "", companyName: null, companyInitials: null });
+    auth.isSignedIn = true;
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Take this referral request" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("This link needs a verified work email at Acme.");
+    expect(alert.textContent).not.toContain("at .");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe(
+      `/sign-in?intent=referrer&returnTo=${encodeURIComponent(`/r/${TOKEN}`)}`,
+    );
+  });
+
+  it("keeps a failed work-email access read retryable instead of checking forever", async () => {
+    api.fetch.mockResolvedValue({ ...openLanding, lockedFileCount: 0 });
+    api.claim.mockRejectedValue(new AskInviteApiError(403, "work_email_code_required"));
+    access.fetch
+      .mockRejectedValueOnce(new Error("Server error"))
+      .mockRejectedValueOnce(new Error("Server error"))
+      .mockResolvedValue({ verified: false, domain: "", companyName: null, companyInitials: null });
+    auth.isSignedIn = true;
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Take this referral request" }));
+    const alert = await screen.findByText(/couldn.t check your work email/i, {}, { timeout: 5000 });
+    expect(alert.closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByText("Checking your work email…")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Verify your work email" }, { timeout: 5000 })).toBeTruthy();
+    expect(access.fetch.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
   // INVITE-entry-clarity (QUALITY-ten.md, D-528): an offline reader is told to
   // reconnect, never to retry a request the network cannot carry; the online
   // failure keeps its own retryable line.
