@@ -1,6 +1,6 @@
 # REFER-coverage-invite-header-return: a coverage invite link loses its company and invite code on the header Sign in and Give a referral links
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1338.md) · `agent/queue/refer-coverage-invite-header-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1340.md) · `agent/queue/refer-coverage-invite-header-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker with a waiting referral request at a company with no verified referrer sends a colleague their company-coverage invitation link (`/referrer?company=<domain>&source=coverage&invite=<code>`). The colleague opens it signed out and, instead of the body's buttons, taps the site header's **Sign in** or the shell's **Refer / Give a referral** link. Both open the employer-policy door with no company and no invite code: Sign in goes to `/refer?returnTo=%2Freferrer-setup`, and Refer / Give a referral goes to bare `/refer`. After the work-email sign-in the colleague lands on `/referrer-setup`, the invite code never reaches `verify-work-email`, and the seeker's coverage reward (3 extra referral requests) is never fulfilled. The page's own two buttons keep the link.
 
