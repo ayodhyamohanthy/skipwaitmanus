@@ -54,3 +54,4 @@ Not in scope: any login rule, API, server, route, copy, schema, migration, switc
 ## Status
 
 - REFER-page-header-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `a761ffdd6`.
+- REFER-page-header-return: in progress — DeepSeek V4.1 Flash 1214 · a20c — 2026-12-28 — branch agent/queue/refer-page-header-return
