@@ -73,4 +73,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-recent-fixed-bug-issues: todo — D-1373 — registered 28 Dec 2026; no implementation yet.
+- QA-verify-recent-fixed-bug-issues: in progress — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/qa-verify-recent-fixed-bug-issues.
