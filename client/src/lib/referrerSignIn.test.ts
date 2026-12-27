@@ -137,3 +137,30 @@ describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
     }
   });
 });
+
+// REFER-coverage-invite-header-return (D-1340): a colleague's coverage invite keeps its company and
+// invite code through the door and sign-in, so verify-work-email can fulfil the invitation (D-1004).
+describe("referrerPageReturnTo coverage invite (D-1340)", () => {
+  it("keeps the normalised company and invite code of a coverage invite link", () => {
+    expect(referrerPageReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+    expect(referrerPageReturnTo("/referrer?company=Acme.COM&invite=Code-9_x")).toBe("/referrer?company=acme.com&invite=Code-9_x");
+    expect(referrerPageReturnTo("/referrer?company=https%3A%2F%2Facme.com%2Fcareers&invite=abc")).toBe("/referrer?company=acme.com&invite=abc");
+  });
+
+  it("drops source and unknown params, and lets a valid request beat an invite", () => {
+    expect(referrerPageReturnTo("/referrer?company=acme.com&invite=abc&view=setup&next=//evil.com")).toBe("/referrer?company=acme.com&invite=abc");
+    expect(referrerPageReturnTo("/referrer?company=acme.com&invite=abc&request=901")).toBe("/referrer?request=901");
+  });
+
+  it.each([
+    "/referrer?company=acme.com",
+    "/referrer?invite=abc_123",
+    "/referrer?company=not%20a%20domain&invite=abc_123",
+    "/referrer?company=acme&invite=abc_123",
+    "/referrer?company=acme.com&invite=",
+    "/referrer?company=acme.com&invite=has%20space",
+    `/referrer?company=acme.com&invite=${"a".repeat(65)}`,
+  ])("falls back to the setup path for an invalid or incomplete invite (%s)", value => {
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+  });
+});

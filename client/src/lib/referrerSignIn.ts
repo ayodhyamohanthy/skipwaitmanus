@@ -1,5 +1,9 @@
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { referDoorArrival, referDoorArrivalReturnTo, referDoorRequestId } from "@shared/referDoorArrival";
+import { normalizeAlertDomain } from "@shared/alerts";
+
+/** Same bound as GoalReferrer's coverage invite read (REFER-coverage-invite-goal-otp). */
+const COVERAGE_INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Where a signed-out REFERRER goes to sign in. FOUNDER-LOCKED (Oct 16 2026): referrer sign-in
@@ -53,8 +57,11 @@ export function referDoorSignInReturnTo(search: string): string {
 /**
  * REFER-request-verify-return (D-1281): the safe return target for a referrer page's current path
  * and query. A `/referrer?request=<n>` with a positive safe-integer request is kept (base-10
- * digits, the same rule as referDoorRequestId); anything unsafe or off-origin falls back to the
- * referrer setup default.
+ * digits, the same rule as referDoorRequestId).
+ * REFER-coverage-invite-header-return (D-1340): a coverage invite link (`company` + `invite`) keeps
+ * its normalised company and invite code through the door and sign-in so verify-work-email can
+ * fulfil the invitation (D-1004); a valid request still wins. Anything unsafe or off-origin falls
+ * back to the referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
   const safe = safeReturnTo(currentPath);
@@ -62,8 +69,13 @@ export function referrerPageReturnTo(currentPath: string): string {
   const queryAt = safe.indexOf("?");
   const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
   if (path !== "/referrer") return "/referrer-setup";
-  const request = referDoorRequestId(new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1)).get("request"));
-  return request === null ? "/referrer-setup" : `/referrer?request=${request}`;
+  const query = new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+  const request = referDoorRequestId(query.get("request"));
+  if (request !== null) return `/referrer?request=${request}`;
+  const company = normalizeAlertDomain(query.get("company"));
+  const invite = query.get("invite")?.trim() ?? "";
+  if (company && COVERAGE_INVITE_CODE.test(invite)) return `/referrer?company=${encodeURIComponent(company)}&invite=${encodeURIComponent(invite)}`;
+  return "/referrer-setup";
 }
 
 /**

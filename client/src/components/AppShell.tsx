@@ -108,6 +108,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      // REFER-coverage-invite-header-return (D-1340): on a referrer surface the shell's Refer / Give a
+      // referral control opens the same door with the same safe return target as the header Sign in.
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >
