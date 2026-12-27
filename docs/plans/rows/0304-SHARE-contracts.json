@@ -1,0 +1,21 @@
+{
+  "id": "SHARE-contracts",
+  "title": "Lock public request-sharing privacy, lifecycle and post contracts",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-contracts",
+  "branch": "agent/queue/share-contracts",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [],
+  "owns": [
+    "shared/requestSharing.ts",
+    "shared/requestSharing.test.ts",
+    "server/requestSharingContracts.test.ts",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Strict schemas and default-off switch only. No routes, models, emission or activation.",
+  "epic": "ROADMAP"
+}

@@ -1,0 +1,28 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-617",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-inbox-alerts",
+  "title": "Inbox and alerts tell the truth: withdrawn requests leave 'Waiting on them', role-aware empty states, withdrawn requests resolve their alerts, menu shows only usable links",
+  "tier": 2,
+  "lane": "firstvisit-inbox-alerts",
+  "branch": "agent/queue/firstvisit-inbox-alerts",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/goal/inbox/GoalInbox.tsx",
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/components/AccountMenu.tsx",
+    "server/db.ts",
+    "server/inboxEnrichment.ts"
+  ],
+  "note": "Packet §2.10. Owner live test Dec 9: 89 withdrawn listed as waiting; 118 stale alerts open empty pages.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

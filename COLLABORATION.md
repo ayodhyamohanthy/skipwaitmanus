@@ -15,7 +15,7 @@ Applies to every model, IDE, CLI, automation agent, and human working on this re
 
 ## 2. Claim a task in a shared place
 
-For a task in `docs/plans/assignments.json`, the picker claims on origin (`node scripts/next-task.mjs --claim "<your model name>"` pushes the task's branch, and the first push wins); your first commit on the task branch sets its `docs/KIT_V4_BUILD_PLAN.md` §3b row, which reaches `main` with the work (D-083, D-085), and a claim nobody pushed to (commit or `--heartbeat`) for 2 hours is free. Keep the §3b Status table current. Every change updates every affected markdown doc in the same push (D-068).
+For a task in `docs/plans/rows/` (one file per row, D-1267), the picker claims on origin (`node scripts/next-task.mjs --claim "<your model name>"` pushes the task's branch, and the first push wins); your first commit on the task branch sets its `docs/KIT_V4_BUILD_PLAN.md` §3b row, which reaches `main` with the work (D-083, D-085), and a claim nobody pushed to (commit or `--heartbeat`) for 2 hours is free. Keep the §3b Status table current. Every change updates every affected markdown doc in the same push (D-068).
 
 
 Use a GitHub issue or draft PR as the coordination record across machines and platforms. Before overlapping work, post:

@@ -37,6 +37,24 @@ export const companyCoverageResponseSchema = z.strictObject({
 });
 export type CompanyCoverageResponse = z.infer<typeof companyCoverageResponseSchema>;
 
+/**
+ * What a client reads: the fields it uses, and nothing else. `z.object` strips unknown keys, so a field the
+ * server adds later cannot blank a line the client already knows how to draw.
+ *
+ * 27 Dec 2026: the strict schema above blanked /start's coverage line for about an hour, for every visitor,
+ * when the API shipped `companySlug` ahead of the web build and the deployed client's strict parse rejected
+ * the response it had not been built for. The API container deploy is the gate, so the API always lands
+ * first; a strict receiver turns that order into a live gap. The server stays strict about what it emits -
+ * the leniency belongs at the boundary that receives it.
+ */
+export const companyCoverageClientSchema = z.object({
+  domain: z.string().regex(COMPANY_COVERAGE_DOMAIN_PATTERN),
+  state: companyCoverageStateSchema,
+  companyName: z.string().trim().min(1).max(160).optional(),
+  companySlug: companySlugSchema.optional(),
+});
+export type CompanyCoverageClientResponse = z.infer<typeof companyCoverageClientSchema>;
+
 export function normalizeCoverageDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^www\./, "");
 }
@@ -45,14 +63,15 @@ export function normalizeCoverageDomain(value: string): string {
 export function companyCoverageLine(state: CompanyCoverageState, companyName?: string | null): string {
   if (state === "covered") return "Verified employees review requests here.";
   const name = companyName?.trim();
-  return name ? `Nobody at ${name} can review your request yet.` : "Nobody at this company can review your request yet.";
+  return name
+    ? `No one at ${name} can review your request yet, but your request is already in line.`
+    : "No one at this company can review your request yet, but your request is already in line.";
 }
 
 /** The one-sentence explanation under the waiting line; covered companies need none. */
 export function companyCoverageExplainer(state: CompanyCoverageState, companyName?: string | null): string | undefined {
   if (state === "covered") return undefined;
   const name = companyName?.trim();
-  return name
-    ? `You can still send it. It waits privately, and nothing is spent until a verified ${name} employee joins SkipWait.`
-    : "You can still send it. It waits privately, and nothing is spent until a verified employee there can see it.";
+  const joined = name ? `a verified ${name} employee` : "a verified employee there";
+  return `Send it now. It stays private and costs nothing. The moment ${joined} joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.`;
 }

@@ -1,0 +1,21 @@
+{
+  "id": "ASK-preview-permitted-board-redirect",
+  "title": "A catalog job link on the employer's own domain that redirects to a permitted job board previews as unreachable (\"We could not reach this job link.\") although the board is a permitted reader and the catalog holds the job: TransPerfect (job 523350) links https://transperfect.com/o/software-engineer-3 redirect to transperfect.recruitee.com and hit hosted_redirect_blocked, so /start disables Continue and /ask asks the seeker to pick the company (D-452 (4), D-465, D-754, D-1095, D-1296, D-1317, D-1328, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-preview-permitted-board-redirect.md",
+  "tier": 2,
+  "lane": "ask-preview-permitted-board-redirect",
+  "branch": "agent/queue/ask-preview-permitted-board-redirect",
+  "status": "done",
+  "syncedTo": "D-1359",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobLinkPreview.ts",
+    "server/jobLinkPreview.test.ts",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/ASK-preview-permitted-board-redirect.md",
+    "docs/plans/rows/1624-ASK-preview-permitted-board-redirect.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-452 (4), D-465, D-754, D-1095, D-1296, D-1317, D-1328, D-469, D-1099, D-153, D-437, D-434, D-200), 27 Dec 2026, main b145e9257, live API d0864f95f. GET /api/search?q=https%3A%2F%2Ftransperfect.com%2Fo%2Fsoftware-engineer-3 answers kind job-link, TransPerfect, job 523350 Software Engineer with applyUrl https://transperfect.com/o/software-engineer-3; GET /api/jobs/523350 answers 200 with the same title/applyUrl. POST /api/job-link/preview for that URL returns three times: status unreachable, employerConfidence unreachable, fetched true, reason We could not reach this job link., recoveryAction Check the link and try again. Live 390x844 signed out: /start?jobUrl=<link> settled shows role=status We could not reach this job link. Check the link and try again. and Continue aria-disabled=true with reason Paste the job link to continue; /ask?jobUrl=<link> shows Pick the company for this link... and We could not reach this job link. You can still send it; we check the company when you send. curl -sI -L chain: 301 transperfect.com/o/software-engineer-3 -> 301 www.transperfect.com/o/software-engineer-3 -> 301 transperfect.recruitee.com/o/software-engineer-3 -> 200 (page has JobPosting JSON-LD and the role name). Cause: server/jobLinkPreview.ts:37-55 fetchPublicJobLink follows redirects manually and :43 throws hosted_redirect_blocked when a hop lands on any isHostedJobPlatform host unless allowedHostedApi (only LinkedIn jobs-guest jobPosting and Greenhouse boards); transperfect.recruitee.com is permitted (isPermittedJobBoardHost shared/jobLinkHosts.ts:38-44, permittedJobBoardFromUrl reads *.recruitee.com/o/<id> at :140-143) and already fetchable top-level, but the guard blocks it as a hop; previewJobLink (:295-345) catches and answers unreachable. Scope: Recruitee, Teamtailor, Workable, Personio, Ashby, Lever, Greenhouse are all permitted board hosts; company-domain links redirecting to them hit the same guard; Workday and all forbidden hosts stay blocked (D-452 (4)). Fix per packet: allow a redirect hop onto a permitted job board host (isPermittedJobBoardHost alongside allowedHostedApi) keeping pinnedDispatcher/protocol/8-hop/size/timeout unchanged; red-first tests in server/jobLinkPreview.test.ts (company URL redirecting to acme.recruitee.com and acme.teamtailor.com is fetched and answered; redirect to Workday/LinkedIn/Indeed/SmartRecruiters stays blocked and unfetched; existing SSRF/redirect pins green); update docs/SYSTEM_MAP.md; no classification change in shared/jobLinkHosts.ts, no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ASK-preview-permitted-board-redirect.md."
+}

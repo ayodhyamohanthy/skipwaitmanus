@@ -304,6 +304,14 @@ describe("planVerification", () => {
       .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: API });
   });
 
+  it("DEPLOY-web-own-target: marks a web target newer than the live API commit on its own", () => {
+    // The api-runtime tag stays on the older OLD commit while the web deployed its own newer green merge TARGET.
+    const TARGET = "f".repeat(40);
+    const olderTag = `${OLD}\trefs/tags/api-runtime\n`;
+    expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: olderTag, webTarget: TARGET }))
+      .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: OLD });
+  });
+
   it("an API-triggered completion marks the deployed web target too", () => {
     const TARGET = "d".repeat(40);
     const NEW = "e".repeat(40);
@@ -539,6 +547,9 @@ function notifyScript(file: string, status: string, workflow: string, sha: strin
     // REL-web-follows-api: the incident names the commit the run actually deployed, which is the resolved target,
     // not the run head. The helper substitutes both so a workflow may use either.
     .replace(/\$\{\{\s*steps\.target\.outputs\.sha\s*\}\}/g, sha)
+    // DEPLOY-red-fallback-loud (#5879): the summary and incident name the shipped target and main tip.
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.target\s*\}\}/g, sha)
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.tip\s*\}\}/g, sha)
     .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
 }
 

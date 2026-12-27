@@ -1,0 +1,13 @@
+{
+  "id": "FND-4",
+  "title": "Single-use tokens in API paths never reach Sentry or admin alert emails",
+  "row": "FND-4",
+  "packet": "docs/plans/FND-4-token-path-scrubbing.md",
+  "tier": 2,
+  "lane": "observability",
+  "branch": "agent/queue/fnd4-token-paths",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "D-163: no longer waits for seeker-passwords; shared/telemetryScrub.ts is new on main and #324 picks it up when it merges main. Scope per the packet's CEO addendum (§0): adds the vanity alias and /api/documents/by-key/:key; alerts drop the query."
+}

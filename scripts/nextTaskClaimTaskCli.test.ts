@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,9 +30,9 @@ function fixture(extra: TaskOverrides = {}, redMain = false, blockedPreview = fa
   });
   const a = task("A"), b = { ...task("B"), ...extra };
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+  writeSplit({
     version: 1, repo: "o/r", tasks: [a, b],
-  }));
+  }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), [
     "# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-17 | Fixture | e | Affects tasks: none. | adopted |", "",

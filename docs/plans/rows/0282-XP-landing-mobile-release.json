@@ -1,0 +1,26 @@
+{
+  "id": "XP-landing-mobile-release",
+  "title": "After the phone landing went live: the founder's real-phone check and the post-launch landing and sign-in comparison (D-434, D-435 (4))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/XP-first-experience.md",
+  "tier": 2,
+  "lane": "xp-landing-mobile-release",
+  "branch": "agent/queue/xp-landing-mobile-release",
+  "status": "done",
+  "syncedTo": "D-497",
+  "dependsOn": [
+    "XP-landing-mobile",
+    "MOBILE-v2-release"
+  ],
+  "owns": [
+    "shared/landingContent.ts",
+    "client/src/pages/landingMobileChoice.test.tsx",
+    "design/goal-ui/captures/xp-landing-mobile/",
+    "docs/plans/XP-first-experience.md",
+    "docs/plans/MOBILE-app-flow.md",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane. D-486 (Dec 9): part (1) owner phone journey done. Only part (2) remains: the 7-day comparison, not before Dec 17 2026. D-497 (Dec 9): closed. The owner removed every date gate (\"no dec 17 or any date blockings\"). The release is live since #2054 and the founder's phone journey is met (D-486). The landing and sign-in comparison is recorded in the packet by any session once seven days of data exist, as an observation; it gates nothing.",
+  "epic": "ROADMAP"
+}

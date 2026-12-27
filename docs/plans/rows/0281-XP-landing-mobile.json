@@ -1,0 +1,29 @@
+{
+  "id": "XP-landing-mobile",
+  "title": "The phone landing: one promise, the search and one commit on the first screen, at most 3 screens, after the recorded D-414 rule 6 comparison (D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/XP-first-experience.md",
+  "tier": 2,
+  "lane": "xp-landing-mobile",
+  "branch": "agent/queue/xp-landing-mobile",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "shared/landingContent.ts",
+    "client/src/pages/GoalLanding.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "client/src/components/goal/GoalSearchInput.tsx",
+    "client/src/pages/landingMobileChoice.test.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/MOBILE-app-flow.md",
+    "client/src/pages/GoalLanding.test.tsx",
+    "design/goal-ui/captures/xp-landing-mobile/",
+    "docs/plans/XP-first-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Preparation only: preserve the recorded live/dormant comparison, repair Reveal visibility, cold search/query handoff and narrow input fit; MOBILE_LANDING_V2 stays false. XP-landing-mobile-release retains physical-phone/sign-in comparison and canonical activation acceptance (D-414, D-421, D-430). A merged preparation is not a completed Base release.",
+  "epic": "ROADMAP"
+}

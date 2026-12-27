@@ -1,0 +1,25 @@
+{
+  "id": "PERF-prerender-remount-lcp",
+  "title": "Prerendered public pages: the app's createRoot mount rebuilds the prerendered page about 3.7 s into a slow-4G load, so Chrome records LCP at 4.1-4.6 s although the content showed at 1.5 s",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "status": "done",
+  "syncedTo": "D-570",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "tier": 2,
+  "lane": "perf-prerender-remount-lcp",
+  "branch": "agent/queue/perf-prerender-remount-lcp",
+  "owns": [
+    "client/src/main.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "client/index.html",
+    "docs/plans/QUALITY-ten.md",
+    "docs/qa/perf-prerender-remount-lcp.md",
+    "design/goal-ui/captures/perf-prerender-remount-lcp/**"
+  ],
+  "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Local slow-4G probe (150 ms, 200 kbps, 4x CPU, 390x844, the scripts/liveQaNetwork.mjs profile) of live web release ab353dd8, 17 Dec 2026: on /how-to-ask-for-a-referral, three runs each paint the prerendered paragraph at 1460-1596 ms (LCP size 35947), the web font moves it up 24 px at about 2.2 s (CLS 0.01), and createRoot (client/src/main.tsx line 147) replaces #root at 3576-3953 ms; Chrome counts the rebuilt, now more visible paragraph as a new largest paint (size 42799) at 4080-4476 ms. /referral-request-message-template, same template, keeps LCP at 1488-1552 ms because its rebuilt paragraph is no larger. The same pattern puts /cancellations, /contact, /skipwait-vs-job-boards, /for-employees, /how-to-get-a-referral-without-knowing-anyone, /hi/job-referral-kaise-maange and /pt-br/como-escolher-plataforma-de-indicacoes at 4028-4596 ms locally (proxy adds 0-500 ms against clean Live QA). People see the page at 1.5 s; field LCP and Core Web Vitals record the later paint. Fix the cause, not the measurement: keep the prerendered DOM (hydrate instead of rebuilding where the markup matches, or reserve the font metrics so the first paint is final), reproduce with a paired A/B at 390 and 1280 on a production build first, and prove LCP <= 4000 ms on the listed pages with no visible change. Acceptance: A/B evidence in docs/qa/perf-prerender-remount-lcp.md, focused prerender tests, required CI green, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change."
+}

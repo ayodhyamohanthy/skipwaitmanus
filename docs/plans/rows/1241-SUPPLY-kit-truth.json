@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SUPPLY-kit-truth.md",
+  "syncedTo": "D-814",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "SUPPLY-kit-truth",
+  "title": "The D-064 supply outreach kit has drifted from live product truth: rewrite its referral-link location, no-expiry demand, money wording, obsolete gaps and retired openToReferrals field against current decisions and pin the truth",
+  "lane": "supply-kit-truth",
+  "branch": "agent/queue/supply-kit-truth",
+  "owns": [
+    "docs/SUPPLY_SPRINT.md",
+    "scripts/supplyKitContract.test.ts",
+    "docs/plans/SUPPLY-kit-truth.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-814 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-015, D-128, D-173, D-180, D-174, D-219, D-089/D-421, D-147, D-176, D-624, D-729, D-805, D-153, D-437, D-434, D-515, D-085): docs/SUPPLY_SPRINT.md (last touched Oct 24) says waiting requests expire after 7 days (line 32); the referral link is a Fast-Track Link card on /queue (116, 241); quotes 3 free credits and credits wording (128, 131, 252); lists D-050 not live, deleted CandidatePreviewCard.tsx and rejected D-035 (142, 247-250); reads openToReferrals:true from /api/companies (264). Current main f4927d395: ASK_NO_EXPIRY_ENABLED true (shared/askNoExpiry.ts:15), REQUEST_INBOX_LINK_ENABLED true and Your referral link (GoalReferralLinkPanel) only on /referrer-home (GoalReferrerHome.tsx:327), /queue has no link card (MyCompanyInbox.tsx:337-351), moneyCopy.ts:30-41 is referral-only and banded sale on, ReferrerCreditsCard unmounted, D-050 done and D-147 keeps declines charged, live /api/companies?limit=1000 returns 749 companies with keys blurb, domains, functions, industry, initials, location, name, slug and 0 openToReferrals. Fix: rewrite docs/SUPPLY_SPRINT.md to current truth and check every link live; add scripts/supplyKitContract.test.ts (node env, briefContract.test.ts pattern) pinning the live link location/name, no-expiry demand, current money facts, founder-only and private-copy rules, and absence of Fast-Track Link, openToReferrals, Referral credits, 3 free credits, expire after 7 days, CandidatePreviewCard, D-050 not live and standalone credit(s). Docs only; no outreach sent; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+}

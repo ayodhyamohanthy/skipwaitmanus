@@ -5,7 +5,8 @@
 import { useLocation } from "wouter";
 import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { DeferredMount } from "@/components/DeferredMount";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
@@ -78,6 +79,10 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      // REFER-goalappshell-give-referral-return (D-1378): on a referrer surface the shell's Refer / Give a
+      // referral control opens the same door with the same safe return target as the header Sign in,
+      // the same pass AppShell makes (D-1340); non-referrer surfaces keep GoalShell's /refer default (D-948).
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision

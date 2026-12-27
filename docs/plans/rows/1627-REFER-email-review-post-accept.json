@@ -1,0 +1,20 @@
+{
+  "id": "REFER-email-review-post-accept",
+  "title": "The private review email link's accept page (/email-review/:linkToken) ends an accepted referral on \"Request accepted.\" with only \"Open My Company Inbox\" and no \"Message Job Seeker\" next step, while the claimed review page offers Message Job Seeker and the queue opens the conversation directly, although the page already holds the request id from its review payload (D-1344, D-908, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-email-review-post-accept.md",
+  "tier": 2,
+  "lane": "refer-email-review-post-accept",
+  "branch": "agent/queue/refer-email-review-post-accept",
+  "status": "done",
+  "syncedTo": "D-1366",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+    "docs/plans/REFER-email-review-post-accept.md",
+    "docs/plans/rows/1627-REFER-email-review-post-accept.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept; D-1344, D-908, D-437, D-153, D-434, D-200), 27 Dec 2026, main e3456f6f3. Every review email links /email-review/<linkToken> (server/poolReviewEmail.ts:136, server/referralReviewDispatch.ts:39,52, server/reviewDeliveryRetry.ts:127; App.tsx:213). The accepted branch GoalEmailReviewAction.tsx:463-486 renders Request accepted. (:471), the stored vouch (:472-474) and one primary button Open My Company Inbox -> go(\"/inbox\") (:481-483); no Message Job Seeker button or conversation link. ClaimedReview DecisionRecorded (ClaimedReview.tsx:252-265) shows You can now continue privately with this Job Seeker. (:261) and primary Message Job Seeker (:263) via GoalReferrer.tsx:453 go(/conversation/${requestId}?from=inbox); MyCompanyInbox.tsx:262 opens go(/conversation/${requestId}?from=inbox) directly after accept. The review GET already answers requestId: link.requestId (server/privateReferralRoutes.ts:1995); GoalEmailReviewAction.tsx:41 parses it, :172 stores it, :203 and :232 set it, so no server change is needed. Existing test goalEmailReview.test.tsx:113 mocks { review: { ready: true } } and :134-135 pins only Open My Company Inbox -> /inbox. Not covered: board rows and open PRs on e3456f6f3 name no email-review post-accept next step; D-1344 no-show, D-908 evidence, D-893 rules, D-952 dead-end link are other states, REFER-conversation-* rows are the conversation page. Static proof only (needs a valid review token). Fix per packet docs/plans/REFER-email-review-post-accept.md: in GoalEmailReviewAction accepted state, when requestId is known add the sentence You can now continue privately with this Job Seeker. and primary Message Job Seeker -> go(`/conversation/${requestId}?from=inbox`), keep Open My Company Inbox as ghost /inbox; with no requestId keep today's single inbox button; red-first goalEmailReview.test.tsx cases; no server, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/REFER-email-review-post-accept.md. Done — DeepSeek V4.1 Flash · 820e, 27 Dec 2026 (d3a6ec653): GoalEmailReviewAction accepted state shows \"You can now continue privately with this Job Seeker.\"; when the review payload carries requestId it renders primary Message Job Seeker -> go(/conversation/<id>?from=inbox) and keeps Open My Company Inbox as ghost /inbox; without requestId the single primary inbox button stays. Red-first goalEmailReview.test.tsx (updated accept pin + new missing-id case failed before; after: email-review 6 files / 40 tests pass); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; fixture-harness browser readback of the built client at /email-review/<token> (stubbed signed-in session + requestId 42) shows the sentence, primary Message Job Seeker (44px tall; 300px wide at 390, 230px at 320) and ghost inbox, overflow 0 at 1280/390/320, and Message Job Seeker navigates to /conversation/42?from=inbox; live readback on a real one-time review token stays unverified."
+}

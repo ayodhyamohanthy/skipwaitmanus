@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-referrer-passkey-first",
+  "title": "A returning referrer's sign-in never leads with their passkey: the password-first form has no Use a passkey button and the code form shows it as an outline button below the email field",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-referrer-passkey-first.md",
+  "tier": 2,
+  "syncedTo": "D-792",
+  "lane": "referrer-passkey-first",
+  "branch": "agent/queue/referrer-passkey-first",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/sign-in/",
+    "client/src/pages/loginRule.test.tsx",
+    "client/src/pages/signIn.test.tsx",
+    "docs/plans/AUTH-referrer-passkey-first.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-792 CEO review (D-495, D-494, D-408, D-030, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3454f7120, live web 88412eeff, API 11510de60): signed-out /sign-in?intent=referrer at 1280 and 390 with a remembered work email shows the Sign in with your work email and password form (Work email, Password, Forgot password?, Sign in, Email me a code instead) and no Use a passkey button; after Email me a code instead the code form shows Use a passkey as an outline button below the email field and the fears lines (1280: Company email, five employer-rules lines, Use a passkey, Send sign-in code, Sign in with password instead; 390: Work email, fears lines, Use a passkey, Send my code, Sign in with password instead); GET /api/auth/passkey/referrer/availability answers enabled true. Code: client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:30 starts in password mode when hasSignedInBefore(rememberedSignInEmail(\"referrer\"), \"referrer\"); :85 offers the save-passkey step after code verify; :116-123 renders ReferrerPasskeyButton without primary below the email field and fears block; ReferrerPasswordForm.tsx:43-69 has no passkey button; ReferrerPasskeySignIn.tsx:80 records recordSuccessfulSignIn({plane:\"referrer\",method:\"passkey\"}) and :114 defaults primary=false; passkeyOfferPolicy.ts:106 shouldLeadWithPasskey is only called in GoalSeekerForm.tsx:104 with seeker (GoalSeekerForm.tsx:110,180-181 leads with PasskeySignInButton enabled primary); shared/referrerPasskeys.ts:4 REFERRER_PASSKEY_SIGNIN_ENABLED true; shared/emailSignIn.ts:50 PASSWORD_EVERYONE_ENABLED true. Fix: in ReferrerPasswordForm.tsx show the referrer passkey button above the work-email field when server availability is on and browserSupportsWebAuthn (primary when shouldLeadWithPasskey(\"referrer\"), outline otherwise) keeping Work email, Password, Forgot password?, Sign in and Email me a code instead as fallbacks; in GoalReferrerCodeForm.tsx render ReferrerPasskeyButton with primary above the email field when shouldLeadWithPasskey(\"referrer\") and keep the outline button below the field otherwise; reuse ReferrerPasskeyButton/signInWithReferrerPasskey and never call a seeker passkey route (D-408 (2)); red-first tests in client/src/pages/goal/sign-in/ for the passkey-hint device (primary button above the field on both forms), a device without the hint (outline on the code form and password form), availability off (hidden), no seeker passkey route, and loginRule.test.tsx/signIn.test.tsx stay green; live readback after deploy. Packet docs/plans/AUTH-referrer-passkey-first.md."
+}

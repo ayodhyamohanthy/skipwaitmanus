@@ -1,0 +1,26 @@
+{
+  "id": "SEARCH-worldwide-request-release",
+  "title": "Turn on the referral request at any worldwide company: DISCOVERED_REQUEST_ENABLED true after the sandbox journey (Base, D-431)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 1,
+  "lane": "search-worldwide-request-release",
+  "branch": "agent/queue/search-worldwide-request-release",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [
+    "SEARCH-worldwide-open-request"
+  ],
+  "owns": [
+    "shared/companies.ts",
+    "e2e/discovered-request.e2e.ts",
+    "client/src/pages/explore/discoveredRequest.test.tsx",
+    "server/discoveredRequestRoutes.test.ts",
+    "design/goal-ui/captures/search-worldwide-request/",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/SEARCH-worldwide-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner's release word D-431 (Dec 1). Sandbox acceptance, captures, flip, live check, 24 h Sentry watch. Rollback: false.",
+  "epic": "ROADMAP"
+}

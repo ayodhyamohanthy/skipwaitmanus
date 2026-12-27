@@ -28,6 +28,7 @@ import {
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
+import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
@@ -762,12 +763,16 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const vouch = group.getByRole("group", { name: "How do you know this person?" });
       const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
       try {
-        await expect.poll(async () => vouchRadio.evaluate(async element => {
-          const box = () => { const rect = element.getBoundingClientRect(); return `${Math.round(rect.x)},${Math.round(rect.y)}`; };
-          const first = box();
-          await new Promise(resolve => setTimeout(resolve, 150));
-          return box() === first ? "still" : first;
-        }), { timeout: STEP_TIMEOUT, intervals: [200], message: "the accept panel stops moving" }).toBe("still");
+        // QA-device-accept-stability-ios (D-1319): the box is read by a synchronous evaluate and compared in Node.
+        // The first version polled an async locator.evaluate with a sleep inside; over the iOS bridge that promise
+        // comes back as {} (runs 52076315226, 52081756675), so the poll could never equal "still" on iPhone.
+        await expect(vouchRadio).toBeVisible({ timeout: STEP_TIMEOUT });
+        await waitForStillBox(() => page.evaluate(selector => {
+          const radio = document.querySelector<HTMLInputElement>(selector);
+          if (!radio) return null;
+          const rect = radio.getBoundingClientRect();
+          return `${Math.round(rect.x)},${Math.round(rect.y)}`;
+        }, ACCEPT_VOUCH_RADIO_SELECTOR), { timeoutMs: STEP_TIMEOUT });
         await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
         await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
       } catch (error) {

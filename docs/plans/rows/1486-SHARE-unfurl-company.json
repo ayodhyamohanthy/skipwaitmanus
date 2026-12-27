@@ -1,0 +1,25 @@
+{
+  "id": "SHARE-unfurl-company",
+  "title": "Share cards unfurl naming the company they were accepted at instead of the generic homepage card (#97)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-unfurl-company.md",
+  "tier": 2,
+  "lane": "share-unfurl-company",
+  "branch": "agent/queue/share-unfurl-company-20261224",
+  "status": "done",
+  "syncedTo": "D-1250",
+  "dependsOn": [],
+  "owns": [
+    "shared/inviteUnfurl.ts",
+    "shared/inviteUnfurl.test.ts",
+    "shared/inviteUnfurlPage.ts",
+    "server/inviteUnfurlStore.ts",
+    "server/inviteUnfurlShare.test.ts",
+    "server/inviteUnfurlRoutes.test.ts",
+    "functions/share-card/[token].ts",
+    "scripts/shareCardFunction.test.ts",
+    "docs/plans/SHARE-unfurl-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "P0 growth issue #97 (owner, 23 Sep 2026). /fast and /refer were fixed by D-475 and /wall has its own card; /share-card/:token still answered the homepage card live (23 Dec 2026). Adds a share kind to the released invite unfurl: the token shell is hydrated with the card's company (listed name, else the domain) and the card's own honest line, with no referrer, seeker, role or note; a malformed token still 404s. D-1250 (25 Dec 2026): done. The build is merged (PR #4835 as 6a0fe88e1) and live (API 15e0170d8): an unknown well-formed token answers the private card ('Private referral link — skipwait.me', noindex), /api/invite-unfurl?kind=share answers available:false and a malformed token 404s; the company-named answer is proven by the row's 67 tests. No screen has created a share card since c8f99e4ae (7 Oct 2026), so the live company-named proof moves to SHARE-card-link, which restores the seeker's link."
+}

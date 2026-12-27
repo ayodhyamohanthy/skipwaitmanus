@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -36,6 +36,23 @@ describe("isReferrerSurfacePath", () => {
 
   it("keeps the work-email sign-in href unchanged", () => {
     expect(referrerSignInHref()).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+});
+
+describe("referrerForgotPasswordHref (REFER-password-reset-return)", () => {
+  it("keeps a safe same-origin destination with intent=referrer", () => {
+    expect(referrerForgotPasswordHref("/referrer?request=123")).toBe("/forgot-password?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123");
+    expect(referrerForgotPasswordHref("/queue")).toBe("/forgot-password?intent=referrer&returnTo=%2Fqueue");
+  });
+
+  it("omits the default destination so a form with none renders today's link", () => {
+    expect(referrerForgotPasswordHref()).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref("/referrer-setup")).toBe("/forgot-password?intent=referrer");
+    expect(referrerForgotPasswordHref(null)).toBe("/forgot-password?intent=referrer");
+  });
+
+  it.each(["//host", "https://evil.example", "  "])("falls back to the default link for unsafe destination %j", value => {
+    expect(referrerForgotPasswordHref(value)).toBe("/forgot-password?intent=referrer");
   });
 });
 
@@ -93,10 +110,16 @@ describe("referDoorSignInReturnTo (REFER-door-arrival-return, D-1269)", () => {
   });
 });
 
-describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
+describe("referrerPageReturnTo (REFER-request-verify-return, D-1281; REFER-queue-request-return)", () => {
   it("keeps a /referrer?request=<n> with a positive safe-integer request", () => {
     expect(referrerPageReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
     expect(referrerPageReturnTo("/referrer?request=00901")).toBe("/referrer?request=901");
+  });
+
+  it("keeps a /queue?request=<n> with a positive safe-integer request", () => {
+    expect(referrerPageReturnTo("/queue?request=901")).toBe("/queue?request=901");
+    expect(referrerPageReturnTo("/queue?request=00901")).toBe("/queue?request=901");
+    expect(referrerPageReturnTo("/queue?view=x&request=901")).toBe("/queue?request=901");
   });
 
   it("keeps only the request when the page URL carries other params", () => {
@@ -106,17 +129,103 @@ describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
 
   it.each(["0", "-5", "1.5", "abc", "1e3", "99999999999999999999"])("falls back when request=%s is not a positive safe integer", request => {
     expect(referrerPageReturnTo(`/referrer?request=${encodeURIComponent(request)}`)).toBe("/referrer-setup");
+    expect(referrerPageReturnTo(`/queue?request=${encodeURIComponent(request)}`)).toBe("/referrer-setup");
   });
 
   it("falls back for a referrer path with no request or for another path", () => {
     expect(referrerPageReturnTo("/referrer")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/referrer?view=setup")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/queue")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/queue?view=x")).toBe("/referrer-setup");
   });
 
   it("rejects off-origin and //host values", () => {
     for (const value of ["//evil.com/referrer?request=1", "https://evil.com/referrer?request=1", "javascript:alert(1)", "", "   "]) {
       expect(referrerPageReturnTo(value), value).toBe("/referrer-setup");
     }
+  });
+});
+
+// REFER-coverage-invite-header-return (D-1340): a colleague's coverage invite keeps its company and
+// invite code through the door and sign-in, so verify-work-email can fulfil the invitation (D-1004).
+describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
+  it("keeps the normalised company and invite code of a coverage invite link", () => {
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+    expect(referrerDoorReturnTo("/referrer?company=Acme.COM&invite=Code-9_x")).toBe("/referrer?company=acme.com&invite=Code-9_x");
+    expect(referrerDoorReturnTo("/referrer?company=https%3A%2F%2Facme.com%2Fcareers&invite=abc")).toBe("/referrer?company=acme.com&invite=abc");
+  });
+
+  it("drops source and unknown params, and lets a valid request beat an invite", () => {
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc&view=setup&next=//evil.com")).toBe("/referrer?company=acme.com&invite=abc");
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc&request=901")).toBe("/referrer?request=901");
+  });
+
+  it.each([
+    "/referrer?company=acme.com",
+    "/referrer?invite=abc_123",
+    "/referrer?company=not%20a%20domain&invite=abc_123",
+    "/referrer?company=acme&invite=abc_123",
+    "/referrer?company=acme.com&invite=",
+    "/referrer?company=acme.com&invite=has%20space",
+    `/referrer?company=acme.com&invite=${"a".repeat(65)}`,
+  ])("falls back to the setup path for an invalid or incomplete invite (%s)", value => {
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+  });
+
+  it("leaves referrerPageReturnTo's request-only rule unchanged for the page's own verify link", () => {
+    expect(referrerPageReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
+  });
+
+  it("keeps a /queue?request=<n> on the queue page through the shell door links (REFER-queue-request-return, D-1356)", () => {
+    expect(referrerDoorReturnTo("/queue?request=7")).toBe("/queue?request=7");
+    expect(referrerDoorReturnTo("/queue?request=007&view=x")).toBe("/queue?request=7");
+    expect(referrerDoorReturnTo("/queue")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/queue?request=0")).toBe("/referrer-setup");
+  });
+});
+
+// REFER-verify-invite-header-return (D-1362): a personal invite link (/verify?invite=<code>) and a
+// GoalVerifyGate link (/verify?company=<domain>&returnTo=/referrer?request=<n>) keep their valid
+// parts through the door and sign-in, in fixed order; unknown or invalid parts fall back.
+describe("verify link return target (D-1362)", () => {
+  it("keeps a valid invite code through the door", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
+  });
+
+  it("keeps the normalised company and a request returnTo in fixed invite, company, returnTo order", () => {
+    expect(referrerDoorReturnTo("/verify?company=Acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+    expect(referrerDoorReturnTo("/verify?returnTo=%2Freferrer%3Frequest%3D901&invite=abc_123&company=Acme.COM")).toBe("/verify?invite=abc_123&company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+    expect(referrerDoorReturnTo("/verify?company=acme.com&returnTo=%2Fqueue%3Frequest%3D7")).toBe("/verify?company=acme.com&returnTo=%2Fqueue%3Frequest%3D7");
+  });
+
+  it.each([
+    "/verify",
+    "/verify?invite=bad%20code",
+    `/verify?invite=${"a".repeat(65)}`,
+    "/verify?company=not%20a%20domain",
+    "/verify?view=x&source=coverage",
+    "/verify?returnTo=https%3A%2F%2Fevil.example%2Fx",
+    "/verify?returnTo=%2Fqueue",
+  ])("falls back to the setup path when no valid part is carried (%s)", value => {
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+  });
+
+  it("drops an invalid or non-request returnTo while keeping a valid part", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&returnTo=https%3A%2F%2Fevil.example%2Fx")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&returnTo=%2Fqueue")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&company=not%20a%20domain")).toBe("/verify?invite=r7-abcd1234");
+  });
+
+  it("drops unknown params and keeps the existing referrer request and coverage invite branches unchanged", () => {
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234&view=x&source=coverage")).toBe("/verify?invite=r7-abcd1234");
+    expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+  });
+
+  it("leaves referrerPageReturnTo's request-only rule unchanged for a /verify path", () => {
+    expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/referrer-setup");
   });
 });

@@ -181,6 +181,10 @@ export function jobPageJsonLd(job: JobsResultsJob, description: JobDescriptionRe
   // locations resolve to no country still emits nothing, because a country we cannot source is a claim we cannot
   // support. D-871 is unchanged for every posting that is not remote.
   if (addresses.length === 0) return null;
+  // JOBS-workday-work-mode (#5730): a mode nobody stated is not a located role. A block with jobLocation and no
+  // jobLocationType tells Google the job is onsite at that place, which `unknown` does not support; the visible
+  // page already says "Work mode not stated". Remote keeps TELECOMMUTE, onsite and hybrid keep the located block.
+  if (job.workMode === "unknown") return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;

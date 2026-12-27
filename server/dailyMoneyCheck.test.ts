@@ -1096,7 +1096,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
   const payment = (overrides: Partial<typeof paymentFulfillments.$inferSelect> = {}): typeof paymentFulfillments.$inferSelect => ({
     id: 71, provider: "chargebee", providerEventId: "evt_paid", providerInvoiceId: "inv_paid",
     providerHostedPageId: "hp_paid", checkoutIntentId: "intent_paid", userId: 7, role: "job_seeker",
-    tokenCount: 1, amount: 9900, currency: "INR", status: "requires_review",
+    tokenCount: 1, amount: 9900, currency: "INR", billingSite: null, status: "requires_review",
     reconciliationReason: "provider_page_mismatch", lastCheckedAt: paidAt, creditedAt: null,
     createdAt: new Date(NOW.getTime() - 4 * DAY), ...overrides,
   });
@@ -1280,7 +1280,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     ]);
     expect(text).toContain("skipped 2 provider payment(s) covering 2 invoice(s)");
     expect(text).toContain("1 employer credited row(s), 1 gift row(s) updated, 1 subscription paid event(s)");
-    expect(text).toContain("Pack records have no billing-site stamp; site isolation is unverified");
+    expect(text).toContain("Pack records: 0 stamped test, 0 stamped live, 1 without a billing-site stamp; site isolation is unverified");
     expect(text).not.toMatch(comparisonFinding);
   });
 
@@ -1445,6 +1445,45 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
     expect(text).toContain("provider_recon_unavailable");
     expect(text).toContain("provider_recon_truncated");
+    expect(text).not.toContain("provider_payment_unrecorded");
+  });
+
+  it("H1h: the coverage line counts stamped test, stamped live and unknown-stamp pack rows and keeps the unverified wording while unknown rows exist", async () => {
+    store.reset([
+      [paymentFulfillments, [
+        payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "test" }),
+        payment({ id: 72, providerEventId: "evt_unknown", providerInvoiceId: "inv_unknown", checkoutIntentId: "intent_unknown", status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: null }),
+      ]],
+      [operationalActivityLogs, [
+        paidEvidence(),
+        paidEvidence({ id: 82, resourceId: "72", metadata: JSON.stringify({ paidAmount: 9900, paidCurrency: "INR", invoiceId: "inv_unknown" }) }),
+      ]],
+    ]);
+    const text = await runDefault([
+      providerPayment(),
+      providerPayment({ id: "txn_unknown", amount: 9900, applications: [{ invoiceId: "inv_unknown", amount: 9900 }] }),
+    ]);
+    expect(text).toContain("Pack records: 1 stamped test, 0 stamped live, 1 without a billing-site stamp; site isolation is unverified");
+    expect(text).not.toMatch(comparisonFinding);
+  });
+
+  it("H1i: with every pack row stamped, the coverage line reports the counts and may say site isolation is verified", async () => {
+    store.reset([[paymentFulfillments, [payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "test" })]]]);
+    const text = await runDefault([providerPayment({ amount: 9900, applications: [{ invoiceId: "inv_paid", amount: 9900 }] })]);
+    expect(text).toContain("Pack records: 1 stamped test, 0 stamped live, 0 without a billing-site stamp; site isolation is verified");
+    expect(text).not.toContain("site isolation is unverified");
+    expect(text).not.toMatch(comparisonFinding);
+  });
+
+  it("H1j: a pack row stamped with another site than the check reads is a site mismatch, never compared or counted as a receipt", async () => {
+    store.reset([
+      [paymentFulfillments, [payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "live" })]],
+      [operationalActivityLogs, [paidEvidence()]],
+    ]);
+    const text = await runDefault();
+    expect(text).toContain("provider_recon_site_mismatch: pack payment #71 (intent_paid) is stamped live, but this check reads the test site fixture-test; it was not compared");
+    expect(text).toContain("1 site mismatch(es)");
+    expect(text).toContain("skipped 1 provider payment(s) covering 1 invoice(s)");
     expect(text).not.toContain("provider_payment_unrecorded");
   });
 });

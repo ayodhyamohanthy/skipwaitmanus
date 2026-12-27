@@ -1,0 +1,31 @@
+{
+  "id": "FLYWHEEL-colleague-invite",
+  "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLYWHEEL.md",
+  "tier": 2,
+  "lane": "flywheel-colleague-invite",
+  "branch": "agent/queue/flywheel-colleague-invite",
+  "status": "done",
+  "syncedTo": "D-468",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+    "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "shared/colleagueInvite.ts",
+    "server/colleagueInviteRoutes.ts",
+    "server/colleagueInviteRoutes.test.ts",
+    "server/_core/index.ts",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "design/goal-ui/captures/colleague-invite/**",
+    "AGENTS.md",
+    "docs/plans/assignments.json",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/FLYWHEEL.md"
+  ],
+  "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+  "epic": "ROADMAP"
+}

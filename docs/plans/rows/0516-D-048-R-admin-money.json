@@ -1,0 +1,30 @@
+{
+  "id": "D-048-R-admin-money",
+  "title": "Complete released admin-money parity, money-check goal coverage and canonical acceptance (PR #1204 lineage)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-release-admin-money",
+  "branch": "agent/queue/d048-r-admin-money-live-acceptance",
+  "status": "done",
+  "syncedTo": "D-458",
+  "dependsOn": [
+    "D-048-p3-admin-money"
+  ],
+  "owns": [
+    "docs/DECISIONS.md",
+    "e2e/release-captures.e2e.ts",
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "client/src/pages/AdminPaymentsReview.tsx",
+    "client/src/pages/AdminCatalogSync.tsx",
+    "client/src/pages/AdminTokenRecovery.tsx",
+    "client/src/pages/AdminMoneyCheck.tsx",
+    "client/src/pages/adminMoneyCheck.test.tsx",
+    "client/src/pages/goal/admin-money/**",
+    "design/goal-ui/captures/admin-money/**",
+    "client/src/test/goalPagesBoundary.test.ts"
+  ],
+  "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
+  "epic": "D-048-p3"
+}

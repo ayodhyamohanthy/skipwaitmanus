@@ -105,6 +105,7 @@
       "e2e/catalog-jobs-search-migration.e2e.ts",
       "e2e/company-jobs.e2e.ts",
       "e2e/company-response-time-migration.e2e.ts",
+      "e2e/csp-eval-report.e2e.ts",
       "e2e/discovered-request.e2e.ts",
       "e2e/feedback-release.e2e.ts",
       "e2e/group-email-day-claim-migration.e2e.ts",

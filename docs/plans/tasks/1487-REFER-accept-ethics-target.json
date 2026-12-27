@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "refer-accept-ethics-target",
   "branch": "agent/queue/refer-accept-ethics-target",
-  "status": "todo",
-  "syncedTo": "D-1295",
+  "status": "done",
+  "syncedTo": "D-1303",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

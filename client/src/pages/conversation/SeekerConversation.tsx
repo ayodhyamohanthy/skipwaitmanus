@@ -31,6 +31,7 @@ import { removeResumeAttachment } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
+import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -295,6 +296,9 @@ export function SeekerConversation(props: Props) {
           ) : null}
         </div>
 
+        {isAccepted(request) ? (
+          <ReferralCallPanel requestId={request.id} viewer="seeker" otherPartyId={request.referrerId} />
+        ) : null}
         {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
         {isAccepted(request) ? <OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
