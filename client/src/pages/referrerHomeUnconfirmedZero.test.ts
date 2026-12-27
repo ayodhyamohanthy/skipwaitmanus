@@ -42,6 +42,9 @@ describe("a zero the home cannot confirm is not a zero", () => {
     const view = deriveReferrerHome(data({ fresh: [], saved: [], fromPrefetch: true }), Date.now());
     expect(view.waiting).toHaveLength(0);
     expect(view.waitingComplete).toBe(false);
+    // Unknown but not failed: a read is on its way, so the page says "Checking...".
+    expect(view.waitingConfirmed).toBe(false);
+    expect(view.waitingUnavailable).toBe(false);
     // Nothing may follow from an unconfirmed zero: no at-capacity claim, no first-timer sample rows.
     expect(view.atCapacity).toBe(false);
     expect(view.isNew).toBe(false);
@@ -52,6 +55,8 @@ describe("a zero the home cannot confirm is not a zero", () => {
     const view = deriveReferrerHome(data({ fresh: [], saved: [], fromPrefetch: false }), Date.now());
     expect(view.waiting).toHaveLength(0);
     expect(view.waitingComplete).toBe(true);
+    expect(view.waitingConfirmed).toBe(true);
+    expect(view.waitingUnavailable).toBe(false);
   });
 
   it("lets a cached non-zero render immediately, because optimism costs nothing", () => {
@@ -69,5 +74,28 @@ describe("a zero the home cannot confirm is not a zero", () => {
   it("keeps a failed saved read unknown even with a fresh read", () => {
     const view = deriveReferrerHome(data({ fresh: [], saved: null, fromPrefetch: false }), Date.now());
     expect(view.waitingComplete).toBe(false);
+  });
+
+  // A failed read is the third state, and it is the one that used to lie. Nothing is in flight, so "Checking..." would
+  // claim progress the page is not making and the device instrument (which keys on the checking testid) would read a
+  // retry-pending screen as a load in progress. It must read as unavailable, and nothing may follow from the zero.
+  it("marks a failed saved read unavailable, not checking, and claims nothing from it", () => {
+    const view = deriveReferrerHome(data({ fresh: [], saved: null, fromPrefetch: false }), Date.now());
+    expect(view.waiting).toHaveLength(0);
+    expect(view.waitingUnavailable).toBe(true);
+    expect(view.waitingConfirmed).toBe(false);
+    expect(view.waitingComplete).toBe(false);
+    expect(view.atCapacity).toBe(false);
+    expect(view.isNew).toBe(false);
+    expect(view.showSamples).toBe(false);
+  });
+
+  it("marks a failed read unavailable even when a prefetched bundle carried rows", () => {
+    // The rows still render (they are real rows), but the count is not confirmed and the failure is still reported, so
+    // the card shows the dash rather than a number it cannot stand behind.
+    const view = deriveReferrerHome(data({ fresh: [row(1)], saved: null, fromPrefetch: true }), Date.now());
+    expect(view.waitingUnavailable).toBe(true);
+    expect(view.waitingConfirmed).toBe(false);
+    expect(view.atCapacity).toBe(false);
   });
 });
