@@ -39621,6 +39621,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-054, D-937, D-807, D-086, D-153, D-437, D-434, D-200), 27 Dec 2026, main fe93e473a. shared/activationFunnel.ts:21-26 lists the activation funnel steps; MEASURED_STEPS (:155) omits ask_drafted; counts.ask_drafted is null (:306) and measured is false (:316). The admin panel says so: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:120 'Visit counts valid job-link previews; drafted is not measured server-side.'; :134 renders 'Not measured'; :51 'Not measured server-side'. The server event already exists: server/askDraftRoutes.ts:35-46 PUT /api/ask-drafts calls record('ask_draft.saved', identity.account.id) -> recordActivity (recordOperationActivity) wired at server/_core/index.ts:656, writing operationalActivityLogs rows with actorUserId, action ask_draft.saved, outcome success; DELETE records ask_draft.discarded (:52). getReferralFlowHealth (server/db.ts:4856-4917) already reads operationalActivityLogs in the window for sign-in events (:4884-4886) and calls buildActivationFunnel (:4915), but has no query for ask_draft.saved. Real-seeker scope exists: shared/activationFunnel.ts:203-218 excludes sandbox, operator domains and admin/suspended seekers through isDemandEligibleSeeker (shared/companyDemand.ts:83-87); sign-in step counts distinct seeker-plane people (:220-253). D-937 kept ask_drafted unmeasured so a job-link preview (ask_link_valid) is never mapped to it (docs/plans/ANALYTICS-funnel-visit.md:65,103,114,146); ask_draft.saved is the actual draft save, not a preview. Fix per packet: optional draftSaves input rows { actorUserId, createdAt, role, userSuspended, personSuspended } on ActivationFunnelInput; builder counts distinct in-window real-seeker accounts with a save (not sandbox, isDemandEligibleSeeker), marks ask_drafted measured, repeats count once; getReferralFlowHealth adds one bounded query for action ask_draft.saved outcome success createdAt >= activationSince joined to users and canonicalPeople (no metadata/note/email); GoalAdminFlowHealth subtitle names the source and keeps 'Not measured' when measured false; red-first shared/activationFunnel.test.ts, client flowHealth.goal.test.tsx and server/flowHealth.test.ts. No schema or migration (rows and timestamps already exist); activationFunnelSchema unchanged; no switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-funnel-ask-drafted.md."
+    },
+    {
+      "id": "PICKER-landed-note-pr-merge",
+      "title": "A landed report that names its PR but no merge sha (\"PR #5972 merged (docs-only re-sync to D-1321: ...)\") leaves the docs-only landing guard fail-open, so the picker handed AGENT-ACT-resume-remove as a resync to set an unbuilt row done - resolve the named PR's merge commit for the docs-only check",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-landed-note-pr-merge.md",
+      "tier": 2,
+      "lane": "picker-landed-note-pr-merge",
+      "branch": "agent/queue/picker-landed-note-pr-merge",
+      "status": "todo",
+      "syncedTo": "D-1327",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-landed-note-pr-merge.md",
+        "docs/plans/tasks/1494-PICKER-landed-note-pr-merge.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in, board truth: red, blocked and re-sync rows; D-942, D-1040, D-1125, D-1212, D-200, D-437), 27 Dec 2026, main 49e55677b. Landed report 5c330c439 (session 1b21, 11:27:54Z) on AGENT-ACT-resume-remove says 'PR #5972 merged (docs-only re-sync to D-1321: ...)' with no merge sha. reportMergeSha (scripts/nextTaskCore.mjs:1351-1357) returns null; reportMergeDocsOnly (scripts/next-task.mjs:1404-1414) undefined; isDocsOnlyLanding false (:1363-1364); reportedLanded true (:1413); reportGap landed-report-not-done (:1414-1415). The 11:30Z claim handed NEXT: RESYNC AGENT-ACT-resume-remove on lock agent/architect/agent-act-resume-remove to set its status done. PR #5972 merged 2026-12-27T11:25:20Z as 5254392ceac499c2c8b84dbcae22799411d4670d and changed only docs/plans/AGENT-ACT-resume-remove.md. The row is unbuilt: main has no /api/agent/v1/requests/:requestId/resumes route in server/seekerAgentRoutes.ts (only /api/agent/v1/resumes at :4024,:4039,:4081), no server/seekerAgentRequestResumes.test.ts, packet and row todo. Appending a landed report naming 5254392cea (7f1218377) made the guard docs-only and the row was handed as a build. Fix per packet: read PR #<n>/pull request #<n> from the newest landed note when reportMergeSha is null, resolve number to merge_commit_sha from the merged pull requests the picker already loads, run the same git diff --name-only --no-renames <merge>^ <merge> docs-only check, keep D-1125 fail-open for unknown PR/unreadable diff and keep every existing reportMergeSha/isRegistrationLanding form and the report stream; red-first scripts/nextTask.test.ts cases. No product, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/PICKER-landed-note-pr-merge.md."
     }
   ]
 }
