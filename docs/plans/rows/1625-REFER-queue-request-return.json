@@ -7,7 +7,7 @@
   "lane": "refer-queue-request-return",
   "branch": "agent/queue/refer-queue-request-return",
   "status": "todo",
-  "syncedTo": "D-1353",
+  "syncedTo": "D-1356",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

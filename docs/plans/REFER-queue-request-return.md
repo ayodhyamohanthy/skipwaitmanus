@@ -1,6 +1,6 @@
 # REFER-queue-request-return: a signed-out referrer opening a queue link for one request loses the request
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1353.md) · `agent/queue/refer-queue-request-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1356.md) · `agent/queue/refer-queue-request-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer who opens `/queue?request=<id>` while signed out (a link from a referrer-home row opened in a new tab or another device, a resolved share link, a bookmark, or after the session expired) is shown the queue's signed-out gate. Its only controls are **Use company email** (`/refer?returnTo=%2Fqueue`), **Use a passkey** (`returnTo="/queue"`) and the shell header **Sign in** (`/refer?returnTo=%2Freferrer-setup`): all three drop `?request=<id>`, so after sign-in they land on `/queue` with no request selected or on `/referrer-setup`, losing the request the link named. The sibling route `/referrer?request=<id>` keeps the request through the same door and sign-in (D-1281).
 
