@@ -7,7 +7,7 @@
   "lane": "refer-queue-accept-consent-band",
   "branch": "agent/queue/refer-queue-accept-consent-band",
   "status": "todo",
-  "syncedTo": "D-1306",
+  "syncedTo": "D-1308",
   "dependsOn": [],
   "owns": [
     "client/src/pages/MyCompanyInbox.tsx",
