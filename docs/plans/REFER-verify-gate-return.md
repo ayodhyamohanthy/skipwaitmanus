@@ -1,6 +1,6 @@
 # REFER-verify-gate-return: the standalone referrer pages' Verify work email links drop the page after verification
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1423.md) · `agent/queue/refer-verify-gate-return` · depends on `REFER-conversation-unverified-gate` (`D-1407`). Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1436.md) · `agent/queue/refer-verify-gate-return` · depends on `REFER-conversation-unverified-gate` (`D-1407`). Implementation needs a separate assignment.
 
 **Human:** A signed-in person without a verified work email (a personal-email sign-in, a referrer between employers, an account whose work-email verification lapsed) opens `/referrer/impact`, `/referrer/find-candidates`, `/drives/new`, `/post-opportunity`, `/referrer/wall-link` or `/verified-history` and presses **Verify your work email**. The page sends them to bare `/verify`; after the work-email code, the done panel's only primary button lands on `/referrer-home` or `/referrer-setup` — never the page they were on. The sibling `/referrer?request=<n>` gate carries its request through `/verify`, and `referrerPageReturnTo` now keeps these six paths (D-1375).
 
