@@ -42,4 +42,4 @@ Not in scope: the claim's wording, the `h1Sr` copy, Spanish/Portuguese hero copy
 
 ## Status
 
-- HOME-hero-link-attribution: in progress — DeepSeek V4.1 Flash · bd84 — 2026-12-27 — branch agent/queue/home-hero-link-attribution
+- HOME-hero-link-attribution: done — DeepSeek V4.1 Flash · bd84 — 2026-12-27 — branch agent/queue/home-hero-link-attribution. `GlobalLandingHero.tsx:273-274` now renders `${company.label}. ${copy.h1Sr}` in link mode, so the heading completes with the company and keeps the Ashby, sample and date sentence; initial and cleared states stay exactly `h1Sr`. Red-first: `landingBar.test.tsx` failed on main with `Expected "Stripe. Ashby, 38 million applications…"`, `Received "Stripe."` (4 tests); after the fix `landingBar.test.tsx` + `GoalLandingV9.test.tsx` 44/44 pass, `home.snapshotParity.test.tsx` + `heroIsland.test.tsx` + `landingGlobalTrust.test.ts` 29/29 pass, `pnpm check` pass; required CI pending exact head. Unverified: live post-deploy readback (web serves the previous build until this lands).
