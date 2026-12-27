@@ -215,7 +215,7 @@ describe("GET /api/agent/v1/requests/:requestId/resumes (D-443 (2), D-1321)", ()
 
     resetAgentCallWindowsForTest();
     const capped = makeApp();
-    for (let i = 0; i < AGENT_HOURLY_CALL_CAP + 1; i += 1) {
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) {
       expect((await listRequest(capped.app)).status).toBe(200);
     }
     const over = await listRequest(capped.app);
@@ -336,7 +336,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
 
     resetAgentCallWindowsForTest();
     const capped = makeApp({ grant: grantFor({ canSend: true }) });
-    for (let i = 0; i < AGENT_HOURLY_CALL_CAP + 1; i += 1) {
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) {
       expect((await removeRequest(capped.app)).status).toBe(200);
     }
     const over = await removeRequest(capped.app);
