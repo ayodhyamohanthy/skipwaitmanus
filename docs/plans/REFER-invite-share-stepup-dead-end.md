@@ -1,6 +1,6 @@
 # REFER-invite-share-stepup-dead-end: a signed-in account without a verified work email is a dead end on a shared request or a direct invite
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1330.md) · `agent/queue/refer-invite-share-stepup-dead-end` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1333.md) · `agent/queue/refer-invite-share-stepup-dead-end` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A person who already has a SkipWait account (usually a seeker account, signed in with a personal email) opens a friend's shared waiting request (`/request-share/<token>`) or a direct referral invite (`/r/<token>`). The page lets them click "Continue to review" / "Take this referral request"; the server refuses the action with `403 work_email_code_required`, and the page then tells them a verified work email is needed — with nothing to press. On `/r/<token>` the sentence is rendered "This link needs a verified work email at ." because the company comes from fields only a verified account has; and if the work-email access check fails, both pages sit on "Checking your work email…" forever with no retry. The sibling review-link page (`/email-review/<token>`) was given both the retry and a "Verify your work email" link by `D-057-stepup-access-error`; these two islands were left out.
 
