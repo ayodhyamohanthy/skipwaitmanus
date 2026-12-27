@@ -57,4 +57,4 @@ Not in scope: `client/public/llms.txt` (D-780's pins stay as they are; `AGENT-AC
 
 ## Status
 
-- AGENT-llms-full-truth: todo — registered by CEO review (D-085, D-515 stand-in, agent-ready surface focus), 27 Dec 2026, main `bea7cf5bb`; no implementation yet.
+- AGENT-llms-full-truth: in progress — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/agent-llms-full-truth
