@@ -65,11 +65,13 @@ permissions:
   contents: read
 
 concurrency:
-  # A hand-dispatched probe runs in its own group so a deploy landing mid-queue cannot cancel it: the shared
-  # `live-qa-devices` group keeps only one pending run, and a deploy's run replaces a pending probe every time
-  # (three runs lost that way on 27 Dec). The BrowserStack slot is still one at a time, so the probe waits for the
-  # deploy lane's run to finish before it opens a session - that check is the dispatcher's, not the group's.
-  group: live-qa-devices-probe
+  # Hand-dispatched probes share this group with the deploy lane on purpose. One pending run per group means a probe
+  # that is queued behind a deploy gets replaced by the next deploy's run (three lost that way on 27 Dec), and a probe
+  # given its own group instead overlaps the deploy lane's session and BrowserStack refuses the connection (run
+  # 52067468283: "Invalid Command" after 240s at openDevice). So the rule is the dispatcher's, not the group's:
+  # dispatch only when no device run is in flight. A run that has started cannot be cancelled by a newer one here
+  # (cancel-in-progress: false), so nothing cancels it once it is running.
+  group: live-qa-devices
   cancel-in-progress: false
 
 jobs:
