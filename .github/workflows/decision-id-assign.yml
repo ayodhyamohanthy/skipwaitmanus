@@ -1,0 +1,75 @@
+name: Decision id assign
+
+# PROCESS-decision-id-assign-converge (owner, 27 Dec 2026): a branch opens a decision as
+# `docs/decisions/D-PENDING-<slug>.md` and the id is assigned where it lands. The assigner exists
+# (scripts/decision-id-assign.mjs, D-1275 / D-1289) and nothing ran it on the way in, so a docs-only
+# PR was green on its own diff - `--changed` never selects decisionIdAssign.test.ts for one - and main
+# went red afterwards, on every commit, because that test reads origin/main. On 27 Dec that happened
+# three times and cost two hours in which no tip could be judged and production could not move.
+#
+# This converges instead of gating. It runs on a schedule, assigns anything still pending against
+# origin/main, and pushes only when it changed something. No required check, no merge-path hook: the
+# owner's 23 Dec decision removed required status checks and this does not reopen it. A quarter of an
+# hour is the worst case for a placeholder's life on main, and the run is a no-op when there is none.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: decision-id-assign
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history: the assigner reads origin/main's register to find the next free id.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Assign anything still pending
+        run: node scripts/decision-id-assign.mjs --base origin/main
+
+      # Nothing pending is the common case: say so and stop without a commit.
+      - name: Stop when nothing changed
+        id: changed
+        run: |
+          if git diff --quiet && git diff --cached --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Decision id assign: nothing pending on main, nothing to do"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --porcelain
+          fi
+
+      - name: Commit and push the assignment
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "decision-id-assign"
+          git config user.email "decision-id-assign@users.noreply.github.com"
+          git add -A docs
+          git commit -m "chore(decisions): assign pending decision ids (scheduled)"
+          git push origin HEAD:main
+
+      - name: Report the ids that were assigned
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          {
+            echo "### Decision ids assigned"
+            echo '```'
+            git show --stat --oneline HEAD
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
