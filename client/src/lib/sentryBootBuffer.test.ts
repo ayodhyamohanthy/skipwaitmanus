@@ -28,7 +28,7 @@ describe("a capture made before Sentry initialises", () => {
     captureClientError(bootError, { source: "window.onerror" });
     expect(captureException).not.toHaveBeenCalled();
 
-    expect(initClientSentry()).toBe(true);
+    expect(await initClientSentry()).toBe(true);
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0][0]).toBe(bootError);
     expect(captureException.mock.calls[0][1]).toEqual({ extra: { source: "window.onerror" } });
@@ -40,7 +40,7 @@ describe("a capture made before Sentry initialises", () => {
     const second = new Error("second");
     captureClientError(first);
     captureClientError(second);
-    initClientSentry();
+    await initClientSentry();
     expect(captureException.mock.calls.map(call => call[0])).toEqual([first, second]);
   });
 
@@ -51,7 +51,7 @@ describe("a capture made before Sentry initialises", () => {
     vi.stubEnv("VITE_SENTRY_DSN", "");
     const { captureClientError, initClientSentry } = await import("./sentry");
     for (let i = 0; i < 40; i++) captureClientError(new Error(`e${i}`));
-    expect(initClientSentry()).toBe(false);
+    expect(await initClientSentry()).toBe(false);
     expect(captureException).not.toHaveBeenCalled();
   });
 
@@ -60,7 +60,7 @@ describe("a capture made before Sentry initialises", () => {
   it("keeps the first 25 and drops the cascade, then delivers them in order", async () => {
     const { captureClientError, initClientSentry } = await import("./sentry");
     for (let i = 0; i < 40; i++) captureClientError(new Error(`e${i}`));
-    expect(initClientSentry()).toBe(true);
+    expect(await initClientSentry()).toBe(true);
     expect(captureException).toHaveBeenCalledTimes(25);
     expect(captureException.mock.calls.map(call => (call[0] as Error).message)).toEqual(
       Array.from({ length: 25 }, (_, i) => `e${i}`),
@@ -69,7 +69,7 @@ describe("a capture made before Sentry initialises", () => {
 
   it("goes straight out once the SDK is up, as before", async () => {
     const { captureClientError, initClientSentry } = await import("./sentry");
-    initClientSentry();
+    await initClientSentry();
     const later = new Error("after init");
     captureClientError(later);
     expect(captureException).toHaveBeenCalledTimes(1);

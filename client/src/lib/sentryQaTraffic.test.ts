@@ -16,13 +16,13 @@ describe("client Sentry and our own QA traffic", () => {
   it("never initializes when the page was opened by our own QA walk", async () => {
     (window as { __swQaTraffic?: boolean }).__swQaTraffic = true;
     const { initClientSentry } = await import("./sentry");
-    expect(initClientSentry()).toBe(false);
+    expect(await initClientSentry()).toBe(false);
     expect(init).not.toHaveBeenCalled();
   });
 
   it("initializes as before when the marker is absent, so a real user still reports", async () => {
     const { initClientSentry } = await import("./sentry");
-    expect(initClientSentry()).toBe(true);
+    expect(await initClientSentry()).toBe(true);
     expect(init).toHaveBeenCalledTimes(1);
   });
 
@@ -31,14 +31,14 @@ describe("client Sentry and our own QA traffic", () => {
     // that launched Chromium without setting __swQaTraffic. A headless browser is not a person.
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/151.0.7922.0 Safari/537.36");
     const { initClientSentry } = await import("./sentry");
-    expect(initClientSentry()).toBe(false);
+    expect(await initClientSentry()).toBe(false);
     expect(init).not.toHaveBeenCalled();
   });
 
   it("tags the shell sha and a per-tab session id, so a count can be per person and per shell", async () => {
     vi.stubEnv("VITE_GIT_COMMIT_SHA", "a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618");
     const { initClientSentry } = await import("./sentry");
-    expect(initClientSentry()).toBe(true);
+    expect(await initClientSentry()).toBe(true);
     const options = init.mock.calls[0][0] as { initialScope?: { tags?: Record<string, string> } };
     expect(options.initialScope?.tags?.shell_sha).toBe("a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618");
     expect(options.initialScope?.tags?.session_id).toMatch(/[0-9a-f-]{16,}/);
