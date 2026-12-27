@@ -1,6 +1,6 @@
 # MONEY-check-included-balance: the daily money check reconciles only the banded purchased balance, never the paid plan's included monthly referrals
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1372.md) · `agent/queue/money-check-included-balance` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1377.md) · `agent/queue/money-check-included-balance` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A banded subscriber pays for a plan whose included referrals are granted each term into `bandedReferralBalances.includedRemaining` and spent before anything else. The daily money check promises "per-level balance reconciliation against ledger lots", but it compares only `purchasedRemaining` against `banded:purchased:<level>` rows. The included balance, which has its own matching ledger rows (`plan_grant`, `credit_spend`, reversals, `plan_credit_expiry`), is never compared: a lost or duplicated included unit is invisible to the check that is supposed to catch money drift.
 
