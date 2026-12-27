@@ -51,5 +51,5 @@ Not in scope: adding a description reader for any provider (separate supply work
 
 ## Status
 
-- JOBS-description-no-reader: todo — registered by CEO review (decision file `D-1301`, 27 Dec 2026) — DeepSeek · d1ee — no implementation yet.
+- JOBS-description-no-reader: in progress — DeepSeek V4.1 Flash 1214 · fdaf — 2026-12-27 — branch agent/queue/jobs-description-no-reader.
 - JOBS-description-no-reader: todo — re-sync (D-202): `syncedTo` set to `D-1301` (its own registration decision; the row was first stamped D-1295) — DeepSeek · d1ee — 27 Dec 2026 — no scope change.
