@@ -38319,7 +38319,7 @@
       "tier": 2,
       "lane": "process-api-schema-skew-guard",
       "branch": "agent/queue/process-api-schema-skew-guard",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1258",
       "dependsOn": [],
       "owns": [
@@ -38994,6 +38994,52 @@
       "note": "Registered by the JOURNEY-referrer-10 unblock (D-1292, D-200/D-378, 27 Dec 2026, main c07b7d374). JOURNEY-referrer-10's remaining acceptance leg (c): a live signed-in offline/error step on the canonical referrer screens. Component error/offline tests pass (194/194, PR #5601) but scripts/live-qa-referrer-journey.mjs has no offline step: it imports only PHONE, evaluateBudget, throttleSlow4G from ./liveQaNetwork.mjs (:18) and never sets the context offline; the seeker mode's offline-draft step is scripts/live-qa-seeker-journey.mjs:224-231 and shares scripts/liveQaNetwork.mjs (offlineProblems :25). The screens carry the states: client/src/pages/goal/inbox/GoalInbox.tsx:186,193,205 (\"You're offline. Reading still works; new messages load when you're back.\" + Try again), client/src/pages/goal/referrer/GoalReferrer.tsx:233,317,473 (GoalErrorState + retry), client/src/components/goal/wrapper/GoalNotice.tsx (\"You're offline.\"). No open row owned scripts/live-qa-referrer-journey.mjs (69 open rows checked 27 Dec 2026; only done rows QA-referrer-journey-live and REFER-honest-vouch list it). Build per docs/plans/QA-referrer-journey-offline.md: add the offline/error step to the referrer-journey mode, pure helpers in scripts/liveQaReferrerJourney.mjs, red-first tests in scripts/liveQaReferrerJourney.test.ts; the mode stays manual-dispatch only; no product copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
+      "id": "DEPLOY-catchup-once-target",
+      "title": "Catch-up once-per-head guard spends a head on a decision made before its own CI concluded, so the newest green commit never ships on its own (#5808): count an earlier decision only when it ran after that head's CI concluded",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-catchup-once-target.md",
+      "tier": 2,
+      "lane": "deploy-catchup-once-target",
+      "branch": "agent/queue/deploy-catchup-once-target",
+      "status": "todo",
+      "syncedTo": "D-1293",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/catchUpOncePerHead.mjs",
+        "scripts/catchUpOncePerHead.test.ts",
+        "docs/plans/DEPLOY-catchup-once-target.md",
+        "docs/plans/tasks/1485-DEPLOY-catchup-once-target.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #5808\nCEO review (D-515 stand-in, open incident focus; D-541, D-388, D-551, D-212, D-324, D-965, D-153, D-434, D-200, D-085), 27 Dec 2026, main 922e42d76. Incident #5808 (open, incident label): production sat on d1d7357a1f05 while every deploy run was green and nothing refused; 362a221c56e3 (#5804) merged and its own CI concluded green at 15:07:02Z (CI run 51963635003) yet could not reach production, and Deploy Web could not help because its target is the commit the live API serves. Measured: run 51964332976 (Deploy API catch-up, event head 362a221c5) at 14:55:29Z reached its Decide whether step and judged target d1d7357a1f05 ('no API-path change between live 8a490d504b55 and d1d7357a1f05'); run 51965690092 at 15:07:03Z, raised by 362a221c5's green CI completion, printed 'catch-up-once: 362a221c56e3... was already decided by run 51964332976 (completed/success); skipping this repeat' and dispatched nothing; Deploy API run 51964386979 (head 362a221c5) resolved its target to d1d7357a and shipped it at 15:10:32Z one commit behind its own head. Same shape twice earlier: 51960202520 decided 81866c7fd and 51962438446 was skipped as already decided. Cause: scripts/catchUpOncePerHead.mjs lists the workflow's runs for event.workflow_run.head_sha and counts an earlier run as deciding the head whenever its Decide whether step ran (runReachedItsDecision), regardless of which commit it judged; a catch-up raised while the head's CI is in flight judges the then-newest green target T and spends the head, so the run raised by the head's own green CI is skipped. Fix per packet docs/plans/DEPLOY-catchup-once-target.md: count an earlier decision as deciding the head only when it ran after that head's own CI concluded, using event.workflow_run.updated_at (missing/unparseable keeps today's behaviour); an earlier run updated_at before the CI completion does not consume the head and this run decides (skip=false, log both times); an earlier decision after the CI completion still skips; red-first tests in scripts/catchUpOncePerHead.test.ts for the #5808 shape, the after-completion skip and the existing cases; keep the in-flight sibling rule and skip-is-not-a-decision rule (D-965). No product, schema, migration, switch, env key, dependency, deploy gate, workflow trigger, price, money, login, identity, privacy, legal or ranking-order change. No repair row or open PR existed at registration (board 1,599 rows, main 922e42d76)."
+    },
+    {
+      "id": "AGENT-ACT-coverage-invite",
+      "title": "An agent acting for a seeker cannot read the company-coverage invitation link on a waiting request: GET /api/company-referrals/mine projects coverageInviteCode and POST /api/company-referrals returns it, but the agent request view omits it and no /api/agent/v1 route serves it (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-coverage-invite.md",
+      "tier": 2,
+      "lane": "agent-act-coverage-invite",
+      "branch": "agent/queue/agent-act-coverage-invite",
+      "status": "todo",
+      "syncedTo": "D-1292",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-coverage-invite.md",
+        "docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "JOBS-workday-work-mode",
       "title": "Workday postings store workMode unknown, so a remote role is published as a located onsite JobPosting while the page says 'Work mode not stated': source remoteType from the Workday detail endpoint on a bounded cached read and emit no JobPosting for unknown-mode rows (#5730)",
       "row": "ROADMAP",
@@ -39002,7 +39048,7 @@
       "lane": "jobs-workday-work-mode",
       "branch": "agent/queue/jobs-workday-work-mode",
       "status": "todo",
-      "syncedTo": "D-1292",
+      "syncedTo": "D-1293",
       "dependsOn": [],
       "owns": [
         "server/jobSources/workday.ts",
@@ -39012,7 +39058,7 @@
         "functions/jobs/[id].ts",
         "server/jobPageJsonLd.test.ts",
         "docs/plans/JOBS-workday-work-mode.md",
-        "docs/plans/tasks/1486-JOBS-workday-work-mode.json",
+        "docs/plans/tasks/1487-JOBS-workday-work-mode.json",
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085 stand-in; D-430, D-437, D-434, D-153, D-871, D-200): issue #5730 (bug, seo, filed 26 Dec 2026 07:27Z). Live 27 Dec 2026 01:35-01:45 IST: GET https://skipwait.me/api/companies/genpact/jobs -> 50 jobs all workMode unknown; job 751651 'Associate - Trust & Safety 5A' rawLocation '1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia'; GET https://skipwait.me/jobs/751651-associate-trust-safety-5a embeds a JobPosting block with jobLocation addressCountry MY and no jobLocationType while the visible page renders 'Work mode not stated'; the employer's own CXS detail endpoint (GET https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654) answers jobPostingInfo.remoteType 'Remote Home-Based' for that same posting. Same endpoint on Salesforce: JR371573 'Remote Home-Based'; JR373465 Amsterdam 'Office - Flexible'. The posting page JSON-LD stamps jobLocationType TELECOMMUTE on every posting checked including the Amsterdam office role, so the page JSON-LD is not a source for the mode. Code on main 91dc60d58: server/jobSources/workday.ts:188 workdayJobOf stores workMode unknown by construction (the search payload at :3-10 carries no mode); functions/jobs/[id].ts:173-210 jobPageJsonLd returns null only when no country resolves (:183), emits jobLocation (:196) and adds TELECOMMUTE only for workMode remote (:207-209), so unknown is published as located onsite; :49-51 shows unknown as 'Work mode not stated'. Also /jobs/748707-manager-tableau (Salesforce rawLocation 'Taiwan - Remote') emits no JobPosting at all because postalAddress('Taiwan - Remote') resolves no country. Fix per packet: jobPageJsonLd emits no block when workMode is unknown (all sources); source Workday's mode from the CXS detail endpoint jobPostingInfo.remoteType with an explicit observed-value mapping (Remote Home-Based -> remote; office/on-site -> onsite; clear hybrid -> hybrid; Office - Flexible and unrecognised stay unknown), read per posting on demand and cached per row (never board-wide), respecting WORKDAY_MIN_HOST_INTERVAL_MS 3s, the per-host 429 stop and WORKDAY_SWEEP_PAGE_BUDGET; the job page render must never wait on Workday; protect a sourced mode from the 304 re-parse (catalogSyncStore.ts:334 BOARD_STATES_MODE). Red-first tests: jobPageJsonLd unknown -> null, onsite block, remote TELECOMMUTE; workday detail mapper and 429/malformed leaves unknown without retry. Measure and record catalog counts by source/workMode and JobPosting block presence on a named Workday page sample before and after. Out of scope: label-driven readers' onsite default (greenhouse.ts:767, careerJson.ts:20-23); no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-workday-work-mode.md."

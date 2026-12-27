@@ -1,6 +1,6 @@
 # JOBS-workday-work-mode: Workday jobs advertise a located role in `JobPosting` while Workday's own detail endpoint says remote
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-workday-work-mode.md) · `agent/queue/jobs-workday-work-mode` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-workday-work-mode.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1293` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A job seeker reads a SkipWait job page for a Workday role. The page says "Work mode not stated", while the page's `JobPosting` structured data tells Google the role is located in Malaysia — a role whose own Workday detail endpoint says `Remote Home-Based`. SkipWait is making a claim about the job that neither its own page nor the employer supports.
 
@@ -34,7 +34,7 @@ Code read on main `91dc60d58`:
 - **`server/jobExplorerRoutes.ts`** — when `GET /api/jobs/:id` serves a Workday job whose stored mode is `unknown`, trigger the detail resolution in the background (single-flight per job, cached per row with a TTL, per-host spaced) and persist the sourced mode so later reads carry it; the response itself never waits on Workday (serve the unknown mode — the page then emits no block — and let the next read carry the sourced mode). Reuse the existing fetch guard rather than a second rate limiter.
 - **`server/jobSources/catalogSyncStore.ts`** — protect a Workday mode sourced from the detail endpoint from the 304 re-parse (`BOARD_STATES_MODE` at `:334` or the same rule for a sourced mode), so a re-read never writes `unknown` back over a sourced `remote`/`onsite`/`hybrid`.
 - **Tests (red first):** `server/jobPageJsonLd.test.ts` — unknown mode with a country-resolving location emits no block; `onsite` emits the located block; `remote` keeps TELECOMMUTE and `applicantLocationRequirements`; `server/jobSources/workday.test.ts` — the detail mapper maps each observed `remoteType` value and leaves an unrecognised one `unknown`; a 429 or malformed detail answer leaves the row `unknown` and triggers no retry in the same read.
-- **`docs/plans/JOBS-workday-work-mode.md`**, **`docs/plans/tasks/1486-JOBS-workday-work-mode.json`**, **`docs/plans/assignments.json`** — row state only.
+- **`docs/plans/JOBS-workday-work-mode.md`**, **`docs/plans/tasks/1487-JOBS-workday-work-mode.json`**, **`docs/plans/assignments.json`** — row state only.
 
 Design notes (recommended, not prescriptive): keep the detail read off the synchronous page path — a job page must not wait on Workday (the page is on the public LCP budget); prefer persisting the sourced mode on the catalog job row over an in-memory-only cache so every API instance and the sync see it; sample `remoteType` across two or three Workday tenants before fixing the mapping table, and put the observed values in the packet.
 
@@ -61,7 +61,7 @@ Not in scope: changing the label-driven readers' onsite default (`parseGreenhous
 - Issue [#5730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/5730) (registered 26 Dec 2026 07:27Z; live reads 27 Dec 2026 01:35–01:45 IST on live web/API, main `91dc60d58`).
 - Live: `https://skipwait.me/api/companies/genpact/jobs` (job 751651); `https://skipwait.me/jobs/751651-associate-trust-safety-5a`; `https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654`; `https://skipwait.me/api/companies/salesforce/jobs` (jobs 748707, 717006); `https://salesforce.wd12.myworkdayjobs.com/wday/cxs/salesforce/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1`; `https://salesforce.wd12.myworkdayjobs.com/wday/cxs/salesforce/External_Career_Site/job/Netherlands---Amsterdam/Enterprise-Account-Executive---Mulesoft---Amsterdam_JR373465`; the posting pages for JR371573, JR373465 and JR10039654.
 - Code: `functions/jobs/[id].ts:49-51,173-210`; `server/jobSources/workday.ts:3-10,26-48,188,214,244`; `server/jobSources/catalogSyncStore.ts:334,342,360`; `server/jobExplorerRoutes.ts:96-114`.
-- D-871, D-153, D-437, D-434, D-1283, D-1292, D-200, D-085.
+- D-871, D-153, D-437, D-434, D-1283, D-1293, D-200, D-085.
 
 ## Status
 
