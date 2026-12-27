@@ -97,6 +97,12 @@ function isRetired(status: string | undefined): boolean {
   return status === "archived" || status === "deleted";
 }
 
+/**
+ * The family this catalog uses when a site's active objects already belong to more than one family. Fixed rather than
+ * generated: a re-run must find the family it created last time, or the collision comes back under a second name.
+ */
+export const BANDED_FAMILY_ID = "skipwait_banded";
+
 function chooseFamily(state: CatalogSiteState): FamilyChoice {
   // Active SkipWait object ids per product family.
   const used = new Map<string, string[]>();
@@ -110,12 +116,37 @@ function chooseFamily(state: CatalogSiteState): FamilyChoice {
   const usedIds = Array.from(used.keys()).sort();
   if (usedIds.length > 1) {
     const detail = usedIds.map(familyId => `${familyId}: ${[...(used.get(familyId) ?? [])].sort().join(", ")}`).join("; ");
+    // More than one active family means there is no single right answer to reuse, and choosing between them would be a
+    // guess that moves objects somebody else placed. So this catalog gets its own family instead: creating one cannot
+    // touch what exists, and the same rule then holds on any site with any legacy residue (CATALOG-sync-test-site,
+    // 27 Dec 2026: the TEST site's active objects sit in skipwait_credits and skipwait_plans at once).
+    const dedicated = state.families.find(family => family.id === BANDED_FAMILY_ID);
+    if (dedicated && isRetired(dedicated.status)) {
+      return {
+        familyId: null,
+        plan: {
+          id: null,
+          action: "blocked",
+          reason: `Active SkipWait objects belong to more than one product family (${detail}), and ${BANDED_FAMILY_ID} exists but is archived, so it can be neither reused nor created again.`,
+        },
+      };
+    }
+    if (dedicated) {
+      return {
+        familyId: dedicated.id,
+        plan: {
+          id: dedicated.id,
+          action: "reuse",
+          reason: `Active SkipWait objects belong to more than one product family (${detail}); this catalog uses its own family ${BANDED_FAMILY_ID}, which already exists, so nothing existing is touched.`,
+        },
+      };
+    }
     return {
-      familyId: null,
+      familyId: BANDED_FAMILY_ID,
       plan: {
-        id: null,
-        action: "blocked",
-        reason: `Active SkipWait objects belong to more than one product family (${detail}); resolve this in Chargebee before syncing.`,
+        id: BANDED_FAMILY_ID,
+        action: "create",
+        reason: `Active SkipWait objects belong to more than one product family (${detail}); this catalog gets its own family ${BANDED_FAMILY_ID} so nothing existing is touched.`,
       },
     };
   }
