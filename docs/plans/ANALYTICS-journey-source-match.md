@@ -49,3 +49,4 @@ Not in scope: any schema, migration, route, API shape, package, switch, environm
 ## Status
 
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1435`, no dependencies. No code change; packet is the build handoff.
+- ANALYTICS-journey-source-match: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 17ad — 2026-12-28 — branch `agent/queue/analytics-journey-source-match`.
