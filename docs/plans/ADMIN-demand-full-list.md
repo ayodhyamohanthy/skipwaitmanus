@@ -48,4 +48,5 @@
 
 ## Status
 
+- ADMIN-demand-full-list: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5050 — 2026-12-27 — branch agent/queue/admin-demand-full-list.
 - ADMIN-demand-full-list: registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064) on `docs/ceo-review-demand-full-list-20261227`; `todo`, no implementation yet.
