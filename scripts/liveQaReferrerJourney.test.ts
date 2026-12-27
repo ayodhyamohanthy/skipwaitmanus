@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import {
   JOURNEY_NOTE, JOURNEY_WIDTHS, OFFLINE_SCREENS, OFFLINE_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf,
-  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, referrerOfflineProblems, requestLinkSelector,
-  stepOf,
+  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, ownQueueIds, referrerOfflineProblems,
+  requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
 import { createJourneyRequest, runReferrerJourney } from "./live-qa-referrer-journey.mjs";
@@ -171,12 +171,24 @@ describe("offline and error states on the signed-in referrer screens (QA-referre
     expect(referrerOfflineProblems(proof({ offlineNotice: false, errorState: false })).join("\n")).toContain("No honest offline notice");
   });
 
-  it("requires recovery after reconnect, an unchanged queue and no write while offline", () => {
+  it("requires recovery after reconnect, unchanged own requests and no write while offline", () => {
     expect(referrerOfflineProblems(proof({ recovered: false })).join("\n")).toContain("did not recover");
-    expect(referrerOfflineProblems(proof({ beforeIds: [11, 12], afterIds: [11, 12, 13] })).join("\n")).toContain("queue changed");
+    expect(referrerOfflineProblems(proof({ beforeIds: [11, 12], afterIds: [11, 12, 13] })).join("\n")).toContain("requests changed");
     expect(referrerOfflineProblems(proof({ beforeIds: [11, 12], afterIds: [12, 11] }))).toEqual([]);
     expect(referrerOfflineProblems(proof({ writesWhileOffline: 1 })).join("\n")).toContain("write");
     expect(referrerOfflineProblems(proof({ restored: false })).join("\n")).toContain("Connectivity was not restored");
+  });
+
+  // Live run 52065730127: the device lanes share the demo accounts and changed unrelated requests while the offline
+  // step ran, so the /referrer-home steps failed on a whole-queue comparison. The proof is scoped to this run's requests.
+  it("scopes the queue comparison to this run's own requests", () => {
+    expect(ownQueueIds([468, 469, 470], [468, 469])).toEqual([468, 469]);
+    expect(ownQueueIds([469, 468], [468, 469])).toEqual([469, 468]);
+    expect(ownQueueIds([470], [468, 469])).toEqual([]);
+    for (const bad of [[null, [11]], [[11], null], [[0], [11]], [[11], [11, 11]], [["11"], [11]]]) {
+      expect(() => ownQueueIds(...(bad as [unknown, unknown]))).toThrow();
+    }
+    expect(referrerOfflineProblems(proof({ beforeIds: ownQueueIds([468, 469], [468, 469]), afterIds: ownQueueIds([468, 469, 470], [468, 469]) }))).toEqual([]);
   });
 
   it("fails closed on missing or malformed evidence", () => {

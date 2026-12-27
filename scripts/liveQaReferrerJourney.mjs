@@ -114,11 +114,22 @@ const sameIdSet = (left, right) => {
 };
 
 /**
+ * The queue change the offline step proves is scoped to this run's own requests: every live QA lane uses the same
+ * demo accounts, so a device-lane run creating, accepting or withdrawing an unrelated request while the step runs
+ * must not fail it (live run 52065730127 failed both /referrer-home offline steps that way).
+ */
+export function ownQueueIds(queueIds, runIds) {
+  if (!idsValid(queueIds) || !idsValid(runIds)) throw new Error("referrer journey: invalid queue ids");
+  const own = new Set(runIds);
+  return queueIds.filter(id => own.has(id));
+}
+
+/**
  * What the offline/error step proves, from the runner's observations: while the context is offline the screen
  * shows an honest offline notice or its GoalErrorState with a Try again control (never a blank page or an invented
- * success), no write is sent and the queue is unchanged, and after reconnect the screen recovers. `proof` fields:
- * screen, width, beforeIds, afterIds, offlineNotice, errorState, retryVisible, blank, falseSuccess,
- * writesWhileOffline, recovered, restored.
+ * success), no write is sent and this run's own requests stay in the queue, and after reconnect the screen recovers.
+ * `proof` fields: screen, width, beforeIds, afterIds (this run's own requests read from the queue), offlineNotice,
+ * errorState, retryVisible, blank, falseSuccess, writesWhileOffline, recovered, restored.
  */
 export function referrerOfflineProblems(proof) {
   if (!proof || typeof proof !== "object") return ["Offline evidence is missing or malformed"];
@@ -135,7 +146,7 @@ export function referrerOfflineProblems(proof) {
   if (errorState && !retryVisible) fails.push("The offline error state offered no Try again control");
   if (falseSuccess) fails.push("The referrer screen showed an invented success while offline");
   if (writesWhileOffline !== 0) fails.push("A write was sent while offline");
-  if (!sameIdSet(beforeIds, afterIds)) fails.push("The referrer queue changed while offline");
+  if (!sameIdSet(beforeIds, afterIds)) fails.push("This run's referral requests changed while offline");
   if (!recovered) fails.push("The screen did not recover after reconnecting");
   if (!restored) fails.push("Connectivity was not restored");
   return fails;

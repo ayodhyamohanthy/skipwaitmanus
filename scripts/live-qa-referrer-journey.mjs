@@ -20,7 +20,7 @@ import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket.ts";
 import { checkReferralPacket } from "./liveQaReferralPacket.mjs";
 import {
   JOURNEY_NOTE, JOURNEY_WIDTHS, OFFLINE_SCREENS, OFFLINE_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf,
-  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, referrerOfflineProblems,
+  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, ownQueueIds, referrerOfflineProblems,
   requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 
@@ -413,7 +413,7 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
    * router, asserts the honest offline/error state, reconnects and asserts the screen recovers to the referrer's real
    * queue or its honest empty state.
    */
-  const offlineJourney = async page => {
+  const offlineJourney = async (page, runIds) => {
     for (const { route, step } of OFFLINE_SCREENS) {
       for (const viewport of OFFLINE_WIDTHS) {
         const entry = stepOf(route, step, viewport.width);
@@ -438,7 +438,10 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
           const before = await inboxQueue();
           if (!before) throw new Error("the referrer queue could not be read before going offline");
-          proof.beforeIds = before;
+          // The comparison is scoped to this run's own requests: the device lanes share the demo accounts and can change
+          // unrelated requests while this step runs (live run 52065730127 failed both /referrer-home steps that way).
+          proof.beforeIds = ownQueueIds(before, runIds);
+          if (!proof.beforeIds.length) throw new Error("this run's requests were not in the referrer queue before going offline");
           // Go offline, then trigger the read by returning to the screen through the app's router: its queries run
           // against the cached answer while the device is offline.
           const writesBefore = offlineState.writes;
@@ -473,7 +476,9 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
           await gone(page.getByText(OFFLINE_COPY).first());
           const afterText = await page.locator("body").innerText().catch(() => "");
           const afterMain = await page.locator("main#main-content, main").first().innerText().catch(() => "");
-          proof.afterIds = await inboxQueue() ?? [];
+          const after = await inboxQueue();
+          if (!after) throw new Error("the referrer queue could not be read after reconnecting");
+          proof.afterIds = ownQueueIds(after, runIds);
           proof.recovered = !OFFLINE_COPY.test(afterText) && afterMain.trim().length > 0
             && await shown(page.locator(OFFLINE_SCREEN_READY[route]).first());
           entry.notes.push(`Offline at ${viewport.width}px: ${proof.offlineNotice ? "honest offline notice" : proof.errorState ? "error state" : "no offline state"}; retry ${proof.retryVisible ? "shown" : "not shown"}; writes while offline ${proof.writesWhileOffline}; recovered after reconnect: ${proof.recovered ? "yes" : "no"}`);
@@ -519,7 +524,7 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
       for (const id of ids) if (!await inInbox(id)) throw new Error(`request ${id} did not reach the demo referrer's inbox`);
       await slowJourney();
       const page = await referrerContext.newPage();
-      await offlineJourney(page);
+      await offlineJourney(page, ids);
       await acceptJourney(page, ids[0]);
       await passJourney(page, ids[1]);
       await pauseJourney(page);

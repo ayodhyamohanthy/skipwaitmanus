@@ -198,7 +198,8 @@ UX-GAP ADDENDUM (D-414 (6))
   referrer's inbox and before any decision, the runner sets the referrer context offline, triggers the screen's read
   on `/inbox` and `/referrer-home` at 390 and 1280 through the app's own router, and proves the screen shows an honest
   offline notice or its `GoalErrorState` with a "Try again" control — never a blank page or an invented success — sends
-  no write and leaves the queue unchanged, then reconnects and proves the screen recovers to the real queue or its
+  no write and leaves this run's own requests unchanged (the queue comparison is scoped to them, since the device lanes
+  share the demo accounts and can change other requests), then reconnects and proves the screen recovers to the real queue or its
   honest empty state. Each width is captured as `offline-inbox-<width>.png`/`.yml` and
   `offline-referrer-home-<width>.png`/`.yml`; the pure contract is `referrerOfflineProblems` in
   `scripts/liveQaReferrerJourney.mjs`.
