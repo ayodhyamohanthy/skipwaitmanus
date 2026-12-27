@@ -1,0 +1,15 @@
+{
+  "id": "BRANCH-HYGIENE-2",
+  "title": "The picker deletes merged local branches on every run, and its landing step deletes the task's branches after the live check (D-205)",
+  "row": "D-205",
+  "packet": "docs/plans/BRANCH-HYGIENE.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/branch-hygiene-picker-wiring",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [
+    "BRANCH-HYGIENE-1"
+  ],
+  "note": "Released by D-350 (1) and D-373 (5): build the BRANCH-HYGIENE-2 section of docs/plans/BRANCH-HYGIENE.md as written and delete its held banner in the same pull request. Skip a bullet already on main: open pull requests are read page by page since PICKER-open-pr-pagination, and landing goes through GitHub auto-merge under D-370/D-371, so the landing-step bullet deletes the task's branches after the auto-merge instead of printing a fast-forward. Safe delete only (git branch -d); never the checked-out branch, another worktree's branch, a dirty worktree, unmerged work, main, agent/reports/log, the landing slot or any branch of a task that is not done. Its first branch, agent/queue/branch-hygiene-picker, merged only the parking change (#812), which is why the board read it as done. Lands on green required CI (D-370)."
+}

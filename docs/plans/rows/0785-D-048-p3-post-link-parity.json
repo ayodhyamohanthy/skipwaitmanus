@@ -1,0 +1,22 @@
+{
+  "id": "D-048-p3-post-link-parity",
+  "title": "Restore the required job link on the released Goal hiring-now form before Kit retirement",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-post",
+  "branch": "agent/queue/d048-p3-post-link-parity",
+  "status": "done",
+  "syncedTo": "D-368",
+  "dependsOn": [
+    "D-048-p3-post",
+    "D-048-R4"
+  ],
+  "owns": [
+    "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+    "design/goal-ui/captures/post-opportunity/**"
+  ],
+  "note": "D-368 routing, D-048-retire.md §3c. Repair only the released Goal form's native hiring-now required-link parity; walk-ins stay optional, D-364 paste/blur completion and existing server/work-email gates stay unchanged. Carry forward #1297's missing-link regression, keep the legacy controls and prove blank blocks and valid link publishes in intercepted browser tests at 1280/390. No Kit deletion, route/release toggle, API, sign-in or payment change. Protected current-head CI and canonical web acceptance are required before retirement. This is the goal-build follow-up, not a reopening of the original build/release.",
+  "epic": "D-048-p3"
+}

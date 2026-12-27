@@ -1,0 +1,25 @@
+{
+  "id": "D-093.picker",
+  "title": "Endonym language picker and one-time consent line (D-093), plus the real Language field in Settings; no flags; hidden while only English is visible",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 2,
+  "lane": "i18n-picker",
+  "branch": "agent/queue/d093-picker",
+  "status": "done",
+  "syncedTo": "D-275",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-093.runtime"
+  ],
+  "owns": [
+    "client/src/components/goal/GoalLanguagePicker.tsx",
+    "client/src/components/goal/GoalLanguageConsent.tsx",
+    "client/src/components/goal/goalLanguage.test.tsx",
+    "client/src/components/settings/RegionPanel.tsx",
+    "client/src/components/settings/regionPanel.language.test.tsx",
+    "client/src/pages/goal/settings/RegionSection.tsx",
+    "client/src/pages/goal/settings/regionSection.language.test.tsx"
+  ],
+  "note": "D-093 packet §5.4. The consent line never navigates or changes the URL. Goal tokens and logical properties only. RegionSection gets the same Language field change as RegionPanel (C6)."
+}

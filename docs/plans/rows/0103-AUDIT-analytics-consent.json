@@ -1,0 +1,31 @@
+{
+  "id": "AUDIT-analytics-consent",
+  "title": "Make Accept all real: allow Clarity's hosts in the enforced CSP (from Microsoft docs); one essential-cookies line when no analytics ID is built in",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-analytics-consent",
+  "branch": "agent/queue/audit-analytics-consent",
+  "status": "done",
+  "syncedTo": "D-519",
+  "dependsOn": [],
+  "owns": [
+    "functions/_middleware.ts",
+    "server/pagesCspReporting.test.ts",
+    "client/src/lib/clarity.ts",
+    "client/src/lib/clarity.test.ts",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/CookieConsent.test.tsx",
+    "client/src/main.tsx",
+    "docs/plans/GAPS-dec9.md",
+    "client/src/lib/clarityConfig.ts",
+    "vitest.setup.ts",
+    "shared/landingContent.ts",
+    "shared/landingContentEs.ts",
+    "shared/landingContentPtBr.ts",
+    "e2e/mobile-install-release.e2e.ts",
+    "scripts/qa/bug-1948-explore-composer.mjs"
+  ],
+  "note": "Packet A5. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

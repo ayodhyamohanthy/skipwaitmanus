@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-landed-marker-continuity",
+  "title": "Keep merged work landed through marker-only branch recreation",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-landed-marker-continuity.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-landed-marker-continuity",
+  "status": "done",
+  "syncedTo": "D-288",
+  "dependsOn": [
+    "PICKER-heartbeat-slot-safety",
+    "PICKER-avoid-land"
+  ],
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskLandedMarkerContinuity.test.ts"
+  ],
+  "note": "Registration only; normal picker assignment after dependencies. No implementation or completion asserted by registration; no cleanup, release, activation or policy change."
+}

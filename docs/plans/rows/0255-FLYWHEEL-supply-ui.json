@@ -1,0 +1,22 @@
+{
+  "id": "FLYWHEEL-supply-ui",
+  "title": "Supply reward: honest pre-share terms and private 'people you brought in' summary on GoalShareHub behind SUPPLY_REWARD_V2_ENABLED (D-473)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLYWHEEL.md",
+  "tier": 2,
+  "lane": "flywheel-supply-ui",
+  "branch": "agent/queue/flywheel-supply-ui",
+  "status": "done",
+  "syncedTo": "D-506",
+  "dependsOn": [
+    "FLYWHEEL-supply-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+    "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+    "docs/plans/FLYWHEEL.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched. Done (Claude Code · db76, Dec 10): make-green takeover merged current main; the earlier red e2e was the 0137 prerequisite fixed on main (BUG-2366)."
+}

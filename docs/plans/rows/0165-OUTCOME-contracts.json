@@ -1,0 +1,23 @@
+{
+  "id": "OUTCOME-contracts",
+  "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-contracts",
+  "branch": "agent/queue/outcome-contracts",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [],
+  "owns": [
+    "shared/referralOutcomes.ts",
+    "shared/referralOutcomes.test.ts",
+    "server/referralOutcomeContracts.test.ts",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
+  "epic": "ROADMAP",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

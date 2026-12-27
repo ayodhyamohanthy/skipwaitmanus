@@ -1,0 +1,20 @@
+{
+  "id": "CIRCLE-contracts",
+  "title": "Trusted Referral Circles: Zod contracts for alumni/friends/cohort/layoff pods, aggregate-only coverage rules and REFERRAL_CIRCLES_ENABLED = false (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 1,
+  "lane": "circle-contracts",
+  "branch": "agent/queue/circle-contracts",
+  "status": "done",
+  "syncedTo": "D-477",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/referralCircles.ts",
+    "shared/referralCircles.test.ts",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(c) / D-477: preserved 95a3b7da0 and hardened shared/referralCircles.ts (REFERRAL_CIRCLES_ENABLED = false, 500-member cap guard, invite URL and plain-label guards, canonical D-414 own-employer/block/suspension/k=3 aggregate evaluator, and Shared circle badge guard); 12/12 tests + tsc green."
+}

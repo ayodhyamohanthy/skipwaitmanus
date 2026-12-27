@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-company",
+  "title": "D-048 phase 3: the company door (/explore/:slug), live in place (#429)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-company",
+  "branch": "agent/instinct/w2-explore-company",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed in place as 4e6f32c1 (#429), no flag, no independent review (D-149); it now sends asks itself through the shared composer, so it is Tier 1. Landed, but not yet goal-focused (D-150): D-048-p3-live-review-find redesigns it to the doctrine and checks it.",
+  "epic": "D-048-p3"
+}

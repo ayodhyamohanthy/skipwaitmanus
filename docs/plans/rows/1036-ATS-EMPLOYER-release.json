@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-702",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [
+    "ATS-EMPLOYER-ui"
+  ],
+  "id": "ATS-EMPLOYER-release",
+  "title": "Turn on employer ATS submission (ATS_EMPLOYER_SUBMIT_ENABLED = true) after employer-consented Greenhouse and Ashby sandbox proof, captures, exact-head CI and live check (D-179, D-553)",
+  "lane": "ats-employer-release",
+  "branch": "agent/queue/ats-employer-release",
+  "owns": [
+    "shared/atsEmployerSubmit.ts",
+    "shared/atsEmployerSubmit.test.ts",
+    "design/goal-ui/captures/ats-employer-release/**",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Done — ZCode · 6694, 2026-12-19 (PR #3255): flipped ATS_EMPLOYER_SUBMIT_ENABLED = true in shared/atsEmployerSubmit.ts and its test pin after all six dependency PRs merged (#3190, #3264, #3256, #3262, #3252, #3253); false is the one-line rollback. Proof design/goal-ui/captures/ats-employer-release/PROOF.md: proof.mjs 86 checks on the real built server, real MySQL 8 and real store/vault/adapters with only the Greenhouse Harvest v3/OAuth and Ashby HTTP endpoints answered by a local simulator (employer connect with minimum scopes/consent/sealed credential/cross-company denial; Greenhouse and Ashby seeker consent -> referrer send -> sent_to_ats receipt with provider reference -> replay without a second create; every closed failure path; Ashby read-back reconcile); capture.mjs 34 real conversation-page captures (17 states x 1280/390), 0 overflow, 0 axe WCAG 2.2 AA findings, 0 console errors. Found defect queued as ATS-EMPLOYER-429-retry (Greenhouse 429 pre-write retry wedges at reconcile_pending; no duplicate create). Provider boundary simulated: no live provider call, real employer credential, signed agreement, spend, money, price, legal, login, schema, migration, dependency or env-key change. Exact-head CI, landing and live readback follow.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

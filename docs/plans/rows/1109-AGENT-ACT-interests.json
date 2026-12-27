@@ -1,0 +1,26 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-interests.md",
+  "syncedTo": "D-629",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "AGENT-ACT-interests",
+  "title": "An agent acting for a seeker cannot see or answer the Interested in you inbox: the open-referral interest routes ignore the grant bearer and the agent API has no interests route (D-443)",
+  "lane": "agent-act-interests",
+  "branch": "agent/queue/agent-act-interests",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/seekerAgentStore.ts",
+    "shared/seekerAgents.ts",
+    "server/openToReferralsInterest.ts",
+    "server/seekerAgentInterests.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-interests.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-629 CEO review (D-434/D-443): live GET /api/open-referrals/seeker/interests with a well-formed swa_ grant bearer answers 401 Sign in to continue while GET /api/referrer-search/interests/mine reads the same bearer and /api/agent/v1/interests answers 404; OPEN_TO_REFERRALS_ENABLED is true (D-425/D-497). Add GET /api/agent/v1/interests (own openReferralSeekerInboxSchema inbox), GET /api/agent/v1/interests/:interestRef/quote (same bandedAskQuoteSchema) and POST /api/agent/v1/interests/:interestRef/decision behind the existing agent switch and agentGuard, requiring the existing send scope for the decision; accept calls the same store.decide with openReferralDecisionInputSchema and runs only inside an opted-in auto-send grant within its limits, decline closes without creating a request; typed 402/404/409/503 errors, audit events without personal data, llms.txt and its pinned test updated, red-first server/seekerAgentInterests.test.ts. No new scope, MCP tool, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+}
