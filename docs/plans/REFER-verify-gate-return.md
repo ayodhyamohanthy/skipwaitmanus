@@ -51,4 +51,4 @@
 
 ## Status
 
-- REFER-verify-gate-return: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-verify-gate-return-20261228`; `todo`, no implementation yet.
+- REFER-verify-gate-return: in progress — DeepSeek V4.1 Flash · fa8e — 2026-12-28 — branch agent/queue/refer-verify-gate-return.
