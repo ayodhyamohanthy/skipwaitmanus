@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+// REFER-signin-existing-session (D-1421): a /sign-in visit opened with a live session skips the
+// sign-in form and lands where a completed sign-in goes; signed-out rendering, the passkey
+// completion step, the emailed-link confirm and a session that flips signed in during the visit
+// stay as they are.
+import React from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import GoalSignInPage from "./GoalSignInPage";
+import { buildPostSignInCompletionUrl } from "./postSignInCompletion";
+
+const { authState } = vi.hoisted(() => ({
+  authState: { isLoaded: true, isSignedIn: false },
+}));
+vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
+vi.mock("wouter", () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
+}));
+vi.mock("@simplewebauthn/browser", () => ({
+  browserSupportsWebAuthn: () => true,
+  browserSupportsWebAuthnAutofill: async () => false,
+  startAuthentication: vi.fn(),
+  startRegistration: vi.fn(),
+}));
+vi.mock("@/components/goal/GoalPasskeySignIn", () => ({
+  usePasskeyAvailability: () => ({ enabled: true, pending: false }),
+  usePlatformPasskeySupport: () => true,
+  PasskeyAutofill: () => null,
+  PasskeySignInButton: () => null,
+  PasskeyEnrollmentOffer: () => null,
+}));
+vi.mock("@/components/goal/PasskeyStep", () => ({
+  PasskeyStep: () => <section><h1>Sign in with your face or fingerprint next time</h1></section>,
+}));
+
+const originalLocation = window.location;
+let assign: Mock;
+function open(search = "", width = 1280, hash = "") {
+  window.history.replaceState({}, "", `/sign-in${search}${hash}`);
+  assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { ...originalLocation, pathname: "/sign-in", search, hash, origin: "http://localhost", assign } });
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: width < 641, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+}
+function stubFetch() {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/auth/passkey/list") return new Response(JSON.stringify({ credentials: [] }), { status: 200 });
+    return new Response(JSON.stringify({ enabled: false }), { status: 200 });
+  }));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  authState.isLoaded = true;
+  authState.isSignedIn = false;
+  stubFetch();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+});
+
+describe("REFER-signin-existing-session (D-1421)", () => {
+  it("lands a signed-in referrer on the waiting request from the referral-request email", async () => {
+    authState.isSignedIn = true;
+    open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
+    render(<GoalSignInPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+  });
+
+  it("lands a signed-in referrer with no returnTo on the setup default", async () => {
+    authState.isSignedIn = true;
+    open("?intent=referrer");
+    render(<GoalSignInPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+  });
+
+  it("lands a signed-in seeker on the safe returnTo", async () => {
+    authState.isSignedIn = true;
+    const target = "/ask?jobUrl=https%3A%2F%2Facme.com%2Fjobs%2F1";
+    open(`?intent=seeker&returnTo=${encodeURIComponent(target)}`);
+    render(<GoalSignInPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(target));
+  });
+
+  it("lands a session that loads after the first render on the return target", async () => {
+    authState.isLoaded = false;
+    authState.isSignedIn = false;
+    open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
+    const { rerender } = render(<GoalSignInPage />);
+    expect(assign).not.toHaveBeenCalled();
+    authState.isLoaded = true;
+    authState.isSignedIn = true;
+    rerender(<GoalSignInPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+  });
+
+  it("shows the form and never navigates for a signed-out visit", () => {
+    open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
+    render(<GoalSignInPage />);
+    expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("keeps the passkey completion step for a signed-in session without jumping to the return target", async () => {
+    authState.isSignedIn = true;
+    const completion = buildPostSignInCompletionUrl({ plane: "seeker", method: "code", returnTo: "/ask?company=example" }, { origin: "http://localhost" });
+    open(new URL(completion, "http://localhost").search);
+    render(<GoalSignInPage />);
+    expect(await screen.findByRole("heading", { name: "Sign in with your face or fingerprint next time" })).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when a signed-out mount flips to signed in during the visit", async () => {
+    open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
+    const { rerender } = render(<GoalSignInPage />);
+    authState.isSignedIn = true;
+    rerender(<GoalSignInPage />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
