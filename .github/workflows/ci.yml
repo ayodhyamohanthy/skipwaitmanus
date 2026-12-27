@@ -493,6 +493,12 @@ jobs:
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
+      # PERF-explore-company-lcp: the /explore/<slug> document inlines a hand-copied slice of the app stylesheet. This
+      # fails when that copy and the stylesheet the build just produced disagree about a class the company snapshot
+      # paints, when a class the renderer emits is styled by neither, or when there is no built sheet to compare to.
+      - name: Inlined company CSS agrees with the built stylesheet
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
+        run: node scripts/check-company-critical-css.mjs
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
