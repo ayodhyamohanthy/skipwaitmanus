@@ -5,7 +5,7 @@
 | Task / tier | `NO-SHOW-call-ui` / Tier 2 |
 | Lane / branch | `no-show-call-ui` / `agent/queue/no-show-call-ui` |
 | Packet | `docs/plans/NO-SHOW-call-ui.md` |
-| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1312; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
+| Checked | main `e743803c9` (re-checked 27 Dec 2026), live probes repeated 27 Dec 2026, D-1318; evidence below from main `601324e6e`, live web/API `c9e0dcbe5` |
 | Depends on | none |
 | Tracked issue | none open (filed with this packet) |
 
@@ -186,5 +186,4 @@ and admin decision stay unchanged.
 ## Status
 
 - NO-SHOW-call-ui: todo — registered by CEO review (D-515 stand-in, D-085), 25 Dec 2026, main
-  `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file pending id,
-  rows stamped `syncedTo: D-1312`); build pending.
+  `601324e6e`; re-synced for landing 27 Dec 2026 on main `e743803c9` (decision file `D-1318` after landing, rows stamped `syncedTo: D-1318`); build pending.
