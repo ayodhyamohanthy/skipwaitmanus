@@ -8,7 +8,7 @@ import { ownerDirectWarning, queueGateViolation } from "./queue-gate.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
+const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row as docs/plans/tasks/<number>-<id>.json and run `node scripts/taskRows.mjs --write` in a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const tasks = [{ id: "PROCESS-queue-gate", branch: "agent/queue/process-queue-gate" }];
 const check = (branch: string, changed: string[] = [], labels: string[] = [], rows = tasks) =>
   queueGateViolation({ tasks: rows, branch, changed, labels });

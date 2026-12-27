@@ -10,7 +10,7 @@ import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueB
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
-const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
+const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row as docs/plans/tasks/<number>-<id>.json and run `node scripts/taskRows.mjs --write` in a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
 const git = args => readGitOutput(args);
 
