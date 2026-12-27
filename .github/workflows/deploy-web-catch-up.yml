@@ -31,6 +31,10 @@ permissions:
 # run decides for the newest tip and an older one has nothing left to add.
 concurrency:
   group: deploy-web-catch-up
+  # This cancels a catch-up, never a Deploy Web run: the group is this workflow's own. Note the trap next door, because
+  # it cost a night: in deploy-pages.yml, `cancel-in-progress: false` protects a RUNNING run and does nothing for the
+  # pending slot. GitHub keeps one pending run per group (queue: single) and a new arrival cancels the pending one, so
+  # with arrivals every few minutes no Deploy Web run ever started. Anyone reading that file assumes otherwise.
   cancel-in-progress: true
 
 jobs:
