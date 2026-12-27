@@ -45,6 +45,9 @@ const CONTAINER_ENV_KEYS = [
   "ATS_CREDENTIALS_KEY",
   "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
   "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
+  // NO-SHOW-ban (D-1141): the suspended demo identity's derived hash is read by the reviewer door in this container,
+  // like the other four demo hashes; its plaintext stays workflow-only.
+  "REVIEWER_SUSPENDED_PASSWORD_HASH",
 ] as const;
 
 /**
