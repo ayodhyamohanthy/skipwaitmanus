@@ -1,6 +1,6 @@
 # REFER-home-prefetch-zero-stuck: the referrer home stays on "Checking…" when its prefetched bundle shows no waiting requests
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1421.md) · `agent/queue/refer-home-prefetch-zero-stuck` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1436.md) · `agent/queue/refer-home-prefetch-zero-stuck` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer opens `/referrer-home` signed in with no referral requests waiting. The page's load-time prefetch (`sw-prefetch.js`) returns the home bundle, the view marks its empty waiting list unconfirmed (`fromPrefetch`), and the page then shows "Checking…" in the Referral requests waiting card and "Checking your referral requests…" in the waiting section for good — with no retry and no fresh read started — instead of the confirmed `0` and the honest "Your first referral request will appear here." next step.
 
@@ -20,7 +20,7 @@
 - **`client/src/components/referrer-home/referrerData.ts`** — only if the fix needs a data-layer change (for example a re-read helper for a consumed empty prefetch); keep `fromPrefetch` and `waitingConfirmed` semantics and the existing tests' expectations.
 - **`client/src/pages/referrerHomeUnconfirmedZero.test.ts`** — keep the existing unconfirmed-zero pins green and add any derive-level pin the chosen approach needs.
 - **`client/src/pages/referrerHomeGoal.test.tsx`** — red-first page pins: with a prefetched empty home bundle (`__swHomeBundle` / `fromPrefetch` true, `inboxNew`/`inboxSaved` empty), the page starts exactly one confirming `GET /api/referrer/home-bundle` and then renders the confirmed `0` and the first-timer state (fails on current main: no second request and the "Checking…" testids remain); a prefetched non-zero bundle renders its rows and makes no confirming read; a failed saved read still shows the unavailable/retry state and does not loop.
-- **`docs/plans/REFER-home-prefetch-zero-stuck.md`** and its row file **`docs/plans/rows/1661-REFER-home-prefetch-zero-stuck.json`** — row state only.
+- **`docs/plans/REFER-home-prefetch-zero-stuck.md`** and its row file **`docs/plans/rows/1671-REFER-home-prefetch-zero-stuck.json`** — row state only.
 
 **Not in scope:** no change to `client/public/sw-prefetch.js`, the home's copy, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order.
 
