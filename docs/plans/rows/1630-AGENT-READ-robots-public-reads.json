@@ -7,7 +7,7 @@
   "lane": "agent-read-robots-public-reads",
   "branch": "agent/queue/agent-read-robots-public-reads",
   "status": "todo",
-  "syncedTo": "D-1365",
+  "syncedTo": "D-1371",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-READ-robots-public-reads.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `b165b6cc8`, live `https://skipwait.me`, 27 Dec 2026, D-1365 |
+| Checked | main `b165b6cc8`, live `https://skipwait.me`, 27 Dec 2026, D-1371 |
 
 ## Why
 
