@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-goalappshell-give-referral-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `a761ffdd6`; no implementation yet.
+- REFER-goalappshell-give-referral-return: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9c1b — 2026-12-28 — branch agent/queue/refer-goalappshell-give-referral-return
