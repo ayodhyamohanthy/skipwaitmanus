@@ -596,7 +596,7 @@
       "lane": "qa-test-inbox-signin",
       "branch": "agent/queue/qa-test-inbox-signin-2-20261226",
       "status": "todo",
-      "syncedTo": "D-1194",
+      "syncedTo": "D-1294",
       "dependsOn": [
         "QA-sandbox-email-transport"
       ],
@@ -616,7 +616,9 @@
         "AGENTS.md"
       ],
       "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change. Scope widened Dec 16: scripts/ciMarkerSkip.test.ts joins owns because the new inbox-signin Playwright job moves that runner-pin count from ten to eleven in the same change (OPS-ci-runner-pin). Activation Dec 16: after exact-head green required CI and the verified protected TESTMAIL_NAMESPACE binding (deploy-api log 49688476079), SANDBOX_EMAIL_TRANSPORT_ENABLED is true in this PR (false is the rollback); server/sandboxEmailTransport.test.ts, .env.example and AGENTS.md join owns for that constant flip. Canonical live inbox proof follows the protected deployment. Verification re-sync 22 Dec 2026 (Kimi k3.1 pro · 50ee): dispatched inbox-signin runs 51092594817 and 51094681616 on release stable api 16203a388 / web 6598c4b2f pass all four seeker journeys and fail referrer readiness with demo_account_unavailable; the live reviewer sign-in route is enabled (401, not 404) and not rate-limited; runner, helper, tests, transport and the inbox-signin job are identical to the 16 Dec 8/8 pass (run 49722682450, api 663d921eb), and the same eight journeys passed at 09:32Z (run 51020997731, release d653abb3, failed only on release_drift). Row stays todo: the referrer journeys and captures need the owner's reviewer referrer password confirmed and the Reviewer QA passwords reset, then a fresh dispatch. | Board audit 23 Dec 2026 (D-1129): second review reopened this row — the packet says the row stays todo after its verification re-sync. D-1194 (24 Dec, CEO review): reopened on agent/queue/qa-test-inbox-signin-2 for the runner build — run resend in one link cell per role, capture per-send clocks in a list instead of overwriting the first send's clocks, and correct the JOURNEY_PLAN comment; the live proof on a stable release stays the row's acceptance.",
-      "epic": "P0-email-code"
+      "epic": "P0-email-code",
+      "needsAccess": "testmail-inbox",
+      "needsAccessReason": "Closure needs the owner's Testmail account: sends return 200 but the inbox poll sees 0 matches for 120 s since 24 Dec (healthy 23 Dec baseline). Check that TESTMAIL_NAMESPACE (deployed Worker) and the Actions TESTMAIL_API_KEY read the same namespace, and whether its plan, quota or delivery changed; clear this when delivery is confirmed and a stable inbox-signin run proves 8/8."
     },
     {
       "id": "QA-verify-fixed-ai-tester-bugs",
@@ -39013,6 +39015,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Fixes incident: #5808\nCEO review (D-515 stand-in, open incident focus; D-541, D-388, D-551, D-212, D-324, D-965, D-153, D-434, D-200, D-085), 27 Dec 2026, main 922e42d76. Incident #5808 (open, incident label): production sat on d1d7357a1f05 while every deploy run was green and nothing refused; 362a221c56e3 (#5804) merged and its own CI concluded green at 15:07:02Z (CI run 51963635003) yet could not reach production, and Deploy Web could not help because its target is the commit the live API serves. Measured: run 51964332976 (Deploy API catch-up, event head 362a221c5) at 14:55:29Z reached its Decide whether step and judged target d1d7357a1f05 ('no API-path change between live 8a490d504b55 and d1d7357a1f05'); run 51965690092 at 15:07:03Z, raised by 362a221c5's green CI completion, printed 'catch-up-once: 362a221c56e3... was already decided by run 51964332976 (completed/success); skipping this repeat' and dispatched nothing; Deploy API run 51964386979 (head 362a221c5) resolved its target to d1d7357a and shipped it at 15:10:32Z one commit behind its own head. Same shape twice earlier: 51960202520 decided 81866c7fd and 51962438446 was skipped as already decided. Cause: scripts/catchUpOncePerHead.mjs lists the workflow's runs for event.workflow_run.head_sha and counts an earlier run as deciding the head whenever its Decide whether step ran (runReachedItsDecision), regardless of which commit it judged; a catch-up raised while the head's CI is in flight judges the then-newest green target T and spends the head, so the run raised by the head's own green CI is skipped. Fix per packet docs/plans/DEPLOY-catchup-once-target.md: count an earlier decision as deciding the head only when it ran after that head's own CI concluded, using event.workflow_run.updated_at (missing/unparseable keeps today's behaviour); an earlier run updated_at before the CI completion does not consume the head and this run decides (skip=false, log both times); an earlier decision after the CI completion still skips; red-first tests in scripts/catchUpOncePerHead.test.ts for the #5808 shape, the after-completion skip and the existing cases; keep the in-flight sibling rule and skip-is-not-a-decision rule (D-965). No product, schema, migration, switch, env key, dependency, deploy gate, workflow trigger, price, money, login, identity, privacy, legal or ranking-order change. No repair row or open PR existed at registration (board 1,599 rows, main 922e42d76)."
+    },
+    {
+      "id": "AGENT-ACT-coverage-invite",
+      "title": "An agent acting for a seeker cannot read the company-coverage invitation link on a waiting request: GET /api/company-referrals/mine projects coverageInviteCode and POST /api/company-referrals returns it, but the agent request view omits it and no /api/agent/v1 route serves it (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-coverage-invite.md",
+      "tier": 2,
+      "lane": "agent-act-coverage-invite",
+      "branch": "agent/queue/agent-act-coverage-invite",
+      "status": "todo",
+      "syncedTo": "D-1292",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-coverage-invite.md",
+        "docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
       "id": "ADMIN-baseline-paid-subscribers",
