@@ -7,8 +7,8 @@ import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
 import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch, type JobLinkCatalogPreviewByIdLookup, type JobLinkCatalogPreviewByUrlLookup } from "./jobLinkCatalogLookup";
 import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
 import { classifyDevice, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
-import type { FunnelCounterStep } from "../shared/activationFunnel";
-import { incrementFunnelStep, isFunnelCounterStep, isJourneySource } from "./funnelCounter";
+import { VISIT_COUNTER_STEPS, type FunnelCounterStep } from "../shared/activationFunnel";
+import { incrementFunnelStep, isJourneySource } from "./funnelCounter";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
 type SuggestEmployer = (targetRoleUrl: string) => Promise<EmployerSuggestion | undefined>;
@@ -27,18 +27,25 @@ export type JobLinkPreviewRouteDeps = {
   recordFunnelVisit?: (step: FunnelCounterStep, source: JourneySource, device: JourneyDevice) => void | Promise<unknown>;
 };
 
+const VISIT_STEP_SET: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+
+function isVisitCounterStep(value: unknown): value is (typeof VISIT_COUNTER_STEPS)[number] {
+  return typeof value === "string" && VISIT_STEP_SET.has(value);
+}
+
 /**
  * D-937: count one valid preview request. The client sends the closed `source` and `step` labels;
- * the server validates them and derives the device from the User-Agent. Missing or invalid labels
- * and obvious bots are not counted, and the request's Referer is never read as the source. The
- * increment is fired without awaiting it ahead of the response, and a failure never fails the preview.
+ * the server validates them — `step` must be one of the two visit labels, never a drawer step — and
+ * derives the device from the User-Agent. Missing or invalid labels and obvious bots are not
+ * counted, and the request's Referer is never read as the source. The increment is fired without
+ * awaiting it ahead of the response, and a failure never fails the preview.
  */
 function recordPreviewVisit(req: express.Request, deps: JobLinkPreviewRouteDeps): void {
   const userAgent = req.headers["user-agent"];
   if (isBotUserAgent(userAgent)) return;
   const source = req.body?.source;
   const step = req.body?.step;
-  if (!isJourneySource(source) || !isFunnelCounterStep(step)) return;
+  if (!isJourneySource(source) || !isVisitCounterStep(step)) return;
   const device = classifyDevice(userAgent);
   const record = deps.recordFunnelVisit ?? incrementFunnelStep;
   try {
