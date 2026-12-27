@@ -1,0 +1,28 @@
+{
+  "id": "EXTENSION-handoff",
+  "title": "Refer me extension handoff: validated ?jobUrl= prefill on /start and /ask with immediate company & role resolution (D-427, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXTENSION-refer-me.md",
+  "tier": 2,
+  "lane": "extension-handoff",
+  "branch": "agent/queue/extension-handoff",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/extensionHandoff.ts",
+    "shared/extensionHandoff.test.ts",
+    "client/src/pages/goal/start/GoalStart.tsx",
+    "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+    "client/src/pages/startGoal.test.tsx",
+    "client/src/lib/askPrefill.ts",
+    "client/src/lib/askPrefill.test.ts",
+    "client/src/pages/ask.startHandoff.test.tsx",
+    "docs/plans/EXTENSION-refer-me.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

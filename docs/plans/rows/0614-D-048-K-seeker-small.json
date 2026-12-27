@@ -1,0 +1,30 @@
+{
+  "id": "D-048-K-seeker-small",
+  "title": "Delete the old seeker-small design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-seeker-small",
+  "branch": "agent/queue/d048-k-seeker-small",
+  "status": "done",
+  "syncedTo": "D-363",
+  "dependsOn": [
+    "D-048-release-platform"
+  ],
+  "owns": [
+    "client/src/pages/Landed.tsx",
+    "client/src/pages/SuggestCompany.tsx",
+    "client/src/pages/ShareHub.tsx",
+    "client/src/pages/goal/seeker-small/**",
+    "client/src/pages/goal/seeker-small/landedGoal.test.tsx",
+    "client/src/pages/landed.test.tsx",
+    "client/src/pages/trustCluster.test.tsx",
+    "client/src/pages/goal/seeker-small/suggestCompanyGoal.test.tsx",
+    "client/src/pages/safetyIntake.test.tsx",
+    "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+    "client/src/pages/shareHub.test.tsx",
+    "client/src/components/landed/**"
+  ],
+  "note": "Completion takes effect only on protected merge of PR #1312. Goal-only source ffe0ae50 removes the three inline Kit bodies and switches, retaining export names, lazy chunks, null Suspense fallbacks and unchanged goal implementations/data/API/auth/money behavior. Release d6dd9c66 is on main; launch-mode D-349 suspends the soak. Fifty focused tests, TypeScript/build and token/migration/deploy/scope checks pass; all 30 synthetic desktop/mobile pairs preserve requests and mutation payloads. Full local suite: 7,789 pass, 2 unchanged-suite 20-second timeouts, 18 skipped; not a full local pass. Exact-head required CI must pass before merge. Assertion map, Sentry readback and browser/gate receipts are in docs/plans/D-048-retire.md and design/goal-ui/captures/seeker-small/retire-814e. Rollback is a revert of this PR.",
+  "epic": "D-048-p3"
+}

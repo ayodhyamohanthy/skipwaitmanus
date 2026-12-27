@@ -1,0 +1,14 @@
+{
+  "id": "MAGIC-sent-followup",
+  "title": "The sent screen says how and when the seeker will hear back and never says 'credit' (D-442 gauge gap, D-180)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "magic-sent-followup",
+  "branch": "agent/queue/magic-sent-followup",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [],
+  "note": "docs/MAGIC_GAUGE.md 'Where we stand': sentAskDetail in client/src/pages/explore/useAskComposer.tsx. Money facts stay from shared/moneyCopy.ts; no money behaviour change.",
+  "epic": "ROADMAP"
+}

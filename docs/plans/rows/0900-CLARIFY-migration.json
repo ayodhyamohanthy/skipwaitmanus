@@ -1,0 +1,22 @@
+{
+  "id": "CLARIFY-migration",
+  "title": "Pre-accept anonymous 1-question clarification: additive preAcceptQuestions table verified apply-twice on MySQL 8 (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "clarify-migration",
+  "branch": "agent/queue/clarify-migration",
+  "status": "done",
+  "syncedTo": "D-537",
+  "dependsOn": [
+    "CLARIFY-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/*_pre_accept_questions.sql",
+    "e2e/pre-accept-question-migration.e2e.ts",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (6)(a). Unique per (referralRequestId, claimEventId) so a claimer can ask at most one question and seeker can send at most one reply."
+}
