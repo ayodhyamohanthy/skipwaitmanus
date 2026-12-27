@@ -1,6 +1,6 @@
 # AGENT-ACT-skippy: an agent acting for a seeker cannot use the live Skippy assistant
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1345.md) · `agent/queue/agent-act-skippy` · `syncedTo: D-1345` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1346.md) · `agent/queue/agent-act-skippy` · `syncedTo: D-1346` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in seeker opens Skippy from the account menu or `/explore`, and their agent acting on the same account's grant cannot read the Skippy session or send a turn — the routes are session-only and the grant API has no Skippy route.
 
