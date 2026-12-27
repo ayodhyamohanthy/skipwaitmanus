@@ -1,6 +1,6 @@
 # ADMIN-funnel-drafted-share-copy: the funnel footnote says percentages start at “Seen” while “Drafted a request” shows one
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1409.md) · `agent/queue/admin-funnel-drafted-share-copy` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1423.md) · `agent/queue/admin-funnel-drafted-share-copy` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads the activation funnel and sees "Drafted a request — 4 — 80%" above "Seen by a verified referrer", with a footnote that says percentages only start at "Seen" and are a share of the previous request step. The drafted percentage is actually drafted accounts over the Signed in count, and nothing on the panel says so.
 
@@ -15,7 +15,7 @@
 
 - **`client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`** — replace the footnote at `:138` with a sentence that says truthfully that the "Drafted a request" percentage is a share of the "Signed in" count and that from "Seen" onward each percentage is a share of the previous request step. Keep the panel subtitle's drafted-source sentence, the step table, `stepRate`, counts and percentages unchanged.
 - **`client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`** (red first) — pin the new footnote text on the rendered panel; keep the measured-drafted (80%) and not-measured cases green.
-- **`docs/plans/ADMIN-funnel-drafted-share-copy.md`** and **`docs/plans/rows/1655-ADMIN-funnel-drafted-share-copy.json`** — row state only.
+- **`docs/plans/ADMIN-funnel-drafted-share-copy.md`** and **`docs/plans/rows/1663-ADMIN-funnel-drafted-share-copy.json`** — row state only.
 
 **Not in scope:** no change to `shared/activationFunnel.ts`, the builder, `stepRate`, the counts, the percentages, the API shape, the panel subtitle, or any server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order rule.
 
@@ -36,7 +36,7 @@
 ## Sources
 
 - Code on main `17c2c4650`: `shared/activationFunnel.ts:36-44,248-270,328-362`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:50-54,120,132-138`; `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx:865-877`; `docs/plans/ADMIN-funnel-ask-drafted.md:36`.
-- Packets and decisions: D-054, D-937, D-1325, D-1365, D-1409, D-153, D-437, D-434, D-200, D-085, D-515.
+- Packets and decisions: D-054, D-937, D-1325, D-1365, D-1423, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
