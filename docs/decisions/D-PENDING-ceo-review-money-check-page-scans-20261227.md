@@ -1,5 +1,5 @@
 ---
-id: D-1296
+id: D-PENDING
 date: 2026-12-27
 status: active
 affects: MONEY-check-remaining-page-scans
@@ -22,7 +22,7 @@ This is the same class D-803 fixed for `listUnmatchedRefunds` (`:182-211`, pagin
 
 ## (2) Ruling
 
-Register Tier 2 row `MONEY-check-remaining-page-scans` (lane `money-check-remaining-page-scans`, branch `agent/queue/money-check-remaining-page-scans`, packet `docs/plans/MONEY-check-remaining-page-scans.md`, task row `docs/plans/tasks/1487-MONEY-check-remaining-page-scans.json`, `syncedTo: "D-1296"`, dependsOn none) with owns `server/dailyMoneyCheck.ts`, `server/dailyMoneyCheck.test.ts`, the packet, its task row file and `docs/plans/assignments.json`:
+Register Tier 2 row `MONEY-check-remaining-page-scans` (lane `money-check-remaining-page-scans`, branch `agent/queue/money-check-remaining-page-scans`, packet `docs/plans/MONEY-check-remaining-page-scans.md`, task row `docs/plans/tasks/1487-MONEY-check-remaining-page-scans.json`, `syncedTo: "D-1295"`, dependsOn none) with owns `server/dailyMoneyCheck.ts`, `server/dailyMoneyCheck.test.ts`, the packet, its task row file and `docs/plans/assignments.json`:
 
 - **Page each of the three scans through every row by id**, the `listUnmatchedRefunds` pattern (`gt(id, afterId)`, `orderBy(asc(id))`, `limit(MONEY_CHECK_BATCH)`, stop on a short batch), collecting findings up to `limit`; keep each finding's text and every other check unchanged. A page that does not move past the previous id throws, like `listRefundsAfterPickup`.
 - **`listDemoTestLedgerRows`**: skip the fixed demo seeker's expected rows inside the paged scan (the same normalized-email compare the caller uses), return only non-demo rows up to `limit`, and export it for tests. Expected QA rows must not consume the finding cap; keep the caller's defensive skip unchanged.
