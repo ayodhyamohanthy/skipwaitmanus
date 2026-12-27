@@ -234,7 +234,7 @@ describe("D-1358 group-plan purchased receipt keeps in step with spend and rever
   });
   const receipt = (extra: Row = {}): Row => ({
     id: 401, allocationId: "alloc", componentId: "comp", providerTermKey: "lot:1", level: "mid", grantKind: "purchased",
-    ledgerTransactionId: 301, grantedUnits: 1, remainingUnits: 1, revokedUnits: 0, candidateProofAt: NOW, createdAt: NOW, ...extra,
+    ledgerTransactionId: 301, grantedUnits: BigInt(1), remainingUnits: BigInt(1), revokedUnits: BigInt(0), candidateProofAt: NOW, createdAt: NOW, ...extra,
   });
 
   it("decrements the linked receipt on a spend and restores it on a withdrawal return", async () => {
@@ -251,12 +251,12 @@ describe("D-1358 group-plan purchased receipt keeps in step with spend and rever
     const debit = store.rows(tokenTransactions).find(row => row.kind === "credit_spend")!;
     expect(debit).toMatchObject({ creditGrantId: 301, tokenCount: -1 });
     expect(store.rows(bandedReferralBalances)[0]?.purchasedRemaining).toBe(0);
-    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: 0 });
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(0) });
 
     const refunded = await refundBandedDebitTx(tx, spent.wallet, debit as never, NOW);
     expect(refunded).toMatchObject({ handled: true, restored: 1 });
     expect(store.rows(bandedReferralBalances)[0]?.purchasedRemaining).toBe(1);
-    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: 1 });
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(1) });
   });
 
   it("leaves every receipt untouched for a non-group banded purchase", async () => {
@@ -264,12 +264,12 @@ describe("D-1358 group-plan purchased receipt keeps in step with spend and rever
       wallet: walletRow({ monthlyCreditsRemaining: 0 }),
       balance: balanceRow({ purchasedRemaining: 1 }),
       ledger: [purchase({ id: 302, referenceType: "chargebee_invoice", referenceId: "inv:1:mid", idempotencyKey: "bp-1" })],
-      receipts: [receipt({ ledgerTransactionId: 999, remainingUnits: 1 })],
+      receipts: [receipt({ ledgerTransactionId: 999, remainingUnits: BigInt(1) })],
     });
     await spendBandedReferralTx(tx, {
       wallet: wallet(), level: 4, now: NOW,
       meta: { idempotencyKey: "create:2", referenceType: "referral_request", referenceId: "502" },
     });
-    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: 1 });
+    expect(store.rows(groupPlanGrantReceipts)[0]).toMatchObject({ remainingUnits: BigInt(1) });
   });
 });
