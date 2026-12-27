@@ -821,16 +821,24 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const rows: Record<string, unknown>[] = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests : [];
         const access = body?.access ?? {};
         const shapes = rows.slice(0, 8).map(row => `${row.id}:${row.referrerId ? "claimed" : "unclaimed"}${row.savedAt ? "+savedAt" : ""}${row.savedByYouAt ? "+savedByYou" : ""}${row.status ? `/${row.status}` : ""}`);
-        return `inboxNew=${rows.length}[${shapes.join(" ")}] accessKeys=${Object.keys(access).slice(0, 8).join(",")} hasPrefs=${body?.preferences != null} hasNew=${body?.inboxNew != null} hasCompleted=${body?.inboxCompleted != null}`;
+        return `inboxNew=${rows.length}[${shapes.join(" ")}] verifiedCompanyAccess=${String((access as Record<string, unknown>).verifiedCompanyAccess)} codeRequired=${String((access as Record<string, unknown>).codeRequired)} hasPrefs=${body?.preferences != null} hasNew=${body?.inboxNew != null} hasCompleted=${body?.inboxCompleted != null}`;
       }).catch(() => "unreadable") });
       // THE NUMBER A PERSON SEES. Both API paths can agree and the screen can still print something else, so this reads
       // the rendered "Referral requests waiting" card in the same session, then returns to the queue to carry on.
       await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      const countCard = page.getByText("Referral requests waiting", { exact: false }).first();
-      await countCard.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
-      measured.taken.push({ name: "home.rendered_count", value: await countCard.evaluate(element => {
-        const card = element.closest("div") ?? element.parentElement;
-        return (card?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "empty";
+      // Exact label only: the loose match hit the next-step sentence "Review the referral requests waiting for you"
+      // (run 52071507965) and read the wrong card. The count card's label is the exact string.
+      const countLabel = page.getByText("Referral requests waiting", { exact: true }).first();
+      await countLabel.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+      measured.taken.push({ name: "home.rendered_count", value: await countLabel.evaluate(element => {
+        let node: HTMLElement | null = element as HTMLElement;
+        for (let depth = 0; depth < 4 && node; depth += 1) {
+          const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+          const digits = /(\d+)/.exec(text.replace("Referral requests waiting", "").trim());
+          if (digits) return `${text.slice(0, 60)} -> value ${digits[1]}`;
+          node = node.parentElement;
+        }
+        return `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 60)}`;
       }).catch(() => "unreadable") });
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
