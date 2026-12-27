@@ -1,6 +1,6 @@
 # SHELL-welcome-role-switch-target: the signed-in welcome line's Go to asking / Go to referring link is 20 px tall on a phone, under the 44x44 target rule
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1336.md) · `agent/queue/shell-welcome-role-switch-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1337.md) · `agent/queue/shell-welcome-role-switch-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A two-role person signs in on a phone and lands on `/referrer?request=<id>` (or any page). The shell shows its one-time welcome line: `Welcome, Rao. You're signed in as job seeker and referrer at Acme. Go to asking ×`. The `Go to asking` link — the one way back to the asking side from this line — is a 20 px-tall text link with no 44 px hit box, so on a phone it is easy to miss; the dismiss `×` beside it already carries `g-hit`, and the rule is every interactive target at least 44x44 CSS px (`docs/design/DEVICE_PRINCIPLES.md` §1 rule 2).
 
@@ -42,4 +42,4 @@ Not in scope: the welcome line's copy or role logic, `AccountMenu`, the sign-in 
 
 ## Status
 
-- SHELL-welcome-role-switch-target: todo — registered by CEO review (decision file `D-1336`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6082 — no implementation yet.
+- SHELL-welcome-role-switch-target: todo — registered by CEO review (decision file `D-1337`, 27 Dec 2026) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6082 — no implementation yet.

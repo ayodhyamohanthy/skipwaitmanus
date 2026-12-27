@@ -1,13 +1,13 @@
 {
   "id": "SHELL-welcome-role-switch-target",
-  "title": "The signed-in welcome line's role-switch link (Go to asking / Go to referring) is 20 px tall on a phone with no 44x44 hit box (90.9x20 at 390x844 and 320x568), below the owner's phone target rule (D-1336)",
+  "title": "The signed-in welcome line's role-switch link (Go to asking / Go to referring) is 20 px tall on a phone with no 44x44 hit box (90.9x20 at 390x844 and 320x568), below the owner's phone target rule (D-1337)",
   "row": "ROADMAP",
   "packet": "docs/plans/SHELL-welcome-role-switch-target.md",
   "tier": 2,
   "lane": "shell-welcome-role-switch-target",
   "branch": "agent/queue/shell-welcome-role-switch-target",
   "status": "todo",
-  "syncedTo": "D-1336",
+  "syncedTo": "D-1337",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
