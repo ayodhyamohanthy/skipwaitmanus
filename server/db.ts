@@ -8702,7 +8702,7 @@ export async function getReferrerHome(userId: number, now: Date = new Date()) {
     const [fresh, saved] = await Promise.all([listCompanyReferralInboxByState(userId, "new"), listCompanyReferralInboxByState(userId, "saved")]);
     const pendingById = new Map<number, (typeof fresh)[number]>();
     for (const row of [...fresh, ...saved]) if (row.status === "pending") pendingById.set(Number(row.id), row);
-    const pending = [...pendingById.values()];
+    const pending = Array.from(pendingById.values());
     waiting = pending.length;
     expiringSoon = pending.filter(row => { const at = row.expiresAt ? Date.parse(row.expiresAt) : NaN; return Number.isFinite(at) && at - now.getTime() <= 86_400_000 && at > now.getTime(); }).length;
   }

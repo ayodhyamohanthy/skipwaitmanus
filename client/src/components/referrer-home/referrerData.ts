@@ -302,7 +302,8 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   // the same account at the same moment.
   const pendingById = new Map<number, InboxRow>();
   for (const row of [...data.fresh, ...(data.saved ?? [])]) if (row.status === "pending") pendingById.set(row.id, row);
-  const waiting = [...pendingById.values()];
+  // Array.from, not spread: this tsconfig's target does not downlevel a Map iterator.
+  const waiting = Array.from(pendingById.values());
   // A failed saved read makes the count unknown, not empty: no empty state, sample rows or at-capacity claim may
   // follow from a number the page could not read.
   const waitingComplete = data.saved !== null;
