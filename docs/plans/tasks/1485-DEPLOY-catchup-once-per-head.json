@@ -1,0 +1,20 @@
+{
+  "id": "DEPLOY-catchup-once-per-head",
+  "title": "deploy: the catch-up once-per-head guard spends a head on a run that judged an older target, so the newest green commit cannot ship on its own and the live release holds every landing (incident #5808)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-catchup-once-per-head.md",
+  "tier": 2,
+  "lane": "deploy-catchup-once-per-head",
+  "branch": "agent/queue/deploy-catchup-once-per-head",
+  "status": "todo",
+  "syncedTo": "D-1291",
+  "dependsOn": [],
+  "owns": [
+    "scripts/catchUpOncePerHead.mjs",
+    "scripts/catchUpOncePerHead.test.ts",
+    "docs/plans/DEPLOY-catchup-once-per-head.md",
+    "docs/plans/tasks/1485-DEPLOY-catchup-once-per-head.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, live release red lights focus; D-085, D-212, D-520 (5), D-509, D-153, D-434, D-200), 27 Dec 2026: incident #5808 is open, labelled incident, created 26 Dec 2026 15:48:06Z, and the picker's release reader printed 'Live release 922e42d7 has red lights 7' at 00:45 IST (light 7 = No open incident), holding every landing except its registered repair and docs-only PRs. Measured: 14:55:29Z run 51964332976 (Deploy API catch-up, event head 362a221c5) decided target d1d7357a1f05 and skipped ('no API-path change between live 8a490d504b55 and d1d7357a1f05'); CI on 362a221c5 concluded green 15:07:02Z (run 51963635003); 15:07:03Z run 51965690092 (same event head 362a221c5) said '362a221c56e34a52c9eafffc345fa19105dba7cd was already decided by run 51964332976 (completed/success); skipping this repeat' and nothing dispatched; bot-dispatched run 51964386979 shipped d1d7357a at 15:10:32Z, one commit behind its head; same shape earlier: run 51960202520 (head 8a490d504) decided 81866c7fd, then 51962438446 skipped '8a490d504 was already decided by run 51960202520 (completed/success)'. Cause: scripts/catchUpOncePerHead.mjs:43 keys on event.workflow_run.head_sha and :46 lists runs for that head; :65-100 counts an earlier run as a decision when its 'Decide whether' step concluded anything but skipped (:107-125), regardless of which commit it judged; deployApiCatchUp.mjs:96-110 (and deployWebCatchUp, releaseVerifyCatchUp) compute target = newest green main commit, so a run for head H raised while H's CI is in flight judges older T and is recorded as H's decision; when H's CI later goes green the catch-up raised by that completion is skipped and H is never judged. All three workflows use the guard before their decision step (.github/workflows/deploy-api-catch-up.yml:48, deploy-web-catch-up.yml:56, release-verify-catch-up.yml:50). Fix per packet: a run for H counts as H's decision only when created at or after H's own CI first concluded green (read ci.yml runs for H, earliest conclusion success updated_at as greenAt); unreadable CI runs fail open skip=false; keep in-flight sibling skip, skipped decision does not consume, cancelled ignored; red-first tests in scripts/catchUpOncePerHead.test.ts for the 5808 ordering (skip=false), post-green repeat (skip=true), unreadable CI (skip=false), existing six cases green. No change to the target resolvers, workflow gates, dispatch steps, release verifier, or any schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order rule. Packet docs/plans/DEPLOY-catchup-once-per-head.md.\nFixes incident: #5808\nStamped D-1291, the newest decision at registration."
+}
