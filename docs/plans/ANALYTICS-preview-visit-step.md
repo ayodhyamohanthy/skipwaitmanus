@@ -43,4 +43,5 @@ Not in scope: any schema, migration, route list, API shape, package, switch, env
 
 ## Status
 
+- ANALYTICS-preview-visit-step: in progress — ZCode DeepSeek V4.1 Flash · 4ee2 — 2026-12-28 — branch agent/queue/analytics-preview-visit-step; red-first tests and the VISIT_COUNTER_STEPS guard pending.
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1482`, no dependencies. No code change; packet is the build handoff.
