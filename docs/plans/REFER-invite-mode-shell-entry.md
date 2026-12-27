@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-invite-mode-shell-entry: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main `6c7e4dba1`; no implementation yet.
+- REFER-invite-mode-shell-entry: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/refer-invite-mode-shell-entry
