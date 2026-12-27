@@ -39040,6 +39040,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-515 stand-in, agent-readiness focus; D-443, D-178, D-085): live 27 Dec 2026 (main 91dc60d58, https://skipwait.me) with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests -> 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/requests/1/coverage-invite -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/requests/1/invite-link -> 404 {\"error\":\"Not found\"} (POST only); GET /api/company-referrals/mine -> 401 {\"error\":\"Sign in to view your referral requests\"}. Code: the person's /mine projects coverageInviteCode on waiting requests (server/privateReferralRoutes.ts:1735-1746 via listActiveCoverageInviteCodesForRequests server/db.ts:2305, owner-scoped) and POST /api/company-referrals returns it (:1250, server/db.ts:3477 replay :3281); /requests renders 'Your company invitation link' (client/src/components/requests/CoverageInviteSheet.tsx:16,25-90 from requestsApi.ts:70-72). Agent API: requestView whitelist server/seekerAgentRoutes.ts:1085-1107 carries queueStatus/waitingForCoverage only and the file matches 'coverage' at those two lines (109 distinct /api/agent/v1/* paths, none for the coverage invite; /invite-link serves askInvites, not companyCoverageInvitations); shared/seekerAgents.ts:184-185 agentRequestViewSchema has the same two fields; server/seekerAgentDeps.ts:422-426 listRequests is listJobSeekerCompanyReferrals only. No row or open PR covers it (1,585 rows, 30 open PRs, 27 Dec 2026; the seven coverage-invite rows are done and person-side only). Fix per packet docs/plans/AGENT-ACT-coverage-invite.md: project the owner's own active coverage codes in seekerAgentDeps listRequests via listActiveCoverageInviteCodesForRequests, add optional coverageInviteCode to requestView + agentRequestViewSchema, llms.txt + llmsTxt.test.ts, red-first tests in server/seekerAgentRequests.test.ts. No new scope, switch, route, store, schema, migration, dependency, env key, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEO-company-503-wait",
+      "title": "A company directory 503 discards the server's sentence and its wait: fetchCompanySeo catches and replaces the server's own sentence with PUBLIC_ERROR and never reads Retry-After, and the door shows generic copy with an immediately enabled Try again (#5729)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-503-wait.md",
+      "tier": 2,
+      "lane": "seo-company-503-wait",
+      "branch": "agent/queue/seo-company-503-wait",
+      "status": "todo",
+      "syncedTo": "D-1295",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/companySeo.ts",
+        "client/src/lib/companySeo.test.ts",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/ExploreDiscoveredCompany.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "docs/plans/SEO-company-503-wait.md",
+        "docs/plans/tasks/1487-SEO-company-503-wait.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes issue #5729. CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-1275, D-1295, D-437, D-153, D-434, D-200), 27 Dec 2026, main 4a73be617 (code read). server/companySeoRoutes.ts:33,143-144 answers an unreadable directory as 503 with Retry-After: 60 and { error: 'Company pages are unavailable right now. Try again in a minute.' } (:132 on a 503 document, :243-244 on publications). client/src/lib/companySeo.ts:138 throws new Error(serverFailureMessage(parseJsonObject(text), PUBLIC_ERROR)) inside the try, and the catch at :147-151 replaces it with new Error(PUBLIC_ERROR) ('Company information could not be refreshed. Please try again.'), so the server's sentence never reaches the caller and commit 1ea0cb20e has no effect on this path; retryAfterSeconds (client/src/lib/apiResponse.ts:58) is never read for this route. client/src/pages/explore/CompanySeoDirectory.tsx:56-69 ignores query.error and renders fixed copy with Try again always enabled while online; client/src/pages/ExploreDiscoveredCompany.tsx:55-57 does the same. A 503 with a valid unavailable document is the unchanged healthy path (companySeo.test.ts:139-143, CompanySeoSourceState retry rule). Issue #5729: two production events 26 Dec 2026 (WEBAPP-6V /api/company-seo/directory/adobe 06:23:36Z, WEBAPP-6W /api/company-seo/directory/cisco 06:29:21Z) surfaced as 'We could not load the job results. Please try again.'; other 429 flows already read Retry-After. Fix per packet docs/plans/SEO-company-503-wait.md: surface the safe server 503 sentence plus retryAfterSeconds on the thrown error (catch keeps it, unsafe body still PUBLIC_ERROR, Sentry keeps generic PUBLIC_ERROR), show the sentence and disable Try again with the remaining wait until Retry-After elapses on both doors (no auto refetch), red-first tests in client/src/lib/companySeo.test.ts, client/src/pages/companySeo.test.tsx and client/src/pages/companySeoWorld.test.tsx. No server/edge/cache/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking-order change. No row or open PR existed at registration (board 1,600 rows, open PRs checked 27 Dec 2026). Packet docs/plans/SEO-company-503-wait.md."
     }
   ]
 }
