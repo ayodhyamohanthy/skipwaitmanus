@@ -1,4 +1,4 @@
-import { SITE_ORIGIN } from "@shared/publicRoutes";
+import { SITE_ORIGIN } from "@shared/siteOrigin";
 import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 

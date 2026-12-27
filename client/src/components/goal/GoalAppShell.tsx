@@ -6,6 +6,7 @@ import { useLocation } from "wouter";
 import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { lazy, Suspense, type ReactNode } from "react";
+import { DeferredMount } from "@/components/DeferredMount";
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
@@ -13,13 +14,13 @@ import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
 import { initialsOf, signedInIdentityOf } from "./SignedInAs";
-import { useShellClaimOfferSlots } from "./GoalClaimOfferButton";
+import { useShellClaimOfferSlots } from "./ShellClaimOffer";
+import { SignedInWelcome } from "./SignedInWelcome";
 import type { GoalNavId } from "./nav";
 
 // PERF-phone-budget-2500 (issue 2239): the signed-in-only menu, welcome and passkey offer load on demand,
 // so the public /explore graph does not preload them.
 const AccountMenu = lazy(() => import("@/components/AccountMenu").then(module => ({ default: module.AccountMenu })));
-const SignedInWelcome = lazy(() => import("./SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));
 const PasskeyAddOffer = lazy(() => import("./GoalPasskeySignIn").then(module => ({ default: module.PasskeyAddOffer })));
 // PERF-phone-budget-2500-next: the referrer continuity nudge (and its API) is only for discovery entry, so it
 // loads on demand instead of sitting in every page's route graph.
@@ -71,10 +72,10 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       account={{
         initials: isSignedIn && isLoaded ? initialsOf(user) : "",
         // B8 (D-490): a signed-out visitor gets a Sign in control (never a dead-end avatar); referrer surfaces keep work-email sign-in.
-        menu: isSignedIn && isLoaded ? <Suspense fallback={null}><AccountMenu /></Suspense> : isLoaded ? <a href={onReferrerSurface ? referrerDoorHref : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
+        menu: isSignedIn && isLoaded ? <DeferredMount ms={1500}><AccountMenu /></DeferredMount> : isLoaded ? <a href={onReferrerSurface ? referrerDoorHref : signInHref} className="inline-flex min-h-11 items-center text-g-small font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in</a> : undefined,
         identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
       }}
-      welcome={isSignedIn && isLoaded ? <Suspense fallback={null}><SignedInWelcome access={access} currentPath={path} /></Suspense> : null}
+      welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
