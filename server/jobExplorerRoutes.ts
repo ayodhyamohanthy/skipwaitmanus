@@ -1,6 +1,6 @@
 // Public catalog projection only. The source switch stays off until its separate release.
 import type { Express } from "express";
-import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
+import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
 import { incrementFunnelStep } from "./funnelCounter";
 import { createJobExplorerStore, JobExplorerUnavailableError, JOB_SITEMAP_PAGE_SIZE, type JobExplorerStore } from "./jobExplorerStore";
@@ -27,6 +27,14 @@ const WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 const MAX_CLIENTS = 5_000;
 const ERROR_MESSAGE = "We could not load jobs right now. Please try again.";
+/** ANALYTICS-search-executed-route: a filter alone starts a search; sort, locDefault and exact are modifiers, not filters. */
+const SEARCH_START_FILTERS = ["company", "location", "loc", "workMode", "level", "function", "posted", "postedSalary", "referrer", "industry"] as const;
+
+/** ANALYTICS-search-executed-route: only a request that starts a search counts — never a continuation page, the bare browse or the Explore paged read. */
+function startsJobSearch(query: JobsResultsQuery): boolean {
+  if (query.offset !== 0 || query.explore === "1") return false;
+  return query.q.length > 0 || SEARCH_START_FILTERS.some(key => query[key] !== undefined);
+}
 
 export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDeps): void {
   const enabled = deps.enabled ?? (() => JOBS_RESULTS_V2);
@@ -62,12 +70,14 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
     }
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { start: hit.start, count: hit.count + 1 });
 
-    // FUNNEL-drawer-open: a valid, admitted search is counted here, on the server, so the count does
-    // not depend on the page staying open to report it. It is counted before the store read on
-    // purpose: a search that then fails to load still happened, and a counter that only fired on
-    // success would make the catalog look healthier than it is. Crawlers are dropped, the words are
-    // never touched, and a counter failure is swallowed so it can never fail a search.
-    if (!isBotUserAgent(req.get("user-agent"))) {
+    // FUNNEL-drawer-open / ANALYTICS-search-executed-route: a valid, admitted request is counted here,
+    // on the server, when it starts a search: first page (offset 0), not the Explore paged read
+    // (explore=1), and with words or a filter. A continuation page and the bare /jobs browse write
+    // nothing. It is counted before the store read on purpose: a search that then fails to load still
+    // happened, and a counter that only fired on success would make the catalog look healthier than
+    // it is. Crawlers are dropped, the words are never touched, and a counter failure is swallowed
+    // so it can never fail a search.
+    if (startsJobSearch(query.data) && !isBotUserAgent(req.get("user-agent"))) {
       try { void countSearch(classifySource(req.get("referer"), req.get("host")), classifyDevice(req.get("user-agent")), at); } catch { /* best effort */ }
     }
 

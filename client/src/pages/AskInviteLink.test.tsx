@@ -136,6 +136,7 @@ describe("/r/:token BYOR landing", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Take this referral request" }));
     expect((await screen.findByRole("status")).textContent).toContain(copy);
+    expect(screen.getByRole("link", { name: "Review your referral queue" }).getAttribute("href")).toBe("/queue");
     expect(document.body.textContent).toMatch(/referral/i);
     expect(document.body.textContent).not.toMatch(/\bask\b/i);
     expect(api.claim).toHaveBeenCalledWith(TOKEN, expect.any(Function));
@@ -173,6 +174,7 @@ describe("/r/:token BYOR landing", () => {
     auth.isSignedIn = true;
     renderPage();
     expect(await screen.findAllByText("You have this referral request. Finish it when you are ready.")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Review your referral queue" }).getAttribute("href")).toBe("/queue");
     expect(document.body.textContent).toMatch(/referral/i);
     expect(document.body.textContent).not.toMatch(/\bask\b/i);
     expect(screen.queryByRole("button", { name: "Take this referral request" })).toBeNull();

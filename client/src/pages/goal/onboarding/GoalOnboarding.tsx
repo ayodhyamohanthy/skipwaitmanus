@@ -4,7 +4,8 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalFilterChip, GoalNum, GoalTextInput } from "@/components/goal";
 import {
   CITY_MAX, COUNTRIES_MAX, GOAL_HINTS, GOAL_NAMES, LEVELS, LINK_KINDS, MAX_ROLES, ROLES, VISA_OPTIONS,
-  completionPercent, emptyOnboarding, readiness, toSetupPatch, type LinkKind, type OnboardingState,
+  applyOnboardingDraft, clearOnboardingDraft, completionPercent, emptyOnboarding, readOnboardingDraft, readiness, saveOnboardingDraft, toSetupPatch,
+  type LinkKind, type OnboardingState,
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
 import {
@@ -53,9 +54,22 @@ export default function GoalOnboarding() {
         if (cancelled) return;
         loadedRef.current = true;
         if (latestEditRef.current === savedRevisionRef.current) {
-          setDraft({ state: saved, revision: savedRevisionRef.current });
-          setSync("saved");
+          const draft = readOnboardingDraft();
+          const restored = draft ? applyOnboardingDraft(saved, draft) : null;
+          if (restored) {
+            // ONBOARDING-signin-answers-lost: count the restore as an edit so the existing debounced
+            // PATCH saves the merged answers to the account; the draft clears once that PATCH succeeds.
+            const revision = savedRevisionRef.current + 1;
+            latestEditRef.current = revision;
+            setDraft({ state: restored, revision });
+            setSync("saving");
+          } else {
+            if (draft) clearOnboardingDraft();
+            setDraft({ state: saved, revision: savedRevisionRef.current });
+            setSync("saved");
+          }
         } else {
+          clearOnboardingDraft();
           setSaveNonce(n => n + 1);
         }
       } catch { if (!cancelled) setSync("failed"); }
@@ -82,6 +96,7 @@ export default function GoalOnboarding() {
           if (isCurrentEdit()) {
             savedRevisionRef.current = revision;
             setSync("saved");
+            clearOnboardingDraft();
           }
         } catch {
           if (isCurrentEdit()) setSync("failed");
@@ -94,7 +109,13 @@ export default function GoalOnboarding() {
   const edit = (apply: (current: OnboardingState) => OnboardingState) => {
     // Record the edit before React commits so an older response cannot acknowledge it.
     const revision = ++latestEditRef.current;
-    setDraft(current => ({ state: apply(current.state), revision }));
+    setDraft(current => {
+      const next = apply(current.state);
+      // ONBOARDING-signin-answers-lost: signed-out answers go to the device draft so the full-page
+      // sign-in trip keeps them; signed-in answers are saved by the effect below.
+      if (!isSignedIn) saveOnboardingDraft(next);
+      return { state: next, revision };
+    });
   };
   const patch = (update: Partial<OnboardingState>) => edit(current => ({ ...current, ...update }));
   const toggleRole = (role: OnboardingState["roles"][number]) => edit(current => ({
