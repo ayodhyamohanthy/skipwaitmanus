@@ -1,6 +1,6 @@
 # REFER-signin-existing-session: a signed-in referrer following the request email is asked to sign in again
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1408.md) · `agent/queue/refer-signin-existing-session` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1421.md) · `agent/queue/refer-signin-existing-session` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer is already signed in on their browser. They open the referral-request email, which goes to `/refer?company=<company>&request=<id>&role=…`. They answer the policy question and press **Continue with work email** — and land on the work-email sign-in form (`/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D9`) with an empty work-email field, exactly as if they were signed out. They must enter their work email and wait for another code before the waiting request they clicked opens. The same form appears to a signed-in visitor who taps **Sign in** in the header of a static public page.
 
