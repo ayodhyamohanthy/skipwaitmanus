@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "shell-public-header-signin-return",
   "branch": "agent/queue/shell-public-header-signin-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1369",
   "dependsOn": [],
   "epic": "ROADMAP",

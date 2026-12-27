@@ -46,4 +46,4 @@ Not in scope: `/pricing`'s bare link, the callout employee guides' refer door, `
 
 ## Status
 
-- SHELL-public-header-signin-return: in progress — DeepSeek V4.1 Flash · 8114 — 2026-12-28 — branch agent/queue/shell-public-header-signin-return
+- SHELL-public-header-signin-return: done — DeepSeek V4.1 Flash · 8114 — 2026-12-28 — branch agent/queue/shell-public-header-signin-return; PR #6208.
