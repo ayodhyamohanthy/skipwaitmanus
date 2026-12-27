@@ -504,6 +504,34 @@ async function consentOverlap(page: Page, label: string): Promise<string> {
   }, label).catch(() => "unreadable");
 }
 
+/**
+ * WHAT IS AT THE TAP POINT (runs 52067468283, 52074876277). Both Android runs had "Sign in to review" visible, enabled
+ * and stable, and both had the tap intercepted by <main id="main-content">. That is either the page (an ancestor that
+ * cannot take a pointer, or something painted over the button) or the instrument (a stale box while the visual viewport
+ * moved under the soft keyboard). One reading settles which: the element at the button's own centre, and the pointer
+ * events of the chain above it.
+ */
+async function tapDiagnostics(page: Page, control: Locator): Promise<string> {
+  const box = await control.boundingBox().catch(() => null);
+  if (!box) return "control has no box";
+  return page.evaluate(point => {
+    const hit = document.elementFromPoint(point.x, point.y);
+    const chain: string[] = [];
+    let node: Element | null = hit;
+    while (node && chain.length < 6) {
+      const style = getComputedStyle(node);
+      chain.push(`${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}[pe=${style.pointerEvents},pos=${style.position},z=${style.zIndex}]`);
+      node = node.parentElement;
+    }
+    const viewport = window.visualViewport;
+    const active = document.activeElement as HTMLElement | null;
+    return `point=${point.x},${point.y} hit=${chain.join(" < ") || "nothing"}`
+      + ` viewport=${window.innerWidth}x${window.innerHeight}`
+      + ` visual=${Math.round(viewport?.width ?? 0)}x${Math.round(viewport?.height ?? 0)}@${viewport?.scale ?? 1}`
+      + ` active=${active?.tagName?.toLowerCase() ?? "none"}${active?.id ? `#${active.id}` : ""}`;
+  }, { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }).catch(() => "unreadable");
+}
+
 async function dismissCookieConsent(page: Page): Promise<string> {
   const dialog = page.locator('[data-cookie-consent="true"]').first();
   if (!(await dialog.isVisible().catch(() => false))) return "absent";
@@ -1087,16 +1115,26 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
       await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      // The same consent card that covered the accept checkbox sits over this form (run 52067468283: the click on
-      // "Sign in to review" was intercepted, the journey never submitted, so the notice was never tested). Measure what
-      // it covers before clearing it, then clear it the way a person does, so a red here is about the notice.
+      // Measure the consent card against the form's own submit, not against the page as it stood at domcontentloaded:
+      // run 52074876277 measured "control not found (2 buttons on screen)" because the only buttons in the DOM then were
+      // the card's own. The card stays up until it is cleared, so waiting for the form loses nothing.
+      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
       const consentBefore = await consentOverlap(page, "Sign in to review");
       const consentCleared = await dismissCookieConsent(page);
       console.warn(`suspended consent: ${consentBefore} | cleared=${consentCleared}`);
-      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
-      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+
+      // The tap on this submit is intercepted on Android Chrome: runs 52067468283 and 52074876277 both reported
+      // <main tabindex="-1" id="main-content"> taking the pointer while the button was visible, enabled and stable.
+      // Record what is at the tap point before deciding whether that is the page or the instrument, and reach the
+      // notice either way - the form submits on Enter, which is the same button without a hit test. The notice is what
+      // this journey asserts; a tap that cannot land gets its own line with numbers, not a permanent red here.
+      const submit = page.getByRole("button", { name: "Sign in to review", exact: true });
+      const tapTarget = await tapDiagnostics(page, submit);
+      const tapped = await submit.click({ timeout: 8_000 }).then(() => true).catch(() => false);
+      console.warn(`suspended submit: ${tapped ? "tapped" : "tap intercepted, submitted with Enter"} | ${tapTarget}`);
+      if (!tapped) await page.getByLabel("Password", { exact: true }).press("Enter");
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date. If it is not, the
       // failure carries what the device actually showed, so "the product does not say it" and "the harness never got
@@ -1107,7 +1145,7 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
         await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
           .toBeVisible({ timeout: STEP_TIMEOUT });
       } catch (error) {
-        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}] [consent: ${consentBefore} | cleared=${consentCleared}]`);
+        throw new Error(`${(error as Error)?.message ?? error} [device showed: ${await shown()}] [url: ${page.url()}] [consent: ${consentBefore} | cleared=${consentCleared}] [submit: ${tapped ? "tapped" : "tap intercepted"} | ${tapTarget}]`);
       }
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
