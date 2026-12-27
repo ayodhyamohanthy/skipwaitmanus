@@ -980,12 +980,17 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
       }
       totalSpent = debits.length - reversedDebits;
 
+      // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
+      // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
+      // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
+      // no reversal link) take units out of the purchased balance.
       const refunds = await db
         .select({ tokenCount: tokenTransactions.tokenCount })
         .from(tokenTransactions)
         .where(and(
           eq(tokenTransactions.userId, balance.userId),
           eq(tokenTransactions.kind, "withdrawal_refund"),
+          isNull(tokenTransactions.reversesTransactionId),
           inArray(tokenTransactions.creditGrantId, purchaseIds)
         ));
       totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
