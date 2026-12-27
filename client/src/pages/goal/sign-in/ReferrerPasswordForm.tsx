@@ -7,11 +7,13 @@ import { REFERRER_PASSWORD_SIGN_IN_PATH } from "@shared/emailSignIn";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { passwordAuthErrorSchema, passwordStepSchema } from "@shared/passwordAuth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { referrerForgotPasswordHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeyButton, useReferrerPasskeyAvailability } from "./ReferrerPasskeySignIn";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 
-export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: {
+export function ReferrerPasswordForm({ initialEmail = "", returnTo, onSignedIn, onUseCode, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: {
   initialEmail?: string;
+  returnTo?: string;
   onSignedIn: (redirectTo?: string) => void;
   onUseCode: (email: string) => void;
   referrerPasskeysEnabled?: boolean;
@@ -64,7 +66,7 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
             onChange={event => { setPassword(event.target.value); setError(""); }} />
         </GoalField>
         <div className="mt-1">
-          <Link href="/forgot-password?intent=referrer" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">
+          <Link href={referrerForgotPasswordHref(returnTo)} className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">
             Forgot password?
           </Link>
         </div>
