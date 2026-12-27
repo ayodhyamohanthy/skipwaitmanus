@@ -39465,7 +39465,7 @@
       "lane": "refer-conversation-touch-targets",
       "branch": "agent/queue/refer-conversation-touch-targets",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1312",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
