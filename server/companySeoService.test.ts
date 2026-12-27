@@ -436,6 +436,16 @@ describe("worldwide company documents", () => {
     expect(refreshes()).toBe(1);
   });
 
+  it("names the provider class on a refresh that failed, as a closed enum and never a token", async () => {
+    const events: { event: string; outcome: string; kind?: string; reason?: string; provider?: string }[] = [];
+    // A workday token with no site: the failure is real, and the event says which class failed.
+    const h = harness({ source: greenhouseSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com" }), record: event => events.push(event) });
+    await h.service.lookup(dir("cedar-labs"));
+    await settle();
+    expect(events).toContainEqual({ event: "refresh", outcome: "unavailable:unsupported_source", kind: "directory", reason: "unsupported_source", provider: "workday" });
+    expect(JSON.stringify(events)).not.toContain("myworkdayjobs");
+  });
+
   it("caps cold identity checks per minute across all visitors", async () => {
     const h = harness();
     const service = createCompanySeoService({ ...h.deps, coldWorldwidePerMinute: 1 });
