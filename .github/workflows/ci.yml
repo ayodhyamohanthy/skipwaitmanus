@@ -486,6 +486,7 @@ jobs:
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
+        id: build
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
@@ -497,7 +498,9 @@ jobs:
       # fails when that copy and the stylesheet the build just produced disagree about a class the company snapshot
       # paints, when a class the renderer emits is styled by neither, or when there is no built sheet to compare to.
       - name: Inlined company CSS agrees with the built stylesheet
-        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
+        # Gated on the build's own outcome rather than the classifier: the check needs dist and nothing else, and the
+        # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
+        if: ${{ steps.build.outcome == 'success' }}
         run: node scripts/check-company-critical-css.mjs
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
