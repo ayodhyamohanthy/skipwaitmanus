@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-banded-group-review-scans` / `agent/queue/money-check-banded-group-review-scans` |
 | Depends on | none |
 | Tracked issue | none open (measured on main `44b2f59f0`, 27 Dec 2026; D-065, D-803, D-1145, D-1255, D-1314) |
-| Checked | main `44b2f59f0`, D-1321, D-1255, D-1314 |
+| Checked | main `44b2f59f0`, D-1322, D-1321, D-1255, D-1314 |
 
 **Human:** The owner reads the daily money check email as the one place a money fault would surface. A paid banded checkout intent left unfulfilled, a group-plan allocation stuck in `requires_review`, or an activation email held in review is a fault the email must name wherever it sits. Today each of these three scans reads only the first 50 candidates, so the check can report clean while a fault beyond row 50 is never read.
 

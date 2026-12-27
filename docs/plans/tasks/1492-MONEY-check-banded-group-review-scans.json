@@ -7,7 +7,7 @@
   "lane": "money-check-banded-group-review-scans",
   "branch": "agent/queue/money-check-banded-group-review-scans",
   "status": "todo",
-  "syncedTo": "D-1321",
+  "syncedTo": "D-1322",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
