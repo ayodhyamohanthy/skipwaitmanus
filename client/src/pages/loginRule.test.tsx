@@ -173,7 +173,11 @@ describe("login rule: referrer", () => {
     }
     // D-721: the AppShell signed-out menu and the Find-candidates gate keep the work-email intent on referrer routes.
     expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referDoorHref("/referrer/find-candidates")');
-    expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referDoorHref\(\)\s*:\s*"\/sign-in"/);
+    // REFER-request-verify-return (D-1281): the header Sign in still uses the work-email door, now carrying the
+    // safe same-origin return target (so /referrer?request=<id> keeps its waiting request through the door).
+    const appShellSource = readFileSync("client/src/components/AppShell.tsx", "utf8");
+    expect(appShellSource).toMatch(/const referrerDoorHref = referDoorHref\(referrerPageReturnTo\(/);
+    expect(appShellSource).toMatch(/onReferrerSurface\s*\?\s*referrerDoorHref\s*:\s*"\/sign-in"/);
   });
 
   it("D-716: the signed-out Inbox and conversation gates offer the referrer work-email sign-in", () => {
