@@ -110,10 +110,16 @@ describe("referDoorSignInReturnTo (REFER-door-arrival-return, D-1269)", () => {
   });
 });
 
-describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
+describe("referrerPageReturnTo (REFER-request-verify-return, D-1281; REFER-queue-request-return)", () => {
   it("keeps a /referrer?request=<n> with a positive safe-integer request", () => {
     expect(referrerPageReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
     expect(referrerPageReturnTo("/referrer?request=00901")).toBe("/referrer?request=901");
+  });
+
+  it("keeps a /queue?request=<n> with a positive safe-integer request", () => {
+    expect(referrerPageReturnTo("/queue?request=901")).toBe("/queue?request=901");
+    expect(referrerPageReturnTo("/queue?request=00901")).toBe("/queue?request=901");
+    expect(referrerPageReturnTo("/queue?view=x&request=901")).toBe("/queue?request=901");
   });
 
   it("keeps only the request when the page URL carries other params", () => {
@@ -123,12 +129,14 @@ describe("referrerPageReturnTo (REFER-request-verify-return, D-1281)", () => {
 
   it.each(["0", "-5", "1.5", "abc", "1e3", "99999999999999999999"])("falls back when request=%s is not a positive safe integer", request => {
     expect(referrerPageReturnTo(`/referrer?request=${encodeURIComponent(request)}`)).toBe("/referrer-setup");
+    expect(referrerPageReturnTo(`/queue?request=${encodeURIComponent(request)}`)).toBe("/referrer-setup");
   });
 
   it("falls back for a referrer path with no request or for another path", () => {
     expect(referrerPageReturnTo("/referrer")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/referrer?view=setup")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/queue")).toBe("/referrer-setup");
+    expect(referrerPageReturnTo("/queue?view=x")).toBe("/referrer-setup");
   });
 
   it("rejects off-origin and //host values", () => {
@@ -167,5 +175,12 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
   it("leaves referrerPageReturnTo's request-only rule unchanged for the page's own verify link", () => {
     expect(referrerPageReturnTo("/referrer?company=acme.com&source=coverage&invite=abc_123")).toBe("/referrer-setup");
     expect(referrerDoorReturnTo("/referrer?request=901")).toBe("/referrer?request=901");
+  });
+
+  it("keeps a /queue?request=<n> on the queue page through the shell door links (REFER-queue-request-return, D-1356)", () => {
+    expect(referrerDoorReturnTo("/queue?request=7")).toBe("/queue?request=7");
+    expect(referrerDoorReturnTo("/queue?request=007&view=x")).toBe("/queue?request=7");
+    expect(referrerDoorReturnTo("/queue")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/queue?request=0")).toBe("/referrer-setup");
   });
 });

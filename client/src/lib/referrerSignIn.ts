@@ -54,44 +54,45 @@ export function referDoorSignInReturnTo(search: string): string {
   return safeReturnTo(params.get("returnTo"));
 }
 
-/** The query of a safe `/referrer?...` path, or null for any other path or unsafe value. */
-function referrerPageQuery(currentPath: string): URLSearchParams | null {
+/** The path and query of a safe referrer page (`/referrer?...` or `/queue?...`), or null for any other path or unsafe value. */
+function referrerPage(currentPath: string): { path: "/referrer" | "/queue"; query: URLSearchParams } | null {
   const safe = safeReturnTo(currentPath);
   if (safe === "/referrer-setup") return null;
   const queryAt = safe.indexOf("?");
   const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
-  if (path !== "/referrer") return null;
-  return new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+  if (path !== "/referrer" && path !== "/queue") return null;
+  return { path, query: new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1)) };
 }
 
 /**
- * REFER-request-verify-return (D-1281): the safe return target for a referrer page's current path
- * and query. A `/referrer?request=<n>` with a positive safe-integer request is kept (base-10
- * digits, the same rule as referDoorRequestId); anything unsafe or off-origin falls back to the
- * referrer setup default.
+ * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356): the safe return target
+ * for a referrer page's current path and query. A `/referrer?request=<n>` or `/queue?request=<n>`
+ * with a positive safe-integer request keeps that path with only the request (base-10 digits, the
+ * same rule as referDoorRequestId); anything unsafe, off-origin or without a valid request falls
+ * back to the referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
-  const query = referrerPageQuery(currentPath);
-  if (!query) return "/referrer-setup";
-  const request = referDoorRequestId(query.get("request"));
-  return request === null ? "/referrer-setup" : `/referrer?request=${request}`;
+  const page = referrerPage(currentPath);
+  if (!page) return "/referrer-setup";
+  const request = referDoorRequestId(page.query.get("request"));
+  return request === null ? "/referrer-setup" : `${page.path}?request=${request}`;
 }
 
 /**
- * REFER-coverage-invite-header-return (D-1340): the safe return target for a referrer shell's
- * door links (Sign in and Refer / Give a referral). A valid `request` is kept as
- * referrerPageReturnTo does; otherwise a coverage invite link (`company` + `invite`) keeps its
- * normalised company and invite code through the door and sign-in so verify-work-email can
- * fulfil the invitation (D-1004). Anything unsafe or off-origin falls back to the referrer setup
- * default.
+ * REFER-coverage-invite-header-return (D-1340) / REFER-queue-request-return (D-1356): the safe return
+ * target for a referrer shell's door links (Sign in and Refer / Give a referral). A valid `request`
+ * is kept on its own page (`/referrer` or `/queue`) as referrerPageReturnTo does; otherwise a
+ * coverage invite link (`company` + `invite`) keeps its normalised company and invite code through
+ * the door and sign-in so verify-work-email can fulfil the invitation (D-1004). Anything unsafe or
+ * off-origin falls back to the referrer setup default.
  */
 export function referrerDoorReturnTo(currentPath: string): string {
-  const query = referrerPageQuery(currentPath);
-  if (!query) return "/referrer-setup";
-  const request = referDoorRequestId(query.get("request"));
-  if (request !== null) return `/referrer?request=${request}`;
-  const company = normalizeAlertDomain(query.get("company"));
-  const invite = query.get("invite")?.trim() ?? "";
+  const page = referrerPage(currentPath);
+  if (!page) return "/referrer-setup";
+  const request = referDoorRequestId(page.query.get("request"));
+  if (request !== null) return `${page.path}?request=${request}`;
+  const company = normalizeAlertDomain(page.query.get("company"));
+  const invite = page.query.get("invite")?.trim() ?? "";
   if (company && COVERAGE_INVITE_CODE.test(invite)) return `/referrer?company=${encodeURIComponent(company)}&invite=${encodeURIComponent(invite)}`;
   return "/referrer-setup";
 }
