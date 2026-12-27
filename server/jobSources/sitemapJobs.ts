@@ -155,40 +155,27 @@ function postedDateOf(html: string): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
-/** One decoding pass over the entities a posting title carries. */
-function decodeOnce(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
-
 /**
- * The entities a posting title actually carries, decoded until the text stops changing.
+ * The entities a posting title carries, decoded in ONE replace.
  *
- * Some templates encode twice ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026) and the old code
- * answered that by decoding exactly twice, which is an accident of two passes rather than a rule: it decoded three
- * levels on `&amp;amp;lt;` and left the fourth alone. The rule here is stability - decode until the string stops
- * changing - so the output is fully decoded whatever depth the template used, and applying it to its own output
- * changes nothing.
+ * Some templates encode twice ("Category &amp;amp; Brand Planner", measured on Capgemini 22 Dec 2026), so the pattern
+ * names the double-encoded form explicitly: an entity may carry one `amp;` prefix inside it, and that whole shape
+ * becomes the character in a single pass. Nothing here unescapes its own output - there is no second pass and no loop -
+ * which is what CodeQL's js/double-escaping rule objected to in both earlier shapes, and it was right to: a function
+ * that unescapes its own result owns a conversion it should not own.
  *
- * The cap is the one mechanical constraint: input from a third-party feed must not be able to make this loop run
- * forever, so a string still changing after five passes is returned as it stands rather than iterated further. No
- * string in the tests reaches it; if one ever does, that is a case to look at rather than to allow.
+ * The wider rule this is an instance of: text that came out of HTML should be decoded where it is rendered, by the one
+ * place that owns "this came from HTML", not by every reader that stores it. This function is the narrow, measured case
+ * - a single replace that fixes the double encoding one host actually emits - and not a general unescape.
+ *
+ * A page that states a plain `&` keeps it, and a single-encoded entity decodes once.
  */
-const MAX_DECODE_PASSES = 5;
-/** Exported for its own tests: the stability rule is a property of this function, not of a page. */
+const ENTITY_NAMES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", nbsp: " " };
+const ENTITY = /&(amp;)?(amp|lt|gt|quot|apos|#39|nbsp);/g;
 export function decodeEntities(value: string): string {
-  let text = String(value ?? "");
-  for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
-    const next = decodeOnce(text);
-    if (next === text) break;
-    text = next;
-  }
-  return text.trim();
+  return String(value ?? "")
+    .replace(ENTITY, (_match, _ampPrefix: string | undefined, name: string) => ENTITY_NAMES[name] ?? _match)
+    .trim();
 }
 
 /**

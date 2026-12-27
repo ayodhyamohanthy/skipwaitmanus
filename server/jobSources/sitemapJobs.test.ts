@@ -268,55 +268,33 @@ describe("a sitemap posting carries the date its page states", () => {
   });
 });
 
-// JOBS-sitemap (owner, 27 Dec 2026): decode until the text stops changing, rather than a fixed two passes. The old
-// code decoded three levels on `&amp;amp;lt;` and left the fourth, which is an accident of two passes and not a rule.
-describe("entity decoding is stable, idempotent and bounded", () => {
+// JOBS-sitemap (owner, 27 Dec 2026): one replace, naming the double-encoded shape explicitly, so nothing unescapes its
+// own output. The old code ran two passes, which CodeQL flags as double-escaping and which decoded three levels on
+// `&amp;amp;lt;` as an accident of two passes rather than a rule.
+describe("entity decoding is one pass and names the double-encoded shape", () => {
   const titleOf = (raw: string) =>
     parseSitemapJobPage(`<html><head><title>${raw} Job Details | Capgemini</title></head><body></body></html>`)?.title ?? null;
 
-  // Every depth a template realistically produces, including the measured double-encoded title from 22 Dec 2026.
-  const corpus = [
-    "Category & Brand Planner",
-    "R&D & Research",
-    "A &amp; B",
-    "Category &amp;amp; Brand Planner",
-    "x&lt;y",
-    "x&amp;lt;y",
-    "x&amp;amp;lt;y",
-    "x&amp;amp;amp;lt;y",
-    "&quot;quoted&quot; and &#39;single&#39;",
-    "&amp;quot;quoted&amp;quot;",
-    "a&nbsp;b",
-    "no entities at all",
-  ];
-
-  it("fully decodes every string in the corpus, at whatever depth the template used", () => {
+  it("decodes the measured double-encoded title, and a single-encoded one, exactly as before", () => {
     expect(titleOf("Category &amp;amp; Brand Planner")).toBe("Category & Brand Planner");
     expect(titleOf("Category &amp; Brand Planner")).toBe("Category & Brand Planner");
-    expect(titleOf("Category & Brand Planner")).toBe("Category & Brand Planner");
-    expect(titleOf("x&amp;amp;lt;y")).toBe("x<y");
-    expect(titleOf("x&amp;amp;amp;lt;y")).toBe("x<y");
+    expect(titleOf("x&amp;lt;y")).toBe("x<y");
+    expect(titleOf("x&lt;y")).toBe("x<y");
     expect(titleOf("&amp;quot;quoted&amp;quot;")).toBe('"quoted"');
-    for (const raw of corpus) expect(titleOf(raw)).not.toMatch(/&(amp|lt|gt|quot|#39|apos|nbsp);/);
+    expect(titleOf("&quot;quoted&quot; and &#39;single&#39;")).toBe('"quoted" and \'single\'');
   });
 
-  it("is idempotent: decoding its own output changes nothing", () => {
-    for (const raw of corpus) {
-      const once = decodeEntities(raw);
-      expect(decodeEntities(once)).toBe(once);
-    }
-  });
-
-  it("leaves a literal ampersand and a single-encoded entity exactly as they should be", () => {
+  it("leaves a literal ampersand alone, and decodes a single-encoded entity exactly once", () => {
     expect(titleOf("R&D & Research")).toBe("R&D & Research");
     expect(titleOf("A &amp; B")).toBe("A & B");
+    expect(titleOf("no entities at all")).toBe("no entities at all");
   });
 
-  it("bounds the work at five passes, so a deeply encoded feed cannot make the loop run forever", () => {
-    const deep = `&${"amp;".repeat(12)}lt;`;
-    const out = decodeEntities(deep);
-    expect(typeof out).toBe("string");
-    expect(out.length).toBeGreaterThan(0);
-    expect(out.length).toBeLessThan(deep.length);
+  it("is one pass: the output of the decode is not decoded again", () => {
+    // Two levels come out in the one pass; whatever the third level was stays as text, which is the honest limit of a
+    // single replace and the reason the wider fix is to decode where the text is rendered rather than in the reader.
+    expect(decodeEntities("x&amp;amp;lt;y")).toBe("x&lt;y");
+    expect(decodeEntities("x&amp;amp;amp;lt;y")).toBe("x&amp;lt;y");
+    expect(decodeEntities("x&amp;amp;amp;lt;y")).not.toBe("x<y");
   });
 });
