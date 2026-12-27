@@ -59,4 +59,4 @@ Not in scope: any copy, route, API, server, schema, migration, switch, environme
 
 ## Status
 
-- REFER-setup-controls-targets: in progress — ZCode · 7474 — 2026-12-27 — branch agent/queue/refer-setup-controls-targets
+- REFER-setup-controls-targets: done — ZCode · 7474 — 2026-12-27 — setup selects (Company, Work function, dialog Function) gain `max-gdesk:h-12`, the three capacity ranges `max-gdesk:h-11`, `Open the referral request` and the invite back link phone targets; red-first 4 tests, four files 81/81, `pnpm check`, token audit, migration lint, deploy triggers, build pass; PR #6148; measured 390/320 readback pending release.
