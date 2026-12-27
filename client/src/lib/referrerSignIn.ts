@@ -77,7 +77,8 @@ function verifyPageQuery(currentPath: string): URLSearchParams | null {
 /** A `/referrer?request=<n>` or `/queue?request=<n>` request target (base-10 positive safe integer), or null. */
 function referrerRequestReturnTo(currentPath: string): string | null {
   const page = referrerPage(currentPath);
-  const request = page ? referDoorRequestId(page.query.get("request")) : null;
+  if (!page) return null;
+  const request = referDoorRequestId(page.query.get("request"));
   return request === null ? null : `${page.path}?request=${request}`;
 }
 
