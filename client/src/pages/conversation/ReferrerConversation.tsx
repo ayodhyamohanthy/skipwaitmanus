@@ -305,7 +305,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
                 <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
                 <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
-                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                   <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4" />
                   I’ll refer only through {company}’s official process and won’t accept anything in return.
                 </label>

@@ -594,7 +594,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
               <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
               <VouchChoice name={`queue-vouch-${item.id}`} value={vouch} onChange={onVouch} />
-              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                 <input ref={attestRef} type="checkbox" checked={attested} onChange={event => onAttest(event.target.checked)} className="mt-1 size-4" />
                 I’ll refer only through {company}’s official process and won’t accept anything in return.
               </label>
