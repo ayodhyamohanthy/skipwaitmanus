@@ -1082,24 +1082,30 @@ const countOf = (value: unknown): number => (typeof value === "number" && Number
  * agent by accident. Referrer id, name and title are deliberately absent: the
  * agent never learns who the referrer is, before or after acceptance.
  */
-const requestView = (row: Record<string, unknown>): AgentRequestView => ({
-  id: typeof row.id === "number" ? row.id : 0,
-  title: textOf(row.title, 200),
-  targetRoleUrl: textOf(row.targetRoleUrl, 2048),
-  companyDomain: textOf(row.companyDomain, 255) ?? "",
-  compensation: textOf(row.compensation, 200),
-  status: textOf(row.status, 40) ?? "pending",
-  queueStatus: row.queueStatus === "available_for_review" || row.queueStatus === "waiting_for_coverage" || row.queueStatus === "held_for_credit" ? row.queueStatus : null,
-  waitingForCoverage: row.waitingForCoverage === true,
-  awaitingReconfirm: row.awaitingReconfirm === true,
-  referrerMessage: textOf(row.referrerMessage, 2000),
-  unreadMessageCount: countOf(row.unreadMessageCount),
-  attachmentCount: countOf(row.attachmentCount),
-  createdAt: isoOf(row.createdAt) ?? "",
-  updatedAt: isoOf(row.updatedAt) ?? "",
-  // D-1157: waiting, under_review or null; omitted on old payloads that never carried it.
-  ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
-});
+const requestView = (row: Record<string, unknown>): AgentRequestView => {
+  // AGENT-ACT-coverage-invite (D-443 (2), D-1004): the owner's own active company-coverage
+  // invitation code on a waiting request; absent when there is none (or it is not a string).
+  const coverageInviteCode = textOf(row.coverageInviteCode, 64);
+  return {
+    id: typeof row.id === "number" ? row.id : 0,
+    title: textOf(row.title, 200),
+    targetRoleUrl: textOf(row.targetRoleUrl, 2048),
+    companyDomain: textOf(row.companyDomain, 255) ?? "",
+    compensation: textOf(row.compensation, 200),
+    status: textOf(row.status, 40) ?? "pending",
+    queueStatus: row.queueStatus === "available_for_review" || row.queueStatus === "waiting_for_coverage" || row.queueStatus === "held_for_credit" ? row.queueStatus : null,
+    waitingForCoverage: row.waitingForCoverage === true,
+    awaitingReconfirm: row.awaitingReconfirm === true,
+    referrerMessage: textOf(row.referrerMessage, 2000),
+    unreadMessageCount: countOf(row.unreadMessageCount),
+    attachmentCount: countOf(row.attachmentCount),
+    createdAt: isoOf(row.createdAt) ?? "",
+    updatedAt: isoOf(row.updatedAt) ?? "",
+    // D-1157: waiting, under_review or null; omitted on old payloads that never carried it.
+    ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
+    ...(coverageInviteCode ? { coverageInviteCode } : {}),
+  };
+};
 
 /** D-443 (2), D-634: field whitelist for one conversation message; never a sender or recipient id. */
 const conversationMessageView = (message: { id: number; body: string; createdAt: Date; isMine: boolean; moneyRequest?: true }): AgentConversationMessageView => ({
