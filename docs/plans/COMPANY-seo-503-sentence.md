@@ -82,3 +82,7 @@ dependency, provider call, price, money, login, identity, privacy, legal-text or
 - `client/src/lib/companySeo.ts:115-152`; `server/companySeoRoutes.ts:35-38,117-144`; `client/src/lib/apiResponse.ts`
   (`serverFailureMessage`); `client/src/components/outcomes/outcomesApi.ts` (Retry-After read pattern).
 - D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- COMPANY-seo-503-sentence: in progress — DeepSeek 4.1 Flash · a8f1 — 2026-12-27 — branch agent/queue/company-seo-503-sentence
