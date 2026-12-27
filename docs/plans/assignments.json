@@ -39621,6 +39621,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-054, D-937, D-807, D-086, D-153, D-437, D-434, D-200), 27 Dec 2026, main fe93e473a. shared/activationFunnel.ts:21-26 lists the activation funnel steps; MEASURED_STEPS (:155) omits ask_drafted; counts.ask_drafted is null (:306) and measured is false (:316). The admin panel says so: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:120 'Visit counts valid job-link previews; drafted is not measured server-side.'; :134 renders 'Not measured'; :51 'Not measured server-side'. The server event already exists: server/askDraftRoutes.ts:35-46 PUT /api/ask-drafts calls record('ask_draft.saved', identity.account.id) -> recordActivity (recordOperationActivity) wired at server/_core/index.ts:656, writing operationalActivityLogs rows with actorUserId, action ask_draft.saved, outcome success; DELETE records ask_draft.discarded (:52). getReferralFlowHealth (server/db.ts:4856-4917) already reads operationalActivityLogs in the window for sign-in events (:4884-4886) and calls buildActivationFunnel (:4915), but has no query for ask_draft.saved. Real-seeker scope exists: shared/activationFunnel.ts:203-218 excludes sandbox, operator domains and admin/suspended seekers through isDemandEligibleSeeker (shared/companyDemand.ts:83-87); sign-in step counts distinct seeker-plane people (:220-253). D-937 kept ask_drafted unmeasured so a job-link preview (ask_link_valid) is never mapped to it (docs/plans/ANALYTICS-funnel-visit.md:65,103,114,146); ask_draft.saved is the actual draft save, not a preview. Fix per packet: optional draftSaves input rows { actorUserId, createdAt, role, userSuspended, personSuspended } on ActivationFunnelInput; builder counts distinct in-window real-seeker accounts with a save (not sandbox, isDemandEligibleSeeker), marks ask_drafted measured, repeats count once; getReferralFlowHealth adds one bounded query for action ask_draft.saved outcome success createdAt >= activationSince joined to users and canonicalPeople (no metadata/note/email); GoalAdminFlowHealth subtitle names the source and keeps 'Not measured' when measured false; red-first shared/activationFunnel.test.ts, client flowHealth.goal.test.tsx and server/flowHealth.test.ts. No schema or migration (rows and timestamps already exist); activationFunnelSchema unchanged; no switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-funnel-ask-drafted.md."
+    },
+    {
+      "id": "START-successfactors-catalog-preview",
+      "title": "A SuccessFactors-hosted catalog job link pasted into /start or /ask is not answered from SkipWait's own catalog: the preview fetches the careers page and answers only Company identified: deloitte.com with no company name, role title or catalogListed, although the catalog holds the job (Deloitte, 2,276 postings) and the by-URL catalog lookup already exists",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-successfactors-catalog-preview.md",
+      "tier": 2,
+      "lane": "start-successfactors-catalog-preview",
+      "branch": "agent/queue/start-successfactors-catalog-preview",
+      "status": "todo",
+      "syncedTo": "D-1326",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobLinkPreviewRoutes.ts",
+        "server/jobLinkPreviewSuggestion.test.ts",
+        "shared/jobLinkHosts.ts",
+        "shared/jobLinkHosts.test.ts",
+        "client/src/pages/explore/jobLinkPrefill.test.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/START-successfactors-catalog-preview.md",
+        "docs/plans/tasks/1494-START-successfactors-catalog-preview.json",
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/start-catalog-preview-successfactors/**"
+      ],
+      "note": "CEO review (seeker journey, request; D-085, D-515 stand-in; D-1326, D-1317, D-1296, D-754, D-763, D-866, D-153, D-437, D-434, D-200), 27 Dec 2026, main 49e55677b, live API/web 66149d85ee92491869ff838ce6e13372b771d5ce: POST /api/job-link/preview with the Deloitte SuccessFactors catalog applyUrl https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/ answers {status:fresh, employerConfidence:direct-domain, companyDomain:deloitte.com, fetched:true, reason:\"Company identified from the job link.\"} with no companyName, roleTitle or catalogListed, though GET /api/companies/deloitte/jobs?cursor=0 holds job 784195 externalId 62681344 title \"Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial\" with source provider successfactors boardToken southasiacareers.deloitte.com status verified (total 2276, completeness complete); Greenhouse (stripe job 8509491) and Ashby (openai) catalog links answer catalogListed:true, fetched:false, companyName and roleTitle. Cause: shared/jobLinkHosts.ts:39-46,63-132 permittedJobBoardFromUrl names Greenhouse/Ashby/Lever/Workable/Personio/Teamtailor/Recruitee only, so classifyJobLinkHost returns company for the custom SuccessFactors host and the D-754 branch (server/jobLinkPreviewRoutes.ts:162-172) never runs; the by-URL catalog lookup createJobLinkCatalogPreviewByUrlLookup (server/jobLinkCatalogLookup.ts:249) is consulted only for forbidden Workday hosts (server/jobLinkPreviewRoutes.ts:85-89,175-180). Fix per packet docs/plans/START-successfactors-catalog-preview.md: consult lookupCatalogJobByUrl for a SuccessFactors-hosted link (custom career-site host or *.successfactors.com/*.sapsf.com vendor host) before the page fetch, answer via catalogPreview on a match, fall through unchanged on a miss; pin client copy with tests; captures 1280/390. Shares server/jobLinkPreviewRoutes.ts with the Workday and SmartRecruiters preview rows. No product copy, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy, legal-text or ranking change."
     }
   ]
 }
