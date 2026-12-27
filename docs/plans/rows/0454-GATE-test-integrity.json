@@ -1,0 +1,20 @@
+{
+  "id": "GATE-test-integrity",
+  "title": "CI fails on a deleted or loosened test, .only or a new .skip; pinned login and money tests cannot lose assertions (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/GATE-delivery.md",
+  "tier": 2,
+  "lane": "ci-checks",
+  "branch": "agent/queue/gate-test-integrity",
+  "status": "done",
+  "syncedTo": "D-222",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/test-integrity.mjs",
+    "scripts/testIntegrityCore.mjs",
+    "scripts/testIntegrity.test.ts",
+    "scripts/scope-check.mjs (switch only)",
+    ".github/pull_request_template.md"
+  ]
+}

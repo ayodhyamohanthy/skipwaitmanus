@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "ADMIN-schema-results-overflow",
+  "title": "/admin/schema results list overflows 359 px at 390 and renders 1,874 check results in a 156k-px page: make it usable and constrain wrapping",
+  "tier": 3,
+  "lane": "admin-schema-results-overflow",
+  "branch": "agent/queue/admin-schema-results-overflow",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalAdminSchema.tsx",
+    "client/src/pages/goal/admin-ops/schema.goal.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-admin/**"
+  ],
+  "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/schema at 390 has scrollWidth 749 against 390 (359 px horizontal overflow) and a 156,401 px tall document (1280: 156,213 px). GET /api/admin/schema/reconcile returns 1,874 per-statement check results with reconciled true, and client/src/pages/goal/admin-ops/GoalAdminSchema.tsx:84-95 renders every one in ul.mt-4.grid.gap-2; the grid min-content expands to ~732 px (li 716 px inside a 324 px panel), so long check keys push the layout past the phone width. Fix: constrain the result list (min-w-0, overflow-wrap/break-all where needed) and make the list usable (failures and summary first; collapse or paginate passed checks while keeping every result reachable), without changing server/schemaReconcile.ts allowlist, API shape or SQL behavior. Acceptance: red-first component test covering the overflow and condensed list, pnpm check, 0 horizontal overflow at 390, axe 0, captures at 1280 and 390 in design/goal-ui/captures/quality-admin/, Gauge: and Agent: lines on the pull request. No SQL, admin authority, money, login or legal-text change."
+}

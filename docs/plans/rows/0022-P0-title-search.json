@@ -1,0 +1,23 @@
+{
+  "id": "P0-title-search",
+  "title": "P0: job-title search matches the exact phrase only ('frontend developer' finds 0) and a loose worldwide name flips title searches into company searches ('software engineer' -> SOFEL)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-search-coverage.md",
+  "tier": 2,
+  "lane": "p0-title-search",
+  "branch": "agent/queue/p0-title-search",
+  "status": "done",
+  "syncedTo": "D-500",
+  "dependsOn": [],
+  "owns": [
+    "server/search.ts",
+    "server/search.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "shared/jobTitleTerms.ts",
+    "shared/jobTitleTerms.test.ts",
+    "docs/plans/P0-search-coverage.md"
+  ],
+  "note": "Packet docs/plans/P0-search-coverage.md (D-500). Every-word match with hyphen/space folding, reviewed synonym list, phrase-first ranking; kind = company only on an exact or prefix discovered name. Shares server/search.ts with P0-search-500 (D-314: second lander merges main).",
+  "epic": "P0-search-coverage"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "D-100.provider-recon",
+  "title": "The daily money check compares Chargebee's recent payments with ours (read-only)",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 1,
+  "lane": "security-recon",
+  "branch": "agent/queue/d100-provider-recon",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [
+    "REL-webhook-auth-alarm"
+  ],
+  "note": "Done: PR #1171 merged as 84614d5ad59421a4840b6ad6c6cf66b44f788e13 on 2026-11-20. Final-head CI 44773294244, main CI 44773869883 and Deploy API 44773869949 passed. Canonical exact-release script returned RUNTIME CONVERGED, state ready, direct origin closed; signed-out credits/referrals/admin probes returned 401. Dormant implementation only: PROVIDER_RECON_ENABLED remains false, no real-money/provider write or activation. H1 reads persisted pack fulfillments and actual-paid evidence; unknown invoices counted/skipped, employer/gift/subscription invoice coverage absent and billing-site isolation unverified. Local focused 175/check/build pass; packet retains the incomplete/red full-local run and isolated reruns without calling them green. D-370 supersedes the old review/Fixed/model dead end. Existing dependency, lane, position and owns are unchanged.",
+  "epic": "D-100",
+  "owns": [
+    "server/chargebeeAccountApi.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.test.ts"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-waiting-demand-all",
+  "title": "Admin D-018 baseline \"Waiting demand by company\" drops every waiting request older than the 28-day window: count every pending unassigned request regardless of age (D-064, D-174)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-waiting-demand-all.md",
+  "tier": 2,
+  "lane": "admin-waiting-demand-all",
+  "branch": "agent/queue/admin-waiting-demand-all",
+  "status": "done",
+  "syncedTo": "D-624",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaseline.test.ts",
+    "docs/plans/ADMIN-waiting-demand-all.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-624 CEO review (D-018, D-174, D-064, D-153, D-434, D-085): server/flowBaseline.ts:79-97 accumulates waitingByDomain after `if (!bucket) continue;` (line 86), so a pending unassigned request created before the 28-day window is skipped before it can count as waiting demand; buildFlowBaseline on a fixture with a 40-day-old pending unassigned request at old.example and a 2-day-old one at new.example returns demand only for new.example. The same waitingByDomain feeds coverage.waitingAsks (line 167) and demand (line 171), so both understate demand and oldestWaitingDays. The panel labels the table Waiting demand by company — Where seekers are waiting and for how long — choose a corridor from this, never from a guess (GoalFlowBaselinePanel.tsx:83-84) and D-064 makes it the founder corridor list; D-174 removed expiry so a waiting request stays open indefinitely; the test comment at server/flowBaseline.test.ts:65-67 says the Sep 18 pending ask still shows up in waiting demand but the code drops it. Move the waiting-demand block before the bucket continue so every pending unassigned request counts regardless of creation week; keep weekly buckets, uncovered, referredWithin7DaysPct, decision latency and every other metric windowed. Red-first server/flowBaseline.test.ts: 40-day-old pending unassigned request appears in demand with oldestWaitingDays 40 and in coverage.waitingAsks; a company with an old and a recent waiting ask counts both and reports the old age; out-of-window non-waiting asks stay out of weekly buckets and uncovered; existing tests stay green. No schema, migration, API shape, panel copy, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+}

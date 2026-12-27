@@ -1,0 +1,24 @@
+{
+  "id": "PROCESS-review-gate",
+  "title": "CI review gate: a Tier 1 PR needs an independent pass verdict on its exact head (D-166)",
+  "row": "D-166",
+  "packet": "docs/plans/PROCESS-gates.md",
+  "tier": 2,
+  "lane": "process",
+  "branch": "agent/queue/process-review-gate",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PROCESS-queue-gate"
+  ],
+  "note": "D-166 (2): verdicts record 'reviewed <sha>'; merges of main after the review keep it; the reviewer's model never built or fixed it (D-151).",
+  "owns": [
+    "scripts/review-gate.mjs",
+    "scripts/reviewGate.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs (switch only)",
+    "scripts/nextTask.test.ts",
+    "scripts/scope-check.mjs (switch only)",
+    "docs/DELEGATION.md"
+  ]
+}

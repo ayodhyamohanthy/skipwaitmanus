@@ -1,0 +1,28 @@
+{
+  "id": "D-048-p3-referrer-home",
+  "title": "W4 /referrer-home and /referrer-setup; shared referrer data, never-paid line",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 1,
+  "lane": "d048-referrer-home",
+  "branch": "agent/queue/d048-p3-referrer-home",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-F-credits",
+    "D-048-P-referrer",
+    "ROW20-CD",
+    "D-106-impact-card",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/ReferrerHome.tsx",
+    "client/src/pages/ReferrerSetup.tsx",
+    "client/src/pages/goal/referrer-home/**",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "design/goal-ui/captures/referrer-home/**"
+  ],
+  "note": "Implementation row from the D-048 referrer packet; flag: goalSurfaceOn('referrer-home'). D-217: the shell matcher is D-048-F-credits' work, not this row's; waits for it, then fixes its own red CI (two kit imports in the goal pages).",
+  "epic": "D-048-p3"
+}
