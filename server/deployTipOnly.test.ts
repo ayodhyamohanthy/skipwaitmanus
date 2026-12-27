@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -37,31 +36,18 @@ describe("DEPLOY-tip-only", () => {
 });
 
 /**
- * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
- * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`) instead of
- * walking back a fixed 60 commits, and leaves the target empty when CI reports none so the deploy
- * decision blocks loudly instead of falling back to this run's commit (D-1241). The commit deployed is
- * still one whose own CI concluded green. This runs the real reader script out of the workflow against
- * the answers it must give.
+ * RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the target is the newest commit on main whose own
+ * tree actually executed and passed the journeys, resolved by scripts/releaseTarget.mjs anchored on the deployed
+ * commit and bounded by --cap 25 (the selection and its guards are tested in scripts/releaseTarget.test.ts).
+ * D-1241 still holds: no fallback to this run's commit when no commit qualifies.
  */
-describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
-  const script = /status=success&per_page=1" \\\n\s+\| node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
-  const read = (body: string) =>
-    execFileSync(process.execPath, ["-e", script as string], { input: body, encoding: "utf8" }).trim();
-
-  it("asks CI for the newest successful main run and reads its head_sha", () => {
-    expect(script, "the workflow must keep the newest-green-run reader in a node -e").toBeTruthy();
-    expect(workflow).toContain("/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
-    expect(read(JSON.stringify({ workflow_runs: [{ head_sha: "a".repeat(40) }] }))).toBe("a".repeat(40));
+describe("DEPLOY-newest-tested: resolve-target calls the journey-tested resolver, never falls back to this run's commit", () => {
+  it("resolves the target with scripts/releaseTarget.mjs anchored on the deployed commit and bounded", () => {
+    expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
+    expect(workflow).toContain('echo "deploy target: $target"');
   });
 
-  it("answers empty when CI reports no successful run or an unreadable body, so no target is chosen", () => {
-    expect(read(JSON.stringify({ workflow_runs: [] }))).toBe("");
-    expect(read(JSON.stringify({}))).toBe("");
-    expect(read("not json")).toBe("");
-  });
-
-  it("leaves the target empty when CI reports no successful main run instead of falling back to this run's commit (D-1241)", () => {
+  it("leaves the target empty when no commit qualifies instead of falling back to this run's commit (D-1241)", () => {
     expect(workflow).not.toContain("CI reports no successful run on main yet; falling back to this run's commit");
     expect(workflow).not.toContain('if [ -z "$target" ]');
     expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);

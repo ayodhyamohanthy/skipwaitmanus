@@ -34,10 +34,12 @@ describe("resolve-target anchors on the live tip", () => {
     expect(job).not.toContain("start=$HEAD_SHA");
   });
 
-  it("takes the newest commit CI reports as passed instead of walking back a fixed depth", () => {
+  it("takes the newest journey-tested commit CI reports as passed instead of walking back a fixed depth", () => {
     const job = resolveTargetJob();
-    expect(job).toContain("actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
-    expect(job).toContain("workflow_runs");
+    // RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the target is the newest commit on main whose
+    // own tree executed and passed the journeys, resolved by scripts/releaseTarget.mjs (scripts/releaseTarget.test.ts)
+    // and anchored on the deployed commit.
+    expect(job).toContain('node scripts/releaseTarget.mjs --deployed "$live" --cap 25');
     // A fixed depth was the defect: 60 commits was shallower than the CI lag, so the walk found nothing and
     // fell back to this run's own sha (run 50705848703, 21 Dec 2026).
     expect(job).not.toContain("rev-list --first-parent -n");
