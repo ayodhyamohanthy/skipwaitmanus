@@ -53,4 +53,4 @@
 
 ## Status
 
-- ADMIN-signin-code-funnel-window: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check) on `docs/ceo-review-signin-code-funnel-window-20261228`; `todo`, no implementation yet.
+- ADMIN-signin-code-funnel-window: done — 15d8143b7 — DeepSeek V4.1 Flash · c22c — 2026-12-28 — branch agent/queue/admin-signin-code-funnel-window. Built: `readSignInCodeEventsSince(db, since, batch)` in `server/signInCodeFunnel.ts` reads every `SIGN_IN_CODE_ACTIONS` row with `createdAt >= since` in ascending-id keyset pages (throws if a page does not advance); `server/db.ts` `getReferralFlowHealth` uses it for the 30-day window and passes the same `nowMs` to `buildSignInCodeFunnel`; builder counts unchanged. Evidence: red-first `server/signInCodeFunnel.test.ts` 2 failed before / 9 pass after; signInCodeFunnel + flowHealth + funnelSandboxExclusion + flowHealthInstrumentation 31/31; `pnpm check`, design-token audit, migration lint, deploy trigger check and `pnpm build` pass. Live readback after release unverified.

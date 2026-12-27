@@ -54,8 +54,8 @@ import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, ask
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
-import { buildSignInCodeFunnel, emptySignInCodeFunnel } from "./signInCodeFunnel";
-import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
+import { buildSignInCodeFunnel, emptySignInCodeFunnel, readSignInCodeEventsSince } from "./signInCodeFunnel";
+import { DEFAULT_CODE_FUNNEL_DAYS } from "../shared/signInCodeFunnel";
 import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
@@ -4912,10 +4912,9 @@ export async function getReferralFlowHealth() {
     // D-1406: exact 30-day aggregate counts, not a sample of the newest 1,000 activity rows.
     countInstrumentationHealth(db, activationSince),
     getDomainIntegrity(1),
-    // D-490 A3: how far people get through the sign-in code step, from the auth events already recorded.
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-      .from(operationalActivityLogs).where(inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    // D-490 A3 / D-1420: how far people get through the sign-in code step, from the auth events
+    // already recorded in the 30-day window, paged by keyset so no in-window row is cut off.
+    readSignInCodeEventsSince(db, new Date(nowMs - DEFAULT_CODE_FUNNEL_DAYS * 86_400_000)),
     // D-054: the aggregate activation funnel reads only existing rows/events in the window (counts only).
     // D-807: the request cohort carries the real-ask scope fields (operator domain, admin role, suspension).
     db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
@@ -4964,7 +4963,7 @@ export async function getReferralFlowHealth() {
       windowDays: INSTRUMENTATION_WINDOW_DAYS,
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
-    signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
+    signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
     activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
   };
 }
