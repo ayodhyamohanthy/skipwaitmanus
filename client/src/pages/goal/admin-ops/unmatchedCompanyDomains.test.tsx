@@ -8,6 +8,9 @@ import GoalAdminFlowHealth from "./GoalAdminFlowHealth";
 
 const auth = vi.hoisted(() => ({ isSignedIn: true, userId: "admin-test", getToken: vi.fn<() => Promise<string | null>>() }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
+// This file proves the unmatched-domains panel alone; the released Search reach panel on the
+// same page is covered by GoalReachPanel.test.tsx and flowHealth.goal.test.tsx.
+vi.mock("@shared/reach", async importOriginal => ({ ...await importOriginal<typeof import("@shared/reach")>(), REACH_TELEMETRY_ENABLED: false }));
 
 const path = "/api/admin/companies/unmatched-domains";
 const title = "Unmatched work domains";
