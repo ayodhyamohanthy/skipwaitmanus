@@ -39,3 +39,4 @@ Not in scope: changing `typecheck` or branch protection; re-enabling `scope-chec
 ## Status
 
 - PROCESS-decision-id-assign-push-blocked: todo — registered by CEO review (27 Dec 2026); no build yet.
+- PROCESS-decision-id-assign-push-blocked: re-synced to D-1344 (D-202) — ZCode DeepSeek · a7f9 — 2026-12-27 — read D-1337–D-1344 in full: D-1343 registers this row and matches the packet's scope, owns and acceptance; D-1337 (welcome role-switch target), D-1338 (test-integrity dead), D-1339 (company SEO 503 sentence), D-1340 (coverage invite header return), D-1341 (password outage capture), D-1342 (QA-test-inbox reopen) and D-1344 (email review no-show) register other rows and do not change this packet; no code or runtime change; `syncedTo: D-1344`.
