@@ -38135,7 +38135,7 @@
       "tier": 2,
       "lane": "jobs-smartrecruiters-description",
       "branch": "agent/queue/jobs-smartrecruiters-description-20261226",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1256",
       "dependsOn": [],
       "owns": [
