@@ -65,6 +65,11 @@ on:
         required: false
         type: string
         default: ""
+      serial:
+        description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -198,7 +203,11 @@ jobs:
           DEVICE_SCROLL_TRACE: ${{ inputs.trace }}
           DEVICE_SLOW_ACCEPT: ${{ inputs.slow }}
           DEVICE_HOME_STALE: ${{ inputs.stale }}
-        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+        # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier has never been green, and every failure is a timeout at a
+        # different step on a different device each night, which is the shape of five sessions starving each other rather
+        # than five defects. `serial=1` runs the same journeys on the same devices one at a time: green means the matrix
+        # was contention; still red means contention is dead and the next suspect is the app's latency on a real network.
+        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts ${{ inputs.serial == '1' && '--workers=1' || '' }}
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
       # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
@@ -222,6 +231,7 @@ jobs:
           DEVICE_SCROLL_TRACE: ${{ inputs.trace }}
           DEVICE_SLOW_ACCEPT: ${{ inputs.slow }}
           DEVICE_HOME_STALE: ${{ inputs.stale }}
+          DEVICE_SERIAL: ${{ inputs.serial }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
@@ -238,8 +248,11 @@ jobs:
           probe_args=()
           if [ "${DEVICE_RADIO_PROBE:-}" = "suspended" ]; then probe_args=(-g "suspended account notice");
           elif [ -n "${DEVICE_RADIO_PROBE:-}" ]; then probe_args=(-g "seeker asks for a referral and the referrer accepts it"); fi
+          # DEVICE-CONTENTION: one Android device at a time, for the same reason as the iOS step's --workers=1.
+          serial_args=()
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
           timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
-            playwright test "${probe_args[@]}" < /dev/null
+            playwright test "${probe_args[@]}" "${serial_args[@]}" < /dev/null
           code=$?
           echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
           exit $code
