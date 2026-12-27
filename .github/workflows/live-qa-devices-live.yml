@@ -25,7 +25,9 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush.
+    # Nightly, cron 19:47 UTC. MEASURED ARRIVAL, not the cron time: this workflow's schedule runs have landed at
+    # 23:00:07Z (26 Dec), 23:34:05Z (25 Dec), 23:46:43Z (24 Dec) and 23:51:08Z (23 Dec) - three to four hours after the
+    # cron, i.e. 04:30-05:20 IST. Plan around that window, not around 01:17 IST.
     - cron: "47 19 * * *"
   workflow_dispatch:
     inputs:
@@ -223,10 +225,14 @@ jobs:
           else
             echo "lane.deploy_state=deploying ($busy Deploy Web run(s) in flight when this run started)" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "quiet=no" >> "$GITHUB_OUTPUT"
-            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "::error::Refusing a by-hand device run while a Deploy Web is in flight: the page can reference a bundle that 404s mid-swap (run 52156129768)."
+            # A full-tier run is the verdict artefact, so it refuses: a swap would make its result unreadable as a
+            # statement about the product. A quick by-hand probe records the caveat and runs, because a probe that
+            # never runs answers nothing (owner, 28 Dec 2026).
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${TIER:-quick}" = "full" ]; then
+              echo "::error::Refusing a full-tier verdict run while a Deploy Web is in flight: the page can reference a bundle that 404s mid-swap (run 52156129768)."
               exit 1
             fi
+            echo "::warning::A Deploy Web was in flight when this run started; read every result here with lane.deploy_state=deploying."
           fi
 
       - name: Run both journeys on the iPhone and iPad devices
