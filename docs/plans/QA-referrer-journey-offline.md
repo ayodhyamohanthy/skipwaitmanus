@@ -34,3 +34,4 @@ No other files. No new dependency, schema, migration, switch, environment key, p
 ## Status
 
 - Registered by the `JOURNEY-referrer-10` unblock (D-200/D-378), 27 Dec 2026, main `c07b7d374`; build pending.
+- QA-referrer-journey-offline: in progress — DeepSeek V4.1 Flash · 1e95 — 2026-12-27 — branch agent/queue/qa-referrer-journey-offline.
