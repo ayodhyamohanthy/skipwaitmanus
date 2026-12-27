@@ -45,4 +45,4 @@ Not in scope: the loading, error, empty and signed-in branches of either page; t
 
 ## Status
 
-- SHELL-signin-cta-return: in progress — DeepSeek V4.1 Flash · 0c78 — 2026-12-27 — branch agent/queue/shell-signin-cta-return
+- SHELL-signin-cta-return: done — 4a2e9816c — DeepSeek V4.1 Flash · 0c78 — 2026-12-27 — branch agent/queue/shell-signin-cta-return; both signed-out CTAs now use `signInRedirectTarget(window.location) ?? "/sign-in"` so `/radar` opens `/sign-in?returnTo=%2Fradar` (query carried) and `/referral-proof` opens `/sign-in?returnTo=%2Freferral-proof`. Red first: 4 failed (2 pins + 2 query cases, received bare `/sign-in`), then 12/12 in radar.test.tsx + referralProof.test.tsx; pnpm check, design-token audit, migration lint, deploy triggers and build pass; full local vitest 33,911 passed / 12 failed in unrelated files (scripts git-hook env + pre-existing employerBillingPrefetch prefetch pin), none in the two page tests. Exact-head CI follows. No login rule, API, server, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal or ranking-order change.
