@@ -52,4 +52,4 @@
 
 ## Status
 
-- EXPLORE-results-touch-targets: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay), 27 Dec 2026, main `b165b6cc8`; no implementation yet.
+- EXPLORE-results-touch-targets: done — 1da96649d — DeepSeek V4.1 Flash · c22c — 2026-12-27 — branch agent/queue/explore-results-touch-targets. Built: `TEXT_LINK` in `UniversalSearchResults.tsx` gains `g-hit` (the See all link and "Request this company") and the `How charging works` link in `AskDrawer.tsx` gains `g-hit`; labels, hrefs, copy and desktop boxes unchanged. Evidence: red-first pins failed before (3 assertions: no `g-hit` on the links) and pass after; `universalSearch.test.tsx` + `askDrawer.refundCollapse.test.tsx` 127/127; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass. Phone readback at 390×844 and 320×568 after release is unverified live.
