@@ -955,7 +955,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       heading: "Returned to a wallet is not returned to your card",
       paragraphs: [
-        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can only be spent on more requests.",
+        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can only be spent on more requests, unless the service lets you withdraw a balance to your card.",
         "Both are described as refunds. Only one of them gets your money back. Ask which one the rule means, and whether the balance expires if you stop using the service.",
       ],
     },
@@ -1004,7 +1004,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       question: "Is a refund to a wallet the same as a refund?",
       answer:
-        "No. A wallet refund is a balance that can only be spent on that service, and it may expire. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+        "No. A wallet refund is a balance on that service, and on most services it can only be spent there and may expire. Some let you withdraw it to a card. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
     },
     {
       question: "When is a referral request actually charged?",
