@@ -8,7 +8,7 @@
 // passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { BetaNoticeLine } from "@/components/BetaNotice";
@@ -139,12 +139,7 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const existingSession = arrivedSignedIn.current === true;
   const linkAtArrival = useRef<EmailedLinkState>(link);
   const passkeyCompletion = searchParam("completion") === "passkey";
-  useEffect(() => {
-    if (!existingSession || passkeyCompletion || linkAtArrival.current.status !== "absent") return;
-    if (intent !== "referrer" || !referrerVerified) return;
-    // Only a same-site path leaves this page (CodeQL js/client-side-unvalidated-url-redirect / xss).
-    if (referrerReturnTo.startsWith("/") && !referrerReturnTo.startsWith("//")) window.location.assign(referrerReturnTo);
-  }, [existingSession, passkeyCompletion, intent, referrerVerified, referrerReturnTo]);
+  const existingSessionRedirect = existingSession && !passkeyCompletion && linkAtArrival.current.status === "absent" && intent === "referrer" && referrerVerified ? referrerReturnTo : null;
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
@@ -166,6 +161,11 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
       </div>
     );
   }
+
+  // REFER-signin-existing-session (D-1421, amended): only a verified referrer session that arrived
+  // on the referrer intent lands on the destination a completed sign-in uses; the same-site path
+  // is the referrer returnTo the page already computed with safeReturnTo.
+  if (existingSessionRedirect) return <Redirect to={existingSessionRedirect} replace />;
 
   if (compact) {
     const choosing = !roleChosen && link.status === "absent";

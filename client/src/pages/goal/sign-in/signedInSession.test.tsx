@@ -11,14 +11,16 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import GoalSignInPage from "./GoalSignInPage";
 import { buildPostSignInCompletionUrl } from "./postSignInCompletion";
 
-const { authState, accessState } = vi.hoisted(() => ({
+const { authState, accessState, redirects } = vi.hoisted(() => ({
   authState: { isLoaded: true, isSignedIn: false },
   accessState: { status: "verified" as "signed-out" | "checking" | "error" | "unverified" | "code_required" | "verified" },
+  redirects: [] as string[],
 }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: accessState.status }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
+  Redirect: ({ to }: { to: string }) => { redirects.push(to); return null; },
 }));
 vi.mock("@simplewebauthn/browser", () => ({
   browserSupportsWebAuthn: () => true,
@@ -59,6 +61,7 @@ beforeEach(() => {
   authState.isLoaded = true;
   authState.isSignedIn = false;
   accessState.status = "verified";
+  redirects.length = 0;
   stubFetch();
 });
 afterEach(() => {
@@ -74,7 +77,8 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     accessState.status = "verified";
     open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
     render(<GoalSignInPage />);
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+    await waitFor(() => expect(redirects).toEqual(["/referrer?request=9"]));
+    expect(screen.queryByTestId("referrer-work-email-otp")).toBeNull();
   });
 
   it("lands a signed-in verified referrer with no returnTo on the setup default", async () => {
@@ -82,7 +86,7 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     accessState.status = "verified";
     open("?intent=referrer");
     render(<GoalSignInPage />);
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    await waitFor(() => expect(redirects).toEqual(["/referrer-setup"]));
   });
 
   it.each(["unverified", "code_required", "checking", "error"] as const)(
@@ -94,7 +98,7 @@ describe("REFER-signin-existing-session (D-1421)", () => {
       render(<GoalSignInPage />);
       expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
       await new Promise(resolve => setTimeout(resolve, 0));
-      expect(assign).not.toHaveBeenCalled();
+      expect(redirects).toEqual([]);
     },
   );
 
@@ -104,20 +108,20 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     accessState.status = "checking";
     open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
     const { rerender } = render(<GoalSignInPage />);
-    expect(assign).not.toHaveBeenCalled();
+    expect(redirects).toEqual([]);
     authState.isLoaded = true;
     authState.isSignedIn = true;
     rerender(<GoalSignInPage />);
     accessState.status = "verified";
     rerender(<GoalSignInPage />);
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+    await waitFor(() => expect(redirects).toEqual(["/referrer?request=9"]));
   });
 
   it("shows the form and never navigates for a signed-out visit", () => {
     open(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`);
     render(<GoalSignInPage />);
     expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
-    expect(assign).not.toHaveBeenCalled();
+    expect(redirects).toEqual([]);
   });
 
   it("keeps the seeker side unchanged: a signed-in seeker keeps the form and never navigates", async () => {
@@ -127,7 +131,7 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     open(`?intent=seeker&returnTo=${encodeURIComponent(target)}`);
     render(<GoalSignInPage />);
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(assign).not.toHaveBeenCalled();
+    expect(redirects).toEqual([]);
   });
 
   it("keeps the passkey completion step for a signed-in session without jumping to the return target", async () => {
@@ -137,6 +141,7 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     open(new URL(completion, "http://localhost").search);
     render(<GoalSignInPage />);
     expect(await screen.findByRole("heading", { name: "Sign in with your face or fingerprint next time" })).toBeTruthy();
+    expect(redirects).toEqual([]);
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -147,6 +152,6 @@ describe("REFER-signin-existing-session (D-1421)", () => {
     authState.isSignedIn = true;
     rerender(<GoalSignInPage />);
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(assign).not.toHaveBeenCalled();
+    expect(redirects).toEqual([]);
   });
 });
