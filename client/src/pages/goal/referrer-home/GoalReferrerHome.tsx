@@ -113,7 +113,7 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h2 id="referrer-requests-heading" className="text-g-heading text-g-ink">Referral requests waiting for your review</h2>
-        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2">Full referral queue</Link>
+        <Link href="/queue" className="text-g-meta font-medium text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Full referral queue</Link>
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="Your referral capacity is full." body="No requests are waiting right now. You can raise your capacity in referral settings." />
@@ -389,9 +389,9 @@ export default function GoalReferrerHome() {
 
             {/* ENTRY-live-pages (D-891): the verified referrer's own history and drive composer. */}
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-2">
-              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px]">Verified work history</Link>
-              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</Link>
-              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px]">Public referrals link</Link>
+              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Verified work history</Link>
+              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share a referral drive</Link>
+              <Link href="/referrer/wall-link" className="text-g-ink underline underline-offset-[3px] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Public referrals link</Link>
             </p>
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">

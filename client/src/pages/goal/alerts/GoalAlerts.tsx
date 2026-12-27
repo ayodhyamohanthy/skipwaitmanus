@@ -217,7 +217,7 @@ export default function GoalAlerts() {
         <ul>{earlier.map(item => <AlertRow key={item.id} item={item} busy={openingId !== null} onOpen={() => { void openNotification(item); }} />)}</ul>
       </GoalListSection></div> : null}
 
-      <p className="mt-4 px-4 text-g-meta text-g-ink-3 gdesk:px-5"><Link href="/settings" className="text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Choose what notifies you</Link></p>
+      <p className="mt-4 px-4 text-g-meta text-g-ink-3 gdesk:px-5"><Link href="/settings" className="text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Choose what notifies you</Link></p>
     </>}
   </div>;
 }

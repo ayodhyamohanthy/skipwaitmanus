@@ -125,8 +125,8 @@ function GoalPostOpportunityBody() {
   return (
     <div data-skipwait-screen="post-opportunity" className="max-w-[640px] px-5 py-6 max-gdesk:px-4">
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => (step > 1 ? setStep(current => current - 1) : go("/wall"))} className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />Back</button>
-        <button type="button" onClick={() => setView("openings")} className="text-g-small font-medium text-g-ink-2 hover:text-g-ink">Your openings</button>
+        <button type="button" onClick={() => (step > 1 ? setStep(current => current - 1) : go("/wall"))} className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink max-gdesk:min-h-11"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />Back</button>
+        <button type="button" onClick={() => setView("openings")} className="text-g-small font-medium text-g-ink-2 hover:text-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Your openings</button>
       </div>
       <form onSubmit={event => { event.preventDefault(); continueFlow(); }} className="mt-6">
         <Kicker>{`STEP ${step} OF ${totalSteps} · VERIFIED COMPANY OPPORTUNITY`}</Kicker>
