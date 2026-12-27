@@ -167,6 +167,22 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // D-1406 (ADMIN-instrumentation-health-window): the panel says what period the three
+  // instrumentation counts measured; an older answer without windowDays keeps today's sentence.
+  it("states the instrumentation window when the answer carries windowDays (D-1406)", async () => {
+    stub({ health: reply({ health: { ...HEALTH, instrumentation: { ...HEALTH.instrumentation, windowDays: 30 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Signal quality behind the numbers above. Last 30 days.")).toBeTruthy();
+  });
+
+  it("keeps the current instrumentation sentence on an older answer without windowDays (D-1406)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Signal quality behind the numbers above.")).toBeTruthy();
+  });
+
   it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
     // 12 waiting companies in the table, none with 3 available referrers; the summary counts
     // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.

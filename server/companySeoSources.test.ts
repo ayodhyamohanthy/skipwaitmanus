@@ -219,6 +219,35 @@ function sourcesWith(over: {
   return { sources, calls };
 }
 
+// JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the company page states its jobs in plain HTML, so a refusal
+// applied only to the catalog route would leave the same postings readable here - by a person and by a crawler.
+describe("company SEO never publishes a board whose host is refused", () => {
+  it("answers no-board and reads nothing when the stored board's host is refused", async () => {
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", lastFetchedAt: null }),
+      readFresh: async () => [NORMALIZED(1)],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    // noBoard: the page answers "nothing to list here" rather than a list, and no read is attempted.
+    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("empty");
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toEqual([]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+
+  it("still publishes an admitted board that no refusal covers", async () => {
+    const { sources } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml", lastFetchedAt: new Date(T0 - 60 * 60_000) }),
+      storedJobs: [{
+        id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Role", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://careers.capgemini.com/job/1",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+  });
+});
+
 describe("company SEO directory read when the stored copy is too old to publish", () => {
   it("re-reads that one board on the page open and answers with the fresh list (D-452 (8))", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });

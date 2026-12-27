@@ -260,7 +260,7 @@ export default function GoalAdminFlowHealth() {
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
             </OpsPanel>
-            <OpsPanel title="Instrumentation health" subtitle="Signal quality behind the numbers above.">
+            <OpsPanel title="Instrumentation health" subtitle={health.instrumentation.windowDays ? `Signal quality behind the numbers above. Last ${health.instrumentation.windowDays} days.` : "Signal quality behind the numbers above."}>
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />

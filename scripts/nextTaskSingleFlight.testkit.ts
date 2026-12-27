@@ -52,6 +52,9 @@ globalThis.fetch = async input => {
   if (url.includes('/actions/workflows/ci.yml/runs')) return response({ workflow_runs: [
     { status: 'completed', conclusion: 'success', head_sha: '${git("rev-parse", "HEAD")}', head_branch: 'main', updated_at: '2026-11-24T00:00:00Z', html_url: 'https://example.test/ci' },
   ] });
+  // GitHub answers a list here, so the fixture must too: an object made the picker's own completeness guard fire
+  // ("the first issue page is not a list") and put that line at the head of every captured run output.
+  if (url.includes('/issues?')) return response([]);
   if (url.includes('/pulls?state=open')) return response([]);
   if (url.includes('/pulls?state=closed')) return response([]);
   return response({});
