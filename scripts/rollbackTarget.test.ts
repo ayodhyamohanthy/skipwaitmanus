@@ -362,6 +362,10 @@ describe("web-target as a process", () => {
     urls.push(url);
     if (url === "/") return { status: 200, body: `<html><head><meta name="git-commit" content="${fixture.apiChange}"></head></html>` };
     if (url.startsWith("/repos/o/r/commits/")) return { status: 200, body: { parents: [{ sha: fixture.apiChange }, { sha: fixture.prHead }] } };
+    // The gate's own journey evidence (RELEASE-target-gate-agreement, 28 Dec 2026) walks from the merge's first parent
+    // back to the pull request's merge base, so the resolver now makes this read too. The base is the first parent
+    // itself here, which is the ordinary shape: the branch was cut from the commit it merged on top of.
+    if (url.includes("/compare/")) return { status: 200, body: { merge_base_commit: { sha: fixture.apiChange } } };
     if (url.includes("head_sha=")) return { status: 200, body: { workflow_runs: [{ id: 5, path: ".github/workflows/ci.yml", event: "pull_request", head_branch: "feat/x", head_sha: fixture.prHead, status: "completed", conclusion: "success", run_attempt: 1 }] } };
     if (url.startsWith("/repos/o/r/actions/runs/5/jobs")) return { status: 200, body: { jobs: journeyJobs(fixture.prHead) } };
     if (url.includes("status=success")) return { status: 200, body: { workflow_runs: [{ id: 9, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: fixture.mergeTip, status: "completed", conclusion: "success", run_attempt: 1 }] } };

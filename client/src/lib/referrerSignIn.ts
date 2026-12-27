@@ -54,26 +54,40 @@ export function referDoorSignInReturnTo(search: string): string {
   return safeReturnTo(params.get("returnTo"));
 }
 
-/** The path and query of a safe referrer page (`/referrer?...` or `/queue?...`), or null for any other path or unsafe value. */
+/** The path and query of a safe referrer page (`/referrer?...` or `/queue?...`), or null for any other path or unsafe value. A hash is never part of the page. */
 function referrerPage(currentPath: string): { path: "/referrer" | "/queue"; query: URLSearchParams } | null {
   const safe = safeReturnTo(currentPath);
   if (safe === "/referrer-setup") return null;
-  const queryAt = safe.indexOf("?");
-  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
+  const hashAt = safe.indexOf("#");
+  const withoutHash = hashAt === -1 ? safe : safe.slice(0, hashAt);
+  const queryAt = withoutHash.indexOf("?");
+  const path = queryAt === -1 ? withoutHash : withoutHash.slice(0, queryAt);
   if (path !== "/referrer" && path !== "/queue") return null;
-  return { path, query: new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1)) };
+  return { path, query: new URLSearchParams(queryAt === -1 ? "" : withoutHash.slice(queryAt + 1)) };
 }
 
 /**
- * REFER-wall-link-header-return (D-1389): the public referrals link page keeps its path through
- * the door and sign-in, with any query or hash dropped; null for any other path or unsafe value.
+ * REFER-page-header-return (D-1375) / REFER-wall-link-header-return (D-1389): the referrer pages
+ * whose own signed-out CTA keeps the page (`referDoorHref(page)`); the header Sign in keeps the
+ * same page for them.
  */
-function wallLinkPage(currentPath: string): string | null {
+const STANDALONE_REFERRER_PAGES: ReadonlySet<string> = new Set([
+  "/referrer-home",
+  "/referrer/impact",
+  "/referrer/find-candidates",
+  "/referrer/wall-link",
+  "/verified-history",
+  "/drives/new",
+  "/post-opportunity",
+]);
+
+/** One of the standalone referrer pages with its query and hash dropped, or null for any other path or unsafe value. */
+function standaloneReferrerPage(currentPath: string): string | null {
   const safe = safeReturnTo(currentPath, "");
   if (!safe) return null;
   const cut = safe.search(/[?#]/);
   const path = cut === -1 ? safe : safe.slice(0, cut);
-  return path === "/referrer/wall-link" ? path : null;
+  return STANDALONE_REFERRER_PAGES.has(path) ? path : null;
 }
 
 /** The query of a safe `/verify?...` path, or null for any other path or unsafe value. */
@@ -117,29 +131,35 @@ function verifyReturnTo(currentPath: string): string | null {
 
 /**
  * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356) /
- * REFER-wall-link-header-return (D-1389): the safe return target for a referrer page's current path
- * and query. A `/referrer?request=<n>` or `/queue?request=<n>` with a positive safe-integer request
- * keeps that path with only the request (base-10 digits, the same rule as referDoorRequestId);
- * `/referrer/wall-link` keeps its path with query and hash dropped; anything unsafe, off-origin or
- * without a kept target falls back to the referrer setup default.
+ * REFER-page-header-return (D-1375) / REFER-wall-link-header-return (D-1389): the safe return
+ * target for a referrer page's current path and query. A `/referrer?request=<n>` or
+ * `/queue?request=<n>` with a positive safe-integer request keeps that path with only the request
+ * (base-10 digits, the same rule as referDoorRequestId). A standalone referrer page
+ * (`/referrer-home`, `/referrer/impact`, `/referrer/find-candidates`, `/referrer/wall-link`,
+ * `/verified-history`, `/drives/new`, `/post-opportunity`) or bare `/queue` (no `request`
+ * parameter) keeps its path with query and hash dropped. Anything unsafe, off-origin, invalid-request
+ * or without a kept target falls back to the referrer setup default.
  */
 export function referrerPageReturnTo(currentPath: string): string {
   const page = referrerPage(currentPath);
-  if (!page) return wallLinkPage(currentPath) ?? "/referrer-setup";
+  if (!page) return standaloneReferrerPage(currentPath) ?? "/referrer-setup";
   const request = referDoorRequestId(page.query.get("request"));
-  return request === null ? "/referrer-setup" : `${page.path}?request=${request}`;
+  if (request !== null) return `${page.path}?request=${request}`;
+  if (page.path === "/queue" && !page.query.has("request")) return "/queue";
+  return "/referrer-setup";
 }
 
 /**
  * REFER-coverage-invite-header-return (D-1340) / REFER-queue-request-return (D-1356) /
- * REFER-verify-invite-header-return (D-1362) / REFER-wall-link-header-return (D-1389): the safe
- * return target for a referrer shell's door links (Sign in and Refer / Give a referral). A valid
- * `request` is kept on its own page (`/referrer` or `/queue`) as referrerPageReturnTo does; a
- * `/verify` link keeps its validated invite, company and request returnTo; `/referrer/wall-link`
- * keeps its path with query and hash dropped; otherwise a coverage invite link (`company` +
- * `invite`) keeps its normalised company and invite code through the door and sign-in so
- * verify-work-email can fulfil the invitation (D-1004). Anything unsafe or off-origin falls back
- * to the referrer setup default.
+ * REFER-verify-invite-header-return (D-1362) / REFER-page-header-return (D-1375) /
+ * REFER-wall-link-header-return (D-1389): the safe return target for a referrer shell's door links
+ * (Sign in and Refer / Give a referral). A valid `request` is kept on its own page (`/referrer` or
+ * `/queue`) as referrerPageReturnTo does; a `/verify` link keeps its validated invite, company and
+ * request returnTo; a standalone referrer page (including `/referrer/wall-link`, or bare `/queue`
+ * with no `request` parameter) keeps its path with query and hash dropped; otherwise a coverage
+ * invite link (`company` + `invite`) keeps its normalised company and invite code through the door
+ * and sign-in so verify-work-email can fulfil the invitation (D-1004). Anything unsafe or
+ * off-origin falls back to the referrer setup default.
  */
 export function referrerDoorReturnTo(currentPath: string): string {
   const verify = verifyReturnTo(currentPath);
@@ -147,7 +167,8 @@ export function referrerDoorReturnTo(currentPath: string): string {
   const request = referrerRequestReturnTo(currentPath);
   if (request) return request;
   const page = referrerPage(currentPath);
-  if (!page) return wallLinkPage(currentPath) ?? "/referrer-setup";
+  if (!page) return standaloneReferrerPage(currentPath) ?? "/referrer-setup";
+  if (page.path === "/queue") return page.query.has("request") ? "/referrer-setup" : "/queue";
   const company = normalizeAlertDomain(page.query.get("company"));
   const invite = page.query.get("invite")?.trim() ?? "";
   if (company && INVITE_CODE.test(invite)) return `/referrer?company=${encodeURIComponent(company)}&invite=${encodeURIComponent(invite)}`;
