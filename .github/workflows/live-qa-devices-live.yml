@@ -202,6 +202,33 @@ jobs:
           NO_SHOW_STATE_STATUS="$state_status" NO_SHOW_STATE_BODY="$(cat "$state_file")" NO_SHOW_CALLS_STATUS="$calls" \
             pnpm exec tsx e2e/devices/noShowExpectation.ts
 
+      # QA-device-deploy-window (owner, 28 Dec 2026): a deploy swap serves HTML from one build and assets from another.
+      # Run 52156129768's iPhone got three 404s on its entry bundle and rendered nothing at all, and the build lane saw
+      # 500s inside a nineteen-minute container roll. So every run records whether a Deploy Web was in flight when it
+      # started - the artefact then says whether the lane was quiet - and a by-hand run refuses to start while one is,
+      # because a run during a swap cannot be read as a statement about the product.
+      - name: Record the deploy state before any device is opened
+        id: deploy_quiet
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          busy=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs?per_page=40" \
+            | jq -r '[.workflow_runs[] | select((.name | test("Deploy Web"; "i")) and (.status == "in_progress" or .status == "queued" or .status == "pending" or .status == "waiting"))] | length')
+          if [ "$busy" = "0" ]; then
+            echo "lane.deploy_state=quiet (no Deploy Web in flight when this run started)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "quiet=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "lane.deploy_state=deploying ($busy Deploy Web run(s) in flight when this run started)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "quiet=no" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::Refusing a by-hand device run while a Deploy Web is in flight: the page can reference a bundle that 404s mid-swap (run 52156129768)."
+              exit 1
+            fi
+          fi
+
       - name: Run both journeys on the iPhone and iPad devices
         if: ${{ steps.served.outputs.changed == 'true' }}
         env:
