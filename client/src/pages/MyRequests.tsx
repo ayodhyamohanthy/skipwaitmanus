@@ -334,7 +334,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slotsNotice = full ? (
     <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
       {full.lead} {full.next}
-      {slots?.nextPlan ? <> <Link href="/plans" className="text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
+      {slots?.nextPlan ? <> <Link href="/plans" className="g-hit text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
     </p>
   ) : null;
 
@@ -412,7 +412,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
               {REFERRAL_CIRCLES_ENABLED ? (
                 <p className="mt-2">
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </p>
               ) : null}
             </section>
@@ -452,7 +452,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               {REFERRAL_CIRCLES_ENABLED ? (
                 <>
                   <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </>
               ) : null}
             </p>
