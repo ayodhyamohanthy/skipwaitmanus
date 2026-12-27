@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-coverage-invite.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `f65fbc957`, D-1295 |
+| Checked | main `4b9bab53d`, D-1295 |
 
 ## Why
 
@@ -103,6 +103,5 @@ approval responses; any change to who may read a request.
 
 ## Status
 
-- AGENT-ACT-coverage-invite: todo — registered by CEO review (D-515 stand-in, agent-readiness
-  focus) on 27 Dec 2026. `syncedTo: D-1292`.
-- AGENT-ACT-coverage-invite: re-synced to D-1295 (D-202) — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 88db — 2026-12-27 — docs only: D-1293 (DEPLOY-catchup-once-target registration) and D-1294 (QA-test-inbox-signin unblock) do not change this packet; D-1295 registers this row and its build scope is unchanged; `syncedTo: D-1295`; row stays `todo` on `agent/queue/agent-act-coverage-invite`; no code or runtime change.
+- AGENT-ACT-coverage-invite: in progress — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-27 — branch agent/queue/agent-act-coverage-invite
+- AGENT-ACT-coverage-invite: done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 88db — 2026-12-27 — D-942 resync on the landed report (a183dddd7): PR #5882 merged as 077798b86; row set to done in docs/plans/assignments.json and docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json.

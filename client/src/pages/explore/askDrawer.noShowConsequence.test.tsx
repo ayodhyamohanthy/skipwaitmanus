@@ -9,7 +9,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NO_SHOW_CONSEQUENCE_SEEKER } from "@shared/noShowPolicy";
 import { NoShowBanContext } from "@/lib/noShowBan";
 import { AskDrawer, type AskDrawerProps } from "./AskDrawer";
 
@@ -43,8 +42,13 @@ describe("the no-show consequence in the ask sheet (issue #5322)", () => {
   it("says the consequence, in /ask's words, above the Send control", () => {
     renderDrawer(true);
     const warning = screen.getByTestId("no-show-consequence-seeker");
-    // Identical copy, from the same constant the server's rule is written against.
-    expect(warning.textContent).toBe(NO_SHOW_CONSEQUENCE_SEEKER);
+    // The sentence a person reviewed, written out here rather than compared to the constant the component
+    // reads: a pin that compares the copy to itself cannot notice a missing word (NO-SHOW-ban, 27 Dec 2026,
+    // where "a call you both agreed" shipped because this assertion moved with the constant).
+    expect(warning.textContent).toBe(
+      "If you get a referral and miss a call you both agreed to, your account is suspended while we check, "
+      + "and banned for good if the report holds. Both sides can report a missed call.",
+    );
     const send = screen.getByRole("button", { name: "Send referral request" });
     // Above it, in document order: a warning under the button is one a thumb taps past.
     expect(warning.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
