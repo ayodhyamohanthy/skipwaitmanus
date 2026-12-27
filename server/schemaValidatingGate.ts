@@ -1,0 +1,27 @@
+// DEPLOY-validating-503 (28 Dec 2026).
+//
+// Boot never blocks on the database: the process starts answering and `startSchemaReconcileRecovery` retries the
+// read-only validation with backoff until it passes. During a container roll that is exactly the wrong moment to
+// answer product routes, because a handler that touches a table the validation has not confirmed yet throws, and
+// its catch-all turns the throw into a 500. On 27 Dec that produced 500s on two signed-in routes inside a forty
+// second window (19:15:33 to 19:16:16) while `/api/health/ready` was already answering 503 "validating": the
+// process knew it was not ready, and the product routes said something else.
+//
+// A retryable 503 is the honest answer for that window. It is also the one the edge already knows how to handle:
+// the Worker retries a 503 on a safe method once, and the pages already have fallbacks for the routes that can
+// serve stale content. Nothing here changes what a ready process answers.
+import type { NextFunction, Request, Response } from "express";
+import { isSchemaReconcileValidating } from "./schemaReconcile";
+
+/** Doors that must stay reachable from inside the window: the state machine that reports it, and the one that ends it. */
+const EXEMPT = [/^\/health(\/|$)/, /^\/admin\/schema(\/|$)/];
+
+export function schemaValidatingGate(isValidating: () => boolean = isSchemaReconcileValidating) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!isValidating()) return next();
+    if (EXEMPT.some(pattern => pattern.test(req.path))) return next();
+    res.set("Retry-After", "1");
+    res.set("Cache-Control", "no-store");
+    res.status(503).json({ ok: false, state: "validating", service: "skipwait-api" });
+  };
+}
