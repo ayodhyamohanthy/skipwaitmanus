@@ -103,6 +103,11 @@ describe("company-seo-refresh", () => {
     expect(output).toMatchObject({ processed: 7, failed: 0, itemFailures: 3 });
   });
 
+  it("counts a deferred domain as processed, not an item failure", async () => {
+    const h = harness({ due: ["cedar-labs.com"], result: async () => "deferred" });
+    expect(await h.run(ctx)).toMatchObject({ processed: 1, failed: 0, itemFailures: 0 });
+  });
+
   it("a store failure listing due work fails the run so the scheduler retries it", async () => {
     const h = harness();
     h.listRefreshDue.mockRejectedValueOnce(new Error("Company SEO storage unavailable"));

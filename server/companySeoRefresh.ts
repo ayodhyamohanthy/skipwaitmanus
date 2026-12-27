@@ -80,7 +80,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
       }
       const result: CompanySeoRefreshResult | "timeout" = await withDeadline(
         () => service.refresh(target, { reserveFirst: true, maxAgeMs: 0 }), deps.itemMs ?? COMPANY_SEO_REFRESH_ITEM_MS);
-      if (SUCCESS.has(result) || result === "stale" || result === "superseded" || result === "unproven") processed += 1;
+      if (SUCCESS.has(result) || result === "stale" || result === "superseded" || result === "unproven" || result === "deferred") processed += 1;
       else itemFailures += 1;
     };
     const worker = async () => {
