@@ -45,4 +45,4 @@
 
 ## Status
 
-- ADMIN-activation-funnel-window-caps: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `d7aa315af`; no implementation yet.
+- ADMIN-activation-funnel-window-caps: done — 9815edae1 — DeepSeek V4.1 Flash · c22c — 2026-12-28 — branch agent/queue/admin-activation-funnel-window-caps. Built: `server/activationFunnelReads.ts` adds `readActivationAuthEventsSince` and `readActivationDraftSavesSince` (ascending-id keyset pages, `createdAt >= since`, same action/outcome filters and draft joins, throws on a stalled page); `server/db.ts` `getReferralFlowHealth` uses both loaders on `activationSince`; builder counts, contract and panel unchanged. Evidence: red-first `server/activationFunnelReads.test.ts` failed on the missing module then 3/3 pass; activationFunnelReads + shared/activationFunnel + flowHealth + funnelSandboxExclusion + flowHealthInstrumentation 92/92; `pnpm check`, design-token audit, migration lint, deploy trigger check and `pnpm build` pass. Live readback after release unverified.
