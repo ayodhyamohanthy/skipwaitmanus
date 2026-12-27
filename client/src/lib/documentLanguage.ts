@@ -10,6 +10,33 @@
 import { publicRoute } from "@shared/publicRoutes";
 import { getLanguage, hasChosenLanguage } from "./i18nStore";
 
+/** A write this guard had to correct, with the stack that made it - the only way to name a writer we cannot find. */
+export interface LangWriteRecord {
+  from: string | null;
+  to: string;
+  stack: string;
+}
+
+declare global {
+  interface Window {
+    /** The first foreign writes to the document language, for reading back from a live page. */
+    __swLangWrites?: LangWriteRecord[];
+  }
+}
+
+/** Record a corrected write, keeping the stack short enough to read in a page read. */
+function recordWrite(from: string | null, to: string): void {
+  if (typeof window === "undefined") return;
+  const writes = (window.__swLangWrites ??= []);
+  if (writes.length >= 3) return;
+  const stack = (new Error().stack ?? "")
+    .split("\n")
+    .slice(1, 7)
+    .map(line => line.trim().replace(/^at\s+/, "").replace(/^https?:\/\/[^/]+/, ""))
+    .join(" | ");
+  writes.push({ from, to, stack });
+}
+
 /** The path the server rendered this document for, and the language it declared for it. */
 const bootPath = typeof location === "undefined" ? "" : location.pathname;
 const serverDeclaredLang = typeof document === "undefined" ? null : document.documentElement.getAttribute("lang");
@@ -36,7 +63,11 @@ export function keepDocumentLanguage(): () => void {
   const element = document.documentElement;
   const apply = () => {
     const want = desiredDocumentLang();
-    if (element.getAttribute("lang") !== want) element.setAttribute("lang", want);
+    const current = element.getAttribute("lang");
+    if (current !== want) {
+      recordWrite(current, want);
+      element.setAttribute("lang", want);
+    }
   };
   apply();
   const observer = new MutationObserver(apply);

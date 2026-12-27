@@ -64,6 +64,7 @@ describe("the document language after hydration", () => {
 
   it("corrects a foreign write once and does not fight itself", async () => {
     const mod = await loadWith("/es", "es");
+    delete window.__swLangWrites;
     const el = document.documentElement;
     let writes = 0;
     const orig = el.setAttribute.bind(el);
@@ -81,6 +82,10 @@ describe("the document language after hydration", () => {
     expect(writes).toBe(2);
     await new Promise(resolve => setTimeout(resolve, 25));
     expect(writes).toBe(2);
+    // The record is what names an unknown writer on a live page: one entry, what it changed and from where.
+    expect(window.__swLangWrites).toHaveLength(1);
+    expect(window.__swLangWrites?.[0]).toMatchObject({ from: "en", to: "es" });
+    expect(window.__swLangWrites?.[0].stack.length).toBeGreaterThan(0);
     stop();
   });
 });
