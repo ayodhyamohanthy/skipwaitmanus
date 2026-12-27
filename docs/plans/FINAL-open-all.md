@@ -623,3 +623,30 @@ Recounted on main `274e0b0b6`, 284 commits after §5.16's `b05c337c0d`, over the
   `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
 - **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
   `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.18 December 27 recount (CEO review stand-in, later still): no dark switch, 402 commits after §5.17 (D-481)
+
+Recounted on main `38f570b71`, 402 commits after §5.17's `274e0b0b6`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. No new row is needed.
+
+- **No switch value changed in these 402 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for `*_ENABLED`/`ENABLE`/`VITE_`/
+  `*_FLAG` assignments adding or flipping `true`/`false` is empty; the four client route flags stay `true`.
+- **Off in production and deliberately off — the same sets as §5.17.** `ENABLE_ADMIN_BOOTSTRAP` is off by design;
+  `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` (`GROUP-release`, owner); `VITE_REASONS_COACH_ENABLED` (`REASONS-coach-release`,
+  owner). Off code constants: `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner)
+  and `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`, owner). The deliberate-off list is unchanged from §5.17:
+  `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`,
+  `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `38f570b71`.** `FREE-credits-card-gate` is done, `FREE-credits-card-release` is
+  `owner`; the other rows keep the status §5.16 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).

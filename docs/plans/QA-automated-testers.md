@@ -194,6 +194,15 @@ UX-GAP ADDENDUM (D-414 (6))
 - The referrer's page may write only accept/pass, step back, the pause preference and the own-link pause/resume; Mark
   as referred, messages, screen names, payments and the administrator are refused. A leftover from a crashed run is
   stepped back or withdrawn first; the run's own requests are withdrawn and the referrer's settings restored at the end.
+- **Offline/error step (QA-referrer-journey-offline, D-462 (c), D-1292).** After the two sandbox requests reach the
+  referrer's inbox and before any decision, the runner sets the referrer context offline, triggers the screen's read
+  on `/inbox` and `/referrer-home` at 390 and 1280 through the app's own router, and proves the screen shows an honest
+  offline notice or its `GoalErrorState` with a "Try again" control — never a blank page or an invented success — sends
+  no write and leaves this run's own requests unchanged (the queue comparison is scoped to them, since the device lanes
+  share the demo accounts and can change other requests), then reconnects and proves the screen recovers to the real queue or its
+  honest empty state. Each width is captured as `offline-inbox-<width>.png`/`.yml` and
+  `offline-referrer-home-<width>.png`/`.yml`; the pure contract is `referrerOfflineProblems` in
+  `scripts/liveQaReferrerJourney.mjs`.
 - Failures file keyed bugs per step and width through `scripts/qa-file-bugs.mjs`.
 
 ## Referrer preferences fixture mode (QA-referrer-prefs-fixture, D-1181)

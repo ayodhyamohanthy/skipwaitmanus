@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-banded-group-review-scans",
   "branch": "agent/queue/money-check-banded-group-review-scans",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1324",
   "dependsOn": [],
   "epic": "ROADMAP",
