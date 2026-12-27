@@ -135,7 +135,7 @@ export default function GoalAdminFlowHealth() {
                       stepRate(step),
                     ])}
                   />
-                  <p className="mt-2 text-g-meta text-g-ink-2">From “Seen” onward, each percentage is a share of the previous request step.</p>
+                  <p className="mt-2 text-g-meta text-g-ink-2">The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step.</p>
                   {health.activationFunnel.visitCounts ? (
                     <div className="mt-4">
                       <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
