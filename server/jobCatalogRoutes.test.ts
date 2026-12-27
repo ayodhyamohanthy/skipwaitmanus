@@ -702,6 +702,35 @@ describe("sourceLookupWithSeed", () => {
   });
 });
 
+// JOBS-catalog-seed-one-helper (issue #5842): both public catalog wirings must seed through one helper, so a seed
+// change cannot land in the Express route while the MCP reader still runs the old copy.
+describe("both public job catalog wirings seed through one helper", () => {
+  const source = readFileSync(new URL("./jobCatalogRoutes.ts", import.meta.url), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const callsOf = (name: string) => {
+    const calls: string[] = [];
+    for (let at = source.indexOf(name); at >= 0; at = source.indexOf(name, at + 1)) {
+      let depth = 1;
+      let end = at + name.length;
+      for (; end < source.length; end += 1) {
+        if (source[end] === "(") depth += 1;
+        else if (source[end] === ")" && --depth === 0) { end += 1; break; }
+      }
+      calls.push(source.slice(at, end));
+    }
+    return calls;
+  };
+
+  it("calls reconcileSeededJobSources and reports the conflict lane once, from one shared helper", () => {
+    expect(source.match(/\breconcileSeededJobSources\(/g)).toHaveLength(1);
+    expect(source.match(/\bjob-sources-seed-conflict\b/g)).toHaveLength(1);
+    const calls = callsOf("sourceLookupWithSeed(");
+    expect(calls).toHaveLength(2);
+    for (const call of calls) expect(call).toMatch(/\bseedAuthoritativeJobSources\b/);
+  });
+});
+
 describe("DELETE /api/admin/job-sources/:id removes a wrong source (JOBS-source-delete, 21 Dec 2026)", () => {
   it("deletes the source and the jobs it wrote", async () => {
     const { app, store } = appWith();
