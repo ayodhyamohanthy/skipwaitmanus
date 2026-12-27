@@ -1,0 +1,11 @@
+{
+  "id": "FND-7",
+  "title": "Triage the open PRs and remote branches for the owner (read-only report)",
+  "row": "FND-7",
+  "packet": "docs/plans/FND-7-pr-branch-triage.md",
+  "tier": 3,
+  "lane": "triage",
+  "branch": "agent/queue/fnd7-triage",
+  "status": "done",
+  "dependsOn": []
+}

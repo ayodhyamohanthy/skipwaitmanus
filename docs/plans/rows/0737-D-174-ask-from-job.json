@@ -1,0 +1,26 @@
+{
+  "id": "D-174-ask-from-job",
+  "title": "A referral request can carry a picked catalog job or posted role: one Zod body schema, company bound from the job's source, quote equals charge",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 1,
+  "lane": "d174-ask",
+  "branch": "agent/queue/d174-ask-from-job",
+  "status": "done",
+  "syncedTo": "D-378",
+  "dependsOn": [
+    "D-174-job-catalog",
+    "D-048-fix-post-copy",
+    "D-132-audit",
+    "D-174-held-ask-reconfirm"
+  ],
+  "note": "D-193 packet section 5.8. The quote and the charge build the job row with one helper, so they price the same fields (D-132). With ASK_LEVEL_COST off every request still costs 1 credit. D-366 re-sync (2026-11-22): banded quote equals charge (AcceptedAskCost + expectedCost), never D-132 per-level credits.",
+  "epic": "D-174",
+  "owns": [
+    "shared/companyReferralRequest.ts",
+    "shared/companyReferralRequest.test.ts",
+    "server/privateReferralRoutes.ts",
+    "server/db.ts",
+    "server/askFromJob.test.ts"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "PUSH-web",
+  "title": "Add explicit device-push consent, quiet controls and safe notifications in the existing worker/settings (v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PUSH-notifications.md",
+  "tier": 1,
+  "lane": "push-web",
+  "branch": "agent/queue/push-web",
+  "status": "done",
+  "syncedTo": "D-489",
+  "dependsOn": [
+    "PUSH-backend",
+    "PUSH-integration"
+  ],
+  "owns": [
+    "client/public/sw.js",
+    "client/src/main.tsx",
+    "client/src/_core/auth.tsx",
+    "client/src/_core/authCompat.test.ts",
+    "client/src/pages/goal/settings/NotificationsSection.tsx",
+    "client/src/pages/settings.newAskEmail.test.tsx",
+    "client/src/pages/goal/system/GoalAppStates.tsx",
+    "client/src/pages/goal/system/systemParity.goal.test.tsx",
+    "client/src/pages/appStates.test.tsx",
+    "client/src/components/goal/GoalMoreMenu.tsx",
+    "client/src/components/goal/goalMoreMenu.test.tsx",
+    "design/goal-ui/content.json",
+    "client/src/lib/webPush.ts",
+    "client/src/lib/webPush.test.ts",
+    "client/src/components/push/WebPushControls.tsx",
+    "client/src/components/push/webPushControls.test.tsx",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/plans/PUSH-notifications.md",
+    "docs/plans/assignments.json",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md"
+  ],
+  "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
+  "epic": "PUSH-notifications"
+}

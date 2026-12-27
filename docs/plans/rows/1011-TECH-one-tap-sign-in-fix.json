@@ -1,0 +1,30 @@
+{
+  "row": "TECH-one-tap-sign-in-fix",
+  "packet": "docs/plans/AUTH-device-auto-prompt.md",
+  "syncedTo": "D-545",
+  "status": "done",
+  "epic": "AUTH-device-auto-prompt",
+  "id": "TECH-one-tap-sign-in-fix",
+  "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
+  "tier": 1,
+  "lane": "tech-one-tap-sign-in-fix",
+  "branch": "agent/claude/one-tap-sign-in-fix",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/auth/DeviceAutoPrompt.tsx",
+    "client/src/components/auth/deviceAutoPrompt.test.tsx",
+    "client/src/components/auth/devicePromptStorage.test.ts",
+    "client/src/components/auth/devicePromptStorage.ts",
+    "docs/DECISIONS.md",
+    "docs/plans/AUTH-device-auto-prompt.md",
+    "docs/plans/TECH-one-tap-provider-code.md",
+    "docs/plans/assignments.json",
+    "e2e/device-auto-prompt.e2e.ts",
+    "server/_core/googleOneTapIdentity.test.ts",
+    "server/_core/googleOneTapIdentity.ts",
+    "server/_core/googleOneTapRoutes.test.ts",
+    "server/_core/workosAuth.ts"
+  ],
+  "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested on branch agent/claude/one-tap-sign-in-fix (DeepSeek V4.1 Flash · 94aa); after merging main it keeps #2918's real WorkOS email→identities→exact GoogleOAuth lookup while this PR adds the 409 conflict continuation to Google sign-in with login_hint, closed Sentry stage/upstream on each 503 (TECH-one-tap-provider-code), plain client failure messages for ceremony/script/initialize/verify/network, cookie notice no longer a request dialog, itp_support for Safari, and explicit-close-only 14-day quiet. Focused suites and pnpm check pass; required CI on the merged head, 1280/390 captures and owner device checks follow."
+}

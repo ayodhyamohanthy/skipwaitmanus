@@ -1,0 +1,23 @@
+{
+  "id": "D-100.csp-release",
+  "title": "Collect page CSP reports for 48 hours, then enforce with desktop/mobile verification",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 2,
+  "lane": "security-csp-release",
+  "branch": "agent/queue/d100-csp-enforce-release",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [
+    "D-100.csp-enforce",
+    "D-090-BYOR"
+  ],
+  "note": "D-373 (6): the reporting step is done: #1225 (9d6543b3) added report-uri /api/csp-report to the Report-Only policy, live since Nov 17 07:02 UTC, which is why the board read the old branch as done. Remaining, in order: (1) read the collected reports for at least 48 hours and list every blocked source; (2) allow-list each legitimate one, or record that there is none; (3) set CSP_ENFORCED = true; (4) 1280/390 captures of the enforced release and exact-release verification. functions/_middleware.ts is shared with D-099-bonus-pages; keep both changes (D-314). Lands on green required CI (D-370).",
+  "epic": "D-100",
+  "owns": [
+    "server/securityHeaders.ts",
+    "server/securityHeaders.test.ts",
+    "functions/_middleware.ts (switch only)",
+    "server/pagesCspReporting.test.ts"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "FND-1",
+  "title": "Toolchain says Node 22.12+; the never-run shared/ tests run; the always-true copy-guard assertion is fixed",
+  "row": "FND-1",
+  "packet": "docs/plans/FND-1-toolchain-and-test-collection.md",
+  "tier": 3,
+  "lane": "toolchain",
+  "branch": "agent/queue/fnd1-toolchain",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed as `1f234293` (branch `agent/queue/fnd1-toolchain`, Tier 3, no review needed). engines.node >=22.12 + new .nvmrc; vitest include collects shared/**/*.test.ts (+3 files, +17 tests); copy-guard assertion now bites. Gate: pnpm check 0, frozen-lockfile install leaves the lockfile unchanged, full vitest 422 files / 3515 passed / 16 skipped."
+}

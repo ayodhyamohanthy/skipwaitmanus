@@ -1,0 +1,17 @@
+{
+  "id": "D-175-coverage-study",
+  "title": "D-175 coverage study: per-company job source table, Indian employers, Wikidata seeding proposal, owner questions with evidence",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 3,
+  "lane": "d175-research",
+  "branch": "agent/queue/d175-coverage-study",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "D-193 packet section 5.10; starts from the packet's appendix (live GETs, Oct 24). Docs only, no paid or account-based access. The CEO decides the Wikidata seed from it (D-123).",
+  "epic": "D-174",
+  "owns": [
+    "docs/research/D-175-coverage.md"
+  ]
+}

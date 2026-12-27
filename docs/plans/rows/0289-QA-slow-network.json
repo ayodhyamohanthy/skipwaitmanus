@@ -1,0 +1,23 @@
+{
+  "id": "QA-slow-network",
+  "title": "Live-QA slow-network and offline proof at 390: slow-4G page budgets (LCP <= 4.0 s, commit usable <= 5.0 s) and an offline mid-request check that keeps the note and sends exactly once (Base, D-438)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten-gaps.md",
+  "status": "done",
+  "syncedTo": "D-438",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "lane": "qa-slow-network",
+  "branch": "agent/queue/qa-slow-network",
+  "dependsOn": [],
+  "owns": [
+    "scripts/live-qa-network.mjs",
+    "scripts/liveQaNetwork.mjs",
+    "scripts/liveQaNetwork.test.ts",
+    ".github/workflows/live-qa.yml",
+    "design/goal-ui/captures/qa-network/**",
+    "docs/plans/QUALITY-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-438 (2). Demo seeker only; the one request the offline retry sends is withdrawn by the run, checked by request id and ledger key like live-qa-journeys.mjs. Over-budget pages are filed as bug+automated issues; fixing them is out of scope."
+}

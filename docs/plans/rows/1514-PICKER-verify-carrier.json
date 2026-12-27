@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-verify-carrier",
+  "title": "A D-986 verification that leaves its row open moves the row to a fresh carrier, so the same verification is not handed out again",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-verify-carrier.md",
+  "tier": 2,
+  "lane": "picker-verify-carrier",
+  "branch": "agent/queue/picker-verify-carrier",
+  "status": "done",
+  "syncedTo": "D-1209",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/decisions/D-1209.md",
+    "docs/plans/PICKER-verify-carrier.md",
+    "docs/plans/tasks/1441-PICKER-verify-carrier.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1209 (issue #5357): D-986 re-issued the same verification whenever it rightly left the row open (GROUP-buyer-ui 5x, GROWTH-perf-budget 3x on 24 Dec). The printed verification steps now tell the verifier to move an open row to <branch>-<yyyymmdd>, add any row owning the remaining leg to dependsOn, and note owner-held legs, as #5184, #5330, #5356, #5360 and #5320 did. Pick logic unchanged."
+}
