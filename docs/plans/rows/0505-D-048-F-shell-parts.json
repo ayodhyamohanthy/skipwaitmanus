@@ -1,0 +1,24 @@
+{
+  "id": "D-048-F-shell-parts",
+  "title": "Shell parts on the goal system: AccountMenu, NotificationBell, BetaNotice, CookieConsent",
+  "row": "D-048",
+  "packet": "docs/plans/GOAL_UI_COVERAGE.md",
+  "tier": 2,
+  "lane": "design-shell",
+  "branch": "agent/queue/d048-f-shell-parts",
+  "status": "done",
+  "syncedTo": "D-333",
+  "dependsOn": [
+    "D-048-F-credits",
+    "D-048-F-goal-check"
+  ],
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/components/NotificationBell.tsx",
+    "client/src/components/BetaNotice.tsx",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/shellParts.goal.test.tsx",
+    "client/src/components/AccountMenu.tsx"
+  ],
+  "note": "D-167 §6.2: shown on every signed-in page and the landing, so they move before the surfaces. Behaviour unchanged, including cookie consent and applyAnalyticsConsent. Oct 23 finding (Main, from the AYO-8 kit/settings 390px capture): the existing AppShell chrome duplicates the bell/profile affordances at mobile width (bell+profile left, bell right); whole-app scope, not any surface worker’s bug. The dedup fix is a candidate for this row’s scope and must not change auth behaviour. D-231 (Oct 28, unblock ruling): status moved to owner. PR #767 is a draft under an explicit owner hold (owner comments on #767: 6454185406, 6463784167, 6465559515, 6468051896, 6468097061, 6468614231, 6472224583) and no session may merge, make ready, revert, edit or mark it Landed, or renew its landing lease. Exact head 7d6d6498 has required CI green, so the pending work is acceptance, not repair. Packet 6.2 asks for goal primitives and tokens, but the four components import no components/goal module and the boundary test admits a moved surface only via MOVED_SURFACES (client/src/components/goal/goalBoundary.test.ts:14), a file owned by the open D-090-BYOR draft #632 together with this row's packet GOAL_UI_COVERAGE.md; the owner requires his own acknowledgment before any boundary change. No dependsOn edge is added: whether this row takes the boundary entries after #632 lands or the owner acknowledges them now is the open question (D-223 (1)). Owner question, one: accept the shell parts at the carrier and acknowledge the MOVED_SURFACES registration so the row returns to todo and lands, or keep the hold, and in that answer say whether the boundary entries land here or after #632. Until he answers the row waits in owner and nothing lands. Nov 9 temporary D-057 handoff (packet §0b.8c): only client/src/components/AccountMenu.tsx are temporarily serialized to D-057 for its code_required navigation repair. This row retains its original branch, code, other paths, status, findings and all owner/product holds. These paths return through a separately reviewed registry restoration after D-057 is landed, before this row resumes runtime work; first normally merge D-057/current main and preserve both changes. No dependency or blanket takeover. See §0b.8c for conditional entry, stale coordinator hold qualification and unpublished-work limits. D-333 (2), owner in session Nov 13: \"Release shell parts only\". This answers D-231 (6) and D-332 (b); the row is todo. Boundary: none of the four parts imports components/goal (measured on #767, comment 6481802315), so goalBoundary.test.ts needs no MOVED_SURFACES entry for the carrier as it stands, and CookieConsent.tsx is already on the goalPagesBoundary.test.ts AUDITED list as goal-styled; a revision that imports a goal primitive stops and asks for that widening (D-200). Route: Tier 2, so it lands on green required CI with no separate review (D-200 (4)); merge current main first (the branch is far behind), keep the D-057 code_required navigation fix in AccountMenu.tsx, which returns to this row by the D-057 §0b.8c registry restoration (D-333 (7)). The duplicate bell at 390 needs GoalShell.tsx/AppShell.tsx and is not this row's (owned by D-222-referral-count-shell's shell files)."
+}

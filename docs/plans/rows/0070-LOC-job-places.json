@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-universal.md",
+  "syncedTo": "D-501",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "LOC-job-places",
+  "tier": 1,
+  "dependsOn": [
+    "LOC-gazetteer"
+  ],
+  "title": "Match every job's location text to places so searches work up the hierarchy (India finds Bengaluru jobs, Karnataka finds Bengaluru, Remote matches remote roles), set at job sync (D-464)",
+  "lane": "loc-job-places",
+  "branch": "agent/queue/loc-job-places",
+  "owns": [
+    "server/jobPlaces.ts",
+    "server/jobPlaces.test.ts",
+    "server/jobSources/sync.ts",
+    "docs/plans/SEARCH-universal.md"
+  ],
+  "note": "Parses board location strings ('Bengaluru, India', 'SF', 'Remote - EMEA', 'USA') into city/region/country/remote place ids at sync; search filters by any level. A stored column is a separate Tier 1 migration row registered first (next free SQL number); until then compute on read for the page served. An unparsed location stays shown as written and matches by text, never dropped."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "REL-webhook-auth-alarm",
+  "title": "A Chargebee webhook refused for its secret is recorded, sent to Sentry and flagged by the daily money check (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 1,
+  "lane": "payments-ops",
+  "branch": "agent/queue/rel-webhook-auth-alarm",
+  "status": "done",
+  "syncedTo": "D-313",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "server/webhookAuthAlarm.ts",
+    "server/webhookAuthAlarm.test.ts",
+    "server/chargebeeRoutes.ts (switch only)",
+    "server/chargebeeRoutes*.test.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck*.test.ts"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "SENTRY-dec3",
+  "title": "Fix the recurring production errors in the Dec 3 Sentry list: a page that fails to load after a deploy reloads once, the health probes stop creating performance issues, and the scheduled-job health read uses one query",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SENTRY-dec3.md",
+  "tier": 2,
+  "lane": "sentry-dec3",
+  "branch": "agent/queue/sentry-dec3",
+  "status": "done",
+  "syncedTo": "D-465",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/lazyWithReload.ts",
+    "client/src/lib/lazyWithReload.test.tsx",
+    "client/src/App.tsx",
+    "client/src/main.tsx",
+    "server/sentry.ts",
+    "server/sentry.test.ts",
+    "server/healthRoutes.ts",
+    "server/jobRunStore.ts",
+    "server/jobRunStore.test.ts",
+    "server/healthRoutes.jobs.test.ts",
+    "e2e/job-health-read.e2e.ts",
+    "docs/plans/SENTRY-dec3.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner's production Sentry screenshot, Dec 3. P1: 88 events of 'Failed to fetch dynamically imported module' on /referrer-home (old tab after a deploy). Behaviour-preserving; no switch."
+}

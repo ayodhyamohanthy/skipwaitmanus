@@ -1,0 +1,20 @@
+{
+  "id": "MONEY-sandbox-topup-ledger",
+  "title": "The daily money check flags wallet 128 (cycle 2026-12 expected 1, actual 3): confirm it is the sandbox seeker and record the D-393 sandbox free top-up as a keyed ledger row (D-458)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "money-sandbox-topup-ledger",
+  "branch": "agent/queue/money-sandbox-topup-ledger",
+  "status": "done",
+  "syncedTo": "D-458",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/sandboxTopUp.test.ts",
+    "shared/sandboxRequests.ts",
+    "docs/plans/D-048-phase-3-split.md"
+  ],
+  "note": "Found in the owner's Dec 3 money-check capture. Request creation tops the sandbox seeker's monthlyCreditsRemaining up to FREE_MONTHLY_ALLOWANCE with no tokenTransactions row (server/db.ts, D-393 comment), breaking 'every move is a keyed row' and making getCreditLedgerAudit report a mismatch. Fix the generator, not the audit: write one keyed top-up row (sandbox only, idempotent per request) so the cycle bucket reconciles; never change real seekers' allowance. Red-first: a sandbox spend after a top-up leaves the audit with zero mismatches; a non-sandbox seeker gets no top-up. First confirm user 128 is the sandbox seeker via the admin users page (owner) or a read-only query; if it is not, stop and report: that would be a real leak.",
+  "epic": "ROADMAP"
+}

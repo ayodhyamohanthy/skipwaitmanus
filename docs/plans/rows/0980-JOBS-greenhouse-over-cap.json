@@ -1,0 +1,20 @@
+{
+  "row": "JOBS-greenhouse-over-cap",
+  "packet": "docs/plans/JOBS-greenhouse-over-cap.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "JOBS-greenhouse-over-cap",
+  "title": "A Greenhouse board over the 25 MB cap is re-read without descriptions instead of failing",
+  "tier": 2,
+  "lane": "jobs-greenhouse-over-cap",
+  "branch": "agent/instinct/jobs-greenhouse-over-cap",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/JOBS-greenhouse-over-cap.md",
+    "docs/plans/assignments.json",
+    "server/jobSources/greenhouse.ts",
+    "server/jobSources/greenhouse.test.ts"
+  ],
+  "note": "SpaceX is the one failing Greenhouse source of 128: 40 MB board vs the 25 MB cap. Fallback read without descriptions."
+}

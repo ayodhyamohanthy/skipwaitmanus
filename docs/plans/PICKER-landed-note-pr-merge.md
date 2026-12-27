@@ -23,7 +23,7 @@
   - the same note with a merged PR whose merge changed code is a build landing as today;
   - a note naming an unknown PR or a PR with no readable merge commit stays fail-open;
   - the existing D-1125 fixtures and D-1212 `reportMergeSha` fixtures keep their results.
-- **`docs/plans/PICKER-landed-note-pr-merge.md`**, **`docs/plans/tasks/1494-PICKER-landed-note-pr-merge.json`**, **`docs/plans/assignments.json`** — row state only.
+- **`docs/plans/PICKER-landed-note-pr-merge.md`**, **`docs/plans/tasks/1495-PICKER-landed-note-pr-merge.json`**, **`docs/plans/assignments.json`** — row state only.
 
 ## Never
 

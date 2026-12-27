@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-llms-location-live.md",
+  "syncedTo": "D-628",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 3,
+  "dependsOn": [],
+  "id": "AGENT-llms-location-live",
+  "title": "llms.txt still calls the live public location lookup under construction and a planned endpoint: document GET /api/locations?q= as live and truthful (D-443, D-153, issue #1930)",
+  "lane": "agent-llms-location-live",
+  "branch": "agent/queue/agent-llms-location-live",
+  "owns": [
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-llms-location-live.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-628 CEO review (D-443, D-464, D-153): live GET https://skipwait.me/api/locations?q=lond and ?q=remote answer 200 cache-control: no-store with suggestions; missing or blank q answers 400 Invalid location search; LOC-typeahead merged as PR #2313 (750465de1) on 2026-12-09. client/public/llms.txt:62 still says Location suggestions are under construction (LOC-typeahead; release availability unverified) ... Check availability before depending on this planned endpoint. Rewrite line 62 as the live endpoint fact: live, public, read-only and no-store, at most 10 strictly validated { id, kind, label } suggestions from bundled GeoNames including Remote and Remote in <country>, no coordinates or private records, 60 calls per client per minute, invalid input 400, throttling 429 with Retry-After, unavailable data 503 rather than empty success, selected label editable free text up to 200 characters; remove under construction, release availability unverified, planned endpoint and Check availability; update scripts/llmsTxt.test.ts to pin the live wording and forbid those phrases on the line. Overlaps AGENT-ACT-withdraw (D-620) and AGENT-ACT-reconfirm-clarify (D-627), which also own client/public/llms.txt and scripts/llmsTxt.test.ts: keep all edits and merge current main before landing (D-309); do not change other llms.txt lines or runtime code, switch, env key, dependency, price, money, login, identity, privacy or legal text. Live llms.txt readback after the Pages deploy."
+}

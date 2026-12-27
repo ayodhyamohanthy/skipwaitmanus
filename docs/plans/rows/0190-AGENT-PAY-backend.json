@@ -1,0 +1,33 @@
+{
+  "id": "AGENT-PAY-backend",
+  "title": "Agent payment & spend grants: FOR UPDATE grant-budget spend enforcement and POST /api/agent/v1/checkout-intent via existing banded checkout (D-443, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "agent-pay-backend",
+  "branch": "agent/queue/agent-pay-backend",
+  "status": "done",
+  "syncedTo": "D-533",
+  "dependsOn": [
+    "AGENT-PAY-contracts",
+    "AGENT-PAY-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/agentPaymentGrants.ts",
+    "server/agentPaymentGrants.test.ts",
+    "server/seekerAgentRoutes.ts",
+    "AGENTS.md",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json",
+    "server/agentSendApproval.ts",
+    "server/db.ts",
+    "shared/assistant.ts",
+    "server/assistantApprovalCost.ts",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/GOAL_UI_COVERAGE.md"
+  ],
+  "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke. Built and tested locally: locked grant-budget admission, settings endpoint, checkout-intent proposals, deferred first-visibility recheck, approval-path enforcement; PR #2727; switch off until AGENT-PAY-release."
+}
