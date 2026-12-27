@@ -4,6 +4,7 @@
 // fetch on /terms or /privacy. Import it by its own path
 // ("@/components/goal/GoalStaticFrame"), not via components/goal/index.ts.
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { PublicHeader } from "@/components/nav/PublicNav";
 
 const FRAME_FOOTER = [
@@ -19,6 +20,10 @@ const FRAME_FOOTER = [
 ] as const;
 
 export type GoalStaticFrameProps = {
+  /** The route this frame is drawing, so the header can mark the current link. */
+  current?: string;
+  /** "reading" is the policy/guide column; "wide" the landing, plans and discovery width. */
+  width?: "reading" | "wide";
   /** One honest status line for the page (dot + text), e.g. "Free to read". */
   status?: string;
   children: ReactNode;
@@ -26,21 +31,26 @@ export type GoalStaticFrameProps = {
   chromeLang?: string;
   /** Where the header's Sign in link goes; defaults to the seeker sign-in (/sign-in). */
   signInHref?: string;
+  /** The page's own account control, where it owns the only one (the discovery pages). */
+  account?: ReactNode;
 };
 
-export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in" }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in", current, width = "reading", account }: GoalStaticFrameProps) {
+  // SHELL-by-state (owner ruling, 27 Dec 2026): one public frame, at the page's own width, for every
+  // route a signed-out visitor can reach. `width` is the only thing a page may vary, never the header.
+  const column = width === "wide" ? "max-w-[1120px] gdesk:px-8" : "max-w-3xl";
   return (
     <div className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-      <PublicHeader width="reading" signInHref={signInHref} lang={chromeLang} />
+      <PublicHeader current={current} width={width} signInHref={signInHref} lang={chromeLang} account={account} />
       {status ? (
-        <p className="mx-auto flex max-w-3xl items-center gap-2 px-5 pt-6 text-g-meta text-g-ink-2">
+        <p className={cn("mx-auto flex items-center gap-2 px-5 pt-6 text-g-meta text-g-ink-2", column)}>
           <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-g-ink-3" />
           {status}
         </p>
       ) : null}
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-8 outline-none">{children}</main>
+      <main id="main-content" tabIndex={-1} className={cn("mx-auto px-5 py-8 outline-none", column)}>{children}</main>
       <footer lang={chromeLang} className="border-t border-g-hairline">
-        <div className="mx-auto max-w-3xl px-5 py-8">
+        <div className={cn("mx-auto px-5 py-8", column)}>
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
             {FRAME_FOOTER.map(item => (
               <a key={item.href} href={item.href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">

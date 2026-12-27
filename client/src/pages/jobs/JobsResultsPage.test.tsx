@@ -72,9 +72,15 @@ describe("catalog jobs goal page", () => {
   });
 
   it("keeps the signed-in shortcut to the person's referral requests", async () => {
+    // SHELL-by-state (owner ruling, 27 Dec 2026): signed in, /jobs draws the app frame at every width, and
+    // the app frame carries My referrals in its own navigation (the desktop rail and the phone bar both
+    // render it, which is why this is findAll). The old assertion pinned the shortcut to the discovery
+    // header's account slot; that header no longer renders for a signed-in person, and a header-owned
+    // shortcut was the reason /jobs had two different frames depending on the window width.
     auth.isSignedIn = true;
     respond(); mount();
-    expect((await screen.findByRole("link", { name: "My referrals" })).getAttribute("href")).toBe("/requests");
+    const shortcuts = await screen.findAllByRole("link", { name: "My referrals" });
+    expect(shortcuts[0].getAttribute("href")).toBe("/requests");
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 

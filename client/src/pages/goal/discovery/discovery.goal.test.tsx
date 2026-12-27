@@ -522,7 +522,7 @@ describe("goal /jobs", () => {
     expect(go).toHaveBeenCalledWith("/start");
   });
 
-  it("gives the phone app-shell Roles nav link a 44px hit area (SEEKER-touch-targets)", async () => {
+  it("gives the Roles/Openings switcher a 44px hit area on a phone (SEEKER-touch-targets)", async () => {
     stubJobs();
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
     setMobileAppShellForTests(true);
@@ -531,7 +531,10 @@ describe("goal /jobs", () => {
       await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
       const roles = document.querySelector('nav[aria-label="Discover"] a[href="/jobs"]') as HTMLElement;
       expect(roles?.textContent).toBe("Roles");
-      expect(roles?.className).toContain("g-hit");
+      // SHELL-by-state (27 Dec 2026): Roles/Openings moved from the header into this switcher; the 44px phone
+      // target is min-h-11 (2.75rem) now rather than the old g-hit utility, and the desktop height relaxes
+      // through gdesk:min-h-9.
+      expect(roles?.className).toContain("min-h-11");
     } finally {
       setMobileAppShellForTests(null);
     }

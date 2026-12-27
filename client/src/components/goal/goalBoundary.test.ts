@@ -18,6 +18,8 @@ MOVED_SURFACES.add("components/ask/PitchBuilder.tsx");
 MOVED_SURFACES.add("components/referrer/InsiderPrepNoteCard.tsx");
 // D-193: new goal-native consent control, mounted only by the moved MyRequests page.
 MOVED_SURFACES.add("components/requests/ReconfirmRequest.tsx");
+// SHELL-by-state (27 Dec 2026): the frame chooser renders the goal frames by sign-in state, mounted by every moved page.
+MOVED_SURFACES.add("components/nav/StateShell.tsx");
 // D-332: retained request states use goal primitives, mounted only by the moved GoalLanded page.
 MOVED_SURFACES.add("components/requests/RequestStates.tsx");
 // D-332: the privacy policy's account-controls link uses GoalButton; legal text and destination are unchanged.

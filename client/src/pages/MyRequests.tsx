@@ -20,7 +20,7 @@ const RequestShareSheet = lazy(() => import("@/components/requests/RequestShareS
 const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
 const ReconfirmRequest = lazy(() => import("@/components/requests/ReconfirmRequest").then(module => ({ default: module.ReconfirmRequest })));
 const InterestedInYou = lazy(() => import("@/components/requests/InterestedInYou").then(module => ({ default: module.InterestedInYou })));
-import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { StateShell } from "@/components/nav/StateShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalListSection } from "@/components/goal/GoalListRow";
 import { GoalNum } from "@/components/goal/GoalNum";
@@ -285,7 +285,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const earlyRead = useRef(hasPrefetchedRequests()).current;
   const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyRead ? 0 : 300 });
 
-  const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
+  const shell = (body: ReactNode) => <StateShell current="/requests" active="asks" pageTitle="My referrals">{body}</StateShell>;
 
   if (!isLoaded) {
     return shell(

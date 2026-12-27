@@ -10,6 +10,7 @@ import { EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { planFamilyEntry, type PlanFamilyId } from "@shared/planFamily";
 import type { BandedSales } from "./bandedSales";
 import { planKey } from "./bandedSales";
+import { PlanApplicationForm } from "./PlanApplicationForm";
 
 /** Off state label, unchanged from the read-only page. */
 export const CHECKOUT_OFF_LABEL = "Checkout not switched on yet";
@@ -17,7 +18,6 @@ export const CAP_FULL_LABEL = "Founding places for this plan are taken";
 /** A quiet note while availability is unknown; the action itself never waits on the check. */
 export const OFFER_CHECKING_LABEL = "Checking availability…";
 export const OFFER_UNKNOWN_NOTE = "We check availability again before you pay.";
-const APPLY_EMAIL = "support@skipwait.me";
 
 const buttonBase = "g-hit flex w-full items-center justify-center rounded-[10px] border px-5 text-center text-g-small font-semibold";
 // Actions are 40px on desktop and 44px on phones (DESIGN.md controls and rule 15); the off-state box keeps its old size.
@@ -86,11 +86,16 @@ export function BandedPlanAction({ planId, sales, primary, offPrimary, earlyBird
   }
 
   // By application is static, so it never waited on the check either.
+  // PLAN-application-form (owner ruling, 27 Dec 2026): this was a mailto, which is not a form - it left the
+  // product, could not be tracked, and depended on the applicant's mail client. It opens a real form that posts
+  // to the existing feedback intake (see PlanApplicationForm).
   if (entry.byApplication || row?.byApplication) {
-    const subject = encodeURIComponent(`${entry.label} plan application`);
     return (
       <>
-        <a href={`mailto:${APPLY_EMAIL}?subject=${subject}`} className={actionClass(outlineButton)}>Apply</a>
+        <details className="group">
+          <summary className={`${actionClass(outlineButton)} cursor-pointer list-none`}>Apply</summary>
+          <PlanApplicationForm planLabel={entry.label} />
+        </details>
         {row ? <PlacesLeft planId={planId} count={row.foundingPlacesLeft} /> : null}
       </>
     );

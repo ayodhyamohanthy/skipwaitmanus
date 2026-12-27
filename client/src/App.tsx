@@ -12,7 +12,6 @@ import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import CookieConsent from "./components/CookieConsent";
@@ -75,8 +74,9 @@ const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
-const Plans = lazy(() => import("./pages/Plans"));
-const PlansV2 = lazy(() => import("./pages/PlansV2Connected"));
+// SHELL-by-state (27 Dec 2026): /plans picks its frame by sign-in state, so the page owns both the
+// switch and the shell in one lazy chunk (same reason as ReferrerHome below).
+const PlansRoute = lazy(() => import("./pages/PlansRoute"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Offline = lazy(() => import("./pages/Offline"));
 const OpportunityWall = lazy(() => import("./pages/OpportunityWall"));
@@ -254,9 +254,7 @@ function Router() {
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>
-          <Route path="/help">
-            <AppShell><Help /></AppShell>
-          </Route>
+          <Route path="/help" component={Help} />
           <Route path="/landed">
             <AppShell><Landed /></AppShell>
           </Route>
@@ -351,9 +349,7 @@ function Router() {
             <AppShell><ReferrerImpact /></AppShell>
           </Route>
           <Route path="/premium" component={Premium} />
-          <Route path="/plans">
-            <AppShell>{PLAN_FAMILY_V2_CLIENT ? <PlansV2 /> : <Plans />}</AppShell>
-          </Route>
+          <Route path="/plans" component={PlansRoute} />
           <Route path="/billing">
             <AppShell><Billing /></AppShell>
           </Route>

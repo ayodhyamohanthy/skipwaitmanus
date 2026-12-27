@@ -106,7 +106,8 @@ it.each(sessions)("reads the offer once after auth resolves an initially unknown
   expect(fetchMock.mock.calls.every(([, request]) => (request?.method ?? "GET") === "GET")).toBe(true);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryAllByRole("button", { name: /^(claim|buy)\b/i })).toEqual([]);
-  expect(screen.queryByRole("link", { name: "Apply" })).toBeNull();
+  // PLAN-application-form (27 Dec 2026): Apply is a form summary now, never a link out of the product.
+  expect(screen.queryByText("Apply")).toBeNull();
 });
 
 describe("PlansV2Connected early bird audience boundary (D-055, D-474)", () => {
@@ -140,7 +141,8 @@ describe("PlansV2Connected early bird audience boundary (D-055, D-474)", () => {
     expect(screen.getByText(EARLY_BIRD_OFFER_COPY.heading)).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Claim Early to Mid" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Claim Mid to Senior" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apply" })).toBeTruthy();
+    // PLAN-application-form (27 Dec 2026): the mailto link became a real form opened by this summary.
+    expect(screen.getByText("Apply")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/chargebee/banded/offer")).toBe(true);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     expect(auth.openSignIn).not.toHaveBeenCalled();

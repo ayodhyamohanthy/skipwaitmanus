@@ -340,6 +340,14 @@ export function GoalShell({
           ) : null}
         </div>
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
+          {/* SHELL-by-state (owner ruling, 27 Dec 2026): the app frame carries Pricing and Plans too, so a
+              signed-in person is never further from the price than a visitor is. They were only inside the
+              More menu, which is one tap and renders its links on open; this puts them in the rail, where the
+              public header has them. On a phone the More menu stays the door (the bar has no room). */}
+          <div className="flex items-center gap-3 px-3 pb-1 text-g-meta text-g-ink-2">
+            <a href="/pricing" aria-current={resolvedPath === "/pricing" ? "page" : undefined} className="inline-flex min-h-11 items-center hover:text-g-ink aria-[current=page]:font-semibold aria-[current=page]:text-g-ink">Pricing</a>
+            <a href="/plans" aria-current={resolvedPath === "/plans" ? "page" : undefined} className="inline-flex min-h-11 items-center hover:text-g-ink aria-[current=page]:font-semibold aria-[current=page]:text-g-ink">Plans</a>
+          </div>
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
           <DeferredMount ms={1200}><GoalMoreMenu variant="rail" radarHref={radarHref} /></DeferredMount>

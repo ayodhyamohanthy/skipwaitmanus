@@ -16,6 +16,8 @@ import GoalJobs from "./GoalJobs";
 const { auth, go, toast, openSignIn } = vi.hoisted(() => ({ auth: { isSignedIn: false }, go: vi.fn(), toast: vi.fn(), openSignIn: vi.fn() }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }),
+  // SHELL-by-state (27 Dec 2026): a signed-in /jobs now draws the app frame, which reads the user.
+  useUser: () => ({ user: null }),
   // The real SignInButton wraps its child in a <button> unless the child is a native button.
   SignInButton: ({ children }: { children: React.ReactNode }) => <button type="button" data-kit-sign-in onClick={() => openSignIn()}>{children}</button>,
 }));

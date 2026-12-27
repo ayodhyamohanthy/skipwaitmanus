@@ -28,6 +28,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { ASK_PREFILL_TTL_MS, clearAskPrefill, readAskPrefill, saveAskPrefill } from "@/lib/askPrefill";
+import { clearShellDraft, readAskShellDraft, writeAskShellDraft } from "@/lib/shellDraft";
 import { clearDiscoveryHandoff, readDiscoveryHandoff } from "./discoveryHandoff";
 import { clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
 import { defaultPinnedWorkIds, useAskWorkPieces } from "@/lib/askWorkPieces";
@@ -383,8 +384,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if ("fastTrackCompanySlug" in fields) return { fastTrackCompanySlug: fields.fastTrackCompanySlug, fastTrackAlias: fields.fastTrackAlias };
     return {};
   };
-  const [url, setUrl] = useState("");
-  const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
+  // SHELL-by-state (27 Dec 2026): the frame swap on sign-in remounts this page, so what the person typed is
+  // restored from the tab's draft rather than lost. A prefill or a remote draft still wins through the
+  // `current || ...` setters below, which only fill an empty field.
+  const [url, setUrl] = useState(() => readAskShellDraft()?.url ?? "");
+  const [reasons, setReasons] = useState<WhyMeReasons>(() => readAskShellDraft()?.reasons ?? ["", "", ""]);
+  // Keep the tab's draft in step with what is typed: the sign-in frame swap remounts this page, and the draft is
+  // what makes that invisible to the person. Cleared when the ask is sent or discarded.
+  useEffect(() => { writeAskShellDraft({ url, reasons }); }, [url, reasons]);
   // D-1162: the seeker's own edits, including a deliberately cleared field, outrank a late account draft.
   const reasonsEdited = useRef(false);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
@@ -619,6 +626,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setReasons(["", "", ""]);
       clearDiscoveryHandoff();
       clearAskPrefill(device());
+      clearShellDraft("ask");
     }
     previouslySignedIn.current = Boolean(isSignedIn);
   }, [isLoaded, isSignedIn, discoveredCompany]);
@@ -1049,6 +1057,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
       clearAskPrefill(device());
+      clearShellDraft("ask");
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();

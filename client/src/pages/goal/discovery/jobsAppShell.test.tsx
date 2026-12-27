@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-// MOBILE-app-shell (D-435 (1)): on a phone, /jobs uses the same app shell and
-// tab bar as every other app screen instead of a website header. Desktop, /wall
-// and switch-off keep the discovery frame.
+// SHELL-by-state (owner ruling, 27 Dec 2026, relayed by main): the frame follows sign-in state, not the window
+// width. Signed out, /jobs and /wall draw the one public frame at 390 and at 1280 alike, with Pricing and Plans in
+// its header; signed in, they draw the app frame at both widths so a phone keeps its tab bar. This supersedes the
+// MOBILE-app-shell rule (D-435 (1), on since D-459) for these two pages - the frame only. Roles and Openings stay
+// reachable as a switcher on the content, which is what the last cases here pin.
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setMobileAppShellForTests } from "@shared/mobileApp";
 import { DiscoveryFrame } from "./DiscoveryFrame";
 
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
+const { auth } = vi.hoisted(() => ({ auth: { isSignedIn: false } }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn }), useAuthOptional: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
@@ -22,68 +24,55 @@ const frame = (current: "/jobs" | "/wall") => (
   <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current={current}><p>Job list</p></DiscoveryFrame>
 );
 
-beforeEach(() => phone(true));
-afterEach(() => { cleanup(); setMobileAppShellForTests(null); vi.unstubAllGlobals(); });
+beforeEach(() => { auth.isSignedIn = false; phone(true); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("/jobs on a phone", () => {
-  it("switch off (the rollback): the discovery frame, no app shell", () => {
-    setMobileAppShellForTests(false);
+describe("/jobs signed out: one public frame at both widths", () => {
+  it.each([[true, "390"], [false, "1280"]])("phone=%s (%s) draws the public header, not the app shell", (isPhone) => {
+    phone(isPhone);
     render(frame("/jobs"));
     expect(screen.queryByTestId("goal-shell")).toBeNull();
     expect(screen.getByRole("link", { name: "skipwait.me home" })).toBeTruthy();
-  });
-
-  it("switch on: the app shell with Find active, the page body, and the Openings door kept", () => {
-    setMobileAppShellForTests(true);
-    render(frame("/jobs"));
-    expect(screen.getByTestId("goal-shell")).toBeTruthy();
-    const bar = document.querySelector("[data-goal-bottom-bar]") as HTMLElement;
-    expect(bar.querySelector('a[href="/explore"]')?.getAttribute("aria-current")).toBe("page");
+    const header = document.querySelector("header") as HTMLElement;
+    expect(header.querySelector('a[href="/pricing"]')).toBeTruthy();
+    expect(header.querySelector('a[href="/plans"]')).toBeTruthy();
     expect(screen.getByText("Job list")).toBeTruthy();
-    expect(document.querySelector('[data-skipwait-screen="job-explorer"]')).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Openings" }).getAttribute("href")).toBe("/wall");
   });
 
-  // SCORECARD-nav-shell (21 Dec 2026): the shell already carries the account control, so the page's
-  // own slot is not rendered again. It was the second "Sign in" the scorecard found on mobile /jobs.
-  it("switch on: one Sign in only - the shell's, never the page's as well", () => {
-    setMobileAppShellForTests(true);
+  it("keeps the page's one account control in that header, and only one", () => {
     render(
       <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current="/jobs" account={<button type="button">Sign in</button>}>
         <p>Job list</p>
       </DiscoveryFrame>,
     );
-    // The page's own slot is gone; the shell's controls are the only ones left (it renders the
-    // sidebar and the phone bar, one of which CSS hides).
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-    const pageRow = document.querySelector('[data-skipwait-screen="job-explorer"]') as HTMLElement;
-    expect(pageRow.querySelectorAll('a[href="/sign-in"]')).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Sign in" })).toHaveLength(1);
   });
+});
 
-  // SCORECARD-nav-shell: the shared header must not swallow the discovery pages' own doors. They were
-  // in the old bespoke header on a desktop too, and a reviewer caught them missing after the first cut.
-  it("desktop: the discovery header keeps Roles and Openings beside the site links", () => {
-    setMobileAppShellForTests(true);
-    phone(false);
-    render(frame("/wall"));
-    const header = document.querySelector("header") as HTMLElement;
-    expect(header.querySelector('a[href="/jobs"]')?.textContent).toBe("Roles");
-    expect(header.querySelector('a[href="/wall"]')?.textContent).toBe("Openings");
-    // ...and the site links the scorecard asked for are there too.
-    expect(header.querySelector('a[href="/pricing"]')).toBeTruthy();
-    expect(header.querySelector('a[href="/plans"]')).toBeTruthy();
-  });
-
-  it("switch on, desktop width: the discovery frame stays", () => {
-    setMobileAppShellForTests(true);
-    phone(false);
+describe("/jobs signed in: one app frame at both widths", () => {
+  it.each([[true, "390"], [false, "1280"]])("phone=%s (%s) draws the app shell", (isPhone) => {
+    auth.isSignedIn = true;
+    phone(isPhone);
     render(frame("/jobs"));
-    expect(screen.queryByTestId("goal-shell")).toBeNull();
+    expect(screen.getByTestId("goal-shell")).toBeTruthy();
+    expect(screen.getByText("Job list")).toBeTruthy();
+    expect(document.querySelector('[data-skipwait-screen="job-explorer"]')).not.toBeNull();
+  });
+});
+
+describe("Roles and Openings stay reachable on the content", () => {
+  it("/jobs: the switcher marks Roles and links to Openings", () => {
+    render(frame("/jobs"));
+    const nav = screen.getByRole("navigation", { name: "Discover" });
+    expect(nav.querySelector('a[href="/jobs"]')?.getAttribute("aria-current")).toBe("page");
+    expect(nav.querySelector('a[href="/wall"]')?.textContent).toBe("Openings");
   });
 
-  it("switch on: /wall keeps its own frame", () => {
-    setMobileAppShellForTests(true);
+  it("/wall: the same switcher, marking Openings", () => {
+    window.history.replaceState(null, "", "/wall");
     render(frame("/wall"));
-    expect(screen.queryByTestId("goal-shell")).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Discover" });
+    expect(nav.querySelector('a[href="/wall"]')?.getAttribute("aria-current")).toBe("page");
+    expect(nav.querySelector('a[href="/jobs"]')?.textContent).toBe("Roles");
   });
 });

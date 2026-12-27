@@ -98,8 +98,8 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(screen.getAllByText("Checking availability…").length).toBe(PLAN_FAMILY.filter(plan => !plan.byApplication).length);
     expect(buyIn("Early to Mid")).toBeTruthy();
     expect(buyIn("Mid to Senior")).toBeTruthy();
-    // By application never needed the check: it keeps its Apply link.
-    expect(within(card("Senior to Executive")).getByRole("link", { name: "Apply" })).toBeTruthy();
+    // By application never needed the check: it keeps its Apply action, now a form summary (27 Dec 2026).
+    expect(within(card("Senior to Executive")).getByText("Apply")).toBeTruthy();
     expect(screen.queryAllByText("Checkout not switched on yet")).toEqual([]);
     // One black commit on the page (DESIGN.md rule 1), on the featured plan while the answer is unknown.
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
@@ -193,8 +193,14 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     await waitFor(() => expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid")).toBeTruthy());
     expect(buyIn("Mid to Senior")).toBeTruthy();
     expect(buyIn("Senior to Executive")).toBeNull();
-    const apply = within(card("Senior to Executive")).getByRole("link", { name: "Apply" });
-    expect(apply.getAttribute("href")).toMatch(/^mailto:/);
+    // PLAN-application-form (owner ruling, 27 Dec 2026): this assertion used to require a mailto. That pinned
+    // the behaviour being replaced - an application that left the product through the applicant's mail client
+    // and could not be tracked - so it now requires the form that replaced it: a summary labelled Apply that
+    // opens real fields, and no mailto anywhere in the card.
+    const apply = within(card("Senior to Executive")).getByText("Apply");
+    expect(apply.tagName).toBe("SUMMARY");
+    expect(apply.closest("details")?.querySelector("form")).not.toBeNull();
+    expect(within(card("Senior to Executive")).queryByText(/mailto/i)).toBeNull();
     expect(within(card("Early to Mid")).getByTestId("places-left-early_to_mid").textContent).toBe("412");
     expect(within(card("Mid to Senior")).getByTestId("places-left-mid_to_senior").textContent).toBe("9");
     expect(within(card("Senior to Executive")).getByTestId("places-left-senior_to_executive").textContent).toBe("3");

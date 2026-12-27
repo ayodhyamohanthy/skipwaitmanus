@@ -80,6 +80,8 @@ const renderResults = (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  // SHELL-by-state (27 Dec 2026): /explore keeps its uncommitted query in the tab's shell draft across a remount.
+  sessionStorage.clear();
   window.history.replaceState({}, "", "/");
   reach.enabled = false;
   reach.search = "";

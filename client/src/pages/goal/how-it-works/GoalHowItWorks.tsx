@@ -3,20 +3,22 @@
 // figures and their Jobvite source are the same words in both places. Linked, prerendered and in the
 // sitemap only while MOBILE_LANDING_V2 is on.
 import { Link } from "wouter";
-import { PublicHeader } from "@/components/nav/PublicNav";
+import { StateShell } from "@/components/nav/StateShell";
 import { GoalButton, GoalNextStep } from "@/components/goal";
 import { HOW_IT_WORKS } from "@shared/landingContent";
-import { LandingFooter, LandingProofSections } from "./LandingProofSections";
+import { LandingProofSections } from "./LandingProofSections";
 import { PublicProof } from "@/pages/goal/home/PublicProof";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export default function GoalHowItWorks() {
   useGoalPageTitle("howItWorks");
   return (
-    <div className="g-scope min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-how-it-works">
-      <PublicHeader current="/how-it-works" width="wide" />
-      {/* A11Y-public-one-main: the page's single main landmark, target of the skip link (#main-content). */}
-      <main id="main-content" tabIndex={-1} className="outline-none">
+    // SHELL-by-state (owner ruling, 27 Dec 2026): the frame owns the header, the one main landmark and the
+    // footer, at both widths and in both sign-in states. The page supplies its sections only - its own
+    // <main> and LandingFooter are gone, because a second main landmark and a second footer is what the
+    // frame exists to prevent.
+    <StateShell current="/how-it-works" width="wide" pageTitle="How it works">
+      <div className="g-scope font-g-sans text-g-ink" data-testid="goal-how-it-works">
         <section className="border-b border-g-hairline">
           <div className="mx-auto max-w-[1120px] px-5 pb-10 pt-10 gdesk:px-8 gdesk:pb-16 gdesk:pt-16">
             <h1 className="text-[36px] font-semibold leading-[1.02] tracking-[-0.04em] gdesk:text-[56px]">{HOW_IT_WORKS.h1}</h1>
@@ -32,8 +34,7 @@ export default function GoalHowItWorks() {
         </section>
         <PublicProof />
         <LandingProofSections />
-      </main>
-      <LandingFooter />
-    </div>
+      </div>
+    </StateShell>
   );
 }

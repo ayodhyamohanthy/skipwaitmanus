@@ -17,7 +17,7 @@
 import { useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
-import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
+import { StateShell } from "@/components/nav/StateShell";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
@@ -78,7 +78,7 @@ export default function GoalPricing() {
   }, [route]);
   return (
     <div data-goal-page="pricing" data-skipwait-screen="pricing">
-      <GoalStaticFrame>
+      <StateShell current="/pricing" width="wide" pageTitle="Pricing">
         <div className="grid gap-6">
           <GoalBreadcrumbs path={PATH} />
           <section>
@@ -116,7 +116,7 @@ export default function GoalPricing() {
             </p>
           </section>
         </div>
-      </GoalStaticFrame>
+      </StateShell>
     </div>
   );
 }

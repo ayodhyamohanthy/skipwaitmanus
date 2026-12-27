@@ -70,6 +70,9 @@ const jobCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.ma
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
 
 beforeEach(() => {
+  // SHELL-by-state (27 Dec 2026): /explore keeps its uncommitted query in the tab's shell draft across a remount,
+  // which is the behaviour the page wants; each case here starts without one.
+  sessionStorage.clear();
   flags.typeahead = true;
   flags.jobs = undefined;
   events.length = 0;

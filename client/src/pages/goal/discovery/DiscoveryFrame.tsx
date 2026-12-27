@@ -1,34 +1,22 @@
 // The goal frame for the two public discovery pages (/wall, /jobs), which sit
-// outside the app shell (App.tsx is not this row's file). The one public header
-// (PublicHeader: brand, the site links, one account control), the two sibling
-// doors, and the page body. It fetches nothing itself.
-// SCORECARD-nav-shell (21 Dec 2026): on a phone /jobs joins the app shell, which
-// already carries the account control, so the page's own slot is gone - it was
-// the second "Sign in" the scorecard found on mobile /jobs.
+// outside the app routes. It fetches nothing itself.
+// SHELL-by-state (owner ruling, 27 Dec 2026): the frame follows sign-in state, not the window width, and
+// the header carries the one public link set - Roles and Openings no longer replace Jobs here, because a
+// header that differs by page is the inconsistency this row exists to remove.
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
 import { QuietBoundary } from "@/components/app-states/QuietBoundary";
-import { GoalAppShell } from "@/components/goal/GoalAppShell";
-import { PUBLIC_NAV_LINKS, PublicHeader, type PublicNavLink } from "@/components/nav/PublicNav";
-import { usePhoneAppShell } from "@/components/goal/mobileAppShell";
+import { StateShell } from "@/components/nav/StateShell";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 
 const ReferrerFindNudge = lazyWithReload(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
 
-/**
- * SCORECARD-nav-shell: the discovery pages keep their own two doors beside the site links - Roles and
- * Openings - on a desktop as well as a phone. The site link set already carries Jobs at the same address,
- * so it is replaced here by the door name these pages use rather than shown twice.
- */
-const DISCOVERY_LINKS: readonly PublicNavLink[] = [
-  ...PUBLIC_NAV_LINKS.filter(link => link.href !== "/jobs"),
-  { href: "/jobs", label: "Roles", phoneRow: true },
-  { href: "/wall", label: "Openings", phoneRow: true },
-];
-
 export function DiscoveryFrame({ screen, page, current, account, children }: { screen: string; page: string; current: "/jobs" | "/wall"; account?: ReactNode; children: ReactNode }) {
-  // MOBILE-app-shell (D-435 (1), on since D-459): on a phone /jobs joins the app shell and its tab bar (Find).
-  const appShell = usePhoneAppShell() && current === "/jobs";
+  // SHELL-by-state (owner ruling, 27 Dec 2026): the frame follows sign-in state, not the window width.
+  // Signed out, /jobs draws the one public header at 390 and at 1280 alike (it used to be the public
+  // header on a desktop and the phone app frame at 390, which is the width flip the scorecard measured).
+  // Signed in, it draws the app frame at both widths, so a phone keeps its tab bar. This supersedes the
+  // MOBILE-app-shell rule (D-435/D-459) for this page only.
   // Don't fetch the nudge for visitors. Once mounted, it must see sign-out to clear the prior account's dismissal and cache.
   const { isLoaded, isSignedIn } = useAuth();
   const [loadNudge, setLoadNudge] = useState(isLoaded && isSignedIn);
@@ -40,27 +28,33 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
       <Suspense fallback={null}><ReferrerFindNudge /></Suspense>
     </QuietBoundary>
   ) : null;
-  if (appShell) {
-    return (
-      <GoalAppShell active="find" pageTitle="Roles">
-        <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-4 font-g-sans text-g-body text-g-ink">
-          <div className="mb-4 flex items-center gap-4">
-            <nav aria-label="Discover" className="flex items-center gap-4 text-g-meta text-g-ink-2">
-              <a href="/jobs" aria-current="page" className="g-hit inline-flex min-h-11 items-center text-g-ink underline decoration-g-ink underline-offset-[6px]">Roles</a>
-              <a href="/wall" className="inline-flex min-h-11 items-center hover:text-g-ink">Openings</a>
-            </nav>
-          </div>
-          {/* D-057-referrer-continuity.find: mounted once here; the phone /jobs GoalAppShell above is not a Find path. */}
-          {nudge}
-          {children}
-        </div>
-      </GoalAppShell>
-    );
-  }
   return (
-    <div data-skipwait-screen={screen} data-goal-page={page} className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-      <PublicHeader current={current} width="wide" account={account} links={DISCOVERY_LINKS} />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8">{nudge}{children}</main>
-    </div>
+    <StateShell current={current} active="find" pageTitle="Roles" account={account}>
+      <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 font-g-sans text-g-body text-g-ink gdesk:px-5 gdesk:pt-8">
+        {/* MAIN-ruling (27 Dec 2026): Roles and Openings are two views of one thing, so they are a local
+            switcher on the content rather than two extra links in the global header. Taking them out of the
+            header must never take the route out of navigation: /wall stays one tap from /jobs here, in both
+            frames and at both widths. */}
+        <nav aria-label="Discover" className="mb-4 inline-flex items-center gap-1 rounded-g-control border border-g-hairline bg-g-surface p-1 text-g-meta">
+          <a
+            href="/jobs"
+            aria-current={current === "/jobs" ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-g-control px-3 text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink aria-[current=page]:bg-g-ink aria-[current=page]:text-g-surface gdesk:min-h-9"
+          >
+            Roles
+          </a>
+          <a
+            href="/wall"
+            aria-current={current === "/wall" ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-g-control px-3 text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink aria-[current=page]:bg-g-ink aria-[current=page]:text-g-surface gdesk:min-h-9"
+          >
+            Openings
+          </a>
+        </nav>
+        {/* D-057-referrer-continuity.find: mounted once here, in both frames. */}
+        {nudge}
+        {children}
+      </div>
+    </StateShell>
   );
 }

@@ -133,6 +133,9 @@ const expectNoQueryInEvents = (query: string) => {
 };
 
 beforeEach(() => {
+  // SHELL-by-state (27 Dec 2026): /explore keeps its uncommitted query in the tab's shell draft so the sign-in
+  // frame swap cannot lose it. That is global state, so every case starts without one.
+  sessionStorage.clear();
   flag.on = false;
   flag.request = false;
   events.length = 0;
@@ -459,6 +462,9 @@ describe("switch on: typeahead on /explore", () => {
     expect(within(intelList).getAllByRole("option")[0].textContent).toContain("Intel");
     expect(within(intelList).getAllByRole("option")[0].textContent).toContain("intel.com");
     cleanup();
+    // SHELL-by-state (27 Dec 2026): a second mount in the same case would otherwise restore the first mount's
+    // query from the tab's shell draft, which is the behaviour /explore wants and not what this case is testing.
+    sessionStorage.clear();
     const beyond = { slug: "beyond-reach-labs", name: "Beyond Reach Labs", initials: "BR", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["beyondreachlabs.com"] };
     stub(q => ({ status: 200, body: q === "EY" ? { companies: [beyond], discovered: [{ name: "Ernst & Young", domain: "ey.com", source: "wikidata" }] } : { companies: [], discovered: [] } }));
     renderExplore();

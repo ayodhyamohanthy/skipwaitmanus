@@ -15,7 +15,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { StateShell } from "@/components/nav/StateShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
 import { GoalCompanyRow } from "@/components/goal/GoalListRow";
@@ -25,6 +25,7 @@ import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/g
 import { useIsDesktop } from "@/components/goal/useIsDesktop";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { readExploreShellDraft, writeExploreShellDraft } from "@/lib/shellDraft";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
@@ -125,7 +126,10 @@ export default function Explore() {
   // draft; picking another one starts empty instead of carrying its link and reasons.
   const formCompany = useRef<string | null>(selectedSlug);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
-  const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
+  // SHELL-by-state (27 Dec 2026): the frame swap on sign-in remounts this page, so a search that has not been
+  // committed to the URL yet is restored from the tab's draft instead of vanishing. A committed ?q= still wins.
+  const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? readExploreShellDraft()?.query ?? "");
+  useEffect(() => { writeExploreShellDraft({ query }); }, [query]);
   // EXPLORE-directory-chunk (D-590): the directory shows 24 rows at a time; a query or function change resets the chunk.
   const [visibleCount, setVisibleCount] = useState(DIRECTORY_CHUNK_SIZE);
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
@@ -475,7 +479,8 @@ export default function Explore() {
   }
 
   return (
-    <GoalAppShell
+    <StateShell
+      current="/explore"
       active="find"
       pageTitle="Find a referral"
       drawer={company ? (
@@ -614,7 +619,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-    </GoalAppShell>
+    </StateShell>
   );
 }
 
@@ -656,6 +661,10 @@ function CompanyTypeahead({ value, onChange, search, invalidId, unlisted, onOpen
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
+  // SHELL-by-state (27 Dec 2026): a query restored from the tab's draft after the sign-in frame swap is the
+  // person's own text, not a fresh keystroke, so it must not pop the suggestion list open under them. The list
+  // opens on the first edit of this mount, which is also what a first visit does.
+  const [typed, setTyped] = useState(false);
   // A discovered (worldwide, not-in-directory) candidate the seeker picked; it confirms before acting.
   const [confirm, setConfirm] = useState<DiscoveredCompany | null>(null);
   const recordReach = useReachTelemetry();
@@ -665,7 +674,7 @@ function CompanyTypeahead({ value, onChange, search, invalidId, unlisted, onOpen
   const noMatch = unlisted;
   // SEARCH-top-employer-first (D-797): merge directory suggestions and discovered companies by match quality.
   const options = orderCompanyOptions(query, suggestions, discovered);
-  const open = !dismissed && !confirm && options.length > 0;
+  const open = typed && !dismissed && !confirm && options.length > 0;
 
   useEffect(() => { setActive(-1); }, [query, suggestions, discovered]);
   useEffect(() => { setConfirm(null); }, [query]);
@@ -718,7 +727,7 @@ function CompanyTypeahead({ value, onChange, search, invalidId, unlisted, onOpen
         autoComplete="off"
         value={value}
         placeholder="Job title, company or job link"
-        onChange={event => { setDismissed(false); onChange(event.target.value); }}
+        onChange={event => { setDismissed(false); setTyped(true); onChange(event.target.value); }}
         onKeyDown={onKeyDown}
         className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3"
       />
