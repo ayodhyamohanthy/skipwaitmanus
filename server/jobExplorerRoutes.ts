@@ -1,6 +1,8 @@
 // Public catalog projection only. The source switch stays off until its separate release.
 import type { Express } from "express";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
+import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
+import { incrementFunnelStep } from "./funnelCounter";
 import { createJobExplorerStore, JobExplorerUnavailableError, JOB_SITEMAP_PAGE_SIZE, type JobExplorerStore } from "./jobExplorerStore";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
@@ -11,6 +13,8 @@ export interface JobExplorerRouteDeps {
   enabled?: () => boolean;
   now?: () => number;
   reportError?: (error: Error, context: { route: string; failure: Failure }) => void;
+  /** FUNNEL-drawer-open: one aggregate row per served search. Closed labels only, never the words. */
+  countSearch?: (source: JourneySource, device: JourneyDevice, nowMs: number) => Promise<boolean> | boolean;
 }
 
 const ROUTE = "/api/jobs/results";
@@ -25,6 +29,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
   const enabled = deps.enabled ?? (() => JOBS_RESULTS_V2);
   const now = deps.now ?? (() => Date.now());
   const reportError = deps.reportError ?? captureServerError;
+  const countSearch = deps.countSearch ?? ((source: JourneySource, device: JourneyDevice, at: number) => incrementFunnelStep("search_executed", source, device, at));
   const hits = new Map<string, { start: number; count: number }>();
   let calls = 0;
 
@@ -53,6 +58,15 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       return res.status(429).json({ error: "Too many job searches. Wait a minute and try again." });
     }
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { start: hit.start, count: hit.count + 1 });
+
+    // FUNNEL-drawer-open: a valid, admitted search is counted here, on the server, so the count does
+    // not depend on the page staying open to report it. It is counted before the store read on
+    // purpose: a search that then fails to load still happened, and a counter that only fired on
+    // success would make the catalog look healthier than it is. Crawlers are dropped, the words are
+    // never touched, and a counter failure is swallowed so it can never fail a search.
+    if (!isBotUserAgent(req.get("user-agent"))) {
+      try { void countSearch(classifySource(req.get("referer"), req.get("host")), classifyDevice(req.get("user-agent")), at); } catch { /* best effort */ }
+    }
 
     const fail = (status: 500 | 503, failure: Failure) => {
       res.locals.errorReported = true;

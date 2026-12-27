@@ -4,7 +4,8 @@
 // the cost line beside Send ask from the first moment. The parent owns the
 // form state, so closing the drawer keeps the draft.
 import { FileText, Info, Lock } from "lucide-react";
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { reportFunnelStep } from "@/lib/funnelStep";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalDrawer } from "@/components/goal/GoalDrawer";
@@ -146,6 +147,11 @@ const sentenceStop = (line: string): string => (/[.!?]$/.test(line) ? "" : ".");
 
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
+  // FUNNEL-drawer-open: one count per opening, so the cohort that opens the drawer and leaves is visible. Signed out
+  // included on purpose - that is the person this counter exists for, and it is why the endpoint is public.
+  useEffect(() => {
+    if (props.open) reportFunnelStep("ask_drawer_opened");
+  }, [props.open]);
   const isPostSelected = Boolean(props.isPostSelected || props.postSelection?.opportunityId);
   // FIRSTVISIT-drafts-keep (§2.26): the phone sheet gives the form room by collapsing the long refund
   // paragraph into one line and a link to the refund policy; desktop keeps the full paragraph.
