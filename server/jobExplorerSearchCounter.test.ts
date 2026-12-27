@@ -36,7 +36,9 @@ function mount(overrides: Partial<JobExplorerRouteDeps> = {}) {
 }
 
 const response = () => {
-  const res = { set: vi.fn(), status: vi.fn(), json: vi.fn() };
+  // `locals` is part of the response object the route touches: fail() marks res.locals.errorReported so the error
+  // handler does not report the same failure twice. The stub carries it so the route can run; no assertion changes.
+  const res = { locals: {} as Record<string, unknown>, set: vi.fn(), status: vi.fn(), json: vi.fn() };
   res.set.mockReturnValue(res);
   res.status.mockReturnValue(res);
   res.json.mockReturnValue(res);
