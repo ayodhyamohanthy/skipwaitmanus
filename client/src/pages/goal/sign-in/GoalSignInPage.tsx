@@ -10,6 +10,7 @@ import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { safeReturnTo } from "@/lib/referrerSignIn";
@@ -67,17 +68,25 @@ function searchParam(name: string): string | null {
 }
 
 /**
- * REFER-signin-existing-session (D-1421): the live session when /sign-in is mounted under
- * AuthProvider. Unit tests that mount the page alone (no provider) are treated as a signed-out
- * visit, exactly as before this change.
+ * REFER-signin-existing-session (D-1421): the live session and referrer verdict when /sign-in is
+ * mounted under its providers. Unit tests that mount the page alone (no AuthProvider or React
+ * Query client) are treated as a signed-out, unverified visit, exactly as before this change.
  */
-function useSignInSession(): { isLoaded: boolean; isSignedIn: boolean } {
+function useSignInSession(): { isLoaded: boolean; isSignedIn: boolean; referrerVerified: boolean } {
+  let session = { isLoaded: false, isSignedIn: false };
   try {
     const { isLoaded, isSignedIn } = useAuth();
-    return { isLoaded, isSignedIn };
+    session = { isLoaded, isSignedIn };
   } catch {
-    return { isLoaded: false, isSignedIn: false };
+    /* outside AuthProvider (unit tests): signed-out visit */
   }
+  let referrerVerified = false;
+  try {
+    referrerVerified = useReferrerAccess().status === "verified";
+  } catch {
+    /* no Auth/Query provider (unit tests): no verified verdict */
+  }
+  return { ...session, referrerVerified };
 }
 
 /** D-406: an emailed sign-in link opens /sign-in with the email and code in the fragment. */
@@ -96,7 +105,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
   useGoalPageTitle("signIn");
-  const { isLoaded, isSignedIn } = useSignInSession();
+  const { isLoaded, isSignedIn, referrerVerified } = useSignInSession();
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");
@@ -117,11 +126,14 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
   // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
   const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
-  // REFER-signin-existing-session (D-1421): a /sign-in visit opened with a live session skips the
-  // form and lands where a completed sign-in goes for the chosen side. Only the state on arrival
-  // counts: a session that becomes signed in during this visit keeps the form's own save steps
-  // (GoalReferrerCodeForm / GoalSeekerForm), and the passkey completion load, the emailed-link
-  // confirm and signed-out rendering stay unchanged.
+  // REFER-signin-existing-session (D-1421, amended): a /sign-in visit opened with an already
+  // verified referrer session skips the form and lands where a completed sign-in goes. Only the
+  // state on arrival counts: a session that becomes signed in during this visit keeps the form's
+  // own save steps (GoalReferrerCodeForm / GoalSeekerForm). A signed-in session whose referrer
+  // verdict is not "verified" (unverified, code_required, checking, error) keeps the work-email
+  // form, because the share, invite and email-review step-up panels send it here to verify a work
+  // email by code and a redirect would loop back to the same panel. The seeker side, the passkey
+  // completion load, the emailed-link confirm and signed-out rendering stay unchanged.
   const arrivedSignedIn = useRef<boolean | null>(null);
   if (isLoaded && arrivedSignedIn.current === null) arrivedSignedIn.current = Boolean(isSignedIn);
   const existingSession = arrivedSignedIn.current === true;
@@ -129,8 +141,9 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const passkeyCompletion = searchParam("completion") === "passkey";
   useEffect(() => {
     if (!existingSession || passkeyCompletion || linkAtArrival.current.status !== "absent") return;
-    window.location.assign(intent === "referrer" ? referrerReturnTo : seekerReturnTo);
-  }, [existingSession, passkeyCompletion, intent, referrerReturnTo, seekerReturnTo]);
+    if (intent !== "referrer" || !referrerVerified) return;
+    window.location.assign(referrerReturnTo);
+  }, [existingSession, passkeyCompletion, intent, referrerVerified, referrerReturnTo]);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
