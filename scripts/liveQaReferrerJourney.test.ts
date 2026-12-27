@@ -6,7 +6,9 @@ import {
   stepOf,
 } from "./liveQaReferrerJourney.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { runReferrerJourney } from "./live-qa-referrer-journey.mjs";
+import { createJourneyRequest, runReferrerJourney } from "./live-qa-referrer-journey.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
+import { SANDBOX_COMPANY } from "./liveQaJourneyContracts.mjs";
 
 describe("referrer journey widths and names", () => {
   it("drives the three widths the proof asks for, phones first", () => {
@@ -195,6 +197,42 @@ describe("offline and error states on the signed-in referrer screens (QA-referre
     expect(entry.captures.concat(entry.snapshots).join(" ")).not.toContain("11");
     expect(exitCodeOf(offlineSummary)).toBe(0);
     expect(exitCodeOf({ ...offlineSummary, roles: [{ ...offlineSummary.roles[0], routes: [{ ...entry, fails: referrerOfflineProblems(proof({ recovered: false })) }] }] })).toBe(1);
+  });
+});
+
+describe("sandbox request preflight with the demo seeker's free-only wallet (BUG-5233/BUG-5230, D-393/D-458)", () => {
+  const wallet = (free: number, extra: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free }, ...extra } },
+  });
+  function api(free: number, extra: Record<string, unknown> = {}) {
+    const posts: Array<[string, unknown]> = [];
+    return {
+      posts,
+      get: async (path: string) => {
+        if (path === "/api/credits/summary") return wallet(free, extra);
+        if (path === `/api/companies/${SANDBOX_COMPANY.slug}`) return { status: 200, body: { company: { slug: SANDBOX_COMPANY.slug, name: "Wipro", domains: [SANDBOX_COMPANY.domain] } } };
+        throw new Error(`unexpected read ${path}`);
+      },
+      post: async (path: string, body: unknown) => {
+        posts.push([path, body]);
+        if (path === "/api/documents") return { status: 201, body: { id: 77, fileName: RESUME.fileName, mimeType: RESUME.mimeType, fileSize: 70, url: "/api/documents/77" } };
+        if (path === "/api/company-referrals") return { status: 201, body: { requestId: 91, companyDomain: SANDBOX_COMPANY.domain, coverageStatus: "covered" } };
+        throw new Error(`unexpected write ${path}`);
+      },
+    };
+  }
+
+  it("creates the sandbox request when the free-only wallet's bucket reads zero, because the server tops it up at creation", async () => {
+    const fake = api(0);
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
+    expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
+  });
+
+  it("still refuses a wallet that is not free-only before sending anything", async () => {
+    const fake = api(1, { purchasedCreditsRemaining: 1, totalAvailable: 2, ledger: { balance: 2 } });
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).rejects.toThrow(/free-only/);
+    expect(fake.posts).toEqual([]);
   });
 });
 
