@@ -35,12 +35,15 @@ const baseline = () => buildFlowBaseline(source, { nowMs: MONDAY, operatorDomain
 describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
   it("renders the same aggregate numbers a fixed-clock buildFlowBaseline returns", async () => {
     const reading = await baseline();
-    expect(reading.coverageSummary).toMatchObject({ totalCompanies: 2, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(reading.coverageSummary).toMatchObject({ totalCompanies: 2, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 3, totalAvailableReferrers: 1, totalPausedOrFull: 2 });
     const text = formatSupplyReadingEmail(reading);
     expect(text.split("\n")).toEqual([
       "Supply reading (D-064)",
       "Generated: 2026-12-21T12:00:00.000Z. Companies outside operator and sandbox domains only.",
       "Verified companies: 2",
+      "Verified referrers: 3",
+      "Available now: 1",
+      "Paused or full: 2",
       "Companies with 1+ / 2+ / 3+ available referrers: 1 / 0 / 0",
       "Companies with waiting demand: 2",
       "- acme.com: 2 waiting, oldest 6 d, 2 verified, 1 available now, 1 paused or full",
@@ -49,6 +52,37 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
       "Median time to first decision: 24 h (p90 24 h, 1 ask with an accept or pass)",
       "Live panel: https://skipwait.me/admin/flow-health",
     ]);
+  });
+
+  it("carries the full-list referrer totals when more than 12 companies are verified (D-1335)", async () => {
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    const floorDomains = ["floor1.example", "floor2.example", "floor3.example"];
+    const reading = await buildFlowBaseline({
+      ...source,
+      loadRequests: async () => waitingDomains.map((domain, index) => ({ id: index + 1, companyDomain: domain, status: "pending", referrerId: null, createdAt: new Date(MONDAY - 6 * DAY) })),
+      loadPassedRequestIds: async () => [],
+      loadTransitionsSince: async () => [],
+      loadReferrerProfiles: async () => [
+        ...waitingDomains.map((domain, index) => referrer(100 + index, domain)),
+        ...floorDomains.flatMap((domain, company) => [1, 2, 3].map(slot => referrer(200 + company * 10 + slot, domain))),
+      ],
+      loadAllocatedSlotCounts: async () => new Map(),
+      loadCompanyDomains: async () => [],
+    }, { nowMs: MONDAY, operatorDomains: [] });
+    expect(reading.coverage).toHaveLength(12);
+    expect(reading.coverageSummary).toMatchObject({ totalCompanies: 15, shownCompanies: 12, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
+    const text = formatSupplyReadingEmail(reading);
+    expect(text).toContain("Verified referrers: 21");
+    expect(text).toContain("Available now: 21");
+    expect(text).toContain("Paused or full: 0");
+  });
+
+  it("prints not reported for referrer totals the baseline did not send, never zero (D-1335)", async () => {
+    const reading = await baseline();
+    const text = formatSupplyReadingEmail({ ...reading, coverageSummary: { totalCompanies: 2, shownCompanies: 2, atOrAboveThreeAvailable: 0 } });
+    expect(text).toContain("Verified referrers: not reported");
+    expect(text).toContain("Available now: not reported");
+    expect(text).toContain("Paused or full: not reported");
   });
 
   it("names the top-N slice when the demand list is shorter than the companies waiting", async () => {
@@ -69,6 +103,9 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
     const { coverageSummary: _coverage, demandSummary: _demand, ...reading } = await baseline();
     const text = formatSupplyReadingEmail(reading);
     expect(text).toContain("Verified companies: 2 listed; the full count was not reported");
+    expect(text).toContain("Verified referrers: not reported");
+    expect(text).toContain("Available now: not reported");
+    expect(text).toContain("Paused or full: not reported");
     expect(text).toContain("Companies with 1+ / 2+ / 3+ available referrers: not reported / not reported / not reported");
     expect(text).toContain("Companies with waiting demand: 2 listed; the full count was not reported");
   });
@@ -76,6 +113,9 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
   it("prints zeros, no demand lines and the no-decision sentence for an empty baseline", () => {
     const text = formatSupplyReadingEmail(emptyFlowBaseline(MONDAY, ["skipwait.me"]));
     expect(text).toContain("Verified companies: 0");
+    expect(text).toContain("Verified referrers: 0");
+    expect(text).toContain("Available now: 0");
+    expect(text).toContain("Paused or full: 0");
     expect(text).toContain("Companies with 1+ / 2+ / 3+ available referrers: 0 / 0 / 0");
     expect(text).toContain("Waiting demand: none.");
     expect(text).not.toMatch(/^- /m);
