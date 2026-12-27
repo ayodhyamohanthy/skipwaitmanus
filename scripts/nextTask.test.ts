@@ -2,6 +2,7 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,7 +17,7 @@ import { nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
-const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
+const real = core.readRowRegister(path.join(root, "docs/plans/rows"));
 // decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
 const realRegister = mergeDecisionRegister([
   ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
@@ -155,7 +156,7 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
   return { kind: "none", id: null };
 };
 
-describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => {
+describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
   it("is valid and every packet it names exists", () => {
     expect(validateAssignments(real, exists, realRegister)).toEqual([]);
   });
@@ -801,7 +802,7 @@ describe("Claude Code sessions build too (D-200)", () => {
     const text = renderPick({ kind: "ceo", skipped: [{ id: "A", reason: "in progress by Qwen · s1 on agent/queue/a" }] }, { who: ceo, date: "2026-10-20", claimed: true });
     expect(text).toContain("NEXT: CEO REVIEW");
     expect(text).toContain("rate");
-    expect(text).toContain("docs/plans/assignments.json");
+    expect(text).toContain("docs/plans/rows/");
   });
 });
 
@@ -857,7 +858,7 @@ describe("markers and printed steps", () => {
     expect(t1).not.toContain("different session");
     const t2 = renderPick({ kind: "build", task: task("N"), ciRunning: true }, ctx);
     expect(t2).toContain("Land under D-082");
-    expect(t2).toContain('"status" to "done" in docs/plans/assignments.json');
+    expect(t2).toContain('"status" to "done" in its row file docs/plans/rows/*-N.json');
     expect(t2).toContain("push nothing to main until it is green");
     expect(renderPick({ kind: "build", task: task("N"), ciRunning: false }, { ...ctx, claimed: false })).toContain("--claim");
   });
@@ -1631,14 +1632,14 @@ describe("actual next-task --status integration", () => {
         "| D-003 | 2026-10-21 | **Three** | e | Affects tasks: A. | adopted |",
         "",
       ].join("\n"));
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+      writeSplit({
         version: 1,
         repo: "o/r",
         tasks: [{
           id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
           lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
         }],
-      }, null, 2) + "\n");
+      }, path.join(work, "docs/plans/rows"));
       run(["add", "."]);
       run(["commit", "-m", "root"]);
       run(["commit", "--allow-empty", "-m", "main-only 1"]);
@@ -1705,14 +1706,14 @@ globalThis.fetch = async input => {
         "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
         "",
       ].join("\n"));
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+      writeSplit({
         version: 1,
         repo: "o/r",
         tasks: [{
           id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
           lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
         }],
-      }, null, 2) + "\n");
+      }, path.join(work, "docs/plans/rows"));
       run(["add", "."]);
       run(["commit", "-m", "root"]);
       run(["push", "-u", "origin", "main"]);
@@ -1764,10 +1765,10 @@ describe("actual next-task --verdict integration", () => {
       "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
       "| D-001 | 2026-10-19 | **One** | e | — | adopted |", "",
     ].join("\n"));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r",
       tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 1, lane: "process", branch: "agent/queue/a", status: "in-review", dependsOn: [], syncedTo: "D-001" }],
-    }, null, 2) + "\n");
+    }, path.join(work, "docs/plans/rows"));
     run(["add", "."]);
     run(["commit", "-m", "root"]);
     run(["push", "-u", "origin", "main"]);
@@ -1904,7 +1905,7 @@ describe("PICKER-owns-scope: the scope check", () => {
 
   it("always allows the task's own packet and its status line", () => {
     const owns = ["client/src/pages/"];
-    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/assignments.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
+    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/rows/0001-A.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
   });
 
   it("fails on a test file it does not own", () => {
@@ -2516,7 +2517,7 @@ describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request m
     const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
       ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
       ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
-    if (!found) throw new Error("SEARCH-api-paging row missing from assignments.json");
+    if (!found) throw new Error("SEARCH-api-paging row missing from docs/plans/rows/");
     return { ...(found as Record<string, unknown>), status: "todo" };
   };
 

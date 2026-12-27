@@ -793,7 +793,7 @@ describe("activation funnel visit counts (D-937)", () => {
     renderPage(<GoalAdminFlowHealth />);
     const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
     const section = within(heading.closest("section") as HTMLElement);
-    expect(section.getByText(/Visit counts valid job-link previews; drafted is not measured server-side/)).toBeTruthy();
+    expect(section.getByText(/Visit counts valid job-link previews; drafted counts signed-in accounts that saved an ask draft in the window/)).toBeTruthy();
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
     expect(funnelTable.getByText("Valid job-link previews")).toBeTruthy();
     expect(funnelTable.getByText("7")).toBeTruthy();
@@ -811,6 +811,25 @@ describe("activation funnel visit counts (D-937)", () => {
     expect(section.getByText(/Counts valid job-link preview calls that reach the server, not people or page views/)).toBeTruthy();
     expect(section.getByText(/direct never means typed the URL/)).toBeTruthy();
     expect(section.getByText(/obvious crawlers are dropped/)).toBeTruthy();
+  });
+
+  it("renders the measured drafted count and its source line (ADMIN-funnel-ask-drafted, D-1325)", async () => {
+    const drafted = {
+      ...MEASURED_VISIT,
+      steps: MEASURED_VISIT.steps.map(step => step.key === "sign_in" ? { ...step, conversionPct: null }
+        : step.key === "ask_drafted" ? { ...step, measured: true, count: 4, conversionPct: 80 }
+          : step.key === "request_sent" ? { ...step, conversionPct: 100 } : step),
+    };
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: drafted }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText(/Visit counts valid job-link previews; drafted counts signed-in accounts that saved an ask draft in the window/)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    const row = funnelTable.getByRole("row", { name: /^Drafted a request / });
+    expect(within(row).getByRole("cell", { name: "4" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "80%" })).toBeTruthy();
+    expect(funnelTable.queryByText("Not measured")).toBeNull();
   });
 
   it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {

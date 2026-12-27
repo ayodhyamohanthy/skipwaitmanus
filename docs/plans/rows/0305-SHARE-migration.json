@@ -1,0 +1,23 @@
+{
+  "id": "SHARE-migration",
+  "title": "Add and verify additive request-sharing storage",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-migration",
+  "branch": "agent/queue/share-migration",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [
+    "SHARE-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/*_request_sharing.sql",
+    "e2e/request-sharing-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Allocate the next free migration after checking main and open reservations; apply-twice/drift and production checksum proof before schema-dependent code.",
+  "epic": "ROADMAP"
+}

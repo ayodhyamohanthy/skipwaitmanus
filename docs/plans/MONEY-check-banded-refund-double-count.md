@@ -46,4 +46,5 @@
 
 ## Status
 
-- MONEY-check-banded-refund-double-count: todo — registered by CEO review (D-1326; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.
+- MONEY-check-banded-refund-double-count: in progress — DeepSeek V4.1 Flash 1214 · 6cda — 2026-12-27 — branch agent/queue/money-check-banded-refund-double-count
+- MONEY-check-banded-refund-double-count: done — bba55abe6 — DeepSeek V4.1 Flash 1214 · 6cda — 2026-12-27 — branch agent/queue/money-check-banded-refund-double-count; merged with origin/main 16c7756ef. listBandedMoneyCheckFindings now excludes reversal rows (reversesTransactionId set) from the refund total, so a withdrawal or expiry return is netted once by reversedDebits and a lost restore is reported. Red first: 2 failing tests in server/dailyMoneyCheck.banded.test.ts; all 7 dailyMoneyCheck suites 153/153; pnpm check, token audit, migration lint, deploy triggers and build pass; full local vitest 33,596 passed / 70 skipped / 10 failed in unrelated host/jsdom flakes (none in dailyMoneyCheck). Exact-head CI follows. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change.

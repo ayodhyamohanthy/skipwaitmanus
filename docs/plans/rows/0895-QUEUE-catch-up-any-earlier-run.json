@@ -1,0 +1,21 @@
+{
+  "row": "QUEUE",
+  "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
+  "syncedTo": "D-965",
+  "status": "done",
+  "epic": "QUEUE",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "QUEUE-catch-up-any-earlier-run",
+  "title": "The catch-up workflows still decide one head three times because D-865 counted only completed runs; count a run in flight as the decision (D-965)",
+  "lane": "queue-catch-up-any-earlier-run",
+  "branch": "agent/queue/catch-up-any-earlier-run",
+  "owns": [
+    "scripts/catchUpOncePerHead.mjs",
+    "scripts/catchUpOncePerHead.test.ts",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/plans/QUEUE-catch-up-any-earlier-run.md"
+  ],
+  "note": "Measured 20 Dec 2026 11:41Z: 25 of the last 100 runs on one head, three whole dispatch batches, oldest queued run 18 minutes old. Owner direction: remove the gates that make a merge wait."
+}
