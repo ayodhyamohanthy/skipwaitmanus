@@ -13,7 +13,7 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { isDemandEligibleSeeker } from "../shared/companyDemand";
-import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isPaidWalletInForce, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
@@ -61,9 +61,9 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   if (weeks.length === 0) return emptyFlowBaseline(nowMs, operator);
   const windowStartMs = nowMs - (weeks.length * WEEK_MS);
 
-  const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets, requestsWithoutTransitions] = await Promise.all([
+  const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets] = await Promise.all([
     source.loadRequests(), source.loadPassedRequestIds(), source.loadTransitionsSince(windowStartMs),
-    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(windowStartMs),
+    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(),
   ]);
 
   const passed = new Set(passedIds);
@@ -229,8 +229,10 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     shownCompanies: demand.length,
   };
 
-  // Subscribers: a paid plan is a plan other than free; a trial is a Free wallet inside its window.
-  const paidWallets = wallets.filter(wallet => wallet.plan !== "free");
+  // Subscribers (D-018, D-153): a wallet counts only while its paid plan is in force at nowMs
+  // (active banded including cancelled-inside-term, or an active catalog plan); a trial is a
+  // Free wallet inside its window. A stored non-free plan outside the rule is not a subscriber.
+  const paidWallets = wallets.filter(wallet => isPaidWalletInForce(wallet, nowMs));
   const byPlan = new Map<string, number>();
   for (const wallet of paidWallets) byPlan.set(wallet.plan, (byPlan.get(wallet.plan) ?? 0) + 1);
   let trialing = 0;
@@ -252,10 +254,21 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
     })
     .map(request => request.companyDomain.trim().toLowerCase()));
+  // ADMIN-baseline-no-transition-scope: the row counts the same in-window real-ask cohort as the weekly table
+  // beside it (isRealAsk), not a second raw SQL predicate: operator domains (and their listed aliases), admin
+  // accounts, suspended users and suspended people are excluded. Every transition for an in-window ask happens
+  // after its creation, so loadTransitionsSince(windowStartMs) covers it.
+  const transitionedIds = new Set(transitions.map(transition => transition.requestId));
+  const asksWithoutTransition = requests
+    .filter(request => {
+      const domain = request.companyDomain.trim().toLowerCase();
+      return toMs(request.createdAt) >= windowStartMs && isRealAsk(request, domain) && !transitionedIds.has(request.id);
+    })
+    .length;
   const dataQuality = [
-    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
+    { id: "asks_without_transition", label: "Asks with no state-machine record", count: asksWithoutTransition, hint: "A request row in this window with no transition event at all; operator, admin, suspended and sandbox asks excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
-    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: paidWallets.filter(wallet => wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
+    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: wallets.filter(wallet => wallet.plan !== "free" && wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
   ].filter(row => row.count > 0);
 
   return {
