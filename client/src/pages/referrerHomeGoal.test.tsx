@@ -288,6 +288,15 @@ describe("Goal /referrer-home", () => {
     expect(screen.getByRole("link", { name: "Public referrals link" }).getAttribute("href")).toBe("/referrer/wall-link");
   });
 
+  it("gives the four quick links a 44px phone target", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    for (const name of ["Verified work history", "Share a referral drive", "Public referrals link", "Full referral queue"]) {
+      expect(screen.getByRole("link", { name }).className, name).toContain("max-gdesk:min-h-11");
+    }
+  });
+
   it("shows the Become a referrer link only before verification", async () => {
     stubHome({ verified: false });
     const { unmount } = renderWithQuery(<ReferrerHome />);
