@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_NETWORK_ERROR, askErrorMessage, confirmedDomainFor, parseSentAsk, parseSlotCapReached } from "./askApi";
+import { ASK_NETWORK_ERROR, askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parseSentAsk, parseSlotCapReached } from "./askApi";
 
 const slots = { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: { id: "momentum", label: "Momentum", openRequests: 15 } } as const;
 
@@ -30,6 +30,15 @@ describe("ask send boundary", () => {
     expect(parseSlotCapReached(400, body)).toBeNull();
     expect(parseSlotCapReached(409, { error: "This submission key was already used for a different referral request" })).toBeNull();
     expect(parseSlotCapReached(409, { ...body, slots: { ...slots, cap: "3" } })).toBeNull();
+  });
+
+  it("recognizes only the typed 402 insufficient-credits refusal", () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits", error })).toEqual({ error });
+    expect(parseInsufficientCredits(400, { code: "insufficient_credits", error })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "other", error })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits" })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits", error: "  " })).toBeNull();
   });
 
   it("forwards a confirmed domain only for the exact confirmed link", () => {
