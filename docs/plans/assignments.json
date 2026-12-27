@@ -39242,7 +39242,7 @@
       "tier": 2,
       "lane": "i18n-language-control",
       "branch": "agent/queue/i18n-language-control",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1300",
       "dependsOn": [],
       "epic": "ROADMAP",
