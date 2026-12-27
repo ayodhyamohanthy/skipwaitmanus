@@ -128,6 +128,21 @@ function verifyReturnTo(currentPath: string): string | null {
 }
 
 /**
+ * REFER-invite-mode-shell-entry (D-1391): a `/invite?mode=invite` referrer-network invitation page keeps
+ * its exact target through the door (unknown query parameters dropped); `/invite` with no query (the
+ * seeker demand panel), any other mode and unsafe values return null for the setup fallback.
+ */
+function inviteReturnTo(currentPath: string): string | null {
+  const safe = safeReturnTo(currentPath, "");
+  if (!safe) return null;
+  const queryAt = safe.indexOf("?");
+  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
+  if (path !== "/invite") return null;
+  const query = new URLSearchParams(queryAt === -1 ? "" : safe.slice(queryAt + 1));
+  return query.get("mode") === "invite" ? "/invite?mode=invite" : null;
+}
+
+/**
  * REFER-request-verify-return (D-1281) / REFER-queue-request-return (D-1356) /
  * REFER-page-header-return (D-1375): the safe return target for a referrer page's current path and
  * query. A `/referrer?request=<n>` or `/queue?request=<n>` with a positive safe-integer request
@@ -148,7 +163,8 @@ export function referrerPageReturnTo(currentPath: string): string {
 
 /**
  * REFER-coverage-invite-header-return (D-1340) / REFER-queue-request-return (D-1356) /
- * REFER-verify-invite-header-return (D-1362) / REFER-page-header-return (D-1375): the safe return
+ * REFER-verify-invite-header-return (D-1362) / REFER-page-header-return (D-1375) /
+ * REFER-invite-mode-shell-entry (D-1391): the safe return
  * target for a referrer shell's door links (Sign in and Refer / Give a referral). A valid `request`
  * is kept on its own page (`/referrer` or `/queue`) as referrerPageReturnTo does; a `/verify` link
  * keeps its validated invite, company and request returnTo; a standalone referrer page (or bare
@@ -162,6 +178,8 @@ export function referrerDoorReturnTo(currentPath: string): string {
   if (verify) return verify;
   const request = referrerRequestReturnTo(currentPath);
   if (request) return request;
+  const inviteMode = inviteReturnTo(currentPath);
+  if (inviteMode) return inviteMode;
   const page = referrerPage(currentPath);
   if (!page) return standaloneReferrerPage(currentPath) ?? "/referrer-setup";
   if (page.path === "/queue") return page.query.has("request") ? "/referrer-setup" : "/queue";
@@ -179,4 +197,17 @@ export function referrerDoorReturnTo(currentPath: string): string {
  */
 export function isReferrerSurfacePath(path: string): boolean {
   return /^\/(?:queue|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|drives\/new(?:\/|$)|verified-history(?:\/|$))/.test(path);
+}
+
+/**
+ * REFER-invite-mode-shell-entry (D-1391): the location-aware referrer-surface predicate for the shells.
+ * `/invite` stays a shared path for its seeker request panel (mode=request, the default), but invite mode
+ * (`/invite?mode=invite`) is the referrer-network "Invite someone inside." page; every other route answers
+ * exactly as isReferrerSurfacePath(path) does.
+ */
+export function isReferrerSurfaceLocation(path: string, search: string): boolean {
+  if (isReferrerSurfacePath(path)) return true;
+  if (path !== "/invite") return false;
+  const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  return params.get("mode") === "invite";
 }

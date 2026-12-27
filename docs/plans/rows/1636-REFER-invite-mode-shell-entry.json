@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-invite-mode-shell-entry",
   "branch": "agent/queue/refer-invite-mode-shell-entry",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1391",
   "dependsOn": [],
   "epic": "ROADMAP",

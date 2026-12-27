@@ -124,6 +124,20 @@ describe("CI verdict for the exact commit", () => {
     expect(verdict([run({ event: "workflow_dispatch" })]).state).toBe("green");
   });
 
+  // QUEUE-merge-group-evidence (28 Dec 2026): with the merge queue on, the commit that lands on main is the
+  // merge commit the queue built, and its CI run is a merge_group run on gh-readonly-queue/main/... . Judging it
+  // by head_branch alone calls it untested and refuses the deploy the queue just made safe, so the sha decides.
+  it("accepts a merge_group run of the exact commit the queue is landing, and nothing looser", () => {
+    const queued = run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef" });
+    expect(verdict([queued]).state).toBe("green");
+    // The queue run tests the tree that lands, so a run of another commit is not evidence for this one.
+    expect(verdict([run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", head_sha: NEWER })]).state).toBe("missing");
+    // A merge_group run outside the queue ref is not evidence either: only the queue builds these.
+    expect(verdict([run({ event: "merge_group", head_branch: "main" })]).state).toBe("missing");
+    // A red queue run decides against the commit, like any other real conclusion.
+    expect(verdict([run({ id: 4, event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", conclusion: "failure" })], { 4: jobs() }).state).toBe("red");
+  });
+
   it("never lets an older green run hide a newer red or running one on the same commit", () => {
     const pass = run({ id: 1 });
     expect(verdict([pass, run({ id: 2, event: "workflow_dispatch", conclusion: "failure" })], { 1: jobs(), 2: jobs() }).state).toBe("red");
