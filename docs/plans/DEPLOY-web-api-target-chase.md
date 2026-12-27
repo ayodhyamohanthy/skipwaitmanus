@@ -1,6 +1,6 @@
 # DEPLOY-web-api-target-chase: Deploy Web's API wait expires because Deploy API resolves its own target
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1436.md) · `agent/queue/deploy-web-api-target-chase` · no dependencies.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1461.md) · `agent/queue/deploy-web-api-target-chase` · no dependencies.
 
 **Human:** a fix merged to main reaches production only when the web deploy lands. Tonight the live web has stayed on `2af99eadf` for ~3 hours while the live API moved to `2c68f324f`; the pages a person opens can 404 chunks that the stale web points at, and every merged client fix waits.
 
@@ -23,7 +23,7 @@
   - **(b) chase-aware wait/requeue:** `wait-api` checks whether any `Deploy API` run is queued/running for a target at or ahead of the web target, or triggers one when the API's next target trails the web target; if the API is progressing normally toward the web target, do not fail at 12 minutes — requeue/re-dispatch bounded, else fail closed.
   Keep fail-closed when the live API commit is unreadable or the API is on a non-ancestor, keep the D-1312 client-only fast path (no wait when no API runtime path changed), keep D-212's skew rule and `REL-web-follows-api`. Do not reopen the owner's structural choice in row 1599.
 - **Tests (red first)** in `scripts/rollbackTarget.test.ts` and/or `scripts/deployWebCatchUp.test.ts`: web target ahead of live API and ahead of the API's pending target → the workflow triggers/awaits the API target instead of expiring; API target at or ahead of web target → waits as today; API runtime path unchanged → no wait; unreadable/503 API → fail closed and names the reason; no run is dispatched twice for one target.
-- **Docs:** this packet and `docs/plans/rows/1663-DEPLOY-web-api-target-chase.json`; row status only.
+- **Docs:** this packet and `docs/plans/rows/1672-DEPLOY-web-api-target-chase.json`; row status only.
 
 **Not in scope:** no change to D-1312's own-target choice, `REL-web-follows-api`, D-212, the release gate, container/runtime code, copy, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking order.
 
