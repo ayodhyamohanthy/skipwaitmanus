@@ -1,6 +1,6 @@
 # AUTH-password-outage-capture: password sign-in and reset calls bypass apiFetch, so auth outages are not reported
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1338.md) · `agent/queue/auth-password-outage-capture` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1341.md) · `agent/queue/auth-password-outage-capture` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer who returns to `/sign-in?intent=referrer` and uses the saved work-email password, or a seeker or referrer on `/forgot-password` or `/reset-password`, presses the form's one button while the API is answering a 503, serving an HTML gateway page or dropping the connection. The form already tells them plainly that it failed and lets them retry; what is missing is the server side of D-212: `apiFetch` reports that outage once, scrubbed, so the team can see an auth dependency failing before dozens of people retry. The three password/recovery forms are the last goal sign-in callers on raw `fetch`, while the work-email code form they sit beside is already covered.
 
