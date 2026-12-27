@@ -173,3 +173,9 @@ build of `b942d35fe` (the deployed `VITE_*` set from `/build-info.json`, entry 6
 live). Raw summaries: `design/goal-ui/captures/perf-requests-usable/bug-5711/`. Live acceptance is a
 matching `network-seeker` `/requests` run inside budget on a release containing this change; the QA
 filer closes #5711 on that pass (D-409).
+
+**Closed by QA before this landed (26 Dec 2026 13:23Z):** the next schedule run
+[51953614603](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51953614603) passed
+`/requests` and the QA filer closed #5711 on that pass while this fix was being prepared. The
+commits stay on branch `agent/bug/5711-live-qa-network-seeker-requests-commit-usable-6439-ms-exceeds-5000-ms`
+unmerged: the bug-issue gate needs the live issue open, so no pull request was opened.
