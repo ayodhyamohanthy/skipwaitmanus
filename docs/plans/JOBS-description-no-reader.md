@@ -1,6 +1,6 @@
 # JOBS-description-no-reader: the job page says "We couldn't reach the careers site. Try again" for boards SkipWait has no description reader for
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-description-no-reader-20261227.md) · `agent/queue/jobs-description-no-reader` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1301.md) · `agent/queue/jobs-description-no-reader` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens a Cisco job page at 390 or 1280, reads the stored summary, then "Full description — We couldn't reach Cisco's careers site just now. Try again." The site is reachable and SkipWait reads its jobs; what is missing is a description reader for that provider, so tapping Try again returns the same sentence. A permanent limit is dressed as a bad connection, and the only control is a dead end. On a Deloitte page the summary directly above even says "The careers site has the full job description."
 
@@ -51,4 +51,4 @@ Not in scope: adding a description reader for any provider (separate supply work
 
 ## Status
 
-- JOBS-description-no-reader: todo — registered by CEO review (decision file `D-PENDING`, 27 Dec 2026) — DeepSeek · d1ee — no implementation yet.
+- JOBS-description-no-reader: todo — registered by CEO review (decision file `D-1301`, 27 Dec 2026) — DeepSeek · d1ee — no implementation yet.
