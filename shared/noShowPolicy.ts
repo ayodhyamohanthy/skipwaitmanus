@@ -179,11 +179,11 @@ export function canProposeCall(input: { requestStatus: string; proposedStartsAt:
 
 /** Shown to a seeker before they request a referral. */
 export const NO_SHOW_CONSEQUENCE_SEEKER =
-  "If you get a referral and miss a call you both agreed, your account is suspended while we check, and banned for good if the report holds. Both sides can report a missed call.";
+  "If you get a referral and miss a call you both agreed to, your account is suspended while we check, and banned for good if the report holds. Both sides can report a missed call.";
 
 /** Shown to a referrer before they accept, because the ladder runs both ways. */
 export const NO_SHOW_CONSEQUENCE_REFERRER =
-  "If you accept and miss a call you both agreed, your account is suspended while we check, and banned for good if the report holds. Seekers can report a missed call too.";
+  "If you accept and miss a call you both agreed to, your account is suspended while we check, and banned for good if the report holds. Seekers can report a missed call too.";
 
 export type SuspensionNoticeInput = {
   role: "seeker" | "referrer";
