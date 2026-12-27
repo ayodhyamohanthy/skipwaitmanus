@@ -59,5 +59,6 @@ Not in scope: changing the person's `DELETE /api/documents/:attachmentId`; attac
 
 ## Status
 
+- AGENT-ACT-resume-remove: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5050 — 2026-12-27 — branch agent/queue/agent-act-resume-remove
 - AGENT-ACT-resume-remove: re-synced to D-1321 (D-202) — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · a862 — 2026-12-27 — docs only: read the decisions D-1308–D-1321 present on main; only D-1321 (`affects: AGENT-ACT-resume-remove`) names this row, its own registration, and it matches the packet's scope, owns and acceptance; no other decision changes the packet; `syncedTo: D-1321`; no code or runtime change.
 - AGENT-ACT-resume-remove: todo — registered by CEO review (decision file `D-1321`, 27 Dec 2026) — DeepSeek V4.1 Flash · e667 — no implementation yet.
