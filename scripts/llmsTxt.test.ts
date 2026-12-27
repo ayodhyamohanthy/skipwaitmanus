@@ -816,6 +816,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the write-once signup language");
   });
 
+  it("documents the agent push-notification routes and the truthful acting sentence (D-443, D-1379)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own device push settings and quiet hours through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/push/preview"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/push`");
+    expect(line).toContain("`/push/preferences`");
+    expect(line).toContain("`/push/preview`");
+    expect(line).toContain("`GET /api/agent/v1/push` returns the grant owner's own device push subscriptions and quiet hours");
+    expect(line).toContain("`POST /api/agent/v1/push/preferences` changes quiet hours for one of the grant owner's own subscriptions");
+    expect(line).toContain("`POST /api/agent/v1/push/preview` returns the same safe preview");
+    expect(line).toContain("never an endpoint or key");
+    expect(line).toContain("never request text");
+    expect(line).toContain("the audit log records only the operation and grant, never an endpoint, key or company label");
+  });
+
   it("documents the agent open-referrals routes and the truthful acting sentence (D-443, D-905)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

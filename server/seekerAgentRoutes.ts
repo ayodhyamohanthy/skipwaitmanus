@@ -187,8 +187,18 @@ import {
   agentCompanyAlertPauseInputSchema,
   agentCompanyAlertDeleteResponseSchema,
   type AgentCompanyAlertView,
+  agentPushSettingsResponseSchema,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import {
+  pushPreferencesInputSchema,
+  pushPreviewInputSchema,
+  pushPreviewSchema,
+  type PushPreferencesInput,
+  type PushPreview,
+  type PushPreviewInput,
+} from "../shared/pushNotifications";
+import { PushStoreError, pushPreferencesResponseSchema, type PushPreferencesResponse, type PushSubscriptionSummary } from "./pushNotificationStore";
 import { CompanyClaimError, companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import type { TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
@@ -1010,6 +1020,20 @@ export type SeekerAgentRouteDeps = {
     save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
     getLanguage: (userId: number) => Promise<LanguageCode | null>;
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
+  };
+  /**
+   * D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's own device push
+   * settings through the same push store the person's /api/push/* routes use
+   * (`listPushSubscriptionSummaries`, `updatePushPreferences`, `getSafePushPreview`), on a
+   * grant-bound actor with the same canonical-person and suspended checks. `enabled` follows
+   * WEB_PUSH_ENABLED; off answers 404 before identity or store work. Optional so an older
+   * caller answers 503 until wired.
+   */
+  pushNotifications?: {
+    enabled: () => boolean;
+    list: (userId: number, grantId: number) => Promise<PushSubscriptionSummary[]>;
+    updatePreferences: (userId: number, grantId: number, input: PushPreferencesInput) => Promise<PushPreferencesResponse>;
+    preview: (userId: number, grantId: number, input: PushPreviewInput) => Promise<PushPreview>;
   };
   /**
    * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
@@ -6814,6 +6838,96 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
       return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
+    }
+  });
+
+  // ---- AGENT-ACT-push-notifications (D-443 (2), D-1379): the grant owner's own device push settings ----
+  // Same push store, quiet-hour update and safe preview the person's /api/push/* routes use, on a
+  // grant-bound actor: the grant acts for its owner (same canonical-person and suspended checks),
+  // never sees an endpoint, key or another account's device. Any live grant may call them; the audit
+  // detail never carries an endpoint, key, subscription id or company label.
+  const pushLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const pushFlagOn = () => deps.pushNotifications?.enabled() ?? false;
+  const pushUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.pushUnavailable });
+  const pushRefusal = (res: Response, error: unknown): boolean => {
+    if (!(error instanceof PushStoreError)) return false;
+    if (error.code === "invalid_input") { res.status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid }); return true; }
+    if (error.code === "not_found") { res.status(404).json({ error: AGENT_ERROR.pushSubscriptionNotFound }); return true; }
+    if (error.code === "stale_generation") { res.status(409).json({ error: AGENT_ERROR.pushStaleGeneration }); return true; }
+    if (error.code === "conflict") { res.status(409).json({ error: AGENT_ERROR.pushOperationConflict }); return true; }
+    res.status(503).json({ error: AGENT_ERROR.pushUnavailable });
+    return true;
+  };
+
+  app.get("/api/agent/v1/push", pushLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.push_read");
+    if (!grant) return;
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const subscriptions = await deps.pushNotifications.list(grant.userId, grant.id);
+      const view = agentPushSettingsResponseSchema.parse({ version: 1, subscriptions });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/push/preferences", pushLimit, async (req, res) => {
+    const action = "agent.push_preferences";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushPreferencesInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const result = await deps.pushNotifications.updatePreferences(grant.userId, grant.id, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushPreferencesResponseSchema.parse(result));
+    } catch (error) {
+      const denied = error instanceof PushStoreError && error.code === "not_found";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/push/preview", pushLimit, async (req, res) => {
+    const action = "agent.push_preview";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushPreviewInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Invalid notification preview" });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const preview = await deps.pushNotifications.preview(grant.userId, grant.id, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushPreviewSchema.parse(preview));
+    } catch {
+      // A preview failure never invents a request or status, matching the person's own preview route.
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).json(pushPreviewSchema.parse({ version: 1, kind: "generic" }));
     }
   });
 
