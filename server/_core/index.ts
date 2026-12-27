@@ -202,6 +202,7 @@ import { registerPasswordAuthRoutes } from "./passwordAuthRoutes";
 import { apiTiming } from "./apiTiming";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, startSchemaReconcileRecovery } from "../schemaReconcile";
 import { registerHealthRoutes } from "../healthRoutes";
+import { schemaValidatingGate } from "../schemaValidatingGate";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { AssistantPlanRequiredError } from "../planGates";
 
@@ -336,6 +337,11 @@ async function startServer() {
 // Liveness is process-only; readiness gates on schema reconciliation. The
 // legacy endpoint stays 200-compatible for existing SHA verification clients.
 registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isSchemaReconciled,lastError:getLastReconcileError,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+
+  // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes
+  // answer a retryable 503 instead of throwing on tables the validation has not confirmed yet. Registered after the
+  // health doors, which it also exempts by path, so /api/health and /api/health/ready keep reporting the real state.
+  app.use("/api", schemaValidatingGate());
 
   registerAdminSmokeFixture(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   let sessionsApi: WorkOS | undefined;

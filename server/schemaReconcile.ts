@@ -3053,6 +3053,12 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
   try { return await run; } finally { if (inFlight === run) inFlight = null; }
 }
 export function isSchemaReconciled() { return reconciled; }
+// DEPLOY-validating-503 (28 Dec 2026): boot starts the recovery loop and never blocks on it, so between process
+// start and the first passing validation the app is answering with a schema nobody has confirmed. That is the
+// window a container roll hands traffic to, and it is not the same thing as "the schema failed": this flag says a
+// validation is still being retried, which is what a route gate may act on.
+let bootRecoveryStarted = false;
+export function isSchemaReconcileValidating() { return bootRecoveryStarted && !reconciled; }
 export function getLastReconcileError() { return lastError; }
 // Per-statement outcome of the most recent run (empty until one has happened;
 // the array is reset at the start of every run).
@@ -3063,6 +3069,7 @@ export function getLastReconcileResults() { return lastResults; }
 // (validating/failed) and flips to 200 once reconciled. SELECT-only — the
 // retry chooses WHEN validation runs, never WHAT it runs.
 export function startSchemaReconcileRecovery(options?: { baseDelayMs?: number; maxDelayMs?: number }) {
+  bootRecoveryStarted = true;
   if (reconciled || recoveryTimer) return;
   recoveryBaseDelayMs = options?.baseDelayMs ?? 1000;
   recoveryMaxDelayMs = options?.maxDelayMs ?? 30000;
