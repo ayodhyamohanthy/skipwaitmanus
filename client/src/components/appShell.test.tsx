@@ -129,14 +129,19 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in?returnTo=%2Frequests");
   });
 
-  it("signed out, referrer routes link Sign in to the employer-policy door and seeker routes keep /sign-in (D-030, D-508 (5), D-721)", () => {
+  it("signed out, referrer routes link Sign in to the employer-policy door and keep the page, while seeker routes keep /sign-in (D-030, D-508 (5), D-721, D-1375)", () => {
     state.signedIn = false;
+    const kept = new Set(["/queue", "/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/post-opportunity", "/drives/new", "/verified-history"]);
     for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const expected = `/refer?${new URLSearchParams({ returnTo: kept.has(route) ? route : "/referrer-setup" })}`;
       const links = screen.getAllByRole("link", { name: "Sign in" });
       expect(links.length, route).toBeGreaterThan(0);
-      for (const link of links) expect(link.getAttribute("href"), route).toBe("/refer?returnTo=%2Freferrer-setup");
+      for (const link of links) expect(link.getAttribute("href"), route).toBe(expected);
+      const giveReferral = screen.getAllByTestId("goal-give-referral");
+      expect(giveReferral.length, route).toBeGreaterThan(0);
+      for (const link of giveReferral) expect(link.getAttribute("href"), route).toBe(expected);
       unmount();
     }
     state.path = "/requests";
@@ -184,6 +189,40 @@ describe("AppShell on GoalShell (W0)", () => {
       render(<AppShell><p>page</p></AppShell>);
       for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
       for (const link of screen.getAllByTestId("goal-give-referral")) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  // REFER-verify-invite-header-return (D-1362): a personal invite link (/verify?invite=<code>) and a
+  // GoalVerifyGate link keep their valid query through the header Sign in.
+  it("signed out on /verify?invite=<code>, the header Sign in keeps the invite through the door", () => {
+    state.signedIn = false;
+    state.path = "/verify";
+    window.history.replaceState({}, "", "/verify?invite=r7-abcd1234");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fverify%3Finvite%3Dr7-abcd1234");
+      unmount();
+      window.history.replaceState({}, "", "/verify");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("signed out on /verify?company=<domain>&returnTo=<request>, the header Sign in keeps both", () => {
+    state.signedIn = false;
+    state.path = "/verify";
+    window.history.replaceState({}, "", "/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901");
+    try {
+      render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fverify%3Fcompany%3Dacme.com%26returnTo%3D%252Freferrer%253Frequest%253D901");
     } finally {
       window.history.replaceState({}, "", "/");
     }

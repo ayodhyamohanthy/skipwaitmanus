@@ -44,7 +44,7 @@ function setOffline() {
   window.dispatchEvent(new Event("offline"));
 }
 
-type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean; profileHandle?: string | null; profileDown?: boolean };
+type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean; profileHandle?: string | null; profileDown?: boolean; thankYouTotal?: number };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const preferences = { referralCapacity: options.capacity ?? 3, preferAreas: options.areas ?? ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: options.notifyNewAsk ?? true, paused: options.paused ?? false };
@@ -58,7 +58,7 @@ function stubHome(options: HomeStub = {}) {
       return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: domain, companyName, companyInitials: companyName ? "W" : null, ...openReferrals, ...referrerSearch });
     }
     if (path.includes("/api/open-referrals/referrer/cards")) return ok({ companySlug: "wipro", companyName: "Wipro", cards: [], nextCursor: null });
-    if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
+    if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: options.thankYouTotal ?? 0 });
     if (path.endsWith("/referrer/home")) {
       const total = preferences.referralCapacity;
       const allocated = options.atCapacity ? total : options.allocated ?? 0;
@@ -123,6 +123,8 @@ describe("Goal /referrer-home", () => {
     expect(screen.queryByRole("link", { name: "Set referral preferences" })).toBeNull();
     expect(screen.getByText("Your referral preferences are saved. You can update them whenever you need.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Edit referral settings" }).getAttribute("href")).toBe("/referrer-setup");
+    // REFER-home-verify-inline-targets (D-1360): the saved-preferences empty-queue link needs a 44x44 phone hit box.
+    expect(screen.getByRole("link", { name: "Edit referral settings" }).className.split(/\s+/)).toContain("g-hit");
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(0);
     expect(screen.getAllByRole("heading", { name: "Your next step" })).toHaveLength(1);
     expect(container.textContent).not.toMatch(/we.?ll email you/i);
@@ -191,7 +193,10 @@ describe("Goal /referrer-home", () => {
   it("keeps the current invite while off, then offers only the verified company's colleague link when on", async () => {
     const fetch = stubHome();
     const first = renderWithQuery(<ReferrerHome />);
-    expect(await screen.findByRole("link", { name: "Invite someone inside" })).toBeTruthy();
+    const inviteLink = await screen.findByRole("link", { name: "Invite someone inside" });
+    expect(inviteLink).toBeTruthy();
+    // REFER-home-verify-inline-targets (D-1360): the colleague-invite fallback link needs a 44x44 phone hit box.
+    expect(inviteLink.className.split(/\s+/)).toContain("g-hit");
     expect(fetch.mock.calls.some(([path]) => path === "/api/referrer/colleague-invite")).toBe(false);
     first.unmount();
     colleagueInvite.enabled = true;
@@ -199,6 +204,14 @@ describe("Goal /referrer-home", () => {
     expect(await screen.findByRole("heading", { name: "Bring a colleague at Wipro" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Invite someone inside" })).toBeNull();
     expect(screen.getByRole("link", { name: "Open company sign-in" }).getAttribute("href")).toBe("https://skipwait.me/referrer?company=wipro.com");
+  });
+
+  it("gives the Open your inbox link a 44px phone hit box when notes are only in conversations (D-1360)", async () => {
+    stubHome({ thankYouTotal: 2 });
+    renderWithQuery(<ReferrerHome />);
+    const inbox = await screen.findByRole("link", { name: "Open your inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
+    expect(inbox.className.split(/\s+/)).toContain("g-hit");
   });
 
   // BUG #3154 (live QA): the demo referrer is a verified account whose domain is not a listed company and is

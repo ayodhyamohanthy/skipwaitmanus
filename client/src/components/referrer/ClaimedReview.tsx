@@ -24,7 +24,7 @@ type ViewableAttachment = ClaimedAttachment & { id: string | number; fileName: s
 const isViewable = (attachment: ClaimedAttachment): attachment is ViewableAttachment => attachment.id !== undefined && Boolean(attachment.fileName && attachment.url);
 /** Named (accepted) but unlinked: access has ended, which is not the same as "ready after acceptance". */
 const isAccessEnded = (attachment: ClaimedAttachment) => Boolean(attachment.fileName) && !attachment.url;
-export type ClaimedCompanyRequest = { id: number; targetRoleUrl: string; companyDomain: string; candidateName: string | null; attachments: ClaimedAttachment[] };
+export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; attachments: ClaimedAttachment[] };
 
 export function companyInitial(domain: string) {
   return (domain.trim().charAt(0) || "?").toUpperCase();

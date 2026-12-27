@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-preview-permitted-board-redirect",
   "branch": "agent/queue/ask-preview-permitted-board-redirect",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1359",
   "dependsOn": [],
   "epic": "ROADMAP",

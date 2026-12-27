@@ -19,6 +19,7 @@ import {
 } from "@shared/alertChannels";
 import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 export type TokenSource = () => Promise<string | null | undefined>;
 
@@ -103,6 +104,8 @@ async function call(url: string, getToken: TokenSource, method: Method = "GET", 
 /** Reads a JSON reply, surfacing the server's own error message on a non-2xx. */
 async function readReply<S extends z.ZodType>(response: Response, schema: S, fallback: string): Promise<z.infer<S>> {
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
+  // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
+  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
   if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new Error(fallback);

@@ -8,6 +8,10 @@ import { deleteDocumentBlob, getDb, getOrCreateReferralShareCard, getOwnedResume
 import { draftSmartReferralPitch } from "./ai";
 import { createReasonsCoachService } from "./reasonsCoachProvider";
 import { deleteAskDraft, getAskDraft, saveAskDraft } from "./askDrafts";
+import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
+import { readPushConfig } from "./pushNotificationEndpoint";
+import { getSafePushPreview, listPushSubscriptionSummaries, resolvePushGrantActor, updatePushPreferences, PushStoreError } from "./pushNotificationStore";
+import { currentSkippieSurface, skippieSeekerAllowed } from "./skippieSeekerRoutes";
 import type { CoachDatabase } from "./reasonsCoachBudgetAuthority";
 import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
@@ -371,7 +375,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "dms" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -846,6 +850,27 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       clear: userId => deleteAskDraft(userId),
     },
     /**
+     * D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own Skippy assistant surface
+     * (`createSkippieSurface` registered by registerSkippieSeekerRoutes in server/_core/index.ts before the
+     * agent routes), so the grant owner sees and advances the same session map, daily caps, state machine,
+     * audit events and ask-creation path as their own /api/skippie/* routes; the same
+     * SKIPPIE_SEEKER_ENABLED + skippieSeekerAllowed gate applies.
+     */
+    skippie: {
+      enabled: () => process.env.SKIPPIE_SEEKER_ENABLED === "true",
+      allowed: userId => skippieSeekerAllowed(userId),
+      stateOf: async userId => {
+        const surface = currentSkippieSurface();
+        if (!surface) throw new Error("Skippy surface is not registered");
+        return surface.stateOf(userId);
+      },
+      turnOf: async (req, userId, body) => {
+        const surface = currentSkippieSurface();
+        if (!surface) throw new Error("Skippy surface is not registered");
+        return surface.turnOf(req, userId, body);
+      },
+    },
+    /**
      * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
      * Circles store (`createReferralCircleStore`), lazily created on the existing DB
      * handle, always on the grant owner's user id; ownership, the 500-member cap,
@@ -1206,6 +1231,35 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       save: (userId: number, patch) => saveAccountPreferences(userId, patch),
       getLanguage: (userId: number) => getAccountLanguage(userId),
       saveLanguage: (userId: number, code) => saveAccountLanguage(userId, code),
+    },
+    /**
+     * D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's own device push
+     * settings through the same push store and contracts the person's /api/push/* routes use
+     * (`listPushSubscriptionSummaries`, `updatePushPreferences`, `getSafePushPreview`), always on
+     * a grant-bound actor resolved from the grant owner's user id and the grant's own id. The
+     * canonical-person/suspended checks, `expectedGeneration` concurrency and `operationId`
+     * idempotency stay single-sourced; `enabled` follows WEB_PUSH_ENABLED.
+     */
+    pushNotifications: {
+      enabled: () => WEB_PUSH_ENABLED,
+      list: async (userId: number, grantId: number) => {
+        const db = await requireDb();
+        const actor = await resolvePushGrantActor(db, { userId, grantId });
+        return listPushSubscriptionSummaries(db, actor);
+      },
+      updatePreferences: async (userId: number, grantId: number, input) => {
+        const db = await requireDb();
+        const config = await readPushConfig();
+        if (config.state !== "ready") throw new PushStoreError("unavailable", "Notifications are unavailable right now");
+        const actor = await resolvePushGrantActor(db, { userId, grantId });
+        return updatePushPreferences(db, { actor, input, now: new Date() });
+      },
+      preview: async (userId: number, grantId: number, input) => {
+        const db = await requireDb();
+        const config = await readPushConfig();
+        const actor = await resolvePushGrantActor(db, { userId, grantId });
+        return getSafePushPreview(db, { actor, subscriptionId: input.subscriptionId, generation: input.generation, config, now: new Date() });
+      },
     },
     /**
      * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app

@@ -34,11 +34,12 @@ vi.mock("@/_core/auth", () => ({
   useUser: () => ({ user: { id: "11", emailAddresses: [{ emailAddress: "ref@acme.com" }] } }),
   SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
+const routeSearch = vi.hoisted(() => ({ value: "" }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/referrer-home", vi.fn()],
   useRoute: () => [true, { linkToken: "tok-1" }],
-  useSearch: () => "",
+  useSearch: () => routeSearch.value,
   Redirect: () => null,
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
@@ -75,7 +76,7 @@ beforeEach(() => {
   startAuthentication.mockReset(); startRegistration.mockReset(); postJSON.mockReset();
   localStorage.clear(); sessionStorage.clear();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); routeSearch.value = ""; });
 
 const AVAIL_ON = { ok: true, status: 200, data: { enabled: true } };
 const AVAIL_OFF = { ok: true, status: 200, data: { enabled: false } };
@@ -511,6 +512,29 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     const action = screen.getByRole("link", { name: "Use company email" });
     expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(action.getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the /queue?request=<id> signed-out gate keeps the request through both Use company email and Use a passkey", async () => {
+    stubRoutes({
+      "/api/auth/passkey/referrer/availability": AVAIL_ON,
+      "/api/auth/passkey/referrer/login/options": { ok: true, status: 200, data: { challenge: "c", ceremonyId: 7 } },
+      "/api/auth/passkey/referrer/login/verify": { ok: true, status: 200, data: { signedIn: true } },
+    });
+    startAuthentication.mockResolvedValueOnce({ id: "assertion" });
+    seedReferrerDevice();
+    routeSearch.value = "request=7";
+    const realLocation = window.location;
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { ...realLocation, assign, origin: "http://localhost" } });
+    try {
+      renderWithQuery(<MyCompanyInbox />);
+      const action = await screen.findByRole("link", { name: "Use company email" });
+      expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue%3Frequest%3D7");
+      fireEvent.click(await screen.findByRole("button", { name: "Use a passkey" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/queue?request=7"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+    }
   });
 
   it("the /inbox gate shows the passkey outline beside the work-email line and keeps the seeker Sign in primary", async () => {

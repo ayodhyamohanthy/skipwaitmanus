@@ -128,7 +128,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             <p className="mt-2 text-g-meta text-g-ink-2">Choose a limit you can keep. You can change it or pause new requests at any time.</p>
             <p className="mt-6 text-center text-g-body text-g-ink" aria-live="polite"><GoalNum>{capacity}</GoalNum> referral requests each month</p>
             <p className="mt-1 text-center text-g-meta text-g-ink-3">About <GoalNum>{minutesForCapacity(capacity)}</GoalNum> minutes of review time</p>
-            <input type="range" min={1} max={15} value={capacity} onChange={event => setCapacity(Number(event.target.value))} className="mt-5 w-full accent-g-ink" aria-label="Monthly referral capacity" />
+            <input type="range" min={1} max={15} value={capacity} onChange={event => setCapacity(Number(event.target.value))} className="mt-5 max-gdesk:h-11 w-full accent-g-ink" aria-label="Monthly referral capacity" />
             <p className="mt-4 rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink-2">When paused, you will not receive new referral-request emails.</p>
             <footer className="mt-6 flex justify-between">
               <GoalButton variant="ghost" onClick={() => setStep(0)}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>

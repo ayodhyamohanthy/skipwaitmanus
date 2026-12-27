@@ -259,7 +259,7 @@ function serveApi(answer: (n: number, url: string, cache: string) => { status: n
     const { status, body, location } = answer(++calls, req.url ?? "", req.headers["cache-control"] ?? "");
     if (location) res.setHeader("location", location);
     res.writeHead(status, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
+    res.end(typeof body === "string" ? body : JSON.stringify(body));
   });
   return new Promise<{ base: string; calls: () => number; close: () => void }>(resolve => server.listen(0, "127.0.0.1", () => {
     resolve({ base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls: () => calls, close: () => server.close() });
@@ -319,12 +319,25 @@ function targetFixture() {
     const tree = git("write-tree");
     return git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit-tree", tree, "-m", name, ...(parent ? ["-p", parent] : []));
   };
+  const merge = (name: string, files: Record<string, string>, parents: string[]) => {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), content);
+    }
+    git("add", "-A");
+    const tree = git("write-tree");
+    return git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit-tree", tree, "-m", name, ...parents.flatMap(p => ["-p", p]));
+  };
   const live = commit("live", { "client/a.ts": "a" });
   const clientOnly = commit("client only", { "client/b.ts": "b" }, live);
   const apiChange = commit("api change", { "server/c.ts": "c" }, clientOnly);
+  // RELEASE-target-journey-tested: a merge commit on main and the pull-request head it came from. The journeys ran
+  // on that head's pull-request run, which is the only run that can carry them - a push to main never does.
+  const prHead = commit("pr head", { "client/d.ts": "d" }, apiChange);
+  const mergeTip = merge("merge tip", { "docs/x.md": "x" }, [apiChange, prHead]);
   const target = (base: string, args: { repo?: string; command?: string; expected?: string } = {}) => new Promise<{ code: number | null; out: string; written: string }>(resolve => {
     const output = path.join(dir, "output");
-    const env: Record<string, string> = { ...local, GITHUB_OUTPUT: output, GITHUB_REPOSITORY: args.repo ?? "o/r", GITHUB_API_URL: base, GITHUB_TOKEN: "test-token", API_BASE_URL: base, EXPECTED_SHA: args.expected ?? "" };
+    const env: Record<string, string> = { ...local, GITHUB_OUTPUT: output, GITHUB_REPOSITORY: args.repo ?? "o/r", GITHUB_API_URL: base, GITHUB_TOKEN: "test-token", API_BASE_URL: base, LIVE_SITE_URL: base, EXPECTED_SHA: args.expected ?? "" };
     const child = spawn(process.execPath, [path.join(root, "scripts/rollbackTarget.mjs"), args.command ?? "web-target"], { cwd: dir, env });
     let text = "";
     child.stdout.on("data", d => { text += d; });
@@ -335,22 +348,41 @@ function targetFixture() {
       resolve({ code, out: text, written });
     });
   });
-  return { target, live, clientOnly, apiChange, close: () => rmSync(dir, { recursive: true, force: true }) };
+  return { target, live, clientOnly, apiChange, prHead, mergeTip, close: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 describe("web-target as a process", () => {
   const runs = (sha: string) => ({ status: 200, body: { workflow_runs: [{ head_sha: sha }] } });
 
-  it("writes the newest green main CI commit to the step output and reads no health endpoint", async () => {
+  // RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the web target is the newest main commit whose own
+  // tree actually executed the journeys, resolved through the same function the API resolver uses, and anchored on what
+  // the live site serves so it can never go backwards. It still reads no health endpoint.
+  const journeyJobs = (head: string) => [1, 2, 3, 4].map(n => ({ name: `e2e journeys (shard ${n}/4)`, status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", conclusion: "success" }] }));
+  const journeyApi = (fixture: ReturnType<typeof targetFixture>, urls: string[]) => (n: number, url: string) => {
+    urls.push(url);
+    if (url === "/") return { status: 200, body: `<html><head><meta name="git-commit" content="${fixture.apiChange}"></head></html>` };
+    if (url.startsWith("/repos/o/r/commits/")) return { status: 200, body: { parents: [{ sha: fixture.apiChange }, { sha: fixture.prHead }] } };
+    // The gate's own journey evidence (RELEASE-target-gate-agreement, 28 Dec 2026) walks from the merge's first parent
+    // back to the pull request's merge base, so the resolver now makes this read too. The base is the first parent
+    // itself here, which is the ordinary shape: the branch was cut from the commit it merged on top of.
+    if (url.includes("/compare/")) return { status: 200, body: { merge_base_commit: { sha: fixture.apiChange } } };
+    if (url.includes("head_sha=")) return { status: 200, body: { workflow_runs: [{ id: 5, path: ".github/workflows/ci.yml", event: "pull_request", head_branch: "feat/x", head_sha: fixture.prHead, status: "completed", conclusion: "success", run_attempt: 1 }] } };
+    if (url.startsWith("/repos/o/r/actions/runs/5/jobs")) return { status: 200, body: { jobs: journeyJobs(fixture.prHead) } };
+    if (url.includes("status=success")) return { status: 200, body: { workflow_runs: [{ id: 9, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: fixture.mergeTip, status: "completed", conclusion: "success", run_attempt: 1 }] } };
+    return { status: 200, body: {} };
+  };
+
+  it("writes the newest main commit whose tree ran the journeys, and reads no health endpoint", async () => {
     const fixture = targetFixture();
     const urls: string[] = [];
-    const s = await serveApi((_n, url) => { urls.push(url); return runs(fixture.apiChange); });
+    const s = await serveApi(journeyApi(fixture, urls));
     try {
       const { code, out, written } = await fixture.target(s.base);
-      expect(out).toContain(`web deploy target: ${fixture.apiChange}`);
-      expect(written).toBe(`sha=${fixture.apiChange}\n`);
+      expect(out).toContain(`web deploy target: ${fixture.mergeTip}`);
+      expect(written).toBe(`sha=${fixture.mergeTip}\n`);
       expect(code).toBe(0);
-      expect(urls).toEqual(["/repos/o/r/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1"]);
+      expect(urls.some(u => u.includes("/api/health"))).toBe(false);
+      expect(urls.some(u => u.includes("per_page=25"))).toBe(true);
     } finally { s.close(); fixture.close(); }
   });
 
