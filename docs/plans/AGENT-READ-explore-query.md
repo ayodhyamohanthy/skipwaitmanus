@@ -47,4 +47,4 @@
 
 ## Status
 
-- AGENT-READ-explore-query: registered by CEO review (D-085, D-515 stand-in, agent readiness and seeker search read) on `docs/ceo-review-explore-query-no-html-20261228`; `todo`, no implementation yet.
+- AGENT-READ-explore-query: in progress — DeepSeek V4.1 Flash · 6211 — 2026-12-28 — branch agent/queue/agent-read-explore-query.
