@@ -76,7 +76,9 @@ function initializeDeviceDefaults() {
   if (typeof window === "undefined") return;
   // Keep locale available to Intl consumers without declaring the English-only
   // interface translated or exposing the device preference in the DOM.
-  initializeDevicePreferences(navigator, document.documentElement);
+  // I18N-lang-writer (27 Dec 2026): the document's language belongs to the route and the server; this keeps the
+  // device's Intl preference only.
+  initializeDevicePreferences(navigator);
 }
 
 initializeDeviceDefaults();
