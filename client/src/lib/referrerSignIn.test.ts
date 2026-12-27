@@ -172,8 +172,12 @@ describe("referrerPageReturnTo (REFER-request-verify-return, D-1281; REFER-queue
   it("falls back for a referrer path with no request or for another path", () => {
     expect(referrerPageReturnTo("/referrer")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/referrer?view=setup")).toBe("/referrer-setup");
-    expect(referrerPageReturnTo("/queue")).toBe("/referrer-setup");
-    expect(referrerPageReturnTo("/queue?view=x")).toBe("/referrer-setup");
+  });
+
+  // REFER-page-header-return (D-1375): bare /queue keeps the queue (the page's own CTA does).
+  it("keeps bare /queue and drops its other query params", () => {
+    expect(referrerPageReturnTo("/queue")).toBe("/queue");
+    expect(referrerPageReturnTo("/queue?view=x")).toBe("/queue");
   });
 
   it("rejects off-origin and //host values", () => {
@@ -217,8 +221,50 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
   it("keeps a /queue?request=<n> on the queue page through the shell door links (REFER-queue-request-return, D-1356)", () => {
     expect(referrerDoorReturnTo("/queue?request=7")).toBe("/queue?request=7");
     expect(referrerDoorReturnTo("/queue?request=007&view=x")).toBe("/queue?request=7");
-    expect(referrerDoorReturnTo("/queue")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/queue")).toBe("/queue");
     expect(referrerDoorReturnTo("/queue?request=0")).toBe("/referrer-setup");
+  });
+});
+
+// REFER-page-header-return (D-1375): the header Sign in on the remaining referrer pages keeps the
+// page through the employer-policy door, matching each page's own signed-out CTA.
+describe("referrer page header return (D-1375)", () => {
+  const PAGES = ["/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/verified-history", "/drives/new", "/post-opportunity", "/queue"] as const;
+
+  it.each(PAGES)("both helpers keep %s with its query and hash dropped", page => {
+    expect(referrerPageReturnTo(page)).toBe(page);
+    expect(referrerDoorReturnTo(page)).toBe(page);
+    expect(referrerPageReturnTo(`${page}?tab=1&view=x`)).toBe(page);
+    expect(referrerDoorReturnTo(`${page}?tab=1&view=x#top`)).toBe(page);
+    expect(referrerPageReturnTo(`${page}#top`)).toBe(page);
+    expect(referrerDoorReturnTo(`${page}#top`)).toBe(page);
+  });
+
+  it("keeps the existing request, coverage invite and verify branches ahead of the page", () => {
+    expect(referrerPageReturnTo("/queue?request=7&tab=1")).toBe("/queue?request=7");
+    expect(referrerDoorReturnTo("/queue?request=7&tab=1")).toBe("/queue?request=7");
+    expect(referrerPageReturnTo("/queue?request=0")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/queue?request=0")).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc_123")).toBe("/referrer?company=acme.com&invite=abc_123");
+    expect(referrerDoorReturnTo("/verify?invite=r7-abcd1234")).toBe("/verify?invite=r7-abcd1234");
+  });
+
+  it.each([
+    "/referrer",
+    "/referrer?view=setup",
+    "/referrer-setup",
+    "/verify",
+    "/verify?invite=bad%20code",
+    "/queue/other",
+    "/referrer-home/extra",
+    "/referrer/wall-link",
+    "//evil.com/referrer-home",
+    "https://evil.com/referrer/impact",
+    "javascript:alert(1)",
+    "",
+  ])("does not keep %j", value => {
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
   });
 });
 

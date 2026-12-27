@@ -88,7 +88,7 @@ describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
     renderShell();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
-    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
   });
 
   it("keeps the bell for a signed-in person", () => {

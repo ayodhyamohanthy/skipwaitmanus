@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-queue-stale-request",
   "branch": "agent/queue/refer-queue-stale-request",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1390",
   "dependsOn": [],
   "epic": "ROADMAP",
