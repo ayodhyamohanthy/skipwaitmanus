@@ -48,7 +48,7 @@
 - GUIDES-comparative-claim-guard: registered by CEO review (D-085, D-515 stand-in, uncovered issues focus) on `docs/ceo-review-guides-comparative-claim-20261227`; `todo`.
 - GUIDES-comparative-claim-guard: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · cab8 — 2026-12-27 — branch agent/queue/guides-comparative-claim-guard
 - Evidence — GUIDES-comparative-claim-guard — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · cab8 — 2026-12-27
-  Branch agent/queue/guides-comparative-claim-guard @ ce39b45e4, merged with origin/main 21d9c6585
+  Branch agent/queue/guides-comparative-claim-guard @ 9bde83b52, merged with origin/main 8bac3eda2
   Red first: 1 failing test naming 6 offenders in client/src/pages/trustCluster.test.tsx
   Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 30 passed / 30 / 0 skipped / 0 failed; full suite 33,593 passed, 70 skipped, 11 failed (unrelated base/env: git-hook path and /var symlink process tests, 20s timeouts, UI timing flakes in untouched files) · build 0
   Live: pending deployment
