@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-queue-verify-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 28 Dec 2026, main `7919d7503`.
+- REFER-queue-verify-return: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · ed1b — 2026-12-28 — branch `agent/queue/refer-queue-verify-return`: the queue's `!verified` gate now builds `/verify?returnTo=%2Fqueue%3Frequest%3D<n>` from `requestedGateId` (bare `/verify` when absent/invalid); red-first tests in `myCompanyInbox.goalReview.test.tsx` and `verifyGoal.test.tsx`; focused 189/189 green; full gate pending.
