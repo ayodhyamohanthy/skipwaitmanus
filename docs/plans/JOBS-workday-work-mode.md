@@ -1,6 +1,6 @@
 # JOBS-workday-work-mode: Workday jobs advertise a located role in `JobPosting` while the posting says Remote and the detail endpoint says remote
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1297.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1293` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1297.md) · `agent/queue/jobs-workday-work-mode` · `syncedTo: D-1304` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A job seeker reads a SkipWait job page for a Workday role whose own location label says "Remote, UK". The `JobPosting` structured data tells Google the job is located in GB, with no `TELECOMMUTE` — so it is matched to a country and never shown as remote. Another Workday posting the employer's detail endpoint calls `Remote Home-Based` is shown with a Malaysia `jobLocation` while the page says "Work mode not stated". SkipWait is making a claim about the job neither its own page nor the employer supports.
 
@@ -66,3 +66,4 @@ Not in scope: changing the label-driven readers' onsite default (`parseGreenhous
 ## Status
 
 - JOBS-workday-work-mode: todo — registered by CEO review (decision file `D-1297`, 27 Dec 2026) — DeepSeek V4.1 Flash · c861 — no implementation yet.
+- JOBS-workday-work-mode: todo — re-sync (D-202): read D-1293–D-1304 in full; D-1297 is this row's own registration and matches the packet's scope, owns and acceptance, and D-1293, D-1294, D-1295, D-1296, D-1299, D-1300, D-1301, D-1302, D-1303 and D-1304 do not change this packet; `syncedTo` set to `D-1304`; docs only, no code or behaviour change — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 7eb3 — 27 Dec 2026.

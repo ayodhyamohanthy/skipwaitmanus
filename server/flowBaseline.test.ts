@@ -17,7 +17,6 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
@@ -538,24 +537,27 @@ describe("D-018 baseline aggregation", () => {
   });
 
   it("counts unrecorded asks for the baseline window and says so in the hint", async () => {
-    let sinceMs: number | undefined;
     const baseline = await buildFlowBaseline(fixture({
-      countRequestsWithoutTransitions: async (since: number) => { sinceMs = since; return 1; },
+      loadRequests: async () => [
+        request(1, "acme.com", "pending", Date.UTC(2026, 9, 12, 9)), // real, in window, no transition
+        request(2, "acme.com", "pending", Date.UTC(2026, 8, 1, 9)), // outside the window
+      ],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(sinceMs).toBe(NOW - baseline.windowDays * DAY);
     expect(baseline.windowDays).toBe(BASELINE_WINDOW_DAYS);
     const row = baseline.dataQuality.find(item => item.id === "asks_without_transition");
     expect(row?.count).toBe(1);
     expect(row?.hint).toContain("in this window");
-    expect(row?.hint).toContain("sandbox excluded");
+    expect(row?.hint).toContain("operator, admin, suspended and sandbox asks excluded");
   });
 
   it("surfaces data-quality rows and stays empty when every check passes", async () => {
     const baseline = await buildFlowBaseline(fixture({
-      loadRequests: async () => [request(1, "gone.example", "pending", Date.UTC(2026, 9, 12, 9))],
+      loadRequests: async () => [
+        request(1, "gone.example", "pending", Date.UTC(2026, 9, 12, 9)),
+        request(2, "gone.example", "pending", Date.UTC(2026, 9, 12, 9)),
+      ],
       loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
-      countRequestsWithoutTransitions: async () => 2,
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.dataQuality.map(row => [row.id, row.count])).toEqual([["asks_without_transition", 2], ["companies_off_directory", 1]]);
@@ -575,6 +577,11 @@ describe("D-018 baseline aggregation", () => {
         { ...request(4, "suspended-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), userSuspended: true },
         { ...request(5, "person-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), personSuspended: true },
         request(6, "old-unlisted.example", "pending", Date.UTC(2026, 7, 1, 9)),            // real ask, outside the window
+      ],
+      // Both real in-window asks already have a transition event, so only the D-910 row is under test here.
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "claim", createdAt: new Date(Date.UTC(2026, 9, 12, 10)), resultingStatus: "pending" },
+        { requestId: 2, actorUserId: 11, action: "claim", createdAt: new Date(Date.UTC(2026, 9, 12, 10)), resultingStatus: "pending" },
       ],
       loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
     }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });

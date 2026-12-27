@@ -39072,7 +39072,7 @@
       "lane": "jobs-workday-work-mode",
       "branch": "agent/queue/jobs-workday-work-mode",
       "status": "todo",
-      "syncedTo": "D-1293",
+      "syncedTo": "D-1304",
       "dependsOn": [],
       "owns": [
         "server/jobSources/workday.ts",
@@ -39267,7 +39267,7 @@
       "tier": 2,
       "lane": "refer-accepted-actions-consent-band",
       "branch": "agent/queue/refer-accepted-actions-consent-band",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1304",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39395,6 +39395,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, money and funnel numbers focus; D-018, D-153, D-437, D-434, D-200): code read 27 Dec 2026 (main 91dc60d58): server/flowBaseline.ts:233 computes paidWallets = wallets.filter(wallet => wallet.plan !== \"free\"), reported as subscribers.paid (:242) and byPlan (:235) under the panel title \"Paying subscribers\" / \"Paid plans — Any plan other than Free\" (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:76-78). loadSubscriberWallets selects only plan, trialEndsAt and subscriptionCurrentTermEnd (server/flowBaselineSource.ts:18,64), no subscriptionStatus or term start. A banded wallet never leaves its plan: the cancellation branch of applySubscriptionEvent keeps plan: expectedPlan, subscriptionStatus \"cancelled\" and the term dates (server/db.ts:7571-7592; PAY-cancel-keeps-term, owner 22 Dec 2026), the banded branch of reconcileSeekerWalletTx returns early (server/creditCycles.ts:182-193) and its CyclePatch carries only allowance, credits and cycle key (server/creditLedger.ts:30), so the paidPlanLapsed reset to plan \"free\" (:211-215) is only reached for kit catalog plans; cancelBandedSubscriptionTx (server/bandedGrants.ts:456-459) has no production caller. Entitlements already treat it as ended: activeBand requires subscriptionCurrentTermEnd > now (server/bandedSpend.ts:14-24) and isPaidPlanActive does the same for catalog plans (shared/planEntitlements.ts:133-137). Reproduced 27 Dec 2026 in Vitest against buildFlowBaseline: one active mid_to_senior wallet plus one early_to_mid wallet whose term ended 5 days earlier report paid 2 and both plans in byPlan. paid_wallet_without_term (:258) does not catch it because the term end is present in the past. Supersedes the unlanded D-1271 registration in PR #5631 (open, CONFLICTING, its decision-id check fails on the taken D-1271); PR #5631 can be closed once this lands. Fix per packet docs/plans/ADMIN-baseline-paid-subscribers.md: select subscriptionStatus and subscriptionCurrentTermStart in loadSubscriberWallets; add one exported predicate in shared/flowBaseline.ts (banded = active/non_renewing/cancelled and termStart <= now < termEnd, catalog = isPaidPlanActive) and count paid and byPlan from it; keep paid_wallet_without_term over stored non-free wallets with null term end; red-first tests in server/flowBaseline.test.ts (cancelled banded past term end not counted, cancelled banded inside term counted, active banded counted, lapsed catalog not counted, null term end flagged and not counted) and server/flowBaselineSource.test.ts (query selects the fields), updating the existing subscribers fixture at :493-508 to pass subscriptionStatus. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-baseline-paid-subscribers.md."
+    },
+    {
+      "id": "DEPLOY-web-own-target",
+      "title": "Deploy Web targets the live API's commit, so a client-only merge reaches nobody until the next API deploy: target the web's own merge (newest green main), keep the schema-skew gate, wait for the API only when API paths changed, and stamp page meta and worker cache with the web target (#5774)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-web-own-target.md",
+      "tier": 2,
+      "lane": "deploy-web-own-target",
+      "branch": "agent/queue/deploy-web-own-target",
+      "status": "todo",
+      "syncedTo": "D-1312",
+      "dependsOn": [],
+      "owns": [
+        "scripts/rollbackTarget.mjs",
+        "scripts/rollbackTarget.test.ts",
+        ".github/workflows/deploy-pages.yml",
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "scripts/nextTaskReleaseRead.mjs",
+        "scripts/nextTaskReleaseRead.test.ts",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/deployWebCatchUp.mjs",
+        "scripts/deployWebCatchUp.test.ts",
+        "scripts/deployPagesBuildInfo.test.ts",
+        "vite.config.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-web-target-verify.md",
+        "docs/plans/DEPLOY-web-own-target.md",
+        "docs/plans/tasks/1488-DEPLOY-web-own-target.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-515 stand-in, open bug issues focus; D-085, D-212, D-1119, D-1085, D-1258, D-541, D-388, D-153, D-434, D-200), 27 Dec 2026: issue #5774 (open, label bug, created 26 Dec 2026 11:34:58Z); owner comment 26 Dec 17:39Z measured the served job page git-commit meta and /api/health both 3e40d6fe (merge #5757) while origin/main was ea196c22 (merge #5781) — served build 40 commits behind main, missing dd22c94 (merge #5768), so #5768's after-measurement was untakeable. Cause: deploy-pages.yml:72-75,96-105 resolves target with node scripts/rollbackTarget.mjs web-target; scripts/rollbackTarget.mjs:156-205 webTarget reads api-runtime tag and /api/health samples and returns the live API commit (REL-web-follows-api, owner 21 Dec 2026; D-1085/D-1119 the web may not run ahead of the verified release); a client/**-only merge starts no Deploy API run so the web target never advances to it until a later API-path merge deploys. deploy-pages.yml:198-215 wait-api refuses any target the live API does not contain. vite.config.ts:183-199 gitCommitMetaPlugin and :203-225 swBuildStampPlugin read commit-sha.txt (written only by deploy-api.yml:360, the API target) before git rev-parse HEAD, so page meta and __SW_BUILD__ are the API sha and do not change on a client-only merge. Readers already target-based: nextTaskReleaseRead.mjs:80-92 uses release/web-target as expectedWeb; releaseSmokeCore.mjs:401-434 records release/verified on the web target; require-green-release.mjs:370-410 supersededBy compares the web target with the live git-commit meta; D-1258 schema-skew gate (require-green-release.mjs:734-777, deploy-pages.yml:303-326) compares shared/ modules with the live API; deployWebCatchUp.mjs and deploy-api.yml:113-120 already resolve newest green main from ci.yml runs?branch=main&status=success&per_page=1. Fix per packet: rollbackTarget web-target returns that newest green ci.yml run head_sha (fail closed when unreadable/empty; never /api/health or api-runtime); both deploy-pages target steps get GITHUB_TOKEN/repo env; wait-api runs only when git diff live-api..target matches the classify-api-changes.sh runtime regex (apiPathsOf + matchesAnyPath), skipped for client-only; release reader/smoke/verify compare served meta with recorded release/web-target and API with api-runtime (no /api/health compare); vite meta and sw build stamps prefer VITE_GIT_COMMIT_SHA/TARGET_SHA over commit-sha.txt/git HEAD so a client-only target changes both; red-first tests in rollbackTarget.test.ts, requireGreenRelease.test.ts, nextTaskReleaseRead.test.ts, releaseSmoke.test.ts, releaseVerifyCatchUp.test.ts, deployWebCatchUp.test.ts, deployPagesBuildInfo.test.ts + stamp test; docs/DEPLOY.md and docs/plans/REL-web-target-verify.md updated. Amends D-1119's web-may-not-run-ahead clause for a web-only target per the owner's 26 Dec comment ('a web deploy should be able to name its own sha, and the page meta should be compared against main, not against /api/health'). Open PR #5866 registers DEPLOY-web-cache-headers for the static _headers part only and does not reopen this. No change to schema-skew rule, green-CI gate, rollback modes, deploy triggers, required CI or release gate red rules; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-web-own-target.md."
     }
   ]
 }
