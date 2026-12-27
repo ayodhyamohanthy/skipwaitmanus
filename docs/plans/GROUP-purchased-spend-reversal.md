@@ -69,3 +69,4 @@ No other files are in this row. It shares `server/dailyMoneyCheck.ts` with `MONE
 ## Status
 
 - GROUP-purchased-spend-reversal: todo — registered by CEO review (D-1358; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check) on 27 Dec 2026, main `ff5d6e65e`; build pending.
+- GROUP-purchased-spend-reversal: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 65eb — 2026-12-27 — branch agent/queue/group-purchased-spend-reversal
