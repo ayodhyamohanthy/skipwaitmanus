@@ -55,4 +55,4 @@
 
 ## Status
 
-- REFER-remaining-action-stepup: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: review, accept), 28 Dec 2026, origin/main `07557a9c8`; no implementation yet.
+- REFER-remaining-action-stepup: in progress — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/refer-remaining-action-stepup
