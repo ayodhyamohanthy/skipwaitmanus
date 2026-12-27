@@ -15,6 +15,7 @@ import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/cont
 import { apiFetch } from "@/lib/apiFetch";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
 import { referrerForgotPasswordHref, referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { seekerForgotPasswordHref, seekerSignInHref } from "@/lib/seekerPasswordReturn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -59,8 +60,8 @@ function OrdinaryResetPassword() {
   const params = new URLSearchParams(useSearch());
   const referrerIntent = params.get("intent") === "referrer";
   const returnTo = safeReturnTo(params.get("returnTo"));
-  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : "/sign-in";
-  const newLinkHref = referrerIntent ? referrerForgotPasswordHref(returnTo) : "/forgot-password";
+  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : seekerSignInHref(params.get("returnTo"));
+  const newLinkHref = referrerIntent ? referrerForgotPasswordHref(returnTo) : seekerForgotPasswordHref(params.get("returnTo"));
   const [token] = useState(tokenFromUrl);
   const [linkState, setLinkState] = useState<LinkState>(() => (token ? "checking" : "invalid"));
   const [expiredReason, setExpiredReason] = useState("");

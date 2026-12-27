@@ -43,6 +43,7 @@ import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRe
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { noShowBanEnabled } from "./noShowGate";
 import type { Result as ReferralCallResult } from "./noShowService";
+import type { SkippieSurfaceState, SkippieTurnOutcome } from "./skippieSeekerRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -106,6 +107,9 @@ import {
   type AgentSavedRole,
   agentAskDraftSchema,
   agentAskDraftResponseSchema,
+  agentSkippieTurnSchema,
+  agentSkippieTurnResponseSchema,
+  agentSkippieStateResponseSchema,
   AGENT_RESUME_MIME_TYPES,
   agentResumeSchema,
   agentResumesResponseSchema,
@@ -710,6 +714,19 @@ export type SeekerAgentRouteDeps = {
     clear(userId: number): Promise<void>;
   };
   /**
+   * D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own Skippy assistant surface
+   * (`createSkippieSurface` in server/skippieSeekerRoutes.ts), the same session map, daily caps,
+   * state machine, audit events and ask-creation path the person's /api/skippie/* routes use,
+   * always on the grant owner's user id; `enabled` mirrors SKIPPIE_SEEKER_ENABLED and `allowed`
+   * mirrors skippieSeekerAllowed. Optional so an older caller answers 503 until wired.
+   */
+  skippie?: {
+    enabled: () => boolean;
+    allowed: (userId: number) => boolean;
+    stateOf: (userId: number) => Promise<SkippieSurfaceState>;
+    turnOf: (req: Request, userId: number, body: unknown) => Promise<SkippieTurnOutcome>;
+  };
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -1251,6 +1268,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // D-443 (2), AGENT-ACT-reasons-coach: explicit route-level limiter on the coach handler, beside the per-grant cap.
   const reasonsCoachLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), AGENT-ACT-skippy: explicit route-level limiter on the Skippy state read and turn handlers.
+  const skippieLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
@@ -2648,6 +2667,84 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-skippy (D-443 (2), D-1346): the person's own live Skippy assistant ----
+  // The same shared surface, session map, daily caps, state machine, consent/confirmation rules and
+  // audit events as the person's /api/skippie/* routes. Any live grant reads the state or sends a
+  // turn; the Skippy flag/allow-list gate answers 404, and the audit detail carries only the turn kind.
+  const skippieUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.skippieUnavailable });
+
+  app.get("/api/agent/v1/skippie", skippieLimit, async (req, res) => {
+    const action = "agent.skippie_state";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const skippie = deps.skippie;
+    if (!skippie) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "skippie not wired" });
+      return skippieUnavailable(res);
+    }
+    if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
+      return noStore(res).status(404).json({ error: "Not found" });
+    }
+    try {
+      const state = await skippie.stateOf(grant.userId);
+      const view = agentSkippieStateResponseSchema.parse({
+        session: state.session,
+        resumes: state.resumes.map(resume => ({ id: resume.id, fileName: resume.fileName, ...(resume.mimeType ? { mimeType: resume.mimeType } : {}) })),
+        dailyCap: state.dailyCap,
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return skippieUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/skippie/turn", skippieLimit, async (req, res) => {
+    const action = "agent.skippie_turn";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const skippie = deps.skippie;
+    if (!skippie) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "skippie not wired" });
+      return skippieUnavailable(res);
+    }
+    if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
+      return noStore(res).status(404).json({ error: "Not found" });
+    }
+    const parsed = agentSkippieTurnSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+    }
+    const kind = parsed.data.kind;
+    try {
+      const out = await skippie.turnOf(req, grant.userId, parsed.data);
+      if (out.status === "invalid") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} invalid` });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+      }
+      if (out.status === "capped") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} daily cap` });
+        return noStore(res).status(429).json({ error: AGENT_ERROR.skippieCapped });
+      }
+      if (out.status === "failed") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
+        return skippieUnavailable(res);
+      }
+      const view = agentSkippieTurnResponseSchema.parse({ replies: out.replies, session: out.session });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
+      return skippieUnavailable(res);
     }
   });
 
