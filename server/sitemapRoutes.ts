@@ -6,7 +6,7 @@
 //
 // SEARCH-job-pages-pages (D-545): /sitemap.xml is a sitemap index; page URLs and job URLs live
 // in independently managed child sitemaps (/sitemap-pages.xml and /sitemap-jobs.xml).
-import type { Express, Request, Response } from "express";
+import type { Express, Request, RequestHandler, Response } from "express";
 import { inArray } from "drizzle-orm";
 import {
   COMPANY_SEO_ENABLED, companySeoDirectoryRecordSchema, createCompanySeoPublicationSchema, createCompanySeoResolver, normalizeCompanySeoDomain,
@@ -21,6 +21,7 @@ import {
 import { catalogJobs } from "../drizzle/schema";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
 import { refusedSnapshotSource } from "./companySeoSources";
+import { SITEMAP_CHILD_PATHS, sitemapChildLocations, type SitemapChildPath } from "../shared/sitemapChildren";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { createJobExplorerStore, JOB_SITEMAP_MAX_URLS, JOB_SITEMAP_PAGE_SIZE } from "./jobExplorerStore";
@@ -213,8 +214,8 @@ function sendXml(res: Response, body: string): void {
   res.send(body);
 }
 
-function registerPagesSitemap(app: Express, deps: SitemapRouteDeps, path: string): void {
-  app.get(path, async (req: Request, res: Response) => {
+function pagesSitemap(deps: SitemapRouteDeps): RequestHandler {
+  return async (req: Request, res: Response) => {
     const origin = originOf(req);
     const entries: SitemapEntry[] = SITEMAP_STATIC_ROUTES.map(route => ({ loc: `${origin}${route.path}`, changefreq: route.changefreq, priority: route.priority }));
     const enabled = deps.enabled ?? COMPANY_SEO_ENABLED;
@@ -249,21 +250,17 @@ function registerPagesSitemap(app: Express, deps: SitemapRouteDeps, path: string
       console.error(`[sitemap] companies read failed (${companiesNote}):`, error instanceof Error ? error.message : error);
     }
     sendXml(res, buildSitemapXml(entries, `companies=${companyCount} (${companiesNote}), jobs=separate file (/sitemap-jobs.xml), source=api-container`));
-  });
+  };
 }
 
 export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
   app.get("/sitemap.xml", (req: Request, res: Response) => {
     const origin = originOf(req);
-    const children = [
-      { loc: `${origin}/sitemap-pages.xml` },
-      { loc: `${origin}/sitemap-jobs.xml` },
-    ];
-    sendXml(res, buildSitemapIndexXml(children, "pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, source=api-container"));
+    // SEARCH-sitemap-children: built from the shared list, the same one the routes below are registered from.
+    sendXml(res, buildSitemapIndexXml(sitemapChildLocations(origin), `pages=${SITEMAP_CHILD_PATHS[0]}, jobs=${SITEMAP_CHILD_PATHS[1]}, source=api-container`));
   });
 
-  registerPagesSitemap(app, deps, "/sitemap-pages.xml");
-  app.get("/sitemap-jobs.xml", async (req: Request, res: Response) => {
+  const jobsSitemap: RequestHandler = async (req: Request, res: Response) => {
     const origin = originOf(req);
     const nowMs = (deps.now ?? Date.now)();
     try {
@@ -274,5 +271,12 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
       console.error("[sitemap-jobs] jobs read failed:", error instanceof Error ? error.message : error);
       sendXml(res, buildSitemapXml([], "jobs=0 (error), source=api-container"));
     }
-  });
+  };
+  // A Record keyed by the shared child list: a child added without a handler is a type error here, and a
+  // handler without a child is impossible, so the index and the routes cannot name different paths.
+  const handlers: Record<SitemapChildPath, RequestHandler> = {
+    [SITEMAP_CHILD_PATHS[0]]: pagesSitemap(deps),
+    [SITEMAP_CHILD_PATHS[1]]: jobsSitemap,
+  };
+  for (const child of SITEMAP_CHILD_PATHS) app.get(child, handlers[child]);
 }
