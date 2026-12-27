@@ -37,3 +37,7 @@ It does not cost correctness. Every check that gates a merge still gates it; the
 ## Out of scope
 
 No code, workflow, threshold or deploy change belongs in this row. It is a decision brief; the decision is the owner's, and the work that follows it is a separate row.
+
+## Status
+
+- PROCESS-deploy-lag-structural: verification re-sync (D-986) — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6082 — 2026-12-27 — PR #5786 merged as `599a65503` (ancestor of main `27ae4cef5600`) delivers only this decision brief, its task row and `docs/plans/assignments.json`; its three-file diff carries no runtime, workflow, threshold or deploy change (out of scope per this packet). Live readback 27 Dec 2026 16:41 IST: `GET https://skipwait.me/api/health` `commitSha` `66149d85ee92` and `/` `<meta name="git-commit">` `66149d85ee92491869ff838ce6e13372b771d5ce` vs main tip `27ae4cef5600`, 19 first-parent merges behind at that read, matching the brief's described deploy lag (deploy ~14 min, main CI ~20 min, target re-resolved at execution time). All that PR #5786 set out to deliver is on main and no live acceptance leg remains on the brief itself. Remaining leg: the owner's pick among the three options above (batch merges into one deploy; faster CI path; accept ~15 minutes behind as the definition of live), whose follow-on work is a separate row. Row left open (`todo`) on the fresh carrier `agent/instinct/deploy-lag-structural-20261227`; the next session reports this leg blocked on the owner's decision instead of rebuilding.
