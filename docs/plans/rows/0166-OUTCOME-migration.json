@@ -1,0 +1,23 @@
+{
+  "id": "OUTCOME-migration",
+  "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-migration",
+  "branch": "agent/queue/outcome-migration",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "OUTCOME-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/*_referral_outcomes.sql",
+    "e2e/referral-outcomes-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+  "epic": "ROADMAP"
+}

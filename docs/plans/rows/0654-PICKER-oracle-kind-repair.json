@@ -1,0 +1,17 @@
+{
+  "id": "PICKER-oracle-kind-repair",
+  "title": "Derive expected outcome from oracle in scripts/nextTask.test.ts:175 ({ kind: oracle.kind, id: firstId }) preserving the :176 assertion, count pin and 14 mutant boards (D-302, D-304)",
+  "row": "D-212",
+  "packet": "docs/plans/GATE-delivery.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-oracle-kind-repair",
+  "status": "done",
+  "syncedTo": "D-304",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/nextTask.test.ts"
+  ],
+  "note": "Bounded one-line repair at scripts/nextTask.test.ts:175: derive expected kind from oracle ({ kind: oracle.kind, id: firstId }) preserving the :176 assertion, count pin and 14 mutant boards, per D-302 and D-304. Unblocks D-048-p3-for-companies landing."
+}

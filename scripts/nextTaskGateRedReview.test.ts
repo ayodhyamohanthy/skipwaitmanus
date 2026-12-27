@@ -3,6 +3,7 @@
 // handed its REVIEW, the one stage that can clear it, instead of MAKE GREEN. Every other red keeps today's answer.
 // The gate is untouched: the classifier only reads data (CI state + the failed run's job list) and fails closed.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -207,10 +208,10 @@ describe("PICKER-gate-red-review-route: next-task.mjs reads the red tip run's jo
       "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
       "| D-001 | 2026-10-19 | **One** | e | — | adopted |", "",
     ].join("\n"));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r",
       tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 1, lane: "process", branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
-    }, null, 2) + "\n");
+    }, path.join(work, "docs/plans/rows"));
     run(["add", "."]);
     run(["commit", "-m", "root"]);
     run(["push", "-u", "origin", "main"]);

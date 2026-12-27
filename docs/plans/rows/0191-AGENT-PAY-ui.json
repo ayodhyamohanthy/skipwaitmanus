@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-PAY-ui",
+  "title": "Agent payment & spend grants: spend budget & checkout-proposal approval controls on /agents (D-443, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "agent-pay-ui",
+  "branch": "agent/queue/agent-pay-ui",
+  "status": "done",
+  "syncedTo": "D-481",
+  "dependsOn": [
+    "AGENT-PAY-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/agents/AgentSpendGrantControls.tsx",
+    "client/src/pages/goal/agents/agentSpendGrantControls.test.tsx",
+    "client/src/pages/goal/agents/GoalAgents.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json",
+    "client/src/pages/goal/assistants/GoalSeekerAgents.tsx"
+  ],
+  "note": "D-475 (6)(c). Goal UI controls on /agents showing exact referral-spend cap, allowed bands, spend history and one-tap stop."
+}

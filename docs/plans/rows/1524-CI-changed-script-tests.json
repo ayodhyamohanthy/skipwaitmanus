@@ -1,0 +1,24 @@
+{
+  "id": "CI-changed-script-tests",
+  "title": "CI: the PR unit job misses tests that run a changed script as a process (vitest --changed follows imports only), so #5329 went green and broke main",
+  "row": "CI",
+  "packet": "docs/plans/CI-changed-script-tests.md",
+  "tier": 2,
+  "lane": "ci-changed-script-tests",
+  "branch": "agent/queue/ci-changed-script-tests",
+  "status": "done",
+  "syncedTo": "D-1225",
+  "dependsOn": [],
+  "epic": "CI",
+  "owns": [
+    ".github/workflows/ci.yml",
+    "vitest.config.ts",
+    "scripts/ciChangedScriptTests.mjs",
+    "scripts/ciChangedScriptTests.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/CI-changed-script-tests.md",
+    "docs/plans/tasks/1445-CI-changed-script-tests.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, uncovered bug issues focus; D-082, D-370, D-153, D-437, D-434, D-200, D-085): issue #5350. A branch push runs pnpm vitest run --changed=\"$BASE_SHA\" (.github/workflows/ci.yml:325), which selects tests by import graph; a test that runs a changed script as a child process (spawnSync, execFileSync, spawn) never imports it. 24 Dec 2026: PR #5329 changed scripts/e2e-server.mjs (supplyRewardGrants added to DEPLOY_OWNED_TABLES); every required check passed and it merged as ff067867b; main CI then failed in scripts/migrationGateCleanup.test.ts ([DB-2] deploy-owned tables drop after the primary push and before both migrations and drift reads, R01: exact deploy-owned drop list, children first), which runs scripts/e2e-server.mjs through spawnSync (SUBJECT_FILE = scripts/e2e-server.mjs, line 42). Main stayed red from 10:59 to about 11:39 UTC (runs 51570690010, 51570829025, 51571586083, 51571794951, 51572867099) until #5341 added the line to the test; Deploy API skipped every run and the web stayed on 21c4f7e71 while it was red. vitest.config.ts has no forceRerunTriggers; 63 test files under scripts/ call spawnSync, execFileSync or spawn. Fix per packet docs/plans/CI-changed-script-tests.md: make the PR unit job's selection include tests that run a changed script as a process (forceRerunTriggers or an explicit { script: [tests] } map added to the --changed set), keep the full suite on main and the merge queue unchanged, and pin it with a unit test that changing scripts/e2e-server.mjs selects scripts/migrationGateCleanup.test.ts. No workflow-level path filter, no change to classifyCiChange.mjs docs-only rules, no weakening of required checks or the deploy gate. No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/CI-changed-script-tests.md."
+}

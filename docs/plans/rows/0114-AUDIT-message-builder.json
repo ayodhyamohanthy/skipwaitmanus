@@ -1,0 +1,25 @@
+{
+  "id": "AUDIT-message-builder",
+  "title": "Free no-login referral message builder, only if the existing template guides draw search visitors",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-message-builder",
+  "branch": "agent/queue/audit-message-builder",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [],
+  "owns": [
+    "client/src/App.tsx",
+    "client/src/content/guides.ts",
+    "client/src/pages/ReferralMessageBuilder.tsx",
+    "shared/referralMessageTemplates.ts",
+    "shared/referralMessageTemplates.test.ts",
+    "shared/publicRoutes.ts",
+    "shared/sitemap.ts",
+    "scripts/prerender-public-pages.tsx",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Closed as not needed by D-542 (7): the owner's Search Console numbers for the last 28 days show 0 clicks for /referral-request-message-template (65 impressions) and 0 for /linkedin-referral-message-examples (49 impressions); the B11 evidence gate was visitors -> build, none -> close. No code built.",
+  "epic": "GAPS-dec9"
+}

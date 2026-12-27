@@ -39029,7 +39029,7 @@
       "tier": 2,
       "lane": "deploy-catchup-once-target",
       "branch": "agent/queue/deploy-catchup-once-target",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-1293",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -39673,7 +39673,7 @@
       "lane": "guides-comparative-claim-guard",
       "branch": "agent/queue/guides-comparative-claim-guard",
       "status": "todo",
-      "syncedTo": "D-1321",
+      "syncedTo": "D-1327",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39684,6 +39684,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review (D-085, D-515 stand-in, uncovered issues focus; D-153, D-088, D-086, D-434, D-437, D-200), 27 Dec 2026, main 6e1312a32, live web/API b4b86312d55c86ef82441abd53e41e24fe87fc91. Issue #5818 (open, 26 Dec 2026 18:04Z): guide copy made comparative claims about other services that passed every guard because trustCluster.test.tsx:120-137 only asserts the spend-rule sentence and no 'credit(s)', and policyPages.test.tsx:275-276 only asserts no charge-only-on-acceptance sentence; neither can tell an analytical claim from a market claim. Issue #5806's specific /referral-refund-rules sentence was removed by commits 72649abc8 and ed53ef68d; the class remains live on /job-referral-platforms. Live readback 27 Dec 2026, 390x844, signed out, https://skipwait.me/job-referral-platforms (web/API b4b86312d) contains 'How these services usually charge', 'Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is', 'Your identity is usually visible to the employer immediately' and 'Most offer a free monthly allowance. Where there is a charge, it is usually per referral request'. Code main 6e1312a32: client/src/content/guides.ts:6-18 has three header rules, none about claims concerning other services' behaviour; frequency claims at :101, :104, :121, :123, :126, :158, :379. No row or open PR covers #5818: assignments.json has no such row or packet (1,611 rows) and 100 open PRs checked 27 Dec 2026 touch neither client/src/content/guides.ts nor client/src/pages/trustCluster.test.tsx. Fix per packet docs/plans/GUIDES-comparative-claim-guard.md: add rule 4 to the guides.ts header ('Would this sentence be false if every other service in the category did the opposite? If yes, it is not ours to write.'); rewrite the seven frequency claims on /job-referral-platforms to evidence-only wording naming no competitor and adding no number while keeping the pinned skipwait.me money sentences; add a narrow red-first guard in client/src/pages/trustCluster.test.tsx over every guide for the frequency-claim shapes ('are common', 'is common', 'most services', 'most refund rules', 'usually charge', 'usually visible', 'usually free', 'typically charge', 'Every service in this category') that fails on main's current copy and passes after the rewrites; PR template already has 'Every sentence is true today (D-153)' at item 5 so no template edit. No product, route, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "MONEY-check-banded-group-review-scans",
+      "title": "The daily money check still reads three banded/group-plan review scans through a fixed first page of 50 candidates (paid unfulfilled banded intents, group-plan allocations in requires_review, group-plan activation emails in review), so a stuck paid intent or review obligation after the first 50 is never reported (D-065): page each through every row by id",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-banded-group-review-scans.md",
+      "tier": 2,
+      "lane": "money-check-banded-group-review-scans",
+      "branch": "agent/queue/money-check-banded-group-review-scans",
+      "status": "todo",
+      "syncedTo": "D-1324",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.banded.test.ts",
+        "server/dailyMoneyCheck.group.test.ts",
+        "docs/plans/MONEY-check-banded-group-review-scans.md",
+        "docs/plans/tasks/1492-MONEY-check-banded-group-review-scans.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-803, D-1145, D-1255, D-1314, D-153, D-434, D-200, D-437), 27 Dec 2026, main 44b2f59f0 (server/dailyMoneyCheck.ts unchanged from 32d84f07d). The daily money check is the owner's only automated money-safety net; FINDINGS_PREVIEW_LIMIT = 50 is documented as the examples cap with complete counts, but three banded/group-plan scans still cap candidates: (1) listBandedMoneyCheckFindings (server/dailyMoneyCheck.ts:833-843) reads bandedCheckoutIntents in creating/pending with invoiceId not null and createdAt older than a day, .limit(limit) with no orderBy, called at :1271 with FINDINGS_PREVIEW_LIMIT — a 51st paid unfulfilled banded intent is never reported; (2) listGroupPlanMoneyCheckFindings (server/dailyMoneyCheck.ts:1102-1108) reads groupPlanAllocations state requires_review with updatedAt older than a day, orderBy(asc(updatedAt), asc(id)).limit(limit), called at :1277 — the newest stuck allocations past the first 50 are never reported; (3) listGroupPlanMoneyCheckFindings (server/dailyMoneyCheck.ts:1110-1116) reads groupPlanEmailOutbox providerState review, orderBy(asc(updatedAt), asc(id)).limit(limit) — a 51st held activation email is never reported. Same class fixed for listUnmatchedRefunds by D-803 (:182-211), listRefundsAfterPickup by D-1145 (:436-473), six banded/group-plan/referred scans by D-1255, and listDemoTestLedgerRows/listParkedPayments/listLegacyPlanWallets by D-1314; these three were outside all those lists. Existing tests seed one matching row each (server/dailyMoneyCheck.banded.test.ts:69-94, server/dailyMoneyCheck.group.test.ts:213-235); no test drives these scans past 50. No row or open PR covers it (1,610 rows on 44b2f59f0; open PR #5951 covers only D-1314's three scans). Fix per packet docs/plans/MONEY-check-banded-group-review-scans.md: page all three scans by id in MONEY_CHECK_BATCH pages, throw if a page does not advance, keep the newest limit findings per scan and the finding text/limit, red-first in-memory drizzle tests in the banded and group suites; shares server/dailyMoneyCheck.ts with MONEY-check-remaining-page-scans (PR #5951). No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

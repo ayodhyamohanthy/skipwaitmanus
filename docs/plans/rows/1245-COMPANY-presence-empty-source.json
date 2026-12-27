@@ -1,0 +1,23 @@
+{
+  "id": "COMPANY-presence-empty-source",
+  "title": "Company pages with no listed jobs lose the referrer presence line and the share prompt after hydration: Google, Microsoft, Amazon, TCS and Wipro show neither while OpenAI shows both",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COMPANY-presence-empty-source.md",
+  "tier": 2,
+  "lane": "company-presence-empty-source",
+  "branch": "agent/queue/company-presence-empty-source",
+  "status": "todo",
+  "syncedTo": "D-818",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/CompanyPresence.tsx",
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/explore/CompanySeoDirectory.tsx",
+    "client/src/pages/companySeo.test.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "design/goal-ui/captures/company-presence-empty-source/",
+    "docs/plans/COMPANY-presence-empty-source.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-818 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main af9a06dda, API 4834fab27, web e2f7ca72c): GET /api/company-seo/directory/google answers state empty, presence none, total 0 (also microsoft, amazon, wipro, infosys, accenture, cognizant, capgemini, servicenow, iqvia, citiustech, lenovo, kpmg, blackrock, bnp-paribas); tcs and go-neutrinos answer state empty, presence present, total 0; the raw /explore/google HTML contains Request now · goes to Google employees as they join and /explore/tcs contains Referrers here, but the hydrated page at 1280 shows no presence line and no Know someone at <Company>? Share this page so your request reaches them sooner. share block for google, microsoft, amazon, tcs, wipro and go-neutrinos, while /explore/openai (state ready, presence none, total 906) shows the presence line, the explainer and the share block. Code: client/src/pages/ExploreCompany.tsx:243 renders CompanySeoSourceState whenever seoDocument.state !== ready; client/src/pages/explore/CompanySeoDirectory.tsx:68-80 CompanySeoSourceState renders only the heading, state line, Retry and website link; client/src/pages/explore/CompanyJobs.tsx:175-176,201-205 holds the presence line (Verified referrers have joined / referrerPresenceLabel(none, name)), the no-referrer explainer (noReferrerYetExplainer) and the share block (Know someone at <Company>? Share this page... + GoalShareButton) only in the ready path; client/src/pages/explore/CompanySeoLoading.tsx:64 renders the presence label in the SEO shell, so the raw HTML has it and hydration removes it. Fix: add a shared client/src/pages/explore/CompanyPresence.tsx for the presence line, the no-referrer explainer and the share block; use it in CompanyJobs and in CompanySeoSourceState (from document.presence, document.name and document.canonicalPath, no presence line when presence is unknown); keep the ready-state page, jobs list, filters, ask drawer, retry and website links, unavailable state and SEO metadata unchanged; red-first tests in client/src/pages/companySeo.test.tsx; 1280/390 captures in design/goal-ui/captures/company-presence-empty-source/. Shares client/src/pages/explore/CompanyJobs.tsx and client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "APPEAL-offline-message",
+  "title": "Appeal: replace raw connection errors with honest submission status and retry guidance without losing the draft",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "tier": 3,
+  "lane": "appeal-offline-message",
+  "branch": "agent/queue/appeal-offline-message",
+  "status": "done",
+  "syncedTo": "D-569",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Appeal.tsx",
+    "client/src/pages/Appeal.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/appeal-offline-message/**"
+  ],
+  "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §APPEAL-offline-message. The offline banner is present but the form says 'Failed to fetch'. Explain how to reconnect and retry without claiming an uncertain submission failed. Keep the draft, one submission, terminal states and genuine errors. Red-first component tests and 1280/390 recovery captures; no sign-in, privacy, money or API change."
+}

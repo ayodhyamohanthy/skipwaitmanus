@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { writeSplit } from "./splitAssignments.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -125,7 +126,7 @@ describe("blocked report CLI integration", () => {
       git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
       git("remote", "add", "origin", path.join(dir, "origin.git"));
       writeFileSync(path.join(work, "docs/plans/D-344-unblock.md"), "# Fixture\n");
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [a, next] }));
+      writeSplit({ version: 1, repo: "o/r", tasks: [a, next] }, path.join(work, "docs/plans/rows"));
       writeFileSync(path.join(work, "docs/DECISIONS.md"), "| D-001 | 2026-11-16 | **Fixture** | e | Affects tasks: none | adopted |\n");
       git("add", "docs"); git("commit", "-m", "root"); git("push", "-u", "origin", "main");
       const mainSha = git("rev-parse", "HEAD");
