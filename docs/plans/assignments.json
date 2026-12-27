@@ -39093,7 +39093,7 @@
       "lane": "money-check-remaining-page-scans",
       "branch": "agent/queue/money-check-remaining-page-scans",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1306",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -39265,7 +39265,7 @@
       "lane": "refer-password-reset-return",
       "branch": "agent/queue/refer-password-reset-return",
       "status": "todo",
-      "syncedTo": "D-1295",
+      "syncedTo": "D-1307",
       "dependsOn": [],
       "owns": [
         "client/src/lib/referrerSignIn.ts",
