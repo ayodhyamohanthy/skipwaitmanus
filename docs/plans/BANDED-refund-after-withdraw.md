@@ -1,6 +1,6 @@
 # BANDED-refund-after-withdraw: a Chargebee refund of an extra-referral purchase revokes 0 units when the only spend was returned to the balance, so the restored credit stays spendable after the refund
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1322.md) · `agent/queue/banded-refund-after-withdraw` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1326.md) · `agent/queue/banded-refund-after-withdraw` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker buys extra referrals on a banded plan, spends one on an ask, withdraws the ask before a claim (the credit correctly comes back to their purchased balance), then asks for a refund of the purchase. Chargebee refunds the payment; the refund handler should take back the unspent unit it just restored. Instead it revokes 0 and leaves that unit spendable, while also parking a false "refund with credits already spent" review for the owner.
 
@@ -52,4 +52,4 @@
 
 ## Status
 
-- BANDED-refund-after-withdraw: todo — registered by CEO review (D-1322; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.
+- BANDED-refund-after-withdraw: todo — registered by CEO review (D-1326; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.

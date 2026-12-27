@@ -1,6 +1,6 @@
 # MONEY-check-banded-refund-double-count: the daily banded balance check counts a withdrawn purchased-credit reversal row twice, so a healthy balance reports a mismatch and a lost restore is masked
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1322.md) · `agent/queue/money-check-banded-refund-double-count` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1326.md) · `agent/queue/money-check-banded-refund-double-count` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The owner reads the daily money check email as the one place a money fault would surface (D-065). A seeker on a banded plan buys extra referrals, sends an ask that draws on one, then withdraws it before a claim — the credit correctly returns to their purchased balance. The next daily email would say `banded_purchased_balance_mismatch: user #… level … has balance 1 but ledger expects 0` on that healthy account. And if a restore were ever lost (balance 0 while the ledger says 1), the same off-by-one makes the check report clean.
 
@@ -46,4 +46,4 @@
 
 ## Status
 
-- MONEY-check-banded-refund-double-count: todo — registered by CEO review (D-1322; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.
+- MONEY-check-banded-refund-double-count: todo — registered by CEO review (D-1326; money and funnel numbers focus) on 27 Dec 2026, main `66149d85ee`; no build yet.

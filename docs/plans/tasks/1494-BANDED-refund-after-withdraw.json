@@ -7,7 +7,7 @@
   "lane": "banded-refund-after-withdraw",
   "branch": "agent/queue/banded-refund-after-withdraw",
   "status": "todo",
-  "syncedTo": "D-1322",
+  "syncedTo": "D-1326",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
