@@ -85,6 +85,24 @@ describe("jobs-results loading and recovery", () => {
     expect(new URLSearchParams(window.location.search).get("location")).toBe("London");
   });
 
+  // #5751: the fetch throws the server's own sentence (serverFailureMessage in jobsResultsClient) and the page used to
+  // render the constant over it. Both halves are pinned here: the sentence when the server sent a safe one, the
+  // constant when it sent something the helper rejects.
+  it("shows the server's own sentence on a failed read, and the constant when the body is not one it can show", async () => {
+    const sentence = "Board refresh is paused. Try again in a minute.";
+    vi.stubGlobal("fetch", routed(() => jsonResponse({ error: sentence }, 503)));
+    const first = mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(sentence);
+    expect(alert.textContent).not.toContain("We could not load the job results");
+    first.unmount(); client.clear();
+
+    vi.stubGlobal("fetch", routed(() => new Response("<html>Gateway</html>", { status: 503 })));
+    mount();
+    const fallback = await screen.findByRole("alert");
+    expect(fallback.textContent).toContain("We could not load the job results");
+  });
+
   it("does not reinterpret a malformed response as empty results", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ jobs: [], total: 0 })));
     mount(); await screen.findByRole("alert");

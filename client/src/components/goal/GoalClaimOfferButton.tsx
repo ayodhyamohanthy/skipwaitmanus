@@ -264,56 +264,32 @@ export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { 
   );
 }
 
-/**
- * Shell helper that reads route + auth paid-plan status and builds matching desktop sidebar
- * and mobile top-bar offer buttons without violating GoalShell's pure presentational boundary.
- */
-export function useShellClaimOfferSlots({
+/** The lazily loaded half of the shell slot: runs the paid-plan check and renders the matching button. */
+export function ShellClaimOfferButton({
   enabled = EARLY_BIRD_OFFER_ENABLED,
   isLoaded,
   isSignedIn,
   getToken,
   onReferrerSurface,
+  variant,
 }: {
   enabled?: boolean;
   isLoaded: boolean;
   isSignedIn: boolean;
   getToken?: () => Promise<string | null>;
   onReferrerSurface: boolean;
+  variant: "sidebar" | "compact";
 }) {
-  const [path] = useLocation();
-  const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(path);
-  const blockedByPlan = useClaimOfferPaidPlanBlocked({
-    enabled,
-    isLoaded,
-    isSignedIn,
-    getToken,
-    onReferrerSurface,
-    currentPath: path,
-  });
-
-  if (!enabled || onReferrerSurface || onPlansRoute || blockedByPlan) {
-    return { desktop: undefined, mobile: undefined };
-  }
-
-  return {
-    desktop: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="sidebar"
-      />
-    ),
-    mobile: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="compact"
-      />
-    ),
-  };
+  const [currentPath] = useLocation();
+  const blockedByPlan = useClaimOfferPaidPlanBlocked({ enabled, isLoaded, isSignedIn, getToken, onReferrerSurface, currentPath });
+  if (!enabled || onReferrerSurface || blockedByPlan) return null;
+  return (
+    <GoalClaimOfferButton
+      enabled={enabled}
+      onReferrerSurface={onReferrerSurface}
+      onPlansRoute={/^\/plans(?:\/|\?|$)/.test(currentPath)}
+      hasActivePaidPlan={false}
+      variant={variant}
+    />
+  );
 }
