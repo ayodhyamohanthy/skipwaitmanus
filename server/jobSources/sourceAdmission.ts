@@ -206,6 +206,15 @@ export function phenomHostAdmitted(host: string): boolean {
 //                                                          `Disallow: /refreshFacet/`; linked from
 //                                                          corporate.target.com/careers.
 // Target reporting the cap is the case a cap end must never close anything on, which #5471 already enforces.
+// JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class measured the same way on the same day, added to
+// the same batch. Three of the four measured tenants are admitted; Citi is NOT, and the reason is its robots.txt:
+//   visa.wd5.myworkdayjobs.com/Visa                     total 988, robots `Allow: /Visa/` (disallows /Visa_Talent_Portal/).
+//   sec.wd3.myworkdayjobs.com/Samsung_Careers           total 591, robots `Allow: /Samsung_Careers/`.
+//   workday.wd5.myworkdayjobs.com/Workday               total 338, robots `Allow: /Workday/`.
+//   citi.wd5.myworkdayjobs.com/2                        total 2000 (cap) and readable, but robots says `Disallow: /2/`
+//                                                       for that very segment, so it is excluded rather than admitted -
+//                                                       the same rule that keeps every other disallowed path out.
+// Each answered 200 to the catalog's own request (POST /wday/cxs/<tenant>/<site>/jobs, our user-agent, the 20-row body).
 export const ADMITTED_WORKDAY_TARGETS = [
   "expedia.wd108.myworkdayjobs.com/search",
   "genpact.wd108.myworkdayjobs.com/External_Careers",
@@ -216,6 +225,9 @@ export const ADMITTED_WORKDAY_TARGETS = [
   "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
   "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
   "target.wd5.myworkdayjobs.com/targetcareers",
+  "visa.wd5.myworkdayjobs.com/Visa",
+  "sec.wd3.myworkdayjobs.com/Samsung_Careers",
+  "workday.wd5.myworkdayjobs.com/Workday",
 ] as const;
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 

@@ -269,6 +269,33 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-27T12:45:00.000Z",
     status: "verified",
   },
+  // JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class, same day and same request, added to the same
+  // batch: Visa 988 postings, Samsung 591, Workday 338. Citi measured 2000 (its cap) and is deliberately absent - its
+  // robots.txt disallows the very segment that serves the board, and we do not read a path a site has closed.
+  {
+    companySlug: "visa",
+    provider: "workday",
+    boardToken: "visa.wd5.myworkdayjobs.com/Visa",
+    evidenceUrl: "https://usa.visa.com/careers.html",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "samsung",
+    provider: "workday",
+    boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
+    evidenceUrl: "https://www.samsung.com/us/careers/",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "workday",
+    provider: "workday",
+    boardToken: "workday.wd5.myworkdayjobs.com/Workday",
+    evidenceUrl: "https://www.workday.com/en-us/company/careers.html",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
 ];
 
 const seedBySlug = new Map<string, JobSourceSeed>(
