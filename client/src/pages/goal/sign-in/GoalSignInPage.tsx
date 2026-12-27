@@ -142,7 +142,8 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   useEffect(() => {
     if (!existingSession || passkeyCompletion || linkAtArrival.current.status !== "absent") return;
     if (intent !== "referrer" || !referrerVerified) return;
-    window.location.assign(referrerReturnTo);
+    // Only a same-site path leaves this page (CodeQL js/client-side-unvalidated-url-redirect / xss).
+    if (referrerReturnTo.startsWith("/") && !referrerReturnTo.startsWith("//")) window.location.assign(referrerReturnTo);
   }, [existingSession, passkeyCompletion, intent, referrerVerified, referrerReturnTo]);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
