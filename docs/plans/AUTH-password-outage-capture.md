@@ -42,4 +42,4 @@
 
 ## Status
 
-- AUTH-password-outage-capture: in progress — ZCode · 5772 — 2026-12-27 — branch agent/queue/auth-password-outage-capture
+- AUTH-password-outage-capture: done — ZCode · 5772 — 2026-12-27 — three password/recovery forms now call `apiFetch` (red-first F3 tests 17/17; related 39/39; `pnpm check`, token audit, migration lint, deploy triggers, build pass); PR #6097; live readback pending release.
