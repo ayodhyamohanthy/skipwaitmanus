@@ -33,9 +33,11 @@ export type GoalStaticFrameProps = {
   signInHref?: string;
   /** The page's own account control, where it owns the only one (the discovery pages). */
   account?: ReactNode;
+  /** A sheet the page opened (Explore's ask drawer). The page owns it; the frame only places it. */
+  drawer?: ReactNode;
 };
 
-export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in", current, width = "reading", account }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in", current, width = "reading", account, drawer }: GoalStaticFrameProps) {
   // SHELL-by-state (owner ruling, 27 Dec 2026): one public frame, at the page's own width, for every
   // route a signed-out visitor can reach. `width` is the only thing a page may vary, never the header.
   const column = width === "wide" ? "max-w-[1120px] gdesk:px-8" : "max-w-3xl";
@@ -48,7 +50,16 @@ export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/s
           {status}
         </p>
       ) : null}
-      <main id="main-content" tabIndex={-1} className={cn("mx-auto px-5 py-8 outline-none", column)}>{children}</main>
+      {/* SHELL-by-state (owner ruling, 27 Dec 2026): the sheet belongs to the page that opened it, not to the
+          chrome, so both frames place the one the page hands down. This frame has no docked column of its own,
+          so with a sheet present it becomes the same two-column grid the app frame uses from 1024px - the
+          width DOCKED_DRAWER_QUERY already uses - and below that the sheet renders itself as a fixed overlay.
+          The children stay in one <main> at one position whether or not a sheet is open, so opening one never
+          remounts the page underneath it. */}
+      <div className={cn("mx-auto px-5 py-8", column, drawer ? "min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_480px] min-[1024px]:items-start min-[1024px]:gap-6" : "")}>
+        <main id="main-content" tabIndex={-1} className="outline-none">{children}</main>
+        {drawer ? <div className="min-[1024px]:sticky min-[1024px]:top-0">{drawer}</div> : null}
+      </div>
       <footer lang={chromeLang} className="border-t border-g-hairline">
         <div className={cn("mx-auto px-5 py-8", column)}>
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">

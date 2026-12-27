@@ -335,7 +335,11 @@ describe("goal /messages: a chat", () => {
     expect(card.textContent).toMatch(/You can message this member once you follow each other\./);
     expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("Hi there");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(document.querySelector("a[href^='/premium'], a[href^='/plans']")).toBeNull();
+    // SHELL-by-state (27 Dec 2026): scoped to the card. The frame now carries its own Plans link on
+    // purpose (the owner ruling that put Pricing and Plans on every shell), so a document-wide query
+    // was measuring the chrome rather than the thing this case is about: the follow-rule card must not
+    // upsell. Same selector, same intent, the card's own subtree.
+    expect(card.querySelector("a[href^='/premium'], a[href^='/plans']")).toBeNull();
     expect(document.body.textContent).not.toMatch(/upgrade|premium|\bPro\b|\bMax\b/i);
     expect(document.body.textContent).not.toMatch(/message (verified )?referrers directly|answers faster/i);
   });

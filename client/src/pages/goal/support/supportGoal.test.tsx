@@ -23,6 +23,10 @@ const { authState, go } = vi.hoisted(() => ({
 }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => authState,
+  // SHELL-by-state (27 Dec 2026): /help, /report and /safety now render under StateShell, which draws the
+  // app frame for a signed-in person, and GoalAppShell reads the account through useUser. Same account as
+  // authState above, so the mock stays one story rather than two.
+  useUser: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, user: { fullName: "Support Reviewer", primaryEmailAddress: { emailAddress: "support@reviewer.skipwait.me" } } }),
   // Mirrors client/src/_core/auth.tsx: a child that is not a plain <button> is
   // wrapped in SignInButton's own <button>, so a GoalButton child nests.
   SignInButton: ({ children }: { children?: React.ReactNode }) => <button type="button" data-testid="sign-in-button" onClick={() => authState.openSignIn()}>{children}</button>,

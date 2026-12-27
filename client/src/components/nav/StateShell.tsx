@@ -51,7 +51,8 @@ export function StateShell({
   signInHref?: string;
   /** The page's own account control, where it owns the only one (discovery pages). */
   account?: ReactNode;
-  /** A sheet the app frame carries beside the page (Explore's ask drawer). */
+  /** A sheet the page opened (Explore's ask drawer). The page owns it and whichever frame is drawing
+   *  places it: docked beside the page from 1024px, a fixed overlay below that. */
   drawer?: ReactNode;
   children: ReactNode;
 }) {
@@ -68,7 +69,7 @@ export function StateShell({
     );
   }
   return (
-    <GoalStaticFrame current={current} width={width} signInHref={signInHref} account={account}>
+    <GoalStaticFrame current={current} width={width} signInHref={signInHref} account={account} drawer={drawer}>
       {children}
     </GoalStaticFrame>
   );
