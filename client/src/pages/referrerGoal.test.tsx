@@ -394,6 +394,26 @@ describe("Goal /referrer workspace", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT")).toBeTruthy());
     expect(await screen.findByText(/SETTINGS SAVED/)).toBeTruthy();
   });
+
+  it("gives the setup selects and capacity sliders the phone target sizes (D-1364)", async () => {
+    search.value = "view=setup";
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText("Protect your time.")).toBeTruthy();
+    expect(screen.getByLabelText("Company").className).toContain("max-gdesk:h-12");
+    expect(screen.getByLabelText("Work function").className).toContain("max-gdesk:h-12");
+    expect(screen.getByRole("slider").className).toContain("max-gdesk:h-11");
+    cleanup();
+    search.value = "";
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText(/Verified ·/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Choose your lane.")).toBeTruthy();
+    expect(screen.getByLabelText("Function").className).toContain("max-gdesk:h-12");
+    expect(screen.getByRole("slider", { name: "Monthly referral capacity" }).className).toContain("max-gdesk:h-11");
+  });
 });
 
 describe("Goal /referrer/impact", () => {

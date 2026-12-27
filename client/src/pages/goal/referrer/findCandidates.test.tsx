@@ -86,6 +86,16 @@ describe("FindCandidates", () => {
     }
   });
 
+  it("gives an accepted interest's Open the referral request link a 44px phone target (D-1364)", async () => {
+    routes["/api/referrer-search/interests"] = json({ interests: [{ interestRef: INTEREST_REF, state: "accepted", referralRequestId: 601 }] });
+    render(<FindCandidates />);
+    const link = await screen.findByRole("link", { name: "Open the referral request" });
+    expect(link.getAttribute("href")).toBe("/conversation/601");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+    expect(link.className).toContain("max-gdesk:inline-flex");
+    expect(link.className).toContain("max-gdesk:items-center");
+  });
+
   it("sends the job-fact filters as query parameters", async () => {
     render(<FindCandidates />);
     await screen.findByRole("heading", { name: "Product Designer" });
