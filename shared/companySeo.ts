@@ -299,7 +299,9 @@ export type CompanySeoDocument = z.infer<typeof companySeoDocumentSchema>;
 /** Revalidates all evidence/time invariants, never trusts the serialized verdict. */
 export function isCompanySeoIndexable(document: CompanySeoDocument, nowMs: number): boolean {
   const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse(document);
-  return parsed.success && parsed.data.state === "ready";
+  // COMPANY-seo-stale-copy: a marked stale copy is ready content that is never indexable, so this asks the document's
+  // own flag rather than only its state.
+  return parsed.success && parsed.data.state === "ready" && parsed.data.indexable;
 }
 /** One publication includes its evidence document so every consumer can recheck
  * eligibility at its own clock; no naked caller-asserted sitemap boolean. */
