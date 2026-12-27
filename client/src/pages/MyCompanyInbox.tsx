@@ -562,7 +562,11 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>
           <p className="mt-1 text-g-meta text-g-ink-3">By accepting, you confirm you&apos;ll refer only through {company}&apos;s official process.</p>
-          <div className="mt-3 flex items-center gap-1.5 max-gdesk:flex-wrap">
+          {/* REFER-pending-actions-consent-band (27 Dec 2026): the queue decision row pays the consent band the
+              inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit phone
+              leaves Accept & connect and Pass privately tappable when either the row or a button is brought into
+              view. #queue-accept-step keeps its own handling (open PR #5849). */}
+          <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex items-center gap-1.5 max-gdesk:flex-wrap">
             {/* Comp phone rule: position and K/J move to the sub bar (phonePosition
                 above); the two actions split the bar evenly, and stack full width
                 when a narrow phone (320) cannot fit both labels on one row. */}
@@ -572,7 +576,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <span className="text-g-meta text-g-ink-3"><GoalNum>{index + 1} / {count}</GoalNum></span>
             </span>
             <span className="ml-auto max-gdesk:hidden" />
-            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
+            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" aria-haspopup="dialog" aria-expanded={passOpen} onClick={() => onPassOpen(true)} className="max-gdesk:flex-1 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">Pass privately</GoalButton>
             <GoalButton
               ref={openerRef}
               variant="primary"
@@ -581,7 +585,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               busy={working}
               busyLabel="Working…"
               onClick={() => onAcceptOpen(true)}
-              className="max-gdesk:flex-1"
+              className="max-gdesk:flex-1 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
               title={`By accepting, you confirm you'll refer only through ${company}'s official process.`}
               aria-keyshortcuts="a"
               aria-expanded={acceptOpen}

@@ -129,6 +129,19 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(row && within(row).getByRole("button", { name: /I can.t refer this after all/ })).toBeTruthy();
   });
 
+  // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row sits under the same fixed consent card
+  // on a first-visit phone as the inline steps, so it pays the band the card publishes; otherwise the card covers
+  // Accept & connect and Pass privately and the buttons are not tappable.
+  it("pays the consent band under the pending action row so its controls clear the card", () => {
+    render(<ReferrerConversation {...props} />);
+    const accept = screen.getByRole("button", { name: /Accept & connect/ });
+    const row = accept.parentElement;
+    expect(row).toBeTruthy();
+    expect(row?.className).toContain("pb-[var(--sw-consent-height,0px)]");
+    expect(row?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(row && within(row).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+  });
+
   it("renders no rules block for a plain request", () => {
     render(<ReferrerConversation {...props} />);
     expect(screen.queryByTestId("post-rules-review")).toBeNull();
