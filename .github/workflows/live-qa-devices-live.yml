@@ -88,7 +88,8 @@ jobs:
   devices:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
+    timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
     env:
       TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
       # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
@@ -235,7 +236,9 @@ jobs:
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
-        timeout-minutes: 20
+        # DEVICE-CONTENTION: a serial run works two Android devices one after the other, so the 20-minute limit that fits
+        # one parallel pair would kill the second device mid-journey. The limit follows the mode.
+        timeout-minutes: ${{ inputs.serial == '1' && 50 || 20 }}
         # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
         # log answers 404), while a process killed by this line still leaves everything it printed in the step.
         # From this directory, with no `-c`: the SDK resolves its own config file, and passing one it cannot parse is
@@ -251,7 +254,9 @@ jobs:
           # DEVICE-CONTENTION: one Android device at a time, for the same reason as the iOS step's --workers=1.
           serial_args=()
           if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
-          timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+          serial_limit=900
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_limit=2400; fi
+          timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
             playwright test "${probe_args[@]}" "${serial_args[@]}" < /dev/null
           code=$?
           echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
