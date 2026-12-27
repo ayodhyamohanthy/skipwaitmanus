@@ -33,6 +33,13 @@ export interface CompanyJobsProps {
   bootstrap?: CompanySeoDocument;
   onPickPublicJob?: (job: CompanySeoJob, post?: PublicOpportunityPost) => void;
 }
+/**
+ * COMPANY-seo-stale-copy (owner, 27 Dec 2026): what a copy we hold says when the last check found nothing. It is not
+ * the same fact as a source we could not read, and it must not imply we failed to look, so it is its own sentence and
+ * it is written once here rather than in each branch that can render it.
+ */
+const STALE_EMPTY_LINE = "Our last check found no open roles on their careers site.";
+
 const EMPTY_FILTERS: CompanyJobsFilters = { location: "", level: "", function: "" };
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -153,6 +160,10 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </div>;
   } else if (!available && !initial) {
     // B8 (D-490, D-431 (4)): a company with no readable source is not an outage; the page keeps the careers link below and this line says what is true.
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): an empty copy we hold and a source we could not read are two different
+    // facts, and this branch used to say the second for both. "We have not managed to look" is a lie about a board we read
+    // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
+    // above carries when that check was; this line carries what it found, and neither repeats the other.
     body = sourceUnverified
       ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
       : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
@@ -191,6 +202,13 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
         document still inside its validity, so the only way this can render is the way it is meant to. */}
     {staleCopy?.checkedAt
       ? <p data-testid="company-jobs-stale" className="mt-2 text-g-meta text-g-ink-2">Listings last checked <GoalNum>{formatDayTime(staleCopy.checkedAt, { dateFormat: "dmy", timeZone: "Asia/Calcutta" })}</GoalNum> IST.</p>
+      : null}
+    {/* COMPANY-seo-stale-copy (owner, 27 Dec 2026): what the copy found, when it found nothing. It is said here, from the
+        document, for the same reason the marker is: the body below belongs to whichever read filled the list, and a copy we
+        hold says what our own last check found whether or not a live read answers. The empty case is not the unreadable one -
+        "we could not read" is a different sentence in the body, and this line must never stand in for it. */}
+    {staleCopy?.state === "empty" && shownJobs.length === 0
+      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
       : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
