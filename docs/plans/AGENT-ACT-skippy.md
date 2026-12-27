@@ -20,7 +20,7 @@
 
 **The agent surface today:**
 
-- `server/seekerAgentRoutes.ts` carries 133 `/api/agent/v1/*` route registrations and none is a Skippy route: `grep -ci skippie` over `server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts` and `shared/seekerAgents.ts` is 1, 0 and 0 (the one hit is the file header comment at `:3` about `SKIPPIE_AGENT_ENABLED`, the grant API switch itself). `client/public/llms.txt` mentions Skippy zero times; `:67` lists the grant REST surface with no Skippy route.
+- `server/seekerAgentRoutes.ts` carries 138 `/api/agent/v1/*` route registrations and none is a Skippy route: `grep -ci skippie` over `server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts` and `shared/seekerAgents.ts` is 1, 0 and 0 (the one hit is the file header comment at `:3` about `SKIPPIE_AGENT_ENABLED`, the grant API switch itself). `client/public/llms.txt` mentions Skippy zero times; `:67` lists the grant REST surface with no Skippy route.
 - Sibling rows cover other AI and read surfaces (`AGENT-ACT-ask-draft`, `AGENT-ACT-quote`, `AGENT-ACT-reasons-coach`, `AGENT-ACT-smart-pitch`, `AGENT-ACT-resume-autofill`, `AGENT-ACT-resume-upload`), none covers Skippy.
 
 **Live probes, 27 Dec 2026, `https://skipwait.me`, with a well-formed unknown `swa_…` grant key (64 hex) as the Bearer token:**
@@ -35,7 +35,7 @@
 | `GET https://skipwait.me/api/agent/v1/skippie/state` (same Bearer) | `404 {"error":"Not found"}` (no agent route) |
 | `GET https://skipwait.me/api/agent/v1/me` (same Bearer) | `401 {"error":"This agent key is not valid"}` (control: the bearer reaches the grant surface) |
 
-**Not covered:** the board (`docs/plans/rows/`, 1,626 row files on main `8851f97b8`) and open pull requests checked 27 Dec 2026 show no row or PR for an agent Skippy path; of the 57 `AGENT-ACT-*` rows none names Skippy. The Skippy product rows (`SKIPPY-*`) are all done and cover the person surface only.
+**Not covered:** the board (`docs/plans/rows/`, 1,626 row files on main `8851f97b8`) and open pull requests checked 27 Dec 2026 show no row or PR for an agent Skippy path; of the 58 `AGENT-ACT-*` rows none names Skippy. The Skippy product rows (`SKIPPY-*`) are all done and cover the person surface only.
 
 ## What to build (`owns`)
 
