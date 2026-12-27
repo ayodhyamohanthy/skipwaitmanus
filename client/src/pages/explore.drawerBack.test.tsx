@@ -153,7 +153,11 @@ describe("EXPLORE-drawer-back (D-1163): Back closes the Explore drawer once", ()
     const drawer = await screen.findByTestId("goal-drawer");
     expect(companyParam()).toBe("wipro");
     expect(await within(drawer).findByRole("heading", { name: "Request a referral" })).toBeTruthy();
-    expect(within(drawer).getByText("Wipro")).toBeTruthy();
+    // The drawer's context line names the company and, when a role is previewed, the role too:
+    // "Wipro · Designer 1" (ExploreAskDrawer: `company.name · previewTitle`). The exact match pinned the
+    // label from before the preview was passed in, so it asserted the absence of the role rather than the
+    // presence of the company. The intent - the drawer says whose referral this is - is what this keeps.
+    expect(within(drawer).getByText(/^Wipro\b/)).toBeTruthy();
   });
 
   it("Close clears company in place, keeps repeated cycles bounded and the next Back leaves Explore", async () => {
@@ -270,7 +274,11 @@ describe("EXPLORE-drawer-back (D-1163): Back closes the Explore drawer once", ()
     first.unmount();
     renderExplore();
     const drawer = await screen.findByTestId("goal-drawer");
-    expect(within(drawer).getByText("Wipro")).toBeTruthy();
+    // The drawer's context line names the company and, when a role is previewed, the role too:
+    // "Wipro · Designer 1" (ExploreAskDrawer: `company.name · previewTitle`). The exact match pinned the
+    // label from before the preview was passed in, so it asserted the absence of the role rather than the
+    // presence of the company. The intent - the drawer says whose referral this is - is what this keeps.
+    expect(within(drawer).getByText(/^Wipro\b/)).toBeTruthy();
   });
 
   it("keeps a reopen during the 200 ms exit and cancels the stale close", async () => {

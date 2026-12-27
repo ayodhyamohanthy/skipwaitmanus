@@ -40,7 +40,13 @@ vi.mock("@/_core/auth", () => ({
   SignedIn: ({ children }: { children: React.ReactNode }) => children,
   SignedOut: () => null,
 }));
-vi.mock("@tanstack/react-query", () => ({
+// SHELL-by-state (27 Dec 2026): /pricing and /help render under StateShell, which draws the app frame for a
+// signed-in person, and that frame reads the query client through react-query's own context. A hand-written
+// mock that replaced the whole module left QueryClientContext undefined, so the render threw before any
+// assertion ran. Keep the stubbed useQuery - the point of this file is the copy, not a fetch - and keep
+// everything else from the real module.
+vi.mock("@tanstack/react-query", async importOriginal => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQuery: () => ({ data: undefined, isError: false, refetch: () => Promise.resolve() }),
   useQueryClient: () => queryClient,
 }));

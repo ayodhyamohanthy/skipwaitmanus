@@ -53,7 +53,11 @@ describe("every pricing surface reads one source and says the same true thing", 
     const cta = EARLY_BIRD_OFFER_ENABLED ? "Claim" : "Buy";
     expect(screen.getByRole("button", { name: `${cta} Early to Mid` })).toBeTruthy();
     expect(screen.getByRole("button", { name: `${cta} Mid to Senior` })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apply" })).toBeTruthy();
+    // PLAN-application-form (owner ruling, 27 Dec 2026): Apply was a mailto link, which is not a form and
+    // left the app for a mail client. It is now a disclosure that opens the plan form in place, so the old
+    // "link" role pinned the behaviour that was replaced. The intent - /plans offers an Apply path for the
+    // by-application plans - is what this keeps.
+    expect(screen.getByText("Apply")).toBeTruthy();
     expect(screen.queryByText("Checkout not switched on yet")).toBeNull();
     const free = screen.getByRole("region", { name: "Free" });
     expect(free.textContent).toMatch(/verified card/i);
