@@ -728,6 +728,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
   });
 
+  it("documents the agent company-coverage invitation code and the truthful acting sentence (D-443, AGENT-ACT-coverage-invite)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own company-coverage invitation link on a waiting request through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("coverageInviteCode"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`coverageInviteCode`");
+    expect(line).toContain("the same owner-scoped code the person's `/api/company-referrals/mine` returns");
+    expect(line).toContain("omitted when the request is not waiting or has no active invitation");
+  });
+
   it("documents the agent account-preferences routes and the truthful acting sentence (D-443, D-911)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
