@@ -29,6 +29,7 @@
     "e2e/company-seo-migration.e2e.ts": 1.29,
     "e2e/company-seo-store.e2e.ts": 0.77,
     "e2e/company-seo.e2e.ts": 12.24,
+    "e2e/csp-eval-report.e2e.ts": 3.1,
     "e2e/device-auto-prompt.e2e.ts": 5.27,
     "e2e/discovered-request.e2e.ts": 0.22,
     "e2e/domain-family-routing.e2e.ts": 0.31,
