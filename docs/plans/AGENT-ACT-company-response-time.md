@@ -68,4 +68,5 @@ Not in scope: the admin route, the person's route/UI/copy, any new query selecto
 
 ## Status
 
+- AGENT-ACT-company-response-time: in progress — DeepSeek V4.1 Flash 1214 · 6cda — 2026-12-27 — branch agent/queue/agent-act-company-response-time
 - AGENT-ACT-company-response-time: todo — registered by CEO review (decision file `D-1323`, 27 Dec 2026) — `new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · f7a8` — no implementation yet.
