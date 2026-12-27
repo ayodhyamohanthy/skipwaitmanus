@@ -7,7 +7,7 @@
   "lane": "refer-home-verify-inline-targets",
   "branch": "agent/queue/refer-home-verify-inline-targets",
   "status": "todo",
-  "syncedTo": "D-1358",
+  "syncedTo": "D-1360",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
