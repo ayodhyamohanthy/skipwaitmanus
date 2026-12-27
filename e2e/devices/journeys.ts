@@ -914,14 +914,30 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         }).catch(() => "unreadable");
       };
       if (staleHome) {
+        // WEBKIT (run 52133303804, iPhone 16 Pro Max): the doctored bundle did not reach the page on Safari. The card
+        // printed the real 3 and the guard was never exercised, while the same code on the S23 Ultra printed the
+        // checking state. `route.fulfill({ response, json })` keeps the original response headers, including
+        // Content-Encoding, so a re-encoded body can fail to decode on WebKit and the app falls back to its own
+        // scope=new call. Fulfil with explicit headers and no encoding, and record whether the route fired at all, so
+        // the next run can tell an instrument that never engaged from a guard that did not work.
+        let staleRouteHits = 0;
+        let staleRouteNote = "route never fired";
         await page.route("**/api/referrer/home-bundle", async route => {
           const response = await route.fetch();
           const body = await response.json().catch(() => null);
+          const realRows = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests.length : -1;
           if (body?.inboxNew) body.inboxNew.requests = [];
           if (body?.inboxSaved) body.inboxSaved.requests = [];
-          await route.fulfill({ response, json: body ?? {} }).catch(() => {});
+          staleRouteHits += 1;
+          staleRouteNote = `served ${realRows} real row(s) as 0`;
+          await route.fulfill({
+            status: response.status(),
+            headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+            body: JSON.stringify(body ?? {}),
+          }).catch(error => { staleRouteNote = `fulfil failed: ${String((error as Error)?.message ?? error).slice(0, 60)}`; });
         });
         await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
         measured.taken.push({ name: "home.rendered_count_stale_bundle", value: await readHomeCard() });
         await page.unroute("**/api/referrer/home-bundle").catch(() => {});
         await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
