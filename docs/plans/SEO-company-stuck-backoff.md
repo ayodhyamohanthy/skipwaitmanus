@@ -65,4 +65,4 @@ Code read on main `c7fba6315`:
 
 ## Status
 
-- SEO-company-stuck-backoff: todo — registered by CEO review (D-1329; open bug issues focus, no uncovered labeled bug issue) on 27 Dec 2026, main `c7fba6315`.
+- SEO-company-stuck-backoff: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2067 — 2026-12-27 — branch agent/queue/seo-company-stuck-backoff
