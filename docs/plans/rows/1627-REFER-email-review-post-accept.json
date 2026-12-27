@@ -7,7 +7,7 @@
   "lane": "refer-email-review-post-accept",
   "branch": "agent/queue/refer-email-review-post-accept",
   "status": "todo",
-  "syncedTo": "D-1360",
+  "syncedTo": "D-1366",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
