@@ -5,8 +5,8 @@ import { createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, 
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import { buildCompanySeoDirectory, createCompanySeoDemand, createCompanySeoPresence, type CompanySeoDirectoryView } from "./companySeoDirectory";
-import { createCompanySeoService, type CompanySeoServiceDeps } from "./companySeoService";
-import { createCompanySeoSources, type CompanySeoCatalog } from "./companySeoSources";
+import { createCompanySeoService, snapshotInputOf, type CompanySeoServiceDeps } from "./companySeoService";
+import { createCompanySeoSources, evidenceFromBoard, type CompanySeoCatalog } from "./companySeoSources";
 import { createCompanySeoStore, type CompanySeoRowAdapter, type CompanySeoStoreRow } from "./companySeoStore";
 import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
@@ -650,5 +650,65 @@ describe("refresh backoff (#5733, D-1329)", () => {
     expect(Date.now() - started).toBeLessThan(200);
     await settle();
     expect(later.catalog.getSource).toHaveBeenCalledTimes(1);
+  });
+});
+
+// JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy is a publication. #6163 stopped the catalog route
+// serving a refused host and the read guard stops the company-page reader producing a new copy, but a copy written
+// before either keeps serving: the live wipro document held 80 rows with indexable true, generated two days after
+// the refusal, and the company page painted their titles and apply links from it. The refusal now covers the copy.
+describe("a refused host is never published from a stored copy", () => {
+  const refusedCopy = async (memory: ReturnType<typeof memoryStore>) => {
+    const evidence = evidenceFromBoard({
+      domain: "wipro.com", name: "Wipro", provider: "sitemap", boardUrls: ["https://careers.wipro.com/sitemap.xml"], checkedAtMs: T0 - 10 * MIN,
+      jobs: [{ externalId: "w-1", title: "LEAD ADMINISTRATOR L1", locations: ["Bengaluru"], level: 4, jobFunction: "Engineering",
+        publishedAt: iso(T0 - 2 * HOUR), applyUrl: "https://careers.wipro.com/job/Bengaluru-LEAD-ADMINISTRATOR-L1/171360" }],
+    });
+    if (!evidence) throw new Error("fixture evidence");
+    const generation = await memory.store.reserveRefresh("wipro.com", T0 - 10 * MIN);
+    const written = await memory.store.upsertSuccessful({
+      domain: "wipro.com", generation, companyId: 9, nowMs: T0 - 10 * MIN,
+      payload: snapshotInputOf({ kind: "directory", slug: "wipro", domain: "wipro.com" }, evidence, T0 - 10 * MIN),
+    });
+    if (written !== "published") throw new Error(`fixture ${written}`);
+  };
+  const wiproView = () => buildCompanySeoDirectory([company(9, "wipro", "Wipro")], [domain(9, "wipro.com", true)]);
+  const wiproSource = (): StoredJobSource => ({
+    id: 71, companyId: 9, provider: "sitemap", boardToken: "careers.wipro.com", evidenceUrl: "https://careers.wipro.com/sitemap.xml",
+    status: "verified", lastFetchedAt: new Date(T0 - 10 * MIN), etag: null, lastCount: 1,
+  });
+  const wiproJob = (): StoredCatalogJob => catalogJob(1, {
+    companyId: 9, sourceId: 71, externalId: "w-1", title: "LEAD ADMINISTRATOR L1",
+    applyUrl: "https://careers.wipro.com/job/Bengaluru-LEAD-ADMINISTRATOR-L1/171360",
+  });
+
+  it("serves the empty noindex shape instead of the stored rows, and overwrites the stored copy", async () => {
+    const memory = memoryStore();
+    await refusedCopy(memory);
+    const h = harness({ memory, view: wiproView, source: wiproSource(), jobs: [wiproJob()] });
+    const doc = documentOf(await h.service.lookup(dir("wipro")));
+    expect(doc).toMatchObject({ state: "empty", indexable: false, jobs: [], sources: [], total: 0, name: "Wipro" });
+    expect(JSON.stringify(doc)).not.toContain("careers.wipro.com");
+    await settle();
+    expect(memory.rows.get("wipro.com")?.payload).toMatchObject({ state: "empty", total: 0, jobs: [] });
+  });
+
+  it("keeps the refused copy out of the sitemap feed", async () => {
+    const memory = memoryStore();
+    await refusedCopy(memory);
+    const h = harness({ memory, view: wiproView });
+    expect((await h.service.publications(null)).publications).toEqual([]);
+  });
+
+  it("still publishes the one admitted sitemap host", async () => {
+    const h = harness({
+      view: () => buildCompanySeoDirectory([company(10, "capgemini", "Capgemini")], [domain(10, "capgemini.com", true)]),
+      source: { id: 72, companyId: 10, provider: "sitemap", boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml",
+        status: "verified", lastFetchedAt: new Date(T0 - 10 * MIN), etag: null, lastCount: 1 },
+      jobs: [catalogJob(1, { companyId: 10, sourceId: 72, applyUrl: "https://careers.capgemini.com/job/1" })],
+    });
+    expect(documentOf(await h.service.lookup(dir("capgemini")))).toMatchObject({
+      state: "ready", indexable: true, total: 1, sources: [{ provider: "sitemap", boardUrl: "https://careers.capgemini.com/sitemap.xml" }],
+    });
   });
 });

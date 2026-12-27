@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-seen-referrer",
   "branch": "agent/queue/admin-funnel-seen-referrer",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1405",
   "dependsOn": [],
   "epic": "ROADMAP",
