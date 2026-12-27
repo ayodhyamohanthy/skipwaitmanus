@@ -1,6 +1,6 @@
 # PROCESS-test-integrity-dead: GATE-test-integrity (`scripts/test-integrity.mjs`, D-212) never runs — `scripts/scope-check.mjs` returns 0 before `testIntegrity()`, so a pull request can delete, focus, skip or thin tests and stay green
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-test-integrity-dead-20261227.md) · `agent/queue/test-integrity-dead` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1338.md) · `agent/queue/test-integrity-dead` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** every user, the owner and every lane rely on the suite that ships: the standing rule is "tests can be added, not quietly removed" (`AGENTS.md` "never weaken tests", `docs/DELEGATION.md` §7.8 "never weaken, skip or delete a test to get green", D-1127 keeping the required checks "unchanged and not to be weakened"). The gate that enforces that rule — `scripts/test-integrity.mjs` (GATE-test-integrity, D-212) — has not run on a pull request since 20 Dec: `scripts/scope-check.mjs` `main()` prints "scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing." and returns 0 before `testIntegrity()`, while the gate's own header says the required `typecheck` job runs it.
 
@@ -40,4 +40,5 @@ Not in scope: re-enabling `owns` enforcement, the review gate or the ten-gate (2
 
 ## Status
 
-- PROCESS-test-integrity-dead: todo — registered by CEO review (27 Dec 2026); no build yet.
+- PROCESS-test-integrity-dead: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dc26 — 2026-12-27 — branch agent/queue/test-integrity-dead
+- PROCESS-test-integrity-dead: done — c212177d3 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dc26 — 2026-12-27 — GATE-test-integrity runs again from the required typecheck job's scope-check CLI: scripts/scope-check.mjs calls testIntegrity() before the 20 Dec ownership pass-through (it returns 0 at once unless GITHUB_EVENT_NAME is pull_request); the red-first scripts/testIntegrity.test.ts CLI tests failed on the old tree (a pull request that removes an assertion line or deletes a test file through `scope-check.mjs --branch` exited 0) and pass after, with a clean branch passing; focused testIntegrity.test.ts + scopeCheck.test.ts 45 passed / 9 skipped; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; full local vitest 33,656 passed / 70 skipped / 7 failed (4 scripts process tests host-env/main-state; 3 server files pass alone 41/41); required CI on the exact head and the throwaway-PR red/green proof follow the pull request; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change.

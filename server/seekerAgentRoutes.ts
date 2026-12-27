@@ -45,6 +45,8 @@ import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type Referra
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import { BEST_BETS_ENABLED, bestBetsQuerySchema, bestBetsResponseSchema, type BestBetsResponse } from "../shared/bestBets";
+import { COMPANY_RESPONSE_TIME_ENABLED, companyResponseTimeQuerySchema } from "../shared/companyResponseTime";
+import type { CompanyResponseTimeReadResult } from "./companyResponseTimeRoutes";
 import { REASONS_COACH_LIMIT_MESSAGE, reasonsCoachInputSchema, reasonsCoachRequestKeySchema, reasonsCoachResponseSchema, type ReasonsCoachInput } from "../shared/reasonsCoach";
 import { RESUME_AUTOFILL_ENABLED, resumeAutofillInputSchema, resumeAutofillResponseSchema } from "../shared/resumeAutofill";
 import type { ResumeAutofillRunResult } from "./resumeAutofillRoutes";
@@ -154,6 +156,7 @@ import {
   agentAskQuoteResponseSchema,
   type AgentAskQuoteResponse,
   agentTrustScoreResponseSchema,
+  agentCompanyResponseTimeResponseSchema,
   agentSubscriptionCancelResponseSchema,
   agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
@@ -904,6 +907,17 @@ export type SeekerAgentRouteDeps = {
   bestBets?: {
     enabled: () => boolean;
     load: (userId: number) => Promise<BestBetsResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-company-response-time: the grant owner's own company answer-time line
+   * through the same `readCompanyResponseTimeForUser` helper, listed-company lookup, owned-request
+   * check, process source, snapshot and strict response the person's
+   * `GET /api/company-response-time` route uses, always on the grant owner's user id. Optional so an
+   * older caller answers 503 until wired; `enabled` defaults to COMPANY_RESPONSE_TIME_ENABLED.
+   */
+  companyResponseTime?: {
+    enabled?: () => boolean;
+    read: (userId: number, query: unknown) => Promise<CompanyResponseTimeReadResult>;
   };
   /**
    * D-443 (2), D-1097 (AGENT-ACT-subscription-cancel): the grant owner's own job-seeker plan
@@ -5942,6 +5956,61 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-company-response-time (D-443 (2)): the grant owner's own company answer-time line ----
+  // Same `readCompanyResponseTimeForUser` helper, listed-company lookup, owned-request check, process
+  // source, snapshot and strict response the person's GET /api/company-response-time route uses; any
+  // live grant reads it for a listed company slug or one of the grant owner's own requests, read-only.
+  // The response carries no counts, request state, referrer id, company identity or activity, and the
+  // audit detail names only the selector kind, never the slug, id, company or number.
+  const companyResponseTimeLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const companyResponseTimeOn = () => (deps.companyResponseTime?.enabled ? deps.companyResponseTime.enabled() : COMPANY_RESPONSE_TIME_ENABLED);
+
+  app.get("/api/agent/v1/company-response-time", companyResponseTimeLimit, async (req, res) => {
+    const action = "agent.company_response_time";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!companyResponseTimeOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = companyResponseTimeQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+    }
+    const selector = "companySlug" in parsed.data ? "company" : "request";
+    const detail = `selector ${selector}`;
+    if (!deps.companyResponseTime) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+    }
+    try {
+      const outcome = await deps.companyResponseTime.read(grant.userId, req.query);
+      if (outcome.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+        return noStore(res).json(agentCompanyResponseTimeResponseSchema.parse(outcome.body));
+      }
+      if (outcome.kind === "invalid_query") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+      }
+      if (outcome.kind === "company_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "not_available" });
+      }
+      if (outcome.kind === "request_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "request_not_available" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
     }
   });
 

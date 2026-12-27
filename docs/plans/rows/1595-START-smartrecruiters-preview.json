@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "start-smartrecruiters-preview",
   "branch": "agent/queue/start-smartrecruiters-preview",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1296",
   "dependsOn": [],
   "epic": "ROADMAP",
