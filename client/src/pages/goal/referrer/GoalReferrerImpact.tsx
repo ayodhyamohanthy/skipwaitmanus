@@ -9,6 +9,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
@@ -76,6 +77,8 @@ export default function GoalReferrerImpact() {
       const token = await getToken();
       const response = await fetch("/api/referrer/impact-summary", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const payload = await readApiJson<ReferrerImpactSummary & { error?: string }>(response, "We could not load your referral impact");
+      // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
+      if (isWorkEmailCodeRequired(response.status, payload as unknown as Record<string, unknown>)) notifyWorkEmailCodeRequired();
       if (!response.ok) throw new Error(payload.error || "We could not load your referral impact");
       setSummary({ acceptedReferrals: Math.max(0, Number(payload.acceptedReferrals) || 0), introductions: Math.max(0, Number(payload.introductions) || 0), activeConversations: Math.max(0, Number(payload.activeConversations) || 0), outcomesShared: Math.max(0, Number(payload.outcomesShared) || 0), pendingRequests: Math.max(0, Number(payload.pendingRequests) || 0), declinedRequests: Math.max(0, Number(payload.declinedRequests) || 0), unreadMessages: Math.max(0, Number(payload.unreadMessages) || 0), recentAccepted: Array.isArray(payload.recentAccepted) ? payload.recentAccepted.slice(0, 5) : [] });
     } catch (reason) { setSummary(null); setError(reason instanceof Error ? reason.message : "We could not load your referral impact"); }

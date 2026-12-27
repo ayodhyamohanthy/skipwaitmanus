@@ -78,17 +78,18 @@ describe("GoalAppShell give-referral link keeps the page return target (D-1378)"
     for (const href of signIns) expect(href).toBe(expected);
   });
 
-  it("signed out on /queue, the give links carry the setup return target", () => {
+  it("signed out on /queue, the give links keep the queue (D-1375)", () => {
     openAt("/queue");
     renderShell({ active: "queue" });
-    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Freferrer-setup");
+    expect(giveLinks().length).toBeGreaterThan(0);
+    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Fqueue");
   });
 
-  it("signed out on /post-opportunity, the give links carry the setup return target", () => {
+  it("signed out on /post-opportunity, the give links keep the page (D-1375)", () => {
     openAt("/post-opportunity");
     renderShell({ active: "queue" });
     expect(giveLinks().length).toBeGreaterThan(0);
-    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Freferrer-setup");
+    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Fpost-opportunity");
   });
 
   it("signed out on the referrer /conversation/:id gate, the give links carry the setup return target", () => {
