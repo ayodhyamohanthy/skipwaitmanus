@@ -40,4 +40,4 @@ Not in scope: re-enabling `owns` enforcement, the review gate or the ten-gate (2
 
 ## Status
 
-- PROCESS-test-integrity-dead: todo — registered by CEO review (27 Dec 2026); no build yet.
+- PROCESS-test-integrity-dead: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dc26 — 2026-12-27 — branch agent/queue/test-integrity-dead
