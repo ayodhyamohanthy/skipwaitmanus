@@ -547,6 +547,9 @@ function notifyScript(file: string, status: string, workflow: string, sha: strin
     // REL-web-follows-api: the incident names the commit the run actually deployed, which is the resolved target,
     // not the run head. The helper substitutes both so a workflow may use either.
     .replace(/\$\{\{\s*steps\.target\.outputs\.sha\s*\}\}/g, sha)
+    // DEPLOY-red-fallback-loud (#5879): the summary and incident name the shipped target and main tip.
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.target\s*\}\}/g, sha)
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.tip\s*\}\}/g, sha)
     .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
 }
 

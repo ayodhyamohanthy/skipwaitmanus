@@ -349,6 +349,13 @@ export async function listAskDeliverySpendsWhileWaiting(limit: number): Promise<
 }
 
 /**
+ * D-065-C/D-132: a ledger spend is stored as `${referenceId}#${n}`, one row per bucket drawn.
+ * The refund path (refundLedgerSpendTx, server/db.ts) reads at most this many rows per ask, so the
+ * ask-cost scan reads the same set. A spend drawn from more buckets needs this raised in both places.
+ */
+const ASK_COST_SPEND_REFERENCE_BOUND = 32;
+
+/**
  * D-132 audit item 6: an ask priced at creation (askCosts, written only while ASK_LEVEL_COST is on) must have
  * spent exactly that many credits once it has spent anything. Reads each stored cost and the ask's spend rows
  * (credit_spend and promo_spend; one row per bucket drawn) and lists any ask whose spend total differs. A waiting
@@ -362,9 +369,10 @@ export async function listAskCostMismatches(limit: number): Promise<AskCostMisma
     const costs = await db.select({ id: askCosts.id, requestId: askCosts.referralRequestId, creditCost: askCosts.creditCost }).from(askCosts)
       .where(gt(askCosts.id, afterId)).orderBy(asc(askCosts.id)).limit(MONEY_CHECK_BATCH);
     if (costs.length === 0) break;
+    const referenceKeys = costs.flatMap(row => Array.from({ length: ASK_COST_SPEND_REFERENCE_BOUND }, (_, n) => `${row.requestId}#${n + 1}`));
     const spends = await db.select({ referenceId: tokenTransactions.referenceId, tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind })
       .from(tokenTransactions)
-      .where(and(inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, costs.map(row => String(row.requestId)))));
+      .where(and(eq(tokenTransactions.referenceType, "referral_request"), inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, referenceKeys)));
     const spentBy = new Map<number, number>();
     for (const spend of spends) {
       const requestId = Number(String(spend.referenceId ?? "").split("#")[0]);
