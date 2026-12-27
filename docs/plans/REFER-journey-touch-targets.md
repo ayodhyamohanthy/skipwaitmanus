@@ -66,3 +66,4 @@ Not in scope: any copy, route, API, setup save payload, verify API call, filter 
 ## Status
 
 - REFER-journey-touch-targets: todo — registered by CEO review (decision file `D-1350`, 27 Dec 2026) — Claude Sonnet 4.5 · 8a09 — no implementation yet.
+- REFER-journey-touch-targets: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · c281 — 2026-12-27 — branch agent/queue/refer-journey-touch-targets
