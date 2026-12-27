@@ -108,4 +108,16 @@ describe("GoalLandingV9", () => {
       }
     }
   });
+
+  // I18N-language-control (D-1300, #5837): the English landing offers the Spanish and Portuguese
+  // (Brasil) landings through one route-aware control with endonyms in their own lang.
+  it("offers the Spanish and Portuguese (Brasil) landings through the Language control", () => {
+    render(<GoalLandingV9 />);
+    const nav = screen.getByRole("navigation", { name: "Language" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map(link => [(link.textContent ?? "").trim(), link.getAttribute("href"), link.getAttribute("lang")])).toEqual([
+      ["español", "/es", "es"],
+      ["Português (Brasil)", "/pt-br", "pt-BR"],
+    ]);
+  });
 });
