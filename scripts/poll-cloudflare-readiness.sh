@@ -20,7 +20,14 @@ poll_cloudflare_readiness(){
     status=$(awk 'toupper($1)~/^HTTP\//{s=$2}END{print s+0}' "$headers");content_type=$(awk -F': *' 'tolower($1)=="content-type"{print tolower($2)}' "$headers"|tr -d '\r'|tail -1);retry_after=$(awk -F': *' 'tolower($1)=="retry-after"{print $2}' "$headers"|tr -d '\r'|tail -1)
     if ((rc==0)) && [[ "$content_type" == application/json* ]] && jq -e 'type=="object" and (.service|type=="string") and (.commitSha|type=="string") and (.state|type=="string")' "$body" >/dev/null 2>&1;then
       service=$(jq -r .service "$body");sha=$(jq -r .commitSha "$body");state=$(jq -r .state "$body");last_sha=$sha;last_state=$state;last_status=$status
-      echo "Runtime readiness attempt=$attempt elapsed=$((($(now_ms)-start_ms)/1000))s HTTP=$status service=$service sha=${sha:0:12} state=$state"
+      # DEPLOY-validating-window (28 Dec 2026): a not-ready answer carries the validation attempt that failed, its
+      # connect time and how many connections the database was holding, so the window names its own reason here
+      # instead of being inferred later from the backoff schedule.
+      why=""
+      if jq -e 'has("attempt")' "$body" >/dev/null 2>&1;then
+        why=" attempt=$(jq -r .attempt "$body") reason=$(jq -r .reason "$body") dbMs=$(jq -r .dbMs "$body") connections=$(jq -r .connections "$body")"
+      fi
+      echo "Runtime readiness attempt=$attempt elapsed=$((($(now_ms)-start_ms)/1000))s HTTP=$status service=$service sha=${sha:0:12} state=$state$why"
       [[ "$service" == skipwait-api ]]||{ echo '::error::Unexpected readiness service/schema';rm -f "$headers" "$body";return 3;}
       [[ "$state" == failed && "$sha" == "$expected" ]]&&{ echo '::error::Expected runtime reported failed';rm -f "$headers" "$body";return 3;}
       [[ "$status" == 200 && "$sha" == "$expected" && "$state" == ready ]]&&{ rm -f "$headers" "$body";return 0;}
