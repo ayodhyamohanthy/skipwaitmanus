@@ -1,6 +1,6 @@
 # REFER-home-prefetch-zero-stuck: the referrer home stays on "Checking…" when its prefetched bundle shows no waiting requests
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1436.md) · `agent/queue/refer-home-prefetch-zero-stuck` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1440.md) · `agent/queue/refer-home-prefetch-zero-stuck` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer opens `/referrer-home` signed in with no referral requests waiting. The page's load-time prefetch (`sw-prefetch.js`) returns the home bundle, the view marks its empty waiting list unconfirmed (`fromPrefetch`), and the page then shows "Checking…" in the Referral requests waiting card and "Checking your referral requests…" in the waiting section for good — with no retry and no fresh read started — instead of the confirmed `0` and the honest "Your first referral request will appear here." next step.
 

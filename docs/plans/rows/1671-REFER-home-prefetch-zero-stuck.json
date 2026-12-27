@@ -1,13 +1,13 @@
 {
   "id": "REFER-home-prefetch-zero-stuck",
-  "title": "The referrer home stays on Checking… and Checking your referral requests… indefinitely when its page-load prefetched home bundle shows no waiting requests: fetchHomeBundle marks the prefetched bundle fromPrefetch true (referrerData.ts:189,216) and deriveReferrerHome treats a prefetched empty waiting list as unconfirmed (waitingConfirmed false, :335), but nothing starts the fresh confirming read the guard waits for — the query runs once (GoalReferrerHome.tsx:260), the only refetch effect watches access.codeRequired (:262-264) — so a zero-waiting referrer never sees the confirmed 0, the first-timer 'Your first referral request will appear here.' / Share my profile state, or the at-capacity note (D-1436, D-437, D-153)",
+  "title": "The referrer home stays on Checking… and Checking your referral requests… indefinitely when its page-load prefetched home bundle shows no waiting requests: fetchHomeBundle marks the prefetched bundle fromPrefetch true (referrerData.ts:189,216) and deriveReferrerHome treats a prefetched empty waiting list as unconfirmed (waitingConfirmed false, :335), but nothing starts the fresh confirming read the guard waits for — the query runs once (GoalReferrerHome.tsx:260), the only refetch effect watches access.codeRequired (:262-264) — so a zero-waiting referrer never sees the confirmed 0, the first-timer 'Your first referral request will appear here.' / Share my profile state, or the at-capacity note (D-1440, D-437, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-home-prefetch-zero-stuck.md",
   "tier": 2,
   "lane": "refer-home-prefetch-zero-stuck",
   "branch": "agent/queue/refer-home-prefetch-zero-stuck",
   "status": "todo",
-  "syncedTo": "D-1436",
+  "syncedTo": "D-1440",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
