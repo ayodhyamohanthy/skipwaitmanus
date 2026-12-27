@@ -4,6 +4,12 @@
 // Free, public, documented endpoints only (D-031, D-170, D-175, D-394).
 // Uncovered companies (e.g. Workday, SuccessFactors, Taleo, custom ATS) are
 // recorded as not covered in the packet, never faked or left empty.
+//
+// JOBS-seed-authoritative (owner, 27 Dec 2026): for the companies named here, this file is the record of truth and the
+// admin UI is subordinate to it. A source added through the admin UI for a company in this list is replaced on the next
+// process start unless it matches the entry here (server/jobSources/seed.ts, reconcileSeededJobSources), except that a
+// row which is live and working is never replaced and a dead row newer than the entry here is never revived - both are
+// reported instead. So the place to record a board token you want to keep is this file.
 
 import { z } from "zod";
 import { jobCatalogProviderSchema } from "./jobCatalog";
@@ -220,6 +226,22 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     boardToken: "reddit",
     evidenceUrl: "https://www.redditinc.com/careers",
     verifiedAt: VERIFIED_AT,
+    status: "verified",
+  },
+
+  // JOBS-miro-former-name (owner, 27 Dec 2026): Miro's Greenhouse board is `realtimeboardglobal`, the company's former
+  // product name, not `miro`. The row the catalog carried under `miro` answers a real but empty board, so Miro's page
+  // listed nothing while its live board published 10 postings (measured 27 Dec 2026; miro.com/careers links
+  // boards.greenhouse.io/realtimeboardglobal/jobs, whose board answers name "Miro"). A token that does not match the
+  // slug is normal here - 124 of 736 sources differ from their slug and 14 share no four-character run with it - so the
+  // employer's own careers page is the only test. The stale `miro` row is retired through the admin status route; this
+  // entry is what puts the jobs back on the page.
+  {
+    companySlug: "miro",
+    provider: "greenhouse",
+    boardToken: "realtimeboardglobal",
+    evidenceUrl: "https://miro.com/careers/",
+    verifiedAt: "2026-12-27T07:00:00.000Z",
     status: "verified",
   },
 ];

@@ -11,6 +11,21 @@ export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
 export const COMPANY_SEO_PUBLICATION_LIMIT = 10;
 export const COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES = COMPANY_SEO_MAX_BYTES * 10 + 4096;
 export const COMPANY_SEO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+/**
+ * COMPANY-seo-stale-copy (owner, 27 Dec 2026): how long a copy that has gone past its validity may still be served,
+ * marked, instead of a 503.
+ *
+ * The store keeps the snapshot after it expires (`readByDomain` returns `{status: "expired", snapshot}`), and the
+ * service used to throw that copy away - so a company we had described an hour ago was answered as if we had never
+ * seen it, and the request went on to the source until the route's ceiling and then said "try again in a minute".
+ * A slightly old company page is the right page; a 503 for a page we hold is not.
+ *
+ * Bounded at a day from the copy's own `generatedAt`, which is up to 18 hours past its six-hour validity. Inside six
+ * hours nothing is marked at all, which is the common case and keeps the marker rare enough to mean something. Past
+ * a day the listings are old enough that a page of jobs someone could apply to is worse than an honest unavailable,
+ * so that stays a 503. A stale document is never indexable: a crawler must not be told old listings are current.
+ */
+export const COMPANY_SEO_STALE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const ORIGIN = "https://skipwait.me";
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const LOCAL_SUFFIX = /(?:^|\.)(?:localhost|local|internal|invalid|test|example|onion|lan|home|arpa)$/;
@@ -175,6 +190,11 @@ const identifiedSchema = z.strictObject({
   jobs: z.array(companySeoJobSchema).max(50), sources: z.array(companySeoSourceSchema).max(20),
   checkedAt: timestamp.nullable(), total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(), truncated: z.boolean(),
   presence: z.enum(["present", "none", "unknown"]), demand: publicDemandSchema.optional(),
+  /**
+   * Set only on a document rebuilt from a snapshot that had gone past its validity. It says the jobs are older than
+   * the normal window, so the page can say when they were last checked and no crawler reads them as current.
+   */
+  listingsStale: z.literal(true).optional(),
   /** Only on `unavailable`: the closed reason the check failed. Absent when the failure was not observed. */
   reason: companySeoSourceFailureSchema.optional(),
 });
@@ -217,10 +237,18 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
   return documentShape.superRefine((document, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     const now = clock(), generated = Date.parse(document.generatedAt), expires = Date.parse(document.validUntil);
-    if (!Number.isFinite(now) || generated > now || expires <= now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
+    const stale = "listingsStale" in document && document.listingsStale === true;
+    if (!Number.isFinite(now) || generated > now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
       issue("Document generation/expiry must be current, ordered and bounded to six hours");
+    // Only a marked stale copy may be past its validity, and only a copy that is not stale may claim to be current.
+    if (!stale && expires <= now) issue("Document generation/expiry must be current, ordered and bounded to six hours");
+    if (stale && document.indexable) issue("A stale document is never indexable");
+    // And the marker is only ever true of a copy that has actually gone past its validity: a current page never says
+    // it is old, because a marker that shows up on a fresh page teaches people to ignore it when it is real.
+    if (stale && expires > now) issue("A stale document is a copy past its validity");
     if (!payloadFits(document)) issue("Public document exceeds 256 KiB UTF-8");
-    if (document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
+    // A current document's indexability follows its state; a marked stale copy is ready content that is never indexable.
+    if (stale ? document.indexable : document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
     if (document.state === "not_found") return;
     if (document.canonicalPath !== pathOf(document.identity)) issue("Canonical must match the exact stored identity path");
     const website = publicWebUrl(document.officialWebsite);
@@ -238,11 +266,11 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
     if (document.checkedAt === null) issue("Healthy content requires a successful source check");
     else {
       const checked = Date.parse(document.checkedAt);
-      if (checked > generated || now - checked > COMPANY_SEO_MAX_AGE_MS || expires > checked + COMPANY_SEO_MAX_AGE_MS)
+      if (checked > generated || now - checked > (stale ? COMPANY_SEO_STALE_MAX_AGE_MS : COMPANY_SEO_MAX_AGE_MS) || expires > checked + COMPANY_SEO_MAX_AGE_MS)
         issue("Required source check must precede generation and bound document validity");
       for (const source of document.sources) {
         const time = Date.parse(source.checkedAt);
-        if (time < checked || time > generated || now - time > COMPANY_SEO_MAX_AGE_MS || expires > time + COMPANY_SEO_MAX_AGE_MS)
+        if (time < checked || time > generated || now - time > (stale ? COMPANY_SEO_STALE_MAX_AGE_MS : COMPANY_SEO_MAX_AGE_MS) || expires > time + COMPANY_SEO_MAX_AGE_MS)
           issue("Each successful source check must be current and inside the check/generation interval");
       }
     }
@@ -271,7 +299,9 @@ export type CompanySeoDocument = z.infer<typeof companySeoDocumentSchema>;
 /** Revalidates all evidence/time invariants, never trusts the serialized verdict. */
 export function isCompanySeoIndexable(document: CompanySeoDocument, nowMs: number): boolean {
   const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse(document);
-  return parsed.success && parsed.data.state === "ready";
+  // COMPANY-seo-stale-copy: a marked stale copy is ready content that is never indexable, so this asks the document's
+  // own flag rather than only its state.
+  return parsed.success && parsed.data.state === "ready" && parsed.data.indexable;
 }
 /** One publication includes its evidence document so every consumer can recheck
  * eligibility at its own clock; no naked caller-asserted sitemap boolean. */
