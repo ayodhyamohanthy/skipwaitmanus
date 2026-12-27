@@ -104,3 +104,4 @@ approval responses; any change to who may read a request.
 ## Status
 
 - AGENT-ACT-coverage-invite: in progress — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-27 — branch agent/queue/agent-act-coverage-invite
+- AGENT-ACT-coverage-invite: done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 88db — 2026-12-27 — D-942 resync on the landed report (a183dddd7): PR #5882 merged as 077798b86; row set to done in docs/plans/assignments.json and docs/plans/tasks/1486-AGENT-ACT-coverage-invite.json.
