@@ -6,7 +6,7 @@
 | Lane / branch | `company-seo-503-sentence` / `agent/queue/company-seo-503-sentence` |
 | Depends on | none |
 | Tracked issue | #5729 (open) |
-| Checked | main `1244eb5c8`, D-1329 |
+| Checked | main `1244eb5c8`, D-1334 |
 
 ## Why
 

@@ -1,6 +1,6 @@
 # PROCESS-test-integrity-dead: GATE-test-integrity (`scripts/test-integrity.mjs`, D-212) never runs — `scripts/scope-check.mjs` returns 0 before `testIntegrity()`, so a pull request can delete, focus, skip or thin tests and stay green
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-test-integrity-dead-20261227.md) · `agent/queue/test-integrity-dead` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1333.md) · `agent/queue/test-integrity-dead` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** every user, the owner and every lane rely on the suite that ships: the standing rule is "tests can be added, not quietly removed" (`AGENTS.md` "never weaken tests", `docs/DELEGATION.md` §7.8 "never weaken, skip or delete a test to get green", D-1127 keeping the required checks "unchanged and not to be weakened"). The gate that enforces that rule — `scripts/test-integrity.mjs` (GATE-test-integrity, D-212) — has not run on a pull request since 20 Dec: `scripts/scope-check.mjs` `main()` prints "scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing." and returns 0 before `testIntegrity()`, while the gate's own header says the required `typecheck` job runs it.
 
