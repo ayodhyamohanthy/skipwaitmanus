@@ -47,4 +47,4 @@
 
 ## Status
 
-- SEEKER-request-inline-touch-targets: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay), 28 Dec 2026, main `47ba2763e`; no implementation yet.
+- SEEKER-request-inline-touch-targets: in progress — DeepSeek V4.1 Flash 1214 · 6a62 — 2026-12-28 — branch agent/queue/seeker-request-inline-touch-targets
