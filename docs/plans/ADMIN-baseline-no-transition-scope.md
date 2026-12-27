@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-no-transition-scope` / `agent/queue/admin-baseline-no-transition-scope` |
 | Depends on | none |
 | Tracked issue | none open (#3466 fixed the window and sandbox only by D-727) |
-| Checked | main `f65fbc957`, D-1295, D-727, D-907, D-910 |
+| Checked | main `f65fbc957`, D-1308, D-1295, D-727, D-907, D-910 |
 
 ## Why
 
@@ -120,4 +120,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-no-transition-scope: registered by CEO review (D-515 stand-in, money and funnel numbers focus) on 2026-12-27 from main `f65fbc957`; `todo`.
+- ADMIN-baseline-no-transition-scope: registered by CEO review (D-1308; D-515 stand-in, money and funnel numbers focus) on 2026-12-27 from main `f65fbc957`; `todo`.

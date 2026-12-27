@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-remaining-page-scans` / `agent/queue/money-check-remaining-page-scans` |
 | Depends on | none |
 | Tracked issue | none open (measured on main `f65fbc957`, 27 Dec 2026; D-065, D-393 (4), D-803, D-1145, D-1255) |
-| Checked | main `f65fbc957`, D-1295 |
+| Checked | main `f65fbc957`, D-1309, D-1295 |
 
 **Human:** The owner reads the daily money check email as the one place a money fault would surface. A `demo-test:` ledger row on a real account, a payment parked for review, or a retired pro/max wallet still holding a term is a fault the email must name wherever it sits. Today each of these three scans reads only the first 50 candidates by id, so the check can report clean while a fault beyond row 50 is never read.
 
@@ -58,4 +58,4 @@ The same defect class was fixed for `listUnmatchedRefunds` by D-803 (`:182-211`,
 
 ## Status
 
-- MONEY-check-remaining-page-scans: todo — registered by CEO review (D-085; money and funnel numbers focus) on 27 Dec 2026, main `f65fbc957`; D-PENDING (id assigned at merge per D-1275/D-1289).
+- MONEY-check-remaining-page-scans: todo — registered by CEO review (D-1309; money and funnel numbers focus) on 27 Dec 2026, main `f65fbc957`.
