@@ -22,6 +22,7 @@ import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySe
 import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages";
 import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
+import { signedInHintAction, signedInHintSetCookie } from "../shared/signedInHint";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
 export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
@@ -484,6 +485,14 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  // BUG-5898: production HTML is served here (Cloudflare Pages), not by the Express server whose
+  // signedInHintCookie sets the readable sw_signed_in=1 hint cookie. Apply the same rule so
+  // sw-prefetch.js starts the parallel /inbox reads on a first visit with a session cookie instead of
+  // falling back to the serial auth -> access -> bundle chain (12929 ms on slow 4G).
+  if (isHtml && (context.request.method === "GET" || context.request.method === "HEAD")) {
+    const hint = signedInHintSetCookie(signedInHintAction(context.request.headers.get("cookie")), url.protocol === "https:");
+    if (hint) headers.append("Set-Cookie", hint);
+  }
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
