@@ -39583,7 +39583,7 @@
       "lane": "money-check-banded-group-review-scans",
       "branch": "agent/queue/money-check-banded-group-review-scans",
       "status": "todo",
-      "syncedTo": "D-1322",
+      "syncedTo": "D-1324",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
