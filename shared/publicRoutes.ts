@@ -186,7 +186,17 @@ export type Breadcrumb = { label: string; path: string };
  * `Home > Page` for every public route. The public tree is flat, so the trail
  * never invents a section that does not exist as a page of its own.
  */
-/** The localized landing a locale's breadcrumb "home" crumb points to. Wave C flips pt-BR to "/pt-br". */
+/**
+ * The localized landing a locale's breadcrumb "home" crumb points to. Wave C flips pt-BR to "/pt-br".
+ *
+ * I18N-hi-breadcrumb-home (owner, 27 Dec 2026): Hindi deliberately falls through to "/". Hindi has
+ * guides under /hi/* and no landing at /hi, so the crumb labelled होम on a Hindi guide lands on the
+ * English home. That mismatch is left in place on purpose, and every fix available is worse than it:
+ * there is no Hindi home to point at, building one is scope nobody asked for, and relabelling the crumb
+ * in English on a Hindi page trades a wrong destination for a wrong word. Do not "fix" this by
+ * returning "/hi" - that route 404s, and a 404 is worse than an English page. It resolves itself if a
+ * Hindi landing is ever built, which is the only change that should move this line.
+ */
 export function localeHomeFor(lang: PublicRoute["lang"]): string {
   if (lang === "es") return "/es";
   if (lang === "pt-BR") return "/pt-br";
