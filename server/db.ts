@@ -56,7 +56,7 @@ import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
 import { buildSignInCodeFunnel, emptySignInCodeFunnel, readSignInCodeEventsSince } from "./signInCodeFunnel";
 import { DEFAULT_CODE_FUNNEL_DAYS } from "../shared/signInCodeFunnel";
-import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
+import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, funnelVisitWindowStartDay, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
@@ -4879,7 +4879,7 @@ export async function getDomainIntegrity(limit = 100) {
  */
 async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, since: Date, nowMs: number): Promise<ActivationFunnelVisitRow[] | null> {
   try {
-    const sinceDay = since.toISOString().slice(0, 10);
+    const sinceDay = funnelVisitWindowStartDay(since.getTime());
     const todayDay = new Date(nowMs).toISOString().slice(0, 10);
     const result = await db.execute(sql`
       SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
