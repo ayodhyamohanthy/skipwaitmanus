@@ -71,4 +71,5 @@
 
 ## Status
 
+- AGENT-ACT-connected-assistants: in progress — DeepSeek V4.1 Flash 1214 · 1a0a — 2026-12-28 — branch agent/queue/agent-act-connected-assistants
 - AGENT-ACT-connected-assistants: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 28 Dec 2026, main `a277c5d98`.
