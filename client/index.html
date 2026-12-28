@@ -64,11 +64,9 @@
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Search jobs and ask a verified employee for a referral. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
-    <!-- Cloudflare Web Analytics, the field-data source docs/DESIGN-BENCHMARK-AUDIT.md section 12 records:
-         lab numbers cannot show real-user LCP or INP. script-src already allows
-         static.cloudflareinsights.com (functions/_middleware.ts) and the beacon posts to the same origin,
-         so connect-src 'self' covers it. -->
-    <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>
+    <!-- PERF-phone-budget-2500-next: Cloudflare Web Analytics (the field-data source docs/DESIGN-BENCHMARK-AUDIT.md
+         section 12 records) is attached by client/src/main.tsx after the page load and an idle slot, so its
+         cross-origin script never competes with the route chunks on a slow phone. -->
     <!-- PERF-zod-eval-csp-report (D-1370): sets Zod's jitless flag before any module chunk evaluates, so
          Zod's cached allowsEval probe never calls new Function("") and the enforced CSP reports nothing.
          External same-origin, not inline: the container CSP is script-src 'self' with no 'unsafe-inline'. -->
