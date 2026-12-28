@@ -44,3 +44,4 @@
 ## Status
 
 - RADAR-request-link-company-door: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 391f — 2026-12-28 — branch docs/ceo-review-radar-request-link-20261228
+- RADAR-request-link-company-door: in progress — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch agent/queue/radar-request-link-company-door
