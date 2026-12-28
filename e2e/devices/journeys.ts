@@ -1031,9 +1031,19 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
     }
   }).catch(() => "unreadable");
   const identityBefore = await sessionIdentity();
+  let identityAfterSignOut = "(step did not reach the sign-out readback)";
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
+      // SUSPENDED-signout (owner, 28 Dec 2026): this step used to assume signOut had taken effect. On a device it does
+      // not always (see the note above about the iPhone's post-signOut navigation ending at the home page), and the
+      // suspended form then opens on top of the previous seeker session - so the refusal can never render and the
+      // journey silently measures the wrong account. Read the session back and refuse to continue while one is live.
+      const afterSignOut = await sessionIdentity();
+      identityAfterSignOut = afterSignOut;
+      if (!/email=(-|null|undefined)/.test(afterSignOut)) {
+        throw new Error(`signOut did not end the session (${afterSignOut}); refusing to open the suspended form over another account`);
+      }
       await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
@@ -1061,7 +1071,7 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
     });
   } catch (error) {
     const identityAfter = await sessionIdentity();
-    failure = new Error(`${(error as Error)?.message ?? error} [identities: submitted=${SUSPENDED_ACCOUNT}; session before=${identityBefore}; session after=${identityAfter}]`);
+    failure = new Error(`${(error as Error)?.message ?? error} [identities: submitted=${SUSPENDED_ACCOUNT}; session before=${identityBefore}; session after signOut=${identityAfterSignOut}; session after=${identityAfter}]`);
   }
   return { failure };
 }
