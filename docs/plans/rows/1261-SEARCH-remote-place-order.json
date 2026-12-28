@@ -2,7 +2,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/SEARCH-remote-place-order.md",
   "syncedTo": "D-833",
-  "status": "todo",
+  "status": "done",
   "epic": "ROADMAP",
   "tier": 2,
   "dependsOn": [],
