@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-claimed-review-revisit-state",
   "branch": "agent/queue/refer-claimed-review-revisit-state",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1388",
   "dependsOn": [],
   "epic": "ROADMAP",

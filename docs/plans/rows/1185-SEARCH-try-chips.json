@@ -5,7 +5,7 @@
   "packet": "docs/plans/SEARCH-try-chips.md",
   "tier": 2,
   "lane": "search-try-chips",
-  "branch": "agent/queue/search-try-chips",
+  "branch": "agent/queue/search-try-chips-20261228",
   "status": "todo",
   "syncedTo": "D-758",
   "dependsOn": [],

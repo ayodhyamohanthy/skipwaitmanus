@@ -6,7 +6,7 @@
 // server/noShowService.ts, so the rules proved in its test are the rules that run.
 
 import express, { type Express, type Request } from "express";
-import { decideNoShowReport, fileNoShow, lapseUnreviewedHolds, proposeCall, recordAttendance, respondToCall, type NoShowStore } from "./noShowService";
+import { decideNoShowReport, fileNoShow, lapseUnreviewedHolds, proposeCall, recordAttendance, respondToCall, type NoShowFiledNotice, type NoShowStore } from "./noShowService";
 import { noShowBanEnabled } from "./noShowGate";
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
@@ -16,6 +16,8 @@ export type NoShowRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
   store: () => Promise<NoShowStore>;
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number }) => void;
+  /** The operational notice for a filed report; the runtime supplies the mailer. */
+  notifyOperator?: (notice: NoShowFiledNotice) => Promise<unknown> | unknown;
   /** The participant's calls, for the referral thread. */
   listCalls?: (requestId: number) => Promise<Array<{ id: number; startsAt: string; minutes: number; status: string; proposedByUserId: number; seekerAttendance: string; referrerAttendance: string }>>;
 };
@@ -107,7 +109,7 @@ export function registerNoShowRoutes(app: Express, deps: NoShowRouteDeps) {
     const identity = await requireUser(req, res); if (!identity) return;
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = await fileNoShow({ store: await deps.store() }, identity.account.id, {
+      const result = await fileNoShow({ store: await deps.store(), notifyOperator: deps.notifyOperator }, identity.account.id, {
         referralRequestId: Number(body.referralRequestId),
         callId: Number(body.callId),
         reporterWasThere: Boolean(body.reporterWasThere),
