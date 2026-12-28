@@ -45,3 +45,7 @@
 - Main `e33aaed402`: `design/goal-ui/content.json:1109-1160` (`claimCompany` at :1112, :1117, :1125, :1139, :1144, :1146); `client/src/pages/CompanyClaim.tsx:10,101,112,123-124,130,132`; `shared/publicRoutes.ts:119`; `scripts/prerender-public-pages.tsx:488`; `client/src/pages/CompanyClaim.test.tsx:98`; `scripts/agentReadPublicPages.test.ts:152,76,159,189,225`; `scripts/prerenderPublicPages.test.ts:60`; `wrangler.jsonc:124`; `.github/workflows/deploy-pages.yml:166`; `server/configContract.test.ts:54-63`.
 - Live probe 28 Dec 2026: `curl -sL https://skipwait.me/company/claim` (HTTP 200, 25,101 bytes; meta, og, twitter, JSON-LD description and `company-claim` snapshot); Playwright Chromium 1280x900 signed out, text at 4.5 s; `GET https://skipwait.me/api/health/ready` → `{"ok":true,"state":"ready","service":"skipwait-api","commitSha":"e285bb7e802ea4f425ab980bbb133e1ec7ffc492"}`.
 - Decisions: D-180, D-173, D-153, D-107, D-481, D-1520, D-1750, D-437, D-434, D-200, D-085, D-515. Rows: `1689-COMPANY-signal-referral-words` (done), `1900-COPY-ask-words-request-path` (done), `2411-PRIVACY-self-serve-account-deletion`, `0820-GROUP-buyer-ui`.
+
+## Status
+
+- COPY-company-claim-ask-words: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/copy-company-claim-ask-words
