@@ -94,18 +94,31 @@ describe("directory company SEO navigation", () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
     expect(screen.queryByRole("status", { name: "Loading careers-site jobs" })).toBeNull();
   });
-  it("withholds the served snapshot when the reader chose a place, so the list cannot shrink under them", async () => {
+  it("withholds the served snapshot when the reader chose a place, and asks the live read at once", async () => {
     // JOBS-snapshot-preferred-place (28 Dec 2026): the snapshot is the catalogue, unfiltered by place; the live answer
     // is filtered by the reader's place. /explore/stripe painted 50 rows from the document and swapped to 41 at 13.9 s.
+    // A saved place also means there is nothing to await: useDefaultedPreferredLocationState only asks the country
+    // lookup when no place was ever saved (needsDefault = !saved && source === null), so the live read fires at once.
     bootstrap(documentFor());
     savePreferredLocation("India", "typed");
-    vi.stubGlobal("fetch", pendingExceptLocationDefault());
-    const jobs = mount();
+    const defaults: string[] = [];
+    const jobsReads: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/locations/default") { defaults.push(url); return new Promise<Response>(() => {}); }
+      if (url.includes("/jobs")) { jobsReads.push(url); return new Promise<Response>(() => {}); }
+      return new Promise<Response>(() => {});
+    }));
+    mount();
     const region = await screen.findByRole("region", { name: "Jobs from the company careers site" });
     // The document's job never appears: the reader keeps one list, the one the live answer will give them.
     await waitFor(() => expect(within(region).queryByRole("heading", { name: job.title })).toBeNull());
     expect(within(region).getByTestId("goal-skeleton-rows")).toBeTruthy();
-    expect(jobs).toBeTruthy();
+    expect(within(region).queryByRole("alert")).toBeNull();
+    // Asked immediately, with the place, and never gated behind the country lookup - which is not asked at all.
+    await waitFor(() => expect(jobsReads).toHaveLength(1));
+    expect(jobsReads[0]).toContain("preferLocation=India");
+    expect(defaults).toEqual([]);
   });
 
   it("paints the snapshot for a guessed country while the default settles, and the live answer keeps the same rows", async () => {
