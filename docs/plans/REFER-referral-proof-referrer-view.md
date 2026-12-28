@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-referral-proof-referrer-view: todo — registered by CEO review (D-6600) — 2026-12-28.
+- REFER-referral-proof-referrer-view: in progress — DeepSeek V4.1 Flash 1214 · ea14 — 2026-12-28 — branch agent/queue/refer-referral-proof-referrer-view

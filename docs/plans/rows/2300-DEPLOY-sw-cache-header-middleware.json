@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "deploy-sw-cache-header-middleware",
   "branch": "agent/queue/deploy-sw-cache-header-middleware-20261228",
-  "status": "todo",
-  "syncedTo": "D-2000",
+  "status": "owner",
+  "syncedTo": "D-9451",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
