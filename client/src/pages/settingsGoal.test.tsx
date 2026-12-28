@@ -127,7 +127,9 @@ describe("retired /settings route", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(GOAL_PAGE.goalLine);
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     expect(within(nav).getAllByRole("button").map(button => button.textContent)).toEqual(["Region", "Notifications", "App", "Privacy", "Account"]);
+    for (const button of within(nav).getAllByRole("button")) expect(button.className).toContain("max-gdesk:min-w-11");
     expect(within(nav).getByRole("button", { name: "Region" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Plans" }).className).toContain("max-gdesk:min-h-11");
     assertGoalPage(container, GOAL_PAGE);
     expect(primary(container)).toHaveLength(1);
     expect(within(nextStep(container) as HTMLElement).getByRole("link", { name: `See plans in ${browserPaymentRoute()}` })).toBeTruthy();

@@ -248,7 +248,7 @@ export default function GoalOnboarding() {
       <div className="mt-4">{editors[active] ?? null}</div>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <GoalButton variant="primary" onClick={() => setFocus(null)}>Done</GoalButton>
-        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
+        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink max-gdesk:min-h-11" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
       </div>
     </section> : null}
 

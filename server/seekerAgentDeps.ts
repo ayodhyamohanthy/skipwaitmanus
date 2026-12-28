@@ -18,7 +18,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -1039,9 +1039,21 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
      * row, uniqueness and idempotent replay stay single-sourced with the person's own
      * `/api/personal-invites/me` route.
+     * D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): the same claim store the person's
+     * `POST /api/personal-invites/claim` route uses (`claimPersonalReferralInvite`) and the grant
+     * owner's own verified email (`users` joined to `canonicalPeople.normalizedVerifiedEmail`), so
+     * eligibility, the duplicate no-op and the two pending rewards stay single-sourced.
      */
     personalInvite: {
       getOrCreate: (userId: number) => getOrCreatePersonalReferralInvite(userId),
+      claim: (userId: number, input: { inviteCode: string; verifiedEmail: string }) => claimPersonalReferralInvite(userId, input),
+      verifiedEmail: async (userId: number) => {
+        const db = await requireDb();
+        const [row] = await db.select({ verifiedEmail: canonicalPeople.normalizedVerifiedEmail })
+          .from(users).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+          .where(eq(users.id, userId)).limit(1);
+        return row?.verifiedEmail?.trim() || null;
+      },
     },
     /**
      * D-443 (2), D-1032 (AGENT-ACT-company-claim): the person's own company-claim store and feature

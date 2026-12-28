@@ -977,7 +977,9 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
     expect(within(table.getByRole("row", { name: /^Searches run / })).getByRole("cell", { name: "9" })).toBeTruthy();
     expect(within(table.getByRole("row", { name: /^Ask drawer opened / })).getByRole("cell", { name: "5" })).toBeTruthy();
     expect(within(table.getByRole("row", { name: /^Drafts saved from search / })).getByRole("cell", { name: "2" })).toBeTruthy();
-    expect(section.getByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeTruthy();
+    expect(section.getByText(/Searches run counts each admitted search once: searches on \/api\/search and first-page searches on \/api\/jobs\/results/i)).toBeTruthy();
+    expect(section.getByText(/continuation pages and the bare \/jobs browse are not counted/i)).toBeTruthy();
+    expect(section.queryByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeNull();
     expect(section.getByText(/browser-reported after the drawer opens and after a draft save succeeds/i)).toBeTruthy();
     expect(section.getByText(/no person or query text/i)).toBeTruthy();
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));

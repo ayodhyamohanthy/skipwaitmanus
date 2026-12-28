@@ -66,7 +66,7 @@ function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts
     <div className="mt-4">
       <h3 className="text-g-label text-g-ink">Searches, drawer opens and drafts from search</h3>
       <OpsTable label="Searches, drawer opens and drafts from search" head={["Step", "Count"]} rows={rows} />
-      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts admitted /api/jobs/results calls before the store read. Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.</p>
+      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted). Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.</p>
     </div>
   );
 }
