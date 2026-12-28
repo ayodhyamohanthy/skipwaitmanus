@@ -401,6 +401,7 @@ export type LandingGlobalContent = {
   cookieEssential: string;
   cookieEssentialOnly: string;
   cookieDismiss: string;
+  cookiePrivacy: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;

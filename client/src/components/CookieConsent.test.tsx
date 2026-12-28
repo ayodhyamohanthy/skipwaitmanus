@@ -3,6 +3,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CookieConsent from "./CookieConsent";
+import { LandingLocaleProvider } from "@/lib/landingLocaleCode";
 
 const { consentV2, clarity } = vi.hoisted(() => ({ consentV2: vi.fn(), clarity: { active: false } }));
 
@@ -272,5 +273,38 @@ describe("CookieConsent without an analytics project id (D-490 A5)", () => {
       cleanup();
       window.localStorage.removeItem("skipwait:cookie-consent");
     }
+  });
+});
+
+// I18N-consent-locale: the banner mounts at App level, outside the LandingLocaleProvider that the
+// /es and /pt-br routes install, so it has to read the locale from the route itself. With an "en"
+// context default the Spanish and Portuguese copy in shared/cookieCopy.ts was never reached, and the
+// banner asked a Spanish visitor to agree to English words - the one screen where understanding is
+// the point. These two cases fail if the default comes back.
+describe("CookieConsent on a localised route", () => {
+  const at = (path: string) => window.history.pushState({}, "", path);
+  afterEach(() => at("/"));
+
+  it("reads the Spanish copy and its own Privacy label from /es", () => {
+    at("/es");
+    render(<CookieConsent />);
+    expect(screen.getByText("Cookies, sin rodeos.")).toBeTruthy();
+    expect(screen.getByText("Privacidad")).toBeTruthy();
+  });
+
+  it("reads the Portuguese copy and its own Privacy label from /pt-br", () => {
+    at("/pt-br");
+    render(<CookieConsent />);
+    expect(screen.getByText("Cookies, sem rodeios.")).toBeTruthy();
+    expect(screen.getByText("Privacidade")).toBeTruthy();
+  });
+
+  // The route fallback must not become a way for the pathname to overrule a provider that is present:
+  // a route that deliberately supplies a locale (LocalizedLanding) keeps it.
+  it("lets an explicit provider win over the route", () => {
+    at("/es");
+    render(<LandingLocaleProvider value="pt-BR"><CookieConsent /></LandingLocaleProvider>);
+    expect(screen.getByText("Cookies, sem rodeios.")).toBeTruthy();
+    expect(screen.queryByText("Cookies, sin rodeos.")).toBeNull();
   });
 });
