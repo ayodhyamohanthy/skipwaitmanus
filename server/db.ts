@@ -7279,8 +7279,11 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 export async function getRevenueSummary() {
   const db = await getDb();
   if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
-  const credited = await db.select({ provider: paymentFulfillments.provider, currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "credited")).groupBy(paymentFulfillments.provider, paymentFulfillments.currency);
-  const refunded = await db.select({ currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "refunded")).groupBy(paymentFulfillments.currency);
+  // ADMIN-revenue-legacy-site (D-1550): the legacy credited and refunded totals follow the same billing-site rule
+  // as the banded block below; an unstamped older row (billingSite IS NULL) still counts in either site.
+  const onBillingSite = or(isNull(paymentFulfillments.billingSite), eq(paymentFulfillments.billingSite, resolveBillingEnvironment()));
+  const credited = await db.select({ provider: paymentFulfillments.provider, currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "credited"), onBillingSite)).groupBy(paymentFulfillments.provider, paymentFulfillments.currency);
+  const refunded = await db.select({ currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "refunded"), onBillingSite)).groupBy(paymentFulfillments.currency);
   // ADMIN-revenue-banded (D-604): the live sale is banded. Fulfilled intents' expected totals are the
   // banded revenue; no refund figure is derived here (banded refunds have no stored amount and are
   // reconciled by the daily money check). Aggregate only: currency, kind, plan, total and count.
@@ -7414,7 +7417,7 @@ export async function applyChargebeePaymentRefund(input: { eventId: string; invo
   });
 }
 
-export async function createChargebeeSubscriptionIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change" }) {
+export async function createChargebeeSubscriptionIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change"; site: "test" | "live" }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   // A kit pass names its term (30d/90d, yearly for Keep warm) so the webhook can
@@ -7471,13 +7474,24 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     // 05:14; the 03:06 redelivery found that receipt, returned "duplicate" before any of the park returns below it, and
     // the app kept reporting a dead subscription as active. Every receipt now records what happened to the event
     // (applied, parked or dropped), and a redelivery is only redundant when the effect is visible in the account.
-    const duplicate = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    const duplicateByEvent = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    // CHECKOUT-anchored-identity (28 Dec 2026): the webhook and recovery describe one checkout with different event
+    // ids, so a receipt is also a duplicate when another receipt for the SAME hosted page exists. Without this the
+    // unique index below would reject the second receipt and fail its transaction instead of answering "duplicate",
+    // and the buyer's pass would never activate on the path that lost the race.
+    const duplicateByPage = input.hostedPageId
+      ? await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerHostedPageId, input.hostedPageId))).limit(1)
+      : [];
+    const duplicate = duplicateByEvent[0] ? duplicateByEvent : duplicateByPage;
     const recordReceipt = async (outcome: "applied" | "parked" | "dropped") => {
-      if (duplicate[0]) {
+      if (duplicateByEvent[0]) {
         await tx.update(subscriptionEvents).set({ outcome }).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId)));
         return;
       }
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
+      // The page already has its receipt (this path lost the race to the other one): writing a second row would break
+      // the page index and, worse, record two receipts for one checkout.
+      if (duplicateByPage[0]) return;
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, providerHostedPageId: input.hostedPageId ?? null, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
     };
     const isCancellationEvent = input.status === "cancelled" || input.eventType === "subscription_cancelled";
     // Is this event's effect already true in the account? A cancellation is visible once nothing live still names the
@@ -7503,6 +7517,13 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
+      // A redelivery older than the receipt we already hold for this checkout is the provider retrying something old,
+      // not a second delivery of the same work: it keeps the `stale` answer the banded branch would have given. Nothing
+      // is recorded for it - a second row for this page would break the page index, and overwriting the applied
+      // receipt's outcome would erase what actually happened.
+      if (duplicate[0].resourceVersion && input.resourceVersion && input.resourceVersion < duplicate[0].resourceVersion) {
+        return { status: "stale" as const };
+      }
       if (isRetiredPlanItemPrice(input.itemPriceId)) {
         await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
         return { status: "duplicate" as const };
@@ -7587,6 +7608,16 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     if (intent && input.plan && input.plan !== intent.plan) {
       await park("unapplied_event", "plan_mismatch");
       return { status: "ignored" as const, reason: "plan_mismatch" };
+    }
+    // CHECKOUT-anchored-identity (28 Dec 2026): a grant is once per checkout, not once per receipt. The webhook and
+    // recovery describe one checkout with different event ids, so a receipt-keyed check alone cannot see the second
+    // path. This runs AFTER walletBySubscription was read FOR UPDATE (the same lock the grant below writes under), so
+    // two applies for one checkout cannot both pass it. It is deliberately narrow: the wallet must already carry this
+    // subscription AND the intent must already be activated with that same subscription - a wallet carrying the
+    // subscription from a different intent is a real second purchase and is granted normally.
+    if (intent && sameSubscription && intent.status === "activated" && (!intent.subscriptionId || intent.subscriptionId === input.subscriptionId)) {
+      await recordReceipt("dropped");
+      return { status: "duplicate" as const };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {
       const site = input.site ?? resolveBillingEnvironment();

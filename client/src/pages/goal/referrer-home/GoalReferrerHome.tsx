@@ -14,7 +14,7 @@ import { DeferredMount } from "@/components/DeferredMount";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
-import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
+import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKitFlag";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";

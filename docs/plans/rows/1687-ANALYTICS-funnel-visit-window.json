@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "analytics-funnel-visit-window",
   "branch": "agent/queue/analytics-funnel-visit-window",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1495",
   "dependsOn": [],
   "epic": "ROADMAP",

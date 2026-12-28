@@ -109,15 +109,15 @@ describe("Skippy goal page without a surface override", () => {
     cleanup();
   });
 
-  it("exports GOAL_PAGE contract with goalLine 'Get your ask ready.'", () => {
+  it("exports GOAL_PAGE contract with goalLine 'Get your referral request ready.'", () => {
     expect(GOAL_PAGE).toBeDefined();
-    expect(GOAL_PAGE.goalLine).toBe("Get your ask ready.");
+    expect(GOAL_PAGE.goalLine).toBe("Get your referral request ready.");
   });
 
   it("renders signed out goal state and satisfies assertGoalPage", async () => {
     authState = { isSignedIn: false, isLoaded: true, getToken: vi.fn(async () => "t"), openSignIn: vi.fn() };
     const { container } = render(<Skippy />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Get your ask ready.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Get your referral request ready.");
     assertGoalPage(container, GOAL_PAGE);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(authState.openSignIn).toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe("Skippy goal page without a surface override", () => {
     const { container } = render(<Skippy />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Get your ask ready.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Get your referral request ready.");
     fireEvent.change(screen.getByLabelText("Job link"), { target: { value: "https://jobs.acme.com/1" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Job post read.");

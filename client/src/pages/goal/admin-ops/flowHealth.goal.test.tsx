@@ -647,10 +647,14 @@ describe("observed request conversion (D-1154)", () => {
     expect(summary.match(/\d+%/g)).toEqual(requestConversion.conversionPct === null ? null : [`${requestConversion.conversionPct}%`]);
     expect(summary).not.toMatch(/0 of 0/i);
     expect(summary).toMatch(/30[ -]days?/i);
-    expect(summary).toMatch(/(?:newest|latest|most recent)[^.]*5,000/i);
-    expect(summary).toMatch(/successful (?:auth(?:entication)?|sign-in) events/i);
-    expect(summary).toMatch(/before [^.]*filter/i);
+    expect(summary).toMatch(/without an account id|no account id/i);
+    expect(summary).toMatch(/email-only|anonymous/i);
+    expect(summary).toMatch(/counts? in Signed in/i);
+    expect(summary).toMatch(/cannot be matched|can't be matched/i);
     expect(summary).toMatch(/partial|incomplete|may miss/i);
+    expect(summary).not.toMatch(/5,000/i);
+    expect(summary).not.toMatch(/newest|latest|most recent/i);
+    expect(summary).not.toMatch(/before filtering for seekers/i);
     expect(within(table).getByRole("row", { name: /^Signed in 5 / }).textContent).not.toContain("%");
     expect(within(table).getByRole("row", { name: /^Request sent 4 / }).textContent).not.toContain("%");
   });
@@ -973,7 +977,9 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
     expect(within(table.getByRole("row", { name: /^Searches run / })).getByRole("cell", { name: "9" })).toBeTruthy();
     expect(within(table.getByRole("row", { name: /^Ask drawer opened / })).getByRole("cell", { name: "5" })).toBeTruthy();
     expect(within(table.getByRole("row", { name: /^Drafts saved from search / })).getByRole("cell", { name: "2" })).toBeTruthy();
-    expect(section.getByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeTruthy();
+    expect(section.getByText(/Searches run counts each admitted search once: searches on \/api\/search and first-page searches on \/api\/jobs\/results/i)).toBeTruthy();
+    expect(section.getByText(/continuation pages and the bare \/jobs browse are not counted/i)).toBeTruthy();
+    expect(section.queryByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeNull();
     expect(section.getByText(/browser-reported after the drawer opens and after a draft save succeeds/i)).toBeTruthy();
     expect(section.getByText(/no person or query text/i)).toBeTruthy();
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));

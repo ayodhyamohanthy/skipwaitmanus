@@ -145,7 +145,7 @@ import { registerFunnelStepRoutes } from "../funnelStepRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
 import { registerNoShowRoutes } from "../noShowRoutes";
 import { noShowBanEnabled } from "../noShowGate";
-import { decideNoShowReport as runNoShowDecision } from "../noShowService";
+import { decideNoShowReport as runNoShowDecision, formatNoShowFiledNotice, type NoShowFiledNotice } from "../noShowService";
 import { createNoShowStore, listReferralCalls } from "../noShowStore";
 import { issueModerationDecisionAndNotify, listModerationAppealQueue, mergeApprovalQueue, registerAppealRoutes, resolveModerationAppeal } from "../appeals";
 import { registerBlocksRoutes } from "../blocksRoutes";
@@ -163,7 +163,7 @@ import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRout
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
 import { pendingHostedPageIdsForPayment } from "../chargebeePendingHostedPages";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
-import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
+import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware, sendAdminAlertEmail } from "../errorAlerting";
 import { httpErrorCaptureMiddleware, markErrorReported, isClientTrpcCode } from "../httpErrorCapture";
 import { globalSecurityHeaders } from "../securityHeaders";
 import { draftSmartReferralPitch } from "../ai";
@@ -684,7 +684,11 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
       if (!result.ok) throw new Error(result.error);
       return result.value;
     } : undefined, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
-  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls });
+  // NO-SHOW-notify: a filed report used to land in a queue nobody was told about. The notice goes to the
+  // same operational mailbox every other admin alert uses (server/errorAlerting.ts), carries both
+  // attendance statements, and is best effort: filing succeeds whether or not the mail does.
+  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls,
+    notifyOperator: async (notice: NoShowFiledNotice) => { await sendAdminAlertEmail(undefined, formatNoShowFiledNotice(notice)); } });
   // Self-serve user blocks: block by member or by referral conversation.
   registerBlocksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
 
