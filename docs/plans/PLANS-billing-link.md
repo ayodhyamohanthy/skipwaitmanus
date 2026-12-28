@@ -49,4 +49,4 @@
 
 ## Status
 
-- PLANS-billing-link: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-plans-billing-link-20261228
+- PLANS-billing-link: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f71f — 2026-12-28 — branch agent/queue/plans-billing-link
