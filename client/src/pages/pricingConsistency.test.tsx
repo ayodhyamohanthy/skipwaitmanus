@@ -23,6 +23,7 @@ import {
 } from "@shared/moneyCopy";
 import { publicRoute } from "@shared/publicRoutes";
 import PlansV2 from "./PlansV2";
+import Plans from "./Plans";
 import GoalPricing from "./goal/pricing/GoalPricing";
 import GoalPremium from "./goal/premium/GoalPremium";
 
@@ -76,5 +77,25 @@ describe("every pricing surface reads one source and says the same true thing", 
     expect(screen.getByRole("link", { name: PREMIUM_NEXT_LABEL }).getAttribute("href")).toBe(PREMIUM_NEXT_HREF);
     expect(PREMIUM_NEXT_HREF).toBe("/plans");
     expect(PREMIUM_EXTRAS_LABEL).toBe("Extra referrals come with a plan.");
+  });
+});
+
+// The legacy plans page is reachable by setting VITE_PLAN_FAMILY_V2=false, so its copy is one env change from being the
+// page a reader sees. It used to hard-code "no card needed" while the server requires a verified card; it now reads the
+// same mirror every other pricing surface reads.
+describe("the legacy plans page tells the same truth as the banded one", () => {
+  it("states the card requirement the mirror carries instead of hard-coding its opposite", () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <Plans />
+      </QueryClientProvider>,
+    );
+    const copy = document.body.textContent ?? "";
+    if (FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD) {
+      expect(copy).toContain("a verified card is required");
+      expect(copy).not.toContain("no card needed");
+    } else {
+      expect(copy).toContain("no card needed");
+    }
   });
 });

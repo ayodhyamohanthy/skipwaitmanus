@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/_core/auth";
 import { ASK_COST_SENTENCE, CREDIT_RULE, PAID_PLANS_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRERS_NEVER_PAY } from "@shared/referrerPurchases";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "@shared/planFamily";
 import type { CatalogCurrency } from "@shared/planCatalog";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { alternatePaymentRoute, browserPaymentRoute, paymentRouteDetails, type PaymentRoute } from "@/lib/paymentRoute";
@@ -105,7 +106,7 @@ export default function Plans() {
         <div className="min-w-0">
           <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PLANS · <Link href="/billing" className="g-hit font-semibold text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">Manage plan</Link></p>
           <h1 className="mt-2 text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] text-g-ink gdesk:mt-3 gdesk:text-[44px]">Choose how much help you need.</h1>
-          <p className="mt-3 max-w-[720px] text-g-body text-g-ink-2">Everyone starts free — no card needed. {ASK_COST_SENTENCE} {isReferrer ? `${REFERRERS_NEVER_PAY} Reviewing requests is free, and skipwait.me never pays a referrer.` : REFERRER_MONEY_SENTENCE} Queue position never changes.</p>
+          <p className="mt-3 max-w-[720px] text-g-body text-g-ink-2">Everyone starts free — {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? "a verified card is required" : "no card needed"}. {ASK_COST_SENTENCE} {isReferrer ? `${REFERRERS_NEVER_PAY} Reviewing requests is free, and skipwait.me never pays a referrer.` : REFERRER_MONEY_SENTENCE} Queue position never changes.</p>
         </div>
         {isReferrer ? null : <CreditCta summary={summary} creditPrice={creditPrice} href={creditsHref} />}
       </header>
