@@ -77,3 +77,7 @@ No row or open pull request covers this (15 open PRs checked 27 Dec 2026; no row
 
 No data or runtime state changes. If the new state misfires, revert the scripts change; the row files and the
 reports are unchanged.
+
+## Status
+
+- PICKER-verify-merged-done: done — a434cb65c — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2c74 — 2026-12-27 — branch agent/queue/picker-verify-merged-done; a known-merged branch now resolves its merged PR (or is carried as landed-branch with no PR) in `augmentTaskBranchPulls`, `statusBoard` judges `mergedPrGap`/`landedBranchGap` before `v.done` keeping priority and standing report, and a batch-landed branch gets a docs-only verification re-sync hand-off; 6 new tests, 235 nextTask tests and 59 scripts/nextTask test files (1032 tests) pass, `pnpm check`, build and gates pass, live board shows 21 verify (merged PR), 2 verify (landed branch) and 0 done·done rows with a todo row file.

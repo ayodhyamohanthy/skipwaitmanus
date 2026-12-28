@@ -203,7 +203,7 @@ function RoleRequestAction({ drive, role, primary = false }: { drive: PublicRefe
   if (href) {
     return (
       <GoalButton variant={primary ? "primary" : "outline"} size={primary ? "md" : "sm"} touch={primary ? "large" : "default"} asChild>
-        <Link href={href} aria-label={primary ? undefined : `Request referral for ${role.title}`}>{label}</Link>
+        <Link href={href} onClick={() => saveAskPrefill({ companySlug: null, targetRoleUrl: role.roleUrl ?? "", note: "" })} aria-label={primary ? undefined : `Request referral for ${role.title}`}>{label}</Link>
       </GoalButton>
     );
   }

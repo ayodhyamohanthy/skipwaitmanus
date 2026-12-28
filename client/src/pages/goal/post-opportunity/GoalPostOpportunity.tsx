@@ -97,7 +97,7 @@ function GoalPostOpportunityBody() {
     // D-919: a signed-in account without a verified work email adds one at the in-portal /verify
     // enrollment; a signed-out visitor goes through the referrer's door (D-973), never a
     // hand-written URL and never a seeker sign-in control.
-    const verifyHref = access.status === "unverified" ? "/verify" : referDoorHref("/post-opportunity");
+    const verifyHref = access.status === "unverified" ? `/verify?returnTo=${encodeURIComponent("/post-opportunity")}` : referDoorHref("/post-opportunity");
     return (
       <div data-skipwait-screen="post-opportunity-access" className="max-w-[560px] px-5 py-8 max-gdesk:px-4">
         <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-g-hairline text-g-ink"><Lock className="h-5 w-5" aria-hidden="true" /></span>
