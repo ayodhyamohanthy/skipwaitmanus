@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "profile-inline-controls-target",
   "branch": "agent/queue/profile-inline-controls-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4800",
   "dependsOn": [],
   "epic": "ROADMAP",

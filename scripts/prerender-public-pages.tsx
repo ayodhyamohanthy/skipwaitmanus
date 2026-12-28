@@ -564,7 +564,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/onboarding",
-      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your referral request), show your work and say where you can work.</p></main>`,
     },
     {
       route: "/profile",

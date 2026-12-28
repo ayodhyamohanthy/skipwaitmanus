@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-claimed-review-decision-deadline: todo — registered by CEO review (D-4700) — 2026-12-28.
+- REFER-claimed-review-decision-deadline: in progress — DeepSeek V4.1 Flash 1214 · 1a0a — 2026-12-28 — branch agent/queue/refer-claimed-review-decision-deadline.

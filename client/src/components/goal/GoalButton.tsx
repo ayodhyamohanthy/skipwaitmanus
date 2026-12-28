@@ -78,7 +78,10 @@ export const GoalButton = Object.assign(forwardRef<HTMLButtonElement, GoalButton
         ) : null}
         </>)}
       </Comp>
-      {disabledReason !== undefined ? <span id={reasonId} className="sr-only">{disabledReason}</span> : null}
+      {/* BUG-6605: anchor the sr-only reason to the containing block's start. Left unanchored after a full-width
+          button (e.g. /explore's Search), its static position sat at the viewport's right edge and widened
+          documentElement.scrollWidth by 1px, scrolling a 390px or 320px phone sideways. */}
+      {disabledReason !== undefined ? <span id={reasonId} className="sr-only left-0 top-0">{disabledReason}</span> : null}
     </>
   );
 }), { __skipwaitSignInTarget: true as const });
