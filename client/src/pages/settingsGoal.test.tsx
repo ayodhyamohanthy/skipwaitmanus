@@ -247,6 +247,15 @@ describe("Goal /settings: section content", () => {
     expect(screen.queryByText("You are signed in on this device.")).toBeNull();
   });
 
+  // AUTH-settings-password-reset-return (D-4251, D-1354): the Settings Account "Set or change password" link
+  // carries the Settings page through the forgot/reset flow so the seeker returns to Settings after signing in.
+  it("sends Set or change password through forgot-password with a return to Settings > Account", async () => {
+    stubApi();
+    renderAt("?section=account");
+    const link = await screen.findByRole("link", { name: "Set or change password" });
+    expect(link.getAttribute("href")).toBe("/forgot-password?returnTo=%2Fsettings%3Fsection%3Daccount");
+  });
+
   it("keeps the account deletion confirm step in front of the request", async () => {
     const calls = stubApi({
       "GET /api/account/sessions": [SESSIONS([{ id: "a", device: "MacBook", lastActive: "2026-10-08T09:00:00.000Z", current: true }, { id: "b", device: "iPhone", lastActive: "2026-10-07T09:00:00.000Z", current: false }])],
