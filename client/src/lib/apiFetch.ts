@@ -1,3 +1,4 @@
+import { withTimeBound } from "./abortSignals";
 import { captureClientError } from "./sentry";
 import { isApiErrorReported } from "./apiResponse";
 
@@ -9,7 +10,39 @@ import { isApiErrorReported } from "./apiResponse";
 // Reports carry a route template only: no query, token, id, body or message
 // from the server (packet rule 3).
 
-type ApiFailureKind = "api_5xx" | "api_html_response" | "api_network_error";
+type ApiFailureKind = "api_5xx" | "api_html_response" | "api_network_error" | "api_read_timeout";
+
+/**
+ * READ-DEADLINE: the net under a hang, not a latency policy.
+ *
+ * A read that never settles leaves its consumer pending forever: React Query keeps
+ * `isPending`, a `loading` flag is only cleared inside `.then`, and the branch that would
+ * show an error or a Try again is never reached. On the company door that meant a skeleton
+ * for good; on the referral call panel, "Loading calls…" for good.
+ *
+ * The number is deliberately far above any working read. Measured from the Slow 4G perf
+ * runs (e2e/perfBudget.e2e.ts), a whole page - document, bundle, every read on it, paint -
+ * finishes in about 2.6 s, so a legitimate read here is a fraction of a second; a hang is
+ * infinite. The net only has to clear the slowest working read, and being too high costs a
+ * user nothing they were not already losing, while being too low breaks working pages on a
+ * bad connection for everyone. A call that is legitimately long brings its own signal from
+ * timeoutSignal() and owns its own bound.
+ *
+ * The deadline exists to make an error branch reachable. It is not a latency budget, and a
+ * timeout is not a verdict on the server: it means we stopped waiting.
+ *
+ * Writes are out of scope on purpose. A bare timeout on a POST turns "Saving…" into "did it
+ * save?", which is the same blindness with a button on it; a write path needs a deadline
+ * plus a re-read of what the write was about, and that is its own change.
+ */
+export const READ_DEADLINE_MS = 15_000;
+
+/** Only reads are bounded: a method with no body. Writes keep their existing behaviour. */
+function isBoundedRead(input: Parameters<typeof fetch>[0], init: RequestInit | undefined): boolean {
+  if (init?.body !== undefined && init.body !== null) return false;
+  const method = requestMethod(input, init);
+  return method === "GET" || method === "HEAD";
+}
 
 const reportedRoutes = new Set<string>();
 const reportedQueryErrors = new Set<string>();
@@ -77,12 +110,21 @@ function isAbort(error: unknown): boolean {
 /** Same signature and result as fetch; records outage-shaped failures. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   const [input, init] = args;
+  // A caller that brings its own signal owns the bound, so a legitimately long read passes
+  // its own deadline instead of being cut off by this one.
+  const bound = init?.signal || !isBoundedRead(input, init) ? null : withTimeBound(READ_DEADLINE_MS);
   let response: Response;
   try {
-    response = await globalThis.fetch(...args);
+    response = await (bound ? globalThis.fetch(input, { ...(init ?? {}), signal: bound.signal }) : globalThis.fetch(...args));
   } catch (error) {
+    if (bound?.didTimeOut()) {
+      report("api_read_timeout", input, init);
+      throw new DOMException(`The read did not answer within ${READ_DEADLINE_MS} ms.`, "TimeoutError");
+    }
     if (!isAbort(error)) report("api_network_error", input, init);
     throw error;
+  } finally {
+    bound?.done();
   }
   inspect(response, input, init);
   return response;

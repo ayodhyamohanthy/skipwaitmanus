@@ -5,7 +5,7 @@ vi.mock("./sentry", () => ({
   captureClientError: (error: unknown, context?: Record<string, unknown>) => { captured.push({ error, context }); },
 }));
 
-import { apiFetch, apiRouteTemplate, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
+import { apiFetch, apiRouteTemplate, READ_DEADLINE_MS, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
 import { isApiErrorReported, markApiErrorReported } from "./apiResponse";
 
 const fetchMock = vi.fn();
@@ -71,10 +71,15 @@ describe("apiFetch (REL-client-capture)", () => {
     expect(captured).toHaveLength(0);
   });
 
-  it("keeps the call arity when no init is given", async () => {
+  // READ-DEADLINE ported this assertion: a read with no init now carries exactly one added
+  // field, the deadline's signal, and nothing else. A write is still passed through identically
+  // (the POST case above asserts that, and holds the reference to the caller's own init).
+  it("adds only the read deadline's signal when no init is given", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     await apiFetch("/api/health");
-    expect(fetchMock.mock.calls[0]).toEqual(["/api/health"]);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/health");
+    expect(Object.keys(fetchMock.mock.calls[0][1])).toEqual(["signal"]);
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
   it("leaves the body of a reported response unread for the caller", async () => {
@@ -175,5 +180,54 @@ describe("reportQueryCacheError (REL-client-capture, main.tsx handlers)", () => 
     reportQueryCacheError(new SyntaxError("Unexpected token '<'"), "query");
     reportQueryCacheError(new SyntaxError("Unexpected token '<'"), "mutation");
     expect(captured).toHaveLength(2);
+  });
+});
+
+// READ-DEADLINE: the deadline exists so a consumer's error branch becomes reachable when a read
+// never answers. It is not a latency budget, and it does not touch writes.
+describe("apiFetch read deadline (READ-DEADLINE)", () => {
+  beforeEach(() => {
+    captured.length = 0;
+    resetApiFetchReportsForTests();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  function neverAnswers(): void {
+    fetchMock.mockImplementation((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    }));
+  }
+
+  it("stops waiting on a read that never answers, so the caller's error branch can run", async () => {
+    neverAnswers();
+    const pending = apiFetch("/api/companies/wipro");
+    const assertion = expect(pending).rejects.toMatchObject({ name: "TimeoutError" });
+    await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS);
+    await assertion;
+    expect(captured).toHaveLength(1);
+    expect(captured[0].context).toMatchObject({ source: "api-fetch", kind: "api_read_timeout", route: "/api/companies/wipro", method: "GET" });
+  });
+
+  it("does not turn a stalled write into a timeout", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    let settled = false;
+    void apiFetch("/api/referral-calls", { method: "POST", body: "{}" }).then(() => { settled = true; }, () => { settled = true; });
+    await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS * 3);
+    expect(settled).toBe(false);
+    expect(captured).toHaveLength(0);
+  });
+
+  it("lets a caller that brings its own signal own the bound", async () => {
+    neverAnswers();
+    const controller = new AbortController();
+    const pending = apiFetch("/api/companies/wipro", { signal: controller.signal });
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS * 3);
+    controller.abort();
+    await assertion;
+    expect(captured).toHaveLength(0);
   });
 });

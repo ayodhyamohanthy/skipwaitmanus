@@ -45,7 +45,10 @@ describe("public company HTML data", () => {
     expect(screen.getByTestId("placeholder").textContent).toBe("true");
     expect(screen.getByTestId("updated").textContent).toBe("0");
     expect(client.getQueryData(companyDirectoryKeys.one("acme"))).toBeUndefined();
-    await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/companies/acme", { credentials: "same-origin" }));
+    // READ-DEADLINE ported this assertion: the detail read is still made, same-origin, and now
+    // carries the read deadline's signal (client/src/lib/apiFetch.ts). The property is that the
+    // placeholder does not skip the detail fetch, not the exact shape of the init.
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/companies/acme", expect.objectContaining({ credentials: "same-origin", signal: expect.any(AbortSignal) })));
   });
 
   it("keeps the directory cache ahead of HTML and replaces the placeholder with live detail", async () => {
