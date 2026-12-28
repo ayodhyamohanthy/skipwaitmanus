@@ -422,3 +422,74 @@ describe("official process confirmation on the claimed review", () => {
     expect(tick().checked).toBe(false);
   });
 });
+
+// REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request shows the poster's rules beside the seeker's
+// answers in the evidence article and offers the rule-named decline beside the decline action; a plain request
+// renders no rules block.
+describe("rules review on the claimed review (REFER-claimed-review-rules, D-7100)", () => {
+  const RULES = [
+    { kind: "check" as const, text: "Meet every must-have in the job post" },
+    { kind: "ask" as const, text: "Tell me in one line why this role" },
+  ];
+  const ANSWERS = [
+    { kind: "check" as const, met: true as const },
+    { kind: "ask" as const, answer: "I have shipped two payments platforms." },
+  ];
+  const RULES_REQUEST: ClaimedCompanyRequest = { ...base, status: "pending", rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] };
+
+  function stubReviewFetches() {
+    const fetchMock = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("shows each poster rule beside the seeker's answer in the evidence article and offers the rule-named decline", () => {
+    stubReviewFetches();
+    renderReview(RULES_REQUEST);
+    const block = screen.getByTestId("post-rules-review");
+    expect(block.textContent).toContain("2 rules before asking");
+    expect(block.textContent).toContain("Meet every must-have in the job post");
+    expect(block.textContent).toContain("Seeker confirmed they meet this.");
+    expect(block.textContent).toContain("Tell me in one line why this role");
+    expect(block.textContent).toContain("Answer: “I have shipped two payments platforms.”");
+    const article = screen.getByRole("heading", { name: "Role and documents" }).closest("article");
+    expect(article?.contains(block)).toBe(true);
+    const choices = screen.getByTestId("post-rules-decline");
+    expect(choices.textContent).toContain("Didn't follow: Meet every must-have in the job post");
+    expect(choices.textContent).toContain("Didn't follow: Tell me in one line why this role");
+    expect(choices.textContent).toContain("Not a fit for this role");
+    // Before acceptance the seeker's name and files stay locked.
+    expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("Asha");
+  });
+
+  it("sends the chosen rule index on a rule-named decline and null for Not a fit", () => {
+    stubReviewFetches();
+    const { onDecide } = renderReview(RULES_REQUEST);
+    fireEvent.click(screen.getByRole("button", { name: "Didn't follow: Tell me in one line why this role" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false, 1);
+    fireEvent.click(screen.getByRole("button", { name: "Not a fit for this role" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false, null);
+    fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps the stored answers readable when the poster edited the rules and offers no rule-named decline", () => {
+    stubReviewFetches();
+    renderReview({ ...RULES_REQUEST, rules: null, rulesStillMatch: false });
+    const block = screen.getByTestId("post-rules-review");
+    expect(block.textContent).toContain("edited the rules after this request was sent");
+    expect(block.textContent).toContain("Answer: “I have shipped two payments platforms.”");
+    expect(block.textContent).not.toContain("Meet every must-have in the job post");
+    expect(screen.queryByTestId("post-rules-decline")).toBeNull();
+  });
+
+  it("renders no rules block and no rule-named decline for a plain request", () => {
+    stubReviewFetches();
+    renderReview({ ...base, status: "pending", attachments: [] });
+    expect(screen.queryByTestId("post-rules-review")).toBeNull();
+    expect(screen.queryByTestId("post-rules-decline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+  });
+});

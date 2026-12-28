@@ -87,4 +87,20 @@ describe("/radar (RADAR-seeker-home, D-552)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
+
+  // D-6400 (RADAR-inline-link-targets): the ten inline links on /radar carry a 44px phone hit area.
+  it("gives the company heading, role, action and warm-paths links a 44px phone hit area", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const heading = screen.getByRole("link", { name: "Cedar Labs" });
+    expect(heading.className).toContain("max-gdesk:min-h-11");
+    expect(heading.className).toContain("max-gdesk:min-w-11");
+    expect(screen.getByRole("link", { name: "Staff Engineer" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Cedar Labs" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Northwind Traders" }).className).toContain("g-hit");
+    const requests = screen.getAllByRole("link", { name: "Request a referral" });
+    expect(requests).toHaveLength(2);
+    for (const link of requests) expect(link.className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: /See who you already know/ }).className).toContain("g-hit");
+  });
 });

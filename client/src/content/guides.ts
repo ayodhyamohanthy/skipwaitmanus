@@ -62,7 +62,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
       paragraphs: ["Four checks, and how skipwait.me handles each."],
       points: [
         "Are the employees verified? You want to reach someone who really works there. On skipwait.me every referrer proves their company email before they can see a request.",
-        "Is the first ask private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
+        "Is the first referral request private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
         "Can anyone buy a referral? Paid yes-answers are worth little. On skipwait.me referrers are never paid, and a verified employee can always pass.",
         "What happens if nobody picks it up? You should not pay for silence. On skipwait.me a referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
         "What does it cost? Know before you send. On skipwait.me the cost is shown before you send, and you get 3 free referrals every month. See the pricing page.",
@@ -457,14 +457,14 @@ const FOR_EMPLOYEES: Guide = {
     {
       heading: "Getting started",
       paragraphs: [
-        "Use \u201cJoin as a referrer\u201d in the site footer and verify your work email with the one-time code.",
+        "Use [Join as a referrer](/refer) and verify your work email with the one-time code.",
       ],
     },
   ],
   faq: [
     { question: "How do I refer people at my company on skipwait.me?", answer: "Verify your company email with a one-time code, then review the private referral requests for your company and accept the ones you want to help with." },
     { question: "Do referrers get paid?", answer: "No. Referring is always free and referrers are never paid, and nobody can buy a referral." },
-    { question: "Will a seeker see my name?", answer: "A seeker's name stays hidden from you until you accept, and you decide whether to accept." },
+    { question: "Will a seeker see my name?", answer: "Not before you accept. Until then your name and work email stay hidden from the seeker. After you accept, the seeker sees your name and title so they know who is referring them." },
     { question: "Do I have to accept requests?", answer: "No. You can pass on any request." },
   ],
 };
@@ -605,7 +605,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
     {
       heading: "A shorter version for LinkedIn",
       paragraphs: [
-        "Direct messages have less room, so cut to the ask: Hi [first name], I am applying for [role title] at [company] ([job link]) and think [one matching strength] fits the team. Would you be open to referring me? Happy to send my resume. No worries if not.",
+        "Direct messages have less room, so keep it short: Hi [first name], I am applying for [role title] at [company] ([job link]) and think [one matching strength] fits the team. Would you be open to referring me? Happy to send my resume. No worries if not.",
         "Send it only to someone who works at the company, ideally in or near the team that is hiring. A message to a stranger in an unrelated department is more likely to be ignored.",
       ],
     },

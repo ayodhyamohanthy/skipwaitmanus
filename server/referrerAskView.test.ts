@@ -125,3 +125,61 @@ describe("resume removed (ASK-resume-remove, D-1263)", () => {
     expect(built.view.resumeRemoved).toBeUndefined();
   });
 });
+
+// REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request keeps the poster's rules and the
+// seeker's answers on the claimed detail view, the same facts the queue preview and the review link read.
+describe("rules facts on the claimed detail view (D-7100, D-517 (4))", () => {
+  const RULES = [{ kind: "check" as const, text: "I have 3+ years of payments experience." }];
+  const ANSWERS = [{ kind: "check" as const, met: true as const }];
+
+  it("a pending rules request keeps the rules, the seeker's answers and whether they still match", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, ...EXTRA, status: "pending", referrerId: 2, rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.rules).toEqual(RULES);
+    expect(built.view.ruleAnswers).toEqual(ANSWERS);
+    expect(built.view.rulesStillMatch).toBe(true);
+    // The allow-list still never carries the seeker's name, account id, email or file names.
+    expect(JSON.stringify(built.view)).not.toMatch(/Avery|jobSeekerId|seekerEmail|avatar|linkedin|grantVersion|grantExpiresAt|fileKey|documentAccessActive/);
+  });
+
+  it("a plain pending request carries no rules fields", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2 });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect("rules" in built.view).toBe(false);
+    expect("ruleAnswers" in built.view).toBe(false);
+    expect("rulesStillMatch" in built.view).toBe(false);
+  });
+
+  it("keeps the stored answers readable when the poster edited the rules after the request", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2, rules: null, ruleAnswers: ANSWERS, rulesStillMatch: false });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.rules).toBeNull();
+    expect(built.view.ruleAnswers).toEqual(ANSWERS);
+    expect(built.view.rulesStillMatch).toBe(false);
+  });
+
+  it("a row without a pending status carries no rules fields", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, referrerId: 2, rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect("rules" in built.view).toBe(false);
+    expect("ruleAnswers" in built.view).toBe(false);
+    expect("rulesStillMatch" in built.view).toBe(false);
+  });
+
+  it.each(["approved", "intro_made", "interview", "offer", "closed"] as const)("an accepted row (%s) never carries the rules facts", status => {
+    const built = buildClaimedAskDetailView({ ...ROW, status, referrerId: 2, candidateName: "Avery Lee", rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect("rules" in built.view).toBe(false);
+    expect("ruleAnswers" in built.view).toBe(false);
+    expect("rulesStillMatch" in built.view).toBe(false);
+  });
+
+  it("fails closed on malformed rules facts", () => {
+    expect(buildClaimedAskDetailView({ ...ROW, status: "pending", rules: "nope", ruleAnswers: ANSWERS, rulesStillMatch: true }).ok).toBe(false);
+  });
+});
