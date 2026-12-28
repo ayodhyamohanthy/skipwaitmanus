@@ -398,3 +398,69 @@ describe("COPY-ask-words-request-path: the request path says referral request, n
     expect(requestRoute.description.length).toBeLessThanOrEqual(160);
   });
 });
+
+// I18N-chrome-locale: the header is chrome, not page copy, so "Sign in" was the one string a Spanish
+// or Portuguese visitor still met in English in the first screen they saw. The label now comes from the
+// landing content like the nav links beside it, which also fixes the prerendered island and snapshot.
+describe("locale landings translate their header chrome", () => {
+  // The header renders in the island (see landingIsland), not in the #root snapshot, so the island is
+  // where the served HTML carries this label.
+  it("gives the Spanish island the Spanish sign-in label", () => {
+    expect(landingIsland("es")).toContain("Iniciar sesión");
+    expect(landingIsland("es")).not.toContain(">Sign in<");
+  });
+
+  it("gives the Portuguese island the Portuguese sign-in label", () => {
+    expect(landingIsland("pt-BR")).toContain("Entrar");
+    expect(landingIsland("pt-BR")).not.toContain(">Sign in<");
+  });
+
+  it("leaves the English landing on the English label", () => {
+    expect(landingIsland("en")).toContain(">Sign in<");
+  });
+});
+
+// I18N-skip-link-served: the skip link is the first Tab stop on every page and it is written in the SPA
+// template, so every route shipped the English words inside a Spanish or Portuguese document - and with no
+// lang of its own, a screen reader read them with Spanish phonetics. renderPublicPage rewrites it per route.
+describe("the served skip link speaks the document's language", () => {
+  // The real artefact, not a stand-in: this reads the SPA template the build actually rewrites. A
+  // hand-written anchor here would pass while client/index.html drifted, which is the one failure
+  // this test exists to catch.
+  const templateHtml = readFileSync(join(__dirname, "../client/index.html"), "utf8");
+
+  it("finds the anchor in the real template, so the assertions below are about the shipped markup", () => {
+    expect(templateHtml).toMatch(/<a[^>]*id="sw-skip-link"[^>]*>Skip to main content<\/a>/);
+  });
+
+  it("writes the Spanish label into the /es document", () => {
+    const html = renderPublicPage(templateHtml, route("/es"), "<main>hola</main>");
+    expect(html).toContain("Saltar al contenido principal");
+    expect(html).not.toContain("Skip to main content");
+    // Translated, so the anchor needs no own-language declaration.
+    expect(html).not.toMatch(/<a[^>]*id="sw-skip-link"[^>]*\blang=/);
+  });
+
+  it("writes the Portuguese label into the /pt-br document", () => {
+    const html = renderPublicPage(templateHtml, route("/pt-br"), "<main>olá</main>");
+    expect(html).toContain("Pular para o conteúdo principal");
+    expect(html).not.toContain("Skip to main content");
+  });
+
+  it("leaves the English label on the English page", () => {
+    const html = renderPublicPage(templateHtml, route("/"), "<main>hi</main>");
+    expect(html).toContain("Skip to main content");
+  });
+});
+
+// I18N-crawler-nav-own-language: the screen-reader-only site nav is English in every locale because it
+// links to English pages. It must say so on itself rather than inherit lang="es" or lang="pt-BR".
+describe("the crawler-only site nav declares its own language", () => {
+  it("carries lang=en on the localised snapshots", () => {
+    for (const locale of ["es", "pt-BR"] as const) {
+      const snapshot = landingSnapshot(policyLinks, undefined, locale);
+      expect(snapshot).toContain('aria-label="More of skipwait.me" class="sr-only" lang="en"');
+      expect(snapshot).toContain('<div class="sr-only" lang="en">');
+    }
+  });
+});
