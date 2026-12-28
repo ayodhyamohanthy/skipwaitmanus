@@ -108,13 +108,49 @@ export function mergeGroupCollisions({ entries = [], others = [] } = {}) {
 
 const API = process.env.GITHUB_API_URL || "https://api.github.com";
 
-async function github(path, token) {
-  const res = await fetch(`${API}${path}`, {
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} reading ${path}`);
-  return res.json();
+/**
+ * QUEUE-read-is-not-a-verdict (owner, 28 Dec 2026): this check failed a pull request with
+ * "decisionIdCollision: GitHub answered 403 reading /repos/.../pulls/6484" - an API refusal reported as a verdict about
+ * the code. A 403 or 429 that says the limit is exhausted, a 5xx, or a connection that drops is not a result: it is
+ * retried with backoff, and only a run of them is reported, saying which it was. A 403 that says the permission is
+ * missing is not retried - that never clears by waiting - and neither is any other 4xx.
+ */
+export const READ_ATTEMPTS = 4;
+export const READ_BACKOFF_MS = [500, 1500, 4000];
+
+function transient(status, message, headers) {
+  const remaining = typeof headers?.get === "function" ? headers.get("x-ratelimit-remaining") : null;
+  if (status === 429 || status >= 500) return true;
+  if (status !== 403) return false;
+  return /rate limit/i.test(message) || remaining === "0";
+}
+
+export async function github(path, token, { fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  let last = null;
+  for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+    let response;
+    try {
+      response = await fetchImpl(`${API}${path}`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      last = new Error(`GitHub could not be read for ${path} (${error instanceof Error ? error.message : String(error)})`);
+      if (attempt < READ_ATTEMPTS - 1) await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+      continue;
+    }
+    if (response.ok) return response.json();
+    let body = "";
+    try { body = (await response.text()).slice(0, 300); } catch { body = ""; }
+    const remaining = typeof response.headers?.get === "function" ? response.headers.get("x-ratelimit-remaining") : null;
+    const why = /rate limit/i.test(body) || remaining === "0"
+      ? "the limit is exhausted"
+      : (response.status === 403 ? "permission denied, not a limit" : "");
+    last = new Error(`GitHub answered ${response.status} reading ${path}${why ? `: ${why}` : ""}${body ? ` (${body.replace(/\s+/g, " ").slice(0, 160)})` : ""}`);
+    if (!transient(response.status, body, response.headers)) throw last;
+    if (attempt < READ_ATTEMPTS - 1) await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+  }
+  throw last;
 }
 
 /** Every page of a list endpoint, so a long open-pull list cannot hide the pull request that matters. */

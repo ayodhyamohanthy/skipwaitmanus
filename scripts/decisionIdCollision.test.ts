@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addedDecisionIds, checkMergeGroup, contestedIds, entriesInGroup, mergeGroupCollisions } from "./decisionIdCollision.mjs";
+import { addedDecisionIds, checkMergeGroup, contestedIds, entriesInGroup, mergeGroupCollisions, github, READ_ATTEMPTS } from "./decisionIdCollision.mjs";
 
 // The rule this enforces, from docs/decisions/README.md: a decision is a file, so a claimed id is an added
 // docs/decisions/D-<id>.md. Two branches taking the same next free id must fail on the branch that loses,
@@ -230,5 +230,46 @@ describe("the CI workflow", () => {
     const job = ci.split("\n  queue-decision-ids:\n")[1]?.split(/\n  [a-z][\w-]*:\n/)[0] ?? "";
     expect(job).toContain("if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}");
     expect(job).toContain("fetch-depth: 0");
+  });
+});
+
+describe("a GitHub refusal is not a verdict about the code", () => {
+  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
+    ok: status >= 200 && status < 300, status,
+    headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
+    json: async () => body, text: async () => JSON.stringify(body),
+  });
+  const sleeps: number[] = [];
+  const sleep = async (ms: number) => { sleeps.push(ms); };
+
+  it("retries an exhausted limit with backoff and returns the answer when it clears", async () => {
+    sleeps.length = 0;
+    const answers = [json({ message: "API rate limit exceeded" }, 403, { "x-ratelimit-remaining": "0" }), json([{ number: 1 }])];
+    const fetchImpl = async () => answers.shift()!;
+    const got = await github("/repos/o/r/pulls", "t", { fetchImpl, sleep });
+    expect(got).toEqual([{ number: 1 }]);
+    expect(sleeps).toEqual([500]);
+  });
+
+  it("does not retry a permission refusal, and says which it was", async () => {
+    sleeps.length = 0;
+    const fetchImpl = async () => json({ message: "Resource not accessible by integration" }, 403, { "x-ratelimit-remaining": "4000" });
+    await expect(github("/repos/o/r/pulls/1", "t", { fetchImpl, sleep })).rejects.toThrow(/permission denied, not a limit/);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("gives up after its attempts and names the limit", async () => {
+    sleeps.length = 0;
+    const fetchImpl = async () => json({ message: "API rate limit exceeded" }, 403, { "x-ratelimit-remaining": "0" });
+    await expect(github("/repos/o/r/pulls/1", "t", { fetchImpl, sleep })).rejects.toThrow(/the limit is exhausted/);
+    expect(sleeps.length).toBe(READ_ATTEMPTS - 1);
+  });
+
+  it("retries a dropped connection too", async () => {
+    sleeps.length = 0;
+    let calls = 0;
+    const fetchImpl = async () => { calls += 1; if (calls === 1) throw new Error("ECONNRESET"); return json([]); };
+    expect(await github("/repos/o/r/pulls", "t", { fetchImpl, sleep })).toEqual([]);
+    expect(calls).toBe(2);
   });
 });
