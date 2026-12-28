@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BestBets, {
   BEST_BETS_ATTEMPTS, BEST_BETS_LOAD_ERROR, BEST_BETS_SLOW_COPY, BEST_BETS_TIMEOUT_MS, BestBetsTimeoutError, loadBestBets,
 } from "./BestBets";
+import { ASK_PREFILL_KEY, saveAskPrefill } from "@/lib/askPrefill";
 
 const { auth, flag } = vi.hoisted(() => ({ auth: { isSignedIn: true }, flag: { on: true } }));
 vi.mock("@shared/bestBets", async importOriginal => ({
@@ -83,12 +84,44 @@ describe("BestBets component (D-456, D-475)", () => {
     expect(screen.getByText("Matches your title and city · a verified employee can see requests")).toBeTruthy();
     expect(screen.getByText("A match is not a referral. Employees choose whether to help.")).toBeTruthy();
     const encoded = `/ask?jobUrl=${encodeURIComponent("https://example.com/jobs/9")}`;
-    expect(screen.getByRole("link", { name: "Senior Product Designer 9" }).getAttribute("href")).toBe(encoded);
+    const title = screen.getByRole("link", { name: "Senior Product Designer 9" });
+    expect(title.getAttribute("href")).toBe("https://example.com/jobs/9");
+    expect(title.getAttribute("target")).toBe("_blank");
+    expect(title.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(document.getElementById(title.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Company 9, opens in a new tab");
     expect(screen.getByRole("link", { name: "Ask for a referral" }).getAttribute("href")).toBe(encoded);
     expect(screen.getByRole("region", { name: "Your best bets" }).textContent?.toLowerCase()).not.toContain("likely");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/best-bets");
     expect(init).toMatchObject({ credentials: "include", cache: "no-store", headers: { Authorization: "Bearer test-token" } });
+  });
+
+  it("opens the original posting from the title and keeps the saved draft until Ask for a referral is chosen", async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    saveAskPrefill({ companySlug: null, targetRoleUrl: "https://example.com/jobs/4", note: "Keep this saved note" });
+    const savedLocal = localStorage.getItem(ASK_PREFILL_KEY);
+    const savedSession = sessionStorage.getItem(ASK_PREFILL_KEY);
+    expect(savedLocal).toBeTruthy();
+    expect(savedSession).toBe(savedLocal);
+    respond({ profilePrompt: false, bets: [bet(9)] });
+    mount();
+    const title = await screen.findByRole("link", { name: "Senior Product Designer 9" });
+    fireEvent.click(title);
+    expect(localStorage.getItem(ASK_PREFILL_KEY)).toBe(savedLocal);
+    expect(sessionStorage.getItem(ASK_PREFILL_KEY)).toBe(savedSession);
+    fireEvent.click(screen.getByRole("link", { name: "Ask for a referral" }));
+    const afterAsk = localStorage.getItem(ASK_PREFILL_KEY);
+    expect(JSON.parse(afterAsk ?? "{}")).toMatchObject({ targetRoleUrl: "https://example.com/jobs/9", note: "" });
+    expect(sessionStorage.getItem(ASK_PREFILL_KEY)).toBe(afterAsk);
+  });
+
+  it("keeps a non-HTTP posting URL as plain heading text, with no link", async () => {
+    respond({ profilePrompt: false, bets: [bet(10, { title: "Odd Link Role", applyUrl: "javascript:alert(1)" })] });
+    mount();
+    const heading = await screen.findByRole("heading", { name: "Odd Link Role" });
+    expect(heading.textContent).toBe("Odd Link Role");
+    expect(screen.queryByRole("link", { name: "Odd Link Role" })).toBeNull();
   });
 
   it("shows one prompt when the seeker has no profile yet", async () => {
