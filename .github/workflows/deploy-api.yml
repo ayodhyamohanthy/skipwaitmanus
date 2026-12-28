@@ -212,18 +212,25 @@ jobs:
     permissions: {}
     steps:
       - name: Fail loudly on an unshipped red main
+        # DEPLOY-fallback-legible (28 Dec 2026): the reason arrives through env, not through a `${{ }}` expression
+        # inside the script. An expression is substituted into the script as text before bash parses it, so a
+        # reason carrying `$(` or a backtick would run as a command; the reason comes from a CI failure message,
+        # which is not ours to trust with that.
+        env:
+          REASON: ${{ needs.resolve-target.outputs.fallback_reason }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
         run: |
-          echo "::error::${{ needs.resolve-target.outputs.fallback_reason }}"
-          # DEPLOY-fallback-legible (28 Dec 2026): this job is the only thing that fails, so its summary has to say
-          # what the red means. It does not mean the deploy failed - it means the deploy shipped a tree older than
-          # main's tip, and it names which one.
+          echo "::error::$REASON"
+          # This job is the only thing that fails, so its summary has to say what the red means. It does not mean
+          # the deploy failed - it means the deploy shipped a tree older than main's tip, and it names which one.
           {
             echo "### Why this run is red"
             echo ""
-            echo "The deploy did not fail. It shipped \`${{ needs.resolve-target.outputs.target }}\`, the newest tree with green journeys, because main's tip \`${{ needs.resolve-target.outputs.tip }}\` has not passed them. This check fails after the deploy finishes on purpose, so the gap is loud instead of silent."
+            echo "The deploy did not fail. It shipped \`${TARGET}\`, the newest tree with green journeys, because main's tip \`${TIP}\` has not passed them. This check fails after the deploy finishes on purpose, so the gap is loud instead of silent."
             echo ""
             echo '```'
-            echo "${{ needs.resolve-target.outputs.fallback_reason }}"
+            echo "$REASON"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
