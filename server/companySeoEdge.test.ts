@@ -5,6 +5,7 @@ import {
   type CompanySeoDocument, type CompanySeoLookup,
 } from "../shared/companySeo";
 import { COMPANY_SEO_CRITICAL_CSS } from "../shared/companySeoCriticalCss";
+import { inLayerBase } from "../shared/criticalCssInjection";
 import {
   COMPANY_SEO_EDGE_FETCH_DEADLINE_MS, handleCompanySeoEdge,
   isCompanySeoEdgePath, parseCompanySeoRoute,
@@ -609,7 +610,7 @@ describe("directory company door with the feature on", () => {
     const styles = Array.from(dom.querySelectorAll("style"));
     expect(styles).toHaveLength(1);
     expect(styles[0].hasAttribute("data-skipwait-company-critical")).toBe(true);
-    expect(styles[0].textContent).toBe(COMPANY_SEO_CRITICAL_CSS);
+    expect(styles[0].textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
     const fallbacks = Array.from(dom.querySelectorAll("link[data-skipwait-company-fallback]"));
     expect(fallbacks).toHaveLength(1);
     expect(fallbacks[0].getAttribute("rel")).toBe("stylesheet");

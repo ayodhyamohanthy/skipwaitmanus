@@ -63,7 +63,7 @@ export default function GoalVerifiedHistoryPublic() {
       <>
         <h1 className="text-g-display text-g-ink">{VERIFIED_HISTORY_UNAVAILABLE}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">{VERIFIED_HISTORY_UNAVAILABLE_BODY}</p>
-        <p className="mt-4 text-g-meta text-g-ink-2"><a href="/" className="underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a></p>
+        <p className="mt-4 text-g-meta text-g-ink-2"><a href="/" className="g-hit underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a></p>
       </>,
     );
   }
@@ -101,7 +101,7 @@ export default function GoalVerifiedHistoryPublic() {
         )}
       <p className="mt-5 text-g-meta text-g-ink-2">No email, colleagues, requests or outcomes are shown.</p>
       <p className="mt-2 text-g-meta text-g-ink-2">
-        <a href="/" className="underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a>
+        <a href="/" className="g-hit underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a>
       </p>
     </article>,
   );
