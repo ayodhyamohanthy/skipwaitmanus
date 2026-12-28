@@ -49,3 +49,4 @@
 ## Status
 
 - ASK-fresh-link-wins: registered by CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay) on `docs/ceo-review-ask-fresh-link-wins-20261227`; `todo`, no implementation yet.
+- ASK-fresh-link-wins: in progress — DeepSeek V4.1 Flash 1214 · f665 — 2026-12-28 — branch agent/queue/ask-fresh-link-wins
