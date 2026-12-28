@@ -1311,8 +1311,8 @@ describe("listing job sources, the read half of every admin write", () => {
 // alternated complete and partial every time a new pass started, which invites exactly the wrong reading.
 describe("a board read whole once says complete while the next pass runs (JOBS-accumulate)", () => {
   const sourceWith = (etag: string | null) => ({
-    id: 5, companyId: 10, provider: "workday", boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
-    evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers", status: "verified" as const,
+    id: 5, companyId: 10, provider: "greenhouse", boardToken: "genpact",
+    evidenceUrl: "https://job-boards.greenhouse.io/genpact", status: "verified" as const,
     lastFetchedAt: new Date("2026-10-25T10:00:00Z"), etag,
   });
 
@@ -1376,8 +1376,8 @@ describe("a board read whole once says complete while the next pass runs (JOBS-a
 // whose last pass ended at it says so beside the count, and a board read whole does not.
 describe("a board whose last pass ended at the cap says so (JOBS-workday-count-unobservable)", () => {
   const sourceWith = (etag: string | null) => ({
-    id: 5, companyId: 10, provider: "workday", boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
-    evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers", status: "verified" as const,
+    id: 5, companyId: 10, provider: "greenhouse", boardToken: "genpact",
+    evidenceUrl: "https://job-boards.greenhouse.io/genpact", status: "verified" as const,
     lastFetchedAt: new Date("2026-10-25T10:00:00Z"), etag,
   });
 
@@ -1390,7 +1390,7 @@ describe("a board whose last pass ended at the cap says so (JOBS-workday-count-u
     expect(res.body.total).toBe(3);
     expect(res.body.completeness).toBe("partial");
     expect(res.body.passEndedAt).toBe("cap");
-    expect(res.body.source.provider).toBe("workday");
+    expect(res.body.source.provider).toBe("greenhouse");
     expect(res.body.source.status).toBe("verified");
     expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([3, 2, 1]);
     companyJobsResponseSchema.parse(res.body);
