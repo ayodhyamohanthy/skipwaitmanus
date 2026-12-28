@@ -65,7 +65,8 @@ export function rearmDecision({ runs = [], runId, headSha = "", now = Date.now()
 async function main() {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
-  const runId = process.env.GITHUB_RUN_ID;
+  // A workflow_run hook runs in its own run, so the failure it is deciding is named by FAILED_RUN_ID.
+  const runId = process.env.FAILED_RUN_ID || process.env.GITHUB_RUN_ID;
   const headSha = process.env.GITHUB_SHA;
   const api = String(process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
   const report = (dispatch, reason) => {
