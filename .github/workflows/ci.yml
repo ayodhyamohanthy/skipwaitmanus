@@ -221,7 +221,10 @@ jobs:
           # catch returned early - the guard passed on every pull request that introduced a D-PENDING file and only
           # ever failed on main, after the file had landed. On a push the checkout's own origin/main is the tip and
           # is already right; on a pull request origin/main means the base this branch will merge into.
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          # Read the runner's own GITHUB_EVENT_NAME (always set by Actions) rather than a ${{ }} expression:
+          # scripts/classifyCiChange.test.ts runs this script literally, and a GitHub expression is a bash
+          # bad substitution there. On a pull request, point origin/main at the base the branch merges into.
+          if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
             git update-ref refs/remotes/origin/main "$BASE_SHA"
           fi
       - name: Classify the change from the pinned diff
