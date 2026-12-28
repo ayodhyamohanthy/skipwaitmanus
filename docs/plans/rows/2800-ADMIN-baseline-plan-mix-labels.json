@@ -13,6 +13,7 @@
   "owns": [
     "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
     "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/adminFlowHealth.test.tsx",
     "docs/plans/ADMIN-baseline-plan-mix-labels.md",
     "docs/plans/rows/2800-ADMIN-baseline-plan-mix-labels.json"
   ],
