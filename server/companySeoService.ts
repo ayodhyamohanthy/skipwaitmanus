@@ -58,7 +58,7 @@ export type CompanySeoAnswer =
  * Sanitized telemetry: closed codes only, never a query, a person or a provider body.
  *
  * `reason` is the closed failure code the outcome already carried ("read_failed", "source_failing",
- * "stale_source", "unsupported_source", "invalid_name", "identity_degraded"), kept on the event instead of being
+ * "stale_source", "unsupported_source", "invalid_name", "identity_degraded", "refused_source"), kept on the event instead of being
  * replaced by "error" (owner, 26 Dec 2026). A stuck domain reported 25 captured errors with the one field that says
  * why every one of them failed computed and then dropped.
  */

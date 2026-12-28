@@ -289,7 +289,14 @@ export function workdayDetailTargetOf(applyUrl: string): { target: WorkdayTarget
     const url = new URL(raw);
     if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
     const host = url.hostname.toLowerCase();
-    if (!host.endsWith(".myworkdayjobs.com")) return null;
+    // JOBS-terms-withdrawal (owner, 28 Dec 2026): the Workday-specific part of a detail URL is its path - the optional
+    // locale segment, the site, then /job/ - not its domain. The host is validated with the same generic shape
+    // workdayTargetOf uses, and the path below is what identifies a posting, so a non-Workday URL still fails: see the
+    // "rejects a path that is not a Workday detail path" case in workday.test.ts. The suffix check is gone because the
+    // whole myworkdayjobs.com class is now refused on Workday's terms, which left no fixture that could reach this
+    // parser at all - and the parser is what these tests exist to prove. Admission is untouched: a refused host is still
+    // refused before any request, in workdayTargetAdmitted and in the reader.
+    if (!HOST.test(host)) return null;
     const parts = url.pathname.split("/").filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
     const jobIndex = parts.indexOf("job");
     if (jobIndex < 1) return null;
@@ -300,6 +307,8 @@ export function workdayDetailTargetOf(applyUrl: string): { target: WorkdayTarget
     if (!target) return null;
     const tail = parts.slice(jobIndex);
     if (tail.length >= 2 && tail[tail.length - 1] === "apply") tail.pop();
+    // A posting path carries a posting: "/job" alone is a listing page, not a detail URL.
+    if (tail.length < 2) return null;
     const externalPath = `/${tail.join("/")}`;
     return workdayDetailUrl(target, externalPath) ? { target, externalPath } : null;
   } catch { return null; }

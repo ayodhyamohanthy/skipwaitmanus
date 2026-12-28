@@ -41,47 +41,6 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-21T18:00:00.000Z",
     status: "verified",
   },
-  // SEARCH-jobs-workday (issue #4521): the first Workday tenant that answers our own HTTP client. Expedia publishes
-  // 112 postings on expedia.wd108.myworkdayjobs.com/search, 20 rows a page, read through the CXS search endpoint;
-  // robots.txt allows /search/ and disallows only /private/ and /refreshFacet/ (measured 22 Dec 2026, evidence in
-  // sourceAdmission.ts). The five Workday tenants the directory already carries are deliberately not seeded: their
-  // hosts answer our client a Cloudflare challenge, so a row here would be a source that fails every sweep.
-  {
-    companySlug: "expedia",
-    provider: "workday",
-    boardToken: "expedia.wd108.myworkdayjobs.com/search",
-    evidenceUrl: "https://expedia.wd108.myworkdayjobs.com/search",
-    verifiedAt: "2026-12-22T12:30:00.000Z",
-    status: "verified",
-  },
-  // JOBS-workday (owner, 22 Dec 2026): the three further Workday tenants that answer our own client, measured at
-  // 22:02-23:05 IST and recorded in sourceAdmission.ts with their robots and totals. Genpact carries 2000 postings with
-  // 19 of the first 20 rows in India, Salesforce 1230 with 4 of 20 India, Postman 52 with 8 of 20 India. Each host's
-  // robots.txt allows exactly the career site named here and disallows only /refreshFacet/.
-  {
-    companySlug: "genpact",
-    provider: "workday",
-    boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
-    evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers",
-    verifiedAt: "2026-12-22T16:35:00.000Z",
-    status: "verified",
-  },
-  {
-    companySlug: "salesforce",
-    provider: "workday",
-    boardToken: "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
-    evidenceUrl: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
-    verifiedAt: "2026-12-22T16:35:00.000Z",
-    status: "verified",
-  },
-  {
-    companySlug: "postman",
-    provider: "workday",
-    boardToken: "postman.wd108.myworkdayjobs.com/careers",
-    evidenceUrl: "https://postman.wd108.myworkdayjobs.com/careers",
-    verifiedAt: "2026-12-22T16:35:00.000Z",
-    status: "verified",
-  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   // JOBS-sitemap (owner, 22 Dec 2026): two SuccessFactors Career Site Builder sites whose JSON endpoint sits on a
   // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks
@@ -264,41 +223,6 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     status: "verified",
   },
 
-  // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch, aimed at the absence gap rather than at easy
-  // boards - large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with the
-  // catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
-  // CrowdStrike 503 postings, Visa 988, Samsung 591. Target (2000, its cap) and Workday (338) were measured and are
-  // NOT here: both serve one cold 200 and then a Cloudflare challenge on every repeat, so a board that needs ~100 pages
-  // at 20 rows a page cannot be read whole. Flipkart was the other large absent employer checked and is not here: its
-  // careers site links flipkart.turbohire.co, which no reader of ours supports. Swiggy, Zepto, Dream11, Meesho and Canva
-  // serve their own portals with no ATS to read, and Booking.com and Atlassian are on iCIMS, which is also unread.
-  {
-    companySlug: "crowdstrike",
-    provider: "workday",
-    boardToken: "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
-    evidenceUrl: "https://www.crowdstrike.com/en-us/careers/",
-    verifiedAt: "2026-12-27T12:45:00.000Z",
-    status: "verified",
-  },
-  // JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class, same day and same request, added to the same
-  // batch: Visa 988 postings, Samsung 591. Citi measured 2000 (its cap) and is deliberately absent - its robots.txt
-  // disallows the very segment that serves the board, and we do not read a path a site has closed.
-  {
-    companySlug: "visa",
-    provider: "workday",
-    boardToken: "visa.wd5.myworkdayjobs.com/Visa",
-    evidenceUrl: "https://usa.visa.com/careers.html",
-    verifiedAt: "2026-12-27T12:50:00.000Z",
-    status: "verified",
-  },
-  {
-    companySlug: "samsung",
-    provider: "workday",
-    boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
-    evidenceUrl: "https://www.samsung.com/us/careers/",
-    verifiedAt: "2026-12-27T12:50:00.000Z",
-    status: "verified",
-  },
 ];
 
 const seedBySlug = new Map<string, JobSourceSeed>(

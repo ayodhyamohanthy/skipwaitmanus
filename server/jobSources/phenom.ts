@@ -9,6 +9,7 @@
 // Mastercard 486.
 import { z } from "zod";
 import { fetchGuardedPhenomWidgets } from "./fetch";
+import { phenomHostAdmitted } from "./sourceAdmission";
 import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { fitCatalogText } from "./catalogText";
 import type { fetch as undiciFetch } from "undici";
@@ -133,6 +134,10 @@ export async function fetchPhenomJobBoard(
   if (source.provider !== "phenom") return { ok: false, reason: "invalid_input" };
   if (!hostTokenSchema.test(source.boardToken)) return { ok: false, reason: "invalid_input" };
   const host = source.boardToken.toLowerCase();
+  // JOBS-terms-withdrawal (owner, 28 Dec 2026): the guard is asked here as well as at the caller, so a refused host
+  // cannot reach /widgets through any path. Admission answers false for every host now that the class is withdrawn, and
+  // it answers false for a refused host whatever a future list says.
+  if (!phenomHostAdmitted(host)) return { ok: false, reason: "invalid_input" };
   const byId = new Map<string, NormalizedCatalogJob>();
   let bytes = 0;
   let total = 0;

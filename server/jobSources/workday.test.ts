@@ -13,41 +13,64 @@ import {
 // wait an earlier test set on purpose.
 // Production admits exactly one tenant (Expedia, the only one that answers our client), so the reader's tests admit
 // the target under test through the seam and put the production list back after.
-const ACCENTURE = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
-const EXPEDIA = "expedia.wd108.myworkdayjobs.com/search";
-const GENPACT = "genpact.wd108.myworkdayjobs.com/External_Careers";
-const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
-const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
-const BARCLAYS = "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays";
-const BROWSERSTACK = "browserstack.wd3.myworkdayjobs.com/External";
-const NVIDIA = "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
-const CROWDSTRIKE = "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers";
-const VISA = "visa.wd5.myworkdayjobs.com/Visa";
-const SAMSUNG = "sec.wd3.myworkdayjobs.com/Samsung_Careers";
+const ACCENTURE = "accenture.wd103.example.org/AccentureCareers";
+const EXPEDIA = "expedia.wd108.example.org/search";
+const GENPACT = "genpact.wd108.example.org/External_Careers";
+const SALESFORCE = "salesforce.wd12.example.org/External_Career_Site";
+const POSTMAN = "postman.wd108.example.org/careers";
+const BARCLAYS = "barclays.wd3.example.org/External_Career_Site_Barclays";
+const BROWSERSTACK = "browserstack.wd3.example.org/External";
+const NVIDIA = "nvidia.wd5.example.org/NVIDIAExternalCareerSite";
+const CROWDSTRIKE = "crowdstrike.wd5.example.org/crowdstrikecareers";
+const VISA = "visa.wd5.example.org/Visa";
+const SAMSUNG = "sec.wd3.example.org/Samsung_Careers";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
+// JOBS-terms-withdrawal (owner, 28 Dec 2026): production admits no Workday tenant and refuses the whole
+// myworkdayjobs.com class on Workday's terms, so the reader's fixtures sit on example.org hosts - neither admitted nor
+// refused - and the existing admission seam admits them. The refusal is never switched off in this file: the production
+// answer for the ten withdrawn tenants is pinned in withdrawal.test.ts and in the admission block below.
+const FIXTURES = [ACCENTURE, EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK, NVIDIA, CROWDSTRIKE, VISA, SAMSUNG];
+beforeEach(() => setAdmittedWorkdayTargetsForTests(FIXTURES));
 
 describe("workday admission", () => {
-  it("admits exactly the tenants that answer our client", () => {
-    setAdmittedWorkdayTargetsForTests(null);
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK, NVIDIA, CROWDSTRIKE, VISA, SAMSUNG]);
+  it(" admits no Workday tenant at all, because the class is refused on Workday's terms", () => {
+    setAdmittedWorkdayTargetsForTests(null); // the production list, not the fixture seam
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([]);
+    // The real tokens, spelled out: the fixtures elsewhere in this file are example.org hosts, so the withdrawn tenants
+    // are named here, where the claim is about production.
+    const withdrawn = [
+      "expedia.wd108.myworkdayjobs.com/search",
+      "genpact.wd108.myworkdayjobs.com/External_Careers",
+      "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "postman.wd108.myworkdayjobs.com/careers",
+      "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+      "browserstack.wd3.myworkdayjobs.com/External",
+      "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+      "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+      "visa.wd5.myworkdayjobs.com/Visa",
+      "sec.wd3.myworkdayjobs.com/Samsung_Careers",
+      "somefutureemployer.wd9.myworkdayjobs.com/Careers",
+    ];
+    for (const boardToken of withdrawn) {
+      expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!), boardToken).toBe(false);
+    }
   });
 
-  it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+  it("admits a tenant only by exact host and site, and no neighbouring site on the same host", async () => {
     for (const boardToken of [GENPACT, SALESFORCE, POSTMAN]) {
       expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(true);
     }
     // Same host, different site segment: not admitted.
-    for (const boardToken of ["genpact.wd108.myworkdayjobs.com/campussite", "salesforce.wd12.myworkdayjobs.com/Slack", "postman.wd108.myworkdayjobs.com/External"]) {
+    for (const boardToken of ["genpact.wd108.example.org/campussite", "salesforce.wd12.example.org/Slack", "postman.wd108.example.org/External"]) {
       expect(workdayTargetAdmitted(workdayTargetOf(boardToken)!)).toBe(false);
     }
     // A bare host with no site is refused even though its site is admitted.
-    expect(workdayTargetAdmitted({ host: "genpact.wd108.myworkdayjobs.com", site: null })).toBe(false);
+    expect(workdayTargetAdmitted({ host: "genpact.wd108.example.org", site: null })).toBe(false);
   });
 
   it("reads a newly admitted tenant through fetchJobBoard", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const { fetchJobBoard } = await import("./greenhouse");
     let seen = "";
     const fetchImpl = (async (url: string) => {
@@ -55,26 +78,26 @@ describe("workday admission", () => {
       return new Response(JSON.stringify({ total: 2000, jobPostings: [{ title: "Specialist - F&A - R2R 4A", externalPath: "/job/Bucharest/Specialist_JR10042550", postedOn: "Posted Today", bulletFields: ["JR10042550", "Bucharest, Romania"] }] }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
     const result = await fetchJobBoard({ provider: "workday", boardToken: GENPACT }, { fetchImpl });
-    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/jobs");
+    expect(seen).toBe("https://genpact.wd108.example.org/wday/cxs/genpact/External_Careers/jobs");
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Specialist - F&A - R2R 4A"]);
   });
 
-  it("still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {
+  it(" still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     let called = 0;
     const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     for (const boardToken of [
       ACCENTURE,
-      "citi.wd5.myworkdayjobs.com/2",
-      "target.wd5.myworkdayjobs.com/targetcareers",
-      "ghr.wd1.myworkdayjobs.com/lateral-us",
-      "workday.wd5.myworkdayjobs.com/Workday",
+      "citi.wd5.example.org/2",
+      "target.wd5.example.org/targetcareers",
+      "ghr.wd1.example.org/lateral-us",
+      "workday.wd5.example.org/Workday",
     ]) expect(await fetchWorkdayJobBoard({ provider: "workday", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
     expect(called).toBe(0);
   });
 
   it("reaches the reader through fetchJobBoard once admitted, instead of being refused before it runs", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const { fetchJobBoard } = await import("./greenhouse");
     let seen = "";
     const fetchImpl = (async (url: string) => {
@@ -84,12 +107,12 @@ describe("workday admission", () => {
       return new Response(JSON.stringify({ total: 1, jobPostings: [{ title: "Pricing Analyst II", externalPath: "/job/Bellevue/Pricing-Analyst-II_R-1", postedOn: "Posted Today", locationsText: "Bellevue, Washington", bulletFields: ["R-1"] }] }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchJobBoard>[1]["fetchImpl"];
     const result = await fetchJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl });
-    expect(seen).toBe("https://expedia.wd108.myworkdayjobs.com/wday/cxs/expedia/search/jobs");
+    expect(seen).toBe("https://expedia.wd108.example.org/wday/cxs/expedia/search/jobs");
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Pricing Analyst II"]);
   });
 });
 
-const TARGET = workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")!;
+const TARGET = workdayTargetOf("accenture.wd103.example.org/AccentureCareers")!;
 const posting = (n: number, location = "Bengaluru") => ({
   title: `Product Designer ${n}`,
   externalPath: `/job/Bengaluru/Product-Designer_${14969240 + n}`,
@@ -99,37 +122,37 @@ const posting = (n: number, location = "Bengaluru") => ({
 
 describe("Workday token shape (D-1025, widened additively)", () => {
   it("reads a host plus one site segment", () => {
-    expect(workdayTargetOf("accenture.wd103.myworkdayjobs.com/AccentureCareers")).toEqual({
-      host: "accenture.wd103.myworkdayjobs.com", site: "AccentureCareers", tenant: "accenture",
+    expect(workdayTargetOf("accenture.wd103.example.org/AccentureCareers")).toEqual({
+      host: "accenture.wd103.example.org", site: "AccentureCareers", tenant: "accenture",
     });
   });
 
   it("still reads a bare host, so a provider that needs only a host is unchanged", () => {
-    expect(workdayTargetOf("accenture.wd103.myworkdayjobs.com")).toEqual({
-      host: "accenture.wd103.myworkdayjobs.com", site: null, tenant: "accenture",
+    expect(workdayTargetOf("accenture.wd103.example.org")).toEqual({
+      host: "accenture.wd103.example.org", site: null, tenant: "accenture",
     });
   });
 
   it("refuses a scheme, a deeper path, a trailing slash, a port and a query rather than cleaning them up", () => {
     for (const bad of [
-      "https://accenture.wd103.myworkdayjobs.com/AccentureCareers",
-      "accenture.wd103.myworkdayjobs.com/AccentureCareers/job",
-      "accenture.wd103.myworkdayjobs.com/",
-      "accenture.wd103.myworkdayjobs.com:443",
-      "accenture.wd103.myworkdayjobs.com/AccentureCareers?x=1",
+      "https://accenture.wd103.example.org/AccentureCareers",
+      "accenture.wd103.example.org/AccentureCareers/job",
+      "accenture.wd103.example.org/",
+      "accenture.wd103.example.org:443",
+      "accenture.wd103.example.org/AccentureCareers?x=1",
       "not a host",
       "",
     ]) expect(workdayTargetOf(bad)).toBeNull();
   });
 
   it("has no search URL without a site, because the site cannot be guessed from the host", () => {
-    expect(workdaySearchUrl(TARGET)).toBe("https://accenture.wd103.myworkdayjobs.com/wday/cxs/accenture/AccentureCareers/jobs");
-    expect(workdaySearchUrl(workdayTargetOf("accenture.wd103.myworkdayjobs.com")!)).toBeNull();
+    expect(workdaySearchUrl(TARGET)).toBe("https://accenture.wd103.example.org/wday/cxs/accenture/AccentureCareers/jobs");
+    expect(workdaySearchUrl(workdayTargetOf("accenture.wd103.example.org")!)).toBeNull();
   });
 
   it("builds the posting page the issue measured, and refuses a path that is not a posting", () => {
     expect(workdayPostingUrl(TARGET, "/job/Bengaluru/Product-Designer_14969243"))
-      .toBe("https://accenture.wd103.myworkdayjobs.com/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969243");
+      .toBe("https://accenture.wd103.example.org/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969243");
     expect(workdayPostingUrl(TARGET, "/refreshFacet/x")).toBeNull();
     expect(workdayPostingUrl(TARGET, "/job/../../admin")).toBeNull();
   });
@@ -140,7 +163,7 @@ describe("Workday postings", () => {
     expect(workdayJobOf(TARGET, posting(1))).toEqual({
       externalId: "R001", title: "Product Designer 1", rawLocation: "Bengaluru", locations: ["Bengaluru"],
       workMode: "unknown", department: null,
-      applyUrl: "https://accenture.wd103.myworkdayjobs.com/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969241",
+      applyUrl: "https://accenture.wd103.example.org/en-US/AccentureCareers/job/Bengaluru/Product-Designer_14969241",
       snippet: "", publishedAt: null,
     });
   });
@@ -180,7 +203,7 @@ describe("Workday reader pages until a short page and never on total", () => {
   it("keeps paging when total says 0 but the page is full", async () => {
     const full = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(i + 1));
     const { fetchImpl, bodies } = respond([{ total: 0, postings: full }, { total: 0, postings: [posting(99)] }]);
-    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" }, { fetchImpl });
     expect(result).toMatchObject({ ok: true });
     expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE + 1);
     expect(bodies()).toHaveLength(2);
@@ -198,7 +221,7 @@ describe("Workday reader pages until a short page and never on total", () => {
       return new Response(JSON.stringify({ total: 112, jobPostings: postings }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, sleep: async () => undefined },
     );
     expect(result.ok && result.jobs).toHaveLength(112);
@@ -208,7 +231,7 @@ describe("Workday reader pages until a short page and never on total", () => {
   it("reads an empty tenant as an empty board, not as a failure and not by stopping on total", async () => {
     let call = 0;
     const fetchImpl = (async () => { call += 1; return new Response(JSON.stringify({ total: 0, jobPostings: [] }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
-    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" }, { fetchImpl });
     expect(result).toMatchObject({ ok: true });
     expect(result.ok && result.jobs).toEqual([]);
     expect(call).toBe(1);
@@ -216,7 +239,7 @@ describe("Workday reader pages until a short page and never on total", () => {
 
   it("stops on a short page even when total is the 2000 cap", async () => {
     const { fetchImpl, bodies } = respond([{ total: 2000, postings: [posting(1), posting(2)] }]);
-    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" }, { fetchImpl });
+    const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" }, { fetchImpl });
     expect(result.ok && result.jobs).toHaveLength(2);
     expect(bodies()).toHaveLength(1);
   });
@@ -225,9 +248,9 @@ describe("Workday reader pages until a short page and never on total", () => {
     let called = 0;
     const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     for (const boardToken of [
-      "expedia.wd108.myworkdayjobs.com/External",
-      "accenture.wd103.myworkdayjobs.com/AccentureLeadershipCareers",
-      "accenture.wd103.myworkdayjobs.com",
+      "expedia.wd108.example.org/External",
+      "accenture.wd103.example.org/AccentureLeadershipCareers",
+      "accenture.wd103.example.org",
       "evil.example.com/AccentureCareers",
     ]) expect(await fetchWorkdayJobBoard({ provider: "workday", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
     expect(called).toBe(0);
@@ -238,8 +261,8 @@ describe("Workday reader pages until a short page and never on total", () => {
   });
 
 describe("Workday throttling is a rate signal, not an error to retry", () => {
-  const token = "accenture.wd103.myworkdayjobs.com/AccentureCareers";
-  const host = "accenture.wd103.myworkdayjobs.com";
+  const token = "accenture.wd103.example.org/AccentureCareers";
+  const host = "accenture.wd103.example.org";
 
   it("honours the provider's Retry-After, and makes no request at all while the host is inside its wait", async () => {
     resetWorkdayThrottleForTests();
@@ -286,7 +309,7 @@ describe("Workday throttling is a rate signal, not an error to retry", () => {
   it("keeps the wait per host, so one tenant's refusal does not silently pass to another employer", async () => {
     resetWorkdayThrottleForTests();
     noteWorkdayThrottle(host, 60_000);
-    expect(workdayHostReadyAt("other.wd1.myworkdayjobs.com")).toBe(0);
+    expect(workdayHostReadyAt("other.wd1.example.org")).toBe(0);
     expect(workdayHostReadyAt(host)).toBeGreaterThan(0);
   });
 });
@@ -297,7 +320,7 @@ describe("Workday does not re-read a board that has nothing new at the top", () 
     let calls = 0;
     const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, knownExternalIds: full.map((_, i) => `R00${i + 1}`) },
     );
     expect(calls).toBe(1);
@@ -317,7 +340,7 @@ describe("Workday does not re-read a board that has nothing new at the top", () 
       return new Response(JSON.stringify({ total: 2000, jobPostings: calls === 1 ? full : [posting(99)] }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, knownExternalIds: full.slice(1).map((_, i) => `R00${i + 2}`) },
     );
     expect(calls).toBe(2);
@@ -359,7 +382,7 @@ describe("Workday spacing and budget, because the limit is a short window per cl
     let calls = 0;
     const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 0, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, maxPages: 2, sleep: async ms => { slept.push(ms); } },
     );
     expect(calls).toBe(2);
@@ -379,7 +402,7 @@ describe("Workday spacing and budget, because the limit is a short window per cl
       return new Response(JSON.stringify({ total: 2000, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
     // Partial, not complete: the rows are published, the cursor says where the next sweep carries on, and the route
@@ -394,7 +417,7 @@ describe("Workday spacing and budget, because the limit is a short window per cl
   it("does not spend a budget stop on a board that simply ends", async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ total: 0, jobPostings: [posting(1)] }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
-      { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
+      { provider: "workday", boardToken: "accenture.wd103.example.org/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
     expect(result.ok).toBe(true);
@@ -414,7 +437,7 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
   };
 
   it("takes the location from locationsText, which is where these boards put it", () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const job = workdayJobOf(target, {
       title: "Operations Specialist",
       externalPath: "/job/India---Gurgaon/Operations-Specialist_R-111937",
@@ -436,7 +459,7 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
   });
 
   it("ends the pass when the board stops serving new rows short of the total it reports", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const rows = Array.from({ length: 20 }, (_, n) => posting(n));
     const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
     const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
@@ -450,7 +473,7 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
   });
 
   it("reports complete when the read matches the board's total", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const rows = Array.from({ length: 20 }, (_, n) => posting(n));
     const last = Array.from({ length: 10 }, (_, n) => posting(100 + n));
     const result = await read([{ total: 30, jobPostings: rows }, { total: 30, jobPostings: last }]);
@@ -466,7 +489,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   const full = (start: number) => Array.from({ length: WORKDAY_PAGE_SIZE }, (_, i) => posting(start + i));
 
   it("publishes what it read with a cursor when the budget runs out before the board ends", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const fetchImpl = (async () => page(2000, full(1))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
     expect(result.ok).toBe(true);
@@ -480,7 +503,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   // the read reported itself whole because it had finished, and the publication closed the 863 postings the previous
   // windows had collected. The page then said complete over 96. A finished accumulation is not a whole board.
   it("does not report a resumed read that reaches the end as a whole board", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     // The last window of an accumulation: resuming at 1180 and reading one page reaches the board's 1,193, so the walk
     // ends here. The rows this window does not contain are held from the previous windows, not gone.
     const fetchImpl = (async () => page(1193, full(1181))) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
@@ -501,7 +524,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   // Genpact, which closed 255 live postings on a repeated window at a 2,000 total and had 100 of them re-added by the
   // next pass. The end must name itself `cap` so the store closes nothing on it.
   it("ends at the cap, closing nothing, when a window repeats on a board reporting the cap", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const repeated = full(1);
     const fetchImpl = (async () => page(2000, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
@@ -518,7 +541,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   // The same repeated window on a board that reports a size below the cap is still the board's own end: the board told
   // us how many postings it has and then stopped adding new ones, so the pass may close what it did not return.
   it("ends the pass on a repeated window when the board's reported total is below the cap", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const repeated = full(1);
     const fetchImpl = (async () => page(1193, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
@@ -531,7 +554,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   });
 
   it("ends the pass without a request once the resume point is past the API's own cap", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     let calls = 0;
     const fetchImpl = (async () => { calls += 1; return page(2000, full(1)); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
@@ -546,7 +569,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   });
 
   it("reports a single pass that starts at the top and reaches the end as whole", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const fetchImpl = (async () => page(3, [posting(1), posting(2), posting(3)])) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, sleep: async () => {} });
     expect(result.ok && result.etag).toBeNull();
@@ -554,7 +577,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   });
 
   it("resumes from the cursor instead of reading the top again", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     const bodies: string[] = [];
     const fetchImpl = (async (_url: string, init: { body?: string }) => {
       bodies.push(String(init?.body ?? ""));
@@ -570,7 +593,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
   });
 
   it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {
-    setAdmittedWorkdayTargetsForTests(null);
+    setAdmittedWorkdayTargetsForTests(FIXTURES);
     let call = 0;
     const fetchImpl = (async () => {
       call += 1;
@@ -632,32 +655,44 @@ describe("Workday detail remoteType mapping (#5730)", () => {
 });
 
 describe("Workday detail endpoint from the posting's apply URL (#5730)", () => {
-  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654";
+  const apply = "https://genpact.wd108.example.org/en-US/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654";
+
+  it("rejects a path that is not a Workday detail path, on a host that is not Workday-shaped", () => {
+    // The host check is generic now, so the path is what identifies a posting: a plain listing URL on a plain host must
+    // not parse as one.
+    expect(workdayDetailTargetOf("https://careers.example.org/opportunities/123")).toBeNull();
+    expect(workdayDetailTargetOf("https://example.org/job")).toBeNull();
+    expect(workdayDetailTargetOf("https://example.org/jobs/123")).toBeNull();
+    expect(workdayDetailTargetOf("https://example.org/Careers/job/Bengaluru/Engineer_R-1")).toEqual({
+      target: { host: "example.org", site: "Careers", tenant: "example" },
+      externalPath: "/job/Bengaluru/Engineer_R-1",
+    });
+  });
 
   it("builds the CXS detail URL, stripping the locale segment and a trailing /apply", () => {
     const parsed = workdayDetailTargetOf(apply)!;
-    expect(parsed.target).toEqual({ host: "genpact.wd108.myworkdayjobs.com", site: "External_Careers", tenant: "genpact" });
+    expect(parsed.target).toEqual({ host: "genpact.wd108.example.org", site: "External_Careers", tenant: "genpact" });
     expect(parsed.externalPath).toBe("/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654");
     expect(workdayDetailUrl(parsed.target, parsed.externalPath)).toBe(
-      "https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654",
+      "https://genpact.wd108.example.org/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654",
     );
     expect(workdayDetailTargetOf(`${apply}/apply`)?.externalPath).toBe(parsed.externalPath);
-    expect(workdayDetailTargetOf("https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1")?.target.site).toBe("External_Career_Site");
+    expect(workdayDetailTargetOf("https://salesforce.wd12.example.org/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1")?.target.site).toBe("External_Career_Site");
   });
 
   it("refuses a non-Workday, insecure or malformed URL", () => {
     for (const bad of [
       "https://example.com/job/x/y",
-      "http://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/y",
-      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/",
-      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/../y",
+      "http://genpact.wd108.example.org/en-US/External_Careers/job/x/y",
+      "https://genpact.wd108.example.org/en-US/External_Careers/",
+      "https://genpact.wd108.example.org/en-US/External_Careers/job/x/../y",
       "not a url", "",
     ]) expect(workdayDetailTargetOf(bad), bad).toBeNull();
   });
 });
 
 describe("Workday detail read stays bounded and never invents a mode (#5730)", () => {
-  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1";
+  const apply = "https://genpact.wd108.example.org/en-US/External_Careers/job/Malaysia/Role_JR1";
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   beforeEach(() => { resetWorkdayDetailStateForTests(); setAdmittedWorkdayTargetsForTests([GENPACT]); });
 
@@ -666,7 +701,7 @@ describe("Workday detail read stays bounded and never invents a mode (#5730)", (
     let seen = "";
     const fetchImpl = (async (url: string) => { seen = String(url); return json({ jobPostingInfo: { remoteType: "Remote Home-Based" } }); }) as unknown as GuardedFetchOptions["fetchImpl"];
     await resolveWorkdayWorkModeInBackground(91, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
-    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/Malaysia/Role_JR1");
+    expect(seen).toBe("https://genpact.wd108.example.org/wday/cxs/genpact/External_Careers/job/Malaysia/Role_JR1");
     expect(persist).toHaveBeenCalledWith(91, "remote");
   });
 
@@ -695,7 +730,7 @@ describe("Workday detail read stays bounded and never invents a mode (#5730)", (
     await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now, sleep: async () => {} });
     expect(calls).toBe(1);
     expect(persist).not.toHaveBeenCalled();
-    expect(workdayHostReadyAt("genpact.wd108.myworkdayjobs.com")).toBeGreaterThan(now);
+    expect(workdayHostReadyAt("genpact.wd108.example.org")).toBeGreaterThan(now);
     await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now + WORKDAY_DETAIL_RETRY_MS - 1, sleep: async () => {} });
     expect(calls).toBe(1);
   });

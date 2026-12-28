@@ -143,11 +143,12 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 //   careers.cisco.com       total 1304, first "Director, Pricing Strategy and Monetization (Remote)"
 //   careers.mastercard.com  total 486,  first "Sales Manager, Public Sector and Healthcare Services"
 // Every other zero-job employer probed the same day answered nothing at /widgets, so the list stays at three.
-export const ADMITTED_PHENOM_HOSTS = [
-  "careers.adobe.com",
-  "careers.cisco.com",
-  "careers.mastercard.com",
-] as const;
+// JOBS-terms-withdrawal (owner, 28 Dec 2026): the three Phenom hosts are withdrawn as ambiguous rather than banned.
+// /widgets is undocumented, and each employer's clause is tied to something a careers site is not clearly part of (Adobe:
+// "the Services and Software"; Cisco: an abuse clause; Mastercard: automated access to mastercard.us). The conservative
+// reading closes all three without a yes; the reason recorded is ambiguity, not a prohibition. Phenom serves from the
+// employer's own domain, so there is no shared host to refuse - each host is named in REFUSED_CAREER_HOSTS below.
+export const ADMITTED_PHENOM_HOSTS = [] as const;
 export type AdmittedPhenomHost = (typeof ADMITTED_PHENOM_HOSTS)[number];
 
 let admittedPhenomHosts: readonly string[] = ADMITTED_PHENOM_HOSTS;
@@ -159,6 +160,9 @@ export function setAdmittedPhenomHostsForTests(hosts: readonly string[] | null):
 
 /** Exact host match, lowercased: no suffix match, no wildcard, no bare-domain admission. */
 export function phenomHostAdmitted(host: string): boolean {
+  // JOBS-terms-withdrawal (owner, 28 Dec 2026): a refusal outranks any allowlist, so the guard holds even for a host a
+  // future list names - the half-covered guard this file has been bitten by three times.
+  if (refusedCareerHost(host)) return false;
   return admittedPhenomHosts.some(entry => entry.toLowerCase() === host.toLowerCase());
 }
 
@@ -219,18 +223,16 @@ export function phenomHostAdmitted(host: string): boolean {
 //                                                          disallowed path out.
 // The single cold read that admitted the rest proves the boards are public; it does not prove we can read them whole.
 // Target reporting the cap is the case a cap end must never close anything on, which #5471 already enforces.
-export const ADMITTED_WORKDAY_TARGETS = [
-  "expedia.wd108.myworkdayjobs.com/search",
-  "genpact.wd108.myworkdayjobs.com/External_Careers",
-  "salesforce.wd12.myworkdayjobs.com/External_Career_Site",
-  "postman.wd108.myworkdayjobs.com/careers",
-  "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
-  "browserstack.wd3.myworkdayjobs.com/External",
-  "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
-  "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
-  "visa.wd5.myworkdayjobs.com/Visa",
-  "sec.wd3.myworkdayjobs.com/Samsung_Careers",
-] as const;
+// JOBS-terms-withdrawal (owner, 28 Dec 2026): the ten Workday tenants that used to be listed here are withdrawn, and the
+// class is refused at the host rather than tenant by tenant. Workday's terms forbid data mining, robots and similar
+// extraction, forbid copying or publicly displaying portions of its sites, and require a separate agreement for its APIs;
+// every CXS read sits on a myworkdayjobs.com host, so the conservative reading covers all of them. It costs seven
+// employers their rows - expedia, genpact, salesforce, postman on Workday, adobe, cisco and mastercard on Phenom - and
+// about five thousand published postings between them (genpact 2,000, cisco 1,242, salesforce 1,159, mastercard 473,
+// adobe 278, plus expedia and postman): the 50-row-per-company cap our own site shows is not the size of the loss. The
+// other six tenants here never served a row. Re-admitting any of them needs a licence or the employer's own hosting,
+// not a bigger allowlist.
+export const ADMITTED_WORKDAY_TARGETS = [] as const;
 /**
  * JOBS-sitemap (owner, 22 Dec 2026): admitted per host, exactly like SuccessFactors and Workday, because the
  * permission is per site and no host inherits another's clearance.
@@ -322,6 +324,38 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  // JOBS-terms-withdrawal (owner, 28 Dec 2026): the Workday class, refused at the host so that no tenant, board token,
+  // seed entry or test seam can re-admit one. Workday's terms forbid data mining, robots and similar extraction, forbid
+  // copying or publicly displaying portions of its sites, and require a separate agreement for its APIs.
+  {
+    host: "myworkdayjobs.com",
+    kind: "terms",
+    reason: "Workday's terms forbid data mining, robots and similar extraction, forbid copying or publicly displaying portions of its sites, and require a separate agreement for its APIs; every CXS read sits on a myworkdayjobs.com host",
+    evidenceUrl: "https://www.workday.com/en-us/legal/terms.html",
+    measured: "2026-12-28",
+  },
+  // The three Phenom hosts, named one by one: Phenom serves from the employer's own domain, so there is no shared host.
+  {
+    host: "careers.adobe.com",
+    kind: "terms",
+    reason: "Phenom /widgets is undocumented, and Adobe's prohibition on data mining and scraping is tied to 'the Services and Software', which a careers site is not clearly part of - ambiguous, so the read stops without a yes",
+    evidenceUrl: "https://www.adobe.com/legal/terms.html",
+    measured: "2026-12-28",
+  },
+  {
+    host: "careers.cisco.com",
+    kind: "terms",
+    reason: "Phenom /widgets is undocumented, and Cisco's clause is an abuse clause rather than a prohibition on reading a careers board - ambiguous, so the read stops without a yes",
+    evidenceUrl: "https://www.cisco.com/c/en/us/about/legal/terms-conditions.html",
+    measured: "2026-12-28",
+  },
+  {
+    host: "careers.mastercard.com",
+    kind: "terms",
+    reason: "Phenom /widgets is undocumented, and Mastercard's clause bans automated access to mastercard.us without clearly reaching the careers host - ambiguous, so the read stops without a yes",
+    evidenceUrl: "https://www.mastercard.us/en-us/vision/corp-responsibility/terms.html",
+    measured: "2026-12-28",
+  },
   {
     host: "hcltech.com",
     kind: "terms",
