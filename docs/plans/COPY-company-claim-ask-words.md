@@ -49,3 +49,4 @@
 ## Status
 
 - COPY-company-claim-ask-words: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/copy-company-claim-ask-words
+- COPY-company-claim-ask-words: done — 50ee35851 — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/copy-company-claim-ask-words; `design/goal-ui/content.json` `claimCompany` six strings, `shared/publicRoutes.ts` `/company/claim` description (156 chars) and `scripts/prerender-public-pages.tsx` snapshot now use the D-180 referral wording; red-first `CompanyClaim.test.tsx` + `agentReadPublicPages.test.ts` 4 failed before and 137/137 across the three packet suites after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; built `dist/public/company/claim.html` snapshot carries the new description and wording; live readback after deploy unverified.
