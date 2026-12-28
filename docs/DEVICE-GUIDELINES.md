@@ -127,11 +127,21 @@ Offline navigation is unmeasured on iOS for a tool reason already recorded here 
 `setOffline`), and on Android the offline read in this run reported the shell serving with status 200.
 
 The weight behind the timings, same run: the slowest API call on every surface is `/api/company-referrals/access`, 2,286-2,806 ms
-on Android and 2,501-2,939 ms on iOS, on pages making 79-145 requests with 4-8 over a second. One partial isolation, so the
-next person does not start in the wrong place: from a server outside the device, unauthenticated and unthrottled, that
-endpoint answers in **0.14-0.22 s over five reads** (401, edge and routing only) against `/api/health` at 0.14-0.23 s over
-three. That does not clear the endpoint - it never ran the authenticated work - but it puts the 2.5-2.9 s inside the page
-rather than at the edge.
+on Android and 2,501-2,939 ms on iOS, on pages making 79-145 requests with 4-8 over a second.
+
+**The isolated read of that call, and what it settles.** Run 52284840967 (page build `e285bb7e`), S23 Ultra session
+`3a78fd5a18d63afb193fef3e6d0ffecfd6946613`: the same endpoint read twice from the page's own context with nothing else in
+flight answered **2,293 ms cold and 2,295 ms warm, both 200 with a 117-byte body**, while the calls the page itself had
+made measured 2,286, 2,290 and 2,784 ms from its own resource timing. So the in-page figure is the endpoint and not the
+page's queue, and cold and warm being 2 ms apart rules out a cold start or a connection setup: it is per-request server
+work that costs the same every time. **iOS is unverified for this read** - the async page evaluate returns undefined over
+the WebKit bridge, recorded as `unverified: access: Cannot read properties of undefined (reading "ms")`, the same
+limitation as the accept-stability poll - and its in-page figures (2,174-2,923 ms on the audit surfaces, 5,169 ms on
+`/explore` in the journey) are not a substitute for an isolated read.
+
+For completeness, the partial isolation from outside the device: unauthenticated and unthrottled, the endpoint answers in
+0.14-0.22 s over five reads (401, edge and routing only) against `/api/health` at 0.14-0.23 s over three. That figure is
+the edge, not the work, and the isolated in-page read above is the one that measures the work.
 
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
