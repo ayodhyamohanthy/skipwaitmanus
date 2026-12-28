@@ -1,13 +1,13 @@
 {
   "id": "REFER-bonus-source-link-target",
-  "title": "The employer-bonus source links are 20px inline links on phones — on /referrer/impact the bonus tracker's source host link and 'Check your employer's referral programme' link (ReferrerRecordSections.tsx:30,37), and on /referrer-home and /referrer-setup the employer-bonus fact's source host link (referrerBonus.tsx:50), are inline <a> elements with text-g-meta (13px/20px) and no g-hit/min-h-11, under the owner's 44x44 rule — while sibling inline links on referrer pages carry g-hit; give all three links a 44px phone hit area and red-first pins (D-6100, D-1350, D-1368, D-1193, D-1422, D-099, D-374, D-552, D-437, D-153)",
+  "title": "The employer-bonus source links are 20px inline links on phones — on /referrer/impact the bonus tracker's source host link and 'Check your employer's referral programme' link (ReferrerRecordSections.tsx:30,37), and on /referrer-home and /referrer-setup the employer-bonus fact's source host link (referrerBonus.tsx:50), are inline <a> elements with text-g-meta (13px/20px) and no g-hit/min-h-11, under the owner's 44x44 rule — while sibling inline links on referrer pages carry g-hit; give all three links a 44px phone hit area and red-first pins (D-6300, D-1350, D-1368, D-1193, D-1422, D-099, D-374, D-552, D-437, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-bonus-source-link-target.md",
   "tier": 2,
   "lane": "refer-bonus-source-link-target",
   "branch": "agent/queue/refer-bonus-source-link-target",
   "status": "todo",
-  "syncedTo": "D-6100",
+  "syncedTo": "D-6300",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

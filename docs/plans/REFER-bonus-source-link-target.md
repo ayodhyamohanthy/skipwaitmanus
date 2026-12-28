@@ -1,6 +1,6 @@
 # REFER-bonus-source-link-target: the employer-bonus source links are 20 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6100.md) · `agent/queue/refer-bonus-source-link-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6300.md) · `agent/queue/refer-bonus-source-link-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer on a phone opens `/referrer/impact` (or `/referrer-home` / `/referrer-setup`) and sees their employer's published referral programme with a source host link and, when no payout period is stated, a "Check your employer's referral programme" link. The panels' buttons and inputs meet the owner's 44x44 phone target rule; these three source links are 20px text lines.
 
