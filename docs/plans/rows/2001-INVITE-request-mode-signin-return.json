@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "invite-request-mode-signin-return",
   "branch": "agent/queue/invite-request-mode-signin-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1802",
   "dependsOn": [],
   "epic": "ROADMAP",
