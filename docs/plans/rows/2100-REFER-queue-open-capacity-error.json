@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-queue-open-capacity-error",
   "branch": "agent/queue/refer-queue-open-capacity-error",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1900",
   "dependsOn": [],
   "epic": "ROADMAP",
