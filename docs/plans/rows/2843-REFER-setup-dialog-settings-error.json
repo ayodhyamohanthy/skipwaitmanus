@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-setup-dialog-settings-error",
   "branch": "agent/queue/refer-setup-dialog-settings-error",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2347",
   "dependsOn": [],
   "epic": "ROADMAP",
