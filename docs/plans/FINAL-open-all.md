@@ -762,3 +762,43 @@ in these 161 commits (the diff of `wrangler.jsonc`, `.env.example`, `.github/wor
   `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`,
   `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and
   `D-057-referrer-continuity.employment-release` todo).
+
+### 5.22 December 28 recount (CEO review stand-in, D-481 focus): no dark switch, 638 commits after §5.21 (D-481)
+
+Recounted on main `cdb371f3f`, 638 commits after §5.21's `0e3a39628`, over the same switch set as §5.11–§5.21 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new row is needed.
+
+- **No production switch value changed in these 638 commits.** The diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for `*_ENABLED`/`ENABLE`/`VITE_`/
+  `*_FLAG` assignments shows only: `COMPANY_REPLY_SIGNAL_ENABLED` additionally gated by `inView` in
+  `client/src/pages/explore/CompanyReplySignal.tsx` (still `"true"` in `wrangler.jsonc:128`); a test fixture's
+  `COMPANY_SEO_ENABLED: false` / `COMPANY_TYPEAHEAD_ENABLED: true` in
+  `client/src/pages/goal/home/landingBarHandoff.test.tsx`; and `REFERRER_DM_KIT_ENABLED` moved to
+  `shared/referrerDmKitFlag.ts` still `true`. The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay
+  `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.21.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on), the deliberate hide §5.14 records. Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6298`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `cdb371f3f`.** `FREE-credits-card-release` is `owner`; the other rows keep
+  §5.21's status (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`,
+  `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`,
+  `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
