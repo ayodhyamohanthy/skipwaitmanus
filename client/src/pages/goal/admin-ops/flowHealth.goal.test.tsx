@@ -955,3 +955,47 @@ describe("activation funnel visit counts (D-937)", () => {
     expect(section.queryByRole("region", { name: "Valid job-link previews by source" })).toBeNull();
   });
 });
+
+// ADMIN-funnel-drawer-counters (D-1365): the three FUNNEL-drawer-open counter steps the server
+// already stores are shown beside the funnel with their honest limits, or as Not measured.
+describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, D-1365)", () => {
+  const DRAWER = {
+    measured: true,
+    steps: [
+      { key: "search_executed", count: 9, bySource: [{ source: "search", count: 9 }], byDevice: [{ device: "mobile", count: 9 }] },
+      { key: "ask_drawer_opened", count: 5, bySource: [{ source: "search", count: 5 }], byDevice: [{ device: "mobile", count: 5 }] },
+      { key: "ask_drafted_from_search", count: 2, bySource: [{ source: "search", count: 2 }], byDevice: [{ device: "mobile", count: 2 }] },
+    ],
+  };
+
+  it("shows the three drawer counts with plain labels and the honest limits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: { ...OBSERVED, drawerCounts: DRAWER } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+    expect(within(table.getByRole("row", { name: /^Searches run / })).getByRole("cell", { name: "9" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Ask drawer opened / })).getByRole("cell", { name: "5" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Drafts saved from search / })).getByRole("cell", { name: "2" })).toBeTruthy();
+    expect(section.getByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeTruthy();
+    expect(section.getByText(/browser-reported after the drawer opens and after a draft save succeeds/i)).toBeTruthy();
+    expect(section.getByText(/no person or query text/i)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getByRole("row", { name: /^Signed in 5 / })).toBeTruthy();
+    expect(funnelTable.queryByText("Searches run")).toBeNull();
+  });
+
+  it("renders Not measured, never zero, when drawerCounts is absent or null", async () => {
+    for (const drawerCounts of [undefined, null]) {
+      const activationFunnel = drawerCounts === undefined ? OBSERVED : { ...OBSERVED, drawerCounts };
+      stub({ health: reply({ health: { ...HEALTH, activationFunnel }, baseline: BASELINE }) });
+      renderPage(<GoalAdminFlowHealth />);
+      const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+      const section = within(heading.closest("section") as HTMLElement);
+      const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+      expect(table.getAllByText("Not measured")).toHaveLength(3);
+      expect(table.queryByRole("cell", { name: "0" })).toBeNull();
+      cleanup();
+    }
+  });
+});
