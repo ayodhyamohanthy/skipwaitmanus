@@ -38,7 +38,7 @@ function SignedOutPanel({ mode }: { mode: Mode }) {
       <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{mode === "request" ? "It does not create a referral request." : "They choose whether to verify and help."}</p>
       <div className="mt-5">
         {mode === "request"
-          ? <SignInButton className="inline-flex h-(--g-control-h) items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
+          ? <SignInButton className="inline-flex h-(--g-control-h) max-gdesk:min-h-11 items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
           : <GoalButton variant="primary" asChild><Link href={referDoorHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
       </div>
       <p className="sr-only">{copy.goal}</p>
@@ -90,7 +90,7 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
           <datalist id="goal-launch-companies">{companies.map(item => <option key={item.slug} value={item.name} />)}</datalist>
         </GoalField>
         <GoalField label="Work function" htmlFor="goal-invite-function">
-          <select id="goal-invite-function" aria-label="Work function" value={jobFunction ?? ""} onChange={event => { setJobFunction(parseJobFunction(event.target.value)); if (request.isError) request.reset(); }} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-white px-3 text-g-body text-g-ink outline-none focus:border-g-ink">
+          <select id="goal-invite-function" aria-label="Work function" value={jobFunction ?? ""} onChange={event => { setJobFunction(parseJobFunction(event.target.value)); if (request.isError) request.reset(); }} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-white px-3 text-g-body text-g-ink outline-none focus:border-g-ink max-gdesk:h-12">
             <option value="">Choose a function</option>
             {JOB_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}
           </select>

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-verified-history-share-link-target",
   "branch": "agent/queue/refer-verified-history-share-link-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4701",
   "dependsOn": [],
   "epic": "ROADMAP",
