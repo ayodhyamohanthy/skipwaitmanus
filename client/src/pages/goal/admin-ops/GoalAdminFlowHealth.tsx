@@ -42,7 +42,7 @@ function RequestConversion({ conversion }: { conversion: ActivationFunnel["reque
           <>{number(sendingAccounts)} of {number(signedInAccounts)} observed signed-in account{signedInAccounts === 1 ? "" : "s"} sent a request <GoalNum>({conversionPct}%)</GoalNum>.</>
         )}
       </p>
-      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers.</p>
+      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial because only sign-ins inside the last 30 days are observed, and a sign-in event without an account id (email-only or anonymous) counts in Signed in but cannot be matched to a request.</p>
     </div>
   );
 }
