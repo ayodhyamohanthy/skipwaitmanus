@@ -40,4 +40,4 @@
 
 ## Status
 
-- JOIN-coverage-notice-passthrough: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-join-coverage-passthrough-20261228
+- JOIN-coverage-notice-passthrough: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fdac — 2026-12-28 — branch agent/queue/join-coverage-notice-passthrough
