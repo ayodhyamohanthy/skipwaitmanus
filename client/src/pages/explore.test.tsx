@@ -15,6 +15,7 @@ import { fetchCompanyDirectory } from "@/lib/companyDirectory";
 import ExploreCompany from "./ExploreCompany";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 
 const { go, routeState, searchState, authState, accessState, flags } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -23,7 +24,7 @@ const { go, routeState, searchState, authState, accessState, flags } = vi.hoiste
   authState: { isLoaded: true, isSignedIn: true },
   accessState: { status: "unverified" as "unverified" | "verified" | "signed-out" },
   /** SEARCH-dual-bar-chips (D-477): the place field shows only where the universal search runs. */
-  flags: { typeahead: false },
+  flags: { typeahead: false, responseSignal: false },
 }));
 
 // These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
@@ -46,6 +47,13 @@ vi.mock("wouter", () => ({
 vi.mock("./explore/useCompanySearch", async importOriginal => ({
   ...(await importOriginal<typeof import("./explore/useCompanySearch")>()),
   get COMPANY_TYPEAHEAD_ENABLED() { return flags.typeahead; },
+}));
+
+// CLS-explore-responsiveness (28 Dec 2026): D-104's section is on for the reservation test and off for every
+// other journey here, which is how it ships to a build that has not turned it on.
+vi.mock("@/lib/flags", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/lib/flags")>()),
+  get COMPANY_RESPONSE_SIGNAL() { return flags.responseSignal; },
 }));
 
 // The server directory (GET /api/companies) in its reference state: the five
@@ -662,8 +670,40 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
   });
 });
 
-describe("Goal redesign of the find surfaces", () => {
-  // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
+// CLS-explore-responsiveness (28 Dec 2026): this section sits above the jobs list, so it must hold its own
+// box from the first paint instead of appearing when its read answers. On a phone the late 213px section
+// pushed the jobs list down 253px (measured live on /explore/wipro: jobs top 570 -> 823). jsdom has no
+// layout - every rect is 0 - so a height assertion here would pass for any markup and prove nothing. What
+// this asserts is the property that makes the geometry true: the same section element is in the page
+// before the answer and after it, carrying the static copy and no figure while it waits.
+describe("D-104 responsiveness section holds its box before its read answers", () => {
+  it("renders the section, its static copy and no figure before the answer, and fills the same element after it", async () => {
+    flags.responseSignal = true;
+    let answer: (value: unknown) => void = () => {};
+    const pending = new Promise<unknown>(resolve => { answer = resolve; });
+    const base = stubDirectory();
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => String(input) === "/api/companies/wipro/response-signal" ? pending : base(input, init)));
+    renderWithQuery(<ExploreCompany />);
+    const before = await screen.findByTestId("company-response-signal");
+    // Real copy, not invented figures: the intro and the disclaimer are static, the one line the read
+    // supplies is a bar, and nothing claims a value the page does not have.
+    expect(within(before).getByText(COMPANY_SIGNAL_COPY.intro)).toBeTruthy();
+    expect(within(before).getByText(COMPANY_SIGNAL_COPY.disclaimer)).toBeTruthy();
+    expect(within(before).getByText("Loading company averages")).toBeTruthy();
+    expect(within(before).queryByText(COMPANY_SIGNAL_COPY.insufficient)).toBeNull();
+    expect(before.getAttribute("aria-busy")).toBe("true");
+    // The jobs list below it is already rendered, so nothing arrives afterwards to push it down.
+    expect(await screen.findByRole("region", { name: "Jobs from the company careers site" })).toBeTruthy();
+    // The answer fills the section in place; it is not replaced by a new one.
+    answer(json(200, { signal: { state: "insufficient" } }));
+    await waitFor(() => expect(within(before).getByText(COMPANY_SIGNAL_COPY.insufficient)).toBeTruthy());
+    expect(screen.getByTestId("company-response-signal")).toBe(before);
+    expect(before.hasAttribute("aria-busy")).toBe(false);
+    flags.responseSignal = false;
+  });
+});
+
+describe("Goal redesign of the find surfaces", () => {  // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
   // §1.7's assertGoalPage h1-count is NOT asserted: the goal shell renders a
   // second h1 of its own (GoalShell.tsx:150, foundation-owned), the recorded
   // blocker that keeps every GoalAppShell page from claiming §1.7.
