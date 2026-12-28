@@ -27,14 +27,14 @@ function BonusRow({ person, bonus }: { person: ReferrerRecordPerson; bonus: Refe
       <p className="mt-1 text-g-meta leading-[1.6] text-g-ink-2">
         {bonus.companyName}&apos;s own referral programme: <GoalNum>{formatBonus(bonus)}</GoalNum>
         {bonus.scopeNote ? ` (${bonus.scopeNote})` : null}
-        {" · source "}<a href={bonus.sourceUrl} className="break-all underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{bonus.sourceHost}</a>
+        {" · source "}<a href={bonus.sourceUrl} className="g-hit break-all underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{bonus.sourceHost}</a>
         {" · checked "}<GoalNum>{day(bonus.checkedAt)}</GoalNum>
       </p>
       <p className="mt-1 text-g-meta text-g-ink-3">Referred <GoalNum>{day(person.referredAt)}</GoalNum></p>
       {bonus.payableBy ? (
         <p className="mt-1 text-g-meta text-g-ink-2">Usually payable by <GoalNum>{day(`${bonus.payableBy}T00:00:00.000Z`)}</GoalNum>.</p>
       ) : (
-        <p className="mt-1 text-g-meta text-g-ink-2"><a href={bonus.sourceUrl} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{REFERRER_RECORD_BONUS_CHECK_LINE}</a></p>
+        <p className="mt-1 text-g-meta text-g-ink-2"><a href={bonus.sourceUrl} className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{REFERRER_RECORD_BONUS_CHECK_LINE}</a></p>
       )}
     </li>
   );
