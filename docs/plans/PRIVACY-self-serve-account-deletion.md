@@ -61,4 +61,4 @@ The wrapper only opens skipwait.me. Nothing about a TWA changes the deletion pat
 
 ## Status
 
-- PRIVACY-self-serve-account-deletion: registered — ZCode DeepSeek · 6572 — 2026-12-28 — branch `docs/ceo-review-privacy-self-serve-account-deletion-20261228`
+- PRIVACY-self-serve-account-deletion: in progress — ZCode DeepSeek · 6572 — 2026-12-28 — branch `agent/queue/privacy-self-serve-account-deletion`
