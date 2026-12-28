@@ -47,7 +47,7 @@ describe("ReferrerImpact dashboard", () => {
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Set up as a referrer/ })).toBeNull();
     const addWorkEmail = screen.getByRole("link", { name: "Add work email" });
-    expect(addWorkEmail.getAttribute("href")).toBe("/verify");
+    expect(addWorkEmail.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Fimpact");
     expect(addWorkEmail.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByText(/Accepted referrals/)).toBeNull();
   });

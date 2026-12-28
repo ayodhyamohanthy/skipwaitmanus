@@ -282,6 +282,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageAll: coverageRows,
     coverageSummary,
     demandSummary,
     demand,

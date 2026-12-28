@@ -198,7 +198,7 @@ describe("FindCandidates", () => {
     access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
     render(<FindCandidates />);
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Ffind-candidates");
     expect(screen.queryByText("We couldn’t load candidates")).toBeNull();
     expect(screen.queryByLabelText("Role or title")).toBeNull();
     expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);

@@ -498,9 +498,9 @@ describe("UniversalSearchResults", () => {
     expect(within(nav).getByRole("button", { name: "Next page" })).toBeTruthy();
     expect(within(nav).getByRole("button", { name: "Page 3" })).toBeTruthy();
     expect(screen.getByText("120")).toBeTruthy();
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=0");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&explore=1&sort=relevant&loc=London&offset=0");
     fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&explore=1&sort=relevant&loc=London&offset=50"));
   });
 
   it("keeps the D-441 location split and truthful count in the paged results (D-728)", async () => {
@@ -542,7 +542,7 @@ describe("UniversalSearchResults", () => {
     expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
     expect(notice.textContent).not.toContain("No matching jobs in India right now");
     expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("507 in India · 11,565 across all locations");
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&explore=1&sort=relevant&loc=India&offset=550");
   });
 
   it("D-755/D-452 (8): the paged /explore list shows the updatedAt from /api/jobs/results", async () => {
@@ -717,7 +717,7 @@ describe("UniversalSearchResults", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<UniversalSearchResults state={ready({ query: "Engineer in Bengaluru", location: "India", rankedLocation: "Bengaluru", rankedQuery: "Engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
     await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=Engineer&explore=1&sort=relevant&loc=Bengaluru&offset=0");
     const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
     expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
     expect((await screen.findByRole("link", { name: "See all 11,706 jobs for “Engineer in Bengaluru”" })).getAttribute("href")).toBe("/jobs?q=Engineer&loc=Bengaluru");
@@ -742,7 +742,7 @@ describe("UniversalSearchResults", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<UniversalSearchResults state={ready({ query: "engineer jobs", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
-    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&sort=relevant&offset=0"));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&explore=1&sort=relevant&offset=0"));
     expect((await screen.findByRole("link", { name: "See all 11,869 jobs for “engineer jobs”" })).getAttribute("href")).toBe("/jobs?q=engineer");
     expect(screen.getByText(/Saves “engineer”\./)).toBeTruthy();
   });
@@ -820,7 +820,7 @@ describe("UniversalSearchResults", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<UniversalSearchResults state={ready({ query: "hybrid engineer", splitWorkMode: "hybrid", splitQuery: "engineer", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
-    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&workMode=hybrid&sort=relevant&offset=0"));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&explore=1&workMode=hybrid&sort=relevant&offset=0"));
     expect((await screen.findByRole("link", { name: "See all 120 jobs for “hybrid engineer”" })).getAttribute("href")).toBe("/jobs?workMode=hybrid&q=engineer");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
@@ -1199,7 +1199,7 @@ describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on 
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<UniversalSearchResults state={ready({ splitEmploymentType: "full_time", rankedQuery: "", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
-    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?employmentType=full_time&sort=relevant&offset=0"));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?explore=1&employmentType=full_time&sort=relevant&offset=0"));
     expect((await screen.findByRole("link", { name: "See all 13,268 jobs for “full-time”" })).getAttribute("href")).toBe("/jobs?employmentType=full_time");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
@@ -1315,7 +1315,7 @@ describe("SEARCH-career-stage-level-query (D-892): career-stage phrases on /expl
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<UniversalSearchResults state={state({ splitQuery: "engineer", splitLevel: 2, rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
-    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=0"));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&explore=1&level=2&sort=relevant&offset=0"));
     expect((await screen.findByRole("link", { name: "See all 4,973 jobs for “fresher engineer”" })).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
   });
 });

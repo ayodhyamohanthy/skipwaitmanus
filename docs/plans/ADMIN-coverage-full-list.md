@@ -49,4 +49,5 @@
 
 ## Status
 
-- ADMIN-coverage-full-list: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064), 28 Dec 2026, main `d7aa315af`.
+- ADMIN-coverage-full-list: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f162 — 2026-12-28 — branch agent/queue/admin-coverage-full-list.
+- ADMIN-coverage-full-list: done — 1c9bba2a8 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f162 — 2026-12-28 — `shared/flowBaseline.ts` adds optional `coverageAll` (same row shape as `coverage`) and `emptyFlowBaseline.coverageAll: []`; `server/flowBaseline.ts` returns `coverageAll: coverageRows` beside the unchanged top-12 `coverage` and `coverageSummary`; `GoalFlowBaselinePanel` renders `coverageAll ?? coverage` so every verified company is listed and the top-12 slice note appears only for older answers; `docs/SUPPLY_SPRINT.md:25` now says both tables list every covered company. Red-first `server/flowBaseline.test.ts` and `flowHealth.goal.test.tsx`; 153/153 focused tests across five files pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 34,329 pass with 7 unrelated local flakes (4 pass isolated; 3 macOS scripts path/hook tests untouched). Live admin readback unverified (no admin credential): fixture/component tests prove the panel.
