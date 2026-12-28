@@ -58,7 +58,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-4 gdesk:grid-cols-5">
         <OpsMetric label="Expiries, last 7 days" value={number(baseline.expiries.last7Days)} detail={`${number(baseline.expiries.total)} unclaimed asks expired in the window.`} />
-        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No referrer decision in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept or pass.`} />
+        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No referrer decision in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept, pass or decline.`} />
         <OpsMetric label="90th percentile decision" value={hours(baseline.decisionLatency.p90Hours)} detail="The slow tail a seeker actually feels." />
         <OpsMetric label="External referrers active, 7 days" value={number(baseline.externalReferrers.activeLast7Days)} detail={`${number(baseline.externalReferrers.activeInWindow)} in the whole window. Operator domains excluded.`} />
         <OpsMetric label="Referred within 7 days" value={baseline.referredWithin7DaysPct === undefined ? "—" : `${number(baseline.referredWithin7DaysPct)}%`} detail="Share of asks first marked Referred within 7 days of first visibility (D-038-B north star)." />
@@ -83,7 +83,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
         <div className="grid min-w-0 gap-5">
           <OpsPanel icon={CreditCard} title="Paying subscribers" subtitle={showTrial ? "Wallets on a paid plan, and Free wallets inside the one-time reverse trial." : "Wallets on a paid plan."}>
             <div className="mt-4 grid gap-3 gdesk:grid-cols-2">
-              <OpsMetric label="Paid plans" value={number(baseline.subscribers.paid)} detail="Any plan other than Free." />
+              <OpsMetric label="Paid plans" value={number(baseline.subscribers.paid)} detail="A paid plan in force now: an active plan or a cancelled one still inside its paid term." />
               {showTrial ? <OpsMetric label="In reverse trial" value={number(baseline.subscribers.trialing)} detail={REVERSE_TRIAL_ON_OFFER ? `Free wallet inside its ${REVERSE_TRIAL.days}-day window.` : "Free wallet inside a trial window while the trial is not on offer (D-051): check how it started."} /> : null}
             </div>
             {baseline.subscribers.byPlan.length ? (

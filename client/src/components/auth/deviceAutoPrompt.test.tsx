@@ -445,8 +445,30 @@ describe("D-510 device prompt orchestration", () => {
     expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
+  it("asks for no ceremony nonce when Google's own script did not load", async () => {
+    // Noise reduction (19 Dec 2026): a headless or blocked browser never gets the GSI script, so the ceremony
+    // request could only go nowhere. The visitor still hears the load-failed message, and no request is made.
+    const { storage } = fixture();
+    const notify = vi.fn();
+    const navigate = vi.fn();
+    const fetchMock = vi.fn(async () => { throw new Error("unexpected fetch"); });
+    vi.stubGlobal("fetch", fetchMock);
+    const script = document.createElement("script");
+    script.src = GOOGLE_ONE_TAP_SCRIPT_SRC;
+    document.head.appendChild(script);
+    const run = maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com", navigate, notify,
+    });
+    await Promise.resolve();
+    script.dispatchEvent(new Event("error"));
+    await run;
+    expect(notify).toHaveBeenCalledWith(ONE_TAP_LOAD_FAILED);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("shows the server's reason when the One Tap ceremony cannot start", async () => {
     const { storage } = fixture();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
     const notify = vi.fn();
     await maybeRunDeviceAutoPrompt({
@@ -458,6 +480,7 @@ describe("D-510 device prompt orchestration", () => {
 
   it("fails quietly when the background One Tap ceremony request cannot reach SkipWait before any prompt", async () => {
     const { storage } = fixture();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     const notify = vi.fn();
     await maybeRunDeviceAutoPrompt({
@@ -550,6 +573,12 @@ describe("D-510 device prompt orchestration", () => {
 describe("One Tap failure toast keeps the destination (D-1451)", () => {
   async function failureToastAction(pathname: string, search: string) {
     const { storage } = fixture();
+    // Noise reduction (19 Dec 2026): the flow now loads Google's own script before it asks for a ceremony nonce, so a
+    // browser without the script never reaches the server at all. These three tests are about the SERVER-unavailable
+    // message and the destination kept with it, so the script has to be present for them to get there. The no-script
+    // path has its own test above ("asks for no ceremony nonce when Google's own script did not load"). No assertion
+    // here changes.
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
     const toastError = vi.spyOn(toast, "error").mockImplementation(() => "toast-id" as never);
     const navigate = vi.fn();
