@@ -94,3 +94,4 @@ login, identity, privacy, legal-text or ranking-order change.
 ## Status
 
 - REFER-verify-company-context: todo — registered by CEO review (D-1012) — 2026-12-21.
+- REFER-verify-company-context: in progress — GPT-6 Astra · ffd4 — 2026-12-28 — branch agent/queue/refer-verify-company-context
