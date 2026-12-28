@@ -1,6 +1,6 @@
 # WARM-paths-inline-targets: the /warm-paths result-card links and message toggle are 18–28 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9800.md) · `agent/queue/warm-paths-inline-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9966.md) · `agent/queue/warm-paths-inline-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone who reads their own LinkedIn `Connections.csv` on `/warm-paths` and sees matches at companies gets result cards whose four per-company controls are 18–28 px tall, under the owner's 44x44 phone target rule: the company-name heading link (28 px), a person's profile link (18 px), the "Ask for a referral at \<Company\>" (or "Or create a one-time link on My referrals") link (20 px) and the "Show the message" toggle (28 px) — while the card's "Copy a message for \<Company\>" button beside them is a 44 px GoalButton.
 
