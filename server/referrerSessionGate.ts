@@ -11,7 +11,7 @@
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, NextFunction, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
@@ -43,15 +43,18 @@ export type ReferrerSessionEmployment =
   | { readonly managed: false }
   | { readonly managed: true; readonly snapshot: CurrentReferrerEmploymentSnapshot };
 /** undefined = no guard configured (legacy); null = guard read failed and must fail closed. */
-export type EmploymentLookup = { configured: false } | { configured: true; employment: ReferrerSessionEmployment | null };
+export type EmploymentLookup =
+  | { configured: false }
+  | { configured: true; employment: ReferrerSessionEmployment | null; unreadable?: boolean };
 
 async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<EmploymentLookup> {
   if (!deps.readEmployment) return { configured: false };
   try {
     return { configured: true, employment: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
   } catch {
-    // An unreadable employment guard grants no referrer power.
-    return { configured: true, employment: null };
+    // An unreadable employment guard grants no referrer power. `unreadable` keeps that failure
+    // distinguishable from a refusal, so it is never reported as "confirm your work email".
+    return { configured: true, employment: null, unreadable: true };
   }
 }
 
@@ -230,23 +233,32 @@ async function hasFreshPasswordSession(req: Request, identity: GateIdentity, dep
   return freshPasswordSession(session.credentialOpenId, identity, deps, employment);
 }
 
+/** pass, refused, or unavailable: the guard could not be read, so nothing was decided either way. */
+export type ReferrerSessionVerdict = "pass" | "refused" | "unavailable";
+
 /**
  * PERF-company-access-2s: `mark` names where the verdict's time went (the employment read opens a transaction, so it
  * is the step that would hold a connection). It is timing only: the checks and their order are unchanged.
  */
-export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {
+export async function referrerSessionVerdict(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<ReferrerSessionVerdict> {
   // Timing only, and generic so a step can return the employment lookup as well as a verdict: the helper records how
-  // long a step took and hands back exactly what the step returned. Typing it to boolean made the employment step
-  // (which returns EmploymentLookup) unassignable once the gate started resolving the identity once, per #6556.
+  // long a step took and hands back exactly what the step returned.
   const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     try { return await run(); } finally { mark?.(name, performance.now() - started); }
   };
   const employment = await timed("employment", async () => employmentFor(identity, deps));
-  return (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)))
+  const passed = (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)))
     || (await timed("session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)))
     || (await timed("session-password", () => hasFreshPasswordSession(req, identity, deps, employment)))
     || (await timed("session-stepup", () => hasFreshStepUp(identity, deps, employment)));
+  if (passed) return "pass";
+  return employment.configured && employment.unreadable ? "unavailable" : "refused";
+}
+
+export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {
+  return (await referrerSessionVerdict(req, identity, deps, mark)) === "pass";
+}
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */
@@ -281,6 +293,8 @@ export function readableAsRequestId(raw: unknown): boolean {
 
 /** Where the /access verdict finds the gate's answer for its own request (privateReferralRoutes reads it). */
 export const REFERRER_SESSION_LOCAL = "referrerSessionPasses";
+/** Where the /access verdict finds an unreadable guard, so it is never reported as code-required. */
+export const REFERRER_SESSION_UNAVAILABLE_LOCAL = "referrerSessionUnavailable";
 
 /**
  * PERF-referral-access-2300: the identity the gate already resolved for this request. The /access handler used to
@@ -293,7 +307,7 @@ export const REFERRER_GATE_IDENTITY_LOCAL = "referrerGateIdentity";
  * Installs the gate in front of every listed route and the /access verdict.
  * Register it before the routers it guards: Express runs these first.
  */
-export function installReferrerSessionGate(app: Express, deps: { resolveIdentity: (req: Request) => Promise<GateIdentity | undefined>; gate: ReferrerSessionGateDeps | (() => Promise<ReferrerSessionGateDeps>); onDenied?: (req: Request, identity: GateIdentity) => void; onError?: (error: unknown, req: Request) => void }): void {
+export function installReferrerSessionGate(app: Express, deps: { resolveIdentity: (req: Request) => Promise<GateIdentity | undefined>; gate: ReferrerSessionGateDeps | (() => Promise<ReferrerSessionGateDeps>); onDenied?: (req: Request, identity: GateIdentity) => void; onUnavailable?: (req: Request, identity: GateIdentity) => void; onError?: (error: unknown, req: Request) => void }): void {
   let resolved: Promise<ReferrerSessionGateDeps> | undefined;
   const gateDeps = () => (resolved ??= typeof deps.gate === "function" ? deps.gate() : Promise.resolve(deps.gate));
   const guard = (route: ReferrerRoute) => async (req: Request, res: Response, next: NextFunction) => {
@@ -310,7 +324,10 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
       if (!identity) return next();
       const gate = await gateDeps();
       if (route.when === "referrer_actor" && !(await gate.isReferrerOfRequest?.(identity.account.id, Number(req.params.requestId)) ?? true)) return next();
-      if (await referrerSessionPasses(req, identity, gate, timingMarksFor(res))) return next();
+      const verdict = await referrerSessionVerdict(req, identity, gate, timingMarksFor(res));
+      if (verdict === "pass") return next();
+      // A guard that could not be read is not a refusal: answer retryable, never "confirm your work email".
+      if (verdict === "unavailable") { deps.onUnavailable?.(req, identity); return res.status(503).json(gateUnavailableBody()); }
       deps.onDenied?.(req, identity);
       return res.status(403).json(workEmailCodeRequiredBody());
     } catch (error) {
@@ -325,8 +342,12 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
       const identityStarted = performance.now();
       const identity = await deps.resolveIdentity(req);
       markTiming(res, "identity", performance.now() - identityStarted);
-      if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
-      if (identity) res.locals[REFERRER_SESSION_LOCAL] = await referrerSessionPasses(req, identity, await gateDeps(), timingMarksFor(res));
+      if (identity) {
+        res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
+        const verdict = await referrerSessionVerdict(req, identity, await gateDeps(), timingMarksFor(res));
+        res.locals[REFERRER_SESSION_LOCAL] = verdict === "pass";
+        res.locals[REFERRER_SESSION_UNAVAILABLE_LOCAL] = verdict === "unavailable";
+      }
     } catch (error) {
       deps.onError?.(error, req);
       res.locals[REFERRER_SESSION_LOCAL] = false;

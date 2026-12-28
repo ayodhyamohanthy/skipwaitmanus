@@ -24,6 +24,8 @@ const CAPTURE_DIR = process.env.RSEARCH_CAPTURE_DIR ? join(ROOT, process.env.RSE
 const WIDTHS = [{ label: "1280", width: 1280, height: 900 }, { label: "390", width: 390, height: 844 }] as const;
 const E2E_JWT_SECRET = process.env.E2E_JWT_SECRET || "e2e-only-session-secret-not-used-anywhere-else";
 const SEEDED_SESSION_EPOCH = "2000-01-01 00:00:00";
+/** The entry's own words for a count it could not read (client/src/pages/goal/referrer/FindCandidates.tsx). */
+const COUNT_UNAVAILABLE_COPY = "We could not load the candidate count";
 const PRIVACY_SENTENCE = "If you turn on “Let verified employees find me”, eligible verified employees can find the job-profile details you approve (role, level, experience, skills, location or remote preference, roles of interest and optional pitch, with job function and notice period used only for matching), excluding companies you select and employers linked to your verified work emails; you can turn discovery off at any time, search cards do not include your name, photo, email, current employer or resume, information you write may still identify you, and accepting an interest does not unlock your name or resume before that employee accepts your referral request.";
 
 function freePort(): Promise<number> {
@@ -280,6 +282,14 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       // does not trip the per-IP window between widths. CI uses UTC; the product rate limiter has its own unit suite.
       await pool.execute("DELETE FROM workEmailOtpRateLimits WHERE limiterKey LIKE 'stepup-%'");
       stepUp(await sessionCookie(referrerContext), referrerEmail);
+      // D-057 §0b.5: the gate's own verdict, asserted before the page. A refusal must name itself here
+      // instead of surfacing as copy drift three assertions later.
+      const accessVerdict = await referrerContext.request.get(`${origin}/api/company-referrals/access?referrerSearch=1`);
+      expect(accessVerdict.status(), "the stepped-up referrer's /access").toBe(200);
+      const verdictBody = (await accessVerdict.json()) as { verifiedCompanyAccess?: boolean; codeRequired?: boolean; referrerSearchAvailable?: boolean };
+      expect(verdictBody.verifiedCompanyAccess, "the referrer is verified at its seeded company").toBe(true);
+      expect(verdictBody.codeRequired, "the referrer's own step-up proof passes the session gate").not.toBe(true);
+      expect(verdictBody.referrerSearchAvailable, "the entry mounts for this viewer").toBe(true);
 
       const referrerPage = await referrerContext.newPage();
       await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -290,7 +300,18 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await referrerPage.goto(`${origin}/referrer-home`);
       const entry = referrerPage.getByTestId("find-candidates-entry");
       await expect(entry).toBeVisible({ timeout: 25_000 });
-      await expect(entry).toContainText(`${activeConsentCount} people want to work at your company`, { timeout: 15_000 });
+      // A slow count is not a failure and a failed one is not copy drift. Wait for the count, and if the entry
+      // says the read failed, fail on that sentence rather than on the copy it did not print.
+      const expectedCount = `${activeConsentCount} people want to work at your company`;
+      const countDeadline = Date.now() + 25_000;
+      let entryText = "";
+      while (Date.now() < countDeadline) {
+        entryText = await entry.innerText();
+        if (entryText.includes(expectedCount)) break;
+        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed: ${entryText.replace(/\s+/g, " ").trim()}`);
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      expect(entryText, "the entry prints the consented count").toContain(expectedCount);
       expect(await entry.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
       results.push({ state: "referrer-home", width: viewport.width, overflow: await overflowOf(referrerPage), a11y: await a11yViolations(referrerPage) });
       await capture(referrerPage, `referrer-home-${viewport.label}`);
@@ -382,6 +403,52 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       mkdirSync(CAPTURE_DIR, { recursive: true });
       writeFileSync(join(CAPTURE_DIR, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
     }
+    await pool.end();
+    server.child.kill("SIGTERM");
+  }
+});
+
+test("RSEARCH-release: a candidate count that cannot be read is named, and the retry recovers it", async ({ newContext }) => {
+  test.setTimeout(180_000);
+  const server = await startReleaseServer();
+  const origin = server.origin;
+  const pool = localPool();
+  try {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 8);
+    const company = await seedCompany(pool, suffix, "count");
+    const referrerContext = await newContext();
+    const referrerEmail = `rita.${suffix}.count@${company.domain}`;
+    const referrer = await seedPerson(referrerContext, origin, pool, "Rita Count", referrerEmail);
+    await pool.execute(
+      "INSERT INTO profiles (userId, accountType, company, workEmailDomain, workEmailVerifiedAt, isOnboarded, referralCapacity, paused) VALUES (?, 'referrer', ?, ?, ?, 1, 3, 0) ON DUPLICATE KEY UPDATE accountType='referrer', company=VALUES(company), workEmailDomain=VALUES(workEmailDomain), workEmailVerifiedAt=VALUES(workEmailVerifiedAt), isOnboarded=1, paused=0",
+      [referrer.userId, company.name, company.domain, new Date()],
+    );
+    await pool.execute("DELETE FROM workEmailOtpRateLimits WHERE limiterKey LIKE 'stepup-%'");
+    stepUp(await sessionCookie(referrerContext), referrerEmail);
+
+    const page = await referrerContext.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The count's own request fails once; every later attempt is the real read. The gate is untouched, so this
+    // journey proves the failure is named and retryable rather than that the read was blocked.
+    let attempts = 0;
+    await page.route("**/api/referrer-search/aggregate", async route => {
+      attempts += 1;
+      if (attempts === 1) { await route.abort("failed"); return; }
+      await route.fallback();
+    });
+    await page.goto(`${origin}/referrer-home`);
+    const entry = page.getByTestId("find-candidates-entry");
+    await expect(entry).toBeVisible({ timeout: 25_000 });
+    // Named, and not the descriptive sentence that used to stand in for a failed read.
+    await expect(entry).toContainText(COUNT_UNAVAILABLE_COPY, { timeout: 20_000 });
+    await expect(entry).not.toContainText("Opted-in people chose to be found");
+    // Retrying is possible, and it recovers the real answer for this run.
+    await entry.getByRole("button", { name: "Try again" }).click();
+    await expect(entry).not.toContainText(COUNT_UNAVAILABLE_COPY, { timeout: 20_000 });
+    await expect(entry).toContainText(/people want to work at your company|No opted-in candidates at your company yet/, { timeout: 20_000 });
+    expect(attempts, "the retry asked the server again").toBeGreaterThan(1);
+    await referrerContext.close();
+  } finally {
     await pool.end();
     server.child.kill("SIGTERM");
   }

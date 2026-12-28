@@ -11,12 +11,12 @@ import {
   REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION,
   type ReferrerSearchFilters,
 } from "../shared/referrerSearch";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { AGENT_BEARER_RE } from "./agentGrantAuth";
 import { ENV } from "./_core/env";
 import { getDb, getVerifiedWorkEmailAccess } from "./db";
 import {
-  defaultReferrerSessionGateDeps, referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps,
+  defaultReferrerSessionGateDeps, referrerSessionVerdict, type GateIdentity, type ReferrerSessionGateDeps,
 } from "./referrerSessionGate";
 import {
   createDrizzleReferrerSearchStore, decideSeekerReferrerSearchInterest, disableReferrerSearchWeeklyNote,
@@ -164,7 +164,10 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
     if (!identity) { res.status(401).json({ error: SIGN_IN_REQUIRED }); return null; }
     const access = await getAccess(identity.account.id);
     if (!access) { res.status(403).json({ error: VERIFY_REQUIRED }); return null; }
-    if (!await referrerSessionPasses(req, identity, await loadGate())) {
+    const verdict = await referrerSessionVerdict(req, identity, await loadGate());
+    // An unreadable session guard is retryable, not a work-email refusal: the person's code is confirmed.
+    if (verdict === "unavailable") { reportUnavailable(res); return res.status(503).json(gateUnavailableBody()); }
+    if (verdict !== "pass") {
       res.status(403).json(workEmailCodeRequiredBody());
       return null;
     }
