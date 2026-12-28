@@ -276,6 +276,23 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText(/Verified referrers: not reported · Available now: not reported · Paused or full: not reported/)).toBeTruthy();
   });
 
+  // D-4100 (ADMIN-baseline-referred-missing-zero): a week whose older answer omits the
+  // optional referredWithin7Days field must read as not reported ("—"), never a measured 0.
+  it("shows a dash, not zero, for a week without referredWithin7Days (D-4100)", async () => {
+    const weekWithout = { weekStart: "2026-08-24", asks: 40, accepted: 12, passed: 9, expired: 5, declined: 0, withdrawn: 2, waiting: 12, uncovered: 4 };
+    const older = {
+      ...BASELINE,
+      weeks: [weekWithout, { ...BASELINE.weeks[0], weekStart: "2026-08-31", referredWithin7Days: 0 }],
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Baseline by UTC week" });
+    const absentCells = within(within(table).getByRole("row", { name: /2026-08-24/ })).getAllByRole("cell");
+    expect(absentCells[absentCells.length - 1].textContent).toBe("—");
+    const zeroCells = within(within(table).getByRole("row", { name: /2026-08-31/ })).getAllByRole("cell");
+    expect(zeroCells[zeroCells.length - 1].textContent).toBe("0");
+  });
+
   it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
     const older = {
       ...BASELINE,
