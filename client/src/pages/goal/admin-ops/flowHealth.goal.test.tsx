@@ -115,7 +115,7 @@ const signupSplit = (total: number) => ({
 });
 
 type Key = "health" | "revenue" | "signup" | "domains";
-function stub(overrides: Partial<Record<Key, Reply | (() => Promise<Reply>)>> = {}) {
+function stub(overrides: Partial<Record<Key, Reply | (() => Reply | Promise<Reply>)>> = {}) {
   const pick = (key: Key, fallback: Reply): Promise<Reply> | Reply => {
     const value = overrides[key];
     return typeof value === "function" ? value() : value ?? fallback;
