@@ -344,7 +344,7 @@ function SignedInFindCandidates() {
     return (
       <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
-        <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton></GoalNextStep></div>
+        <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/referrer/find-candidates")}`}>Verify your work email</Link></GoalButton></GoalNextStep></div>
       </div>
     );
   }

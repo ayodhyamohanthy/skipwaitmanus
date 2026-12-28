@@ -24,7 +24,7 @@ const report = {
   generatedAt: "2026-12-14T08:00:00.000Z",
   window: { weekStart: "2026-12-07", weekEndExclusive: "2026-12-14T00:00:00.000Z" },
   catalog: {
-    state: "ok", openJobs: 1234, readableCompanies: 6, freshMatchingCompanies: 4,
+    state: "ok", openJobs: 1234, readableCompanies: 6, freshMatchingCompanies: 4, countMismatchCompanies: 1, dueNotSweptCompanies: 1,
     oldestReadAt: "2026-12-11T11:15:00.000Z", newestReadAt: "2026-12-14T07:45:00.000Z",
     countries: [{ code: "IN", name: "India", openJobs: 1100 }, { code: "US", name: "United States", openJobs: 200 }],
     jobsWithoutCountry: 35,
@@ -93,7 +93,7 @@ describe("Jobs coverage on /admin", () => {
     expect(screen.getByText(/Successful source reads/).textContent).toContain("2026-12-11 11:15:00 UTC to 2026-12-14 07:45:00 UTC");
     expect(screen.getByText(/Previous full UTC week/).textContent).toContain("2026-12-07 to 2026-12-13");
     expect(screen.getByText(/Fresh matches now/).textContent).toContain("4 of 9 (44.44%)");
-    expect(screen.getByText(/any verified source.*one hour.*normalized read/i).textContent).toMatch(/does not prove.*full careers site/i);
+    expect(screen.getByText(/each source's own sweep interval.*normalized read/i).textContent).toMatch(/proves every registered source.*full careers site/i);
     expect(screen.getByText(/outside the readable catalog stay in the denominator/i)).toBeTruthy();
   });
 
@@ -257,7 +257,7 @@ describe("Jobs coverage on /admin", () => {
 
   it("reports a genuinely empty inventory and a measured zero share with its actual sample size", async () => {
     renderPanel({ ...report, catalog: {
-      state: "ok", openJobs: 0, readableCompanies: 0, freshMatchingCompanies: 0, jobsWithoutCountry: 0,
+      state: "ok", openJobs: 0, readableCompanies: 0, freshMatchingCompanies: 0, countMismatchCompanies: 0, dueNotSweptCompanies: 0, jobsWithoutCountry: 0,
       oldestReadAt: null, newestReadAt: null, countries: [], providers: [], failureHistory: "unavailable",
     }, topSearched: { state: "ok", matchingCompanies: 0, sampleSize: 3, share: 0 } });
     expect(await screen.findByText(/No open jobs in the catalog/)).toBeTruthy();

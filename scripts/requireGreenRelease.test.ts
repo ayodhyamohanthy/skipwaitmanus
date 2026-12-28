@@ -1628,6 +1628,41 @@ describe("require-green-release.mjs --schema-skew as a process", () => {
     child.stderr.on("data", d => { out += d; });
     child.on("close", code => resolve({ code, out }));
   });
+  // REL-schema-skew-validating-wait (D-1510): /api/health/ready answers HTTP 503 with a state body while a
+  // container roll hands traffic to an instance whose schema validation has not passed yet.
+  const serveReady = (handler: (read: number) => { status: number; body: unknown }) => {
+    let reads = 0;
+    const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+      if (!req.url?.startsWith("/api/health/ready")) {
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end("{}");
+        return;
+      }
+      const { status, body } = handler(reads++);
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    });
+    return new Promise<{ base: string; reads: () => number; close: () => void }>(resolve => server.listen(0, "127.0.0.1", () => resolve({
+      base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      reads: () => reads,
+      close: () => server.close(),
+    })));
+  };
+  const skewRepo = () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    write(dir, { "shared/jobCatalog.ts": schemaSkewJobCatalog(true, true) });
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "api");
+    const apiSha = git(dir, "rev-parse", "HEAD");
+    return { dir, webSha, apiSha };
+  };
 
   it("refuses a skewed pair with both commits, the file and the field, and passes when the API matches", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
@@ -1670,6 +1705,35 @@ describe("require-green-release.mjs --schema-skew as a process", () => {
       expect(refused.code).toBe(1);
       expect(refused.out).toContain("REL-api-schema-skew");
       expect(refused.out).toMatch(/live API commit could not be read/);
+    } finally { s.close(); }
+  });
+
+  it("waits through the validating 503 of an API container roll and compares once the API is ready", async () => {
+    const { dir, webSha, apiSha } = skewRepo();
+    const validating = { ok: false, state: "validating", service: "skipwait-api" };
+    const ready = { ok: true, state: "ready", service: "skipwait-api", commitSha: apiSha };
+    const s = await serveReady(read => (read < 3 ? { status: 503, body: validating } : { status: 200, body: ready }));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base, SCHEMA_SKEW_WAIT_SECONDS: "5" });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toContain("shared/jobCatalog.ts");
+      expect(refused.out).toMatch(/lastSeenAt/);
+      expect(s.reads()).toBe(4);
+    } finally { s.close(); }
+  });
+
+  it("fails closed with the state and the wait window named when the API stays validating", async () => {
+    const { dir, webSha } = skewRepo();
+    const validating = { ok: false, state: "validating", service: "skipwait-api" };
+    const s = await serveReady(() => ({ status: 503, body: validating }));
+    try {
+      const started = Date.now();
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base, SCHEMA_SKEW_WAIT_SECONDS: "0.05" });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toMatch(/HTTP 503 "validating" after \d+ ms/);
+      expect(Date.now() - started).toBeLessThan(10_000);
     } finally { s.close(); }
   });
 });

@@ -722,3 +722,43 @@ deliberate-off decision**. No new row is needed.
   `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
 - **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
   `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.21 December 28 recount (CEO review stand-in, D-481 focus): no dark switch; seven row notes still called the nine-switch features dark (D-481, D-1505)
+
+Recounted on main `0e3a39628`, 161 commits after §5.20's `3bf6b75e3`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**, and no switch value changed
+in these 161 commits (the diff of `wrangler.jsonc`, `.env.example`, `.github/workflows/deploy-pages.yml`, `shared/`,
+`server/` and `client/src/` for switch assignments is empty).
+
+- **The defect this recount found is in seven board-facing row notes, not in a switch.** `RELEASE-nine-switches`
+  (`2dee7b0a9`, 23 Dec 2026, owner order: "all nine built-but-off features go live") set nine switches `true` in
+  `wrangler.jsonc:114-121` and the client build env, and §5.15 recorded that their owner rows stay open for acceptance
+  proofs and the owner yes, not for a flip that already happened. Seven of those rows still told the queue the switch
+  was off and the flip pending: `PRIVACY-erasure-release` (`0151`: "ERASURE_COMPLETION_ENABLED stays false"),
+  `AGENT-PAY-release` (`0192`: "return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED"), `PUSH-notifications` (`0224`:
+  "WEB_PUSH_ENABLED stays false until …"), `REASONS-coach-release` (`0318`: "REASONS_COACH_ENABLED stays false"),
+  `D-057-referrer-continuity.release` (`0848`: "both creation switches stay false"),
+  `D-057-referrer-continuity.employment-release` (`0849`, `todo`: "switch off until then") and
+  `QA-demo-test-billing-release` (`1120`: "absent from wrangler.jsonc vars"). Every one of those switches is `"true"` in
+  `wrangler.jsonc:114-121` today. Each of the seven row notes now carries a D-1505 correction naming the switch that is
+  already on and what actually remains (the acceptance proof and, where recorded, the owner's conditions); the three
+  titles that named the flip as the action (`0151`, `0192`, `1120`) now state the remaining work. No row status,
+  dependency, ownership or switch changed.
+- **Off in production — unchanged from §5.20.** `ENABLE_ADMIN_BOOTSTRAP` is off by design (`wrangler.jsonc:87`);
+  `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`) are `GROUP-release`
+  (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is `REASONS-coach-release` (owner; the server flag is
+  on), the deliberate hide §5.14 records. Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE` (`shared/planCatalog.ts:99`),
+  `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`), `REFERRER_PURCHASES_ENABLED`
+  (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED` (`server/db.ts:6301`), `HSTS_PRELOAD`
+  (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Finishing rows.** `FREE-credits-card-release` is `owner` with its D-1259 correction; the other rows keep §5.20's
+  status (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`,
+  `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`,
+  `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` todo).

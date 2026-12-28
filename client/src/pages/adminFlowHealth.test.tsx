@@ -83,7 +83,7 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     // Durations with their sample size, and no invented number when unsampled.
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
     expect(screen.getByText("40 h")).toBeTruthy();
-    expect(screen.getByText("2 asks with an accept or pass.")).toBeTruthy();
+    expect(screen.getByText("2 asks with an accept, pass or decline.")).toBeTruthy();
     // Coverage, including the paused-or-full column and the D-037 supply caption.
     expect(screen.getByText("Verified coverage by company")).toBeTruthy();
     // acme.com appears in coverage, demand and the funnel's own coverage gaps — assert presence, not uniqueness.
@@ -108,6 +108,17 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText(/The baseline is unavailable in this session/)).toBeTruthy());
     expect(screen.queryByText("Week of")).toBeNull();
+  });
+
+  it("states the in-force paid-plan rule on the Paid plans metric, not the old 'any plan other than Free' rule (D-1315)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/admin/revenue")) return { ok: true, json: async () => ({ revenue: { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: "" } }) };
+      return { ok: true, json: async () => ({ health, baseline }) };
+    }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Paying subscribers")).toBeTruthy());
+    expect(screen.queryByText("Any plan other than Free.")).toBeNull();
+    expect(screen.getByText("A paid plan in force now: an active plan or a cancelled one still inside its paid term.")).toBeTruthy();
   });
 
   it("leaves the reverse trial out while it is not on offer, unless a wallet is inside one anyway (D-051)", async () => {

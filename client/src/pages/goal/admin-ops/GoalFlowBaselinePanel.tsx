@@ -23,6 +23,8 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const demandSummary = baseline.demandSummary;
   // D-1351: the full waiting-demand list when the answer carries it; older answers fall back to the top-12 slice.
   const fullDemand = baseline.demandAll ?? baseline.demand;
+  // D-1480: the full verified-coverage list when the answer carries it; older answers fall back to the top-12 slice.
+  const fullCoverage = baseline.coverageAll ?? baseline.coverage;
   const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
@@ -56,7 +58,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-4 gdesk:grid-cols-5">
         <OpsMetric label="Expiries, last 7 days" value={number(baseline.expiries.last7Days)} detail={`${number(baseline.expiries.total)} unclaimed asks expired in the window.`} />
-        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No referrer decision in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept or pass.`} />
+        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No referrer decision in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept, pass or decline.`} />
         <OpsMetric label="90th percentile decision" value={hours(baseline.decisionLatency.p90Hours)} detail="The slow tail a seeker actually feels." />
         <OpsMetric label="External referrers active, 7 days" value={number(baseline.externalReferrers.activeLast7Days)} detail={`${number(baseline.externalReferrers.activeInWindow)} in the whole window. Operator domains excluded.`} />
         <OpsMetric label="Referred within 7 days" value={baseline.referredWithin7DaysPct === undefined ? "—" : `${number(baseline.referredWithin7DaysPct)}%`} detail="Share of asks first marked Referred within 7 days of first visibility (D-038-B north star)." />
@@ -64,15 +66,15 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-[1.25fr_.75fr]">
         <OpsPanel icon={UsersRound} title="Verified coverage by company" subtitle="Verified referrers, how many of them can take an ask now (unpaused, below capacity), and how much demand is waiting.">
-          {baseline.coverage.length === 0 ? (
+          {fullCoverage.length === 0 ? (
             <OpsNote>No company has a verified referrer yet. That is the supply gap, not a measurement error.</OpsNote>
           ) : (
             <>
-              <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
+              <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={fullCoverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
               <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
               <p className="mt-2 text-g-meta text-g-ink-2">{referrerTotals}</p>
-              {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
-                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
+              {coverageSummary && coverageSummary.totalCompanies > fullCoverage.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(fullCoverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
               ) : null}
               {domainFamilyNote}
             </>
@@ -81,7 +83,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
         <div className="grid min-w-0 gap-5">
           <OpsPanel icon={CreditCard} title="Paying subscribers" subtitle={showTrial ? "Wallets on a paid plan, and Free wallets inside the one-time reverse trial." : "Wallets on a paid plan."}>
             <div className="mt-4 grid gap-3 gdesk:grid-cols-2">
-              <OpsMetric label="Paid plans" value={number(baseline.subscribers.paid)} detail="Any plan other than Free." />
+              <OpsMetric label="Paid plans" value={number(baseline.subscribers.paid)} detail="A paid plan in force now: an active plan or a cancelled one still inside its paid term." />
               {showTrial ? <OpsMetric label="In reverse trial" value={number(baseline.subscribers.trialing)} detail={REVERSE_TRIAL_ON_OFFER ? `Free wallet inside its ${REVERSE_TRIAL.days}-day window.` : "Free wallet inside a trial window while the trial is not on offer (D-051): check how it started."} /> : null}
             </div>
             {baseline.subscribers.byPlan.length ? (
