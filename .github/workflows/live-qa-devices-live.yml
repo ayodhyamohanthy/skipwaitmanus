@@ -224,6 +224,10 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          # HOME-unconfirmed-zero PROOF: the stale-home instrument has to run on the iPhone too. Until now only the
+          # Android step was wired to `stale`, so every reading it produced was an Android reading, and a platform's
+          # reading belongs to that platform.
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
         # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier had never been green, and every failure was a timeout at a
         # different step on a different device each night - the shape of sessions competing rather than five defects.
         # `serial=1` runs the same journeys on the same devices one at a time: green means the matrix was contention, and
