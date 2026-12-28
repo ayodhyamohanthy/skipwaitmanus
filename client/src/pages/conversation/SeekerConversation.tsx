@@ -285,7 +285,7 @@ export function SeekerConversation(props: Props) {
                     placeholder="Write a reply…"
                     aria-label="Message"
                     maxLength={3000}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:h-12 max-gdesk:min-w-[10rem]"
                   />
                   <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
                 </div>
