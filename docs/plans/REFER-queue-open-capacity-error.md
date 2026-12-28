@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-queue-open-capacity-error: registered — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7225 — 2026-12-28 — branch docs/ceo-review-refer-queue-open-capacity-error-20261228
+- REFER-queue-open-capacity-error: in progress — ZCode · 7c39 — 2026-12-28 — branch agent/queue/refer-queue-open-capacity-error
