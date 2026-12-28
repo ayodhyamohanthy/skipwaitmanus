@@ -50,4 +50,4 @@
 
 ## Status
 
-- WARM-paths-inline-targets: in progress — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/warm-paths-inline-targets
+- WARM-paths-inline-targets: done — 32998de5b — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/warm-paths-inline-targets — `GoalWarmPaths.tsx`: the company-name heading links in both cards gain `max-gdesk:min-h-11 max-gdesk:min-w-11`; the person profile links, the Ask / one-time-link controls and the Show-the-message summaries gain `g-hit` (44px phone hit area via `::after`, desktop boxes unchanged); red-first pins in `warmPaths.test.tsx` and `warmSources.test.tsx` failed before (missing hit-area class) and pass after (19/19); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local fixture probe at 390x844 shows every result-card control at 44px (0 under 44, no overflow), 1280x900 keeps the heading at 28px and the same desktop boxes; live readback pending deploy (unverified).
