@@ -1053,7 +1053,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never a client secret");
   });
 
-  it("documents the agent connected-assistants routes and the truthful acting sentence (D-443, D-1954)", () => {
+  it("documents the agent connected-assistants routes and the truthful acting sentence (D-443, D-2311)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("listing and disconnecting that person's own connected assistants, listing and revoking their personal API tokens and reading their assistant activity through the grant surface");

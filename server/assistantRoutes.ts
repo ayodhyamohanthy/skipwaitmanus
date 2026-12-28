@@ -25,7 +25,7 @@ import type { AgentAssistantActivityEvent } from "../shared/seekerAgents";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend } from "./agentSendApproval";
 
 /**
- * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the person's own connected-assistants, token
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person's own connected-assistants, token
  * and activity response views, shared with the agent routes so both answer the same shapes.
  */
 export const assistantConnectionsView = (connections: AssistantConnection[]) => ({ connections });

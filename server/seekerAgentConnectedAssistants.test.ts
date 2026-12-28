@@ -1,4 +1,4 @@
-// AGENT-ACT-connected-assistants (D-443 (2), D-1954): an agent acting for a signed-in person reads
+// AGENT-ACT-connected-assistants (D-443 (2), D-2311): an agent acting for a signed-in person reads
 // the grant owner's own connected assistants, personal API tokens and assistant activity, and can
 // disconnect a connection or revoke a token through the same assistant store and owner-scoped
 // rules the person's /assistants routes use. The two writes need the existing `send` scope; the
@@ -136,7 +136,7 @@ const getTokens = (app: express.Express) => auth(request(app).get("/api/agent/v1
 const deleteToken = (app: express.Express, id: string | number = 21) => auth(request(app).delete(`/api/agent/v1/assistants/tokens/${id}`));
 const getActivity = (app: express.Express) => auth(request(app).get("/api/agent/v1/assistants/activity"));
 
-describe("shared connected-assistants schemas and errors (D-443 (2), D-1954)", () => {
+describe("shared connected-assistants schemas and errors (D-443 (2), D-2311)", () => {
   it("validates the strict connection, token, activity and revoked responses and exposes the four sentences", () => {
     expect(agentAssistantConnectionsResponseSchema.parse({ connections: CONNECTIONS })).toEqual({ connections: CONNECTIONS });
     expect(agentAssistantConnectionsResponseSchema.safeParse({ connections: [{ ...CONNECTIONS[0], extra: true }] }).success).toBe(false);
@@ -165,7 +165,7 @@ describe("shared connected-assistants schemas and errors (D-443 (2), D-1954)", (
   });
 });
 
-describe("connected-assistants routes: switch off (D-443 (2), D-1954)", () => {
+describe("connected-assistants routes: switch off (D-443 (2), D-2311)", () => {
   it("answers 404 on all five routes while the agent switch is off, before identity or store work", async () => {
     const off = makeApp({ enabled: false });
     for (const res of [
@@ -186,7 +186,7 @@ describe("connected-assistants routes: switch off (D-443 (2), D-1954)", () => {
   });
 });
 
-describe("GET /api/agent/v1/assistants/connections|tokens|activity (D-443 (2), D-1954)", () => {
+describe("GET /api/agent/v1/assistants/connections|tokens|activity (D-443 (2), D-2311)", () => {
   it("reads the grant owner's own connections, tokens and activity with no-store and the person route's fields", async () => {
     const app = makeApp();
     const connections = await getConnections(app.app);
@@ -245,7 +245,7 @@ describe("GET /api/agent/v1/assistants/connections|tokens|activity (D-443 (2), D
   });
 });
 
-describe("DELETE /api/agent/v1/assistants/connections/:id and tokens/:id (D-443 (2), D-1954)", () => {
+describe("DELETE /api/agent/v1/assistants/connections/:id and tokens/:id (D-443 (2), D-2311)", () => {
   it("disconnects a connection and revokes a token for the grant owner with the send scope", async () => {
     const app = makeApp();
     const disconnected = await deleteConnection(app.app, 11);
@@ -325,7 +325,7 @@ describe("DELETE /api/agent/v1/assistants/connections/:id and tokens/:id (D-443 
   });
 });
 
-describe("connected-assistants auth refusals (D-443 (2), D-1954)", () => {
+describe("connected-assistants auth refusals (D-443 (2), D-2311)", () => {
   it("refuses a missing, invalid, revoked, expired, paused or over-cap grant without touching the store", async () => {
     const missing = makeApp();
     expect((await request(missing.app).get("/api/agent/v1/assistants/connections")).status).toBe(401);

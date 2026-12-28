@@ -1117,7 +1117,7 @@ export type SeekerAgentRouteDeps = {
   }>>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
   /**
-   * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the person's own connected assistants,
+   * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person's own connected assistants,
    * personal API tokens and assistant activity (`listAssistantConnections`, `disconnectAssistant`,
    * `listAssistantTokens`, `revokeAssistantToken`, `listAssistantActivity` in server/db.ts), always
    * on the grant owner's user id; the same owner-scoped 404 sentences and response shapes the
@@ -7014,7 +7014,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  // ---- AGENT-ACT-connected-assistants (D-443 (2), D-1954): the grant owner's own connected assistants ----
+  // ---- AGENT-ACT-connected-assistants (D-443 (2), D-2311): the grant owner's own connected assistants ----
   // Same assistant store, owner-scoped 404 sentences and response shapes the person's /assistants
   // routes use. Any live grant lists the grant owner's own connections, personal API tokens (prefix
   // only, never the plaintext) and assistant activity; disconnecting a connection or revoking a

@@ -1293,7 +1293,7 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       submit: (userId: number, appId: number) => submitDeveloperAppForReview(userId, appId),
     },
     /**
-     * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the person's own connected assistants,
+     * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person's own connected assistants,
      * personal API tokens and assistant activity (`listAssistantConnections`, `disconnectAssistant`,
      * `listAssistantTokens`, `revokeAssistantToken`, `listAssistantActivity`), always on the grant
      * owner's user id; the same owner-scoped 404 sentences and response shapes the person's

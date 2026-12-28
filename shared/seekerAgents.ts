@@ -1368,13 +1368,13 @@ export const AGENT_ERROR = {
   pushStaleGeneration: "These notification settings changed. Read them again and retry.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
   pushOperationConflict: "This operation was already used for different settings",
-  /** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the connection is not one of the grant owner's own connected assistants (the person route's own 404 sentence). */
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the connection is not one of the grant owner's own connected assistants (the person route's own 404 sentence). */
   assistantConnectionNotFound: "This assistant is not connected to your account",
-  /** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the token is not one of the grant owner's own personal API tokens (the person route's own 404 sentence). */
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the token is not one of the grant owner's own personal API tokens (the person route's own 404 sentence). */
   assistantTokenNotFound: "This token is not in your account",
-  /** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): disconnecting an assistant or revoking a personal API token needs the `send` scope. */
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): disconnecting an assistant or revoking a personal API token needs the `send` scope. */
   assistantScope: "This agent cannot manage your connected assistants",
-  /** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
   assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
   pushSubscriptionOffInvalid: "Check the notification settings and try again",
@@ -1402,7 +1402,7 @@ export const agentPushSettingsResponseSchema = z.strictObject({
 export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;
 
 /**
- * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as
  * the agent route answers them — the same fields the person's /assistants page shows (id, provider,
  * appName, scopes, status, lastUsedAt, connectedAt). Never another account's row.
  */
@@ -1422,7 +1422,7 @@ export const agentAssistantConnectionsResponseSchema = z.strictObject({
 export type AgentAssistantConnectionsResponse = z.infer<typeof agentAssistantConnectionsResponseSchema>;
 
 /**
- * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the grant owner's own personal API tokens as
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own personal API tokens as
  * the agent route answers them — id, name, prefix, lastUsedAt and createdAt only. The plaintext
  * token is shown once when created in the person's own session and never appears in a read.
  */
@@ -1440,7 +1440,7 @@ export const agentAssistantTokensResponseSchema = z.strictObject({
 export type AgentAssistantTokensResponse = z.infer<typeof agentAssistantTokensResponseSchema>;
 
 /**
- * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the grant owner's own assistant activity as
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own assistant activity as
  * the agent route answers it — the same whitelist the person's /api/assistants/activity route
  * returns (action, outcome, resourceType, metadata, createdAt), newest first, own rows only.
  */
@@ -1457,7 +1457,7 @@ export const agentAssistantActivityResponseSchema = z.strictObject({
 });
 export type AgentAssistantActivityResponse = z.infer<typeof agentAssistantActivityResponseSchema>;
 
-/** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the person route's own disconnect/revoke result. */
+/** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person route's own disconnect/revoke result. */
 export const agentAssistantRevokedResponseSchema = z.strictObject({
   revoked: z.literal(true),
   id: z.number().int().positive(),
