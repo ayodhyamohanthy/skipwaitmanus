@@ -370,12 +370,28 @@ function writeSeed(stdout) {
  */
 function seedSuspendedReviewer(env) {
   return new Promise((resolve, reject) => {
-    const child = spawn("pnpm", ["exec", "tsx", "scripts/seed-suspended-reviewer.ts", "--apply", "--provision"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("pnpm", ["exec", "tsx", "scripts/seed-suspended-reviewer.ts", "--apply", "--provision"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", chunk => { stdout += chunk; });
+    let settled = false;
+    // The fixture script keeps its database pool open after it finishes, exactly like seed-test-accounts, so waiting for
+    // its exit waits forever and the webServer never comes up (run 52290881268: every shard timed out at 120s). The
+    // completion line is the signal; the process group is stopped after it, as the account seeder already does.
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+      if (error) { reject(error); return; }
+      resolve();
+    };
+    const timer = setTimeout(() => finish(new Error(`the suspended-reviewer fixture did not finish in 90s: ${stderr.slice(0, 300)}`)), 90_000);
+    child.stdout.on("data", chunk => {
+      stdout += chunk;
+      if (/^(Seeded:|Already seeded:)/m.test(stdout)) finish();
+    });
     child.stderr.on("data", chunk => { stderr += chunk; });
-    child.on("exit", code => code === 0 ? resolve() : reject(new Error(`the suspended-reviewer fixture failed: ${(stderr || stdout).slice(0, 500)}`)));
+    child.on("exit", code => finish(code === 0 ? undefined : new Error(`the suspended-reviewer fixture failed: ${(stderr || stdout).slice(0, 500)}`)));
   });
 }
 
