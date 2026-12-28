@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-revenue-legacy-site",
   "branch": "agent/queue/admin-revenue-legacy-site",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1550",
   "dependsOn": [],
   "epic": "ROADMAP",
