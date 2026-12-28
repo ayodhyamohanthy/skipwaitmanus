@@ -179,6 +179,24 @@ describe("/history/:token (public verified work history page)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("gives the What is SkipWait? link a 44px phone hit area in the loaded state", async () => {
+    fetchMock.mockResolvedValueOnce(json({ entries: ENTRIES }));
+    render(<GoalVerifiedHistoryPublic />);
+    await screen.findByRole("heading", { name: "Verified work history." });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
+  });
+
+  it("gives the What is SkipWait? link a 44px phone hit area in the unavailable state", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "not_available" }, 404));
+    render(<GoalVerifiedHistoryPublic />);
+    await screen.findByRole("heading", { name: "This work history link is not available." });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
+  });
+
   it("retries a network error and reports offline", async () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     fetchMock.mockResolvedValueOnce(json({ error: "temporarily_unavailable" }, 503));
