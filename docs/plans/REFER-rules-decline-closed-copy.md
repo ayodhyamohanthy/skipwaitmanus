@@ -43,3 +43,7 @@
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm vitest run client/src/pages/referralConversation.test.tsx client/src/components/referrer/claimedReview.test.tsx client/src/pages/referrer.otp.test.tsx client/src/pages/myCompanyInbox.postRules.test.tsx` and required CI on the exact head pass.
 - Readback at 390x844 and 1280x900 on the three routes with mocked answers in the server's shape: `{ status: "declined" }` shows the closed sentence/notice; `{ status: "passed" }` keeps the open sentence/notice; 0 horizontal overflow.
 - No server, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
+
+## Status
+
+- REFER-rules-decline-closed-copy: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/refer-rules-decline-closed-copy.
