@@ -6,6 +6,7 @@ import { PASS_REOPENED_EMAIL_LINE } from "../shared/alertCopy";
 import { AskReconfirmError, DuplicatePostRequestError, PostRulesAnswersInvalidError, PostRulesAnswersRequiredError, PostRulesChangedError, VouchAnswerConflict, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, type VouchBasis } from "../shared/referralVouch";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
+import { JOIN_COVERAGE_NOTICE_ENABLED, joinCoverageNotice } from "../shared/joinCoverageNotice";
 import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -35,7 +36,7 @@ import express, { type Express, type Request, type Response as ExpressResponse }
 import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK, validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
-import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, getReferralShareCardState, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
+import { seekersWithOpenRequestsAtCompany, getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, getReferralShareCardState, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
 import type { CreateCompanyReferralInput, ReferrerImpactSummary } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { sendReferrerReviewEmail } from "./referrerReviewEmail";
@@ -184,6 +185,8 @@ export type PrivateReferralRouteDeps = {
   setSeekerAlertPaused?: (userId: number, alertId: number, paused: boolean) => Promise<unknown>;
   deleteSeekerAlert?: (userId: number, alertId: number) => Promise<{ deleted: boolean; id: number }>;
   notifySeekerAlertsForCompany?: (companyDomain: string) => Promise<{ notified: number }>;
+  /** JOIN-coverage-notice: who has an open request waiting at a company (server/db.ts). */
+  seekersWithOpenRequestsAtCompany?: (companyDomain: string, excludeUserId?: number) => Promise<Array<{ userId: number; email: string | null }>>;
   /** Directory name/initials for row company domains (server/companyDirectory.ts). */
   resolveCompanyIdentities?: CompanyIdentityLookup;
   reconcileExpiredPendingReferrals?: (userId: number, nowMs?: number) => Promise<{ expiredRequestIds: number[] }>;
@@ -385,6 +388,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     return rows.map(row => byRow.get(row) ?? row);
   };
   const notifyInApp = (userId: number | undefined, title: string, body: string) => { if (!userId) return; void deps.createNotification?.(userId, "status", title, body).catch(() => undefined); };
+  // JOIN-coverage-notice: a verified employee joining is its own event, and the seeker waiting at that company hears the
+  // fact and nothing more (the copy rule lives beside the sentences in shared/joinCoverageNotice.ts). Same two legs as
+  // the claim handler - the in-app notice and the best-effort email - so the two events behave alike. Fail-soft: a join
+  // notice never breaks enrollment.
+  const notifyJoinCoverage = async (companyDomain: string | undefined, joiningUserId: number) => {
+    if (!JOIN_COVERAGE_NOTICE_ENABLED || !companyDomain) return;
+    try {
+      const seekers = await (deps.seekersWithOpenRequestsAtCompany ?? seekersWithOpenRequestsAtCompany)(companyDomain, joiningUserId);
+      const notice = joinCoverageNotice(companyDomain);
+      for (const seeker of seekers) {
+        notifyInApp(seeker.userId, notice.title, notice.body);
+        if (seeker.email) notifyEmail(seeker.userId, notice.subject, notice.html);
+      }
+    } catch { /* a join notice never breaks enrollment */ }
+  };
   const notifyEmail = (userId: number | undefined, subject: string, html: string) => { void (async () => { if (!userId) return; const email = await deps.getUserEmailById?.(userId); if (!email) return; await deps.sendEmail?.({ to: email, subject, html }); })().catch(() => undefined); };
   // Block enforcement is availability-safe: if the check itself fails (e.g. the
   // userBlocks table is absent in an environment), private access stays
@@ -1037,6 +1055,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         record({ actorUserId: identity.account.id, action: "work_email.enrolled", outcome: "success", resourceType: "profile", companyDomain: completed.workEmailDomain, metadata: { verification: "server_otp_receipt", replayed: completed.replayed } });
         if (completed.reward.rewarded) record({ actorUserId: identity.account.id, action: "company_coverage.rewarded", outcome: "success", resourceType: "coverage_invitation", companyDomain: completed.workEmailDomain, metadata: { tokenCount: completed.reward.tokenCount ?? 0 } });
         try { await (deps.notifySeekerAlertsForCompany ?? notifySeekerAlertsForCompanyDomain)(completed.workEmailDomain); } catch { /* alerts never break enrollment */ }
+        await notifyJoinCoverage(completed.workEmailDomain, identity.account.id);
         return res.json({ verified: true, workEmailDomain: completed.workEmailDomain, reward: completed.reward });
       }
       const profile = await deps.saveVerifiedWorkEmail(identity.account.id, verifiedEmail.emailAddress);
@@ -1045,6 +1064,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       record({ actorUserId: identity.account.id, action: "work_email.enrolled", outcome: "success", resourceType: "profile", companyDomain: profile?.workEmailDomain ?? undefined, metadata: { verification: "email_code" } });
       if (reward.rewarded) record({ actorUserId: identity.account.id, action: "company_coverage.rewarded", outcome: "success", resourceType: "coverage_invitation", companyDomain: profile?.workEmailDomain ?? undefined, metadata: { tokenCount: reward.tokenCount ?? 0 } });
       if (profile?.workEmailDomain) { try { await (deps.notifySeekerAlertsForCompany ?? notifySeekerAlertsForCompanyDomain)(profile.workEmailDomain); } catch { /* alerts never break enrollment */ } }
+      await notifyJoinCoverage(profile?.workEmailDomain ?? undefined, identity.account.id);
       res.json({ verified: true, workEmailDomain: profile?.workEmailDomain, reward });
     } catch (error) {
       const message = error instanceof Error ? error.message : "We could not verify your work email";
