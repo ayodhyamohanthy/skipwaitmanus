@@ -729,6 +729,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      // QA-device-queue-route: on the iPhone 16 Pro Max (run 52200703922, build ec9e09781) the referrer's /inbox answered
+      // with the referrer home - "Review the referral requests waiting for you. Open referral queue" and a counter of 3 -
+      // so the row was one tap deeper than this step assumed and the locator below never saw it. Take the route a person
+      // takes when the home offers it: tap the queue. /inbox stays the fallback for a referrer whose inbox does list rows.
+      const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
+      if (await queue.isVisible().catch(() => false)) await queue.click();
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
       await queued.click();
