@@ -43,4 +43,4 @@
 
 ## Status
 
-- WALL-quiet-links-target: in progress — DeepSeek · 3da6 — 2026-12-29 — branch agent/queue/wall-quiet-links-target
+- WALL-quiet-links-target: done — 41931013f — DeepSeek · 3da6 — 2026-12-29 — branch agent/queue/wall-quiet-links-target; added `g-hit` to the four quiet anchors in `client/src/pages/goal/discovery/GoalWall.tsx` (labels, hrefs, `canShareDrive` gates and layout unchanged); red-first test in `client/src/pages/goal/discovery/discovery.goal.test.tsx` failed before (class list lacked `g-hit`) and passes after (42/42); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main `399771a5b`; local Vite fixture probe at 390x844, 320x568 and 1280x900: `g-hit` present, `::after` content `""`, hit box 217.6x44 and 85.7x44 (44px tall), 0 horizontal overflow, 0 page errors; unverified: live readback on https://skipwait.me/wall after landing (landing held while live release is red).
