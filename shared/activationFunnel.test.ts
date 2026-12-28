@@ -835,6 +835,7 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
     expect(withoutSaves.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: false, count: null, conversionPct: null });
     expect(withoutSaves.drawerCounts?.steps.find(step => step.key === "ask_drafted_from_search")?.count).toBe(7);
     const withSaves = build(counterRows, {
+      authEvents: [signIn(1, at(3))],
       draftSaves: [{ actorUserId: 1, createdAt: at(1), role: "user", userSuspended: false, personSuspended: false }],
     });
     expect(withSaves.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: true, count: 1 });
