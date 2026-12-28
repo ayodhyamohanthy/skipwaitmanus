@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const REAL_PAGE_BUDGET_MS = 2500;
 // Promote this persisted setting only after the fixed route set has a passing baseline.
-export const PERF_BUDGET_MODE = "report";
+export const PERF_BUDGET_MODE = "enforce";
 
 const modeSchema = z.enum(["report", "enforce"]);
 const keySchema = z.string().max(64).regex(/^[a-z][a-z0-9-]*$/);
