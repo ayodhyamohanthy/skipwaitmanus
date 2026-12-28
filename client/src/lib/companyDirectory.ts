@@ -3,13 +3,14 @@
 // the shared Zod contract here, and screens read it through React Query.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyDetailResponseSchema, companyDirectoryResponseSchema, companySlugFromDomain, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
+import { apiFetch } from "@/lib/apiFetch";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedExplore } from "@/lib/explorePrefetch";
 
 export type { PublicCompany } from "@shared/companies";
 
 export const COMPANY_DIRECTORY_ERROR = "We could not load companies. Check your connection and try again.";
-const COMPANY_ERROR = "We could not load this company. Check your connection and try again.";
+export const COMPANY_ERROR = "We could not load this company. Check your connection and try again.";
 
 /** The slug is not a listed company: render the app's 404, never retry. */
 export class CompanyNotFoundError extends Error {}
@@ -22,7 +23,10 @@ export const companyDirectoryKeys = {
 async function getJson(path: string, fallback: string, prefetched?: Promise<Response | null> | null): Promise<{ status: number; payload: Record<string, unknown> }> {
   let response: Response | null = prefetched ? await prefetched : null;
   if (!response) {
-    try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+    // READ-DEADLINE: the directory read is bounded, so a server that never answers lands in the
+    // caller's error branch with its Try again instead of leaving the company door on a skeleton
+    // for good (client/src/lib/apiFetch.ts).
+    try { response = await apiFetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
   }
   if (response.status === 404) return { status: 404, payload: {} };
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
