@@ -5623,6 +5623,22 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
 }
 
+/**
+ * REFER-claimed-review-passed-state (D-4250): the caller's own private pass on a request, so the
+ * claimed-review page shows its passed state after a reload or a reopened request email link.
+ * Scoped to this account's own pass row (requestId, referrerId = userId); returns only whether the
+ * request is still open, never request detail, seeker identity, note or file data.
+ */
+export async function getReferrerPassedRequestState(userId: number, requestId: number): Promise<{ stillOpen: boolean } | undefined> {
+  const db = await getDb(); if (!db) return undefined;
+  const rows = await db.select({ status: referralRequests.status })
+    .from(referralRequestPasses)
+    .innerJoin(referralRequests, eq(referralRequests.id, referralRequestPasses.referralRequestId))
+    .where(and(eq(referralRequestPasses.referralRequestId, requestId), eq(referralRequestPasses.referrerId, userId)))
+    .limit(1);
+  return rows[0] ? { stillOpen: rows[0].status === "pending" } : undefined;
+}
+
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const result = await db.insert(referralAttachments).values({ ownerId, ...input });
