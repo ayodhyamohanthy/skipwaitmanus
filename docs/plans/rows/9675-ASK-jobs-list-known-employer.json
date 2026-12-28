@@ -13,6 +13,13 @@
   "owns": [
     "server/jobLinkPreview.ts",
     "server/jobLinkPreview.test.ts",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/jobLinkPrefill.ts",
+    "client/src/pages/explore/findModel.ts",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/ask.test.tsx",
+    "client/src/pages/explore/jobLinkPrefill.test.tsx",
+    "client/src/pages/explore/findModel.test.ts",
     "docs/plans/ASK-jobs-list-known-employer.md",
     "docs/plans/rows/9675-ASK-jobs-list-known-employer.json"
   ],
