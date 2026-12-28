@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-bonus-source-link-target: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-bonus-source-link-target-20261228
+- REFER-bonus-source-link-target: in progress — DeepSeek V4.1 Flash 1214 · 1a0a — 2026-12-28 — branch agent/queue/refer-bonus-source-link-target
