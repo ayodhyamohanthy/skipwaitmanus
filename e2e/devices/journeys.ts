@@ -804,11 +804,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             view.fetch = function patchedFetch(input: unknown, init?: unknown) {
               const url = typeof input === "string" ? input : String((input as { url?: string })?.url ?? input);
               if (!url.includes("/api/referrer/home-bundle")) return original.call(window, input, init);
-              state.hits += 1;
-              return Promise.resolve(new Response(JSON.stringify({ inboxNew: { requests: [] }, inboxSaved: { requests: [] } }), {
-                status: 200,
-                headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-              }));
+              // The real bundle, with only its waiting rows emptied. A hand-built body is rejected by the page's own
+              // bundleSchema, and the page then falls back to an ordinary read - which is exactly what run 52266106289
+              // measured: two patched responses, and a card showing the real count because the schema refused them.
+              return original.call(window, input, init).then(response => response.clone().json().then((raw: unknown) => {
+                const body = raw as { inboxNew?: { requests: unknown[] }; inboxSaved?: { requests: unknown[] } };
+                state.hits += 1;
+                if (Array.isArray((body as { inboxNew?: { requests?: unknown[] } })?.inboxNew?.requests)) {
+                  state.rows = (body as { inboxNew: { requests: unknown[] } }).inboxNew.requests.length;
+                }
+                if (body?.inboxNew) body.inboxNew.requests = [];
+                if (body?.inboxSaved) body.inboxSaved.requests = [];
+                return new Response(JSON.stringify(body ?? {}), {
+                  status: response.status,
+                  headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+                });
+              }).catch(() => response));
             };
           } catch {
             // A page patch that cannot install leaves the context route below as the only mechanism, and the run records
@@ -873,6 +884,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         // At settle the card may still be checking, or it may print a count it was actually served. The doctored bundle
         // served 0 and the confirming read serves the real rows; anything else is a count the app invented.
         const settledValue = staleValue(staleSettled);
+        if (staleRealRows < 0 && stalePage.rows >= 0) staleRealRows = stalePage.rows;
         const allowed = [0, staleRealRows].filter(value => value >= 0);
         if (settledValue !== null && !staleChecking(staleSettled) && !allowed.includes(settledValue)) {
           throw new Error(`stale-home instrument: at settle the card printed ${settledValue}, which is neither the`
