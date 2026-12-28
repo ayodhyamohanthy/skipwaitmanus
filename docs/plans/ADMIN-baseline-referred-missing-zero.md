@@ -50,3 +50,4 @@
 ## Status
 
 - ADMIN-baseline-referred-missing-zero: todo — registered by CEO review, ZCode DeepSeek · e86c, 28 Dec 2026 — weekly "Referred ≤7d" absent-field dash only.
+- ADMIN-baseline-referred-missing-zero: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/admin-baseline-referred-missing-zero.
