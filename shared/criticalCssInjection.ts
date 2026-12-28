@@ -15,7 +15,7 @@
  * loaded yet - and the sheet's utilities, components and theme layers outrank it once they arrive, which is the
  * order the sheet declares for itself.
  */
-function inLayerBase(css: string): string {
+export function inLayerBase(css: string): string {
   return `@layer base{${css}}`;
 }
 
