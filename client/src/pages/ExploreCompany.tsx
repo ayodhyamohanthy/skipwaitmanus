@@ -33,6 +33,7 @@ import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCo
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 import { CompanyReplySignal } from "./explore/CompanyReplySignal";
@@ -315,12 +316,16 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
 // returns today; the `shown` shape is taller, so the first company with real averages grows the
 // section rather than shifting it, and that growth is not covered by this reservation.
 function Responsiveness({ slug }: { slug: string }) {
-  const { data, isPending } = useCompanyResponseSignal(slug);
+  // PERF-below-fold-reads (owner, 28 Dec 2026): the box above is reserved from the first paint, so what waits for the
+  // reader to approach is the read, not the element. This section sits above the jobs list and costs nothing on the
+  // critical path now, and it still cannot move the list when the answer lands.
+  const [section, inView] = useInViewOnce<HTMLElement>();
+  const { data, isPending } = useCompanyResponseSignal(slug, inView);
   if (!COMPANY_RESPONSE_SIGNAL) return null;
   const waiting = !data && isPending;
   if (!data && !waiting) return null;
   return (
-    <section className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness" aria-busy={waiting || undefined}>
+    <section ref={section} className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness" aria-busy={waiting || undefined}>
       <h2 className={EYEBROW}>{COMPANY_SIGNAL_COPY.intro}</h2>
       {!data ? (
         <>
