@@ -29,6 +29,7 @@ import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "./otpPolicy";
 import { isPassReasonCode, passReasonSeekerLabel } from "../shared/passReasons";
 import { randomUUID } from "node:crypto";
 import { resolveTrustedClientIp } from "./_core/trustedClientIp";
+import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { requestIp } from "./_core/passwordLimits";
 import { answerCodeLimit } from "./_core/otpCheckAnswer";
 import type { OtpVerifyResult } from "./workEmailOtp";
@@ -1473,9 +1474,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(/not in your account/i.test(message) ? 404 : 500).json({ error: message });
     }
   });
-  const loadAccess = async (userId: number): Promise<ReferrerAccessResponse> => {
+  const loadAccess = async (userId: number, mark?: TimingMark): Promise<ReferrerAccessResponse> => {
+    const profileStarted = performance.now();
     const access = await deps.getVerifiedWorkEmailAccess?.(userId);
+    mark?.("profile", performance.now() - profileStarted);
+    const directoryStarted = performance.now();
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
+    if (access) mark?.("directory", performance.now() - directoryStarted);
     return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
@@ -1497,12 +1502,18 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const gated = res.locals[REFERRER_GATE_IDENTITY_LOCAL] as Awaited<ReturnType<typeof deps.resolveIdentity>> | undefined;
       const identity = gated ?? await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
-      const body = await loadAccess(identity.account.id);
+      // PERF-company-access-2s: the steps below answer on the Server-Timing header (app;dur + one entry each) so a
+      // device run says which one holds the 2.2 s. Timing only: the reads and their order are unchanged.
+      const accessStarted = performance.now();
+      const body = await loadAccess(identity.account.id, timingMarksFor(res));
+      markTiming(res, "access-total", performance.now() - accessStarted);
       // BUG-3154/BUG-3347: only the home's separate-endpoint fallback asks for the availability verdicts.
+      const availabilityStarted = performance.now();
       const [openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         req.query.openReferrals === "1" && body.verifiedCompanyAccess ? openReferralsAvailableFor(body) : Promise.resolve(undefined),
         req.query.referrerSearch === "1" && body.verifiedCompanyAccess ? referrerSearchAvailableFor(identity.account.id, body) : Promise.resolve(undefined),
       ]);
+      if (req.query.openReferrals === "1" || req.query.referrerSearch === "1") markTiming(res, "availability", performance.now() - availabilityStarted);
       // D-057 §0b.5: the session gate (installed before this router) leaves its answer for this request.
       const sessionPasses: unknown = res.locals[REFERRER_SESSION_LOCAL];
       const extras = {
@@ -1518,9 +1529,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const readInboxList = async (scope: "new" | "completed") => {
         try { return await loadInbox(identity.account.id, scope); } catch { return null; }
       };
+      const inboxStarted = performance.now();
       const [inboxNew, inboxCompleted] = inboxWanted && body.verifiedCompanyAccess && sessionPasses === true
         ? await Promise.all([readInboxList("new"), readInboxList("completed")])
         : [null, null];
+      if (inboxWanted) markTiming(res, "inbox", performance.now() - inboxStarted);
       res.set("Cache-Control", "private, no-store");
       res.json({
         ...body, ...extras,
