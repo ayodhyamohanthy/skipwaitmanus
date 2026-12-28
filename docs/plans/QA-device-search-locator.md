@@ -45,4 +45,4 @@
 
 ## Status
 
-- QA-device-search-locator: todo — registered by CEO review (D-085, D-515 stand-in, open GitHub issues with no queue row), 28 Dec 2026, main `e8237a84c`; no implementation yet.
+- QA-device-search-locator: in progress — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/qa-device-search-locator
