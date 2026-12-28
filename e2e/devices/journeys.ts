@@ -24,7 +24,7 @@ import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyClea
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import {
   clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, nextStepReading, offlineNavigation,
-  pageAudit, performance, report, tapTargets, watchPerformance,
+  pageAudit, performance, recordFailures, report, tapTargets, watchPerformance,
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
@@ -32,6 +32,14 @@ import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability"
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
+
+/**
+ * The failed requests of the step now running, attached once per journey from `recordFailures(page)` and read by
+ * `step`, which is where a break is reported. The error line then names the request the browser saw fail, instead of
+ * only what the page said about it: on the ios-small send-ask break the page showed two error banners and named no
+ * request at all, and the artifact could not say whether the POST was never sent or sent and never answered.
+ */
+let failedRequests: ReturnType<typeof recordFailures> | null = null;
 
 /**
  * DEVICE-driver (owner, 24 Dec 2026): an HTTP call the journey makes as the signed-in browser must not run inside
@@ -138,6 +146,11 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
+    // What the browser saw fail during this step, read before anything else: a request that never answered and a
+    // request that answered 500 are different defects, and the page's own copy cannot tell them apart.
+    failedRequests?.stop();
+    const failed = failedRequests?.read() ?? [];
+    failedRequests = null;
     // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
     // actually showed at the break, and where it was.
     const seen = await page.locator("body").innerText({ timeout: 5_000 })
@@ -150,7 +163,8 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .map(meta => `${meta.getAttribute("name") ?? meta.getAttribute("property")}=${(meta.getAttribute("content") ?? "").slice(0, 40)}`)
       .slice(0, 4).join(" | ")).catch(() => "");
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
-      + ` [page build: ${build || "no commit meta on the page"}]`);
+      + ` [page build: ${build || "no commit meta on the page"}]`
+      + ` [failed requests: ${failed.map(entry => entry.value).join(" ; ")}]`);
   }
 }
 
@@ -462,6 +476,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+    failedRequests = recordFailures(page);
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
