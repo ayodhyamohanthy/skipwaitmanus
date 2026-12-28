@@ -28,6 +28,11 @@ export type KitCheckout = {
   buyPass: (card: PassCardCopy) => Promise<void>;
 };
 
+// RECOVERY-pending-local (28 Dec 2026): the pending record lives in localStorage, not sessionStorage. On 28 Dec a
+// TEST buyer paid, the webhook never came, and the return screen said "still confirming" forever because the record
+// was gone with the tab - so the recovery the screen exists for never ran. A closed tab, a reopened browser or a
+// different device can no longer erase the only pointer to a checkout the buyer has already paid for. The record is
+// small, carries no money and no secret, and is cleared the moment recovery settles it.
 const PENDING_CHECKOUT_KEY = "skipwait.pending-chargebee-checkout";
 
 export type PendingCheckout = { hostedPageId: string; role: Role; kind: "pack" | "plan" };
@@ -35,7 +40,7 @@ export type PendingCheckout = { hostedPageId: string; role: Role; kind: "pack" |
 /** The checkout the pending-return screen reconciles if the webhook is late. */
 export function readPendingCheckout(): PendingCheckout | null {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(PENDING_CHECKOUT_KEY) ?? "null");
+    const saved = JSON.parse(window.localStorage.getItem(PENDING_CHECKOUT_KEY) ?? "null");
     if (typeof saved?.hostedPageId !== "string" || saved.hostedPageId.length === 0) return null;
     if (saved.role !== "job_seeker" && saved.role !== "referrer") return null;
     return { hostedPageId: saved.hostedPageId, role: saved.role, kind: saved.kind === "plan" ? "plan" : "pack" };
@@ -45,7 +50,7 @@ export function readPendingCheckout(): PendingCheckout | null {
 }
 
 export function clearPendingCheckout() {
-  try { window.sessionStorage.removeItem(PENDING_CHECKOUT_KEY); } catch { /* storage optional */ }
+  try { window.localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch { /* storage optional */ }
 }
 
 /** Buy flow for one pack or pass: sign-in first, then the server decides before any provider call. */
@@ -67,7 +72,7 @@ export function useKitCheckout(input: { role: Role; currency: CatalogCurrency; i
       const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; checkoutUrl?: string; hostedPageId?: string };
       if (response.ok && typeof payload.checkoutUrl === "string") {
         // The pending-return screen reconciles this checkout if the webhook is late.
-        try { window.sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ hostedPageId: payload.hostedPageId ?? "", role: input.role, kind })); } catch { /* storage optional */ }
+        try { window.localStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ hostedPageId: payload.hostedPageId ?? "", role: input.role, kind })); } catch { /* storage optional */ }
         openChargebeeCheckout(payload.checkoutUrl);
         return;
       }

@@ -31,7 +31,7 @@ vi.mock("@/lib/trpc", () => ({ trpc: {
 } }));
 vi.mock("@/lib/paymentRoute", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/paymentRoute")>()), browserPaymentRoute: () => "USD" as const }));
 beforeEach(() => { auth.isLoaded = true; auth.isSignedIn = true; auth.openSignIn.mockClear(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.history.pushState({}, "", "/"); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.pushState({}, "", "/"); });
 
 // GO-LIVE-1: /plans also reads the public live catalog (GET /api/plans/catalog, no checkout).
 const ACCOUNT_GETS = ["/api/credits/summary", "/api/plans/catalog", "/api/company-referrals/mine", "/api/companies"];
@@ -46,7 +46,7 @@ describe("default banded plans payment recovery (D-042)", () => {
 
   function pendingCheckout(role: "job_seeker" | "referrer") {
     const pending = { hostedPageId: "synthetic-existing-pass", role, kind: "plan" as const };
-    window.sessionStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify(pending));
+    window.localStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify(pending));
     return pending;
   }
 
