@@ -235,7 +235,10 @@ async function hasFreshPasswordSession(req: Request, identity: GateIdentity, dep
  * is the step that would hold a connection). It is timing only: the checks and their order are unchanged.
  */
 export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {
-  const timed = async (name: string, run: () => Promise<boolean>): Promise<boolean> => {
+  // Timing only, and generic so a step can return the employment lookup as well as a verdict: the helper records how
+  // long a step took and hands back exactly what the step returned. Typing it to boolean made the employment step
+  // (which returns EmploymentLookup) unassignable once the gate started resolving the identity once, per #6556.
+  const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     try { return await run(); } finally { mark?.(name, performance.now() - started); }
   };
