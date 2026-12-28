@@ -297,3 +297,31 @@ describe("the home counts an ask the referrer opened and has not decided", () =>
     expect(screen.queryByText("No referral requests right now.")).toBeNull();
   });
 });
+
+describe("HOME-unconfirmed-zero", () => {
+  const bundle = (saved: unknown[] | null) => ({
+    access: { verified: true, domain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
+    preferences: { referralCapacity: 3, preferAreas: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false },
+    verifiedAt: iso(Date.now() - 20 * DAY), profileCapacity: 3, impact: null,
+    fresh: [], saved, completed: [], hasEverReviewed: true, thankYous: null,
+    monthlyCapacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3, state: "active" },
+    profileHandle: null,
+  }) as unknown as ReferrerHomeData;
+
+  it("does not confirm a zero the caller could not stand behind", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now(), { confirmed: false }).waitingConfirmed).toBe(false);
+  });
+
+  it("confirms a zero a read made on this visit returned", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now(), { confirmed: true }).waitingConfirmed).toBe(true);
+  });
+
+  it("still confirms a zero for a caller that cannot tell, and always confirms a non-zero", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now()).waitingConfirmed).toBe(true);
+    expect(deriveReferrerHome(bundle([ask(41, Date.now() - DAY)]), Date.now(), { confirmed: false }).waitingConfirmed).toBe(true);
+  });
+
+  it("never confirms a zero when the saved read failed", () => {
+    expect(deriveReferrerHome(bundle(null), Date.now(), { confirmed: true }).waitingConfirmed).toBe(false);
+  });
+});
