@@ -78,14 +78,23 @@ jobs:
     outputs:
       changed: ${{ steps.served.outputs.changed }}
       sha: ${{ steps.served.outputs.sha }}
+      api_sha: ${{ steps.served.outputs.api_sha }}
     steps:
       # QA-device-no-republish (owner, 27 Dec 2026): the web deploy republishes the API's commit, so five deploy
       # completions in one hour can all serve the same page build - and each one bought a device run that could only
       # read what the last one had already read, 10 to 20 plan minutes at a time. A post-deploy run now starts only
-      # when the served page build differs from the one the last successful device run tested, recorded as a commit
+      # when the served build differs from the one the last successful device run tested, recorded as a commit
       # status on that build. The nightly and a manual dispatch always run: the first is the coverage cadence, the
       # second is a person asking for a specific build.
-      - name: Decide whether this served build needs a device run
+      #
+      # QA-device-pair-gate (owner, 28 Dec 2026): the gate is keyed on BOTH halves, the served page build and the
+      # served API commit, because one half can move without the other and the pair is what a device reads. Measured
+      # on 28 Dec 2026: the page's git-commit meta is the API sha baked in at the last Deploy Web build, so it lags
+      # the API by the web queue depth - 46 to 60 minutes on one cycle, about two on the next. A page-only gate would
+      # therefore either wait for a web deploy after an API-only change, or pass on a page still paired with an API
+      # that has since been replaced. Each half records its own commit status, so the pair is proven by two statuses
+      # on two shas: device/served-build on the page build, device/api-build on the API commit.
+      - name: Decide whether this served build pair needs a device run
         id: served
         shell: bash
         env:
@@ -95,24 +104,32 @@ jobs:
           set -euo pipefail
           served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
             | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
-          if [ -z "${served:-}" ]; then
-            echo "::error::could not read the served build; refusing to decide what to test"
+          api=$(curl -fsS --max-time 15 https://skipwait.me/api/health \
+            | grep -o '"commitSha":"[0-9a-f]\{7,\}"' | head -1 | sed 's/.*:"//; s/"$//')
+          if [ -z "${served:-}" ] || [ -z "${api:-}" ]; then
+            echo "::error::could not read the served build pair (page '${served:-}' api '${api:-}'); refusing to decide what to test"
             exit 1
           fi
-          echo "served build: $served"
+          echo "served page build: $served"
+          echo "served api commit: $api"
           echo "sha=$served" >> "$GITHUB_OUTPUT"
+          echo "api_sha=$api" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" != "workflow_run" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::$EVENT run: always proceeds"
             exit 0
           fi
-          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+          tested_page=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
             --jq '[.[]|select(.context=="device/served-build" and .state=="success")]|length' || echo 0)
-          if [ "${tested:-0}" != "0" ]; then
+          tested_api=$(gh api "repos/$GITHUB_REPOSITORY/commits/$api/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/api-build" and .state=="success")]|length' || echo 0)
+          if [ "${tested_page:-0}" != "0" ] && [ "${tested_api:-0}" != "0" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
+            echo "::notice::page $served and api $api have both already been tested on a device; this deploy republished the pair, so there is nothing new to read"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            if [ "${tested_page:-0}" = "0" ]; then echo "::notice::page build $served has not been tested on a device"; fi
+            if [ "${tested_api:-0}" = "0" ]; then echo "::notice::api commit $api has not been tested on a device"; fi
           fi
 
 
@@ -186,8 +203,10 @@ jobs:
         run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json --android-yml browserstack.yml
 
       # A deploy landing mid-run swaps the document under the device: run 51269370127 read one build at the gate and a
-      # different one at the break, and the results list never mounted. Read the served sha twice, and only measure a
-      # document that is holding still.
+      # different one at the break, and the results list never mounted. Read both halves twice, and only measure a
+      # page whose pair is holding still. The API is read as well as the page because the page build is baked at the
+      # last web deploy: an API replacement can land under a page that never changes, and that is invisible to a
+      # page-only check (measured 28 Dec 2026, Switch 5 in the deploy record).
       - name: Refuse the run while production is being redeployed
         if: ${{ needs.served-build.outputs.changed == 'true' }}
         shell: bash
@@ -196,17 +215,27 @@ jobs:
             curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
               | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
           }
+          read_api() {
+            curl -fsS --max-time 15 https://skipwait.me/api/health \
+              | grep -o '"commitSha":"[0-9a-f]\{7,\}"' | head -1 | sed 's/.*:"//; s/"$//'
+          }
           first=$(read_sha || true)
-          echo "served sha: ${first:-unreadable}"
+          api_first=$(read_api || true)
+          echo "served page build: ${first:-unreadable}, served api commit: ${api_first:-unreadable}"
           sleep 20
           second=$(read_sha || true)
-          echo "served sha 20s later: ${second:-unreadable}"
-          if [ -z "$first" ] || [ -z "$second" ]; then
-            echo "::error::could not read the served sha; refusing to measure a page nobody can identify"
+          api_second=$(read_api || true)
+          echo "20s later - page build: ${second:-unreadable}, api commit: ${api_second:-unreadable}"
+          if [ -z "$first" ] || [ -z "$second" ] || [ -z "$api_first" ] || [ -z "$api_second" ]; then
+            echo "::error::could not read the served build pair; refusing to measure a page nobody can identify"
             exit 1
           fi
-          if [ "$first" != "$second" ]; then
-            echo "::error::production is being redeployed ($first -> $second); refusing to measure a moving document"
+          if [ "$first" != "$second" ] || [ "$api_first" != "$api_second" ]; then
+            echo "::error::production is being redeployed (page $first -> $second, api $api_first -> $api_second); refusing to measure a moving page"
+            exit 1
+          fi
+          if [ "$first" != "${{ needs.served-build.outputs.sha }}" ] || [ "$api_first" != "${{ needs.served-build.outputs.api_sha }}" ]; then
+            echo "::error::the pair changed between the gate and the run (gate page ${{ needs.served-build.outputs.sha }} api ${{ needs.served-build.outputs.api_sha }}); refusing to test a pair nobody decided on"
             exit 1
           fi
 
@@ -335,14 +364,21 @@ jobs:
       # QA-device-no-republish: the record the next post-deploy run reads. Written only when this run actually read the
       # build and every device step that was meant to run succeeded, so a failed run leaves the build untested and the
       # next deploy retries it rather than skipping it.
-      - name: Record the build this run tested
+      - name: Record the build pair this run tested
         if: ${{ needs.served-build.outputs.changed == 'true' && success() }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ needs.served-build.outputs.sha }}" \
+          page='${{ needs.served-build.outputs.sha }}'
+          api='${{ needs.served-build.outputs.api_sha }}'
+          # Each half records on its own sha, so the next post-deploy run can prove the pair from two statuses: a new
+          # page with a tested API, or a new API with a tested page, both fail the gate and get their own run.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$page" \
             -f state=success -f context=device/served-build \
-            -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
-          echo "recorded device/served-build on ${{ needs.served-build.outputs.sha }}"
+            -f description="device run ${{ github.run_id }} ($TIER), api ${api:0:8}" > /dev/null
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$api" \
+            -f state=success -f context=device/api-build \
+            -f description="device run ${{ github.run_id }} ($TIER), page ${page:0:8}" > /dev/null
+          echo "recorded device/served-build on $page and device/api-build on $api"
