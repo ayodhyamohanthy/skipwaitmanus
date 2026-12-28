@@ -1793,3 +1793,102 @@ describe("a 403 says which of the two it is, and who read it", () => {
     expect(line).toBe("HTTP 502 for /compare/a...main as the Actions installation token");
   });
 });
+
+describe("a spent GitHub limit refuses once and waits only for its reset (D-5200)", () => {
+  const epoch = Date.parse("2026-12-28T13:00:00.000Z");
+  const clock = () => { let t = epoch; return { now: () => t, sleep: async (ms: number) => { t += ms; } }; };
+  const opts = { sha: T, ref: "refs/heads/main", event: "push", target: "api", runId: "999", timeoutMs: 15 * 60_000, appearMs: 10 * 60_000, intervalMs: 120_000, log: () => {} };
+  const limit = (resetAtMs: number | null, message = "API rate limit exceeded for installation.") => new Response(JSON.stringify({ message }), {
+    status: 403,
+    headers: resetAtMs === null ? {} : { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(resetAtMs / 1000)) },
+  });
+  const clientFor = (answer: () => Response) => {
+    let reads = 0;
+    const client = gitHubClient({
+      apiUrl: "https://api.github.com", repo: "o/r", token: "t", sleep: async () => {},
+      fetchImpl: (async () => { reads += 1; return answer(); }) as never,
+    });
+    return { client, reads: () => reads };
+  };
+  const thrown = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error as { status?: number; resetAt?: number; message?: string });
+
+  it("keeps the HTTP status and the header's reset time on the error get rethrows", async () => {
+    const resetAt = epoch + 120_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.status).toBe(403);
+    expect(error?.resetAt).toBe(resetAt);
+    expect(error?.message).toMatch(/the limit is exhausted/);
+    expect(reads()).toBe(1);
+  });
+
+  it("keeps a reset named only in the response body", async () => {
+    const { client } = clientFor(() => limit(null, "API rate limit exceeded; resets at 2026-12-28T13:02:00.000Z"));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.resetAt).toBe(Date.parse("2026-12-28T13:02:00.000Z"));
+  });
+
+  it("stops runGate in one evaluation with (rate limited: not retried) when the limit names no reset", async () => {
+    const { client, reads } = clientFor(() => limit(null));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("sleeps to a reset inside the budget and passes on the next evaluation", async () => {
+    const resetAt = epoch + 200_000; // 200 s away, deliberately not the 120 s interval
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake();
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, ...c, gh });
+    expect(result).toMatchObject({ ok: true });
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+
+  it("refuses at once, naming its reset, when the reset is beyond the gate's remaining budget", async () => {
+    const resetAt = epoch + 10 * 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const c = clock();
+    const result = await runGate({ ...opts, timeoutMs: 5 * 60_000, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(result.reason).toContain(new Date(resetAt).toISOString());
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("refuses rather than waiting twice when the limit is still spent after its reset", async () => {
+    const first = epoch + 60_000;
+    let answers = 0;
+    const { client, reads } = clientFor(() => limit(first + (answers++ === 0 ? 0 : 60_000)));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(c.now()).toBe(first);
+    expect(reads()).toBe(2);
+  });
+
+  it("--once still never waits for CI: a reset wait ends at pending CI with a refusal", async () => {
+    const resetAt = epoch + 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake({ runs: [run({ status: "in_progress", conclusion: null })] });
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, once: true, ...c, gh });
+    expect(result.ok).toBe(false);
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+});

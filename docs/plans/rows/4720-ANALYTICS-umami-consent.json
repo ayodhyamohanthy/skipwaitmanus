@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "analytics-umami-consent",
   "branch": "agent/queue/analytics-umami-consent",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4702",
   "dependsOn": [],
   "epic": "ROADMAP",

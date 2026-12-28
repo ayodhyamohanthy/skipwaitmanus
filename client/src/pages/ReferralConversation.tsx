@@ -10,7 +10,7 @@ import { ShareWinCard } from "@/components/thread/ShareWinCard";
 import { canMessage, companyName, isAccepted } from "@/components/thread/threadModel";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, ThreadCodeRequiredError, withdrawThreadRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
+import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, ThreadCodeRequiredError, withdrawThreadRequest, claimReferralRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
 import { trpc } from "@/lib/trpc";
 
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -110,6 +110,12 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
       throw reason;
     }
   }, []);
+
+  // REFER-clarify-claim-event (D-4600): claim a deciding pending ask when its conversation opens, so the
+  // released pre-accept question panel reads can_ask; a session work-email refusal flips to the same step-up.
+  const claimForReview = useCallback(async (id: number) => {
+    await stepUpOnCodeRequired(async () => { await claimReferralRequest(id, fetchToken); });
+  }, [fetchToken, stepUpOnCodeRequired]);
 
   // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
   // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
@@ -242,6 +248,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onMarkReferred={async reference => { await stepUpOnCodeRequired(async () => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }); }}
         onExtendReferredDeadline={async () => { await stepUpOnCodeRequired(async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }); }}
         onStepBack={async () => { await stepUpOnCodeRequired(async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }); }}
+        onClaim={claimForReview}
       />
   );
 }

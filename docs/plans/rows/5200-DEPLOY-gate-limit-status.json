@@ -1,0 +1,20 @@
+{
+  "id": "DEPLOY-gate-limit-status",
+  "title": "The release gate's fast refusal on a spent GitHub limit never fires — gitHubClient.get rethrows a fresh Error without the HTTP status, so runGate's 403/429 branch (scripts/require-green-release.mjs:1183-1184) cannot see a rate limit, retries the whole evaluation five times and refuses the deploy 8m32s before the reset its own message names (Deploy API run 52303013085, light 4 red)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-gate-limit-status.md",
+  "tier": 2,
+  "lane": "deploy-gate-limit-status",
+  "branch": "agent/queue/deploy-gate-limit-status",
+  "status": "done",
+  "syncedTo": "D-5200",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    "docs/plans/DEPLOY-gate-limit-status.md",
+    "docs/plans/rows/5200-DEPLOY-gate-limit-status.json"
+  ],
+  "note": "CEO review (the board's red, blocked and re-sync rows; D-085, D-515 stand-in), 28 Dec 2026, origin/main a827da534; Deploy API run log, code and tests read. Deploy API run 52303013085 (workflow_dispatch on f4d7ada74, 13:17Z) failed in migrate-db at 'Re-check green CI before migrating' (node scripts/require-green-release.mjs --target api --once, .github/workflows/deploy-api.yml:330-337): log 13:21:33-13:29:34Z repeats 'waiting: GitHub API error: HTTP 403 for /compare/3ddeebc28b200cb01ed883da8eec65ec3bc42677...main as the Actions installation token: the limit is exhausted, it resets at 2026-12-28T13:38:06.000Z (x-ratelimit-remaining 0) (gave up after 3 attempts reading /compare/...)', then 'RELEASE GATE REFUSED (api): ... (5 attempts in a row)'. That red turns live release light 4 red (Deploy API: red) and holds landings except docs and fixes (D-520 (5)). The rule written the same day (RELEASE-gate-api-budget, scripts/require-green-release.mjs:1180-1184: const status = error?.status; if (status === 403 || status === 429) return {ok:false, reason: '... (rate limited: not retried)'}) never fires: gitHubClient.once throws Object.assign(new Error(described), { status: res.status }) at :1268, but get() rethrows new Error(...) at :1288 without status, and retryable at :1226 already refuses to resend a 403, so error?.status at :1183 is always undefined and runGate falls through to errors >= MAX_API_ERRORS (5, :105) after five evaluations. describeGitHubFailure (:1229-1249) names the reset time but nothing uses it to wait or to check the wait budget (timeoutMs :1426 default 15 min, intervalMs 120 s). No test covers the path (requireGreenRelease.test.ts:1761-1795 tests describeGitHubFailure only); no row, decision or open pull request names it. Fix per packet: carry the HTTP status (and parsed reset time) on the error get rethrows, so runGate stops in one evaluation with '(rate limited: not retried)'; when the reset is inside the remaining wait budget sleep to it and evaluate once, else refuse loudly with the reset time; --once stays strict; red-first tests for one-read status, one-evaluation stop, reset-inside-budget wait, reset-beyond-budget refusal. No change to deploy workflows, target resolvers, release gates, catch-up scripts, successful path, schema, migration, switches, environment keys, dependencies, prices, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/DEPLOY-gate-limit-status.md."
+}
