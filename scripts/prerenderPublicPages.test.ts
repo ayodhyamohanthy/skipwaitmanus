@@ -381,3 +381,20 @@ describe("home snapshot trust and matching copy (D-323)", () => {
     }
   });
 });
+
+// COPY-ask-words-request-path (D-180, D-173, D-1750): seeker-request surfaces say referral request, never the noun ask.
+describe("COPY-ask-words-request-path: the request path says referral request, never the noun ask", () => {
+  it("the /skippy and /request snapshots and the /request description use referral words", () => {
+    const snapshots = entrySnapshots();
+    const skippy = snapshots.find(page => page.route === "/skippy");
+    const request = snapshots.find(page => page.route === "/request");
+    expect(skippy?.markup).toContain("<h1>Get your referral request ready.</h1>");
+    expect(skippy?.markup).not.toContain("Get your ask ready.");
+    expect(request?.markup).toContain("Start a referral request with the job link you shared.");
+    expect(request?.markup).toContain('<a href="/ask">');
+    expect(request?.markup).not.toContain("Open the ask form");
+    const requestRoute = route("/request");
+    expect(requestRoute.description).toBe("Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.");
+    expect(requestRoute.description.length).toBeLessThanOrEqual(160);
+  });
+});
