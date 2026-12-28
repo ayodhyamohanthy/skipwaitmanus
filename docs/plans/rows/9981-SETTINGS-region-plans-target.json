@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "settings-region-plans-target",
   "branch": "agent/queue/settings-region-plans-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9980",
   "dependsOn": [],
   "epic": "ROADMAP",
