@@ -256,6 +256,17 @@ describe("Goal /settings: section content", () => {
     expect(link.getAttribute("href")).toBe("/forgot-password?returnTo=%2Fsettings%3Fsection%3Daccount");
   });
 
+  // SETTINGS-inline-controls-targets: the account-deletion explainer link gets the sibling InlineLink's
+  // 44 px phone target, keeping its href and wording.
+  it("gives How account deletion works a 44 px phone target", async () => {
+    stubApi();
+    renderAt("?section=account");
+    const link = await screen.findByRole("link", { name: "How account deletion works" });
+    expect(link.getAttribute("href")).toBe("/account-deletion");
+    expect(link.className).toContain("max-gdesk:inline-flex");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+  });
+
   it("keeps the account deletion confirm step in front of the request", async () => {
     const calls = stubApi({
       "GET /api/account/sessions": [SESSIONS([{ id: "a", device: "MacBook", lastActive: "2026-10-08T09:00:00.000Z", current: true }, { id: "b", device: "iPhone", lastActive: "2026-10-07T09:00:00.000Z", current: false }])],
