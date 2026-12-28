@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
-import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-api-catch-up (D-541): a Deploy API run refused while main CI was cancelled or red ships by
 // itself once a later main CI is green, never over a rollback or a real deploy failure.
@@ -12,6 +12,8 @@ const CATCH_UP = workflowText("deploy-api-catch-up.yml");
 
 const LIVE = "a".repeat(40);
 const HEAD = "b".repeat(40);
+// The web's own push paths, read from deploy-pages.yml the same way the decision reads them.
+const WEB = webPathsOf(workflowText("deploy-pages.yml"));
 const base = {
   ciConclusion: "success",
   ciEvent: "push",
@@ -21,6 +23,7 @@ const base = {
   liveSha: LIVE,
   liveIsAncestor: true,
   changedFiles: ["docs/DEPLOY.md", "server/db.ts"],
+  webPaths: WEB,
   paths: apiPathsOf(readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8")),
   rollback: "none",
   activeDeploy: false,
@@ -102,8 +105,28 @@ describe("the owed-deploy decision", () => {
   it("skips with a warning when the live commit is not an ancestor of the head", () => {
     expect(decideApiCatchUp({ ...base, liveIsAncestor: false })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/not an ancestor/) });
   });
-  it("skips when nothing on an API path changed since the live commit", () => {
-    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  it("skips when nothing on an API path or a web path changed since the live commit", () => {
+    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  });
+  // DEPLOY-client-only-merge (29 Dec 2026, owner): the web deploys the commit the live API runs, so a merge that
+  // touches only client paths has no route to the live site unless the API deploy carries it.
+  it("deploys for a client-only change, because the web cannot ship it otherwise", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.notice).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change, but 1 web-path file\(s\) changed, e\.g\. client\/src\/App\.tsx/);
+    expect(decision.reason).toMatch(/client-only merge/);
+  });
+  it("does not deploy for a change on neither path, even with the API behind", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "docs/plans/ROW.json"] });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change/);
+  });
+  it("still treats an API-path change as the primary reason when both paths changed", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["server/db.ts", "client/src/App.tsx"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.reason).toMatch(/1 API-path file\(s\) changed, e\.g\. server\/db\.ts/);
+    expect(decision.reason).not.toMatch(/client-only merge/);
   });
   it("skips with a warning while a rollback is in force or under way", () => {
     expect(decideApiCatchUp({ ...base, rollback: "in-force" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/rollback is in force/) });
