@@ -274,4 +274,17 @@ describe("WALL-refer-from-careers panel: states and errors", () => {
     const { container } = renderPanel({ ...ACCESS, verified: false });
     expect(container.innerHTML).toBe("");
   });
+  it("gives the job tick and the View job posting link 44px phone targets (D-4601)", async () => {
+    stubFetch();
+    renderPanel();
+    fireEvent.click(within(await screen.findByTestId("wall-policy-gate")).getByRole("button", { name: "Yes" }));
+    const tick = await screen.findByRole("checkbox", { name: "Refer for Senior Platform Engineer" });
+    const tickLabel = document.querySelector(`label[for="${tick.id}"]`);
+    expect(tickLabel?.className).toContain("max-gdesk:min-h-11");
+    expect(tickLabel?.className).toContain("max-gdesk:flex");
+    expect(tickLabel?.className).toContain("max-gdesk:items-center");
+    const link = screen.getByRole("link", { name: "View job posting" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
 });
