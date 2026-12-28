@@ -46,4 +46,5 @@
 
 ## Status
 
+- EXPLORE-role-filter-targets: in progress — ZCode DeepSeek · bb50 — 2026-12-28 — branch agent/queue/explore-role-filter-targets
 - EXPLORE-role-filter-targets: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d02a — 2026-12-28 — branch docs/ceo-review-explore-role-filter-targets-20261228
