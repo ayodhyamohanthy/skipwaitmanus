@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-colleague-invite-header-return: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-colleague-invite-header-return-20261228
+- REFER-colleague-invite-header-return: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/refer-colleague-invite-header-return
