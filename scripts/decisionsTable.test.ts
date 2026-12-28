@@ -8,7 +8,7 @@ import { decisionRows, joinRow, parseRow, splitRow } from "./decisionsTable.mjs"
 // anything moves: every row round-trips byte for byte, including the 48 whose cells carry pipes inside code spans.
 const register = readFileSync(join(process.cwd(), "docs", "DECISIONS.md"), "utf8");
 const rows = decisionRows(register);
-const decisionIdPattern = /^D-\d{3,4}$/;
+const decisionIdPattern = /^D-\d{3,}$/;
 
 describe("the decision table reads and rebuilds exactly", () => {
   it.each(["D-004", "D-9999", "D-10000"])("accepts decision ID %s", id => {

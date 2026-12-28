@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // that replace them, so a lane that invents a different shape fails here rather than at merge time.
 const dir = join(process.cwd(), "docs", "decisions");
 const files = readdirSync(dir).filter(name => /^D-\d+\.md$/.test(name));
-const decisionIdPattern = /^D-\d{3,4}$/;
+const decisionIdPattern = /^D-\d{3,}$/;
 
 describe("decision files", () => {
   it.each(["D-004", "D-9999", "D-10000"])("accepts decision ID %s", id => {
