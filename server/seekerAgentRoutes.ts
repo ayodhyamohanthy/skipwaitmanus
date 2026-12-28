@@ -148,6 +148,9 @@ import {
   agentCompanyClaimConfirmResponseSchema,
   agentCompanyClaimDashboardSchema,
   agentPersonalInviteResponseSchema,
+  agentPersonalInviteClaimInputSchema,
+  agentPersonalInviteClaimResponseSchema,
+  type AgentPersonalInviteClaimReward,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
@@ -194,9 +197,13 @@ import {
   pushPreferencesInputSchema,
   pushPreviewInputSchema,
   pushPreviewSchema,
+  pushSubscriptionDeleteInputSchema,
+  pushSubscriptionDeleteResponseSchema,
   type PushPreferencesInput,
   type PushPreview,
   type PushPreviewInput,
+  type PushSubscriptionDeleteInput,
+  type PushSubscriptionDeleteResponse,
 } from "../shared/pushNotifications";
 import { PushStoreError, pushPreferencesResponseSchema, type PushPreferencesResponse, type PushSubscriptionSummary } from "./pushNotificationStore";
 import { CompanyClaimError, companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
@@ -893,9 +900,15 @@ export type SeekerAgentRouteDeps = {
    * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
    * row, uniqueness and idempotent replay stay single-sourced with the person's own
    * `/api/personal-invites/me` route. Optional so an older caller answers 503 until wired.
+   * D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): `claim` is the same
+   * `claimPersonalReferralInvite` store the person's `POST /api/personal-invites/claim` route uses
+   * and `verifiedEmail` reads the grant owner's own verified email; optional so an older caller
+   * answers 503 until wired.
    */
   personalInvite?: {
     getOrCreate: (userId: number) => Promise<{ inviteCode: string }>;
+    claim?: (userId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<AgentPersonalInviteClaimReward>;
+    verifiedEmail?: (userId: number) => Promise<string | null>;
   };
   /**
    * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
@@ -1034,6 +1047,8 @@ export type SeekerAgentRouteDeps = {
     list: (userId: number, grantId: number) => Promise<PushSubscriptionSummary[]>;
     updatePreferences: (userId: number, grantId: number, input: PushPreferencesInput) => Promise<PushPreferencesResponse>;
     preview: (userId: number, grantId: number, input: PushPreviewInput) => Promise<PushPreview>;
+    /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): turns off one of the grant owner's own device subscriptions through the shared delete. */
+    remove: (userId: number, grantId: number, subscriptionId: string, input: PushSubscriptionDeleteInput) => Promise<PushSubscriptionDeleteResponse>;
   };
   /**
    * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
@@ -5847,6 +5862,54 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming an invite code shared with the
+  // grant owner uses the same claimPersonalReferralInvite store, verified-email rule and reward
+  // result as the person's POST /api/personal-invites/claim. Claiming needs the existing `send`
+  // scope; the audit event names only the outcome and the store's own reason — never the code,
+  // the inviter's id, the email or a token value.
+  const personalInviteClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/personal-invite/claim", personalInviteClaimLimit, async (req, res) => {
+    const action = "agent.personal_invite_claimed";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimScope });
+    }
+    const parsed = agentPersonalInviteClaimInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.personalInviteClaimCode });
+    }
+    const inviteDep = deps.personalInvite;
+    const claimInvite = inviteDep?.claim;
+    const readVerifiedEmail = inviteDep?.verifiedEmail;
+    if (!claimInvite || !readVerifiedEmail) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+    try {
+      const verifiedEmail = (await readVerifiedEmail(grant.userId))?.trim().toLowerCase() ?? "";
+      if (!verifiedEmail) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimVerify });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimVerify });
+      }
+      const reward = await claimInvite(grant.userId, { inviteCode: parsed.data.inviteCode, verifiedEmail });
+      const view = agentPersonalInviteClaimResponseSchema.parse({ reward });
+      event({
+        userId: grant.userId, grantId: grant.id, agentName: grant.name, action,
+        outcome: view.reward.rewarded ? "success" : "denied",
+        detail: view.reward.rewarded ? "rewarded true" : `rewarded false ${view.reward.reason ?? "unknown"}`,
+      });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-company-bonus-report (D-443 (2), D-978): the grant owner's own bonus-figure reports ----
   // Same referral-bonus report store, `bonusReportInputSchema`, company-slug rule, unknown/hidden
   // 404 and five-a-day cap as the person's own POST /api/company-bonuses/:slug/reports. Reporting
@@ -6928,6 +6991,35 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       // A preview failure never invents a request or status, matching the person's own preview route.
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).json(pushPreviewSchema.parse({ version: 1, kind: "generic" }));
+    }
+  });
+
+  // ---- AGENT-ACT-push-subscription-off (D-443 (2), D-1960): turn off one of the grant owner's own device subscriptions ----
+  // Same push store delete the person's own Turn off notifications route uses, on a grant-bound actor
+  // with the same canonical-person and suspended checks. The neutral off answer covers an absent,
+  // revoked or another person's id; the audit event names no endpoint, key, subscription id or operation id.
+  app.delete("/api/agent/v1/push/subscriptions/:subscriptionId", pushLimit, async (req, res) => {
+    const action = "agent.push_subscription_off";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushSubscriptionDeleteInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.pushSubscriptionOffInvalid });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const result = await deps.pushNotifications.remove(grant.userId, grant.id, String(req.params.subscriptionId), parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushSubscriptionDeleteResponseSchema.parse(result));
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
     }
   });
 

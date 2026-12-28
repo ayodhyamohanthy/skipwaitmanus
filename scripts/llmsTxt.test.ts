@@ -794,20 +794,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the email, token, domain or slug");
   });
 
-  it("documents the agent personal-invite route and the truthful acting sentence (D-443, D-983)", () => {
+  it("documents the agent personal-invite routes and the truthful acting sentence (D-443, D-983, D-1580)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
-    expect(acting).toContain("getting that person's own personal invite link through the grant surface");
+    expect(acting).toContain("getting that person's own personal invite link and claiming an invite code shared with that person through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/personal-invite"));
     expect(line).toBeDefined();
     expect(line).toContain("`/personal-invite`");
+    expect(line).toContain("`/personal-invite/claim`");
     expect(line).toContain("`GET /api/agent/v1/personal-invite` returns the grant owner's own `{ invite: { inviteCode } }`");
     expect(line).toContain("any live grant");
     expect(line).toContain("the same code the person's `/share` page uses");
     expect(line).toContain("https://skipwait.me/start?invite=<inviteCode>");
     expect(line).toContain("is idempotent and never sends or spends");
-    expect(line).toContain("the joiner's claim (`POST /api/personal-invites/claim`) stays with the existing verified-email signup path");
+    expect(line).toContain("`POST /api/agent/v1/personal-invite/claim` takes `{ inviteCode }`, needs the `send` scope and the grant owner's own verified email");
+    expect(line).toContain("uses the same store rules and rewards as the person's `POST /api/personal-invites/claim` route");
+    expect(line).toContain("is retry-safe through the store's duplicate rule");
+    expect(line).not.toContain("the joiner's claim");
   });
 
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
@@ -868,18 +872,27 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the write-once signup language");
   });
 
-  it("documents the agent push-notification routes and the truthful acting sentence (D-443, D-1379)", () => {
+  it("documents the agent push-notification routes and the truthful acting sentence (D-443, D-1379, D-1960)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("reading and changing that person's own device push settings and quiet hours through the grant surface");
+    expect(acting).toContain("turning off one of that person's own device subscriptions through the grant surface");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/push/preview"));
     expect(line).toBeDefined();
     expect(line).toContain("`/push`");
     expect(line).toContain("`/push/preferences`");
     expect(line).toContain("`/push/preview`");
+    expect(line).toContain("`/push/subscriptions/<id>`");
     expect(line).toContain("`GET /api/agent/v1/push` returns the grant owner's own device push subscriptions and quiet hours");
     expect(line).toContain("`POST /api/agent/v1/push/preferences` changes quiet hours for one of the grant owner's own subscriptions");
     expect(line).toContain("`POST /api/agent/v1/push/preview` returns the same safe preview");
+    expect(line).toContain("`DELETE /api/agent/v1/push/subscriptions/<id>` turns off one of the grant owner's own device subscriptions");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("strict `{ version: 1, operationId, expectedGeneration }`");
+    expect(line).toContain("the same store, owner scope and canonical-person/suspended checks as the person's own **Turn off notifications**");
+    expect(line).toContain("the neutral `{ version: 1, state: \"off\" }` for an absent, revoked or another person's id");
+    expect(line).toContain("409 on a stale generation or reused operation id");
+    expect(line).toContain("never an endpoint, key or another person's device");
     expect(line).toContain("never an endpoint or key");
     expect(line).toContain("never request text");
     expect(line).toContain("the audit log records only the operation and grant, never an endpoint, key or company label");

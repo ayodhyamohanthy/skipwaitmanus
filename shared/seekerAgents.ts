@@ -817,6 +817,26 @@ export const agentPersonalInviteResponseSchema = z.strictObject({
 export type AgentPersonalInviteResponse = z.infer<typeof agentPersonalInviteResponseSchema>;
 
 /**
+ * D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): an agent acting for a signed-in person claims
+ * an invite code someone shared with that person through the same `claimPersonalReferralInvite` store
+ * the person's `POST /api/personal-invites/claim` route uses. The body carries only the code and the
+ * response mirrors the store's own result (`rewarded`, `tokenCount`, `reason`) — never a different
+ * reason; the code never enters an error, log or audit detail.
+ */
+export const agentPersonalInviteClaimInputSchema = z.strictObject({
+  inviteCode: z.string().trim().min(1).max(64),
+});
+export type AgentPersonalInviteClaimInput = z.infer<typeof agentPersonalInviteClaimInputSchema>;
+export const agentPersonalInviteClaimResponseSchema = z.strictObject({
+  reward: z.strictObject({
+    rewarded: z.boolean(),
+    tokenCount: z.number().int().positive().optional(),
+    reason: z.enum(["missing", "unavailable", "self_invite", "ineligible", "duplicate_account"]).optional(),
+  }),
+});
+export type AgentPersonalInviteClaimReward = z.infer<typeof agentPersonalInviteClaimResponseSchema>["reward"];
+
+/**
  * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
  * company-claim verification email, confirms its one-time token and reads the claimed
  * aggregate-only company dashboard through the same store the person's /company/claim routes use.
@@ -1268,6 +1288,12 @@ export const AGENT_ERROR = {
   inviteLinkScope: "This agent cannot create or revoke invite links",
   /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
   personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs a non-empty code (the person route's own 400 sentence). */
+  personalInviteClaimCode: "An invite code is required",
+  /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs the grant owner's verified email (the person route's own 403 sentence). */
+  personalInviteClaimVerify: "Verify your email before claiming an invite",
+  /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs the `send` scope. */
+  personalInviteClaimScope: "This agent cannot claim personal invites for you",
   /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
@@ -1342,6 +1368,8 @@ export const AGENT_ERROR = {
   pushStaleGeneration: "These notification settings changed. Read them again and retry.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
   pushOperationConflict: "This operation was already used for different settings",
+  /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
+  pushSubscriptionOffInvalid: "Check the notification settings and try again",
 } as const;
 
 /**

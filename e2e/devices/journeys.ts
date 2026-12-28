@@ -24,7 +24,7 @@ import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyClea
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import {
   clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, nextStepReading, offlineNavigation,
-  pageAudit, performance, report, tapTargets, watchPerformance,
+  pageAudit, performance, recordFailures, report, tapTargets, watchPerformance,
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
@@ -32,6 +32,14 @@ import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability"
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
+
+/**
+ * The failed requests of the step now running, attached once per journey from `recordFailures(page)` and read by
+ * `step`, which is where a break is reported. The error line then names the request the browser saw fail, instead of
+ * only what the page said about it: on the ios-small send-ask break the page showed two error banners and named no
+ * request at all, and the artifact could not say whether the POST was never sent or sent and never answered.
+ */
+let failedRequests: ReturnType<typeof recordFailures> | null = null;
 
 /**
  * DEVICE-driver (owner, 24 Dec 2026): an HTTP call the journey makes as the signed-in browser must not run inside
@@ -138,6 +146,11 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
+    // What the browser saw fail during this step, read before anything else: a request that never answered and a
+    // request that answered 500 are different defects, and the page's own copy cannot tell them apart.
+    failedRequests?.stop();
+    const failed = failedRequests?.read() ?? [];
+    failedRequests = null;
     // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
     // actually showed at the break, and where it was.
     const seen = await page.locator("body").innerText({ timeout: 5_000 })
@@ -150,7 +163,8 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .map(meta => `${meta.getAttribute("name") ?? meta.getAttribute("property")}=${(meta.getAttribute("content") ?? "").slice(0, 40)}`)
       .slice(0, 4).join(" | ")).catch(() => "");
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
-      + ` [page build: ${build || "no commit meta on the page"}]`);
+      + ` [page build: ${build || "no commit meta on the page"}]`
+      + ` [failed requests: ${failed.map(entry => entry.value).join(" ; ")}]`);
   }
 }
 
@@ -462,6 +476,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+    failedRequests = recordFailures(page);
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
@@ -728,7 +743,66 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
+      // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
+      // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
+      // stale page-load prefetch has - and the card is read twice: immediately, and again after a three-second settle,
+      // so a loading state that resolves to a number can never be reported as a guard that holds.
+      // Two things that run taught, both encoded here: the route is registered on the CONTEXT (a page-level route saw
+      // zero requests on both platforms, run 52137347548), and the stale navigation happens before anything else in
+      // this step reads the endpoint, so no warm cache can satisfy the parse-time prefetch.
+      const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
+      if (staleHome) {
+        const readHomeCard = async () => {
+          const card = page.getByText("Referral requests waiting", { exact: true }).first();
+          await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+          return card.evaluate(element => {
+            const checking = document.querySelector('[data-testid="goal-count-checking"]');
+            let node: HTMLElement | null = element as HTMLElement;
+            for (let depth = 0; depth < 4 && node; depth += 1) {
+              const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+              const digits = /(\d+)/.exec(text.replace("Referral requests waiting", "").trim());
+              if (digits) return `${text.slice(0, 50)} -> value ${digits[1]}${checking ? " (checking state present)" : ""}`;
+              node = node.parentElement;
+            }
+            return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
+          }).catch(() => "unreadable");
+        };
+        let staleRouteHits = 0;
+        let staleRouteNote = "route never fired";
+        const staleBundlePattern = "**/api/referrer/home-bundle*";
+        await page.context().route(staleBundlePattern, async route => {
+          const response = await route.fetch();
+          const body = await response.json().catch(() => null);
+          const realRows = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests.length : -1;
+          if (body?.inboxNew) body.inboxNew.requests = [];
+          if (body?.inboxSaved) body.inboxSaved.requests = [];
+          staleRouteHits += 1;
+          staleRouteNote = `served ${realRows} real row(s) as 0`;
+          await route.fulfill({
+            status: response.status(),
+            headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+            body: JSON.stringify(body ?? {}),
+          }).catch(error => { staleRouteNote = `fulfil failed: ${String((error as Error)?.message ?? error).slice(0, 60)}`; });
+        });
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const staleImmediate = await readHomeCard();
+        await page.waitForTimeout(3_000);
+        const staleSettled = await readHomeCard();
+        measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
+        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: `immediate: ${staleImmediate}` });
+        measured.taken.push({ name: "home.rendered_count_stale_settled", value: `settled after 3s: ${staleSettled}` });
+        await page.context().unroute(staleBundlePattern).catch(() => {});
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.rendered_count_confirmed", value: `settled after reload: ${await readHomeCard()}` });
+      }
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      // QA-device-queue-route: on the iPhone 16 Pro Max (run 52200703922, build ec9e09781) the referrer's /inbox answered
+      // with the referrer home - "Review the referral requests waiting for you. Open referral queue" and a counter of 3 -
+      // so the row was one tap deeper than this step assumed and the locator below never saw it. Take the route a person
+      // takes when the home offers it: tap the queue. /inbox stays the fallback for a referrer whose inbox does list rows.
+      const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
+      if (await queue.isVisible().catch(() => false)) await queue.click();
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
       await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
       await queued.click();

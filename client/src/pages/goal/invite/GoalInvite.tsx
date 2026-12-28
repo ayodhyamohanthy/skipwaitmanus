@@ -6,7 +6,7 @@
 import { ArrowLeft, Building2, Check, Copy, Mail, Share2, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -52,13 +52,16 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
   const [company, setCompany] = useState("");
   const [jobFunction, setJobFunction] = useState<JobFunction | null>(null);
   const [tooShort, setTooShort] = useState(false);
+  const [listedTapped, setListedTapped] = useState(false);
   const request = useMutation({ mutationFn: ({ name, jobFunction: fn }: { name: string; jobFunction: JobFunction | null }) => requestCompany(fetchToken, name, fn) });
   const name = company.trim();
   const listed = findListedCompanyByName(companies, name, "exact");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (listed || request.isPending) return;
+    if (listed) { setListedTapped(true); return; }
+    if (request.isPending) return;
     if (name.length < 2) { setTooShort(true); return; }
+    setListedTapped(false);
     request.mutate({ name, jobFunction });
   };
 
@@ -83,7 +86,7 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
       <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Name the company you want on skipwait.me.</h2>
       <div className="mt-5 grid gap-4">
         <GoalField label="Company name" htmlFor="goal-invite-company" error={tooShort ? "Name the company you want to see." : undefined}>
-          <GoalTextInput id="goal-invite-company" value={company} maxLength={160} onChange={event => { setCompany(event.target.value); setTooShort(false); if (request.isError) request.reset(); }} placeholder="Search or enter a company" list="goal-launch-companies" autoComplete="organization" invalid={tooShort} />
+          <GoalTextInput id="goal-invite-company" value={company} maxLength={160} onChange={event => { setCompany(event.target.value); setTooShort(false); setListedTapped(false); if (request.isError) request.reset(); }} placeholder="Search or enter a company" list="goal-launch-companies" autoComplete="organization" invalid={tooShort} />
           <datalist id="goal-launch-companies">{companies.map(item => <option key={item.slug} value={item.name} />)}</datalist>
         </GoalField>
         <GoalField label="Work function" htmlFor="goal-invite-function">
@@ -94,6 +97,7 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
         </GoalField>
         {directory.isError ? <p className="text-g-meta text-g-ink-3">We couldn’t load the companies already on skipwait.me, so suggestions are off. You can still send your request.</p> : null}
         {listed ? <p className="flex items-start gap-2 text-g-small text-g-ink-2"><Building2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{listed.name} already has a door on skipwait.me. <Link href={`/explore/${listed.slug}`} className="underline underline-offset-2 hover:text-g-ink">Open it</Link></span></p> : null}
+        {listed && listedTapped ? <p role="alert" className="flex items-center gap-2 text-g-meta text-g-ink">{listed.name} already has a door on skipwait.me. Use “Open it” above to go to its page.</p> : null}
         {request.isError ? <p role="alert" className="flex items-center gap-2 text-g-meta text-g-ink">{request.error.message || "We could not save this request. Try again."}</p> : null}
         <div><GoalButton variant="primary" type="submit" busy={request.isPending} busyLabel="Sending…">Send company request</GoalButton></div>
       </div>
@@ -150,9 +154,12 @@ export default function GoalInvite() {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const fromReferrer = new URLSearchParams(useSearch()).get("mode") === "invite";
-  const [mode, setMode] = useState<Mode>(fromReferrer ? "invite" : "request");
+  const mode: Mode = fromReferrer ? "invite" : "request";
+  const [, navigate] = useLocation();
   const [round, setRound] = useState(0);
-  const choose = (next: Mode) => { setMode(next); setRound(value => value + 1); };
+  // INVITE-request-mode-signin-return (D-1802): choosing a path carries it in the URL, so the back
+  // link, a reload and the signed-out request Sign in return all follow the mode the seeker chose.
+  const choose = (next: Mode) => { setRound(value => value + 1); navigate(next === "invite" ? "/invite?mode=invite" : "/invite", { replace: true }); };
   const copy = MODE_COPY[mode];
 
   return (

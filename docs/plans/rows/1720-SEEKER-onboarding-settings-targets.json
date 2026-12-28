@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seeker-onboarding-settings-targets",
   "branch": "agent/queue/seeker-onboarding-settings-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1540",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -89,6 +89,14 @@ describe("goal /developers", () => {
     expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
+  it("keeps /developers in the header Sign in destination", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const header = document.querySelector("header");
+    const signIn = Array.from(header?.querySelectorAll("a") ?? []).find(anchor => anchor.textContent?.trim() === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Fdevelopers");
+  });
+
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
     render(<Router><Developers /></Router>);
     const table = await screen.findByRole("table", { name: "Tools" });

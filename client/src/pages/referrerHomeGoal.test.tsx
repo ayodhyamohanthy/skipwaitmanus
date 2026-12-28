@@ -723,7 +723,30 @@ describe("Goal /referrer-home prefetched zero confirms with one fresh read (D-14
     expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/p/quiet-falcon");
     expect(screen.queryByTestId("goal-count-checking")).toBeNull();
     expect(screen.queryByTestId("goal-waiting-checking")).toBeNull();
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("0Expiring soon");
     expect(bundleReads(fetchMock)).toBe(1);
+  });
+
+  it("shows Checking… on the Expiring soon card while a prefetched empty bundle awaits its confirming read", async () => {
+    putPrefetch(bundle());
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.includes("home-bundle")) return new Promise<Response>(() => {});
+      if (path.includes("/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", openReferralsAvailable: true, referrerSearchAvailable: true });
+      if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
+      if (path.includes("/open-referrals/referrer/cards")) return ok({ companySlug: "wipro", companyName: "Wipro", cards: [], nextCursor: null });
+      if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(Date.now() - 20 * DAY), referralCapacity: 3, handle: "quiet-falcon" } });
+      if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: 0, approved: 0, introductions: 0, interviews: 0, offers: 0, repliedWithin3DaysPct: null } });
+      if (path.endsWith("/referrer/home")) return ok({ home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 } });
+      if (path.endsWith("/referrer-preferences")) return ok({ preferences });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Referral requests waiting")).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("Checking…Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("Checking…Expiring soon");
+    expect(screen.queryByText("Your first referral request will appear here.")).toBeNull();
   });
 
   it("renders a prefetched non-zero bundle as it is and starts no confirming read", async () => {

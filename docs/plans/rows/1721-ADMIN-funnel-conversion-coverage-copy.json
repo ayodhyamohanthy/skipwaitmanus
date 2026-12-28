@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-conversion-coverage-copy",
   "branch": "agent/queue/admin-funnel-conversion-coverage-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1551",
   "dependsOn": [],
   "epic": "ROADMAP",

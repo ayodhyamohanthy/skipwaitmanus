@@ -1033,13 +1033,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         }
       }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
-      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      // connection's country default (locDefault=1, sent as location or ranked loc, D-1122) is not a
+      // chosen place, so an inline place wins.
       // D-815: with no trailing place, a leading place plus role words splits the same way.
       // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter
       // with no title words, not a split that leaves "san" as the query.
       let placeCandidate: { query: string; location: string } | null = null;
       let barePlace: string | null = null;
-      if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
+      if (query.q && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
         if (query.exact !== "1") {
           try { barePlace = await barePlaceQuery(query.q); } catch { barePlace = null; }
         }
@@ -1053,7 +1054,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-966: "london stripe" — a leading known place plus a company name, with no job-search word;
       // the listed-company check inside the snapshot confirms the rest names a listed company exactly.
       let leadingCompanyPlace: { query: string; location: string } | null = null;
-      if (query.q && query.exact !== "1" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")
+      if (query.q && query.exact !== "1" && query.workMode === undefined && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")
         && !barePlace && !placeCandidate && stripJobSearchWord(query.q) === null) {
         leadingCompanyPlace = await splitLeadingPlaceCompany(query.q);
       }
@@ -1159,7 +1160,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           if (!(await wholeCompany())) {
             if (placeOnlyAllowed && query.exact !== "1") applyPlaceOnly(only);
             else {
-              query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+              query = jobsResultsQuerySchema.parse({ ...rest, q: placeCandidate.query, location: place });
               splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
             }
           }
@@ -1201,7 +1203,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
                 const remoteKept = splitLeadingRemoteQuery(keptQuery);
                 let keptPlace: { query: string; location: string } | null = null;
                 let keptCompanyPlace: { query: string; location: string } | null = null;
-                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
                   const isCompanyName = (word: string) => listedCompanyNameEquals(snapshot, word);
                   try { keptPlace = await splitTrailingLocation(kept, undefined, { isCompanyName }); } catch { keptPlace = null; }
                   // D-966: "<company> <place>" ("stripe london jobs") or "<place> <company>"
@@ -1223,11 +1225,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
                   };
                 } else if (keptCompanyPlace) {
                   const place = typedSplitPlace(kept, keptCompanyPlace.location);
-                  query = jobsResultsQuerySchema.parse({ ...query, q: keptCompanyPlace.query, location: place });
+                  const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+                  query = jobsResultsQuerySchema.parse({ ...rest, q: keptCompanyPlace.query, location: place });
                   splitValues = { ...splitValues, splitQuery: keptCompanyPlace.query, splitLocation: place };
                 } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
                   const place = typedSplitPlace(kept, keptPlace.location);
-                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+                  query = jobsResultsQuerySchema.parse({ ...rest, q: keptPlace.query, location: place });
                   splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
                 } else {
                   query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
@@ -1249,7 +1253,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           const wholeCompanyName = listed.some(company => normalizeCompanyName(company.name) === normalizeCompanyName(query.q));
           if (!wholeCompanyName && namesListedCompanyExactly(listed, leadingCompanyPlace.query)) {
             const place = typedSplitPlace(query.q, leadingCompanyPlace.location);
-            query = jobsResultsQuerySchema.parse({ ...query, q: leadingCompanyPlace.query, location: place });
+            const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+            query = jobsResultsQuerySchema.parse({ ...rest, q: leadingCompanyPlace.query, location: place });
             splitValues = { ...splitValues, splitQuery: leadingCompanyPlace.query, splitLocation: place };
           }
         }

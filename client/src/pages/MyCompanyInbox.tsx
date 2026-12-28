@@ -145,6 +145,8 @@ export default function MyCompanyInbox() {
   const [loading, setLoading] = useState(Boolean(isSignedIn));
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  // REFER-queue-open-capacity-error (D-1900): a failed open-capacity POST is not a queue-load failure.
+  const [capacityError, setCapacityError] = useState("");
   const [notice, setNotice] = useState("");
   // REFER-queue-stale-request (D-1390): a linked request id the person has already moved on from.
   const [clearedStaleId, setClearedStaleId] = useState<number | null>(null);
@@ -311,13 +313,13 @@ export default function MyCompanyInbox() {
   };
 
   const openReferralCapacity = async () => {
-    setOpeningCapacity(true); setError(""); setNotice("");
+    setOpeningCapacity(true); setError(""); setCapacityError(""); setNotice("");
     try {
       const payload = await companyFetch<{ availability?: { allocatedCount?: number } }>("/api/company-referrals/availability/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotCount: 1 }) });
       const allocatedCount = payload.availability?.allocatedCount ?? 0;
       setNotice(allocatedCount ? `${allocatedCount} waiting request${allocatedCount === 1 ? " is" : "s are"} now available for your review.` : "No waiting requests at your company right now.");
       await loadInbox();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "We could not open referral capacity"); }
+    } catch (reason) { setCapacityError(reason instanceof Error ? reason.message : "We could not open referral capacity"); }
     finally { setOpeningCapacity(false); }
   };
 
@@ -391,8 +393,10 @@ export default function MyCompanyInbox() {
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
   if (!verified) {
     // REFER-queue-verify-return (D-1396): a /queue?request=<n> link keeps its waiting request through /verify;
-    // GoalVerify turns a safe returnTo=/queue?request=<n> into the "Review the request" link (D-1356 helper).
-    const verifyHref = requestedGateId === null ? "/verify" : `/verify?returnTo=${encodeURIComponent(`/queue?request=${requestedGateId}`)}`;
+    // REFER-queue-bare-verify-return (D-2002): bare /queue and invalid request values keep /queue through /verify.
+    // GoalVerify turns a safe returnTo=/queue or /queue?request=<n> into the "Continue" / "Review the request" link (D-1356 helper).
+    const verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
+    const verifyHref = `/verify?returnTo=${encodeURIComponent(verifyReturnTo)}`;
     return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
   }
 
@@ -424,7 +428,7 @@ export default function MyCompanyInbox() {
       <GoalSkeletonRows density="queue" count={5} />
     </section>
   );
-  else if (loadFailed || (error && !requests.length)) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
+  else if (loadFailed) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
   else if (!requests.length) {
     const emptyState = routingState === "paused" ? (
       <GoalEmptyState
@@ -435,11 +439,19 @@ export default function MyCompanyInbox() {
     ) : routingState === "active" ? (
       <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
     ) : routingState === "at_capacity" ? (
-      <GoalEmptyState
-        title="Ready to help?"
-        body="Open one real referral slot. Only the next private request for your company is notified."
-        action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
-      />
+      <>
+        <GoalEmptyState
+          title="Ready to help?"
+          body="Open one real referral slot. Only the next private request for your company is notified."
+          action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+        />
+        {capacityError ? (
+          <div role="alert" className="px-5 pb-6 max-gdesk:px-4">
+            <p className="text-g-meta text-g-ink-2">{capacityError}</p>
+            <GoalButton className="mt-3" flush size="sm" variant="ghost" onClick={() => { if (!openingCapacity) void openReferralCapacity(); }}>{openingCapacity ? "Opening…" : "Try again"}</GoalButton>
+          </div>
+        ) : null}
+      </>
     ) : (
       <GoalErrorState
         title="We couldn't check your referral capacity"
