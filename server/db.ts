@@ -4117,7 +4117,7 @@ async function closeAskInviteForTerminalStateTx(tx: LedgerTx, requestId: number,
     if (link.status === "claimed" && link.claimedByUserId !== null) {
       const eventKey = `ask-invite:${link.id}:${outcome === "ask_withdrawn" ? "ask-withdrawn" : "ask-expired"}:claimer`;
       const notice = reservedInviteOutcomeNotice(outcome);
-      await tx.insert(notifications).values({ userId: link.claimedByUserId, category: "status", kind: "ask_invite_expired", title: notice.title, body: notice.body, eventKey, refId: requestId }).onDuplicateKeyUpdate({ set: { eventKey } });
+      await tx.insert(notifications).values({ userId: link.claimedByUserId, category: "referral", kind: "ask_invite_expired", title: notice.title, body: notice.body, eventKey, refId: requestId }).onDuplicateKeyUpdate({ set: { eventKey } });
     }
     await tx.insert(operationalActivityLogs).values({ actorUserId, action: "ask_invite.expired", outcome: "success", resourceType: "ask_invite", resourceId: String(link.id), metadata: JSON.stringify({ requestId, linkId: link.id, outcome }) });
   }
@@ -5796,7 +5796,10 @@ async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInp
     await unlockSupplyRewardForDecisionTx(tx as LedgerTx, { actorUserId: input.actorUserId, eventId: Number(transitionEvent[0]?.insertId), requestId: input.requestId, now });
   }
   if (input.notification) {
-    const transitionNotice = await tx.insert(notifications).values({ userId: input.notification.userId, category: "status", kind: transitionNotificationKind(input.action, input.toStatus), refId: input.requestId, title: input.notification.title, body: input.notification.body, eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` }).onDuplicateKeyUpdate({ set: { eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` } });
+    // ALERTS-referrer-status-destination: the seeker's own transition notice stays a "status" alert
+    // (opens /requests); a notice addressed to a referrer is a "referral" alert (opens /inbox).
+    const recipientCategory = input.notification.userId === current.jobSeekerId ? "status" : "referral";
+    const transitionNotice = await tx.insert(notifications).values({ userId: input.notification.userId, category: recipientCategory, kind: transitionNotificationKind(input.action, input.toStatus), refId: input.requestId, title: input.notification.title, body: input.notification.body, eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` }).onDuplicateKeyUpdate({ set: { eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` } });
     const pushKind = seekerPushKindForTransition(input.action, input.toStatus);
     if (pushKind && input.notification.userId === current.jobSeekerId) {
       await enqueueSeekerNotificationPushTx(tx, { notification: transitionNotice, recipientUserId: input.notification.userId, requestId: input.requestId, revision: nextRevision, kind: pushKind });

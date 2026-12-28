@@ -7,7 +7,7 @@ vi.mock("../shared/askNoExpiry", async importOriginal => ({
 }));
 import { canonicalPeople, jobs, notifications, profiles, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
-import { claimCompanyReferralRequest, confirmReferredBySeeker, extendReferredDeadlineTx, expireStalePendingReferralRequest, lapseReferredTx, stepBackFromReferral } from "./db";
+import { claimCompanyReferralRequest, confirmReferredBySeeker, extendReferredDeadlineTx, expireStalePendingReferralRequest, lapseReferredTx, stepBackFromReferral, updateReferralProgress } from "./db";
 import { REFERRAL_TIMERS_SINCE } from "../shared/referral";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -97,8 +97,10 @@ describe("D-038-B: referred deadline (5 days)", () => {
     expect(grantsFor(REQUEST_ID)[0]?.revokeReason).toBe("referred_lapse");
     // Seeker notice
     expect(noticesFor(SEEKER).some(n => n.title === `Update on your referral request — acme.com` && n.body.includes("didn't confirm the referral within the deadline"))).toBe(true);
+    expect(noticesFor(SEEKER).find(n => n.title === `Update on your referral request — acme.com`)?.category).toBe("status");
     // Referrer notice
     expect(noticesFor(REFERRER).some(n => n.title === "An accepted referral request went back to your colleagues")).toBe(true);
+    expect(noticesFor(REFERRER).find(n => n.title === "An accepted referral request went back to your colleagues")?.category).toBe("referral");
   });
 
   it("a referred lapse moves no money; the credit comes back only when the reopened ask expires", async () => {
@@ -175,6 +177,7 @@ describe("D-038-B: referred deadline (5 days)", () => {
     const result = await confirmReferredBySeeker(store.db as any, REQUEST_ID, T0 + 2 * DAY_MS);
     expect(result).toEqual({ confirmed: true });
     expect(askById(REQUEST_ID)?.status).toBe("intro_made");
+    expect(noticesFor(REFERRER).find(n => n.title === "The seeker confirmed the referral email")?.category).toBe("referral");
 
     // No lapse at day 9 since confirmation stopped the clock
     expect(await lapseReferredTx(store.db as any, REQUEST_ID, T0 + 9 * DAY_MS + 1)).toEqual({ lapsed: false });
@@ -232,6 +235,21 @@ describe("D-038-B: referred deadline (5 days)", () => {
     expect(grantsFor(REQUEST_ID)[0]?.revokeReason).toBe("step_back");
     // Seeker notice is kinder
     expect(noticesFor(SEEKER).some(n => n.body.includes("stepped back, no reflection on you"))).toBe(true);
+    expect(noticesFor(SEEKER).find(n => n.body.includes("stepped back, no reflection on you"))?.category).toBe("status");
+    expect(noticesFor(REFERRER).find(n => n.title === "An accepted referral request went back to your colleagues")?.category).toBe("referral");
+  });
+
+  it("writes the progress alert to the other person with that reader's category: referrer referral, seeker status", async () => {
+    seed({
+      asks: [acceptedAsk({ revision: 1 })],
+      events: [{ id: 100, referralRequestId: REQUEST_ID, operationKey: "review:2:approved", actorUserId: REFERRER, action: "review", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 1, createdAt: new Date(T0) }],
+    });
+
+    await updateReferralProgress(REFERRER, { requestId: REQUEST_ID, status: "interview" });
+    expect(noticesFor(SEEKER).find(n => n.title === "Referral progress: Interview")?.category).toBe("status");
+
+    await updateReferralProgress(SEEKER, { requestId: REQUEST_ID, status: "offer" });
+    expect(noticesFor(REFERRER).find(n => n.title === "Referral progress: Offer")?.category).toBe("referral");
   });
 
   it("reminders on day 2 and day 4, once each", async () => {
@@ -254,11 +272,13 @@ describe("D-038-B: referred deadline (5 days)", () => {
     const day2Reminders = store.rows(notifications).filter(n => String(n.eventKey ?? "").startsWith(`referred-reminder:${REQUEST_ID}:`) && String(n.eventKey ?? "").endsWith(":2"));
     expect(day2Reminders.length).toBe(1);
     expect(day2Reminders[0]?.title).toBe("Did you submit the referral?");
+    expect(day2Reminders[0]?.category).toBe("referral");
 
     // Day 4 reminder
     await job({ nowMs: T0 + 4 * DAY_MS });
     const day4Reminders = store.rows(notifications).filter(n => String(n.eventKey ?? "").startsWith(`referred-reminder:${REQUEST_ID}:`) && String(n.eventKey ?? "").endsWith(":4"));
     expect(day4Reminders.length).toBe(1);
+    expect(day4Reminders[0]?.category).toBe("referral");
 
     // Re-running doesn't duplicate
     await job({ nowMs: T0 + 4 * DAY_MS + 1 });
