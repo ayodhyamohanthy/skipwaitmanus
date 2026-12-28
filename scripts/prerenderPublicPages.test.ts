@@ -398,3 +398,24 @@ describe("COPY-ask-words-request-path: the request path says referral request, n
     expect(requestRoute.description.length).toBeLessThanOrEqual(160);
   });
 });
+
+// I18N-chrome-locale: the header is chrome, not page copy, so "Sign in" was the one string a Spanish
+// or Portuguese visitor still met in English in the first screen they saw. The label now comes from the
+// landing content like the nav links beside it, which also fixes the prerendered island and snapshot.
+describe("locale landings translate their header chrome", () => {
+  // The header renders in the island (see landingIsland), not in the #root snapshot, so the island is
+  // where the served HTML carries this label.
+  it("gives the Spanish island the Spanish sign-in label", () => {
+    expect(landingIsland("es")).toContain("Iniciar sesión");
+    expect(landingIsland("es")).not.toContain(">Sign in<");
+  });
+
+  it("gives the Portuguese island the Portuguese sign-in label", () => {
+    expect(landingIsland("pt-BR")).toContain("Entrar");
+    expect(landingIsland("pt-BR")).not.toContain(">Sign in<");
+  });
+
+  it("leaves the English landing on the English label", () => {
+    expect(landingIsland("en")).toContain(">Sign in<");
+  });
+});
