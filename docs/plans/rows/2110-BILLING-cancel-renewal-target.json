@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "billing-cancel-renewal-target",
   "branch": "agent/queue/billing-cancel-renewal-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2001",
   "dependsOn": [],
   "epic": "ROADMAP",
