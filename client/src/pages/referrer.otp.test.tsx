@@ -246,7 +246,8 @@ describe("Referrer work-email OTP verification", () => {
     fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
     await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
     expect(posts).toEqual([{ url: "/api/company-referrals/901/review", body: JSON.stringify({ decision: "declined" }) }]);
-    expect(screen.getByText("Your name was never shown. Their ask is open again to other verified employees.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(screen.queryByText("Request declined.")).toBeNull();
     window.history.pushState({}, "", "/");
   });
