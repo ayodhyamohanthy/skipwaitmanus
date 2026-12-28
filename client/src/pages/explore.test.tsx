@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
+import { act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -699,6 +700,38 @@ describe("D-104 responsiveness section holds its box before its read answers", (
     await waitFor(() => expect(within(before).getByText(COMPANY_SIGNAL_COPY.insufficient)).toBeTruthy());
     expect(screen.getByTestId("company-response-signal")).toBe(before);
     expect(before.hasAttribute("aria-busy")).toBe(false);
+    flags.responseSignal = false;
+  });
+
+  it("holds that box while its read waits for the reader to approach, and asks only then", async () => {
+    // PERF-below-fold-reads: deferring the read must not defer the reservation. With an observer that has not reported
+    // the section yet, the box, its static copy and the bar are all there and the request has not been made.
+    flags.responseSignal = true;
+    let fire: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    class FakeObserver {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { fire = callback; }
+      observe() { /* not reported yet */ }
+      disconnect() { /* nothing to release */ }
+      unobserve() { /* not used */ }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver as unknown as typeof IntersectionObserver);
+    const base = stubDirectory();
+    const reads: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/companies/wipro/response-signal") { reads.push(url); return json(200, { signal: { state: "insufficient" } }); }
+      return base(input, init);
+    }));
+    renderWithQuery(<ExploreCompany />);
+    const section = await screen.findByTestId("company-response-signal");
+    expect(within(section).getByText(COMPANY_SIGNAL_COPY.intro)).toBeTruthy();
+    expect(within(section).getByText(COMPANY_SIGNAL_COPY.disclaimer)).toBeTruthy();
+    expect(within(section).getByText("Loading company averages")).toBeTruthy();
+    expect(reads).toEqual([]);
+    // The reader approaches: the read is asked for, and it fills the same element.
+    await act(async () => { fire([{ isIntersecting: true }]); });
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await waitFor(() => expect(within(section).getByText(COMPANY_SIGNAL_COPY.insufficient)).toBeTruthy());
     flags.responseSignal = false;
   });
 });
