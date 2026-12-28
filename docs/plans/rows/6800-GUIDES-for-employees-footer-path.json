@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "guides-for-employees-footer-path",
   "branch": "agent/queue/guides-for-employees-footer-path-20261228",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6800",
   "dependsOn": [],
   "epic": "ROADMAP",
