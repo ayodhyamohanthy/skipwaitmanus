@@ -46,3 +46,4 @@
 ## Status
 
 - INVITE-request-controls-targets: todo — registered by CEO review, DeepSeek V4.1 Flash · e99c, 28 Dec 2026 — Sign in phone box and Work function select height only.
+- INVITE-request-controls-targets: in progress — ZCode DeepSeek · ac1b — 2026-12-28 — branch agent/queue/invite-request-controls-targets
