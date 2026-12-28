@@ -495,6 +495,27 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText("Backend Engineer")).toBeTruthy();
   });
 
+  // EXPLORE-role-filter-targets (D-2600, DEVICE_PRINCIPLES §1 rule 2): the role filter input (38px) and the
+  // no-match "Clear filter" button (20px) were the only two targets under 44x44 on the company page; both get a
+  // 44px phone box (max-gdesk:*) with the desktop boxes unchanged.
+  it("gives the role filter input and Clear filter a 44px phone target", async () => {
+    const posts = [
+      { id: 21, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: null, location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+      { id: 22, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Backend Engineer", targetRoleUrl: null, location: "Hyderabad", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+    ];
+    stubDirectory(ALL_OPEN, posts);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    await screen.findByText("Product Designer");
+    const filter = screen.getByRole("searchbox", { name: "Filter roles" });
+    expect(filter.className).toContain("max-gdesk:min-h-11");
+    fireEvent.change(filter, { target: { value: "zzz" } });
+    const clear = screen.getByRole("button", { name: "Clear filter" });
+    expect(clear.className).toContain("max-gdesk:inline-flex");
+    expect(clear.className).toContain("max-gdesk:min-h-11");
+    expect(clear.className).toContain("max-gdesk:items-center");
+  });
+
   it("renders the goal door from GET /api/companies/:slug: goal line, one black commit, cost sentence, no availability label (D-176, D-174 door-neutral)", async () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
