@@ -65,4 +65,4 @@ The test-stamped row is added to the live legacy totals.
 
 ## Status
 
-- ADMIN-revenue-legacy-site: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) as D-1550 on `docs/ceo-review-revenue-legacy-site-20261228`; `todo`, no implementation yet.
+- ADMIN-revenue-legacy-site: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b79c — 2026-12-28 — branch agent/queue/admin-revenue-legacy-site
