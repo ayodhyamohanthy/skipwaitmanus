@@ -219,6 +219,40 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
+
+  // D-1820 (REFER-claimed-review-note): the claimed review shows the seeker's own note before acceptance, as the
+  // queue (Why me), the conversation (Referral request) and the email review (Note) do; the API already sends it.
+  it("shows the seeker's multi-line note before acceptance, above the fit packet, with the files still locked", () => {
+    const fetchDocument = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchDocument);
+    const note = "I led the billing migration at Northwind.\nCut checkout time by 40 percent in two quarters.";
+    renderReview({ ...base, candidateMessage: note, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const section = screen.getByRole("region", { name: "Note from the seeker" });
+    const text = section.querySelector("p");
+    expect(text?.textContent).toBe(note);
+    expect(text?.className).toContain("whitespace-pre-line");
+    expect(text?.className).toContain("break-words");
+    // Above the fit packet, and the decision still waits for the referrer's own answer.
+    const fit = screen.getByLabelText("Fit packet");
+    expect(section.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    // The note is the seeker's own words; their name and the resume stay locked before acceptance.
+    expect(screen.getByText("1 attached")).toBeTruthy();
+    expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("Asha");
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["whitespace", "  \n\t  "],
+  ])("renders no note section when the seeker sent no note (%s)", (_label, candidateMessage) => {
+    renderReview({ ...base, ...(candidateMessage === undefined ? {} : { candidateMessage }), attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(screen.queryByRole("region", { name: "Note from the seeker" })).toBeNull();
+    expect(screen.queryByText("Note from the seeker")).toBeNull();
+  });
 });
 
 

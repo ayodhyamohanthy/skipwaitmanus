@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "analytics-signup-attribution-campaign-memory",
   "branch": "agent/queue/analytics-signup-attribution-campaign-memory",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1535",
   "dependsOn": [],
   "epic": "ROADMAP",

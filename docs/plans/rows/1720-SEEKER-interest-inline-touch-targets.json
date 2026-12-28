@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seeker-interest-inline-touch-targets",
   "branch": "agent/queue/seeker-interest-inline-touch-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1560",
   "dependsOn": [],
   "epic": "ROADMAP",

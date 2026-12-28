@@ -140,9 +140,10 @@ function CoHostSection({ drive, companyName }: { drive: PublicReferralDrive; com
     }
   };
 
+  const verifyHref = `/verify?returnTo=${encodeURIComponent(`/drive/${drive.slug}`)}`;
   const verifyCard = (
     <div>
-      <Link href="/verify" className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Verify your work email</Link>
+      <Link href={verifyHref} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Verify your work email</Link>
       <p className="mt-1 text-g-meta text-g-ink-3">Verify your {companyName} work email to co-host. {ENDORSEMENT_NOTE}</p>
     </div>
   );

@@ -97,7 +97,7 @@ export default function GoalSettings() {
             type="button"
             aria-current={item === section ? "page" : undefined}
             onClick={() => select(item)}
-            className={`-mb-px min-h-11 shrink-0 border-b-2 px-1.5 text-g-label transition-colors gdesk:px-3 ${item === section ? "border-g-ink font-semibold text-g-ink" : "border-transparent text-g-ink-2 hover:text-g-ink"}`}
+            className={`-mb-px min-h-11 shrink-0 border-b-2 px-1.5 text-g-label transition-colors max-gdesk:min-w-11 gdesk:px-3 ${item === section ? "border-g-ink font-semibold text-g-ink" : "border-transparent text-g-ink-2 hover:text-g-ink"}`}
           >{LABELS[item]}</button>
         ))}
       </nav>

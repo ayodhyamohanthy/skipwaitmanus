@@ -407,6 +407,15 @@ describe("state, clock and publication invariants", () => {
     expect(companySeoMetadata(doc, NOW).description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
     expect(companySeoMetadata(doc, NOW + 60_000).robots).toBe("noindex,follow");
   });
+  // JOBS-refused-copy (28 Dec 2026): the description is what a search result shows before a click, so a page with no
+  // listings must not promise a job list. Wipro, HCLTech and KPMG are the live cases; this pins the copy, not the host.
+  it("describes the referral, not a job list, when the company has no listings to show", () => {
+    const doc = { ...(ready() as unknown as CompanySeoDocument), state: "empty" as const };
+    const description = companySeoMetadata(doc, NOW).description;
+    expect(description).not.toMatch(/browse jobs/i);
+    expect(description).toMatch(/private referral/i);
+    expect(description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
+  });
   it("publishes only a current eligible document and honest content lastmod", () => {
     const publication = { version: 1, document: ready(), lastmod: iso(NOW - 30_000) };
     const publicationSchema = createCompanySeoPublicationSchema(() => NOW);

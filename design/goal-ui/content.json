@@ -87,8 +87,11 @@
       "ariaLabel": "Account menu",
       "seekerInitials": "AR",
       "referrerInitials": "MK"
-    }
-  },
+    },
+     "a11y": {
+      "skipLink": "Skip to main content"
+     }
+},
   "screenA": {
     "id": "find",
     "mode": "seeking",
