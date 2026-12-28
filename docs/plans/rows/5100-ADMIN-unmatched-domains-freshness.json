@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-unmatched-domains-freshness",
   "branch": "agent/queue/admin-unmatched-domains-freshness",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-5100",
   "dependsOn": [],
   "epic": "ROADMAP",
