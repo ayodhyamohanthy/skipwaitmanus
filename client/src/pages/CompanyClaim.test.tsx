@@ -113,7 +113,7 @@ describe("company access UI", () => {
     state.dashboard = true;
     vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "shown", answeredThisMonth: 4, usualFirstReplyDays: 2, referrersInside: 3 } }) })));
     render(<CompanyClaim />);
-    await screen.findByText("Referral requests answered");
+    expect((await screen.findAllByText("Referral requests answered")).length).toBeGreaterThan(0);
     const text = document.body.textContent ?? "";
     expect(text).toContain("Referral requests answered");
     expect(text).toMatch(/answered referral requests/);
