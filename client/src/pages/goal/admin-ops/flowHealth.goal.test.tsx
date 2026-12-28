@@ -647,10 +647,14 @@ describe("observed request conversion (D-1154)", () => {
     expect(summary.match(/\d+%/g)).toEqual(requestConversion.conversionPct === null ? null : [`${requestConversion.conversionPct}%`]);
     expect(summary).not.toMatch(/0 of 0/i);
     expect(summary).toMatch(/30[ -]days?/i);
-    expect(summary).toMatch(/(?:newest|latest|most recent)[^.]*5,000/i);
-    expect(summary).toMatch(/successful (?:auth(?:entication)?|sign-in) events/i);
-    expect(summary).toMatch(/before [^.]*filter/i);
+    expect(summary).toMatch(/without an account id|no account id/i);
+    expect(summary).toMatch(/email-only|anonymous/i);
+    expect(summary).toMatch(/counts? in Signed in/i);
+    expect(summary).toMatch(/cannot be matched|can't be matched/i);
     expect(summary).toMatch(/partial|incomplete|may miss/i);
+    expect(summary).not.toMatch(/5,000/i);
+    expect(summary).not.toMatch(/newest|latest|most recent/i);
+    expect(summary).not.toMatch(/before filtering for seekers/i);
     expect(within(table).getByRole("row", { name: /^Signed in 5 / }).textContent).not.toContain("%");
     expect(within(table).getByRole("row", { name: /^Request sent 4 / }).textContent).not.toContain("%");
   });
