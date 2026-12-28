@@ -40,7 +40,9 @@ describe("resolve-target anchors on the live tip", () => {
 
   it("takes the newest commit CI reports as passed instead of walking back a fixed depth", () => {
     const job = resolveTargetJob();
-    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
+    // RELEASE-walk-has-a-budget: the walk carries its own deadline so an exhausted walk names what it did not
+    // reach instead of being killed silently. The cap and the rule are unchanged.
+    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
     expect(resolver).toContain("gh.greenMainRuns(cap)");
     expect(greenRelease).toContain("/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}");
     expect(greenRelease).toContain("workflow_runs");
