@@ -166,7 +166,7 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
     if (!access) { res.status(403).json({ error: VERIFY_REQUIRED }); return null; }
     const verdict = await referrerSessionVerdict(req, identity, await loadGate());
     // An unreadable session guard is retryable, not a work-email refusal: the person's code is confirmed.
-    if (verdict === "unavailable") { reportUnavailable(res); return res.status(503).json(gateUnavailableBody()); }
+    if (verdict === "unavailable") { reportUnavailable(res); res.status(503).json(gateUnavailableBody()); return null; }
     if (verdict !== "pass") {
       res.status(403).json(workEmailCodeRequiredBody());
       return null;
