@@ -41,3 +41,4 @@
 ## Status
 
 - AUTH-settings-password-reset-return: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/auth-settings-password-reset-return
+- AUTH-settings-password-reset-return: done — d20334cd9 — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/auth-settings-password-reset-return; `AccountSection.tsx:84,168` now link `seekerForgotPasswordHref("/settings?section=account")` (label, variant, placement unchanged); red-first `settingsGoal.test.tsx` failed before (the link was `/forgot-password`) and 22/22 pass after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; live readback after deploy unverified.
