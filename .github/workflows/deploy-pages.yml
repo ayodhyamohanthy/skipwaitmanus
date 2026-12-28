@@ -312,6 +312,74 @@ jobs:
           fi
           echo "::notice::The preview passed its smoke test"
 
+      # REL-preview-asset-graph (owner, 28 Dec 2026): the ios-large device run on /landed asked for
+      # assets/index-DEGXeoWS.css and got HTTP 404 at 6464ms, 17917ms and 36777ms, then succeeded once the edge had it.
+      # A Pages deployment is uploaded as one unit, so no upload order can put the assets live before the document that
+      # names them - the per-PoP window is accepted and self-healing, and inlining critical CSS was weighed and refused
+      # (it would change first-paint weight and the style-src story for a few seconds of retried stylesheet).
+      # What a gate before promotion can still catch is the case that is not self-healing: a document that names a file
+      # this build does not contain at all. Every stylesheet and script the preview's own / names must answer 200 from
+      # the preview before production is touched.
+      - name: Require every asset the preview's document names to answer
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -uo pipefail
+          page=$(mktemp)
+          code=000
+          for attempt in $(seq 1 12); do
+            code=$(curl -sS -o "$page" -w '%{http_code}' --max-time 25 "${PREVIEW_URL}/" || echo 000)
+            if [ "$code" = "200" ]; then break; fi
+            sleep 5
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::preview / answered $code, so its document could not be read for its asset graph; production untouched"
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync(process.argv[1], "utf8");
+            const found = new Set();
+            for (const tag of html.matchAll(/<link\b[^>]*>/gi)) {
+              if (!/rel\s*=\s*["\x27]?stylesheet/i.test(tag[0])) continue;
+              const href = /\bhref\s*=\s*["\x27]([^"\x27]+)["\x27]/i.exec(tag[0]);
+              if (href) found.add(href[1]);
+            }
+            for (const tag of html.matchAll(/<script\b[^>]*>/gi)) {
+              const src = /\bsrc\s*=\s*["\x27]([^"\x27]+)["\x27]/i.exec(tag[0]);
+              if (src) found.add(src[1]);
+            }
+            const own = [...found].filter(u => !/^(?:[a-z]+:)?\/\//i.test(u) && !u.startsWith("data:"));
+            for (const u of own) console.log(u);
+            if (own.length === 0) process.exit(2);
+          ' "$page" > asset-list.txt
+          graph=$?
+          if [ "$graph" = "2" ] || [ ! -s asset-list.txt ]; then
+            echo "::error::the preview document names no stylesheet or script of its own, so the asset graph cannot be checked; production untouched"
+            exit 1
+          fi
+          named=$(wc -l < asset-list.txt | tr -d ' ')
+          echo "the preview document names ${named} stylesheet(s) and script(s) of its own"
+          failures=0
+          while IFS= read -r asset; do
+            if [ -z "$asset" ]; then continue; fi
+            case "$asset" in /*) ;; *) asset="/$asset" ;; esac
+            code=000
+            for attempt in $(seq 1 12); do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "${PREVIEW_URL}${asset}" || echo 000)
+              if [ "$code" = "200" ]; then break; fi
+              sleep 5
+            done
+            if [ "$code" != "200" ]; then
+              echo "::error::the preview document names ${asset}, which answered $code after retries; the build does not contain a file its own document asks for, so production is untouched"
+              failures=$((failures+1))
+            else
+              echo "asset ${asset} 200"
+            fi
+          done < asset-list.txt
+          if [ "$failures" != "0" ]; then exit 1; fi
+          echo "::notice::Every asset the preview document names answered 200"
+
       # PROCESS-api-schema-skew-guard (D-1258, 25 Dec 2026): the API shipped a new field (`lastSeenAt`) while the
       # deployed Pages function ran from an older commit whose shared `jobsResultsJobSchema` ends in `.strict()`;
       # every job URL answered the landing page with `no-store` for about twenty minutes and both deploys were
