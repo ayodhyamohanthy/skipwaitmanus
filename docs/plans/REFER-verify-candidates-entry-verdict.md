@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-verify-candidates-entry-verdict: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-verify-candidates-entry-verdict-20261228
+- REFER-verify-candidates-entry-verdict: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/refer-verify-candidates-entry-verdict
