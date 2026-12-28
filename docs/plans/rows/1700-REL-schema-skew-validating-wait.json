@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "rel-schema-skew-validating-wait",
   "branch": "agent/queue/rel-schema-skew-validating-wait",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1510",
   "dependsOn": [],
   "epic": "ROADMAP",
