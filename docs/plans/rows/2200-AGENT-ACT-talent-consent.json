@@ -1,13 +1,13 @@
 {
   "id": "AGENT-ACT-talent-consent",
-  "title": "A signed-in person can read their employer talent-discovery consent state, opt in and opt out in Settings → Privacy (TalentConsentPanel, privacyPanels.tsx:57-99 → tRPC talentConsent.state|grant|revoke, server/routers.ts:52-59; the router also exposes accessHistory and revokeEmployer), while the grant surface has only the talent-hides routes (/api/agent/v1/talent-hides, D-930) and no talent-consent route — add the grant owner's own talent-consent state, access history, grant, revoke and revoke-employer routes on the same server/db.ts store functions with the existing send scope for writes (D-1902, D-443, D-178, D-141, D-930, D-040, D-153, D-437)",
+  "title": "A signed-in person can read their employer talent-discovery consent state, opt in and opt out in Settings → Privacy (TalentConsentPanel, privacyPanels.tsx:57-99 → tRPC talentConsent.state|grant|revoke, server/routers.ts:52-59; the router also exposes accessHistory and revokeEmployer), while the grant surface has only the talent-hides routes (/api/agent/v1/talent-hides, D-930) and no talent-consent route — add the grant owner's own talent-consent state, access history, grant, revoke and revoke-employer routes on the same server/db.ts store functions with the existing send scope for writes (D-1953, D-443, D-178, D-141, D-930, D-040, D-153, D-437)",
   "row": "ROADMAP",
   "packet": "docs/plans/AGENT-ACT-talent-consent.md",
   "tier": 2,
   "lane": "agent-act-talent-consent",
   "branch": "agent/queue/agent-act-talent-consent",
   "status": "todo",
-  "syncedTo": "D-1902",
+  "syncedTo": "D-1953",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

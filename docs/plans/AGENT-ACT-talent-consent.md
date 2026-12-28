@@ -1,6 +1,6 @@
 # AGENT-ACT-talent-consent: an agent cannot read or change the person's employer talent-discovery consent (D-443)
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1902.md) · `agent/queue/agent-act-talent-consent` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1953.md) · `agent/queue/agent-act-talent-consent` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in seeker opens `/settings` → Privacy and controls whether approved employers can find them in anonymous talent discovery: the **Talent discovery consent** panel shows the policy version, audience, retention and the five fields (`headline`, `location`, `skills`, `experience`, `expertise`), lets them opt in ("I reviewed this preview - opt in") and opt out ("Opt out and revoke access"). An assistant acting for that person under their own grant can list, add and remove the person's hidden companies (`/api/agent/v1/talent-hides`, D-930) but has no way to read the consent state or opt in/out — a live person action with no agent path (D-443).
 
