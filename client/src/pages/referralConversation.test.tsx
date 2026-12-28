@@ -73,10 +73,10 @@ const seekerPending = { id: 601, title: "Product Designer", pitch: "I have led t
 const seekerApproved = { ...seekerPending, status: "approved", referrerId: 77 };
 const referrerPreview = { id: 601, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: "Asha R.", candidateMessage: "I have led two end-to-end redesigns.", status: "pending", attachments: [] };
 
-function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
+function stubFetch(handler: (url: string, init?: RequestInit) => unknown, clarify?: () => unknown) {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification.
-    if (String(input).includes("/pre-accept-question")) return ok({ state: "unavailable" });
+    // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification unless the test supplies one.
+    if (String(input).includes("/pre-accept-question")) return ok(clarify ? clarify() : { state: "unavailable" });
     // REFER-conversation-evidence (D-899): the deciding page mounts the shared evidence section; these fixtures have none.
     if (String(input).includes("/evidence")) return ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
     return handler(String(input), init);
@@ -812,7 +812,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     fireEvent.click(await screen.findByRole("button", { name: kind === "accept" ? "Accept & connect" : "Mark as referred" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(vibrate).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    expect(fetchMock.mock.calls.some(([url, init]) => init?.method === "POST" && !String(url).endsWith("/claim"))).toBe(false);
   });
 
   it("an offline final confirmation never ticks or submits", async () => {
@@ -827,7 +827,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     fireEvent(window, new Event("offline"));
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(vibrate).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    expect(fetchMock.mock.calls.some(([url, init]) => init?.method === "POST" && !String(url).endsWith("/claim"))).toBe(false);
   });
 
   it("renders a server refusal of the accept in plain words and keeps the confirm open", async () => {
@@ -1123,5 +1123,71 @@ describe("ReferralConversation accept step focus (REFER-conversation-accept-step
     expect(screen.queryByRole("group", { name: "Accept this request" })).toBeNull();
     expect(opener.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+// REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while the viewer
+// holds a current claim event. Opening a deciding pending referrer thread claims the request once (the idempotent
+// claim:<userId> operation), then remounts the panel so it reads can_ask; an accepted thread claims nothing.
+describe("ReferralConversation claims a deciding pending request for review (REFER-clarify-claim-event)", () => {
+  const deadline = new Date(Date.now() + 60 * 60_000).toISOString();
+  const claimPosts = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith("/claim") && (init as RequestInit | undefined)?.method === "POST");
+  const evidence = () => ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
+
+  it("opening a deciding pending thread posts the claim once and the released panel then offers the anonymous question", async () => {
+    let claimed = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/claim") && init?.method === "POST") { claimed = true; return ok({ requestId: 601, claimed: true, replayed: false }); }
+      if (path.includes("/pre-accept-question")) return ok(claimed ? { state: "can_ask", claimEventId: 77, replyDeadlineAt: deadline } : { state: "unavailable" });
+      if (path.endsWith("/mine")) return ok({ requests: [] });
+      if (path.endsWith("/601/preview")) return ok({ request: referrerPreview });
+      if (path.includes("/evidence")) return evidence();
+      return ok({ messages: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await screen.findByRole("heading", { name: "Would you refer this person?" });
+    const ask = await screen.findByRole("button", { name: "Ask one anonymous question" });
+    expect(claimPosts(fetchMock)).toHaveLength(1);
+    expect(String(claimPosts(fetchMock)[0]?.[0])).toBe("/api/company-referrals/601/claim");
+    expect(claimPosts(fetchMock)[0]?.[1]).toMatchObject({ method: "POST" });
+    fireEvent.click(ask);
+    expect(await screen.findByLabelText("Your question")).toBeTruthy();
+    expect(claimPosts(fetchMock)).toHaveLength(1);
+  });
+
+  it("an accepted thread posts no claim", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.endsWith("/mine")) return ok({ requests: [] });
+      if (path.endsWith("/601/preview")) return fail(404, "claimed");
+      if (path.includes("/evidence")) return evidence();
+      if (path.includes("/api/company-referrals/601/conversation")) return ok({ messages: [] });
+      return ok({ request: { ...referrerPreview, status: "approved", referrerId: 9, candidateName: "Asha R.", attachments: [] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await screen.findByRole("heading", { name: "Submit through your company." });
+    expect(claimPosts(fetchMock)).toHaveLength(0);
+  });
+
+  it("a refused claim shows its existing message and the decision stays available", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/claim") && init?.method === "POST") return fail(409, "You can hold 5 asks at once. Accept or pass one of them first.");
+      if (path.includes("/pre-accept-question")) return ok({ state: "unavailable" });
+      if (path.endsWith("/mine")) return ok({ requests: [] });
+      if (path.endsWith("/601/preview")) return ok({ request: referrerPreview });
+      if (path.includes("/evidence")) return evidence();
+      return ok({ messages: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await screen.findByRole("heading", { name: "Would you refer this person?" });
+    expect(await screen.findByText("You can hold 5 asks at once. Accept or pass one of them first.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ask one anonymous question" })).toBeNull();
+    expect(claimPosts(fetchMock)).toHaveLength(1);
   });
 });
