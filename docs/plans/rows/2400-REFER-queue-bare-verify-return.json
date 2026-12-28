@@ -7,7 +7,7 @@
   "lane": "refer-queue-bare-verify-return",
   "branch": "agent/queue/refer-queue-bare-verify-return",
   "status": "todo",
-  "syncedTo": "D-2001",
+  "syncedTo": "D-2002",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

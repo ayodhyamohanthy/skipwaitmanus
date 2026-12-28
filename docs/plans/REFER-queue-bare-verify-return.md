@@ -1,6 +1,6 @@
 # REFER-queue-bare-verify-return: bare /queue sends "Add work email" to /verify and drops the queue after the code
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2001.md) · `agent/queue/refer-queue-bare-verify-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2002.md) · `agent/queue/refer-queue-bare-verify-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in account without a verified work email opens `/queue` (bare, or with an invalid `?request=` value) and taps **Add work email**. The work-email code completes and the done panel offers **Go to referrer home** (or **Set up referring**) — never the queue they opened. The sibling `/queue?request=<n>` link keeps its request through `/verify` and returns with **Review the request**.
 
