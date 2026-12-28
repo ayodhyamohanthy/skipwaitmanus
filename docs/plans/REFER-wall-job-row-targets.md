@@ -43,3 +43,4 @@
 ## Status
 
 - REFER-wall-job-row-targets: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-wall-job-row-targets-20261228
+- REFER-wall-job-row-targets: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2da5 — 2026-12-28 — branch agent/queue/refer-wall-job-row-targets
