@@ -27,12 +27,17 @@ function serve(url: string): Route {
 
 import { PasskeyManagement } from "./GoalSignIn";
 import { PasskeyAddOffer, addPasskeyOnThisDevice } from "@/components/goal/GoalPasskeySignIn";
+import { Toaster, toast } from "sonner";
 import { PASSKEY_DEVICE_POLICY_KEY, isPasskeyOfferEligible, readPasskeyDevicePolicy, writePasskeyDevicePolicy, type PasskeyDevicePolicy } from "./goal/sign-in/passkeyOfferPolicy";
+
+// PASSKEY-offer-out-of-flow: the offer is a toast now, so its journeys mount the Toaster the app mounts once.
+function renderOffer(seeker = true) { return render(<><Toaster /><PasskeyAddOffer seeker={seeker} /></>); }
 
 const CREDENTIAL = { id: "cred-1", deviceName: "iPhone", createdAt: "2026-12-01T00:00:00.000Z", lastUsedAt: null };
 let saved: typeof CREDENTIAL[] = [];
 
 beforeEach(() => {
+  toast.dismiss();
   webauthnSupported = true; saved = []; calls.length = 0; startRegistration.mockReset();
   try { localStorage.clear(); } catch { /* jsdom */ }
   routes = {
@@ -44,7 +49,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => { calls.push(url); const r = serve(url); return { ok: r.status < 400, status: r.status, json: async () => r.body } as Response; }));
   vi.stubGlobal("PublicKeyCredential", { isUserVerifyingPlatformAuthenticatorAvailable: async () => true });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); toast.dismiss(); });
 
 describe("passkey management page: add and remove", () => {
   it("lets a signed-in seeker add a passkey on this device, then lists it", async () => {
@@ -160,8 +165,27 @@ describe("addPasskeyOnThisDevice honest outcomes", () => {
 });
 
 describe("one-time offer after any sign-in method", () => {
+  it("stays hidden for a referrer, a device that already said no, or a seeker who already has a passkey", async () => {
+    // First in this describe on purpose: sonner keeps one module-level store, and a toast dismissed by an earlier
+    // journey can still be in it when this one mounts its Toaster. The claim is read off the offer's own control -
+    // nothing offers to save a passkey here.
+    const offerButton = () => screen.queryByRole("button", { name: "Save passkey" });
+    const { unmount } = renderOffer(false);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(offerButton()).toBeNull();
+    unmount();
+    localStorage.setItem("skipwait_passkey_offer_seen", "true");
+    const second = renderOffer();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(offerButton()).toBeNull();
+    second.unmount();
+    localStorage.clear(); saved = [CREDENTIAL];
+    renderOffer();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(offerButton()).toBeNull();
+  });
   it("offers a seeker with no passkey to save one, and 'Not now' ends it on this device", async () => {
-    render(<PasskeyAddOffer seeker />);
+    renderOffer();
     expect(await screen.findByText("Sign in faster next time")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(screen.queryByText("Sign in faster next time")).toBeNull());
@@ -170,24 +194,9 @@ describe("one-time offer after any sign-in method", () => {
 
   it("saving from the offer confirms in plain words", async () => {
     startRegistration.mockResolvedValueOnce({ id: "cred-1", response: {} });
-    render(<PasskeyAddOffer seeker />);
+    renderOffer();
     fireEvent.click(await screen.findByRole("button", { name: "Save passkey" }));
     expect(await screen.findByText("Passkey saved. Next time, sign in with your face, fingerprint or screen lock.")).toBeTruthy();
   });
 
-  it("stays hidden for a referrer, a device that already said no, or a seeker who already has a passkey", async () => {
-    const { unmount } = render(<PasskeyAddOffer seeker={false} />);
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(screen.queryByText("Sign in faster next time")).toBeNull();
-    unmount();
-    localStorage.setItem("skipwait_passkey_offer_seen", "true");
-    const second = render(<PasskeyAddOffer seeker />);
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(screen.queryByText("Sign in faster next time")).toBeNull();
-    second.unmount();
-    localStorage.clear(); saved = [CREDENTIAL];
-    render(<PasskeyAddOffer seeker />);
-    await new Promise(resolve => setTimeout(resolve, 50));
-    expect(screen.queryByText("Sign in faster next time")).toBeNull();
-  });
 });
