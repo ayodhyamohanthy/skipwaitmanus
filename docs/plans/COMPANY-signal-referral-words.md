@@ -45,3 +45,4 @@
 ## Status
 
 - COMPANY-signal-referral-words: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/company-signal-referral-words
+- COMPANY-signal-referral-words: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — PR #<n>; `COMPANY_SIGNAL_COPY.intro` is "What to expect when you request a referral here – from real activity, updated monthly." and `answeredThisMonth` is "referral requests answered this month" in `shared/companySignalCopy.ts` and `design/goal-ui/content.json` (verbatim sync pin holds); red-first test 4bc20fba2 failed (old heading, 7 pass), fix e12901165; focused companySignalCopy + companyResponseSignal 10/10, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; live readback pending release.
