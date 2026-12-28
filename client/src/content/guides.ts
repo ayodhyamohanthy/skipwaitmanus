@@ -457,7 +457,7 @@ const FOR_EMPLOYEES: Guide = {
     {
       heading: "Getting started",
       paragraphs: [
-        "Use \u201cJoin as a referrer\u201d in the site footer and verify your work email with the one-time code.",
+        "Use [Join as a referrer](/refer) and verify your work email with the one-time code.",
       ],
     },
   ],
