@@ -1,6 +1,6 @@
 # ADMIN-baseline-paid-plans-copy: the D-018 baseline's "Paid plans" metric still states the old "Any plan other than Free." rule after the count was narrowed to plans in force
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-baseline-paid-plans-copy-20261227.md) · `agent/queue/admin-baseline-paid-plans-copy` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1595.md) · `agent/queue/admin-baseline-paid-plans-copy` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder opens `/admin/flow-health` to read the D-018 baseline's "Paying subscribers" panel. The "Paid plans" metric shows a whole count and the sentence "Any plan other than Free." After `ADMIN-baseline-paid-subscribers` landed, that sentence is no longer what the number counts: a cancelled or lapsed banded wallet still carries a paid plan id (for example `mid_to_senior`) and is not counted, because the count now includes only plans in force now. The founder reads a definition that contradicts the number beside it.
 
