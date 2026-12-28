@@ -259,7 +259,12 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .filter(item => item.hreflang !== "x-default" && item.path !== ssrPath)
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
-  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
+  // I18N-crawler-nav-own-language: this block is English in every locale and stays English on purpose.
+  // Its links go to English pages (policies, guides, company pages), so a Spanish label would promise a
+  // Spanish page and deliver an English one - worse than announcing it honestly. What it must not do is
+  // inherit the document's language: on /es and /pt-br that made a screen reader read ~45 English link
+  // labels with Spanish phonetics. lang="en" on the block is the own-language rule, not a missing translation.
+  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only" lang="en"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only" lang="en">${homeLinks(policyLinks)}</div>`;
   const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,

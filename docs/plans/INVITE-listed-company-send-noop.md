@@ -57,4 +57,4 @@
 
 ## Status
 
-- INVITE-listed-company-send-noop: in progress — ZCode DeepSeek V4.1 Flash · f775 — 2026-12-28 — branch agent/queue/invite-listed-company-send-noop
+- INVITE-listed-company-send-noop: in progress — verification re-sync by DeepSeek V4.1 Flash 1214 · aebe, 2026-12-28 — PR #6354 merged as f4966c586 (in main aa86ba09c): GoalInvite.tsx listedTapped alert + red-first test; focused goalInvite.test.tsx 18/18 green on main aa86ba09c; PR checks green on exact head 733a9950e. Live leg unverified: live web/API measured at 5dd25410e (still older than f4966c586; deployed GoalInvite chunk has only the pre-fix note, no alert sentence) while main is a277c5d98 and the deploy pipeline lags behind main; the signed-in 390x844/1280x900 readback on /invite with wipro typed needs the demo-account sign-in held in repository secrets (Live QA workflow). Row stays open on fresh carrier agent/queue/invite-listed-company-send-noop-20261228; next session verifies the live readback once the deploy carries f4966c586 and does not rebuild.
