@@ -123,11 +123,11 @@ function projectCatalog(input: JobsCoverageCatalogSnapshot, deps: JobsCoverageDe
     if ((openCounts.get(source.sourceId) ?? 0) === source.lastCount) keep(source.companyId, 0);
     else keep(source.companyId, 1);
   }
-  for (const [companyId, value] of rank) {
+  rank.forEach((value, companyId) => {
     if (value === 0) freshMatching.add(companyId);
     else if (value === 1) countMismatch.add(companyId);
     else if (value === 3) dueNotSwept.add(companyId);
-  }
+  });
   const catalog: Catalog = { state: "ok", openJobs, readableCompanies: readable.size, freshMatchingCompanies: freshMatching.size,
     countMismatchCompanies: countMismatch.size, dueNotSweptCompanies: dueNotSwept.size,
     oldestReadAt, newestReadAt, countries: Array.from(countries.values()).sort((a, b) => compare(a.code, b.code)), jobsWithoutCountry,
