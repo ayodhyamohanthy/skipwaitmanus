@@ -1411,11 +1411,13 @@ export function localState(read = tryGit) {
   for (const row of localBranches) {
     const path = worktrees.get(row.branch);
     row.merged = mergedHeads?.has(row.branch) ?? isMerged(row.branch);
-    // Even a merged worktree needs a row when dirty. Check unstaged/untracked
-    // files first, then the index only if needed, without refreshing it.
+    // Dirty merged trees still generate a note. Avoid walking untracked
+    // directories when a tracked edit or staged change already proves it.
+    // NUL separators survive the reader's trim even for whitespace-only paths.
     row.dirty = Boolean(path && (row.merged
-      ? read("-C", path, "ls-files", "-z", "--modified", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
+      ? read("-C", path, "diff", "--no-ext-diff", "--name-only", "-z")
         || read("-C", path, "diff-index", "-z", "--cached", "--name-only", "HEAD", "--")
+        || read("-C", path, "ls-files", "-z", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
       : read("-C", path, "status", "--porcelain")));
   }
 

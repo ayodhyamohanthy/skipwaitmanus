@@ -164,6 +164,8 @@ describe("local state ref batches", () => {
     expect(localSyncIssues({ ...actual, ...context })).toEqual(localSyncIssues({ ...expected, ...context }));
     const calls = read.mock.calls;
     expect(calls.filter(a => a[2] === "status").map(a => a[1])).toEqual([f.dir, paths.get("side")]);
+    // Avoid walking untracked directories when a tracked change already proves dirtiness.
+    expect(calls.filter(a => a[2] === "ls-files").map(a => a[1])).toEqual([paths.get("clean"), paths.get("merged")]);
     expect(calls.filter(a => a[0] === "for-each-ref")).toHaveLength(4);
     expect(calls.filter(a => a[0] === "for-each-ref" && a[1].includes("objectname"))).toHaveLength(2);
     expect(calls.filter(a => a[0] === "merge-base" || (a[0] === "rev-parse" && a[1] === "--verify" && a[3] !== "refs/heads/main"))).toEqual([]);
