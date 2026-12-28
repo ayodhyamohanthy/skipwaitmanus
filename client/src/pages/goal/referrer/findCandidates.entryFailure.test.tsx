@@ -16,6 +16,8 @@ vi.mock("wouter", () => ({ Link: ({ href, children, ...rest }: { href: string; c
 
 const REFUSED = { ok: false, status: 403, json: async () => ({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }) };
 const COUNTED = { ok: true, status: 200, json: async () => ({ aggregate: { state: "count", count: 4 } }) };
+/** The two answers the entry has to tell apart; the mock is typed over both so the retry can return the other one. */
+type FetchResult = typeof REFUSED | typeof COUNTED;
 
 describe("find-candidates entry count", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -29,7 +31,7 @@ describe("find-candidates entry count", () => {
   });
 
   it("recovers the count on retry", async () => {
-    const fetchMock = vi.fn(async () => REFUSED);
+    const fetchMock = vi.fn(async (): Promise<FetchResult> => REFUSED);
     vi.stubGlobal("fetch", fetchMock);
     render(<FindCandidatesEntry getToken={async () => "test-token"} />);
     const retry = await screen.findByRole("button", { name: "Try again" });
