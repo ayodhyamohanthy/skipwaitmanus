@@ -6,6 +6,7 @@ import { referralContactSchema, referrerReviewAskSummarySchema, referrerReviewRu
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 /*
@@ -138,13 +139,14 @@ const reviewSummaryRowSchema = z.object({
   title: z.string().nullish(),
   companyDomain: z.string().nullish(),
   candidateMessage: z.string().nullish(),
+  targetRoleUrl: z.string().nullish(),
   attachments: z.array(z.object({ id: z.number().int().positive().optional(), fileName: z.string().optional(), mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish() }).passthrough()),
 });
 
 /**
  * FIRSTVISIT-seeker-email-steps (packet §2.4): the pre-acceptance review page summary. Only the
- * allow-listed role, company, note and locked file count leave the store; name, file names and ids
- * are never read into the view (D-019(e)).
+ * allow-listed role, company, note, locked file count and safe job posting URL leave the store;
+ * name, file names and ids are never read into the view (D-019(e); REFER-email-review-job-link D-5700).
  */
 export function buildReferrerReviewAskSummary(row: object): AskViewResult<ReferrerReviewAskSummary> {
   const parsed = reviewSummaryRowSchema.safeParse(row);
@@ -154,7 +156,11 @@ export function buildReferrerReviewAskSummary(row: object): AskViewResult<Referr
   const companyDomain = typeof data.companyDomain === "string" && data.companyDomain.trim() ? data.companyDomain.trim() : null;
   const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
   const note = rawNote ? rawNote : null;
-  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  // REFER-email-review-job-link (D-5700): only a safe http(s) URL leaves the store; anything else is null.
+  const rawTargetRoleUrl = typeof data.targetRoleUrl === "string" ? data.targetRoleUrl.trim() : "";
+  const normalizedTargetRoleUrl = rawTargetRoleUrl && isValidTargetRoleUrl(rawTargetRoleUrl) ? normalizeTargetRoleUrl(rawTargetRoleUrl) : "";
+  const targetRoleUrl = normalizedTargetRoleUrl && normalizedTargetRoleUrl.length <= 2048 ? normalizedTargetRoleUrl : null;
+  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length, targetRoleUrl });
   return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
 }
 
