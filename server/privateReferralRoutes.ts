@@ -19,8 +19,9 @@ import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView
 import { captureServerError } from "./sentry";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
 import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
-import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, SELF_SERVE_DELETE_CONFIRMATION, privacyDeclineRequestSchema, privacyReviewResponseSchema, selfServeDeletionRequestSchema, selfServeErasureResultSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
+import { selfServeDeleteAccountWithDb, type SelfServeDeletionOutcome } from "./selfServeErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -290,6 +291,8 @@ export type PrivateReferralRouteDeps = {
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
+  /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
+  selfServeDeleteAccount?: (input: { userId: number }) => Promise<SelfServeDeletionOutcome>;
   listNotifications?: (userId: number) => Promise<PrivateNotification[]>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
   listRequiresReviewPayments?: (limit?: number) => Promise<unknown[]>;
@@ -976,6 +979,35 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       record({ actorUserId: identity.account.id, action: "privacy.erasure_requested", outcome: "success", resourceType: "privacy_request", resourceId: privacyRequest.id, metadata: { alreadyRequested: privacyRequest.alreadyRequested } });
       res.status(privacyRequest.alreadyRequested ? 200 : 201).json({ request: privacyRequest });
     } catch { res.status(500).json({ error: "We could not create your account deletion request" }); }
+  });
+  app.post("/api/privacy/account/delete", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to delete your account" });
+      const parsed = selfServeDeletionRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: `Type ${SELF_SERVE_DELETE_CONFIRMATION} to confirm account deletion.` });
+      const outcome = deps.selfServeDeleteAccount
+        ? await deps.selfServeDeleteAccount({ userId: identity.account.id })
+        : await selfServeDeleteAccountWithDb({ userId: identity.account.id }, { sendEmail: deps.sendEmail, record: entry => record(entry) });
+      if (outcome.outcome === "deleted") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_completed", outcome: "success", resourceType: "privacy_request", metadata: {} });
+        return res.set("Cache-Control", "private, no-store").json(selfServeErasureResultSchema.parse({ deleted: true }));
+      }
+      if (outcome.outcome === "blocked") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_paused", outcome: "failure", resourceType: "privacy_request", metadata: { block: outcome.block } });
+        return res.status(409).json({ code: "deletion_paused", error: outcome.message });
+      }
+      if (outcome.outcome === "founder_refused") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_refused", outcome: "failure", resourceType: "privacy_request", metadata: { reason: "founder" } });
+        return res.status(403).json({ error: "This account cannot be deleted here. Contact support@skipwait.me." });
+      }
+      record({ actorUserId: identity.account.id, action: "privacy.self_erasure_incomplete", outcome: "failure", resourceType: "privacy_request", metadata: { failedStep: outcome.failedStep ?? "none", reason: outcome.reason ?? "none" } });
+      captureServerError(new Error("Self-serve account deletion incomplete"), { route: "POST /api/privacy/account/delete", failedStep: outcome.failedStep, reason: outcome.reason });
+      return res.status(500).json({ code: "deletion_incomplete", error: "We could not finish deleting your account. Your request is saved for our team to complete. Contact support@skipwait.me." });
+    } catch (error) {
+      captureServerError(error, { route: "POST /api/privacy/account/delete" });
+      return res.status(500).json({ error: "We could not delete your account. Try again, or contact support@skipwait.me." });
+    }
   });
   app.post("/api/work-email/otp/send", async (req, res) => {
     try {

@@ -106,6 +106,7 @@ const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
+const AccountDeletion = lazy(() => import("./pages/AccountDeletion"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
@@ -362,6 +363,7 @@ function Router() {
             <AppShell><Billing /></AppShell>
           </Route>
           <Route path="/privacy" component={TrustPrivacy} />
+          <Route path="/account-deletion" component={AccountDeletion} />
           <Route path="/terms" component={Terms} />
           <Route path="/refunds" component={RefundPolicy} />
           <Route path="/shipping" component={ShippingPolicy} />
