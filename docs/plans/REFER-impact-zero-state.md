@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-impact-zero-state: todo — registered 28 Dec 2026 by GPT-6 Astra · ffd4 under D-1903 (CEO review, referrer journey; D-085, D-515 stand-in); branch `agent/queue/refer-impact-zero-state`.
+- REFER-impact-zero-state: in progress — DeepSeek V4.1 Flash · 2d44 — 2026-12-28 — branch agent/queue/refer-impact-zero-state
