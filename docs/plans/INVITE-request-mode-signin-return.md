@@ -57,4 +57,4 @@
 
 ## Status
 
-- INVITE-request-mode-signin-return: in progress — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/invite-request-mode-signin-return
+- INVITE-request-mode-signin-return: done — 4f4836ed10 — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/invite-request-mode-signin-return: `GoalInvite` derives the mode from the URL (`fromReferrer`) and `choose(next)` navigates `/invite?mode=invite` (invite) or `/invite` (request) with replace, so the back link, a reload and the request-mode Sign in return follow the chosen mode; red-first `goalInvite.test.tsx` 2 new toggle cases failed before and 17/17 pass after, `appShellOneMain.test.tsx` 23/23; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass; live readback after release unverified.
