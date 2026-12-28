@@ -57,3 +57,4 @@
 ## Status
 
 - SEEKER-onboarding-settings-targets: registered by CEO review (D-085, D-515 stand-in, seeker journey focus) as D-1540 on `docs/ceo-review-onboarding-settings-targets-20261228`; `todo`, no implementation yet.
+- SEEKER-onboarding-settings-targets: in progress — DeepSeek V4.1 Flash · 6b97 — 2026-12-28 — branch agent/queue/seeker-onboarding-settings-targets.
