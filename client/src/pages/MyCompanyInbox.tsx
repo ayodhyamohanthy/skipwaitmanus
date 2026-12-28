@@ -393,8 +393,10 @@ export default function MyCompanyInbox() {
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
   if (!verified) {
     // REFER-queue-verify-return (D-1396): a /queue?request=<n> link keeps its waiting request through /verify;
-    // GoalVerify turns a safe returnTo=/queue?request=<n> into the "Review the request" link (D-1356 helper).
-    const verifyHref = requestedGateId === null ? "/verify" : `/verify?returnTo=${encodeURIComponent(`/queue?request=${requestedGateId}`)}`;
+    // REFER-queue-bare-verify-return (D-2002): bare /queue and invalid request values keep /queue through /verify.
+    // GoalVerify turns a safe returnTo=/queue or /queue?request=<n> into the "Continue" / "Review the request" link (D-1356 helper).
+    const verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
+    const verifyHref = `/verify?returnTo=${encodeURIComponent(verifyReturnTo)}`;
     return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
   }
 
