@@ -203,7 +203,12 @@ async function main() {
   const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
   const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap, budgetMs });
   if (!result.target) {
-    console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
+    // RESOLVE-failure-is-loud (28 Dec 2026): the caller captures this script's stdout into a shell variable, so a
+    // message on stdout is swallowed into the target string and never reaches the log - and with `set -e` the
+    // non-zero exit then killed the step before the workflow could print its own BLOCKED line. A failed resolve was
+    // therefore a bare exit 1 with no output at all (Deploy API run 52208019749). The reason goes to stderr, which
+    // the log keeps, and stdout stays the sha and nothing else.
+    console.error(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
     process.exit(1);
   }
   // The caller captures this script's stdout into a shell variable, so stdout is the sha and nothing else. A
@@ -222,7 +227,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   main().catch(error => {
-    console.log(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   });
 }
