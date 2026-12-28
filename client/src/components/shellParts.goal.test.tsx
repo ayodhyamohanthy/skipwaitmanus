@@ -45,6 +45,12 @@ import { BetaBadge, BetaNoticeLine } from "./BetaNotice";
 import CookieConsent, { applyAnalyticsConsent, readCookieConsent } from "./CookieConsent";
 import { NotificationBell } from "./NotificationBell";
 
+// PERF-notifications-one-read: the bell now reads the same react-query entry the alerts badge does, so every render in
+// this file needs the provider the app mounts once.
+const renderWithQuery = (ui: React.ReactElement) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>{ui}</QueryClientProvider>,
+);
+
 const COMPONENTS_DIR = path.join(process.cwd(), "client", "src", "components");
 const sourceOf = (file: string) => fs.readFileSync(path.join(COMPONENTS_DIR, file), "utf8");
 
@@ -85,7 +91,12 @@ const fetchMock = vi.fn(async (url: string) => {
   if (target === "/api/notifications") {
     bellState.calls += 1;
     // Every second update is already read: the bell counts only the null readAt rows.
-    return json({ notifications: Array.from({ length: bellState.unread }, (_, index) => ({ id: index + 1, readAt: index % 2 ? "2026-10-01T00:00:00.000Z" : null })) });
+    // The full row the real route serializes: the bell and the badge now share one parsed query, so the fixture has to
+    // be the contract rather than the two fields the bell happened to read.
+    return json({ notifications: Array.from({ length: bellState.unread }, (_, index) => ({
+      id: index + 1, category: "system" as const, title: "Update", body: "Something changed.", createdAt: "2026-10-01T00:00:00.000Z",
+      readAt: index % 2 ? "2026-10-01T00:00:00.000Z" : null,
+    })) });
   }
   if (target === ACCESS_PATH) return json(accessReply);
   if (target === "/api/employer/account") return json({ account: { id: 1, companyName: "Acme", billingEmail: "avery@example.com", credits: 0, budgetMonthlyUsdCents: 0 } });
@@ -113,7 +124,7 @@ const REFERRER_ITEMS: ReadonlyArray<readonly [string, string]> = [
 
 function renderMenu() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
-  return render(<QueryClientProvider client={client}><AccountMenu /></QueryClientProvider>);
+  return renderWithQuery(<QueryClientProvider client={client}><AccountMenu /></QueryClientProvider>);
 }
 function openMenu() {
   fireEvent.pointerDown(screen.getByRole("button", { name: "Account menu" }), { button: 0, ctrlKey: false });
@@ -227,26 +238,26 @@ describe("AccountMenu on the goal system", () => {
 describe("NotificationBell on the goal system", () => {
   it("counts unread updates, labels them and keeps the exact-count attribute", async () => {
     bellState.unread = 2;
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications, 1 unread");
     expect(bellButton()?.querySelector('[data-skipwait-notification-count="1"]')?.textContent).toBe("1");
   });
 
   it("has no unread state of its own: no attribute and no badge when nothing is unread", async () => {
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications");
     expect(bellButton()?.querySelector("[data-skipwait-notification-count]")).toBeNull();
   });
 
   it("keeps the visible capped count in the accessible name and exact count attribute", async () => {
     bellState.unread = 11;
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications, 6 unread");
     const badge = bellButton()?.querySelector('[data-skipwait-notification-count="6"]');
     expect(badge?.textContent).toBe("6");
     bellState.unread = 21;
     cleanup();
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications, 9+ unread");
     const capped = bellButton()?.querySelector('[data-skipwait-notification-count="11"]');
     expect(capped?.textContent).toBe("9+");
@@ -254,7 +265,7 @@ describe("NotificationBell on the goal system", () => {
 
   it("opens /notifications and loads the count once after first paint, with no polling timer", async () => {
     bellState.unread = 1;
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications, 1 unread");
     fireEvent.click(bellButton()!);
     expect(window.location.pathname).toBe("/notifications");
@@ -263,13 +274,13 @@ describe("NotificationBell on the goal system", () => {
 
   it("renders nothing when signed out", () => {
     authState.signedIn = false;
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     expect(bellButton()).toBeNull();
   });
 
   it("wears goal geometry and the goal system's ink unread badge", async () => {
     bellState.unread = 1;
-    render(<NotificationBell />);
+    renderWithQuery(<NotificationBell />);
     await waitForBell("Notifications, 1 unread");
     const button = bellButton()!;
     expectGoalClasses(button.className);
@@ -282,7 +293,7 @@ describe("NotificationBell on the goal system", () => {
 
 describe("BetaNotice on the goal system", () => {
   it("keeps the badge word, the notice line's words and its link", () => {
-    render(<><BetaBadge tone="goal" /><BetaNoticeLine tone="goal" /></>);
+    renderWithQuery(<><BetaBadge tone="goal" /><BetaNoticeLine tone="goal" /></>);
     expect(screen.getByTestId("beta-badge").textContent).toBe("Beta");
     expect(screen.getByTestId("beta-notice-line").textContent).toContain("skipwait.me is in beta.");
     expect(screen.getByTestId("beta-notice-line").textContent).toContain("your feedback shapes it.");
@@ -290,14 +301,14 @@ describe("BetaNotice on the goal system", () => {
   });
 
   it("puts the goal tone on goal tokens, with no colour literal", () => {
-    render(<><BetaBadge tone="goal" /><BetaNoticeLine tone="goal" /></>);
+    renderWithQuery(<><BetaBadge tone="goal" /><BetaNoticeLine tone="goal" /></>);
     expectGoalClasses(screen.getByTestId("beta-badge").className);
     expectGoalClasses(screen.getByTestId("beta-notice-line").className);
     expectGoalClasses(screen.getByRole("link", { name: "feedback" }).className);
   });
 
   it("keeps the kit tone free of goal tokens for /sign-in, which has not moved", () => {
-    render(<BetaNoticeLine tone="kit" />);
+    renderWithQuery(<BetaNoticeLine tone="kit" />);
     expect(screen.getByTestId("beta-notice-line").className).not.toMatch(GOAL_TOKEN);
     expect(screen.getByRole("link", { name: "feedback" }).className).not.toMatch(GOAL_TOKEN);
   });
@@ -308,7 +319,7 @@ describe("CookieConsent on the goal system", () => {
 
   it("keeps the wording, the Privacy link and both stored choices", () => {
     window.localStorage.clear();
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     expect(banner().textContent).toContain("Cookies, honestly.");
     expect(banner().textContent).toContain("Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.");
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
@@ -322,24 +333,24 @@ describe("CookieConsent on the goal system", () => {
   it("stores accept-all, applies it to Clarity at once, and stays away on the next visit", () => {
     window.localStorage.clear();
     clarityActive.value = true;
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "denied" });
     fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("all");
     expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "granted" });
     cleanup();
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
   });
 
   it("treats an unknown stored value as no choice yet, and hides for this visit when storage is blocked", () => {
     window.localStorage.setItem("skipwait:cookie-consent", "maybe");
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     expect(banner()).toBeTruthy();
     cleanup();
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
     window.localStorage.clear();
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
     setItem.mockRestore();
@@ -347,7 +358,7 @@ describe("CookieConsent on the goal system", () => {
 
   it("puts the dialog on goal tokens and the popover rules", () => {
     window.localStorage.clear();
-    render(<CookieConsent />);
+    renderWithQuery(<CookieConsent />);
     expectGoalClasses(banner().className);
     expect(banner().className).toContain("g-scope");
     expect(banner().className).toContain("rounded-g-popover");
@@ -356,7 +367,7 @@ describe("CookieConsent on the goal system", () => {
 
   it("gives both choices GoalButton's ink-outline recipe, the same weight, and no black fill", () => {
     window.localStorage.clear();
-    render(<><CookieConsent /><GoalButton variant="outline" touch="large">Recipe</GoalButton></>);
+    renderWithQuery(<><CookieConsent /><GoalButton variant="outline" touch="large">Recipe</GoalButton></>);
     const classesOf = (element: Element) => Array.from(element.classList).sort();
     const recipe = classesOf(screen.getByRole("button", { name: "Recipe" }));
     const essential = screen.getByRole("button", { name: "Essential only" });

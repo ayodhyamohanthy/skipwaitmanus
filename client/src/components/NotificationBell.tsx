@@ -1,49 +1,21 @@
-import { useEffect, useState } from "react";
-import { useAuth } from "@/_core/auth";
+import { useNotificationsAuth, useNotificationsList } from "@/components/alerts/useNotifications";
 import { Bell } from "lucide-react";
 import { useLocation } from "wouter";
-import { readApiJson } from "@/lib/apiResponse";
 import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 type NotificationPreview = { id: number; readAt: string | null };
 type NotificationResponse = { notifications?: NotificationPreview[]; error?: string };
 
-// One in-flight request shared by every bell on the page (the menu renders more than once).
-let inFlight: { token: string | null; at: number; promise: Promise<number> } | null = null;
-async function loadUnread(getToken: () => Promise<string | null>): Promise<number> {
-  const token = await getToken();
-  if (inFlight && inFlight.token === token) return inFlight.promise;
-  const promise = (async () => {
-    const response = await fetch("/api/notifications", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    const payload = await readApiJson<NotificationResponse>(response, "Your private updates are unavailable right now.");
-    if (!response.ok) throw new Error(payload.error || "Your private updates are unavailable right now.");
-    return (payload.notifications || []).filter(notification => !notification.readAt).length;
-  })();
-  inFlight = { token, at: Date.now(), promise };
-  const clear = () => { if (inFlight?.promise === promise) inFlight = null; };
-  promise.then(clear, clear);
-  return promise;
-}
-
 export function NotificationBell() {
-  const { isSignedIn, getToken } = useAuth();
+  // A shell can render above the session; the bell hides instead of taking the page down with it.
+  const isSignedIn = useNotificationsAuth()?.isSignedIn ?? false;
   const [, go] = useLocation();
-  const [unreadCount, setUnreadCount] = useState(0);
-  // PERF-jobs-cold: the badge is not what the visitor came for; it loads once the first paint is done.
+  // PERF-jobs-cold: the badge is not what the visitor came for; it reads once the first paint is done.
   const afterFirstPaint = useAfterFirstPaint();
-
-  useEffect(() => {
-    if (!isSignedIn) { setUnreadCount(0); return; }
-    if (!afterFirstPaint) return;
-    let active = true;
-    void (async () => {
-      try {
-        const unread = await loadUnread(getToken);
-        if (active) setUnreadCount(unread);
-      } catch { if (active) setUnreadCount(0); }
-    })();
-    return () => { active = false; };
-  }, [afterFirstPaint, getToken, isSignedIn]);
+  // The same query the alerts badge reads, so the page asks /api/notifications once and the bell and the badge can
+  // never show two ages of the same list.
+  const notifications = useNotificationsList({ enabled: afterFirstPaint });
+  const unreadCount = notifications.data ? notifications.data.filter(notification => !notification.readAt).length : 0;
 
   if (!isSignedIn) return null;
   const countLabel = unreadCount > 9 ? "9+" : String(unreadCount);

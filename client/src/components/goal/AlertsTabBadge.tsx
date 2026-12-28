@@ -6,7 +6,8 @@
 // immediately zeroes the badge, and it refetches when the app is brought back to the
 // foreground: that refetch is the "something changed since you last looked" signal.
 import { useContext } from "react";
-import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useNotificationsList } from "@/components/alerts/useNotifications";
 import { useAuth } from "@/_core/auth";
 import { notificationListSchema, type NotificationItem } from "@/components/alerts/notifications";
 import { countNewSince, readAlertsLastSeen } from "@/components/alerts/lastSeen";
@@ -21,21 +22,8 @@ export function useAlertsNewCount(): number {
   const isLoaded = auth?.isLoaded ?? false;
   const isSignedIn = auth?.isSignedIn ?? false;
   const userId = auth?.userId ?? null;
-  const query = useQuery({
-    queryKey: ["alerts", "notifications", userId ?? "session"] as const,
-    enabled: isLoaded && isSignedIn,
-    retry: false,
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
-    queryFn: async (): Promise<NotificationItem[]> => {
-      const token = await auth?.getToken();
-      const response = await fetch("/api/notifications", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      const payload = await readApiJson<Record<string, unknown>>(response, "Could not load your alerts.");
-      if (!response.ok) return [];
-      const parsed = notificationListSchema.safeParse(payload);
-      return parsed.success ? parsed.data.notifications : [];
-    },
-  });
+  // One read for the bell and the badge: see components/alerts/useNotifications.ts.
+  const query = useNotificationsList();
   return countNewSince(query.data ?? [], readAlertsLastSeen(userId));
 }
 
