@@ -258,11 +258,32 @@ describe("a GitHub refusal is not a verdict about the code", () => {
     expect(sleeps).toEqual([]);
   });
 
-  it("gives up after its attempts and names the limit", async () => {
+  it("fails at once, with the reset named, when the exhausted limit is further out than a job can wait", async () => {
     sleeps.length = 0;
-    const fetchImpl = async () => json({ message: "API rate limit exceeded" }, 403, { "x-ratelimit-remaining": "0" });
-    await expect(github("/repos/o/r/pulls/1", "t", { fetchImpl, sleep })).rejects.toThrow(/the limit is exhausted/);
-    expect(sleeps.length).toBe(READ_ATTEMPTS - 1);
+    const nowMs = Date.UTC(2026, 11, 28, 10, 10);
+    const resetSeconds = Math.floor((nowMs + 20 * 60_000) / 1000);
+    const fetchImpl = async () => json({ message: "API rate limit exceeded" }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(resetSeconds) });
+    await expect(github("/repos/o/r/pulls/1", "t", { fetchImpl, sleep, now: () => nowMs })).rejects.toThrow(/the limit is exhausted, it resets at 2026-12-28T10:30:00.000Z/);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("waits to a nearby reset and tries once, rather than laddering against it", async () => {
+    sleeps.length = 0;
+    const nowMs = Date.UTC(2026, 11, 28, 10, 10);
+    const resetSeconds = Math.floor((nowMs + 60_000) / 1000);
+    const answers = [json({ message: "API rate limit exceeded" }, 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(resetSeconds) }), json([{ number: 7 }])];
+    const fetchImpl = async () => answers.shift()!;
+    const got = await github("/repos/o/r/pulls", "t", { fetchImpl, sleep, now: () => nowMs });
+    expect(got).toEqual([{ number: 7 }]);
+    expect(sleeps).toEqual([62_000]);
+  });
+
+  it("ladders a 429 with no reset header", async () => {
+    sleeps.length = 0;
+    let calls = 0;
+    const fetchImpl = async () => { calls += 1; return calls === 1 ? json({ message: "slow down" }, 429) : json([]); };
+    expect(await github("/repos/o/r/pulls", "t", { fetchImpl, sleep })).toEqual([]);
+    expect(sleeps).toEqual([500]);
   });
 
   it("retries a dropped connection too", async () => {
