@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-public-proof-what-link-target",
   "branch": "agent/queue/refer-public-proof-what-link-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6500",
   "dependsOn": [],
   "epic": "ROADMAP",
