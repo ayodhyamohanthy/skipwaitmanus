@@ -24,7 +24,7 @@ type ViewableAttachment = ClaimedAttachment & { id: string | number; fileName: s
 const isViewable = (attachment: ClaimedAttachment): attachment is ViewableAttachment => attachment.id !== undefined && Boolean(attachment.fileName && attachment.url);
 /** Named (accepted) but unlinked: access has ended, which is not the same as "ready after acceptance". */
 const isAccessEnded = (attachment: ClaimedAttachment) => Boolean(attachment.fileName) && !attachment.url;
-export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; attachments: ClaimedAttachment[] };
+export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; candidateMessage?: string | null; attachments: ClaimedAttachment[] };
 
 export function companyInitial(domain: string) {
   return (domain.trim().charAt(0) || "?").toUpperCase();
@@ -63,6 +63,7 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   handoffEnabled?: boolean;
 }) {
   const candidate = request.candidateName || "Candidate";
+  const note = request.candidateMessage ?? "";
   const attachments = request.attachments;
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handedOff, setHandedOff] = useState(false);
@@ -124,6 +125,14 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="mt-6 flex min-w-0 items-center gap-2 rounded-g-control border border-g-hairline p-3 text-g-meta font-semibold text-g-ink">
             <ExternalLink className="size-4 shrink-0 text-g-ink-2" aria-hidden="true" strokeWidth={1.75} /><span className="min-w-0 truncate">{request.targetRoleUrl}</span>
           </a>
+          {/* D-1820 (REFER-claimed-review-note): the seeker's own note, shown before acceptance as the queue,
+              the conversation and the email review show it; nothing renders when no note was sent. */}
+          {note.trim() ? (
+            <section aria-labelledby={`seeker-note-${request.id}`} className="mt-6 border-t border-g-hairline pt-5">
+              <h3 id={`seeker-note-${request.id}`} className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Note from the seeker</h3>
+              <p className="mt-2 whitespace-pre-line break-words text-g-body text-g-ink">{note}</p>
+            </section>
+          ) : null}
           {/* FIT-packet (D-553): verified versus claimed facts and the deterministic field match. */}
           <FitPacket requestId={request.id} />
           {/* VOUCH-ui (D-572): shared evidence section; renders nothing while VOUCH_EVIDENCE_ENABLED is off. */}

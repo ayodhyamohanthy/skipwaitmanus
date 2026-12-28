@@ -32,6 +32,17 @@ export function documentLangFor(path: string, storeLanguage: LanguageCode): stri
   return hasChosenLanguage() ? storeLanguage : routeLang;
 }
 
+/**
+ * The skip link is the first Tab stop on every page, and it is written in the document's own HTML
+ * (client/index.html) so it works before any script runs. That also meant it stayed English on the
+ * /es and /pt-br landings, where everything else the person hears is Spanish or Portuguese - the
+ * same shape of bug as the document lang, so it is fixed in the same place and from the same
+ * catalogue. English stays in the HTML as the pre-hydration label; this only upgrades it.
+ */
+export function skipLinkLabel(code: string): string {
+  return translate(code as LanguageCode, "shell.a11y.skipLink").text;
+}
+
 /** The active catalogue language, and a `t()` bound to it. */
 export function useT() {
   const code = useLanguage();
@@ -39,6 +50,8 @@ export function useT() {
     const lang = documentLangFor(window.location.pathname, code);
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang as LanguageCode);
+    const skip = document.getElementById("sw-skip-link");
+    if (skip) skip.textContent = skipLinkLabel(lang);
     void loadLanguageFont(code);
   }, [code]);
   return useCallback((keyPath: string, params?: TranslateParams, count?: number) => translate(code, keyPath, params, count).text, [code]);
