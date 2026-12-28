@@ -146,12 +146,12 @@ function readAskTopUpSelection(
   let value: unknown;
   try { value = JSON.parse(raw); } catch {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const parsed = askTopUpSelectionSchema.safeParse(value);
   if (!parsed.success) {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const saved = parsed.data;
   if (saved.userId !== userId || saved.savedAt > now + 60_000 || now - saved.savedAt > ASK_PREFILL_TTL_MS) {
@@ -1144,7 +1144,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!savedResume.ok) return;
     const selectionsSaved = saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, savedResume.doc, pickedWork);
     if (!selectionsSaved) {
-      setSendError("We could not save your selected resume or work. Your ask is still here. Try again.");
+      setSendError("We could not save your selected resume or work. Your referral request is still here. Try again.");
       return;
     }
     if (!saveAskPrefill({

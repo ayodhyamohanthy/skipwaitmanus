@@ -38,7 +38,7 @@ describe("share win card", () => {
     expect(SHARE_WIN_COPY.turnOffLink).toBe("Turn off link");
     expect(SHARE_WIN_COPY.linkTurnedOff).toBe("Link turned off. Anyone opening it now sees a private link.");
   });
-  it("intro names the company", () => { expect(winIntro("Quillmint")).toBe("Your ask was accepted at Quillmint. Tell people if you want to – it is always your choice."); });
+  it("intro names the company", () => { expect(winIntro("Quillmint")).toBe("Your referral request was accepted at Quillmint. Tell people if you want to – it is always your choice."); });
   it("the builders take no referrer field (privacy by type)", () => {
     const text = winCardText({ roleTitle: "R", companyName: "C", status: "approved", referrerName: "Asha Rao", referrerMessage: "hi" } as never);
     expect(text).not.toMatch(/Asha|Rao|hi$/);
