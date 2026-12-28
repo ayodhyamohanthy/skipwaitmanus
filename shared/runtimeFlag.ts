@@ -11,11 +11,28 @@
  * whatever the build inlined: a client-only surface still needs a deploy, and that is
  * stated per flag rather than hidden.
  */
-export function readRuntimeFlag(defaultValue: boolean, raw: string | null | undefined): boolean {
+export function parseFlagBoolean(raw: string | null | undefined): boolean | undefined {
   const value = (raw ?? "").trim().toLowerCase();
   if (value === "true" || value === "1" || value === "on") return true;
   if (value === "false" || value === "0" || value === "off") return false;
-  return defaultValue;
+  return undefined;
+}
+
+export function readRuntimeFlag(defaultValue: boolean, raw: string | null | undefined): boolean {
+  return parseFlagBoolean(raw) ?? defaultValue;
+}
+
+/**
+ * The flag's value **and where that value actually came from**. `/api/flags` reports the effective source, not the
+ * intended one: an environment variable that is set but unreadable (or one a code path never consults) must not be
+ * reported as the reason a flag has its value, because that discrepancy is exactly what has misled readers before.
+ */
+export function runtimeFlagReport(name: string, defaultValue: boolean): { value: boolean; source: "env" | "build" | "constant" } {
+  const fromEnv = parseFlagBoolean(serverFlagValue(name));
+  if (fromEnv !== undefined) return { value: fromEnv, source: "env" };
+  const fromBuild = parseFlagBoolean(buildFlagValue(name));
+  if (fromBuild !== undefined) return { value: fromBuild, source: "build" };
+  return { value: defaultValue, source: "constant" };
 }
 
 /** The server's environment entry for a flag, or undefined in a browser bundle. */
