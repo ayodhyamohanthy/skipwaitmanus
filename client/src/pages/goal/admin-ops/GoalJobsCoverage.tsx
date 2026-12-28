@@ -31,6 +31,8 @@ function Inventory({ catalog }: Pick<JobsCoverageReport, "catalog">) {
           <Count label="Open jobs" value={catalog.openJobs} />
           <Count label="Readable companies" value={catalog.readableCompanies} />
           <Count label="Companies with a fresh match" value={catalog.freshMatchingCompanies} />
+          <Count label="Read in time, count mismatch" value={catalog.countMismatchCompanies} />
+          <Count label="Past its sweep interval, not swept" value={catalog.dueNotSweptCompanies} />
         </dl>
         {catalog.openJobs === 0 ? <p className="mt-3 text-g-ink">No open jobs in the catalog.</p> : null}
         <p className="mt-3">Open jobs come from listed companies’ own verified sources. Readable companies have a successful source read with a stored count.</p>

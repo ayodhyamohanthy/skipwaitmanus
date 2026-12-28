@@ -37,6 +37,8 @@ function harness(overrides: {
   enabled?: () => boolean;
   newest?: Date | null;
   sources?: FailingJobSource[];
+  emptySources?: EmptyJobSource[];
+  sourcesWithRows?: Array<{ id: number; companyId: number; companyName: string | null; provider: string; boardToken: string; openRows: number }>;
   lastState?: { at: Date; state: WatchdogStreakState } | null;
   sendAlert?: (input: { subject: string; text: string }) => Promise<{ sent: boolean }>;
 } = {}) {
@@ -48,6 +50,8 @@ function harness(overrides: {
   const store: JobFreshnessWatchdogStore = {
     async newestOpenJobPostedAt() { calls.newest += 1; return overrides.newest === undefined ? new Date(NOW - 20 * 60_000) : overrides.newest; },
     async listFailingSources() { calls.sources += 1; return overrides.sources ?? []; },
+    async listEmptySources() { return overrides.emptySources ?? []; },
+    async listSourcesWithOpenRows() { return overrides.sourcesWithRows ?? []; },
     async readLastState() { calls.stateReads += 1; return lastState; },
     async recordState(state, at) { recordedStates.push({ state, at }); lastState = { at, state }; },
     async listAlertedToday(dayStart, conditions) {
@@ -465,5 +469,74 @@ describe("a verified source that never publishes alerts after three hourly check
     expect(streaks["9"]).toBe(2);   // per-org: the read moved, so it advances
     expect(streaks["10"]).toBeUndefined(); // per-org: the read did not move, so nothing is counted
     expect(nextEmptyReadMarks(previous, [perOrgRead, perOrgHeld])).toEqual({ "9": new Date(NOW - 10 * 60_000).toISOString(), "10": new Date(NOW - 5 * HOUR).toISOString() });
+  });
+});
+
+// JOBS-watchdog-retired (owner, 28 Dec 2026): Wipro and HCLTech were withdrawn on 28 Dec because their own terms
+// forbid copying and republishing their pages. Their syncs are refused by design from 01:30 and 01:37, and at 04:34
+// the watchdog paged about both for three consecutive "failed" syncs (issues #785 and #786). These use the real
+// sources - the sitemap tokens the refusal list names - so the regression cannot come back quietly.
+const wipro = (overrides: Partial<FailingJobSource> = {}): FailingJobSource =>
+  source(71, { companyName: "Wipro", provider: "sitemap", boardToken: "careers.wipro.com", lastFetchedAt: new Date(NOW - 3 * HOUR), ...overrides });
+const hcltech = (overrides: Partial<FailingJobSource> = {}): FailingJobSource =>
+  source(72, { companyName: "HCLTech", provider: "sitemap", boardToken: "careers.hcltech.com", lastFetchedAt: new Date(NOW - 3 * HOUR), ...overrides });
+const rowsOf = (id: number, companyName: string, boardToken: string, openRows: number) =>
+  ({ id, companyId: id * 10, companyName, provider: "sitemap", boardToken, openRows });
+
+describe("a source refused on its host's terms is retired, not failing", () => {
+  it("stays silent through three consecutive refused syncs and keeps no failure streak for it", async () => {
+    const h = harness({ sources: [wipro(), hcltech()] });
+    for (let check = 0; check < 3; check += 1) await h.run(at(NOW + check * HOUR));
+    expect(h.sent).toEqual([]);
+    expect(h.recordedAlerts).toEqual([]);
+    expect(h.recordedStates.at(-1)?.state.failing).toEqual({});
+    expect(h.recordedStates.at(-1)?.state.retired).toEqual({ "71": "careers.wipro.com", "72": "careers.hcltech.com" });
+  });
+
+  it("counts only the real failure in an alert, and names the retired source on one line", async () => {
+    const broken = source(9, { companyName: "Broken Co", provider: "greenhouse", boardToken: "broken-board" });
+    const h = harness({ sources: [wipro(), broken] });
+    for (let check = 0; check < 3; check += 1) await h.run(at(NOW + check * HOUR));
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0].subject).toContain("1 source failing");
+    expect(h.sent[0].text).toContain("Not counted above: 1 source refused on the employer's terms - Wipro (sitemap careers.wipro.com).");
+    expect(h.sent[0].text).not.toContain("- Wipro (sitemap careers.wipro.com, source #");
+  });
+
+  it("alerts when a refused source is still holding open rows - the guard not holding", async () => {
+    const h = harness({ sources: [wipro()], sourcesWithRows: [rowsOf(71, "Wipro", "careers.wipro.com", 80)] });
+    await h.run(at(NOW));
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0].subject).toContain("1 retired source publishing rows");
+    expect(h.sent[0].text).toContain("Sources we chose not to read that are publishing rows anyway:");
+    expect(h.sent[0].text).toContain("- Wipro (sitemap careers.wipro.com, source #71): 80 open row(s); its host is refused and these rows are still open");
+    expect(h.recordedAlerts.map(alert => alert.condition)).toContain("retired_rows");
+  });
+
+  it("alerts when a refusal stops covering a source whose rows were never withdrawn", async () => {
+    const first = harness({ sources: [wipro()] });
+    await first.run(at(NOW));
+    const previous = { at: new Date(NOW), state: first.recordedStates.at(-1)!.state };
+    // The same source id, now on a host the refusal list does not cover, with the 80 rows still open: the decision
+    // was reversed in the code and the catalog was never withdrawn.
+    const later = harness({
+      sources: [wipro({ boardToken: "careers.wipro.example" })],
+      lastState: previous,
+      sourcesWithRows: [rowsOf(71, "Wipro", "careers.wipro.example", 80)],
+    });
+    await later.run(at(NOW + HOUR));
+    expect(later.sent).toHaveLength(1);
+    expect(later.sent[0].text).toContain("the refusal no longer covers its host and the rows were never withdrawn");
+    expect(later.recordedAlerts.map(alert => alert.condition)).toContain("retired_rows");
+  });
+
+  it("never counts a refused source toward the empty-source alert either", async () => {
+    const empty: EmptyJobSource = {
+      id: 72, companyId: 720, companyName: "HCLTech", provider: "sitemap", boardToken: "careers.hcltech.com",
+      lastCount: 0, lastFetchedAt: new Date(NOW - 3 * HOUR), verifiedAt: new Date(NOW - 48 * HOUR), createdAt: new Date(NOW - 48 * HOUR),
+    };
+    const h = harness({ sources: [], emptySources: [empty] });
+    for (let check = 0; check < 3; check += 1) await h.run(at(NOW + check * HOUR));
+    expect(h.sent).toEqual([]);
   });
 });

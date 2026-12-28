@@ -130,10 +130,16 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnT
   const checkingPreferences = preferences.isPending || preferences.isFetching;
   // REFER-request-verify-return (D-1281): a safe same-origin returnTo becomes the post-verify
   // primary link; a waiting-request target gets its own label, everything else keeps today's.
+  // REFER-conversation-unverified-gate (D-1407): only a real /referrer?request=<n> or /queue?request=<n>
+  // target is a request target; any other safe page return keeps its href with a truthful label.
   const requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : "/referrer-setup";
-  const targetsRequest = requestReturnTo !== "/referrer-setup";
+  const targetsRequest = /^\/(?:referrer|queue)\?request=\d+$/.test(requestReturnTo);
   const finishHref = targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? "/referrer-home" : "/referrer-setup");
-  const finishLabel = targetsRequest ? "Review the request" : hasPreferences ? "Go to referrer home" : "Set up referring";
+  const finishLabel = targetsRequest
+    ? "Review the request"
+    : returnTo
+      ? /^\/conversation\/[^/?#]+/.test(returnTo) ? "Open the conversation" : "Continue"
+      : hasPreferences ? "Go to referrer home" : "Set up referring";
   const reason = preferences.isSuccess && !checkingPreferences
     ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
     : undefined;

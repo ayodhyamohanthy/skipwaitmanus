@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-invite-copy-target",
   "branch": "agent/queue/refer-invite-copy-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1470",
   "dependsOn": [],
   "epic": "ROADMAP",

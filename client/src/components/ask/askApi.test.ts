@@ -24,6 +24,22 @@ describe("ask send boundary", () => {
     for (const payload of [{}, { requestId: "9" }, { requestId: 0 }, { requestId: 1.5 }, { error: "nope" }]) expect(parseSentAsk(payload)).toBeNull();
   });
 
+  it("keeps a waiting response's trimmed coverageInviteCode and drops blank or absent codes", () => {
+    // D-1450: a waiting request's company-coverage invitation code reaches both sent screens.
+    expect(parseSentAsk({ requestId: 20, companyDomain: "wipro.com", coverageStatus: "waiting_for_company_coverage", coverageInviteCode: "  cov code/20  " })).toEqual({ requestId: 20, companyDomain: "wipro.com", waitingForCoverage: true, fastTrack: false, firstLook: false, sandbox: false, slots: null, coverageInviteCode: "cov code/20" });
+    for (const coverageInviteCode of [undefined, null, "", "   ", 123]) {
+      const parsed = parseSentAsk({ requestId: 21, companyDomain: "wipro.com", coverageStatus: "waiting_for_company_coverage", coverageInviteCode });
+      expect(parsed).toEqual({ requestId: 21, companyDomain: "wipro.com", waitingForCoverage: true, fastTrack: false, firstLook: false, sandbox: false, slots: null });
+      expect(parsed?.coverageInviteCode).toBeUndefined();
+    }
+  });
+
+  it("carries no coverageInviteCode on a covered response", () => {
+    const covered = parseSentAsk({ requestId: 22, companyDomain: "wipro.com", coverageStatus: "covered", fastTrack: false });
+    expect(covered).toEqual({ requestId: 22, companyDomain: "wipro.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
+    expect(covered?.coverageInviteCode).toBeUndefined();
+  });
+
   it("recognizes only the typed 409 slot-cap refusal", () => {
     const body = { error: "All 3 slots are in use. Wait for an answer, withdraw an ask, or get more slots with Momentum (15).", code: "slot_cap_reached", slots };
     expect(parseSlotCapReached(409, body)).toEqual(body);

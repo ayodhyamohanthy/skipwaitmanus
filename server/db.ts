@@ -56,7 +56,8 @@ import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
 import { buildSignInCodeFunnel, emptySignInCodeFunnel, readSignInCodeEventsSince } from "./signInCodeFunnel";
 import { DEFAULT_CODE_FUNNEL_DAYS } from "../shared/signInCodeFunnel";
-import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
+import { buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, funnelVisitWindowStartDay, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
+import { readActivationAuthEventsSince, readActivationDraftSavesSince } from "./activationFunnelReads";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
@@ -4879,7 +4880,7 @@ export async function getDomainIntegrity(limit = 100) {
  */
 async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, since: Date, nowMs: number): Promise<ActivationFunnelVisitRow[] | null> {
   try {
-    const sinceDay = since.toISOString().slice(0, 10);
+    const sinceDay = funnelVisitWindowStartDay(since.getTime());
     const todayDay = new Date(nowMs).toISOString().slice(0, 10);
     const result = await db.execute(sql`
       SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
@@ -4921,14 +4922,11 @@ export async function getReferralFlowHealth() {
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
     db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-      .from(operationalActivityLogs).where(and(inArray(operationalActivityLogs.action, [...ACTIVATION_SIGN_IN_ACTIONS]), eq(operationalActivityLogs.outcome, "success"), gte(operationalActivityLogs.createdAt, activationSince)))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    // D-1483: every successful sign-in event and draft save in the 30-day window, paged by keyset
+    // instead of the newest 5,000 rows.
+    readActivationAuthEventsSince(db, activationSince),
     // D-1325: `ask_draft.saved` rows in the funnel window, joined to real-seeker scope fields (counts only).
-    db.select({ actorUserId: operationalActivityLogs.actorUserId, createdAt: operationalActivityLogs.createdAt, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
-      .from(operationalActivityLogs).leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
-      .where(and(eq(operationalActivityLogs.action, "ask_draft.saved"), eq(operationalActivityLogs.outcome, "success"), gte(operationalActivityLogs.createdAt, activationSince)))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    readActivationDraftSavesSince(db, activationSince),
     // D-1405: verified-employee-guarded referrer views of requests in the funnel window, so "Seen by a
     // verified referrer" counts an actual referrer view rather than visibility (`coverageVisibleAt`).
     db.selectDistinct({ resourceId: operationalActivityLogs.resourceId })

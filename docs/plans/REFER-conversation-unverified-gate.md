@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-conversation-unverified-gate: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-conversation-unverified-gate-20261228`; `todo`, no implementation yet.
+- REFER-conversation-unverified-gate: done — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/refer-conversation-unverified-gate, [PR #6260](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6260) (implementation d4faeadd24, merged origin/main 65a8640fd3): verify gate rendered on /conversation/:id when the thread read failed for a signed-in unverified account (href `/verify?returnTo=<encoded pathname+search>`, same href in the codeRequired unverified branch); GoalVerify done panel treats only `/referrer?request=<n>` / `/queue?request=<n>` as a request target and labels other safe returns "Open the conversation" (/conversation/<id>…) or "Continue"; red-first tests 4 new conversation cases + 2 verifyGoal cases failed before and 51/51 focused pass after; pnpm check 0, token audit / migration lint / deploy triggers OK, pnpm build exit 0.

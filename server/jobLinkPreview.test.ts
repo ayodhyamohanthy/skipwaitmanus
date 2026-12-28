@@ -54,6 +54,27 @@ describe("job-link preview funnel visit counter (D-937)", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
+  it("never counts the non-visit counter steps a caller sends on the preview route", async () => {
+    for (const step of ["search_executed", "ask_drawer_opened", "ask_drafted_from_search"]) {
+      const record = vi.fn();
+      const app = await makeApp(record);
+      const response = await request(app).post("/api/job-link/preview").send({ url: validBody.url, source: "search", step });
+      expect(response.status).toBe(200);
+      expect(record).not.toHaveBeenCalled();
+    }
+  });
+
+  it("still counts both visit steps with the closed source label and derived device", async () => {
+    for (const step of ["landing_link_valid", "ask_link_valid"]) {
+      const record = vi.fn();
+      const app = await makeApp(record);
+      const response = await request(app).post("/api/job-link/preview").set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148").send({ url: validBody.url, source: "search", step });
+      expect(response.status).toBe(200);
+      expect(record).toHaveBeenCalledTimes(1);
+      expect(record).toHaveBeenCalledWith(step, "search", "mobile");
+    }
+  });
+
   it("does not count an invalid link, a missing or invalid label, a bot or an oversized body", async () => {
     const record = vi.fn();
     const app = await makeApp(record);

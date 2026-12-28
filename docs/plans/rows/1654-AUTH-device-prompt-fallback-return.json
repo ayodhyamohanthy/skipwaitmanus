@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "auth-device-prompt-fallback-return",
   "branch": "agent/queue/auth-device-prompt-fallback-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1451",
   "dependsOn": [],
   "epic": "ROADMAP",
