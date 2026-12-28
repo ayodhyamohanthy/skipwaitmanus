@@ -175,7 +175,12 @@ describe("GET /api/agent/v1/both-roles-prompt (D-443 (2), D-9965)", () => {
   });
 
   it("shows only for the person's sole first request and hides once they hold a verified work email", async () => {
-    expect((await read(makeApp({ world: baseWorld({ requests: [{ id: 400, seeker: 8 }, { id: FIRST_REQUEST, seeker: GRANT_USER }] }) }).app)).body).toEqual({ show: false });
+    const linkedFirst = makeApp({ world: baseWorld({
+      users: [{ id: GRANT_USER, person: 70 }, { id: 8, person: 70 }],
+      requests: [{ id: 400, seeker: 8 }, { id: FIRST_REQUEST, seeker: GRANT_USER }],
+    }) });
+    expect((await read(linkedFirst.app)).body).toEqual({ show: false });
+    expect((await read(makeApp({ world: baseWorld({ requests: [{ id: FIRST_REQUEST, seeker: GRANT_USER }, { id: 502, seeker: GRANT_USER }] }) }).app)).body).toEqual({ show: false });
     expect((await read(makeApp({ world: baseWorld({ profiles: [{ userId: GRANT_USER, domain: "acme.com", verifiedAt: VERIFIED }] }) }).app)).body).toEqual({ show: false });
     const dismissed = makeApp({ world: baseWorld({ dismissals: [{ userId: GRANT_USER, requestId: FIRST_REQUEST }] }) });
     expect((await read(dismissed.app)).body).toEqual({ show: false });
