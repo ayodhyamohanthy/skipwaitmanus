@@ -137,6 +137,54 @@ describe("Referrer work-email OTP verification", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("shows the settings error with Try again instead of the verify link when the setup dialog's settings read fails", async () => {
+    authState.sessionEmail = "employee@acme.com";
+    window.history.pushState({}, "", "/referrer");
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
+      if (url.endsWith("/referrer-preferences")) return { ok: false, status: 500, json: async () => ({ error: "We could not load your referrer settings" }) };
+      return { ok: true, json: async () => ({}) };
+    }));
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your referrer settings");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Verify with a one-time code/ })).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("retries the failed settings read from the setup dialog and shows the verified card when it answers", async () => {
+    authState.sessionEmail = "employee@acme.com";
+    window.history.pushState({}, "", "/referrer");
+    let failed = false;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
+      if (url.endsWith("/referrer-preferences")) {
+        if (!failed) { failed = true; return { ok: false, status: 500, json: async () => ({ error: "We could not load your referrer settings" }) }; }
+        return { ok: true, json: async () => preferences(["Design", "Data"]) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    const before = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/referrer-preferences")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Verified · acme.com")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/referrer-preferences")).length).toBeGreaterThan(before));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Verify with a one-time code/ })).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
   it("opens no sign-in dialog for signed-out visitors and sends the next step to the door (D-973)", async () => {
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer");
