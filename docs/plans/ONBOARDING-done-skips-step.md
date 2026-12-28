@@ -49,3 +49,4 @@
 ## Status
 
 - ONBOARDING-done-skips-step: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 391f — 2026-12-28 — branch docs/ceo-review-onboarding-done-skips-step-20261228
+- ONBOARDING-done-skips-step: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 6c3d — 2026-12-28 — branch agent/queue/onboarding-done-skips-step
