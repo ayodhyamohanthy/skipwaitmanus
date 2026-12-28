@@ -1,6 +1,6 @@
 # PERF-budget-enforce-rollback: set `PERF_BUDGET_MODE` back to `"report"` so the phone real-page budget stops failing unrelated pull requests
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2400.md) · `agent/queue/perf-budget-enforce-rollback` · no dependencies.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2711.md) · `agent/queue/perf-budget-enforce-rollback` · no dependencies.
 
 **Human:** A contributor opens a pull request; a required check fails because a shared runner measured a page 90 ms slower than the same page measured an hour ago, and the pull request sits red for no fault of the change. Restoring report mode keeps the 2500 ms target measured and visible without failing the branch on the measurement noise.
 
@@ -20,7 +20,7 @@
 
 - **The band straddles the line.** The same routes, same job, no client-bundle change: explore 2469.1 → 2736 ms, home 2252.6 → 2536.5, queue 2295.5 → 2545.9. A clean control says the runner was not loaded. The 2500 ms line sits inside the run-to-run band (~2204-2767 ms) of these pages on the shared runner, so enforcement is a coin flip per pull request.
 - **What the failure holds.** `ciStateFromRuns` (`scripts/nextTaskCore.mjs:793`) reads the branch's CI workflow; `scripts/autoLand.mjs:160,170` lands only `pr-green` rows with `ci.state === "green"`; the deploy release gate ships only a tip whose own CI ran the journeys (`GATE-e2e-shippable-tip`, `ci.yml`). #6476 and #6473 still show the completed failure and remain unmerged; AGENT-ACT-connected-assistants read `RED · pr-red` on the board at 08:15Z.
-- **Not covered** (28 Dec 2026, origin/main `06d365647`; main's highest row 2700, open pull requests claim up to 2810; every open pull request's files checked): no row, packet, decision or pull request names `PERF-budget-control` or a rollback. `GROWTH-perf-budget` (`5fa12b506`) and `PERF-phone-budget-2500-next` are `done`. PR #6484 adds a control to refuse judgment on a loaded runner; its own clean-control run above shows the control does not make enforce stable.
+- **Not covered** (28 Dec 2026, origin/main `21cb59de3`; main's highest row 3100, open pull requests claim up to 2900; every open pull request's files checked): no row, packet, decision or pull request names `PERF-budget-control` or a rollback. `GROWTH-perf-budget` (`5fa12b506`) and `PERF-phone-budget-2500-next` are `done`. PR #6484 adds a control to refuse judgment on a loaded runner; its own clean-control run above shows the control does not make enforce stable.
 
 ## The change
 
@@ -46,7 +46,7 @@
 
 - CI logs 28 Dec 2026: runs 52252704676 (job 161598000160), 52256964436 (job 161601325007), 52255527798 (job 161596601559), 52254822217 (job 161594336874), 52261647688 (job 161616783016); sample run 52237240396.
 - Code on main `06d365647`: `scripts/perf-budget.mjs:3,5`, `scripts/perfBudget.test.ts:35`, `e2e/perfBudget.e2e.ts:154-155`, `scripts/nextTaskCore.mjs:793`, `scripts/autoLand.mjs:160,170`, `.github/workflows/ci.yml` (`e2e-shard`).
-- D-2400, D-451, D-1395, D-1285, D-1320, D-373 (6), D-153, D-437, D-434, D-200, D-085, D-515.
+- D-2711, D-451, D-1395, D-1285, D-1320, D-373 (6), D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
