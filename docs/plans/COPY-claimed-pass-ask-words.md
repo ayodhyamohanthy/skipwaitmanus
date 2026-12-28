@@ -44,4 +44,4 @@
 
 ## Status
 
-- COPY-claimed-pass-ask-words: todo — registered 28 Dec 2026 by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef under D-2022 (CEO review, referrer journey; D-085, D-515 stand-in); branch `agent/queue/copy-claimed-pass-ask-words`.
+- COPY-claimed-pass-ask-words: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/copy-claimed-pass-ask-words
