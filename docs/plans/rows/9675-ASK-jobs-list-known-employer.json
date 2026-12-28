@@ -5,7 +5,7 @@
   "packet": "docs/plans/ASK-jobs-list-known-employer.md",
   "tier": 2,
   "lane": "ask-jobs-list-known-employer",
-  "branch": "agent/queue/ask-jobs-list-known-employer",
+  "branch": "agent/queue/ask-jobs-list-known-employer-20261229",
   "status": "todo",
   "syncedTo": "D-9675",
   "dependsOn": [],

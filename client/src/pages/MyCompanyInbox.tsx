@@ -318,7 +318,13 @@ export default function MyCompanyInbox() {
       // the inbox refresh lands, and re-selecting it fetches a preview the server correctly refuses with 404 - which
       // showed the referrer "We could not load this request. Try again before deciding" right after a successful pass.
       setRequests(rows => rows.filter(row => row.id !== requestId));
-      setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null ? "Declined. The job seeker sees the rule you named - never your name." : "Passed privately. The job seeker gets a short private note - never your name.");
+      // D-9998 (REFER-rules-decline-closed-copy): a rules request closed by the server says so; a plain pass keeps D-021 wording.
+      const closedByRules = (payload as { status?: string } | null)?.status === "declined";
+      setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null
+        ? "Declined. The job seeker sees the rule you named - never your name."
+        : closedByRules
+          ? "Declined. The request is closed, and the job seeker was told it was not a fit for this role - never your name."
+          : "Passed privately. The job seeker gets a short private note - never your name.");
       await loadInbox();
     } catch (reason) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
