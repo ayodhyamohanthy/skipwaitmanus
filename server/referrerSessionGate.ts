@@ -46,13 +46,50 @@ export type EmploymentLookup =
   | { configured: false }
   | { configured: true; employment: ReferrerSessionEmployment | null; unreadable?: boolean };
 
+/**
+ * The error codes a read-only guard read may safely be attempted again: a blip, never a decision.
+ * Exact match only - a continuity refusal carries its own `code` ("identity_review_required",
+ * "stale_employment", "reauth_required", ...) and none of those are here, so a refusal is never replayed.
+ */
+export const RETRYABLE_GUARD_ERROR_CODES: ReadonlySet<string> = new Set([
+  "ER_LOCK_DEADLOCK",       // InnoDB rolled this transaction back to break a cycle; nothing was read.
+  "ER_LOCK_WAIT_TIMEOUT",   // The row lock did not come free inside innodb_lock_wait_timeout.
+  "PROTOCOL_CONNECTION_LOST",
+  "ECONNRESET",
+  "EPIPE",
+]);
+
+export function isRetryableGuardError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && RETRYABLE_GUARD_ERROR_CODES.has(code);
+}
+
+/** Exactly one more attempt, and only for the codes above. Everything else is thrown on the first try. */
+export async function retryGuardReadOnce<T>(run: () => Promise<T>, onRetry?: (error: unknown) => void): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isRetryableGuardError(error)) throw error;
+    onRetry?.(error);
+    return await run();
+  }
+}
+
 async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<EmploymentLookup> {
   if (!deps.readEmployment) return { configured: false };
   try {
     return { configured: true, employment: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
-  } catch {
+  } catch (error) {
     // An unreadable employment guard grants no referrer power. `unreadable` keeps that failure
     // distinguishable from a refusal, so it is never reported as "confirm your work email".
+    // This catch used to swallow the cause as well: nothing downstream could say why the guard was
+    // unreadable, so the failure was blind as well as closed. One line, no behaviour change.
+    const cause = error as { name?: unknown; code?: unknown; message?: unknown } | null;
+    console.error("[referrer-gate] employment guard unreadable", {
+      name: typeof cause?.name === "string" ? cause.name : "Error",
+      code: typeof cause?.code === "string" ? cause.code : null,
+      message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null,
+    });
     return { configured: true, employment: null, unreadable: true };
   }
 }
@@ -260,11 +297,18 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
     readEmployment: async (userId, nowMs) => {
       const database = await db.getDb();
       if (!database) throw new Error("CONTINUITY_DATABASE_UNAVAILABLE");
-      return database.transaction(async tx => {
-        const now = new Date(nowMs);
+      const now = new Date(nowMs);
+      // The transaction only reads, so a deadlock or a lost connection says nothing about this person's
+      // employment and one more attempt is safe. A refusal is a decision and is never replayed: the
+      // retry is a whitelist of blips, not a second opinion.
+      const read = () => database.transaction(async tx => {
         const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now });
         if (!eligibility.managed) return { managed: false as const };
         return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
+      });
+      return retryGuardReadOnce(read, error => {
+        const code = (error as { code?: unknown } | null)?.code;
+        console.error("[referrer-gate] employment guard read retried once", { code: typeof code === "string" ? code : null });
       });
     },
   };

@@ -4,7 +4,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { installReferrerSessionGate, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
+import { installReferrerSessionGate, retryGuardReadOnce, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { createMemoryStepUpStore } from "./referrerStepUp";
 
 const nowMs = Date.UTC(2026, 11, 28);
@@ -37,5 +37,30 @@ describe("referrer session verdict", () => {
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({ code: "referrer_gate_unavailable" });
+  });
+});
+
+describe("guard read retry", () => {
+  const deadlock = () => Object.assign(new Error("Deadlock found when trying to get lock"), { code: "ER_LOCK_DEADLOCK" });
+
+  it("attempts the read once more after a deadlock and returns that answer", async () => {
+    let calls = 0;
+    const result = await retryGuardReadOnce(async () => { calls += 1; if (calls === 1) throw deadlock(); return "read"; });
+    expect(result).toBe("read");
+    expect(calls).toBe(2);
+  });
+
+  it("never replays a refusal, a storage error or an unknown error", async () => {
+    for (const code of ["identity_review_required", "stale_employment", "reauth_required", "ER_DUP_ENTRY"]) {
+      let calls = 0;
+      await expect(retryGuardReadOnce(async () => { calls += 1; throw Object.assign(new Error("refused"), { code }); })).rejects.toThrow();
+      expect(calls, code).toBe(1);
+    }
+  });
+
+  it("gives up after the one retry", async () => {
+    let calls = 0;
+    await expect(retryGuardReadOnce(async () => { calls += 1; throw deadlock(); })).rejects.toThrow();
+    expect(calls).toBe(2);
   });
 });
