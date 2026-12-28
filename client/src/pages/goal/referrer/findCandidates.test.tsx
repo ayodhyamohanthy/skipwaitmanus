@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReferrerSearchContract from "@shared/referrerSearch";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { FindCandidates, FindCandidatesEntry } from "./FindCandidates";
 
 const { auth, state, access } = vi.hoisted(() => ({
@@ -244,5 +245,89 @@ describe("FindCandidates", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByLabelText("Role or title")).toBeNull();
     expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  it("raises the work-email step-up signal when the candidate search is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/candidates"] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+    render(<FindCandidates />);
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("keeps the server sentence and raises no step-up signal for a non-step-up 403 search refusal", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/candidates"] = json({ error: "Verify your work email to see candidates." }, 403);
+    render(<FindCandidates />);
+    expect(await screen.findByText("Verify your work email to see candidates.")).toBeTruthy();
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when sending an interest is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/interests"] = (init) => init?.method === "POST"
+      ? json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403)()
+      : json({ interests: [] })();
+    render(<FindCandidates />);
+    await screen.findByRole("heading", { name: "Product Designer" });
+    fireEvent.change(screen.getByLabelText("Job link at your company"), { target: { value: "https://careers.example.com/jobs/designer" } });
+    fireEvent.change(screen.getByLabelText("One-line note"), { target: { value: "Your research work fits this role." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send interest" }));
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when the company count read is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/aggregate"] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+    render(<FindCandidates />);
+    await waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when the sent-interests read is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/interests"] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+    render(<FindCandidates />);
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when loading more candidates is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    let calls = 0;
+    routes["/api/referrer-search/candidates"] = () => {
+      calls += 1;
+      return calls === 1
+        ? json({ cards: [CARD], nextCursor: "page2.more", aggregate: AGGREGATE })()
+        : json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403)();
+    };
+    render(<FindCandidates />);
+    fireEvent.click(await screen.findByRole("button", { name: "Load more candidates" }));
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when withdrawing an interest is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes["/api/referrer-search/interests"] = json({ interests: [{ interestRef: INTEREST_REF, state: "sent", referralRequestId: null }] });
+    routes[`/api/referrer-search/interests/${INTEREST_REF}/withdraw`] = () => json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403)();
+    render(<FindCandidates />);
+    fireEvent.click(await screen.findByRole("button", { name: "Withdraw interest" }));
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });
