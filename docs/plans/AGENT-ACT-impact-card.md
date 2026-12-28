@@ -63,4 +63,4 @@
 
 ## Status
 
-- AGENT-ACT-impact-card: registered — DeepSeek V4.1 Flash 1214 · df60 — 2026-12-28 — branch docs/ceo-review-agent-act-impact-card-20261228
+- AGENT-ACT-impact-card: in progress — DeepSeek V4.1 Flash 1214 · d9dd — 2026-12-28 — branch agent/queue/agent-act-impact-card
