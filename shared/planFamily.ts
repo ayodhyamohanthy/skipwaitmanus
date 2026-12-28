@@ -93,10 +93,14 @@ export const BANDED_OPEN_REQUESTS: Readonly<Record<PlanFamilyId, number>> = {
 /**
  * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
  * level including Executive, no carry-forward. D-079's card check is built
- * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
- * (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is
- * required today. Flip this with that switch; shared/planFamily.test.ts fails
- * if the two disagree.
+ * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION; this mirror must equal it, and
+ * shared/planFamily.test.ts fails if the two disagree.
+ *
+ * The value itself lives in the resolved server config, not here: read it from
+ * `freeCreditsRequireCardValidation()` (server/billingSettings.ts) or from the
+ * deployed Worker, never from a comment or an env file. This comment used to
+ * restate the production values, went stale when the switch was turned on, and
+ * misled a reader into reporting a copy-versus-behaviour gap that did not exist.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
 export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
