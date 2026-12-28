@@ -42,4 +42,4 @@
 
 ## Status
 
-- REFER-giving-card-copy-failure: todo — registered by CEO review (D-3502) — 2026-12-28.
+- REFER-giving-card-copy-failure: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0af4 — 2026-12-28 — branch agent/queue/refer-giving-card-copy-failure
