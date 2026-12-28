@@ -1414,8 +1414,8 @@ export function localState(read = tryGit) {
     // Even a merged worktree needs a row when dirty. Check unstaged/untracked
     // files first, then the index only if needed, without refreshing it.
     row.dirty = Boolean(path && (row.merged
-      ? read("-C", path, "ls-files", "--modified", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
-        || read("-C", path, "diff-index", "--cached", "--name-only", "HEAD", "--")
+      ? read("-C", path, "ls-files", "-z", "--modified", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
+        || read("-C", path, "diff-index", "-z", "--cached", "--name-only", "HEAD", "--")
       : read("-C", path, "status", "--porcelain")));
   }
 

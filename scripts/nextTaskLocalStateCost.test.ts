@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +11,8 @@ function fixture() {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "local-state-cost-")));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
   git("init", "-b", "main"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
-  git("commit", "--allow-empty", "-m", "base");
+  writeFileSync(path.join(dir, "tracked"), "original");
+  git("add", "tracked"); git("commit", "-m", "base");
   const base = git("rev-parse", "HEAD");
   git("update-ref", "refs/remotes/origin/main", base);
   const commit = (message: string, file = "local") => {
@@ -136,16 +137,19 @@ function perBranch(f: ReturnType<typeof fixture>, paths: Map<string, string>) {
 }
 
 function linkedTrees(f: ReturnType<typeof fixture>) {
+  mkdirSync(path.join(f.dir, ".git/info"), { recursive: true });
   writeFileSync(path.join(f.dir, ".git/info/exclude"), "/trees/\nignored\n");
   const paths = new Map([["main", f.dir]]);
-  for (const branch of ["merged", "staged", "clean", "side"]) {
+  // A whitespace-only path must survive the Git reader's stdout trim.
+  const changes = { merged: " ", staged: " ", edited: "tracked", clean: "ignored", side: "work" };
+  for (const [branch, file] of Object.entries(changes)) {
     const dir = path.join(f.dir, "trees", branch);
-    if (branch === "staged" || branch === "clean") f.git("branch", branch, "merged");
+    if (branch !== "merged" && branch !== "side") f.git("branch", branch, "merged");
     f.git("worktree", "add", dir, branch);
     paths.set(branch, dir);
-    writeFileSync(path.join(dir, branch === "clean" ? "ignored" : "work"), "change");
+    writeFileSync(path.join(dir, file), "change");
   }
-  f.git("-C", paths.get("staged")!, "add", "work");
+  f.git("-C", paths.get("staged")!, "add", changes.staged);
   return paths;
 }
 
