@@ -41,4 +41,4 @@
 
 ## Status
 
-- SETTINGS-region-plans-target: todo — registered by CEO review, new-provider-13/deepseek/deepseek-v4.1-flash-1214-free · 9833, 29 Dec 2026 — a 44 px phone minimum width for the shared settings `InlineLink` (Region `Plans` link) only.
+- SETTINGS-region-plans-target: in progress — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/settings-region-plans-target
