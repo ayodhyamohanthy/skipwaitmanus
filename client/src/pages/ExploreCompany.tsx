@@ -195,6 +195,16 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
   // or a failed read all count), so it inserts where it will stay instead of moving across the page.
   const [jobsSettled, setJobsSettled] = useState(false);
   const settleJobs = useCallback(() => setJobsSettled(true), []);
+  // A read that never answers - offline, a stalled request, a dead network - is exactly the reader this block is written
+  // for, so it must never be absent for good. The bound is the fallback that renders it anyway; it sits above the
+  // 3.8-5.2 s the jobs list took to land in the shift measurements, because a bound under that would put the block back
+  // above a list that is still coming - the shift this row exists to remove.
+  const JOBS_SETTLE_BOUND_MS = 6000;
+  useEffect(() => {
+    if (jobsSettled) return undefined;
+    const timer = setTimeout(() => setJobsSettled(true), JOBS_SETTLE_BOUND_MS);
+    return () => clearTimeout(timer);
+  }, [jobsSettled]);
   // No jobs area at all (switch off, or an opening-only page) means nothing can move the block: it renders at once.
   const jobsReady = jobsSettled || !COMPANY_JOBS_ENABLED || openingOnly;
 

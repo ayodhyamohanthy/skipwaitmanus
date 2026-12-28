@@ -162,6 +162,21 @@ describe("Before you ask waits for the jobs area (FIRSTVISIT-company-before-you-
     expect(screen.getByRole("region", { name: "Privacy preview" })).toBeTruthy();
   });
 
+  it("still renders the block when the jobs read never answers, because guidance that never appears is worse than a shift", async () => {
+    flags.seo = true;
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/companies/example-works") return Promise.resolve(response({ company }));
+      if (path === "/api/companies/example-works/opportunities") return Promise.resolve(response({ opportunities: [] }));
+      // A stalled request: it never settles, so the block has to arrive on its own bound.
+      if (path.startsWith("/api/companies/example-works/jobs")) return new Promise<Response>(() => {});
+      return Promise.resolve(response({}, 404));
+    }));
+    mount();
+    expect(await screen.findByText("Before you ask", undefined, { timeout: 8000 })).toBeTruthy();
+  });
+
   it("renders the block when the jobs read fails, because a failure has settled the area too", async () => {
     flags.seo = true;
     bootstrap(documentFor());
