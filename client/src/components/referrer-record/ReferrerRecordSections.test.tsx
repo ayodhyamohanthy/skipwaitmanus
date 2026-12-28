@@ -69,6 +69,8 @@ describe("ReferrerRecordSections", () => {
     expect(screen.getByText(/never pays referrers/)).toBeTruthy();
     const check = screen.getByRole("link", { name: "Check your employer's referral programme" });
     expect(check.getAttribute("href")).toBe("https://www.acme.com/careers/referrals");
+    expect(check.classList.contains("g-hit")).toBe(true);
+    expect(screen.getByRole("link", { name: "www.acme.com" }).classList.contains("g-hit")).toBe(true);
     expect(screen.queryByText(/Usually payable by/)).toBeNull();
   });
 
