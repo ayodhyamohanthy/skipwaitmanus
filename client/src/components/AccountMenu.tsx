@@ -227,7 +227,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <EmployerMenuItem />
                 <MenuItem icon={Share2} label="Share skipwait.me" onSelect={() => setLocation("/share")} />
                 <MenuItem icon={Settings} label="Settings" onSelect={() => setLocation("/settings")} />
-                <MenuItem icon={CreditCard} label="Billing" onSelect={() => setLocation("/billing")} />
+                <MenuItem icon={CreditCard} label="Billing" className="max-gdesk:min-h-11" onSelect={() => setLocation("/billing")} />
                 {showLanguage && <MenuItem icon={Languages} label="Language" className="min-h-11" onSelect={() => { openingLanguage.current = true; setLanguageOpen(true); }} />}
                 <ReferrerMenuItems />
                 {feedbackEnabled ? <MenuItem icon={MessageSquarePlus} label="Give Feedback" onSelect={() => setFeedbackOpen(true)} /> : null}
