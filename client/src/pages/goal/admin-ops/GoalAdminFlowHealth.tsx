@@ -104,7 +104,7 @@ export default function GoalAdminFlowHealth() {
           <section aria-label="Referral funnel" className="mt-6 grid gap-4 gdesk:grid-cols-4">
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
-            <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Approved or declined, factually recorded." />
+            <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Accepted, passed or declined, factually recorded." />
             <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
           </section>
           <p className="mt-3">

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-decision-wording",
   "branch": "agent/queue/admin-decision-wording",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1409",
   "dependsOn": [],
   "epic": "ROADMAP",
@@ -16,6 +16,7 @@
     "server/flowBaselineEmail.ts",
     "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
     "server/flowBaselineEmail.test.ts",
+    "client/src/pages/adminFlowHealth.test.tsx",
     "docs/plans/ADMIN-decision-wording.md",
     "docs/plans/rows/1655-ADMIN-decision-wording.json"
   ],

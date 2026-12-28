@@ -49,7 +49,7 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
       "- acme.com: 2 waiting, oldest 6 d, 2 verified, 1 available now, 1 paused or full",
       "- beta.com: 1 waiting, oldest 4 d, 1 verified, 0 available now, 1 paused or full",
       "External referrers active: 1 in the last 7 days, 1 in the window",
-      "Median time to first decision: 24 h (p90 24 h, 1 ask with an accept or pass)",
+      "Median time to first decision: 24 h (p90 24 h, 1 ask with an accept, pass or decline)",
       "Live panel: https://skipwait.me/admin/flow-health",
     ]);
   });
