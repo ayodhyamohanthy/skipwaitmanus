@@ -157,7 +157,7 @@ export function TalentHidePanel() {
       {remove.isError ? <InlineError>{messageOf(remove.error, "We could not remove this company")}</InlineError> : null}
       {notice ? <DoneNote>{notice}</DoneNote> : null}
       {hides.isPending ? <p role="status" className="mt-3 text-g-meta text-g-ink-3">Loading your hidden companies…</p>
-        : hides.isError ? <InlineError>{"We could not load your hidden companies. Nothing was changed. "}<button type="button" className="g-hit inline-flex min-h-11 shrink-0 items-center whitespace-nowrap underline underline-offset-2" onClick={() => { void hides.refetch(); }}>Try again</button></InlineError>
+        : hides.isError ? <InlineError>{"We could not load your hidden companies. Nothing was changed. "}<button type="button" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:shrink-0 max-gdesk:items-center max-gdesk:whitespace-nowrap" onClick={() => { void hides.refetch(); }}>Try again</button></InlineError>
         : rows.length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">You haven't hidden any companies.</p>
         : <ul className="mt-3">
           {rows.map(hide => {

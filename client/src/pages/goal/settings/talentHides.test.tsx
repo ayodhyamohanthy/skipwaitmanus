@@ -75,7 +75,7 @@ describe("Talent hide panel", () => {
     expect(input.className).toContain("gdesk:flex-1");
     expect(input.className).toContain("h-(--g-control-h)");
     const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(retry.className).toContain("g-hit");
-    expect(retry.className).toContain("min-h-11");
+    expect(retry.className).toContain("max-gdesk:inline-flex");
+    expect(retry.className).toContain("max-gdesk:min-h-11");
   });
 });
