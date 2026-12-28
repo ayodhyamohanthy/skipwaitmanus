@@ -743,6 +743,51 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-COUNTER TRACE (DEVICE_HOME_TRACE=1): a passive capture of what the served build actually returns for
+      // /api/referrer/home-bundle - every response, its row count and its full body - with the card's rendered text at
+      // load and after a settle, then the count after a reload. Nothing is intercepted, replaced or re-ordered: this
+      // only listens. Built to answer whether the server ever answers "no waiting requests" while rows exist.
+      if (Boolean((process.env.DEVICE_HOME_TRACE ?? "").trim())) {
+        const bundles: string[] = [];
+        const onResponse = async (response: import("@playwright/test").Response) => {
+          if (!response.url().includes("/api/referrer/home-bundle")) return;
+          let body = "";
+          try { body = await response.text(); } catch { body = "(unreadable)"; }
+          let rows = -1;
+          try { rows = (JSON.parse(body)?.inboxNew?.requests ?? []).length; } catch { rows = -1; }
+          bundles.push(`status=${response.status()} rows=${rows} body=${body.slice(0, 4000)}`);
+        };
+        page.on("response", onResponse);
+        const readCard = async () => {
+          const card = page.getByText("Referral requests waiting", { exact: true }).first();
+          await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+          return card.evaluate(element => {
+            const checking = document.querySelector('[data-testid="goal-count-checking"]');
+            let node: HTMLElement | null = element as HTMLElement;
+            for (let depth = 0; depth < 4 && node; depth += 1) {
+              const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+              if (/(\d+)/.test(text.replace("Referral requests waiting", "").trim())) {
+                return `${text.slice(0, 60)}${checking ? " (checking state present)" : ""}`;
+              }
+              node = node.parentElement;
+            }
+            return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 60)}`;
+          }).catch(() => "unreadable");
+        };
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const atLoad = await readCard();
+        await page.waitForTimeout(3_000);
+        const atSettle = await readCard();
+        const captured = bundles.slice();
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const afterReload = await readCard();
+        page.off("response", onResponse);
+        measured.taken.push({ name: "home.trace.bundles", value: captured.length ? `${captured.length} response(s)` : "no bundle response observed" });
+        captured.forEach((entry, index) => measured.taken.push({ name: `home.trace.bundle_${index + 1}`, value: entry }));
+        measured.taken.push({ name: "home.trace.card_at_load", value: atLoad });
+        measured.taken.push({ name: "home.trace.card_at_settle", value: atSettle });
+        measured.taken.push({ name: "home.trace.card_after_reload", value: afterReload });
+      }
       // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
       // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
       // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
