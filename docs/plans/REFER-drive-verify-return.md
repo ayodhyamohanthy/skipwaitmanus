@@ -47,3 +47,4 @@
 ## Status
 
 - REFER-drive-verify-return: registered — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7225 — 2026-12-28 — branch docs/ceo-review-refer-drive-verify-return-20261228
+- REFER-drive-verify-return: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · cbd4 — 2026-12-28 — branch agent/queue/refer-drive-verify-return
