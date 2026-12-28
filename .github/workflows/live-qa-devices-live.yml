@@ -49,6 +49,10 @@ on:
         description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
         required: false
         type: string
+      stale:
+        description: "Optional: '1' doctors /api/referrer/home-bundle to an empty inbox before /referrer-home loads, then reads the waiting-count card immediately and again after a 3s settle - the proof that an unconfirmed zero shows Checking, not 0. By hand only."
+        required: false
+        type: string
         default: ""
 
 permissions:
@@ -245,6 +249,7 @@ jobs:
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
           DEVICE_SERIAL: ${{ inputs.serial }}
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
