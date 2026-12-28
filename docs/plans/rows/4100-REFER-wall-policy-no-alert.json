@@ -1,0 +1,20 @@
+{
+  "id": "REFER-wall-policy-no-alert",
+  "title": "On /referrer-home and /referrer-setup the 'Roles you refer for' panel's tick handler (WallCareersPicksPanel.tsx:72-75) sets policyAnswer='no' and alert('Your employer’s policy comes first. Nothing was posted.') when the server refuses a tick with employer_policy_no, but the alert is rendered only inside the canTick branch (:206) while policyAnswer === 'no' renders null (:182), so the 'Nothing was posted.' sentence is never shown — render the alert for the 'no' state too, with a red-first test in wallCareersPicksPanel.test.tsx (D-4001, D-568, D-508, D-019, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-wall-policy-no-alert.md",
+  "tier": 2,
+  "lane": "refer-wall-policy-no-alert",
+  "branch": "agent/queue/refer-wall-policy-no-alert",
+  "status": "done",
+  "syncedTo": "D-4001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/wall-picks/WallCareersPicksPanel.tsx",
+    "client/src/components/wall-picks/wallCareersPicksPanel.test.tsx",
+    "docs/plans/REFER-wall-policy-no-alert.md",
+    "docs/plans/rows/4100-REFER-wall-policy-no-alert.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-568, D-508, D-019, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main f3d3ffd2a; code read and a vitest probe on the real WallCareersPicksPanel. client/src/components/wall-picks/WallCareersPicksPanel.tsx:72-75: if (code === \"employer_policy_no\") { setPolicyAnswer(\"no\"); setAlert(\"Your employer’s policy comes first. Nothing was posted.\"); return; } — the server refused the tick because the stored policy answer is 'no'. :182 {policyAnswer === \"no\" ? null : canTick ? (<>...{alert ? <p data-testid=\"wall-picks-alert\" role=\"alert\" ...>{alert}</p> : null}...</>) : null} — the alert line (:206) sits inside the canTick branch, so when handleError sets policyAnswer('no') the branch renders null and the alert is never shown. Probe: a vitest probe on the real WallCareersPicksPanel with GET /api/wall/careers-jobs one open job and POST /api/wall/careers-jobs/101/tick 409 { code: \"employer_policy_no\" } — after choosing Yes and ticking the role, the policy gate's data-answer became 'no' and the page showed the gate's 'Then pass. Your policy wins.' and 'Pass. Nothing to sign up for, and nothing you owe anyone.', with 0 role=alert elements — the 'Your employer’s policy comes first. Nothing was posted.' sentence is lost. Not covered (28 Dec 2026, origin/main f3d3ffd2a, rows/decisions/open PRs checked): WALL-refer-from-careers (D-568) built the panel; wallCareersPicksPanel.test.tsx covers the policy step, tick/untick, cap, closed-job and step-up/error/offline states but not employer_policy_no; no row, packet, decision or open PR names the lost alert. Fix per packet docs/plans/REFER-wall-policy-no-alert.md: in WallCareersPicksPanel.tsx render the alert line (data-testid=\"wall-picks-alert\", role=\"alert\") outside the canTick branch — e.g. right after WallPolicyGate — so the employer_policy_no sentence shows when policyAnswer === 'no', keeping the gate, its 'no' guidance, the tick list, the cap/closed-job alerts and the other states unchanged; clear the alert when the person answers the gate again (onAnswer already clears it); red-first test in wallCareersPicksPanel.test.tsx (tick POST 409 { code: \"employer_policy_no\" } -> gate data-answer='no' and the alert 'Your employer’s policy comes first. Nothing was posted.' is shown; existing policy/tick/untick/cap/closed-job/step-up/error/offline cases stay green): no change to API, server, copy outside this alert, routes, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/REFER-wall-policy-no-alert.md."
+}

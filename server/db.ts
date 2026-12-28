@@ -16,7 +16,7 @@ import { normalizeVerifiedEmail } from "../shared/loginIdentity";
 import { continuityEmailSchema } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
-import { isDuplicateKeyError } from "./dbErrors";
+import { BlockCheckUnavailableError, isDuplicateKeyError } from "./dbErrors";
 import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
 import { banIdentityKeys } from "./banIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
@@ -54,11 +54,13 @@ import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, ask
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
-import { buildSignInCodeFunnel, emptySignInCodeFunnel } from "./signInCodeFunnel";
-import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
-import { ACTIVATION_SIGN_IN_ACTIONS, buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
+import { buildSignInCodeFunnel, emptySignInCodeFunnel, readSignInCodeEventsSince } from "./signInCodeFunnel";
+import { DEFAULT_CODE_FUNNEL_DAYS } from "../shared/signInCodeFunnel";
+import { buildActivationFunnel, DEFAULT_ACTIVATION_FUNNEL_DAYS, emptyActivationFunnel, funnelVisitWindowStartDay, type ActivationFunnelVisitRow } from "../shared/activationFunnel";
+import { readActivationAuthEventsSince, readActivationDraftSavesSince } from "./activationFunnelReads";
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
+import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { ENV } from "./_core/env";
 import { canAddAlert, normalizeAlertDomain } from "../shared/alerts";
@@ -165,6 +167,7 @@ import { employerPostingDomain, readEmployerPosting } from "./employerPosting";
 import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
+import { seekersWithOpenRequests } from "../shared/joinCoverageNotice";
 import { decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
@@ -301,6 +304,30 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
   await Promise.all(warmups);
 }
 
+/** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
+export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
+
+/**
+ * PERF-company-access-2s: a request that waits for a pooled connection costs the wait, not the query, so it takes the
+ * same time however much the query reads. mysql2 queues a request (enqueue) before it hands over a connection
+ * (acquire); the gap between those two events is the wait itself, measured apart from any query's own time.
+ * Warn-only: nothing here changes a connection, a query or an answer.
+ */
+export function watchPoolAcquire(pool: { on?(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+  // Warn-only means it cannot change a connection, a query or an answer - including in a test that mocks the pool.
+  // Calling `on` on a pool that has none threw inside getDb's try/catch, which set _db to null and made every test
+  // touching the database fail with "Database unavailable". A pool that cannot be watched is simply not watched.
+  if (typeof pool?.on !== "function") return;
+  const queuedAt: number[] = [];
+  pool.on("enqueue", () => { if (queuedAt.length < 1000) queuedAt.push(performance.now()); });
+  pool.on("acquire", () => {
+    const started = queuedAt.shift();
+    if (started === undefined) return;
+    const waited = performance.now() - started;
+    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms`);
+  });
+}
+
 type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
 const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
 
@@ -342,6 +369,7 @@ export async function getDb() {
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
+      watchPoolAcquire(connection);
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
       void warmPool(connection, 10);
@@ -809,6 +837,23 @@ export async function deleteSeekerAlert(userId: number, alertId: number) {
  * the watch to every domain of the company that owns `companyDomain` and
  * names it in the copy; without it only that domain's watchers are notified.
  */
+/**
+ * JOIN-coverage-notice: the seekers who have an open request waiting at this company, one entry per person no matter how
+ * many requests they have there, with their email when there is one. The caller sends the notice; this only answers who
+ * it is for. Excludes the employee who just joined, so nobody is told about themselves.
+ */
+export async function seekersWithOpenRequestsAtCompany(companyDomain: string, excludeUserId?: number): Promise<Array<{ userId: number; email: string | null }>> {
+  const domain = companyDomain.trim().toLowerCase();
+  const db = await getDb(); if (!db || !domain) return [];
+  const { domains } = await resolveListedCompanyDomainFamily(db, domain);
+  const rows = await db.select({ userId: referralRequests.jobSeekerId, email: users.email, status: referralRequests.status, companyDomain: jobs.company })
+    .from(referralRequests)
+    .innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
+    .leftJoin(users, eq(users.id, referralRequests.jobSeekerId))
+    .where(inArray(jobs.company, domains));
+  return seekersWithOpenRequests(rows, { domains, excludeUserId });
+}
+
 export async function notifySeekerAlertsForCompany(companyDomain: string, now: Date = new Date(), company?: { name: string; domains: readonly string[] }) {
   const domain = normalizeAlertDomain(companyDomain);
   const db = await getDb(); if (!db || !domain) return { notified: 0 };
@@ -3842,9 +3887,16 @@ export async function countWaitingPoolRequestsForReferrer(userId: number): Promi
 export type CompanyReferralInboxState = "new" | "saved" | "completed";
 
 export async function listCompanyReferralInboxByState(userId: number, state: CompanyReferralInboxState) {
+  // HOME-inbox-established-empty: a successful empty list has to mean this read established that there is nothing. A
+  // profile that cannot be read, or a missing database handle (a cold instance), establishes nothing - answering [] there
+  // let the referrer home print a confirmed 0. Both throw the error the home-bundle's section() turns into `unavailable`,
+  // which the card renders as a dash. A profile that exists without a company domain is a real "not an employee" and
+  // still answers [].
   const profile = await getProfileByUserId(userId);
-  if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return [];
-  const db = await getDb(); if (!db) return [];
+  if (!profile) throw new BlockCheckUnavailableError("We could not read your company access");
+  if (!profile.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return [];
+  const db = await getDb();
+  if (!db) throw new BlockCheckUnavailableError("The company inbox is temporarily unavailable");
   // D-393 (a): the demo referrer acts as a verified employee of whatever company a sandbox request names, so its
   // inbox also shows sandbox requests at any company. A real referrer sees its own company only, and never a
   // sandbox request there: a sandbox request is never shown to a real person.
@@ -4878,7 +4930,7 @@ export async function getDomainIntegrity(limit = 100) {
  */
 async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, since: Date, nowMs: number): Promise<ActivationFunnelVisitRow[] | null> {
   try {
-    const sinceDay = since.toISOString().slice(0, 10);
+    const sinceDay = funnelVisitWindowStartDay(since.getTime());
     const todayDay = new Date(nowMs).toISOString().slice(0, 10);
     const result = await db.execute(sql`
       SELECT DATE_FORMAT(\`day\`, '%Y-%m-%d') AS \`day\`, \`step\`, \`source\`, \`device\`, \`count\`
@@ -4894,13 +4946,13 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
   const nowMs = Date.now();
   const activationSince = new Date(nowMs - DEFAULT_ACTIVATION_FUNNEL_DAYS * 86_400_000);
-  const [requests, funnelTransitions, referrerProfiles, activities, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, activationDraftSaves, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
+  const [requests, funnelTransitions, referrerProfiles, instrumentationCounts, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, activationDraftSaves, activationRequestViews, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
     // the current status. The builder ignores ids outside the non-sandbox request list.
@@ -4908,26 +4960,28 @@ export async function getReferralFlowHealth() {
       .from(referralTransitionEvents).where(inArray(referralTransitionEvents.action, [...FLOW_HEALTH_TRANSITION_ACTIONS])),
     db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome }).from(operationalActivityLogs).orderBy(desc(operationalActivityLogs.createdAt)).limit(1000),
+    // D-1406: exact 30-day aggregate counts, not a sample of the newest 1,000 activity rows.
+    countInstrumentationHealth(db, activationSince),
     getDomainIntegrity(1),
-    // D-490 A3: how far people get through the sign-in code step, from the auth events already recorded.
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-      .from(operationalActivityLogs).where(inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    // D-490 A3 / D-1420: how far people get through the sign-in code step, from the auth events
+    // already recorded in the 30-day window, paged by keyset so no in-window row is cut off.
+    readSignInCodeEventsSince(db, new Date(nowMs - DEFAULT_CODE_FUNNEL_DAYS * 86_400_000)),
     // D-054: the aggregate activation funnel reads only existing rows/events in the window (counts only).
     // D-807: the request cohort carries the real-ask scope fields (operator domain, admin role, suspension).
     db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
     db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
-    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, actorUserId: operationalActivityLogs.actorUserId, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
-      .from(operationalActivityLogs).where(and(inArray(operationalActivityLogs.action, [...ACTIVATION_SIGN_IN_ACTIONS]), eq(operationalActivityLogs.outcome, "success"), gte(operationalActivityLogs.createdAt, activationSince)))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    // D-1483: every successful sign-in event and draft save in the 30-day window, paged by keyset
+    // instead of the newest 5,000 rows.
+    readActivationAuthEventsSince(db, activationSince),
     // D-1325: `ask_draft.saved` rows in the funnel window, joined to real-seeker scope fields (counts only).
-    db.select({ actorUserId: operationalActivityLogs.actorUserId, createdAt: operationalActivityLogs.createdAt, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
-      .from(operationalActivityLogs).leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
-      .where(and(eq(operationalActivityLogs.action, "ask_draft.saved"), eq(operationalActivityLogs.outcome, "success"), gte(operationalActivityLogs.createdAt, activationSince)))
-      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
+    readActivationDraftSavesSince(db, activationSince),
+    // D-1405: verified-employee-guarded referrer views of requests in the funnel window, so "Seen by a
+    // verified referrer" counts an actual referrer view rather than visibility (`coverageVisibleAt`).
+    db.selectDistinct({ resourceId: operationalActivityLogs.resourceId })
+      .from(operationalActivityLogs)
+      .where(and(inArray(operationalActivityLogs.action, ["company_referral.preview_viewed", "company_referral.claimed_detail_viewed"]), eq(operationalActivityLogs.outcome, "success"), eq(operationalActivityLogs.resourceType, "referral_request"), gte(operationalActivityLogs.createdAt, activationSince))),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
     // D-828: listed companies' registered domains only, so coverage gaps count a company's whole domain family.
@@ -4937,6 +4991,10 @@ export async function getReferralFlowHealth() {
     readFunnelDailyRows(db, activationSince, nowMs),
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
+  // D-1405: only positive safe integers are request ids; anything else in resourceId is ignored.
+  const viewedRequestIds = activationRequestViews
+    .map(row => (row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN))
+    .filter(id => Number.isSafeInteger(id) && id > 0);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
   // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
   // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
@@ -4949,14 +5007,12 @@ export async function getReferralFlowHealth() {
     coverageGaps,
     coverageGapsSummary,
     instrumentation: {
-      uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
-      recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
-      // D-490 B4-5: a count only; no message text reaches admin flow health.
-      moneyRequestsDetected: activities.filter(activity => activity.action === "chat.money_request_detected").length,
+      ...instrumentationCounts,
+      windowDays: INSTRUMENTATION_WINDOW_DAYS,
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
-    signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), Date.now()),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves }),
+    signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
   };
 }
 
@@ -5590,6 +5646,22 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
   return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
+}
+
+/**
+ * REFER-claimed-review-passed-state (D-4250): the caller's own private pass on a request, so the
+ * claimed-review page shows its passed state after a reload or a reopened request email link.
+ * Scoped to this account's own pass row (requestId, referrerId = userId); returns only whether the
+ * request is still open, never request detail, seeker identity, note or file data.
+ */
+export async function getReferrerPassedRequestState(userId: number, requestId: number): Promise<{ stillOpen: boolean } | undefined> {
+  const db = await getDb(); if (!db) return undefined;
+  const rows = await db.select({ status: referralRequests.status })
+    .from(referralRequestPasses)
+    .innerJoin(referralRequests, eq(referralRequests.id, referralRequestPasses.referralRequestId))
+    .where(and(eq(referralRequestPasses.referralRequestId, requestId), eq(referralRequestPasses.referrerId, userId)))
+    .limit(1);
+  return rows[0] ? { stillOpen: rows[0].status === "pending" } : undefined;
 }
 
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
@@ -7273,8 +7345,11 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 export async function getRevenueSummary() {
   const db = await getDb();
   if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
-  const credited = await db.select({ provider: paymentFulfillments.provider, currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "credited")).groupBy(paymentFulfillments.provider, paymentFulfillments.currency);
-  const refunded = await db.select({ currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "refunded")).groupBy(paymentFulfillments.currency);
+  // ADMIN-revenue-legacy-site (D-1550): the legacy credited and refunded totals follow the same billing-site rule
+  // as the banded block below; an unstamped older row (billingSite IS NULL) still counts in either site.
+  const onBillingSite = or(isNull(paymentFulfillments.billingSite), eq(paymentFulfillments.billingSite, resolveBillingEnvironment()));
+  const credited = await db.select({ provider: paymentFulfillments.provider, currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "credited"), onBillingSite)).groupBy(paymentFulfillments.provider, paymentFulfillments.currency);
+  const refunded = await db.select({ currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "refunded"), onBillingSite)).groupBy(paymentFulfillments.currency);
   // ADMIN-revenue-banded (D-604): the live sale is banded. Fulfilled intents' expected totals are the
   // banded revenue; no refund figure is derived here (banded refunds have no stored amount and are
   // reconciled by the daily money check). Aggregate only: currency, kind, plan, total and count.
@@ -7408,7 +7483,7 @@ export async function applyChargebeePaymentRefund(input: { eventId: string; invo
   });
 }
 
-export async function createChargebeeSubscriptionIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change" }) {
+export async function createChargebeeSubscriptionIntent(input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: WalletRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change"; site: "test" | "live" }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   // A kit pass names its term (30d/90d, yearly for Keep warm) so the webhook can
@@ -7465,13 +7540,24 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     // 05:14; the 03:06 redelivery found that receipt, returned "duplicate" before any of the park returns below it, and
     // the app kept reporting a dead subscription as active. Every receipt now records what happened to the event
     // (applied, parked or dropped), and a redelivery is only redundant when the effect is visible in the account.
-    const duplicate = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    const duplicateByEvent = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    // CHECKOUT-anchored-identity (28 Dec 2026): the webhook and recovery describe one checkout with different event
+    // ids, so a receipt is also a duplicate when another receipt for the SAME hosted page exists. Without this the
+    // unique index below would reject the second receipt and fail its transaction instead of answering "duplicate",
+    // and the buyer's pass would never activate on the path that lost the race.
+    const duplicateByPage = input.hostedPageId
+      ? await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerHostedPageId, input.hostedPageId))).limit(1)
+      : [];
+    const duplicate = duplicateByEvent[0] ? duplicateByEvent : duplicateByPage;
     const recordReceipt = async (outcome: "applied" | "parked" | "dropped") => {
-      if (duplicate[0]) {
+      if (duplicateByEvent[0]) {
         await tx.update(subscriptionEvents).set({ outcome }).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId)));
         return;
       }
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
+      // The page already has its receipt (this path lost the race to the other one): writing a second row would break
+      // the page index and, worse, record two receipts for one checkout.
+      if (duplicateByPage[0]) return;
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, providerHostedPageId: input.hostedPageId ?? null, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
     };
     const isCancellationEvent = input.status === "cancelled" || input.eventType === "subscription_cancelled";
     // Is this event's effect already true in the account? A cancellation is visible once nothing live still names the
@@ -7497,6 +7583,13 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
+      // A redelivery older than the receipt we already hold for this checkout is the provider retrying something old,
+      // not a second delivery of the same work: it keeps the `stale` answer the banded branch would have given. Nothing
+      // is recorded for it - a second row for this page would break the page index, and overwriting the applied
+      // receipt's outcome would erase what actually happened.
+      if (duplicate[0].resourceVersion && input.resourceVersion && input.resourceVersion < duplicate[0].resourceVersion) {
+        return { status: "stale" as const };
+      }
       if (isRetiredPlanItemPrice(input.itemPriceId)) {
         await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
         return { status: "duplicate" as const };
@@ -7581,6 +7674,16 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     if (intent && input.plan && input.plan !== intent.plan) {
       await park("unapplied_event", "plan_mismatch");
       return { status: "ignored" as const, reason: "plan_mismatch" };
+    }
+    // CHECKOUT-anchored-identity (28 Dec 2026): a grant is once per checkout, not once per receipt. The webhook and
+    // recovery describe one checkout with different event ids, so a receipt-keyed check alone cannot see the second
+    // path. This runs AFTER walletBySubscription was read FOR UPDATE (the same lock the grant below writes under), so
+    // two applies for one checkout cannot both pass it. It is deliberately narrow: the wallet must already carry this
+    // subscription AND the intent must already be activated with that same subscription - a wallet carrying the
+    // subscription from a different intent is a real second purchase and is granted normally.
+    if (intent && sameSubscription && intent.status === "activated" && (!intent.subscriptionId || intent.subscriptionId === input.subscriptionId)) {
+      await recordReceipt("dropped");
+      return { status: "duplicate" as const };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {
       const site = input.site ?? resolveBillingEnvironment();

@@ -7,8 +7,10 @@
   "lane": "jobs-workday-count-unobservable",
   "branch": "agent/queue/jobs-workday-count-unobservable-20261227",
   "status": "todo",
-  "syncedTo": "D-1336",
-  "dependsOn": [],
+  "syncedTo": "D-1800",
+  "dependsOn": [
+    "JOBS-full-read-pass-cursor"
+  ],
   "epic": "ROADMAP",
   "owns": [
     "server/jobCatalogRoutes.ts",

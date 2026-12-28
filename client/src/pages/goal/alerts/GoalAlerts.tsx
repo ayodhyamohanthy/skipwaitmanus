@@ -164,7 +164,7 @@ export default function GoalAlerts() {
       <p className="mt-2 flex items-center gap-2 text-g-meta text-g-ink-2">
         <span aria-hidden="true" className={`size-(--g-dot) shrink-0 rounded-full ${loadError ? "bg-g-crimson" : "bg-g-ink"}`} />
         <span>{loadError ? loadError : loading ? "Loading your alerts…" : unreadItems.length ? <><GoalNum>{unreadItems.length}</GoalNum> unread.</> : "You are all caught up."} Only things that need you. No marketing.</span>
-        {loadError ? <button type="button" className="text-g-ink underline underline-offset-[3px]" onClick={() => { void notifications.refetch(); }}>Try again</button> : null}</p>
+        {loadError ? <button type="button" className="g-hit text-g-ink underline underline-offset-[3px]" onClick={() => { void notifications.refetch(); }}>Try again</button> : null}</p>
     </header>
 
     <div className="mt-4 flex flex-wrap items-center gap-2 px-4 gdesk:px-5" role="group" aria-label="Alerts view">
@@ -181,7 +181,7 @@ export default function GoalAlerts() {
       {withdrawnNotice ? <section role="status" aria-label="This request was withdrawn" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">This request was withdrawn</h2>
         <p className="mt-2 text-g-meta text-g-ink-2">The seeker withdrew this referral request, so there is nothing left to review. It no longer appears in your inbox.</p>
-        <button type="button" className="mt-3 text-g-label text-g-ink underline underline-offset-[3px]" onClick={() => setWithdrawnNotice(null)}>Back to alerts</button>
+        <button type="button" className="g-hit mt-3 text-g-label text-g-ink underline underline-offset-[3px]" onClick={() => setWithdrawnNotice(null)}>Back to alerts</button>
       </section> : null}
       {next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
@@ -189,7 +189,7 @@ export default function GoalAlerts() {
         <p className="mt-1 truncate text-g-meta text-g-ink-2">{next.body}</p>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <GoalButton variant="primary" busy={openingId === next.id} onClick={() => { void openNotification(next); }}>Open it</GoalButton>
-          <button type="button" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" aria-disabled={markAllIdle || undefined}
+          <button type="button" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" aria-disabled={markAllIdle || undefined}
             onClick={() => { if (!markAllIdle) void markAllRead(); }}>Mark all read</button>
         </div>
       </section> : null}
@@ -217,7 +217,7 @@ export default function GoalAlerts() {
         <ul>{earlier.map(item => <AlertRow key={item.id} item={item} busy={openingId !== null} onOpen={() => { void openNotification(item); }} />)}</ul>
       </GoalListSection></div> : null}
 
-      <p className="mt-4 px-4 text-g-meta text-g-ink-3 gdesk:px-5"><Link href="/settings" className="text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Choose what notifies you</Link></p>
+      <p className="mt-4 px-4 text-g-meta text-g-ink-3 gdesk:px-5"><Link href="/settings" className="text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Choose what notifies you</Link></p>
     </>}
   </div>;
 }

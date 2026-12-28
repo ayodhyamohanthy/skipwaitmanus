@@ -1,4 +1,4 @@
-import * as Sentry from "@sentry/react";
+import type * as SentryTypes from "@sentry/react";
 import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
 import {
   scrubTelemetryBreadcrumb,
@@ -22,6 +22,14 @@ declare global {
 
 let initialized = false;
 /**
+ * PERF-sentry-dynamic-import: the SDK used to be a static import, which put its ~91KB into goal-common and made
+ * every route evaluate it during boot even though #5932 had already deferred only its init. It is imported on
+ * demand now, so its bytes live in their own chunk and the boot task never parses them. Nothing that captures an
+ * error waits on it: captures raised before it lands go into the buffer below and are delivered on init, which is
+ * the same path the deferred init already used.
+ */
+let sdk: typeof import("@sentry/react") | null = null;
+/**
  * PERF-jobs-script-budget: a capture made before the SDK is initialised used to be dropped (`if (!initialized) return`),
  * which is why the init could not simply be deferred to idle. Boot errors are exactly the ones worth keeping, so they
  * are held here and delivered the moment init succeeds. The cap keeps a page that never initialises - no DSN, our own QA
@@ -32,7 +40,7 @@ const pendingCaptures: Array<{ error: unknown; context?: Record<string, unknown>
 function flushPendingCaptures(): void {
   while (pendingCaptures.length) {
     const next = pendingCaptures.shift();
-    if (next) Sentry.captureException(next.error, next.context ? { extra: next.context } : undefined);
+    if (next && sdk) sdk.captureException(next.error, next.context ? { extra: next.context } : undefined);
   }
 }
 
@@ -154,7 +162,7 @@ export function scrubClientTelemetryUrl(value: string, origin: string): string {
 }
 
 /** Tests only: a capturing transport, so a privacy test sees exactly what would be sent. */
-export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">;
+export type ClientSentryTestOverrides = Pick<SentryTypes.BrowserOptions, "transport">;
 
 /**
  * D-1110: a page file the deploy replaced fails as "Failed to fetch dynamically imported module" and the app
@@ -199,8 +207,14 @@ export function clientSessionId(
   }
 }
 
-export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
-  if (initialized || typeof window === "undefined") return initialized;
+/**
+ * Loads the SDK and initialises it. Async since PERF-sentry-dynamic-import: the import cannot settle
+ * synchronously, so the answer is a promise. Returns false, without importing anything, when this page must not
+ * report at all - our own QA walks, a headless browser, a build with no DSN.
+ */
+export async function initClientSentry(overrides: ClientSentryTestOverrides = {}): Promise<boolean> {
+  if (initialized) return true;
+  if (typeof window === "undefined") return false;
   // Our own QA walks mark the page before it boots; they never report as production user errors.
   if (window.__swQaTraffic === true) return false;
   if (HEADLESS_BROWSER.test(typeof navigator === "undefined" ? "" : navigator.userAgent)) return false;
@@ -209,7 +223,17 @@ export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boo
   const origin = window.location.origin;
   const scrubUrl = (value: string) => scrubClientTelemetryUrl(value, origin);
   const shellSha = (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined;
-  Sentry.init({
+  let loadedSdk: typeof import("@sentry/react");
+  try {
+    loadedSdk = await import("@sentry/react");
+  } catch {
+    // A blocked or failed chunk is not a page failure: the app keeps running and reports nothing.
+    return false;
+  }
+  // A second call that resolved while this one was loading leaves the first init in place.
+  if (initialized) return true;
+  sdk = loadedSdk;
+  loadedSdk.init({
     dsn,
     release: shellSha,
     environment: window.location.hostname === "localhost" ? "development" : "production",
@@ -248,7 +272,7 @@ export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boo
 // Every field that can echo a page URL, a request or a caught error goes
 // through the same scan, so a token cannot ride in beside the event URL
 // (D-090 post-fix regression round).
-function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent {
+function scrubEvent(event: SentryTypes.ErrorEvent, origin: string): SentryTypes.ErrorEvent {
   if (typeof event.message === "string") event.message = scrubSentryText(event.message);
   if (typeof event.transaction === "string") event.transaction = scrubSentryText(event.transaction);
   if (event.tags) event.tags = scrubDeepValue(event.tags, scrubSentryText) as typeof event.tags;
@@ -277,7 +301,7 @@ export function captureClientError(error: unknown, context?: Record<string, unkn
     if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
     return;
   }
-  Sentry.captureException(error, context ? { extra: context } : undefined);
+  sdk?.captureException(error, context ? { extra: context } : undefined);
 }
 
 export function isClientSentryActive(): boolean {
@@ -288,7 +312,7 @@ export function isClientSentryActive(): boolean {
 // dashboard can be verified without throwing real errors. Returns whether
 // an event was queued.
 export function testClientSentry(): boolean {
-  if (!initialized) return false;
-  Sentry.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
+  if (!initialized || !sdk) return false;
+  sdk.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
   return true;
 }

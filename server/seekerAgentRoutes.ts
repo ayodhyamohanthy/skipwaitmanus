@@ -41,6 +41,9 @@ import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
+import { noShowBanEnabled } from "./noShowGate";
+import type { Result as ReferralCallResult } from "./noShowService";
+import type { SkippieSurfaceState, SkippieTurnOutcome } from "./skippieSeekerRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -104,6 +107,9 @@ import {
   type AgentSavedRole,
   agentAskDraftSchema,
   agentAskDraftResponseSchema,
+  agentSkippieTurnSchema,
+  agentSkippieTurnResponseSchema,
+  agentSkippieStateResponseSchema,
   AGENT_RESUME_MIME_TYPES,
   agentResumeSchema,
   agentResumesResponseSchema,
@@ -142,6 +148,9 @@ import {
   agentCompanyClaimConfirmResponseSchema,
   agentCompanyClaimDashboardSchema,
   agentPersonalInviteResponseSchema,
+  agentPersonalInviteClaimInputSchema,
+  agentPersonalInviteClaimResponseSchema,
+  type AgentPersonalInviteClaimReward,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsSummarySchema,
@@ -165,6 +174,15 @@ import {
   agentSafetyReportCreateSchema,
   agentSafetyReportCreatedSchema,
   agentSafetyReportsResponseSchema,
+  agentReferralCallProposeSchema,
+  agentReferralCallRespondSchema,
+  agentReferralCallAttendanceSchema,
+  agentNoShowReportSchema,
+  agentReferralCallProposedSchema,
+  agentReferralCallAnsweredSchema,
+  agentReferralCallAttendanceResultSchema,
+  agentNoShowReportedSchema,
+  agentReferralCallsResponseSchema,
   agentCompanyAlertSchema,
   agentCompanyAlertListResponseSchema,
   agentCompanyAlertResponseSchema,
@@ -172,8 +190,28 @@ import {
   agentCompanyAlertPauseInputSchema,
   agentCompanyAlertDeleteResponseSchema,
   type AgentCompanyAlertView,
+  agentPushSettingsResponseSchema,
+  agentAssistantConnectionsResponseSchema,
+  agentAssistantTokensResponseSchema,
+  agentAssistantActivityResponseSchema,
+  agentAssistantRevokedResponseSchema,
+  type AgentAssistantActivityEvent,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
+import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
+import {
+  pushPreferencesInputSchema,
+  pushPreviewInputSchema,
+  pushPreviewSchema,
+  pushSubscriptionDeleteInputSchema,
+  pushSubscriptionDeleteResponseSchema,
+  type PushPreferencesInput,
+  type PushPreview,
+  type PushPreviewInput,
+  type PushSubscriptionDeleteInput,
+  type PushSubscriptionDeleteResponse,
+} from "../shared/pushNotifications";
+import { PushStoreError, pushPreferencesResponseSchema, type PushPreferencesResponse, type PushSubscriptionSummary } from "./pushNotificationStore";
 import { CompanyClaimError, companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import type { TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
@@ -230,7 +268,7 @@ import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
 import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPaymentReceipts, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
-import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
+import { getApprovalExpiresAtMs, type AssistantConnection, type AssistantToken, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
@@ -561,6 +599,22 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: { reason: string; details?: string; referralRequestId?: number; reportedUserId?: number; messageId?: number; urgent?: boolean }) => Promise<{ id: number; reference: string; urgent: boolean }>;
   };
   /**
+   * D-443 (2), D-1318 (AGENT-ACT-referral-calls): the grant owner's own referral calls through the
+   * same no-show service, policy and store the person's /api/referrals/:id/calls routes call
+   * (`server/noShowService.ts`, `createNoShowStore`), always on the grant owner's own seeker-side
+   * request (an agent never acts as a referrer). Optional so an older caller answers 503 until wired.
+   */
+  referralCalls?: {
+    /** Defaults to the live NO_SHOW_BAN_ENABLED switch when the dep does not answer it. */
+    enabled?: () => boolean;
+    /** Null when the request is unknown, another person's or one where the grant owner is the referrer. */
+    list: (userId: number, requestId: number) => Promise<{ calls: Array<{ id: number; startsAt: string; minutes: number; status: string; proposedByUserId: number; seekerAttendance: string; referrerAttendance: string }> } | null>;
+    propose: (userId: number, input: { referralRequestId: number; startsAt: Date; minutes: number }) => Promise<ReferralCallResult<{ callId: number; replayed: boolean }>>;
+    respond: (userId: number, input: { callId: number; accept: boolean }) => Promise<ReferralCallResult<{ status: string }>>;
+    attendance: (userId: number, input: { callId: number; attended: boolean }) => Promise<ReferralCallResult<{ attendance: string }>>;
+    fileNoShow: (userId: number, input: { referralRequestId: number; callId: number; reporterWasThere: boolean; details?: string | null }) => Promise<ReferralCallResult<{ reportId: number; reference: string; suspended: boolean }>>;
+  };
+  /**
    * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
    * employer talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
    * `removeSeekerTalentHide` in server/db.ts), always on the grant owner's user id. Directory
@@ -683,6 +737,19 @@ export type SeekerAgentRouteDeps = {
     clear(userId: number): Promise<void>;
   };
   /**
+   * D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own Skippy assistant surface
+   * (`createSkippieSurface` in server/skippieSeekerRoutes.ts), the same session map, daily caps,
+   * state machine, audit events and ask-creation path the person's /api/skippie/* routes use,
+   * always on the grant owner's user id; `enabled` mirrors SKIPPIE_SEEKER_ENABLED and `allowed`
+   * mirrors skippieSeekerAllowed. Optional so an older caller answers 503 until wired.
+   */
+  skippie?: {
+    enabled: () => boolean;
+    allowed: (userId: number) => boolean;
+    stateOf: (userId: number) => Promise<SkippieSurfaceState>;
+    turnOf: (req: Request, userId: number, body: unknown) => Promise<SkippieTurnOutcome>;
+  };
+  /**
    * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
    * Circles store (`createReferralCircleStore`), always on the grant owner's user
    * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
@@ -754,6 +821,18 @@ export type SeekerAgentRouteDeps = {
     me: (userId: number) => Promise<VerifiedHistoryMe | null>;
     share: (userId: number, expiresInDays: VerifiedHistoryExpiryDays) => Promise<VerifiedHistoryShareResult>;
     revoke: (userId: number) => Promise<VerifiedHistoryShareResult>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-wall-link (D-5000): the grant owner's own public referrals link, through
+   * the same `createWallReferrerLinkSettings` helper and `shared/wallReferrerLink.ts` contracts the
+   * person's `/api/wall/referrer-link*` routes use, always on the grant owner's user id; each
+   * method answers null when the person has no verified work email. Optional so an older caller
+   * answers 503.
+   */
+  wallLink?: {
+    read: (userId: number) => Promise<WallReferrerLinkManage | null>;
+    save: (userId: number, input: WallReferrerLinkUpdate) => Promise<WallReferrerLinkManage | null>;
+    revoke: (userId: number) => Promise<WallReferrerLinkManage | null>;
   };
   /**
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
@@ -839,9 +918,15 @@ export type SeekerAgentRouteDeps = {
    * (`getOrCreatePersonalReferralInvite`), always on the grant owner's user id; the one-time code
    * row, uniqueness and idempotent replay stay single-sourced with the person's own
    * `/api/personal-invites/me` route. Optional so an older caller answers 503 until wired.
+   * D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): `claim` is the same
+   * `claimPersonalReferralInvite` store the person's `POST /api/personal-invites/claim` route uses
+   * and `verifiedEmail` reads the grant owner's own verified email; optional so an older caller
+   * answers 503 until wired.
    */
   personalInvite?: {
     getOrCreate: (userId: number) => Promise<{ inviteCode: string }>;
+    claim?: (userId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<AgentPersonalInviteClaimReward>;
+    verifiedEmail?: (userId: number) => Promise<string | null>;
   };
   /**
    * D-443 (2), D-978 (AGENT-ACT-company-bonus-report): the person's own company referral-bonus
@@ -968,6 +1053,22 @@ export type SeekerAgentRouteDeps = {
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
   };
   /**
+   * D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's own device push
+   * settings through the same push store the person's /api/push/* routes use
+   * (`listPushSubscriptionSummaries`, `updatePushPreferences`, `getSafePushPreview`), on a
+   * grant-bound actor with the same canonical-person and suspended checks. `enabled` follows
+   * WEB_PUSH_ENABLED; off answers 404 before identity or store work. Optional so an older
+   * caller answers 503 until wired.
+   */
+  pushNotifications?: {
+    enabled: () => boolean;
+    list: (userId: number, grantId: number) => Promise<PushSubscriptionSummary[]>;
+    updatePreferences: (userId: number, grantId: number, input: PushPreferencesInput) => Promise<PushPreferencesResponse>;
+    preview: (userId: number, grantId: number, input: PushPreviewInput) => Promise<PushPreview>;
+    /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): turns off one of the grant owner's own device subscriptions through the shared delete. */
+    remove: (userId: number, grantId: number, subscriptionId: string, input: PushSubscriptionDeleteInput) => Promise<PushSubscriptionDeleteResponse>;
+  };
+  /**
    * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted
    * sessions (`list` and `revoke` from the shared account-session helpers in
    * server/accountSessions.ts), always on the grant owner's user id; the
@@ -1028,6 +1129,21 @@ export type SeekerAgentRouteDeps = {
     requestWithdrawn?: boolean;
   }>>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
+  /**
+   * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person's own connected assistants,
+   * personal API tokens and assistant activity (`listAssistantConnections`, `disconnectAssistant`,
+   * `listAssistantTokens`, `revokeAssistantToken`, `listAssistantActivity` in server/db.ts), always
+   * on the grant owner's user id; the same owner-scoped 404 sentences and response shapes the
+   * person's /assistants routes use stay single-sourced. Optional so an older caller answers 503
+   * until wired.
+   */
+  assistants?: {
+    listConnections: (userId: number) => Promise<AssistantConnection[]>;
+    disconnect: (userId: number, connectionId: number) => Promise<{ revoked: true; id: number }>;
+    listTokens: (userId: number) => Promise<AssistantToken[]>;
+    revokeToken: (userId: number, tokenId: number) => Promise<{ revoked: true; id: number }>;
+    listActivity: (userId: number) => Promise<AgentAssistantActivityEvent[]>;
+  };
   now?: () => number;
 };
 
@@ -1224,6 +1340,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // D-443 (2), AGENT-ACT-reasons-coach: explicit route-level limiter on the coach handler, beside the per-grant cap.
   const reasonsCoachLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), AGENT-ACT-skippy: explicit route-level limiter on the Skippy state read and turn handlers.
+  const skippieLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
@@ -2624,6 +2742,84 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-skippy (D-443 (2), D-1346): the person's own live Skippy assistant ----
+  // The same shared surface, session map, daily caps, state machine, consent/confirmation rules and
+  // audit events as the person's /api/skippie/* routes. Any live grant reads the state or sends a
+  // turn; the Skippy flag/allow-list gate answers 404, and the audit detail carries only the turn kind.
+  const skippieUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.skippieUnavailable });
+
+  app.get("/api/agent/v1/skippie", skippieLimit, async (req, res) => {
+    const action = "agent.skippie_state";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const skippie = deps.skippie;
+    if (!skippie) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "skippie not wired" });
+      return skippieUnavailable(res);
+    }
+    if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
+      return noStore(res).status(404).json({ error: "Not found" });
+    }
+    try {
+      const state = await skippie.stateOf(grant.userId);
+      const view = agentSkippieStateResponseSchema.parse({
+        session: state.session,
+        resumes: state.resumes.map(resume => ({ id: resume.id, fileName: resume.fileName, ...(resume.mimeType ? { mimeType: resume.mimeType } : {}) })),
+        dailyCap: state.dailyCap,
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return skippieUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/skippie/turn", skippieLimit, async (req, res) => {
+    const action = "agent.skippie_turn";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const skippie = deps.skippie;
+    if (!skippie) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "skippie not wired" });
+      return skippieUnavailable(res);
+    }
+    if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
+      return noStore(res).status(404).json({ error: "Not found" });
+    }
+    const parsed = agentSkippieTurnSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+    }
+    const kind = parsed.data.kind;
+    try {
+      const out = await skippie.turnOf(req, grant.userId, parsed.data);
+      if (out.status === "invalid") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} invalid` });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+      }
+      if (out.status === "capped") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} daily cap` });
+        return noStore(res).status(429).json({ error: AGENT_ERROR.skippieCapped });
+      }
+      if (out.status === "failed") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
+        return skippieUnavailable(res);
+      }
+      const view = agentSkippieTurnResponseSchema.parse({ replies: out.replies, session: out.session });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
+      return skippieUnavailable(res);
+    }
+  });
+
   // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
   // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
   // routes: any live grant may preview and read the owner metadata, while creating or revoking the
@@ -3181,6 +3377,251 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
       return noStore(res).status(400).json({ error: refusal.message });
+    }
+  });
+
+  // ---- AGENT-ACT-referral-calls (D-443 (2), D-1318): the grant owner's own referral calls ----
+  // Same no-show service, policy and store the person's /api/referrals/:id/calls routes call. The
+  // ladder switch is read the way those routes were registered: a 404 before identity, body or
+  // store work while NO_SHOW_BAN_ENABLED is off (the person's routes do not exist then either).
+  // Any live grant may read; the four writes need `send`; an agent never acts as the referrer.
+  // Audit detail names only the call or report id and state — never details text, name or email.
+  const referralCallsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referralCallsOn = () => deps.referralCalls?.enabled?.() ?? noShowBanEnabled();
+  const referralCallsUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referralCallsUnavailable });
+  const positiveIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+
+  /**
+   * D-443 (2), D-1318: the grant owner's own calls on their own seeker-side request, in the same
+   * fields the person's GET /api/referrals/:id/calls answers, with `proposedBy` relative to the
+   * grant owner. No user id, name or email. Any live grant may read; audit names outcome only.
+   */
+  app.get("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_calls_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = positiveIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "That referral could not be found." });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.list(grant.userId, requestId);
+      if (!result) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: "That referral could not be found." });
+      }
+      const view = agentReferralCallsResponseSchema.parse({
+        calls: result.calls.map(call => ({
+          id: call.id,
+          startsAt: call.startsAt,
+          minutes: call.minutes,
+          status: call.status,
+          proposedBy: call.proposedByUserId === grant.userId ? "seeker" : "referrer",
+          seekerAttendance: call.seekerAttendance,
+          referrerAttendance: call.referrerAttendance,
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: propose a call on the grant owner's own accepted referral. Needs `send`.
+   * The service's own proposals rule (accepted request, future time, 10-120 minutes) stays in
+   * shared/noShowPolicy.ts. A retried propose of the same time and length returns the existing
+   * call with 200 { callId, replayed: true }; a first proposal answers 201 { callId, replayed: false }.
+   */
+  app.post("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_propose";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const requestId = positiveIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "That referral could not be found." });
+    }
+    const parsed = agentReferralCallProposeSchema.safeParse(req.body);
+    const startsAt = parsed.success ? new Date(parsed.data.startsAt) : new Date(Number.NaN);
+    if (!parsed.success || Number.isNaN(startsAt.getTime())) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.propose(grant.userId, { referralRequestId: requestId, startsAt, minutes: parsed.data.minutes ?? 15 });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallProposedSchema.parse({ callId: result.value.callId, replayed: result.value.replayed });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${view.callId} ${view.replayed ? "replayed" : "proposed"}` });
+      return noStore(res).status(view.replayed ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: confirm or decline the other side's proposal on the grant owner's own call.
+   * Needs `send`; replaying the same answer on a call already in that state answers 200 { status }.
+   */
+  app.post("/api/agent/v1/referral-calls/:callId/respond", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_respond";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const callId = positiveIdOf(req.params.callId);
+    if (callId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
+      return noStore(res).status(404).json({ error: "That call could not be found." });
+    }
+    const parsed = agentReferralCallRespondSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.respond(grant.userId, { callId, accept: parsed.data.accept });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|only answer a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallAnsweredSchema.parse({ status: result.value.status });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.status}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: mark the grant owner's own attendance after a confirmed call has started.
+   * Needs `send`; repeating the same answer stays 200 { attendance }.
+   */
+  app.post("/api/agent/v1/referral-calls/:callId/attendance", referralCallsLimit, async (req, res) => {
+    const action = "agent.referral_call_attendance";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const callId = positiveIdOf(req.params.callId);
+    if (callId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
+      return noStore(res).status(404).json({ error: "That call could not be found." });
+    }
+    const parsed = agentReferralCallAttendanceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.attendance(grant.userId, { callId, attended: parsed.data.attended });
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|only answer for a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentReferralCallAttendanceResultSchema.parse({ attendance: result.value.attendance });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.attendance}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-1318: file the grant owner's own no-show report through the person's policy and
+   * service (confirmed call, 15-minute grace, 14-day window, one report per call per reporter).
+   * Needs `send`; a repeat is 409 AGENT_ERROR.noShowAlreadyReported and creates nothing. The
+   * details text never reaches the audit.
+   */
+  app.post("/api/agent/v1/safety-reports/no-show", referralCallsLimit, async (req, res) => {
+    const action = "agent.no_show_report";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+    }
+    const parsed = agentNoShowReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+    }
+    if (!deps.referralCalls) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
+    }
+    try {
+      const result = await deps.referralCalls.fileNoShow(grant.userId, {
+        referralRequestId: parsed.data.referralRequestId,
+        callId: parsed.data.callId,
+        reporterWasThere: parsed.data.reporterWasThere,
+        details: parsed.data.details ?? null,
+      });
+      if (!result.ok) {
+        if (/already reported this call/i.test(result.error)) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `call ${parsed.data.callId} already reported` });
+          return noStore(res).status(409).json({ error: AGENT_ERROR.noShowAlreadyReported });
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
+        const status = /could not be found|does not belong to this referral|only report a call you were part of/i.test(result.error) ? 404 : 400;
+        return noStore(res).status(status).json({ error: result.error });
+      }
+      const view = agentNoShowReportedSchema.parse(result.value);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.reportId}` });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referralCallsUnavailable(res);
     }
   });
 
@@ -4927,6 +5368,101 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-wall-link (D-443 (2), D-5000): the grant owner's own public referrals link ----
+  // Same public-link store, verified work email check, token rule and `shared/wallReferrerLink.ts`
+  // contracts as the person's own `/api/wall/referrer-link*` routes. Any live grant reads the
+  // owner's settings; turning the link on, editing, disabling or revoking it needs the `send`
+  // scope. Audit detail names only the outcome — never the share line, token, URL or company.
+  const wallLinkLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const wallLinkRevokeBodySchema = z.object({}).strict();
+
+  app.get("/api/agent/v1/wall-link", wallLinkLimit, async (req, res) => {
+    const action = "agent.wall_link_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.wallLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+    try {
+      const view = await deps.wallLink.read(grant.userId);
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/wall-link", wallLinkLimit, async (req, res) => {
+    const action = "agent.wall_link_update";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallLinkScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkScope });
+    }
+    const parsed = wallReferrerLinkUpdateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.wallLinkInvalid });
+    }
+    if (!deps.wallLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+    try {
+      const view = await deps.wallLink.save(grant.userId, parsed.data);
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/wall-link/revoke", wallLinkLimit, async (req, res) => {
+    const action = "agent.wall_link_revoke";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallLinkScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkScope });
+    }
+    const parsed = wallLinkRevokeBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.wallLinkInvalid });
+    }
+    if (!deps.wallLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+    try {
+      const view = await deps.wallLink.revoke(grant.userId);
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-dms (D-443 (2), D-867): the grant owner's own direct messages ----
   // Same DM store and gates as the person's own /api/dms routes: the referrer gate, the
   // mutual-follow gate, the hourly refusal limit, the 30-per-hour sender limit, the
@@ -5447,6 +5983,54 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const invite = await deps.personalInvite.getOrCreate(grant.userId);
       const view = agentPersonalInviteResponseSchema.parse({ invite: { inviteCode: invite.inviteCode } });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+  });
+
+  // D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming an invite code shared with the
+  // grant owner uses the same claimPersonalReferralInvite store, verified-email rule and reward
+  // result as the person's POST /api/personal-invites/claim. Claiming needs the existing `send`
+  // scope; the audit event names only the outcome and the store's own reason — never the code,
+  // the inviter's id, the email or a token value.
+  const personalInviteClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/personal-invite/claim", personalInviteClaimLimit, async (req, res) => {
+    const action = "agent.personal_invite_claimed";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimScope });
+    }
+    const parsed = agentPersonalInviteClaimInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.personalInviteClaimCode });
+    }
+    const inviteDep = deps.personalInvite;
+    const claimInvite = inviteDep?.claim;
+    const readVerifiedEmail = inviteDep?.verifiedEmail;
+    if (!claimInvite || !readVerifiedEmail) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+    }
+    try {
+      const verifiedEmail = (await readVerifiedEmail(grant.userId))?.trim().toLowerCase() ?? "";
+      if (!verifiedEmail) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimVerify });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimVerify });
+      }
+      const reward = await claimInvite(grant.userId, { inviteCode: parsed.data.inviteCode, verifiedEmail });
+      const view = agentPersonalInviteClaimResponseSchema.parse({ reward });
+      event({
+        userId: grant.userId, grantId: grant.id, agentName: grant.name, action,
+        outcome: view.reward.rewarded ? "success" : "denied",
+        detail: view.reward.rewarded ? "rewarded true" : `rewarded false ${view.reward.reason ?? "unknown"}`,
+      });
       return noStore(res).json(view);
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6445,6 +7029,267 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
       return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
+    }
+  });
+
+  // ---- AGENT-ACT-push-notifications (D-443 (2), D-1379): the grant owner's own device push settings ----
+  // Same push store, quiet-hour update and safe preview the person's /api/push/* routes use, on a
+  // grant-bound actor: the grant acts for its owner (same canonical-person and suspended checks),
+  // never sees an endpoint, key or another account's device. Any live grant may call them; the audit
+  // detail never carries an endpoint, key, subscription id or company label.
+  const pushLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const pushFlagOn = () => deps.pushNotifications?.enabled() ?? false;
+  const pushUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.pushUnavailable });
+  const pushRefusal = (res: Response, error: unknown): boolean => {
+    if (!(error instanceof PushStoreError)) return false;
+    if (error.code === "invalid_input") { res.status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid }); return true; }
+    if (error.code === "not_found") { res.status(404).json({ error: AGENT_ERROR.pushSubscriptionNotFound }); return true; }
+    if (error.code === "stale_generation") { res.status(409).json({ error: AGENT_ERROR.pushStaleGeneration }); return true; }
+    if (error.code === "conflict") { res.status(409).json({ error: AGENT_ERROR.pushOperationConflict }); return true; }
+    res.status(503).json({ error: AGENT_ERROR.pushUnavailable });
+    return true;
+  };
+
+  app.get("/api/agent/v1/push", pushLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.push_read");
+    if (!grant) return;
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const subscriptions = await deps.pushNotifications.list(grant.userId, grant.id);
+      const view = agentPushSettingsResponseSchema.parse({ version: 1, subscriptions });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.push_read", outcome: "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/push/preferences", pushLimit, async (req, res) => {
+    const action = "agent.push_preferences";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushPreferencesInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const result = await deps.pushNotifications.updatePreferences(grant.userId, grant.id, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushPreferencesResponseSchema.parse(result));
+    } catch (error) {
+      const denied = error instanceof PushStoreError && error.code === "not_found";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/push/preview", pushLimit, async (req, res) => {
+    const action = "agent.push_preview";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushPreviewInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Invalid notification preview" });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const preview = await deps.pushNotifications.preview(grant.userId, grant.id, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushPreviewSchema.parse(preview));
+    } catch {
+      // A preview failure never invents a request or status, matching the person's own preview route.
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).json(pushPreviewSchema.parse({ version: 1, kind: "generic" }));
+    }
+  });
+
+  // ---- AGENT-ACT-connected-assistants (D-443 (2), D-2311): the grant owner's own connected assistants ----
+  // Same assistant store, owner-scoped 404 sentences and response shapes the person's /assistants
+  // routes use. Any live grant lists the grant owner's own connections, personal API tokens (prefix
+  // only, never the plaintext) and assistant activity; disconnecting a connection or revoking a
+  // token needs the existing `send` scope. The audit detail names only the connection or token id.
+  const assistantsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const assistantIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/assistants/connections", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_connections_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const connections = await deps.assistants.listConnections(grant.userId);
+      const view = agentAssistantConnectionsResponseSchema.parse({ connections });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/assistants/connections/:connectionId", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_disconnected";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+    }
+    const connectionId = assistantIdOf(req.params.connectionId);
+    if (connectionId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid connection id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+    }
+    const detail = `connection ${connectionId}`;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const result = await deps.assistants.disconnect(grant.userId, connectionId);
+      const view = agentAssistantRevokedResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not connected to your account/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/assistants/tokens", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_tokens_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const tokens = await deps.assistants.listTokens(grant.userId);
+      const view = agentAssistantTokensResponseSchema.parse({ tokens });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/assistants/tokens/:tokenId", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_token_revoked";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+    }
+    const tokenId = assistantIdOf(req.params.tokenId);
+    if (tokenId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid token id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+    }
+    const detail = `token ${tokenId}`;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const result = await deps.assistants.revokeToken(grant.userId, tokenId);
+      const view = agentAssistantRevokedResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not in your account/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/assistants/activity", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_activity_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const activity = await deps.assistants.listActivity(grant.userId);
+      const view = agentAssistantActivityResponseSchema.parse({ activity });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-push-subscription-off (D-443 (2), D-1960): turn off one of the grant owner's own device subscriptions ----
+  // Same push store delete the person's own Turn off notifications route uses, on a grant-bound actor
+  // with the same canonical-person and suspended checks. The neutral off answer covers an absent,
+  // revoked or another person's id; the audit event names no endpoint, key, subscription id or operation id.
+  app.delete("/api/agent/v1/push/subscriptions/:subscriptionId", pushLimit, async (req, res) => {
+    const action = "agent.push_subscription_off";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = pushSubscriptionDeleteInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.pushSubscriptionOffInvalid });
+    }
+    if (!deps.pushNotifications) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return pushUnavailable(res);
+    }
+    try {
+      const result = await deps.pushNotifications.remove(grant.userId, grant.id, String(req.params.subscriptionId), parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(pushSubscriptionDeleteResponseSchema.parse(result));
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      if (!pushRefusal(res, error)) return pushUnavailable(res);
     }
   });
 

@@ -161,6 +161,7 @@ export const LANDING_ES: LandingContent = {
     navPlans: "Planes",
     navGiveReferral: "Da un referido",
     menuLabel: "Menú",
+    signIn: "Iniciar sesión",
     ...COOKIE_COPY_ES,
     featuredOnLabel: "Destacado en",
     madeWithCare: "Hecho con cuidado, en beta.",

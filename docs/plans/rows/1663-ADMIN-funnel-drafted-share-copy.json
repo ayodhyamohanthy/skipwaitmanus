@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-funnel-drafted-share-copy",
+  "title": "The activation funnel footnote says percentages start at 'Seen' while 'Drafted a request' shows a percentage (drafted accounts / signed-in people, e.g. 4 / 5 = 80%), so the one percentage above Seen is explained nowhere and is not a share of the previous request step (D-054, D-1325, D-937, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-funnel-drafted-share-copy.md",
+  "tier": 2,
+  "lane": "admin-funnel-drafted-share-copy",
+  "branch": "agent/queue/admin-funnel-drafted-share-copy",
+  "status": "done",
+  "syncedTo": "D-1423",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-funnel-drafted-share-copy.md",
+    "docs/plans/rows/1663-ADMIN-funnel-drafted-share-copy.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 17c2c4650. shared/activationFunnel.ts:353-362 computes conversionPct for every measured step except sign_in and request_sent from previous (then previous = count); since D-1325 made ask_drafted measured with drafters.size (:346), it gets round(100 * drafters / people) where previous after sign_in (:345, people.size, distinct seeker-plane people from auth events incl. email/masked/anonymous keys :248-270) is the signed-in count and drafters (:328-341) are distinct signed-in accounts from ask_draft.saved rows. Probe on main 17c2c4650 (5 seeker auth.password_sign_in events, 4 ask_draft.saved rows for 4 of them, empty visitCounts): [visit 0 null, sign_in 5 null, ask_drafted 4 80, request_sent 0 null, seen_by_referrer 0 null, accepted 0 null, referred 0 null]. GoalAdminFlowHealth.tsx:50-54 stepRate renders ${conversionPct}% for any measured step except sign_in/request_sent with non-null pct; flowHealth.goal.test.tsx:865-877 pins the rendered row with count 4, conversionPct 80 and cell 80%; GoalAdminFlowHealth.tsx:138 footnote says 'From “Seen” onward, each percentage is a share of the previous request step.' while ask_drafted sits above Seen (step order shared/activationFunnel.ts:36-44) and its denominator (Signed in) is not a request step; the two counts use different units. docs/plans/ADMIN-funnel-ask-drafted.md:36 said keep the footnote as written before the drafted step rendered. Board rows and 100 open PRs checked 28 Dec 2026 name the footnote or drafted percentage nowhere (ADMIN-funnel-drawer-counters D-1365 PR #6161 adds counts below the table; ADMIN-funnel-seen-referrer row 1650 is the Seen count). Fix per packet docs/plans/ADMIN-funnel-drafted-share-copy.md: replace the footnote at GoalAdminFlowHealth.tsx:138 with a truthful sentence naming the Drafted percentage's denominator (the Signed in count) and keeping 'from Seen onward' for the request steps; red-first pin in flowHealth.goal.test.tsx; keep subtitle, stepRate, counts and percentages unchanged; no server/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking change. Packet docs/plans/ADMIN-funnel-drafted-share-copy.md."
+}

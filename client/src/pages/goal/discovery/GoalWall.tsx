@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { ExternalLink } from "lucide-react";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalListRow, GoalNextStep, GoalSkeletonRows, GoalVerifiedMark } from "@/components/goal";
+import { useAuth } from "@/_core/auth";
+import { GOAL_NAV, GoalButton, GoalEmptyState, GoalErrorState, GoalListRow, GoalNextStep, GoalSkeletonRows, GoalVerifiedMark } from "@/components/goal";
 import { postRulesCountLabel } from "@/components/opportunities/PostRulesGate";
 import { WallDrivesSection, type WallDrivesViewState } from "@/components/wall-front/WallDrivesSection";
 import { WallFilterBar } from "@/components/wall-front/WallFilterBar";
@@ -75,6 +76,7 @@ function PartnerRow({ module }: { module: PartnerModuleRow }) {
 
 export default function GoalWall() {
   const [, go] = useLocation();
+  const { isSignedIn, openSignIn } = useAuth();
   const referrerAccess = useReferrerAccess();
   const canShareDrive = referrerAccess.status === "verified" || referrerAccess.status === "code_required";
   const [opportunities, setOpportunities] = useState<WallOpportunity[]>([]);
@@ -328,8 +330,12 @@ export default function GoalWall() {
     );
   }
 
+  const account = isSignedIn
+    ? <a href={GOAL_NAV.asks.href} className="inline-flex min-h-11 items-center whitespace-nowrap text-g-ink hover:underline max-gdesk:min-w-11 max-gdesk:justify-center">{GOAL_NAV.asks.label}</a>
+    : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()} className="max-gdesk:min-w-11">Sign in</GoalButton>;
+
   return (
-    <DiscoveryFrame screen="opportunity-wall" page="discovery-wall" current="/wall">
+    <DiscoveryFrame screen="opportunity-wall" page="discovery-wall" current="/wall" account={account}>
       {intro}
       {filterBar}
       {body}

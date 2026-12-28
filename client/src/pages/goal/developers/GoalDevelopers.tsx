@@ -8,6 +8,7 @@ import { GoalButton, GoalNextStep } from "@/components/goal";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { DOCUMENTED_MCP_TOOLS, MCP_ENDPOINT } from "@/components/developers/mcpTools";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 
 export const GOAL_PAGE = { goalLine: "Connect your assistant or build your app." } as const;
 
@@ -37,7 +38,7 @@ function RuleList({ title, items }: { title: string; items: readonly string[] })
 export default function GoalDevelopers() {
   useGoalPageTitle("developers");
   return (
-    <GoalStaticFrame status="Open to every account">
+    <GoalStaticFrame status="Open to every account" signInHref={staticSignInHref("/developers")}>
       <div data-skipwait-screen="developers" data-goal-page="developers">
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Use skipwait.me from ChatGPT, Claude, or your own code. Your assistant finds companies, drafts referrals, sends them with your approval or within a grant's limits when you turn on auto-send, withdraws requests, records progress, confirms the referral email, manages job alerts and answers your interested-in-you inbox.</p>

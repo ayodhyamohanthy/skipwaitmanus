@@ -1080,4 +1080,14 @@ describe("PERF-phone-budget-2500-next entry boundary", () => {
     expect(main).toContain('import("./pages/goal/home/heroIslandWidgets")');
     expect(main).toMatch(/getElementById\("sw-hero-island"\)/);
   });
+
+  it("loads the Cloudflare Web Analytics beacon after the page load, never in the HTML head", () => {
+    const html = readFileSync(path.join(__dirname, "..", "client", "index.html"), "utf8");
+    expect(html).not.toContain("static.cloudflareinsights.com/beacon.min.js");
+    expect(html).not.toContain("data-cf-beacon");
+    const main = readFileSync(path.join(__dirname, "..", "client", "src", "main.tsx"), "utf8");
+    expect(main).toContain("https://static.cloudflareinsights.com/beacon.min.js");
+    expect(main).toContain("data-cf-beacon");
+    expect(main).toMatch(/addEventListener\("load", \(\) => scheduleIdle\(loadCloudflareBeacon\), \{ once: true \}\)/);
+  });
 });

@@ -124,6 +124,8 @@ export type ReferrerConversationProps = {
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
   onStepBack: () => Promise<void>;
+  /** REFER-clarify-claim-event (D-4600): claim a deciding pending ask for review so the pre-accept question panel has a current claim event. */
+  onClaim?: (requestId: number) => Promise<void>;
 };
 
 /**
@@ -176,6 +178,30 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     setBusy(true); setActionError("");
     try { await action(); setConfirm(null); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
   };
+  // REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while
+  // this referrer holds a current claim event, and no live surface wrote one. Opening a deciding pending
+  // request claims it once (the server's idempotent claim:<userId> operation), then remounts the panel
+  // so it reads can_ask instead of the earlier unavailable. A refusal shows in the action error area and
+  // never blocks deciding.
+  const [claimState, setClaimState] = useState<{ requestId: number; state: "claimed" | "refused" } | null>(null);
+  const claimAttempted = useRef<number | null>(null);
+  const requestIdRef = useRef<number | null>(null);
+  requestIdRef.current = request?.id ?? null;
+  const decidingPending = request !== null && !passed && role === "referrer-pending" && stageOf(request) === "Requested" && (request.referrerId === null || (viewerId !== undefined && viewerId !== null && request.referrerId === viewerId));
+  const claimForReview = props.onClaim;
+  useEffect(() => {
+    if (!decidingPending || request === null || claimAttempted.current === request.id || !claimForReview) return;
+    const requestId = request.id;
+    claimAttempted.current = requestId;
+    void claimForReview(requestId).then(
+      () => { if (requestIdRef.current === requestId) setClaimState({ requestId, state: "claimed" }); },
+      (reason: unknown) => {
+        if (requestIdRef.current !== requestId) return;
+        setClaimState({ requestId, state: "refused" });
+        setActionError(errorText(reason, "We could not claim this request for review"));
+      },
+    );
+  }, [decidingPending, request, claimForReview]);
 
   const active = returnPath === "/inbox" ? "inbox" : "queue";
   const back = (
@@ -282,13 +308,18 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
-                <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
+              // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
+              // inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit
+              // phone leaves Accept & connect and Pass privately tappable when either the row or a button is brought
+              // into view.
+              <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
+                <GoalButton ref={openerRef} variant="primary" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
+                <GoalButton variant="ghost" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
-            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
-            {deciding ? <PreAcceptQuestionPanel requestId={request.id} viewer="referrer" /> : null}
+            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch.
+                REFER-clarify-claim-event (D-4600): remounts after the review claim resolves so it reads can_ask. */}
+            {deciding ? <PreAcceptQuestionPanel key={`${request.id}:${claimState?.requestId === request.id ? claimState.state : "idle"}`} requestId={request.id} viewer="referrer" /> : null}
             {!passed && !steppedBack && stage === "Accepted" ? (
               // REFER-accepted-actions-consent-band (27 Dec 2026): this row pays the same consent band as the inline
               // steps, so Mark as referred and I can’t refer this after all clear the fixed card on a first-visit phone.

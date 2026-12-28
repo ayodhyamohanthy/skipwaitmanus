@@ -13,9 +13,9 @@ import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useOnlineStatus, useCodeResendCountdown } from "@/components/goal";
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
-import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
+import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
@@ -33,6 +33,8 @@ const MAX_ATTEMPTS = 5;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
+/** REFER-verify-company-context (D-1012): a listed company slug carried by ?company=. */
+const COMPANY_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** Same key WorkEmailSignIn exports as coverageInviteSessionKey; kept local so this goal page reaches no unaudited module (D-241). */
 const COVERAGE_INVITE_SESSION_KEY = "skipwait:company-coverage-invite";
 
@@ -47,9 +49,13 @@ function readCoverageInviteCode(): string {
 }
 
 /** D-064: the invite link's company domain, only when it is a real domain. */
-function readCoverageCompany(): string {
-  if (typeof window === "undefined") return "";
-  return normalizeAlertDomain(new URLSearchParams(window.location.search).get("company") ?? "") ?? "";
+function readCoverageCompany(): { domain: string; slug: string } {
+  if (typeof window === "undefined") return { domain: "", slug: "" };
+  const raw = (new URLSearchParams(window.location.search).get("company") ?? "").trim().toLowerCase();
+  const domain = normalizeAlertDomain(raw) ?? "";
+  if (domain) return { domain, slug: "" };
+  // REFER-verify-company-context (D-1012): a listed company may also arrive by its slug.
+  return { domain: "", slug: COMPANY_SLUG.test(raw) ? raw : "" };
 }
 
 /** REFER-request-verify-return (D-1281): the safe same-origin return target carried by the verify link. */
@@ -122,18 +128,28 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
  * a failed preference read offers a retry before choosing the next step,
  * and a failed handle read falls back to the handle field.
  */
-function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnTo = "" }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; joinedFromInvite?: boolean; returnTo?: string }) {
+function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = "" }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; inviteOutcome?: "rewarded" | "pending" | null; returnTo?: string }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
+  // REFER-verify-candidates-entry-verdict (D-3701): the done panel asks the server whether this account can use
+  // candidate search, as the referrer home already does (BUG-3347); while the verdict is loading or failed the
+  // entry stays hidden, so an ineligible account never sees it or fires the aggregate route that answers 403.
+  const searchVerdict = useQuery({ queryKey: ["goal-verify", "referrer-search-verdict"], queryFn: () => fetchCompanyAccess(fetchToken, { referrerSearch: true }), retry: false, staleTime: 60_000 });
   const primaryFunction = preferences.data?.preferAreas[0];
   const hasPreferences = hasReferrerPreferences(preferences.data);
   const checkingPreferences = preferences.isPending || preferences.isFetching;
   // REFER-request-verify-return (D-1281): a safe same-origin returnTo becomes the post-verify
   // primary link; a waiting-request target gets its own label, everything else keeps today's.
+  // REFER-conversation-unverified-gate (D-1407): only a real /referrer?request=<n> or /queue?request=<n>
+  // target is a request target; any other safe page return keeps its href with a truthful label.
   const requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : "/referrer-setup";
-  const targetsRequest = requestReturnTo !== "/referrer-setup";
+  const targetsRequest = /^\/(?:referrer|queue)\?request=\d+$/.test(requestReturnTo);
   const finishHref = targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? "/referrer-home" : "/referrer-setup");
-  const finishLabel = targetsRequest ? "Review the request" : hasPreferences ? "Go to referrer home" : "Set up referring";
+  const finishLabel = targetsRequest
+    ? "Review the request"
+    : returnTo
+      ? /^\/conversation\/[^/?#]+/.test(returnTo) ? "Open the conversation" : "Continue"
+      : hasPreferences ? "Go to referrer home" : "Set up referring";
   const reason = preferences.isSuccess && !checkingPreferences
     ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
     : undefined;
@@ -144,7 +160,7 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnT
         <p className="text-g-heading text-g-ink">You&apos;re verified at {company.name}.</p>
       </div>
       <p className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">People whose referral requests you review see a verified badge at {company.name}. Your name and address stay hidden until you accept one.</p>
-      {joinedFromInvite ? <p role="status" className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">{JOINED_FROM_INVITE_MESSAGE}</p> : null}
+      {inviteOutcome ? <p role="status" className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">{inviteOutcome === "rewarded" ? JOINED_FROM_INVITE_MESSAGE : JOINED_FROM_INVITE_PENDING_MESSAGE}</p> : null}
       <div className="mt-4 rounded-g-tile border border-g-hairline p-4">
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">What people see</p>
         <div className="mt-3 flex items-center gap-3">
@@ -156,8 +172,9 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false, returnT
         </div>
       </div>
       <p className="mt-3 text-g-meta text-g-ink-3">Your badge stays on your account. Verify again here if your work email changes.</p>
-      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off. */}
-      <FindCandidatesEntry className="mt-4" getToken={fetchToken} />
+      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off.
+          REFER-verify-candidates-entry-verdict (D-3701): mounted only when the server's verdict allows it. */}
+      <FindCandidatesEntry className="mt-4" getToken={fetchToken} available={searchVerdict.data?.referrerSearchAvailable === true} />
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>
@@ -189,7 +206,7 @@ export default function GoalVerify() {
   const [inviteCode] = useState(readCoverageInviteCode);
   const [companyParam] = useState(readCoverageCompany);
   const [returnTo] = useState(readReturnTo);
-  const [joinedFromInvite, setJoinedFromInvite] = useState(false);
+  const [inviteOutcome, setInviteOutcome] = useState<"rewarded" | "pending" | null>(null);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [sending, setSending] = useState(false);
@@ -209,7 +226,11 @@ export default function GoalVerify() {
   const visibleCompanies = companyFilter
     ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
     : companies;
-  const matchedCompany = companyParam ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam)) : undefined;
+  const matchedCompany = companyParam.domain
+    ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam.domain))
+    : companyParam.slug
+      ? companies.find(item => item.slug === companyParam.slug)
+      : undefined;
   const selected = companies.find(item => item.slug === company) ?? matchedCompany;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
@@ -290,7 +311,8 @@ export default function GoalVerify() {
         const enrolled = await enrollWorkEmail(email.trim(), proof, fetchToken, inviteCode || undefined);
         // D-064: the invite is redeemed once; a successful enrollment clears the stored code.
         if (inviteCode) { try { window.sessionStorage.removeItem(COVERAGE_INVITE_SESSION_KEY); } catch { /* storage is best effort */ } }
-        if (enrolled.rewarded) setJoinedFromInvite(true);
+        if (enrolled.rewarded) setInviteOutcome("rewarded");
+        else if (enrolled.pendingFirstDecision) setInviteOutcome("pending");
       }
       catch (reason) {
         // A rejected receipt is spent or expired: the next try needs a new code.
@@ -332,7 +354,7 @@ export default function GoalVerify() {
   if (step === "done" && selected) {
     return (
       <Frame screen="verify-done" stage={3}>
-        <VerifiedResult company={selected} fetchToken={fetchToken} joinedFromInvite={joinedFromInvite} returnTo={returnTo} />
+        <VerifiedResult company={selected} fetchToken={fetchToken} inviteOutcome={inviteOutcome} returnTo={returnTo} />
       </Frame>
     );
   }
@@ -375,7 +397,7 @@ export default function GoalVerify() {
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>
               ) : <GoalSkeletonRows density="company" count={4} className="mt-4 px-0" />}
-            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline">Suggest it</Link> — we add companies after review.</p>
+            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Suggest it</Link> — we add companies after review.</p>
             <div className="mt-5">
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>
@@ -425,7 +447,7 @@ export default function GoalVerify() {
     <Frame screen="verify-code" stage={2}>
       <GoalNextStep reason="Enter the six digits from your work email.">
         <Stage title="Enter the code">
-          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="g-hit underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
           <div className="mt-4 flex gap-2 gdesk:gap-3" role="group" aria-label="6-digit code">
             {code.map((digit, i) => (
               <input

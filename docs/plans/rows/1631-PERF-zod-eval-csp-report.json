@@ -1,0 +1,23 @@
+{
+  "id": "PERF-zod-eval-csp-report",
+  "title": "Every page view of the seeker journey posts an eval CSP report again: after the 26 Dec goal-common chunk (4dd36f179) put Zod-using shared modules (shared/requestSharing.ts, shared/jobCatalog.ts and others) into a chunk the entry evaluates before main.tsx's zodJitless config, Zod's allowsEval probe calls new Function('') at module init, CSP blocks it and the browser POSTs /api/csp-report on /, /explore, /explore/stripe, /jobs, /plans and /ask (BUG-3042 regressed; D-100, D-100.csp-report, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-zod-eval-csp-report.md",
+  "tier": 2,
+  "lane": "perf-zod-eval-csp-report",
+  "branch": "agent/queue/perf-zod-eval-csp-report",
+  "status": "done",
+  "syncedTo": "D-1370",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/index.html",
+    "client/public/zod-jitless.js",
+    "client/src/lib/zodJitless.ts",
+    "client/src/lib/zodJitless.test.ts",
+    "e2e/csp-eval-report.e2e.ts",
+    "docs/plans/PERF-zod-eval-csp-report.md",
+    "docs/plans/rows/1631-PERF-zod-eval-csp-report.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay; D-100, D-100.csp-report, D-437, D-153, D-434, D-200), 27 Dec 2026, main d8141fb6c; live web/API d0864f95fe3a79e9b2b1f7f32f2d60e2d9daae24. Live 390x844 and 1280x900 signed out: each page load of /, /explore, /jobs, /plans, /explore/stripe and /ask fires securitypolicyviolation {blockedURI: eval, violatedDirective: script-src, sourceFile: assets/goal-common-CiSQ1cxw.js, lineNumber 2, columnNumber 3757} and POSTs /api/csp-report once (390 measured: 1 report POST per page view on each of the six routes). Column 3757 is Zod's allowsEval probe try{const e=Function;return new e(\"\"),!0}catch{return!1} (node_modules/zod/v4/core/util.js:217-230), read at object schema construction (schemas.js:1194); window.__zod_globalConfig ends {memoizer:{}, jitless:true} but allowsEval is cached() and ran before config({jitless:true}) (client/src/lib/zodJitless.ts:11, imported first by client/src/main.tsx:2). Cause: the live entry index-3kWgmf4h.js statically imports goal-common-CiSQ1cxw.js, so it evaluates before the entry body's config call, and vite.config.ts:267-299 (4dd36f179, 26 Dec 2026) lists shared modules that import zod and build schemas at module scope (shared/jobCatalog.ts:8,27-120; shared/requestSharing.ts:1,23-60; also jobFunctions, jobLocation, openToReferrals, referralCircles, skippyAccess and transitive companies, companyTypos, ownEmployer). Local build on d8141fb6c reproduces one new Function(\"\") call from goal-common:2:3757 (removing jobCatalog and requestSharing from the list still leaves the probe); building 4dd36f179^ makes zero Function calls on / and /explore (probe in entry chunk where config runs first). BUG-3042's no-eval-report fix (docs/plans/D-100-security-audit.md:146) regressed 26 Dec. No row or open PR covered it (board and open PRs checked 27 Dec 2026). Fix per packet docs/plans/PERF-zod-eval-csp-report.md: make jitless true before any chunk builds a Zod schema, recommended a tiny external same-origin head script client/public/zod-jitless.js loaded synchronously in client/index.html before the entry module (container enforces script-src 'self', no inline); keep zodJitless.ts; red-first e2e/csp-eval-report.e2e.ts asserts zero eval violations and zero /api/csp-report POSTs on /, /explore, /explore/stripe; source pin in zodJitless.test.ts; no copy, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-zod-eval-csp-report.md."
+}

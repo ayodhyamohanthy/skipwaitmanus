@@ -12,7 +12,9 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // P0-allocated-ask-stuck), a D-034/D-047 delivery spend still sitting on an ask
 // that waits for coverage (its flip to visible was lost), and one spend
 // reversed by two ledger rows (the reversal unique index broken), and any
-// Chargebee webhook refused for its secret in the last day (D-212). It never
+// Chargebee webhook refused for its secret in the last day (D-212) - reported as a
+// finding only when Chargebee's own delivery log shows a failed delivery in the same
+// window, so an internet scanner probing the webhook path cannot raise it. It never
 // writes to a wallet, payment, ledger or ask
 // row; the only writes are the job's own run record (the runner) and one
 // operational-activity row when an alert email goes out. The email carries
@@ -26,7 +28,7 @@ import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs,
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
 import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER } from "./demoTestBilling";
 import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
-import { listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
+import { listFailedWebhookDeliveries, listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
 import { PAID_EVIDENCE_ACTION } from "./paymentRefundEvents";
 import { ABANDONED_CHECKOUT_REASON } from "./abandonedCheckouts";
 import { ASK_DELIVERY_KEY_PREFIX } from "./coverageDelivery";
@@ -34,6 +36,9 @@ import { HELD_ASK_HISTORY_SINCE } from "./heldAsk";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { WEBHOOK_UNAUTHORIZED_ACTION } from "./webhookAuthAlarm";
+import { webhookRefusalVerdict } from "./webhookRefusalVerdict";
+import { netPurchasedSpentUnits } from "./groupPlanGrants";
+import { cycleIdentity } from "./bandedGrants";
 
 /** A checkout still pending after this is stale enough to list (D-065: "checkouts older than a day"). */
 export const STALE_CHECKOUT_AGE_MS = 24 * 60 * 60_000;
@@ -138,6 +143,8 @@ export type DailyMoneyCheckDeps = {
   listReferredPastDeadline: (nowMs: number, limit: number) => Promise<ReferredDeadlineStuckRow[]>;
   /** D-212: Chargebee webhook deliveries refused for a bad or missing secret since `since` (optional so older callers stay valid). */
   countWebhookUnauthorizedSince?: (since: Date) => Promise<number>;
+  /** D-212 follow-up: Chargebee's own failed webhook deliveries since the given time; null when the provider cannot be read (optional so older callers stay valid). */
+  countProviderFailedWebhookDeliveries?: (since: Date) => Promise<number | null>;
   /** D-100.provider-recon: Chargebee's payment transactions in [since, until], read only (optional so older callers stay valid). */
   listProviderPaymentsSince?: (since: Date, until: Date, site?: ChargebeeSite) => Promise<ProviderPayment[]>;
   /** The Chargebee site the banded checkout charges (process BILLING_ENV); read once per run. */
@@ -176,9 +183,26 @@ async function countPaymentCreditRows(paymentIds: number[]): Promise<PaymentCred
 
 export async function listParkedPayments(limit: number): Promise<ParkedPaymentRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
-    .from(paymentFulfillments).where(eq(paymentFulfillments.status, "requires_review"))
-    .orderBy(asc(paymentFulfillments.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every requires_review payment by id, keeping the newest
+  // `limit` findings so a payment parked after 50 older rows is still reported.
+  const found: ParkedPaymentRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: paymentFulfillments.id, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, reconciliationReason: paymentFulfillments.reconciliationReason, createdAt: paymentFulfillments.createdAt })
+      .from(paymentFulfillments).where(and(eq(paymentFulfillments.status, "requires_review"), gt(paymentFulfillments.id, afterId)))
+      .orderBy(asc(paymentFulfillments.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`parked_payments: the payment page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 export async function listUnmatchedRefunds(limit: number): Promise<UnmatchedRefundRow[]> {
@@ -296,11 +320,28 @@ export function isAllocatedAskPastWindow(ask: AllocatedAskRow, nowMs: number): b
  * plan-credit-cycles job. One that still holds an active term was missed. The term end is compared with the
  * app clock (never MySQL NOW()); the plan values stay in the enum as storage-only.
  */
-async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
+export async function listLegacyPlanWallets(now: Date, limit: number): Promise<LegacyPlanWalletRow[]> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
-    .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now)))
-    .orderBy(asc(tokenBalances.id)).limit(limit);
+  // MONEY-check-remaining-page-scans: page every active pro/max wallet by id, keeping the newest
+  // `limit` findings so a missed normalization after 50 older rows is still reported.
+  const found: LegacyPlanWalletRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenBalances.id, role: tokenBalances.role, plan: tokenBalances.plan, termEnd: tokenBalances.subscriptionCurrentTermEnd })
+      .from(tokenBalances).where(and(inArray(tokenBalances.plan, ["pro", "max"]), gt(tokenBalances.subscriptionCurrentTermEnd, now), gt(tokenBalances.id, afterId)))
+      .orderBy(asc(tokenBalances.id)).limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      found.push(row);
+      if (found.length > limit) found.shift();
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`legacy_plan_wallets: the wallet page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 /**
@@ -348,6 +389,13 @@ export async function listAskDeliverySpendsWhileWaiting(limit: number): Promise<
 }
 
 /**
+ * D-065-C/D-132: a ledger spend is stored as `${referenceId}#${n}`, one row per bucket drawn.
+ * The refund path (refundLedgerSpendTx, server/db.ts) reads at most this many rows per ask, so the
+ * ask-cost scan reads the same set. A spend drawn from more buckets needs this raised in both places.
+ */
+const ASK_COST_SPEND_REFERENCE_BOUND = 32;
+
+/**
  * D-132 audit item 6: an ask priced at creation (askCosts, written only while ASK_LEVEL_COST is on) must have
  * spent exactly that many credits once it has spent anything. Reads each stored cost and the ask's spend rows
  * (credit_spend and promo_spend; one row per bucket drawn) and lists any ask whose spend total differs. A waiting
@@ -361,9 +409,10 @@ export async function listAskCostMismatches(limit: number): Promise<AskCostMisma
     const costs = await db.select({ id: askCosts.id, requestId: askCosts.referralRequestId, creditCost: askCosts.creditCost }).from(askCosts)
       .where(gt(askCosts.id, afterId)).orderBy(asc(askCosts.id)).limit(MONEY_CHECK_BATCH);
     if (costs.length === 0) break;
+    const referenceKeys = costs.flatMap(row => Array.from({ length: ASK_COST_SPEND_REFERENCE_BOUND }, (_, n) => `${row.requestId}#${n + 1}`));
     const spends = await db.select({ referenceId: tokenTransactions.referenceId, tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind })
       .from(tokenTransactions)
-      .where(and(inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, costs.map(row => String(row.requestId)))));
+      .where(and(eq(tokenTransactions.referenceType, "referral_request"), inArray(tokenTransactions.kind, ["credit_spend", "promo_spend"]), inArray(tokenTransactions.referenceId, referenceKeys)));
     const spentBy = new Map<number, number>();
     for (const spend of spends) {
       const requestId = Number(String(spend.referenceId ?? "").split("#")[0]);
@@ -1017,6 +1066,26 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
     if (balance.purchasedRemaining !== expectedPurchased) {
       findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
     }
+
+    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+    let expectedIncluded = 0;
+    if (balance.includedCycleKey) {
+      const includedRows = await db
+        .select({ tokenCount: tokenTransactions.tokenCount })
+        .from(tokenTransactions)
+        .where(and(
+          eq(tokenTransactions.userId, balance.userId),
+          eq(tokenTransactions.role, "job_seeker"),
+          eq(tokenTransactions.source, `banded:included:${balance.level}`),
+          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+        ));
+      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+    }
+    if (Number(balance.includedRemaining) !== expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
+    }
   }
 
   return findings.slice(0, limit);
@@ -1111,9 +1180,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
       continue;
     }
     if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-      const spends = await db.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-        .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-      const spent = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+      // D-1358: a spend returned by a withdrawal/expiry is netted out, so a restored unit
+      // does not read as spent and a healthy spend matches the receipt's remainingUnits.
+      const ledgerRows = await db.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+        .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+      const spent = netPurchasedSpentUnits(ledgerRows);
       const expectedRemaining = Math.max(0, granted - revoked - spent);
       if (remaining !== expectedRemaining) {
         findings.push(`group_plan_grant_receipt_mismatch: purchased receipt #${receipt.id} has ${remaining} remaining but ${granted} granted - ${revoked} revoked - ${spent} spent = ${expectedRemaining}`);
@@ -1188,15 +1259,34 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
 }
 
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
-async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
+export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
-  return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
-    .from(tokenTransactions)
-    .leftJoin(users, eq(users.id, tokenTransactions.userId))
-    .where(like(tokenTransactions.referenceId, `${DEMO_TEST_MARKER}:%`))
-    .orderBy(asc(tokenTransactions.id))
-    .limit(limit);
+  // MONEY-check-remaining-page-scans: page every TEST-marked row by id and skip the demo seeker's
+  // expected rows inside the read, so expected QA rows never consume the finding cap.
+  const found: DemoTestLedgerRow[] = [];
+  if (limit <= 0) return found;
+  let afterId = 0;
+  for (;;) {
+    const rows = await db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
+      .from(tokenTransactions)
+      .leftJoin(users, eq(users.id, tokenTransactions.userId))
+      .where(and(like(tokenTransactions.referenceId, sql.param(`${DEMO_TEST_MARKER}:%`)), gt(tokenTransactions.id, afterId)))
+      .orderBy(asc(tokenTransactions.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      const email = (row.email ?? "").trim().toLowerCase();
+      if (email === DEMO_TEST_BILLING_EMAIL) continue;
+      found.push(row);
+      if (found.length >= limit) return found;
+    }
+    const last = rows[rows.length - 1];
+    if (!last || rows.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterId) throw new Error(`demo_test_ledger: the ledger page after #${afterId} did not move past it (last #${last.id})`);
+    afterId = last.id;
+  }
+  return found;
 }
 
 const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
@@ -1220,6 +1310,7 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
+  countProviderFailedWebhookDeliveries: (since: Date) => listFailedWebhookDeliveries(currentChargebeeSite(), { since, until: new Date() }).then(rows => rows.length),
   readProviderReceiptsSince: listReceiptsPaidSince,
   sendEmail: sendMoneyCheckEmail,
   recordActivity: recordOperationalActivity,
@@ -1332,8 +1423,34 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     for (const row of referredStuck) findings.push(`referred_deadline_stuck: ask #${row.id} is still approved more than a day past its Referred deadline (${row.dueAt.toISOString()}); the referral-timers job has not reopened it`);
 
     // D-212: a webhook refused for its secret means refund, card-validation and renewal events may be refused too.
+    // SCANNER-NOISE (owner, 28 Dec 2026): anyone can POST to the webhook path, so a 401 on our side is not by
+    // itself evidence that Chargebee was refused - on 27 Dec the one refusal in the window was a generic client
+    // that had probed the same path with GET a moment earlier, while Chargebee had sent nothing for six days. A
+    // refusal is a finding only when Chargebee's own delivery log also shows a failed delivery in the window; the
+    // raw count stays in the coverage lines so it is still visible. An alarm that fires on internet scanners is an
+    // alarm that gets skimmed, and the secret-drift rule this exists for dies with it. When the provider cannot be
+    // read the refusal stays a finding, worded as unverified, because a silent drift is worse than one alarm that
+    // says it could not check.
     const refusedWebhooks = deps.countWebhookUnauthorizedSince ? await deps.countWebhookUnauthorizedSince(new Date(nowMs - DAY_MS)) : 0;
-    if (refusedWebhooks > 0) findings.push(`webhook_unauthorized_24h: ${refusedWebhooks} Chargebee webhook ${refusedWebhooks === 1 ? "delivery was" : "deliveries were"} refused for a bad or missing secret in the last 24 hours; if the webhook secret drifted, refund, card-validation and renewal events are being refused too (compare the Chargebee webhook settings with CHARGEBEE_WEBHOOK_SECRET)`);
+    if (refusedWebhooks > 0) {
+      let providerFailedDeliveries: number | null = null;
+      if (deps.countProviderFailedWebhookDeliveries) {
+        try {
+          providerFailedDeliveries = await deps.countProviderFailedWebhookDeliveries(new Date(nowMs - DAY_MS));
+        } catch {
+          providerFailedDeliveries = null;
+        }
+      }
+      const verdict = webhookRefusalVerdict(refusedWebhooks, providerFailedDeliveries);
+      if (verdict.kind === "coverage") {
+        coverage.push(`webhook_unauthorized_24h_raw: ${refusedWebhooks} request${refusedWebhooks === 1 ? "" : "s"} to the Chargebee webhook ${refusedWebhooks === 1 ? "was" : "were"} refused for a bad or missing secret in the last 24 hours; Chargebee's own delivery log shows no failed delivery in the window, so these were not Chargebee events (an internet scanner probes this path); counted, not a finding`);
+      } else if (verdict.kind === "finding" && verdict.providerFailedDeliveries === null) {
+        findings.push(`webhook_unauthorized_24h: ${refusedWebhooks} request${refusedWebhooks === 1 ? "" : "s"} to the Chargebee webhook ${refusedWebhooks === 1 ? "was" : "were"} refused for a bad or missing secret in the last 24 hours, and Chargebee's own delivery log could not be read to confirm whether a real delivery failed; treat it as possible secret drift until the provider can be read (compare the Chargebee webhook settings with CHARGEBEE_WEBHOOK_SECRET)`);
+      } else if (verdict.kind === "finding") {
+        const failed = verdict.providerFailedDeliveries;
+        findings.push(`webhook_unauthorized_24h: Chargebee's own delivery log shows ${failed} failed webhook ${failed === 1 ? "delivery" : "deliveries"} in the last 24 hours, and our endpoint refused ${refusedWebhooks} request${refusedWebhooks === 1 ? "" : "s"} for a bad or missing secret; if the webhook secret drifted, refund, card-validation and renewal events are being refused too (compare the Chargebee webhook settings with CHARGEBEE_WEBHOOK_SECRET)`);
+      }
+    }
 
     // BANDED-grants (D-367): verify per-level balances against ledger lots, duplicate grants, paid unfulfilled intents, and founding counter integrity.
     if (deps.listBandedFindings) {

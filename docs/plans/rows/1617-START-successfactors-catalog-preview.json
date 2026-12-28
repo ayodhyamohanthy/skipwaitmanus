@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "start-successfactors-catalog-preview",
   "branch": "agent/queue/start-successfactors-catalog-preview",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1328",
   "dependsOn": [],
   "epic": "ROADMAP",

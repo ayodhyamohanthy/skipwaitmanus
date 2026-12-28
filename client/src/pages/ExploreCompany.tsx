@@ -33,6 +33,7 @@ import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCo
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 import { CompanyReplySignal } from "./explore/CompanyReplySignal";
@@ -43,7 +44,7 @@ import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument }
 import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
-import { BONUS_PAGES } from "@/lib/flags";
+import { BONUS_PAGES, COMPANY_RESPONSE_SIGNAL } from "@/lib/flags";
 import type { CompanyAskRequest, CompanyAskRequestInput } from "./explore/CompanyAskDrawer";
 
 const loadCompanyAskDrawer = () => import("./explore/CompanyAskDrawer");
@@ -305,13 +306,33 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
 // (content.json-synced) supplies every word, including its disclaimer. Nothing
 // renders while the flag is off or the read fails. With too little data, the
 // honest line; never an invented figure. Shown numbers are mono, averages only.
+//
+// CLS-explore-responsiveness (28 Dec 2026): this section sits above the jobs list, and it used to render
+// nothing until its read answered. On a phone the 213px section then arrived and pushed the jobs list
+// down 253px - measured on /explore/wipro at 390x844: jobs section top 570 -> 823, document height
+// 1832 -> 2085, the jobs section itself 345px both times. It now holds its own box from the first
+// paint: the intro and the disclaimer are static copy and render for real, and only the one line the
+// read supplies is a bar. What this reserves is the `insufficient` shape, which is what every company
+// returns today; the `shown` shape is taller, so the first company with real averages grows the
+// section rather than shifting it, and that growth is not covered by this reservation.
 function Responsiveness({ slug }: { slug: string }) {
-  const { data } = useCompanyResponseSignal(slug);
-  if (!data) return null;
+  // PERF-below-fold-reads (owner, 28 Dec 2026): the box above is reserved from the first paint, so what waits for the
+  // reader to approach is the read, not the element. This section sits above the jobs list and costs nothing on the
+  // critical path now, and it still cannot move the list when the answer lands.
+  const [section, inView] = useInViewOnce<HTMLElement>();
+  const { data, isPending } = useCompanyResponseSignal(slug, inView);
+  if (!COMPANY_RESPONSE_SIGNAL) return null;
+  const waiting = !data && isPending;
+  if (!data && !waiting) return null;
   return (
-    <section className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness">
+    <section ref={section} className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness" aria-busy={waiting || undefined}>
       <h2 className={EYEBROW}>{COMPANY_SIGNAL_COPY.intro}</h2>
-      {data.state === "shown" ? (
+      {!data ? (
+        <>
+          <p className="mt-3 flex items-center"><span aria-hidden="true" className="block h-5 w-40 rounded bg-g-surface-hover" /><span className="sr-only">Loading company averages</span></p>
+          <p className="mt-1 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
+        </>
+      ) : data.state === "shown" ? (
         <>
           <ShownSignal data={data} />
           <p className="mt-3 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
@@ -372,7 +393,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
     body = (
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
-        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
+        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" onClick={() => setFilter("")}>Clear filter</button>
       </p>
     );
   } else {
@@ -392,7 +413,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
             value={filter}
             onChange={event => setFilter(event.target.value)}
             placeholder="Filter by role or location"
-            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3"
+            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3 max-gdesk:min-h-11"
           />
         </div>
       ) : null}

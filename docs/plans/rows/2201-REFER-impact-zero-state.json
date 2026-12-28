@@ -1,0 +1,20 @@
+{
+  "id": "REFER-impact-zero-state",
+  "title": "On /referrer/impact a verified referrer with 0 accepted referrals but a waiting request (or an unread message) sees the 'YOUR IMPACT STARTS AT ZERO / No invented scoreboards.' state with three zero stats and 'See how a request looks' -> /queue, because GoalReferrerImpact.tsx:127 gates on summary.acceptedReferrals === 0 while the same summary already carries pendingRequests and unreadMessages (rendered at :150 once a referral is accepted) — render the private impact view with the real pending decisions / unread messages counts and a next step to /queue or /inbox when either is non-zero (D-1903, D-153, D-437, D-055)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-impact-zero-state.md",
+  "tier": 2,
+  "lane": "refer-impact-zero-state",
+  "branch": "agent/queue/refer-impact-zero-state",
+  "status": "done",
+  "syncedTo": "D-1903",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/pages/referrerImpact.test.tsx",
+    "docs/plans/REFER-impact-zero-state.md",
+    "docs/plans/rows/2201-REFER-impact-zero-state.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-153, D-437, D-055, D-434, D-200), 28 Dec 2026, main a277c5d98. client/src/pages/goal/referrer/GoalReferrerImpact.tsx:127 if (summary.acceptedReferrals === 0) renders the zero state: :131 kicker 'YOUR IMPACT STARTS AT ZERO', :132 heading 'No invented scoreboards.', :133 body, :134 three stats only (introductions, active conversations, outcomes shared), :135 CTA 'See how a request looks' -> /queue. The same type (:25) and parser (:83) carry pendingRequests, declinedRequests and unreadMessages, and the non-zero view renders 'pending decisions' and 'unread messages' at :150. Server: server/db.ts:1987-2002 summarizeReferrerImpact sets pendingRequests (status pending) and unreadMessages; server/privateReferralRoutes.ts:1489-1501 GET /api/referrer/impact-summary returns the whole summary with no zero-accepted branch. client/src/pages/referrerImpact.test.tsx:102-114 answers { acceptedReferrals: 0, pendingRequests: 1, declinedRequests: 0, unreadMessages: 0 } and expects 'No invented scoreboards.' (:110) with the three stats [0,0,0] (:113), so the gap is pinned. Not covered: REFER-impact-verify-link (D-882) and REFER-verify-gate-return (D-1375) are the verify gate and returnTo; GIVING-card and ReferrerRecordSections are other panels; no row, packet, decision or open PR names the acceptedReferrals === 0 gate. Fix per packet docs/plans/REFER-impact-zero-state.md: keep the zero state only when acceptedReferrals === 0 && pendingRequests === 0 && unreadMessages === 0; when acceptedReferrals is 0 but pendingRequests > 0 or unreadMessages > 0 render the private impact view with real counts (referrals accepted 0, pending decisions, unread messages) and a primary next step to /queue ('Review your referral requests') or /inbox ('Open my inbox'); keep D-055 (private, no credits, no rank); red-first tests in client/src/pages/referrerImpact.test.tsx (update the acceptedReferrals 0 + pendingRequests 1 case, add acceptedReferrals 0 + unreadMessages 2, keep the all-zero case and the non-zero six stats and both Try again tests green); no server, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-impact-zero-state.md."
+}

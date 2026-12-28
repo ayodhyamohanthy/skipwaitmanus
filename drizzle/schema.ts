@@ -2272,7 +2272,7 @@ export const paymentFulfillments = mysqlTable("paymentFulfillments", {  id: int(
   lastCheckedAt: timestamp("lastCheckedAt"),
   creditedAt: timestamp("creditedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [uniqueIndex("payment_fulfillments_provider_event_unique").on(table.provider, table.providerEventId), index("payment_fulfillments_user_idx").on(table.userId), index("payment_fulfillments_user_status_idx").on(table.userId, table.role, table.status), index("payment_fulfillments_intent_idx").on(table.provider, table.checkoutIntentId)]);
+}, table => [uniqueIndex("payment_fulfillments_provider_event_unique").on(table.provider, table.providerEventId), uniqueIndex("payment_fulfillments_hosted_page_unique").on(table.provider, table.providerHostedPageId), index("payment_fulfillments_user_idx").on(table.userId), index("payment_fulfillments_user_status_idx").on(table.userId, table.role, table.status), index("payment_fulfillments_intent_idx").on(table.provider, table.checkoutIntentId)]);
 
 export const employerPaymentFulfillments = mysqlTable("employerPaymentFulfillments", {
   id: int("id").autoincrement().primaryKey(),
@@ -2334,6 +2334,11 @@ export const subscriptionCheckoutIntents = mysqlTable("subscriptionCheckoutInten
   failureCode: varchar("failureCode", { length: 64 }),
   failedAt: timestamp("failedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
+  // RECOVERY-site-from-intent (28 Dec 2026): the billing site that issued this hosted page, recorded when the
+  // checkout is created. Recovery must ask THAT site, never the process's current pair: on 28 Dec a TEST hosted
+  // page could not be recovered because the route resolved the live pair from BILLING_ENV. Rows that predate the
+  // column are all live (the demo path writes bandedCheckoutIntents, which has carried `site` since it existed).
+  site: mysqlEnum("site", ["test", "live"]).default("live").notNull(),
 }, table => [uniqueIndex("subscription_checkout_hosted_page_unique").on(table.hostedPageId), uniqueIndex("subscription_checkout_intent_unique").on(table.checkoutIntentId), index("subscription_checkout_user_idx").on(table.userId), index("subscription_checkout_subscription_idx").on(table.subscriptionId)]);
 
 // Subscription management (0090). The Chargebee customer that holds a member's
@@ -2396,8 +2401,13 @@ export const subscriptionEvents = mysqlTable("subscriptionEvents", {
   // A receipt with no outcome is what made the 21 Dec cancellation invisible for ten hours: the row existed, so a
   // redelivery was treated as work already done. NULL only on rows written before this column existed.
   outcome: varchar("outcome", { length: 16 }),
+  // CHECKOUT-anchored-identity (28 Dec 2026): the hosted page this event was applied for. Two paths describe the
+  // same checkout with different event ids - the webhook with the provider's ev_ id, recovery with
+  // `hosted_page:<id>` - so the provider-event unique index alone let both credit. The page is the one identity both
+  // paths agree on, so it carries its own unique index. NULL where no page is known (older rows, paid evidence).
+  providerHostedPageId: varchar("providerHostedPageId", { length: 255 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [uniqueIndex("subscription_events_provider_event_unique").on(table.provider, table.providerEventId), index("subscription_events_subscription_idx").on(table.subscriptionId)]);
+}, table => [uniqueIndex("subscription_events_provider_event_unique").on(table.provider, table.providerEventId), uniqueIndex("subscription_events_hosted_page_unique").on(table.provider, table.providerHostedPageId), index("subscription_events_subscription_idx").on(table.subscriptionId)]);
 
 export const referralAttachments = mysqlTable("referralAttachments", {
   id: int("id").autoincrement().primaryKey(),

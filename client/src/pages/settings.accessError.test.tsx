@@ -48,7 +48,7 @@ describe("Settings work-email access failure", () => {
     expect(await screen.findByText("We could not check your work email. Nothing was changed.")).toBeTruthy();
     // Goal settings puts this failure in its next-step block, not the deletion section.
     expect(screen.getAllByText("We could not check your work email. Nothing was changed.")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Request account deletion" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
     // The failed fetch must not masquerade as the legitimate "not verified yet" state.
     expect(screen.queryByText("No verified work email yet")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));

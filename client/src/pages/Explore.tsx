@@ -43,7 +43,7 @@ import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelec
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
-import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
+import { saveAskPrefillForHandover, searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { AliasCaption } from "./explore/AliasCaption";
 import { searchCommit } from "./explore/searchCommit";
 import { useReachTelemetry } from "./explore/reachTelemetryHook";
@@ -391,7 +391,10 @@ export default function Explore() {
       return;
     }
     if (unlistedAnswered) {
-      navigate(searchNoMatchLine(query, companySearch.kind).href);
+      const line = searchNoMatchLine(query, companySearch.kind);
+      // ASK-fresh-link-wins: the pasted link the seeker is handing to /ask beats any older saved prefill.
+      saveAskPrefillForHandover(line.href);
+      navigate(line.href);
       return;
     }
     if (jobTitleAnswer) {
@@ -437,7 +440,7 @@ export default function Explore() {
     directoryBody = (
       <div>
         <GoalEmptyState className="px-0" title="No matching companies yet" body="Try a wider search. If your company is missing, request it and we’ll open the door." action={{ label: "Clear filters", onClick: clearFilters }} />
-        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
+        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
       </div>
     );
   } else {
@@ -807,9 +810,9 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">
-          <Link href={noMatchLine.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
+          <Link href={noMatchLine.href} onClick={() => saveAskPrefillForHandover(noMatchLine.href)} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
           {noMatchLine.note ? <p className="text-g-meta text-g-ink-3">{noMatchLine.note}</p> : null}
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
+          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
         </div>
       ) : null}
     </>

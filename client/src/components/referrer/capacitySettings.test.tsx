@@ -12,7 +12,8 @@ vi.mock("wouter", () => ({
 }));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GoalCapacityPanel } from "@/pages/goal/referrer/GoalReferrer";
-import { orderAreas } from "./capacitySettingsData";
+import { orderAreas, saveCapacitySettings } from "./capacitySettingsData";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 type Reply = { ok: boolean; status?: number; json: () => Promise<unknown> };
 const ok = (body: unknown): Reply => ({ ok: true, json: async () => body });
@@ -38,6 +39,15 @@ describe("Referrer setup & capacity", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use company email/ }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("raises the work-email step-up signal when the save is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }) })));
+    await expect(saveCapacitySettings(async () => "test-token", { referralCapacity: 3, preferAreas: ["Design"], paused: false })).rejects.toThrow("Confirm your work email with a code to continue.");
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 
   it("shows the verified company and saved preferences, then saves through the real preferences contract", async () => {

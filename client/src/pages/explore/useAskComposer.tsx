@@ -14,7 +14,7 @@ import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
+import { askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
@@ -1046,6 +1046,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         announceSendProblem(pins);
         return;
       }
+      // ASK-insufficient-credits-link (D-1408): no referral requests available at the seeker's level. The
+      // server's sentence stays verbatim, and since it names Plans, link the page it names.
+      const insufficientCredits = parseInsufficientCredits(response.status, payload);
+      if (insufficientCredits) {
+        const words = insufficientCredits.error;
+        setSendError(<>{words} <Link href="/plans" className="underline decoration-g-control-edge underline-offset-[3px]">See Plans</Link></>);
+        announceSendProblem(words);
+        return;
+      }
       const created = response.ok ? parseSentAsk(payload) : null;
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
@@ -1072,6 +1081,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         roleTitle: sentRoleTitle,
         // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
         waitingForCoverage: created.waitingForCoverage,
+        // D-1450: the server's own waiting-request company invitation, shown beside the personal link.
+        companyDomain: created.companyDomain,
+        coverageInviteCode: created.coverageInviteCode,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();

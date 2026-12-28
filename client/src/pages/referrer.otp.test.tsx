@@ -137,6 +137,54 @@ describe("Referrer work-email OTP verification", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("shows the settings error with Try again instead of the verify link when the setup dialog's settings read fails", async () => {
+    authState.sessionEmail = "employee@acme.com";
+    window.history.pushState({}, "", "/referrer");
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
+      if (url.endsWith("/referrer-preferences")) return { ok: false, status: 500, json: async () => ({ error: "We could not load your referrer settings" }) };
+      return { ok: true, json: async () => ({}) };
+    }));
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your referrer settings");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Verify with a one-time code/ })).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("retries the failed settings read from the setup dialog and shows the verified card when it answers", async () => {
+    authState.sessionEmail = "employee@acme.com";
+    window.history.pushState({}, "", "/referrer");
+    let failed = false;
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
+      if (url.endsWith("/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
+      if (url.endsWith("/referrer-preferences")) {
+        if (!failed) { failed = true; return { ok: false, status: 500, json: async () => ({ error: "We could not load your referrer settings" }) }; }
+        return { ok: true, json: async () => preferences(["Design", "Data"]) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    const before = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/referrer-preferences")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Verified · acme.com")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/referrer-preferences")).length).toBeGreaterThan(before));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Verify with a one-time code/ })).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
   it("opens no sign-in dialog for signed-out visitors and sends the next step to the door (D-973)", async () => {
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer");
@@ -246,22 +294,23 @@ describe("Referrer work-email OTP verification", () => {
     fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
     await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
     expect(posts).toEqual([{ url: "/api/company-referrals/901/review", body: JSON.stringify({ decision: "declined" }) }]);
-    expect(screen.getByText("Your name was never shown. Their ask is open again to other verified employees.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(screen.queryByText("Request declined.")).toBeNull();
     window.history.pushState({}, "", "/");
   });
 
-  it("sends a signed-out company-coverage invitation through the door with its deep link kept (D-973)", async () => {
+  it("shows the coverage invitation banner and the company next step for a signed-out invite link, keeping the deep link on the door (D-973, D-2200)", async () => {
     resetReferrerState();
     stubReferrerFetch();
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc123");
     renderWithQuery(<Referrer />);
-    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(await screen.findByText("Help at acme.com, on your terms.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeTruthy();
     const expected = `/refer?returnTo=${encodeURIComponent("/referrer?company=acme.com&source=coverage&invite=abc123")}`;
-    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe(expected);
+    expect(screen.getByRole("link", { name: /Verify your work email at acme.com/ }).getAttribute("href")).toBe(expected);
     expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(expected);
     window.history.pushState({}, "", "/");
   });
@@ -436,9 +485,10 @@ describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)"
 // key and shows the join-from-invite line. No invite in the link means no invite code and no reward line.
 describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries the coverage invite", () => {
   const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+  const JOINED_PENDING = "You joined from an invite. Your first decision on a referral request unlocks 3 extra referral requests for the person who invited you. skipwait.me never pays referrers.";
 
   function stubGoalSignInEnrollment({ reward, failFirst = false, failFirstInbox = false }: {
-    reward?: { rewarded: boolean; tokenCount?: number };
+    reward?: { rewarded: boolean; tokenCount?: number; reason?: string };
     failFirst?: boolean;
     failFirstInbox?: boolean;
   } = {}) {
@@ -498,6 +548,45 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
     expect(await screen.findByText(JOINED)).toBeTruthy();
     expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
     expect(enrollBodies).toHaveLength(1);
+  });
+
+  it("shows the v2 pending-first-decision line for a pending supply reward and not the v1 line", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: false, reason: "pending_first_decision" } });
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText(JOINED_PENDING)).toBeTruthy();
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]);
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+  });
+
+  it("keeps the v1 rewarded line and shows no pending line for a rewarded supply reward", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: true, tokenCount: 1 } });
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText(JOINED)).toBeTruthy();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]);
+  });
+
+  it("shows no join-from-invite line for an ineligible supply reward", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: false, reason: "ineligible" } });
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]));
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull());
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+    expect(screen.queryByText(/You joined from an invite/)).toBeNull();
   });
 
   it("stores no invite code and posts no reward when the goal work-email code sign-in has no invite", async () => {

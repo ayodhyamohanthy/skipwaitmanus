@@ -19,7 +19,7 @@ const selfServe: Array<{ icon: LucideIcon; title: string; body: string; href: st
   { icon: CreditCard, title: "A payment didn’t add referrals", body: "Get more referral requests shows your balance, including referral requests from purchases. When you come back from checkout, it confirms that payment with the provider and shows whether it was added or needs a review.", href: "/premium", cta: "Get more referral requests" },
   { icon: MailQuestion, title: "Where is my referral request?", body: "My requests shows every request with its status history — sent, claimed, decided — and lets you withdraw while it is unclaimed.", href: "/requests", cta: "Open My requests" },
   { icon: UserRoundCheck, title: "My work email won’t verify", body: "Referrers verify with a one-time code sent to a company address. Personal domains are not accepted; you can re-send the code from Settings.", href: "/settings", cta: "Open Settings" },
-  { icon: LockKeyhole, title: "Export or delete my data", body: "Settings gives you a copy of your personal data and lets you request account deletion review. Requests are actioned by an administrator, not silently.", href: "/settings", cta: "Privacy controls" },
+  { icon: LockKeyhole, title: "Export or delete my data", body: "Settings gives you a copy of your personal data and lets you delete your account yourself, with what is deleted and kept spelled out at /account-deletion.", href: "/settings", cta: "Privacy controls" },
 ];
 
 const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("skipwait.me support request")}&body=${encodeURIComponent("Account email:\nWhat happened:\nReference (Ref-, payment id, or link), if any:\n")}`;

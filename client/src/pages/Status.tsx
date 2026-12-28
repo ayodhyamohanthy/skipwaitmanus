@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { PublicHeader } from "@/components/nav/PublicNav";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 
 /**
  * B10 /status: a public status page readable without JavaScript (D-443).
@@ -16,7 +17,7 @@ const SERVICES = ["Search", "Sign-in", "Requests", "Email codes", "Payments"] as
 
 export default function Status() {
   return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink" data-testid="status-page">
-    <PublicHeader width="reading" current="/status" />
+    <PublicHeader width="reading" current="/status" signInHref={staticSignInHref("/status")} />
     <main id="main-content" tabIndex={-1} data-skipwait-snapshot="status" className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 outline-none">
       <nav aria-label="Breadcrumb" className="text-g-meta text-g-ink-2"><Link href="/">Home</Link> <span aria-hidden="true">/</span> <span>Service status</span></nav>
       <p className="mt-4 font-g-mono text-g-badge uppercase tracking-[0.14em] text-g-ink-3">skipwait.me</p>

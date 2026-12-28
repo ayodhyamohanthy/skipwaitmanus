@@ -15,7 +15,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { isReferrerSurfaceLocation, referDoorHref, referrerDoorReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { useMemo, type ReactNode } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
@@ -52,11 +52,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
   // Referrer surfaces show only the person's count, without plan/purchase linkage
   // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
-  const onReferrerSurface = isReferrerSurfacePath(path);
+  // REFER-invite-mode-shell-entry (D-1391): /invite is a referrer surface only in its invite mode.
+  const onReferrerSurface = isReferrerSurfaceLocation(path, typeof window === "undefined" ? "" : window.location.search);
   // REFER-request-verify-return (D-1281): /referrer renders in this shell, so a signed-out header Sign in on
   // /referrer?request=<id> carries the waiting request through the door and sign-in; any other referrer surface
   // keeps the /referrer-setup default (GoalAppShell.tsx does the same for the goal shell).
-  const referrerDoorHref = referDoorHref(referrerPageReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
+  // REFER-coverage-invite-header-return (D-1340): it also keeps a coverage invite's company and invite code.
+  const referrerDoorHref = referDoorHref(referrerDoorReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
   // SHELL-appshell-signin-return: on seeker routes the signed-out Sign in keeps the page the person is on,
   // the same rule GoalAppShell carries (signInRedirectTarget with the current location); referrer routes
   // keep the employer-policy door (REFER-request-verify-return owns their return target).
@@ -108,6 +110,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      // REFER-coverage-invite-header-return (D-1340): on a referrer surface the shell's Refer / Give a
+      // referral control opens the same door with the same safe return target as the header Sign in.
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >

@@ -1,3 +1,6 @@
+import { CRITICAL_BASE_CSS } from "./criticalBaseCss";
+import { withInlinedCriticalCss } from "./criticalCssInjection";
+
 // PERF-explore-company-lcp: the /explore/<slug> document is rewritten at the edge (src/companySeoEdge.ts) from the
 // built shell, and that shell carries the app stylesheet as a render-blocking <link rel="stylesheet"> inside <head>.
 // Measured 27 Dec 2026 on production 167e2685, Lighthouse 12.8.2, mobile 412x823 DPR 1.75, Slow 4G,
@@ -11,16 +14,7 @@
 // is the defect the job lane is fixing on its own route. COMPANY_SEO_CRITICAL_CSS is pinned by
 // shared/companySeoCriticalCss.test.ts against every class companySeoHtml.ts emits.
 
-const BASE_CSS = [
-  ':root{--g-canvas:#fff;--g-surface:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-hairline:#ebebeb;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem;--tw-border-style:solid;--tw-leading:initial;--tw-font-weight:initial;--tw-tracking:initial}',
-  'html{background:var(--g-canvas);scroll-behavior:smooth;line-height:1.5;-webkit-text-size-adjust:100%}',
-  'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
-  'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
-  'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
-  'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
-  'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent}',
-  'ol,ul{list-style:none}',
-].join("");
+const BASE_CSS = CRITICAL_BASE_CSS;
 
 /** Layout and type the company snapshot paints with, each rule copied verbatim from the app stylesheet. */
 const SNAPSHOT_CSS = [
@@ -63,32 +57,24 @@ const SNAPSHOT_CSS = [
   // the renderer for exactly this reason.
   ':where(.divide-y>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(1px*var(--tw-divide-y-reverse));border-bottom-width:calc(1px*calc(1 - var(--tw-divide-y-reverse)))}',
   ':where(.divide-g-hairline>:not(:last-child)){border-color:var(--g-hairline)}',
-  '.hover\\:underline:hover{text-decoration-line:underline}',
+  // Tailwind v4 emits hover utilities inside @media(hover:hover); the copy has to keep the condition or a touch
+  // device paints a hover state it would never have had in the sheet.
+  '@media(hover:hover){.hover\\:underline:hover{text-decoration-line:underline}}',
   // gdesk is the app's desktop breakpoint; the snapshot's desktop padding lives there.
   '@media(min-width:40.0625rem){.gdesk\\:px-8{padding-inline:calc(var(--spacing)*8)}.gdesk\\:py-10{padding-block:calc(var(--spacing)*10)}}',
 ].join("");
 
 export const COMPANY_SEO_CRITICAL_CSS = BASE_CSS + SNAPSHOT_CSS;
 
-/** A stylesheet <link>, whatever order its attributes are in. */
-const STYLESHEET_LINK = /<link\b[^>]*\brel=["']stylesheet["'][^>]*>/i;
-
 /**
- * Take the app stylesheet off the document's critical path: inline the snapshot's rules in its place, then load the
- * full sheet without blocking (preload + media=print onload), with a noscript link so a reader without JavaScript
- * still gets it. Returns the html unchanged when there is no stylesheet link to defer, or when the link is already
- * deferred, so this is safe to run on any shell.
+ * Take the app stylesheet off this document's critical path: inline the snapshot's rules in its place, then load the
+ * full sheet without blocking. The rewrite itself lives in shared/criticalCssInjection.ts, shared with the /explore
+ * listing; only the rules and the markers are this document's.
  */
 export function withCriticalCompanyStyles(html: string): string {
-  return html.replace(STYLESHEET_LINK, tag => {
-    const href = /\bhref=["']([^"']+)["']/i.exec(tag)?.[1];
-    if (!href || !/^\/(?!\/)/.test(href)) return tag;
-    if (/\bmedia=["']print["']/i.test(tag) || /\bonload=/i.test(tag)) return tag;
-    // Each element this rewrite adds carries its own marker, so a test (or a failure message) can tell ours apart from
-    // anything else on the page: the style, the sheet that loads without blocking, and the noscript fallback.
-    return `<style data-skipwait-company-critical>${COMPANY_SEO_CRITICAL_CSS}</style>`
-      + `<link rel="preload" as="style" href="${href}" />`
-      + `<link rel="stylesheet" href="${href}" media="print" onload="this.media='all'" data-skipwait-company-sheet />`
-      + `<noscript><link rel="stylesheet" href="${href}" data-skipwait-company-fallback /></noscript>`;
+  return withInlinedCriticalCss(html, COMPANY_SEO_CRITICAL_CSS, {
+    style: "data-skipwait-company-critical",
+    sheet: "data-skipwait-company-sheet",
+    fallback: "data-skipwait-company-fallback",
   });
 }

@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
@@ -1387,19 +1387,54 @@ export function localState(read = tryGit) {
     if (path && branch) worktrees.set(branch, path);
   }
   const local = [];
-  const localBranches = (read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads") ?? "")
-    .split("\n").filter(Boolean).map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
+  const heads = () => read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads");
+  const localBranches = (heads() ?? "").split("\n").filter(Boolean)
+    .map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
   const unpublished = localUnpushedCounts(localBranches, read);
-  for (const { branch, sha } of localBranches) {
+
+  // A failed batch is different from an empty set. Reject the whole snapshot
+  // on malformed or duplicate records so no partial answer can hide local work.
+  function refBatch(raw, { tips = false, prefix = "" } = {}) {
+    if (raw === null) return null;
+    const refs = new Map();
+    for (const line of raw ? raw.split("\n") : []) {
+      const [name, sha, ...extra] = line.split("\t");
+      if (!name.startsWith(prefix) || name.length === prefix.length || /[\s\x00-\x1f]/.test(name)
+        || refs.has(name) || extra.length || (tips ? !/^[a-f0-9]{40}$/.test(sha) : sha !== undefined)) return null;
+      refs.set(name, sha);
+    }
+    return refs;
+  }
+  const names = "--format=%(refname:strip=2)";
+  const mergedHeads = refBatch(read("for-each-ref", "--merged", "refs/remotes/origin/main", names, "refs/heads"));
+  const isMerged = branch => read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+  for (const row of localBranches) {
+    const path = worktrees.get(row.branch);
+    row.merged = mergedHeads?.has(row.branch) ?? isMerged(row.branch);
+    // Dirty merged trees still generate a note. Avoid walking untracked
+    // directories when a tracked edit or staged change already proves it.
+    // NUL separators survive the reader's trim even for whitespace-only paths.
+    row.dirty = Boolean(path && (row.merged
+      ? read("-C", path, "diff", "--no-ext-diff", "--name-only", "-z")
+        || read("-C", path, "diff-index", "-z", "--cached", "--name-only", "HEAD", "--")
+        || read("-C", path, "ls-files", "-z", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
+      : read("-C", path, "status", "--porcelain")));
+  }
+
+  // Recheck tips after the slow worktree reads. A moved or missing tip
+  // invalidates both the unpublished count and the earlier ancestry answer.
+  const current = refBatch(heads(), { tips: true });
+  const origin = refBatch(read("for-each-ref", names, "refs/remotes/origin"), { prefix: "origin/" });
+  for (const row of localBranches) {
+    const { branch, sha, dirty } = row;
     const path = worktrees.get(branch) ?? top;
-    const dirty = worktrees.has(branch) && Boolean(read("-C", path, "status", "--porcelain"));
-    // Another worktree can commit while this scan runs. A moved/missing branch gets the original live read.
-    const current = read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
-    const unpushed = current === sha ? unpublished.get(branch)
+    const tip = current ? current.get(branch) : read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    const unpushed = tip === sha ? unpublished.get(branch)
       : Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
     if (!unpushed && !dirty) continue;
-    const onOrigin = read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
-    const merged = read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+    const onOrigin = origin ? origin.has(`origin/${branch}`)
+      : read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
+    const merged = tip === sha ? row.merged : isMerged(branch);
     // ahead: commits only this clone has; null means the branch itself is missing from origin with commits on it.
     local.push({ branch, ahead: onOrigin ? unpushed : (unpushed ? null : 0), dirty, path, merged });
   }
@@ -1521,8 +1556,9 @@ const originRef = name => `refs/remotes/origin/${name}`;
  * D-986 (PICKER-merged-pr-resync): a todo task row's own branch pull request, found the D-926 way (the closed pull
  * request list it already has, else the exact by-head read). A merged pull request is recorded on the row's prFacts
  * as `ownBranchPull` so the picker hands a verification re-sync instead of a build; a failed lookup is recorded as
- * unreadable and never invents one. An open pull request, or a branch already known merged from the local refs, is
- * left to today's reads.
+ * unreadable and never invents one. D-1348 (PICKER-verify-merged-done): a branch already known merged is looked up
+ * too, and one with no pull request at all (batch-merged into main) is carried as a landed branch awaiting
+ * verification, not silently done. An open pull request alone is left to today's reads.
  */
 async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, prFacts, branches, mergedHeads }) {
   const openBranches = new Set((openPullList ?? []).map(pull => pull?.head?.ref).filter(ref => typeof ref === "string"));
@@ -1537,8 +1573,21 @@ async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, 
       const knownMerged = Boolean(info?.merged && info.emptyLanding !== true)
         || Boolean(info?.tipSha && mergedHeads?.get(branch)?.has(info.tipSha))
         || Boolean(mergedHeads?.has(branch));
-      if (knownMerged || openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
+      if (openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
         lookups.set(branch, { pull: null, unreadable: false, skip: true });
+      } else if (knownMerged) {
+        // D-1348 (PICKER-verify-merged-done): a branch already known merged still resolves its merged pull request
+        // (the loaded closed page first, else the exact by-head lookup) so the row reads verify (merged PR) instead
+        // of done; with a readable lookup and no pull request at all (batch-merged into main) it is carried as
+        // verify (landed branch), not silently done.
+        const loaded = Array.isArray(closedFirst) ? closedFirst : [];
+        const pagePull = loaded.find(pull => pull?.head?.ref === branch) ?? null;
+        let lookup;
+        if (!mergedPullOf(pagePull)) {
+          const query = bugIssueBranchHeadQuery({ repo, branch });
+          if (query) { try { lookup = await github(repo, query); } catch { lookup = null; } }
+        }
+        lookups.set(branch, { ownBranchPull: mergedBranchPullFact({ branch, pagePull, lookup }) });
       } else {
         const query = bugIssueBranchHeadQuery({ repo, branch });
         let lookup;
@@ -1551,8 +1600,8 @@ async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, 
   await mapConcurrent(todo, 4, async task => {
     const found = await ownPull(task.branch);
     if (found.skip) return;
-    const merged = found.pull ? mergedPullOf(found.pull) : null;
-    if (merged) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: merged });
+    const fact = found.ownBranchPull ?? (found.pull ? mergedPullOf(found.pull) : null);
+    if (fact) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: fact });
     else if (found.unreadable) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: { unreadable: true } });
   });
 }

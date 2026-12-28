@@ -32,9 +32,10 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const publicRefFor = (id: number) => (id === 31 ? "R-8F3K2" : `R-${String(id).padStart(5, "0")}`);
 const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, publicRef: publicRefFor(id), companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
 
-type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; saved?: unknown[]; savedDown?: boolean; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
+type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; saved?: unknown[]; savedDown?: boolean; savedFailFirst?: boolean; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
+  let savedReads = 0;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/referrer/home")) return options.serverHome === "down" ? fail(500, { error: "down" }) : ok({ home: { capacity: { total: options.serverHome?.total ?? 3, allocated: options.serverHome?.allocated ?? 0, usedThisMonth: options.serverHome?.usedThisMonth ?? 0, left: options.serverHome?.left ?? 3 }, routing: { state: options.serverHome?.state ?? "active" }, waiting: 0, expiringSoon: 0 } });
@@ -45,7 +46,11 @@ function stubHome(options: HomeStub = {}) {
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: options.verifiedAt ?? iso(now - 20 * DAY), referralCapacity: options.capacity ?? 3 } });
     if (path.endsWith("/referrer-impact/me")) return options.impactDown ? fail(500, { error: "down" }) : ok({ summary: { reviewed: options.reviewed ?? 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: options.replied ?? null } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [ask(31, now - 2 * DAY), ask(32, now - 2 * DAY)] });
-    if (path.includes("scope=saved")) return options.savedDown ? fail(500, { error: "down" }) : ok({ requests: options.saved ?? [] });
+    if (path.includes("scope=saved")) {
+      savedReads += 1;
+      if (options.savedDown || (options.savedFailFirst && savedReads === 1)) return fail(500, { error: "down" });
+      return ok({ requests: options.saved ?? [] });
+    }
     if (path.includes("scope=completed")) return ok({ requests: options.completed ?? [] });
     return ok({});
   });
@@ -295,5 +300,82 @@ describe("the home counts an ask the referrer opened and has not decided", () =>
     expect(await screen.findByText("We could not load your referral requests.")).toBeTruthy();
     expect(screen.queryByText("Your queue is clear for now.")).toBeNull();
     expect(screen.queryByText("No referral requests right now.")).toBeNull();
+    // REFER-home-expiring-soon-truth: the Expiring soon card follows the waiting card's unread state; it never prints 0.
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("—Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("—Expiring soon");
+  });
+
+  it("never prints a fresh-only Expiring soon count when the saved asks could not be read", async () => {
+    const now = Date.now();
+    stubHome({ fresh: [ask(51, now - 6.5 * DAY)], savedDown: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Private referral request\s*R-00051/ })).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("—Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("—Expiring soon");
+    expect(screen.queryByText(/^1Expiring soon$/)).toBeNull();
+  });
+});
+
+describe("HOME-unconfirmed-zero", () => {
+  const bundle = (saved: unknown[] | null) => ({
+    access: { verified: true, domain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
+    preferences: { referralCapacity: 3, preferAreas: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false },
+    verifiedAt: iso(Date.now() - 20 * DAY), profileCapacity: 3, impact: null,
+    fresh: [], saved, completed: [], hasEverReviewed: true, thankYous: null,
+    monthlyCapacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3, state: "active" },
+    profileHandle: null,
+  }) as unknown as ReferrerHomeData;
+
+  it("does not confirm a zero the caller could not stand behind", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now(), { confirmed: false }).waitingConfirmed).toBe(false);
+  });
+
+  it("confirms a zero a read made on this visit returned", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now(), { confirmed: true }).waitingConfirmed).toBe(true);
+  });
+
+  it("still confirms a zero for a caller that cannot tell, and always confirms a non-zero", () => {
+    expect(deriveReferrerHome(bundle([]), Date.now()).waitingConfirmed).toBe(true);
+    expect(deriveReferrerHome(bundle([ask(41, Date.now() - DAY)]), Date.now(), { confirmed: false }).waitingConfirmed).toBe(true);
+  });
+
+  it("never confirms a zero when the saved read failed", () => {
+    expect(deriveReferrerHome(bundle(null), Date.now(), { confirmed: true }).waitingConfirmed).toBe(false);
+  });
+});
+
+// REFER-home-saved-read-notice (D-2300): a failed scope=saved read with a fresh row already loaded used to render the
+// fresh row alone, with no sentence, alert or retry naming the missing saved requests. The rows that did load stay
+// visible and the failure is named above them, as /inbox does for its partial failure.
+describe("REFER-home-saved-read-notice", () => {
+  it("names a failed saved read above the fresh rows and clears the notice once a retry succeeds", async () => {
+    const now = Date.now();
+    stubHome({
+      fresh: [ask(31, now - 2 * DAY)],
+      saved: [ask(41, now - 2 * DAY, { savedAt: iso(now - 2 * DAY) })],
+      savedFailFirst: true,
+    });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Private referral request\s*R-8F3K2/ })).toBeTruthy();
+    const sentence = await screen.findByText("Some referral requests could not load.");
+    const notice = sentence.closest('[role="alert"]');
+    expect(notice).toBeTruthy();
+    expect(within(notice as HTMLElement).getByText("Check your connection and try again.")).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("—Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("—Expiring soon");
+    fireEvent.click(within(notice as HTMLElement).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: /^Private referral request\s*R-00041/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Some referral requests could not load.")).toBeNull());
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("2Referral requests waiting");
+  });
+
+  it("keeps the empty-list error sentence and its retry when no row loaded at all", async () => {
+    stubHome({ fresh: [], savedDown: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("We could not load your referral requests.")).toBeTruthy();
+    expect(screen.queryByText("Some referral requests could not load.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

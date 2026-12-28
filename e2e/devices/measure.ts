@@ -676,3 +676,47 @@ export async function nextStepReading(page: Page): Promise<string> {
   const dom = await page.evaluate(readReferredButtons).catch((error: Error) => `unreadable (${error.message.split("\n")[0].slice(0, 80)})`);
   return `next-step tree: ${tree} | referred buttons: ${dom}`;
 }
+
+/**
+ * QA-device-failure-capture (owner, 28 Dec 2026): the requests that failed while a step ran, recorded by the browser.
+ *
+ * The ios-small send-ask break (session 38e645a8, run 52186703604) left a screenshot, an ARIA dump, and page
+ * measurements taken on `/explore` before the composer even opened - and no network record at all. The artifact could
+ * show two of the app's reads in their error branch and a `POST /api/company-referrals` that never answered, and could
+ * not name a single request. The page's own words are not evidence of what failed; these listeners are. Attached for
+ * the length of one step, they keep every response with status >= 400 and every request that never got one.
+ *
+ * Two readings that cost three people a night on that same artifact, kept here because they are the ones a screenshot
+ * invites: a full-page capture lies about fixed elements (a `position: fixed` card is drawn where the viewport was, not
+ * where the page ends, so a consent bar and a focused skip link both looked like product bugs), and when the question
+ * is "what is at this point", the answer is `controlClearance`'s centre_hit - `document.elementFromPoint` - never the
+ * pixels.
+ */
+export function recordFailures(page: Page): { read: () => Measurement[]; stop: () => void } {
+  const seen: { at: number; method: string; path: string; result: string }[] = [];
+  const started = Date.now();
+  const note = (method: string, url: string, result: string) => {
+    let path = url;
+    try { const parsed = new URL(url); path = `${parsed.host}${parsed.pathname}`; } catch { /* keep the raw string */ }
+    seen.push({ at: Date.now() - started, method, path: path.slice(0, 80), result });
+  };
+  const onResponse = (response: import("playwright/test").Response) => {
+    if (response.status() < 400) return;
+    note(response.request().method(), response.url(), `HTTP ${response.status()}`);
+  };
+  const onFailed = (request: import("playwright/test").Request) =>
+    note(request.method(), request.url(), request.failure()?.errorText ?? "no response");
+  page.on("response", onResponse);
+  page.on("requestfailed", onFailed);
+  return {
+    stop: () => { page.off("response", onResponse); page.off("requestfailed", onFailed); },
+    read: () => {
+      if (seen.length === 0) return [{ name: "failures", value: "none" }];
+      const listed = seen.slice(0, 20).map((entry, index) => ({
+        name: `failure.${index + 1}`,
+        value: `${entry.at}ms ${entry.method} ${entry.path} ${entry.result}`,
+      }));
+      return [...listed, { name: "failures", value: seen.length > 20 ? `${seen.length} (first 20 shown)` : String(seen.length) }];
+    },
+  };
+}

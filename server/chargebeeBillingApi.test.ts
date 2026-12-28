@@ -20,10 +20,12 @@ function provider(respond: (call: Call) => { status?: number; body: unknown }) {
 }
 
 beforeEach(() => clearPriceAvailabilityCache());
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("hosted checkouts send only catalog item prices", () => {
   it("a kit plan checkout names one item price, reuses the billing customer and carries the intent", async () => {
+    // The host rewrite belongs to the live runtime, so state the runtime rather than assume it.
+    vi.stubEnv("BILLING_ENV", "live");
     provider(() => ({ body: { hosted_page: { id: "hp_1", url: "https://fixture-test.chargebee.com/pages/hp_1" } } }));
     const result = await createPlanCheckout(credentials, { itemPriceId: "skipwait_momentum_90d-USD", customerId: "cust_1", email: "a@example.com", redirectUrl: "https://skipwait.me/billing", cancelUrl: "https://skipwait.me/plans", checkoutIntentId: "intent_1" });
     // BILLING-checkout-host: the provider URL is rewritten onto our billing domain before it reaches a browser.
