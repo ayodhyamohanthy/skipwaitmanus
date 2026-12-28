@@ -433,7 +433,7 @@ describe("Goal /referrer/impact", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerImpact />);
     const link = await screen.findByRole("link", { name: /Add work email/ });
-    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Fimpact");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/api/referrer/impact-summary"))).toBe(false);
   });

@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
@@ -83,7 +84,7 @@ export function LandingHeader() {
           <summary>{copy.menuLabel}</summary>
           <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
-        <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
+        <Link href="/sign-in" className="sw-sign-in">{copy.signIn}</Link>
       </div>
     </header>
   );
@@ -234,7 +235,11 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
     initialValue: boot().__swLandingQuery ?? "",
     onSearch: query => setLocation(searchHref(query)),
     // The commit hands over and sends nothing: the request form opens with the link filled in.
-    onRequest: url => setLocation(requestFormHref(url)),
+    // ASK-fresh-link-wins: save this link as the prefill so an older saved ask cannot win on /ask.
+    onRequest: url => {
+      saveAskPrefill({ companySlug: null, targetRoleUrl: url, note: "" });
+      setLocation(requestFormHref(url));
+    },
   });
   const { accept, inputRef } = bar;
   // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a
@@ -280,8 +285,11 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
             {copy.wordmarkLead}
           </p>
           <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
-          {/* Offer search presets only once there are words, never alongside a posting. */}
-          {bar.query && copy.tryChips ? (
+          {/* Offer search presets only once there are words, never alongside a posting. The static island
+              renders the slot only: its widget (heroIslandWidgets) fills it from the bar's live value. */}
+          {island ? (
+            <div id="sw-island-try-chips" />
+          ) : bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
               {copy.tryChips.map((label, index) => {

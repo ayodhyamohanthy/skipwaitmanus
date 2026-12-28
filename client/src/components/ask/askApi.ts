@@ -17,6 +17,8 @@ const sendAskResponseSchema = z.object({
   firstLook: z.boolean().nullish().catch(null),
   // A sandbox request (D-393) reaches only the demo referrer; anything but true reads as an ordinary request.
   sandbox: z.boolean().nullish().catch(null),
+  // D-1450: the waiting request's company-coverage invitation code; missing, blank or malformed hides the action.
+  coverageInviteCode: z.string().nullish().catch(undefined),
   // Informational: a missing or malformed count hides the line, never fakes one.
   slots: openAskSlotsSchema.nullish().catch(null),
 });
@@ -27,13 +29,14 @@ const companyConfirmationSchema = z.object({ canonicalUrl: z.string(), confirmed
 export const ASK_NETWORK_ERROR = "We couldn't reach skipwait.me. Check your connection and try again.";
 
 /** The created (or idempotently replayed) ask, or null when the payload is not a send result. */
-export type SentAsk = { readonly requestId: number; readonly companyDomain: string | null; readonly waitingForCoverage: boolean; readonly fastTrack: boolean; readonly firstLook: boolean; readonly sandbox: boolean; readonly slots: OpenAskSlots | null };
+export type SentAsk = { readonly requestId: number; readonly companyDomain: string | null; readonly waitingForCoverage: boolean; readonly fastTrack: boolean; readonly firstLook: boolean; readonly sandbox: boolean; readonly slots: OpenAskSlots | null; readonly coverageInviteCode?: string };
 
 export function parseSentAsk(payload: Record<string, unknown>): SentAsk | null {
   const parsed = sendAskResponseSchema.safeParse(payload);
   if (!parsed.success) return null;
   const companyDomain = parsed.data.companyDomain?.trim() || null;
-  return { requestId: parsed.data.requestId, companyDomain, waitingForCoverage: parsed.data.coverageStatus === "waiting_for_company_coverage", fastTrack: parsed.data.fastTrack === true, firstLook: parsed.data.firstLook === true, sandbox: parsed.data.sandbox === true, slots: parsed.data.slots ?? null };
+  const coverageInviteCode = parsed.data.coverageInviteCode?.trim() || undefined;
+  return { requestId: parsed.data.requestId, companyDomain, waitingForCoverage: parsed.data.coverageStatus === "waiting_for_company_coverage", fastTrack: parsed.data.fastTrack === true, firstLook: parsed.data.firstLook === true, sandbox: parsed.data.sandbox === true, slots: parsed.data.slots ?? null, coverageInviteCode };
 }
 
 /** The server's 409 "all open slots in use" refusal, or null for any other response. */

@@ -167,6 +167,16 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // D-1409 (ADMIN-decision-wording): the Decisions recorded count includes approve,
+  // review, pass and decline, so its detail names every action it counts.
+  it("names every action the Decisions recorded count includes (D-1409)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Accepted, passed or declined, factually recorded.")).toBeTruthy();
+    expect(screen.queryByText("Approved or declined, factually recorded.")).toBeNull();
+  });
+
   // D-1406 (ADMIN-instrumentation-health-window): the panel says what period the three
   // instrumentation counts measured; an older answer without windowDays keeps today's sentence.
   it("states the instrumentation window when the answer carries windowDays (D-1406)", async () => {
@@ -299,6 +309,24 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     const region = await screen.findByRole("region", { name: "Waiting demand by company" });
     for (const row of fullDemand) expect(within(region).getByText(row.companyDomain)).toBeTruthy();
     expect(screen.queryByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeNull();
+  });
+
+  it("lists every verified company when the answer carries the full coverageAll list (D-1480)", async () => {
+    const fullCoverage = Array.from({ length: 15 }, (_, index) => ({
+      companyDomain: `covered${String(index + 1).padStart(2, "0")}.example`,
+      verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: index < 12 ? 1 : 0,
+    }));
+    const complete = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 15 },
+      coverage: fullCoverage.slice(0, 12),
+      coverageAll: fullCoverage,
+    };
+    stub({ health: reply({ health: HEALTH, baseline: complete }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Verified coverage by company" });
+    for (const row of fullCoverage) expect(within(region).getByText(row.companyDomain)).toBeTruthy();
+    expect(screen.queryByText(/Showing the top 12 of 15 verified companies/)).toBeNull();
   });
 
   it("shows Available now and Paused or full in the Waiting demand by company table (D-1092)", async () => {
@@ -619,10 +647,14 @@ describe("observed request conversion (D-1154)", () => {
     expect(summary.match(/\d+%/g)).toEqual(requestConversion.conversionPct === null ? null : [`${requestConversion.conversionPct}%`]);
     expect(summary).not.toMatch(/0 of 0/i);
     expect(summary).toMatch(/30[ -]days?/i);
-    expect(summary).toMatch(/(?:newest|latest|most recent)[^.]*5,000/i);
-    expect(summary).toMatch(/successful (?:auth(?:entication)?|sign-in) events/i);
-    expect(summary).toMatch(/before [^.]*filter/i);
+    expect(summary).toMatch(/without an account id|no account id/i);
+    expect(summary).toMatch(/email-only|anonymous/i);
+    expect(summary).toMatch(/counts? in Signed in/i);
+    expect(summary).toMatch(/cannot be matched|can't be matched/i);
     expect(summary).toMatch(/partial|incomplete|may miss/i);
+    expect(summary).not.toMatch(/5,000/i);
+    expect(summary).not.toMatch(/newest|latest|most recent/i);
+    expect(summary).not.toMatch(/before filtering for seekers/i);
     expect(within(table).getByRole("row", { name: /^Signed in 5 / }).textContent).not.toContain("%");
     expect(within(table).getByRole("row", { name: /^Request sent 4 / }).textContent).not.toContain("%");
   });
@@ -789,7 +821,7 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
     // The 28-day baseline is still there with its own median, untouched.
     const baseline = screen.getByRole("heading", { level: 2, name: "Baseline" });
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
-    expect(screen.getByText("18 asks with an accept or pass.")).toBeTruthy();
+    expect(screen.getByText("18 asks with an accept, pass or decline.")).toBeTruthy();
     expect(baseline.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(calls(fetchMock, "company-response-time").map(call => call[0])).toEqual(["/api/admin/company-response-time"]);
     expect(new Headers((calls(fetchMock, "company-response-time")[0][1] as RequestInit).headers).get("authorization")).toBe("Bearer test-token");
@@ -921,5 +953,51 @@ describe("activation funnel visit counts (D-937)", () => {
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
     expect(funnelTable.getAllByText("Not measured")).toHaveLength(2);
     expect(section.queryByRole("region", { name: "Valid job-link previews by source" })).toBeNull();
+  });
+});
+
+// ADMIN-funnel-drawer-counters (D-1365): the three FUNNEL-drawer-open counter steps the server
+// already stores are shown beside the funnel with their honest limits, or as Not measured.
+describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, D-1365)", () => {
+  const DRAWER = {
+    measured: true,
+    steps: [
+      { key: "search_executed", count: 9, bySource: [{ source: "search", count: 9 }], byDevice: [{ device: "mobile", count: 9 }] },
+      { key: "ask_drawer_opened", count: 5, bySource: [{ source: "search", count: 5 }], byDevice: [{ device: "mobile", count: 5 }] },
+      { key: "ask_drafted_from_search", count: 2, bySource: [{ source: "search", count: 2 }], byDevice: [{ device: "mobile", count: 2 }] },
+    ],
+  };
+
+  it("shows the three drawer counts with plain labels and the honest limits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: { ...OBSERVED, drawerCounts: DRAWER } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+    expect(within(table.getByRole("row", { name: /^Searches run / })).getByRole("cell", { name: "9" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Ask drawer opened / })).getByRole("cell", { name: "5" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Drafts saved from search / })).getByRole("cell", { name: "2" })).toBeTruthy();
+    expect(section.getByText(/Searches run counts each admitted search once: searches on \/api\/search and first-page searches on \/api\/jobs\/results/i)).toBeTruthy();
+    expect(section.getByText(/continuation pages and the bare \/jobs browse are not counted/i)).toBeTruthy();
+    expect(section.queryByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeNull();
+    expect(section.getByText(/browser-reported after the drawer opens and after a draft save succeeds/i)).toBeTruthy();
+    expect(section.getByText(/no person or query text/i)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getByRole("row", { name: /^Signed in 5 / })).toBeTruthy();
+    expect(funnelTable.queryByText("Searches run")).toBeNull();
+  });
+
+  it("renders Not measured, never zero, when drawerCounts is absent or null", async () => {
+    for (const drawerCounts of [undefined, null]) {
+      const activationFunnel = drawerCounts === undefined ? OBSERVED : { ...OBSERVED, drawerCounts };
+      stub({ health: reply({ health: { ...HEALTH, activationFunnel }, baseline: BASELINE }) });
+      renderPage(<GoalAdminFlowHealth />);
+      const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+      const section = within(heading.closest("section") as HTMLElement);
+      const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+      expect(table.getAllByText("Not measured")).toHaveLength(3);
+      expect(table.queryByRole("cell", { name: "0" })).toBeNull();
+      cleanup();
+    }
   });
 });

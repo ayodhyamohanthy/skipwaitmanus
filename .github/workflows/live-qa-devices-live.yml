@@ -45,6 +45,15 @@ on:
         required: false
         type: string
         default: ""
+      serial:
+        description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
+        required: false
+        type: string
+      stale:
+        description: "Optional: '1' doctors /api/referrer/home-bundle to an empty inbox before /referrer-home loads, then reads the waiting-count card immediately and again after a 3s settle - the proof that an unconfirmed zero shows Checking, not 0. By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -63,7 +72,9 @@ jobs:
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
       && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
+    # version did not.
+    timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
     env:
       TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
       # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
@@ -213,7 +224,11 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
-        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+        # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier had never been green, and every failure was a timeout at a
+        # different step on a different device each night - the shape of sessions competing rather than five defects.
+        # `serial=1` runs the same journeys on the same devices one at a time: green means the matrix was contention, and
+        # red with one device at a time means contention is dead and the next suspect is the app on a real network.
+        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts ${{ inputs.serial == '1' && '--workers=1' || '' }}
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
       # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
@@ -233,10 +248,14 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_SERIAL: ${{ inputs.serial }}
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
-        timeout-minutes: 20
+        # DEVICE-CONTENTION: a serial run works two Android devices one after another, so the 20-minute limit sized for a
+        # parallel pair would kill the second device mid-journey.
+        timeout-minutes: ${{ inputs.serial == '1' && 50 || 20 }}
         # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
         # log answers 404), while a process killed by this line still leaves everything it printed in the step.
         # From this directory, with no `-c`: the SDK resolves its own config file, and passing one it cannot parse is
@@ -245,10 +264,14 @@ jobs:
         run: |
           set +e
           # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
-          timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
-            playwright test < /dev/null
+          serial_args=()
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
+          serial_limit=900
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_limit=2400; fi
+          timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+            playwright test "${serial_args[@]}" < /dev/null
           code=$?
-          echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
+          echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
           exit $code
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.

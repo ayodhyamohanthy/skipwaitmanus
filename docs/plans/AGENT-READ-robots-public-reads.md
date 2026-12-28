@@ -148,6 +148,5 @@ price, money, login rule, identity, privacy, legal text or ranking order.
 
 ## Status
 
-- AGENT-READ-robots-public-reads: registered by a CEO review (D-085, D-515 stand-in, agent
-  readiness: D-443 public reads) on `docs/ceo-review-agent-read-robots-public-reads-20261227`;
-  row `todo`, no implementation yet.
+- AGENT-READ-robots-public-reads: done — c87b90f77 — ZCode DeepSeek V4.1 Flash · 40e8 — 2026-12-28 — branch agent/queue/agent-read-robots-public-reads: added the eight exact-path allows (`/api/opportunities$`, `/api/drives$`, `/api/public-proof$`, `/api/landing/wordmarks$`, `/api/safety-report-reasons$`, `/api/locations/default$`, `/api/locations/near$`, `/api/mcp/public$`) under the updated D-443 comment in `client/public/robots.txt`, keeping `Disallow: /api/` and every existing allow line unchanged; updated `scripts/llmsTxt.test.ts` (exact allow-list pin, location test, new documented-public-reads pin) and `scripts/robotsTxt.test.ts` (crawler-allow helper and public-reads/closed-private test), red-first 4 failing assertions before the allows existed. Focused `scripts/robotsTxt.test.ts` + `scripts/llmsTxt.test.ts` 82/82 pass on the branch merged with `origin/main` `aec8fd8cd`; `pnpm check` 0; design-token audit OK; migration lint OK; deploy triggers OK; `pnpm build` 0; full `vitest run` 34,069 passed / 7 failed unrelated under load (4 pass isolated 109/109; 3 macOS script-process tests fail identically on clean `origin/main` `44fbb298f`). PR #6186 opened; landing waits for the live release's open incident #6171 (D-212/D-520 (5)); live relay readback pending the Pages deploy.
+- AGENT-READ-robots-public-reads: in progress — ZCode DeepSeek V4.1 Flash · 40e8 — 2026-12-28 — branch agent/queue/agent-read-robots-public-reads.

@@ -23,9 +23,14 @@ export type SignupCompleteMethod = (typeof SIGNUP_COMPLETE_METHODS)[number];
 
 const CAMPAIGN_KEY = "skipwait:journey-campaign";
 
-function rememberCampaign(): { experiment: string; channel: string } {
+/**
+ * Remember the closed experiment/channel labels the landing URL names, so a later sign-in carries them
+ * without a consent gate (D-1245, D-1535). `search` defaults to the current URL's query when a window
+ * exists; with no window it is safe and answers none/none.
+ */
+export function rememberJourneyCampaign(search?: string): { experiment: string; channel: string } {
   if (typeof window === "undefined") return { experiment: NO_LABEL, channel: NO_LABEL };
-  const fromUrl = readCampaign(window.location.search);
+  const fromUrl = readCampaign(search ?? window.location.search);
   try {
     const stored = window.sessionStorage.getItem(CAMPAIGN_KEY);
     const parsed = stored ? JSON.parse(stored) as { experiment?: unknown; channel?: unknown } : null;
@@ -47,7 +52,7 @@ export function journeyDimensions(): JourneyDimensions {
   if (typeof window === "undefined") {
     return { source: "unknown", device: "unknown", experiment: NO_LABEL, channel: NO_LABEL };
   }
-  const campaign = rememberCampaign();
+  const campaign = rememberJourneyCampaign();
   return {
     source: classifySource(document.referrer, window.location.host),
     device: classifyDevice(navigator.userAgent),

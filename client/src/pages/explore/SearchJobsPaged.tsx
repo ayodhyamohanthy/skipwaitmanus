@@ -74,6 +74,7 @@ export function SearchJobsPaged({ query, location, cityEmpty, workMode, employme
     queryKey: ["explore-jobs-results", query, location, workMode ?? "", employmentType ?? "", level ?? "", page],
     queryFn: ({ signal }) => fetchJobsResultsPage({
       q: query,
+      explore: "1",
       location: undefined,
       industry: undefined,
       ...(location ? { loc: location } : {}),

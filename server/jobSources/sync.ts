@@ -230,9 +230,13 @@ export async function readOneSource(
   // store locks the row it read against this snapshot, and dropping the tag here made every forced read of a board
   // that stores one fail that comparison and publish nothing at all (measured 25 Dec 2026, 22:00 sweep: the boards
   // that answered 304 were exactly the ones whose forced read was thrown away).
+  // JOBS-full-read-pass-cursor (D-1801): on Workday the stored tag is our own pass state (`cursor:<offset>@pass:<iso>`),
+  // not an HTTP validator, so a forced read keeps a cursor in flight to resume the pass where it stopped instead of
+  // restarting at 0. Every real validator is still omitted on a forced read, so the host answers with its listing.
+  const forcedEtag = boardCursorOffset(expected.etag) !== null ? expected.etag : undefined;
   const result = await fetchJobBoard({
     provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
-    etag: source.fullReadDue ? undefined : expected.etag,
+    etag: source.fullReadDue ? forcedEtag : expected.etag,
   }, { fetchImpl });
   return { expected, result, durationMs: Date.now() - startedAt };
 }

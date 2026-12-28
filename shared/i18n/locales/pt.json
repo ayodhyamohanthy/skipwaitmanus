@@ -73,8 +73,11 @@
    "ariaLabel": "Menu da conta",
    "seekerInitials": "AR",
    "referrerInitials": "MK"
-  }
- },
+  },
+   "a11y": {
+    "skipLink": "Pular para o conteúdo principal"
+   }
+},
  "screenA": {
   "id": "find",
   "mode": "seeking",

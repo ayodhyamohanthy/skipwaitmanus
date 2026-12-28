@@ -292,6 +292,7 @@ export const GLOBAL_LANDING = {
   navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
+  signIn: "Sign in",
   /** Cookie banner (chrome); the wording lives in ./cookieCopy so the banner does not pull this deck. */
   ...COOKIE_COPY_EN,
   /** Footer badges (chrome). */
@@ -395,12 +396,14 @@ export type LandingGlobalContent = {
   navPlans: string;
   navGiveReferral: string;
   menuLabel: string;
+  signIn: string;
   cookieStrong: string;
   cookieBody: string;
   cookieAcceptAll: string;
   cookieEssential: string;
   cookieEssentialOnly: string;
   cookieDismiss: string;
+  cookiePrivacy: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;

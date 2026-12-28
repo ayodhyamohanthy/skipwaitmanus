@@ -55,6 +55,14 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** D-1480: the complete sorted verified-company list before the coverage table's top-12 slice. Optional so older API answers still parse. */
+  coverageAll: z.array(z.object({
+    companyDomain: z.string(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+    waitingAsks: z.number().int().nonnegative(),
+  })).optional(),
   /** Counts over every verified company before the coverage table's top-12 slice (D-729, D-805). Optional so older API answers still parse. */
   coverageSummary: z.object({
     totalCompanies: z.number().int().nonnegative(),
@@ -333,6 +341,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
+    coverageAll: [],
     coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
     demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],

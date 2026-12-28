@@ -1081,6 +1081,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         roleTitle: sentRoleTitle,
         // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
         waitingForCoverage: created.waitingForCoverage,
+        // D-1450: the server's own waiting-request company invitation, shown beside the personal link.
+        companyDomain: created.companyDomain,
+        coverageInviteCode: created.coverageInviteCode,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();

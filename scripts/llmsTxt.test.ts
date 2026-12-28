@@ -48,7 +48,23 @@ describe("llms.txt (D-443)", () => {
 
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
-    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/company-bonuses", "/api/company-demand", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual([
+      "/api/companies",
+      "/api/company-bonuses",
+      "/api/company-demand",
+      "/api/drives$",
+      "/api/jobs",
+      "/api/landing/wordmarks$",
+      "/api/locations$",
+      "/api/locations/default$",
+      "/api/locations/near$",
+      "/api/locations?",
+      "/api/mcp/public$",
+      "/api/opportunities$",
+      "/api/public-proof$",
+      "/api/safety-report-reasons$",
+      "/api/search",
+    ]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
       expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
@@ -452,11 +468,45 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/company-bonuses/google")).toBe(true);
   });
 
-  it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
-    for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
+  it("allows public location reads while keeping query-suffixed near and private API paths blocked", () => {
+    for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC", "/api/locations/default", "/api/locations/near"]) {
       expect(crawlerMayRead(target), target).toBe(true);
     }
-    for (const target of ["/api/locations/near", "/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
+    for (const target of ["/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
+      expect(crawlerMayRead(target), target).toBe(false);
+    }
+  });
+
+  // AGENT-READ-robots-public-reads (D-443): every public read documented in llms.txt is crawler-readable.
+  it("opens every public read documented in llms.txt to crawlers and keeps private /api paths closed", () => {
+    for (const target of [
+      "/api/search",
+      "/api/companies",
+      "/api/jobs",
+      "/api/company-bonuses",
+      "/api/company-demand",
+      "/api/locations",
+      "/api/locations/default",
+      "/api/locations/near",
+      "/api/opportunities",
+      "/api/drives",
+      "/api/public-proof",
+      "/api/landing/wordmarks",
+      "/api/safety-report-reasons",
+      "/api/mcp/public",
+    ]) {
+      expect(crawlerMayRead(target), target).toBe(true);
+    }
+    for (const target of [
+      "/api/mcp",
+      "/api/agent/v1",
+      "/api/company-referrals",
+      "/api/credits",
+      "/api/safety-reports",
+      "/api/privacy/requests",
+      "/api/notifications",
+      "/api/admin",
+    ]) {
       expect(crawlerMayRead(target), target).toBe(false);
     }
   });
@@ -744,20 +794,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the email, token, domain or slug");
   });
 
-  it("documents the agent personal-invite route and the truthful acting sentence (D-443, D-983)", () => {
+  it("documents the agent personal-invite routes and the truthful acting sentence (D-443, D-983, D-1580)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
-    expect(acting).toContain("getting that person's own personal invite link through the grant surface");
+    expect(acting).toContain("getting that person's own personal invite link and claiming an invite code shared with that person through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/personal-invite"));
     expect(line).toBeDefined();
     expect(line).toContain("`/personal-invite`");
+    expect(line).toContain("`/personal-invite/claim`");
     expect(line).toContain("`GET /api/agent/v1/personal-invite` returns the grant owner's own `{ invite: { inviteCode } }`");
     expect(line).toContain("any live grant");
     expect(line).toContain("the same code the person's `/share` page uses");
     expect(line).toContain("https://skipwait.me/start?invite=<inviteCode>");
     expect(line).toContain("is idempotent and never sends or spends");
-    expect(line).toContain("the joiner's claim (`POST /api/personal-invites/claim`) stays with the existing verified-email signup path");
+    expect(line).toContain("`POST /api/agent/v1/personal-invite/claim` takes `{ inviteCode }`, needs the `send` scope and the grant owner's own verified email");
+    expect(line).toContain("uses the same store rules and rewards as the person's `POST /api/personal-invites/claim` route");
+    expect(line).toContain("is retry-safe through the store's duplicate rule");
+    expect(line).not.toContain("the joiner's claim");
   });
 
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {

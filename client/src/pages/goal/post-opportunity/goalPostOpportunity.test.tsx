@@ -67,7 +67,7 @@ describe("Goal /post-opportunity access gate", () => {
     // D-919: the account is already signed in, so the verify action adds the work email to it at
     // /verify instead of the standalone work-email sign-in that would mint another account.
     const link = screen.getByRole("link", { name: "Verify work email" });
-    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Fpost-opportunity");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
     expectPageHeading("Verify your work email first.");

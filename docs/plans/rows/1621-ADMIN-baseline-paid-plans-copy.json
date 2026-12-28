@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-baseline-paid-plans-copy",
+  "title": "The D-018 baseline's \"Paid plans\" metric still says \"Any plan other than Free.\" after ADMIN-baseline-paid-subscribers made the count only plans in force, so a cancelled or lapsed banded wallet (which keeps a non-Free plan id) is described as counted but is not (D-018, D-153, D-1315)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-paid-plans-copy.md",
+  "tier": 2,
+  "lane": "admin-baseline-paid-plans-copy",
+  "branch": "agent/queue/admin-baseline-paid-plans-copy",
+  "status": "done",
+  "syncedTo": "D-1342",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/adminFlowHealth.test.tsx",
+    "docs/plans/ADMIN-baseline-paid-plans-copy.md",
+    "docs/plans/rows/1621-ADMIN-baseline-paid-plans-copy.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-018, D-153, D-1315, D-437, D-434, D-200), 27 Dec 2026, main 8851f97b8. client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:82 renders <OpsMetric label='Paid plans' value={number(baseline.subscribers.paid)} detail='Any plan other than Free.' /> inside the 'Paying subscribers' panel (:80). Since ADMIN-baseline-paid-subscribers landed (fix db36b7c9e, PR #5981, merge c18ebe3a4) server/flowBaseline.ts:239 counts paidWallets = wallets.filter(wallet => isPaidWalletInForce(wallet, nowMs)) and builds byPlan from it (:240-241); shared/flowBaseline.ts:167-182 counts a banded wallet only while status is active/non_renewing/cancelled and termStart <= now < termEnd, a catalog plan only while isPaidPlanActive, and no other stored plan. A banded wallet keeps its non-Free plan id after term end (server/db.ts:7571-7592 cancel keeps plan; server/creditCycles.ts:182-215 banded branch returns before the paidPlanLapsed reset), and server/flowBaseline.test.ts:513-539 pins that a cancelled early_to_mid wallet past term, a lapsed banded wallet and a retired pro wallet are not counted, all plans other than Free. The fix packet docs/plans/ADMIN-baseline-paid-subscribers.md says 'The panel copy and shared/flowBaseline.ts's subscribers schema shape stay unchanged', so the metric's own sentence now describes the replaced rule (D-153). No row or open PR covers the panel sentence (docs/plans/rows on 8851f97b8 and open PRs checked 27 Dec 2026; ADMIN-baseline-paid-subscribers is done). Fix per packet docs/plans/ADMIN-baseline-paid-plans-copy.md: replace the 'Paid plans' detail (:82) with the in-force rule (a paid plan in force now, including a cancelled plan inside its paid term, not a lapsed or retired plan); keep title, label, value, byPlan chips, subtitle and the trial metric; red-first test in client/src/pages/adminFlowHealth.test.tsx asserting the in-force definition renders and 'Any plan other than Free.' no longer does, keeping the existing plan-chip and trial assertions green. No count, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/ADMIN-baseline-paid-plans-copy.md."
+}
