@@ -78,7 +78,7 @@ export const GoalButton = Object.assign(forwardRef<HTMLButtonElement, GoalButton
         ) : null}
         </>)}
       </Comp>
-      {disabledReason !== undefined ? <span id={reasonId} className="sr-only">{disabledReason}</span> : null}
+      {disabledReason !== undefined ? <span id={reasonId} className="sr-only left-0 top-0">{disabledReason}</span> : null}
     </>
   );
 }), { __skipwaitSignInTarget: true as const });

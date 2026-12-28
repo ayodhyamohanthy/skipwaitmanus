@@ -31,6 +31,17 @@ describe("GoalButton", () => {
     expect(reason?.textContent).toMatch(/offline/i);
   });
 
+  // Issue #6605: the hidden reason span must not take the row's right edge as its static position.
+  it("anchors the disabled reason's sr-only span at the top-left so it cannot overflow the row edge", () => {
+    render(<GoalButton variant="primary" disabledReason="Waiting for input">Continue</GoalButton>);
+    const button = screen.getByTestId("goal-button");
+    const reason = document.getElementById(button.getAttribute("aria-describedby")!);
+    expect(reason?.textContent).toBe("Waiting for input");
+    expect(reason?.className).toContain("sr-only");
+    expect(reason?.className).toContain("left-0");
+    expect(reason?.className).toContain("top-0");
+  });
+
   // P0 (Nov 24): a swallowed press tells the screen, so it can show why in the seeker's view.
   it("reports a press it swallowed for its disabled reason, but not while busy", async () => {
     const onClick = vi.fn();
