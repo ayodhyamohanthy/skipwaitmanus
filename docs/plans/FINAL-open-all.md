@@ -762,3 +762,85 @@ in these 161 commits (the diff of `wrangler.jsonc`, `.env.example`, `.github/wor
   `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`,
   `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and
   `D-057-referrer-continuity.employment-release` todo).
+
+### 5.22 December 28 recount (CEO review stand-in, D-481 focus): no dark switch, 606 commits after §5.21 (D-481)
+
+Recounted on main `c9e581c35`, 606 commits after §5.21's `0e3a39628`, over the same switch set as §5.11–§5.21 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch value changed in these 606 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for switch assignments adding or
+  flipping `true`/`false` is empty; the only `ENABLED` lines in the diff are test mocks and existing conditional
+  reads. The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`: `WARM_PATH_FINDER_ENABLED`,
+  `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay `true`, and
+  `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.21.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on), the deliberate hide §5.14 records. Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6298`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `c9e581c35`.** `FREE-credits-card-gate` is `done`,
+  `FREE-credits-card-release` is `owner` with its D-1259 correction; the other rows keep the status §5.21 recorded
+  (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release`
+  todo). All seven D-1505 row-note corrections are still present in their row notes.
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
+  `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.23 December 28 recount (CEO review stand-in, D-481 focus): one dark switch found and registered — the join coverage notice (D-481, D-2700)
+
+Recounted on main `06d365647`, 203 commits after §5.22's `c9e581c35`, over the same switch set as §5.11–§5.22 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. **One switched-off feature had no finishing row**: the join coverage notice built in
+PR #6451 (`e2f08b198`, commit `a2d792e38`) behind `JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag("JOIN_COVERAGE_NOTICE_ENABLED", false)`
+(`shared/joinCoverageNotice.ts:8`; send path `server/privateReferralRoutes.ts:395-408,1058,1067`; read
+`server/db.ts:820-830`; kind `server/notificationKinds.ts:2`). The key is absent from `wrangler.jsonc`, `.env.example`
+and `src/worker.ts:5-51` `CONTAINER_ENV_KEYS`, so the Worker does not forward a flip to the container; D-2700 registers
+Tier 2 row `JOIN-coverage-notice-release` at `owner` for the owner to read the two sentences, then the passthrough,
+the `wrangler.jsonc` flip, the sandbox proof and the live readback. Open PRs #6498 and #6503 declare the blank
+`.env.example` keys only (the red-main config-contract fix), not a finishing row.
+
+- **No other switch value changed in these 203 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for switch assignments adds only the
+  join-notice flag above (and its test mocks); the four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay
+  `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.22, plus the new switch.** `ENABLE_ADMIN_BOOTSTRAP`
+  is off by design (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and the new `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`,
+  `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `06d365647`.** `FREE-credits-card-gate` is `done`,
+  `FREE-credits-card-release` is `owner`; the other finishing rows keep §5.22's status (`AGENT-PAY-release`,
+  `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release`
+  todo); the new `JOIN-coverage-notice-release` is `owner` (D-2700).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
+  `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).

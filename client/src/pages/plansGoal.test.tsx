@@ -184,6 +184,7 @@ describe("Goal /billing plan and cancel states", () => {
     expect(plan.getByText(/open at once/).textContent).toBe("1 of 6 open at once");
     expect(plan.getByText(/referral requests each month/).textContent).toBe("13 referral requests each month");
     expect(screen.getByRole("button", { name: "Cancel renewal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel renewal" }).className.split(/\s+/)).toContain("g-hit");
     expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
   });
 
