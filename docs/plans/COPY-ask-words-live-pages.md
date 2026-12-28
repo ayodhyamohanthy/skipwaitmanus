@@ -58,4 +58,4 @@
 
 ## Status
 
-- COPY-ask-words-live-pages: registered — DeepSeek V4.1 Flash 1214 · 23d2 — 2026-12-28 — branch docs/ceo-review-copy-ask-words-live-pages-20261228
+- COPY-ask-words-live-pages: in progress — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-29 — branch agent/queue/copy-ask-words-live-pages (takeover from DeepSeek V4.1 Flash 1214 · 4cb9, which claimed and pushed no work)
