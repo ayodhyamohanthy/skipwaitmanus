@@ -1,6 +1,6 @@
 # SHARE-hub-inline-targets: the Share Hub's X share button is 40 px wide and two footer links are 40 px / 16 px tall on a phone
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9998.md) · `agent/queue/share-hub-inline-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9990.md) · `agent/queue/share-hub-inline-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone opens `/share` to invite a friend. The **X** share button is 40 px wide, and the two links at the bottom — **See who you already know at companies on SkipWait** (`/warm-paths`) and **Back to my requests** (`/requests`) — are 40 px and 16 px tall, while the page's other controls already meet the 44 px phone rule.
 
