@@ -1,6 +1,6 @@
 # PRIVACY-self-serve-account-deletion: the store gap and what closes it
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 1 · ROADMAP.** [Decision](../decisions/D-2022.md) · `agent/queue/privacy-self-serve-account-deletion` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 1 · ROADMAP.** [Decision](../decisions/D-2023.md) · `agent/queue/privacy-self-serve-account-deletion` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A person who wants to leave opens `/settings` > Delete account and finds only a review request — its own confirmation says "This creates a review request. It does not immediately delete your account, resume, payments, or security records." (`client/src/pages/goal/settings/accountPanels.tsx:63-77`). `docs/STORE-COMPLIANCE.md:29-31` records this as failing the store self-serve deletion pass condition, live `/privacy` simultaneously promises "Export or delete your data anytime from Settings." (`client/src/pages/TrustPrivacy.tsx:20`), and the packet that names the gap (`docs/plans/PRIVACY-self-serve-account-deletion.md`) has no row or decision in the register, so no lane can pick it.
 
@@ -57,7 +57,7 @@ The wrapper only opens skipwait.me. Nothing about a TWA changes the deletion pat
 
 - Code on origin/main `3ac172eca`: `client/src/pages/goal/settings/accountPanels.tsx:63-77`; `client/src/components/settings/settingsApi.ts:127-129`; `server/privateReferralRoutes.ts:954-961,2437-2481`; `server/db.ts:1863-1875`; `server/privacyErasure.ts:71-98`; `server/privacyErasureSteps.ts:1-9,88,96-150`; `shared/privacyErasure.ts:21-40`; `wrangler.jsonc:114`; `client/src/pages/TrustPrivacy.tsx:20,73,77`; `client/src/pages/goal/support/supportContent.ts:63`; `client/src/pages/Support.tsx:22`; `docs/STORE-COMPLIANCE.md:22-31`; `docs/plans/PRIVACY-self-serve-account-deletion.md:3-4`.
 - Live reads 28 Dec 2026: `GET https://skipwait.me/privacy` contains "Export or delete your data anytime from Settings." and the review-request lines; `GET https://skipwait.me/account-deletion` answers HTTP 404.
-- Decisions: D-2022, D-436, D-481, D-400, D-153, D-443, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-2023, D-436, D-481, D-400, D-153, D-443, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 

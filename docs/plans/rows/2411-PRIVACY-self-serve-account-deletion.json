@@ -1,13 +1,13 @@
 {
   "id": "PRIVACY-self-serve-account-deletion",
-  "title": "Settings > Delete account only creates a review request: accountPanels.tsx:63-77 says 'Ask for your account to be deleted' and 'This creates a review request. It does not immediately delete your account, resume, payments, or security records.', requestErasure posts /api/privacy/requests/erasure (server/privateReferralRoutes.ts:954-961) which inserts a requested row (server/db.ts:1863-1875) only an administrator can move to in_review and complete via runPrivacyErasure (server/privacyErasure.ts:71-98, privateReferralRoutes.ts:2437-2481) even though live ERASURE_COMPLETION_ENABLED is true (wrangler.jsonc:114), docs/STORE-COMPLIANCE.md:29-31 fails the self-serve pass condition, live /privacy promises 'Export or delete your data anytime from Settings.' (TrustPrivacy.tsx:20), and packet PRIVACY-self-serve-account-deletion.md says registered but has no row or decision — add a typed-DELETE self-serve deletion flow on /settings wired to the existing erasure workflow, a public /account-deletion page for store reviewers, and truthful /help and /support copy (D-2022, D-436, D-481, D-400, D-153, D-443, D-437, D-434, D-200, D-085, D-515)",
+  "title": "Settings > Delete account only creates a review request: accountPanels.tsx:63-77 says 'Ask for your account to be deleted' and 'This creates a review request. It does not immediately delete your account, resume, payments, or security records.', requestErasure posts /api/privacy/requests/erasure (server/privateReferralRoutes.ts:954-961) which inserts a requested row (server/db.ts:1863-1875) only an administrator can move to in_review and complete via runPrivacyErasure (server/privacyErasure.ts:71-98, privateReferralRoutes.ts:2437-2481) even though live ERASURE_COMPLETION_ENABLED is true (wrangler.jsonc:114), docs/STORE-COMPLIANCE.md:29-31 fails the self-serve pass condition, live /privacy promises 'Export or delete your data anytime from Settings.' (TrustPrivacy.tsx:20), and packet PRIVACY-self-serve-account-deletion.md says registered but has no row or decision — add a typed-DELETE self-serve deletion flow on /settings wired to the existing erasure workflow, a public /account-deletion page for store reviewers, and truthful /help and /support copy (D-2023, D-436, D-481, D-400, D-153, D-443, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/PRIVACY-self-serve-account-deletion.md",
   "tier": 1,
   "lane": "privacy-self-serve-account-deletion",
   "branch": "agent/queue/privacy-self-serve-account-deletion",
   "status": "todo",
-  "syncedTo": "D-2022",
+  "syncedTo": "D-2023",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
