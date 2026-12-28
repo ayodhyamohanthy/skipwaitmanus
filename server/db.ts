@@ -7489,8 +7489,12 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
         return;
       }
       // The page already has its receipt (this path lost the race to the other one): writing a second row would break
-      // the page index and, worse, record two receipts for one checkout.
-      if (duplicateByPage[0]) return;
+      // the page index and, worse, record two receipts for one checkout. The line below is the only trace of that
+      // race, so a routine double delivery can be told from a rare one instead of guessed at.
+      if (duplicateByPage[0]) {
+        console.warn("[Chargebee] duplicate receipt suppressed", { hostedPageId: input.hostedPageId, eventId: input.eventId, receiptEventId: duplicateByPage[0].providerEventId });
+        return;
+      }
       await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, providerHostedPageId: input.hostedPageId ?? null, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
     };
     const isCancellationEvent = input.status === "cancelled" || input.eventType === "subscription_cancelled";
@@ -7615,7 +7619,14 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     // two applies for one checkout cannot both pass it. It is deliberately narrow: the wallet must already carry this
     // subscription AND the intent must already be activated with that same subscription - a wallet carrying the
     // subscription from a different intent is a real second purchase and is granted normally.
-    if (intent && sameSubscription && intent.status === "activated" && (!intent.subscriptionId || intent.subscriptionId === input.subscriptionId)) {
+    // The guard is event-shaped as well as wallet-shaped, and that is the difference between a duplicate and a
+    // renewal. Only the event our own checkout produces can be duplicated by the recovery: a hosted-page checkout
+    // creates the subscription, so "subscription_created" is the event both paths emit for one payment. A renewal,
+    // a cancellation or a payment_succeeded carries no hosted page, arrives while the term is still live, and MUST
+    // pass through - treating those as duplicates would take a buyer's renewal money and give nothing back.
+    const isCheckoutShapedEvent = input.eventType === "subscription_created";
+    const walletHasLiveTerm = Boolean(wallet?.subscriptionCurrentTermEnd && wallet.subscriptionCurrentTermEnd.getTime() > Date.now());
+    if (intent && sameSubscription && intent.status === "activated" && isCheckoutShapedEvent && walletHasLiveTerm) {
       await recordReceipt("dropped");
       return { status: "duplicate" as const };
     }

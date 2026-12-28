@@ -502,3 +502,78 @@ describe("banded webhook fulfillment", () => {
     expect(refundResult).toMatchObject({ status: "revoked", tokenCount: 2 });
   });
 });
+
+// CHECKOUT-anchored-identity (28 Dec 2026): a grant is once per checkout, not once per receipt. The webhook and the
+// recovery describe one checkout with different event ids. Two of those paths are already refused by a page-keyed
+// receipt lookup and by the receipt's own effect-visibility check; the state neither can see is a checkout that is
+// already paid for with no receipt left to find - the intent is activated and the wallet carries the live term, and
+// the table has no row for this event or this page. That is what the guard below is for, and it is the case this
+// test builds.
+describe("one checkout grants once even when no receipt is left to find", () => {
+  it("refuses a second grant for an activated checkout whose receipt is not in the table", async () => {
+    const liveTermEnd = new Date(Date.now() + 20 * 24 * 3_600_000);
+    // The checkout is paid: the intent is activated and the wallet carries the subscription with a live term.
+    tables.subscriptionCheckoutIntents[0].status = "activated";
+    Object.assign(tables.tokenBalances[0], {
+      plan: "early_to_mid",
+      subscriptionId: "sub_banded_001",
+      subscriptionStatus: "active",
+      subscriptionCurrentTermStart: TERM_START,
+      subscriptionCurrentTermEnd: liveTermEnd,
+    });
+    expect(tables.subscriptionEvents).toHaveLength(0);
+
+    // The provider describes the same checkout again, on the path that has its own event id.
+    const replay = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_recovery_created_001",
+      eventType: "subscription_created",
+      hostedPageId: "hp_plan_001",
+      passThruContent: "bp_intent_001",
+      subscriptionId: "sub_banded_001",
+      plan: "early_to_mid",
+      status: "active",
+      currency: "INR",
+      currentTermStart: TERM_START,
+      currentTermEnd: liveTermEnd,
+      resourceVersion: 1,
+    });
+
+    expect(replay).toEqual({ status: "duplicate" });
+    expect(tables.tokenBalances[0].subscriptionCurrentTermEnd).toEqual(liveTermEnd);
+  });
+});
+
+// The case that actually distinguishes the narrower drop condition from the guard main carries today: an event that
+// carries the checkout's own page, names the activated intent and the same subscription, but is not the checkout.
+// Main's guard drops it; the narrower one lets it through, because a renewal is money for a second term.
+describe("a page-carrying event that is not the checkout still applies", () => {
+  it("applies a renewal that names the same checkout instead of dropping it as a duplicate", async () => {
+    const liveTermEnd = new Date(Date.now() + 20 * 24 * 3_600_000);
+    tables.subscriptionCheckoutIntents[0].status = "activated";
+    Object.assign(tables.tokenBalances[0], {
+      plan: "early_to_mid",
+      subscriptionId: "sub_banded_001",
+      subscriptionStatus: "active",
+      subscriptionCurrentTermStart: TERM_START,
+      subscriptionCurrentTermEnd: liveTermEnd,
+    });
+
+    const renewalTermEnd = new Date(liveTermEnd.getTime() + 30 * 24 * 3_600_000);
+    const renewal = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_renewed_001",
+      eventType: "subscription_renewed",
+      hostedPageId: "hp_plan_001",
+      passThruContent: "bp_intent_001",
+      subscriptionId: "sub_banded_001",
+      plan: "early_to_mid",
+      status: "active",
+      currency: "INR",
+      currentTermStart: liveTermEnd,
+      currentTermEnd: renewalTermEnd,
+      resourceVersion: 2,
+    });
+
+    expect(renewal).not.toEqual({ status: "duplicate" });
+    expect(tables.tokenBalances[0].subscriptionCurrentTermEnd).toEqual(renewalTermEnd);
+  });
+});
