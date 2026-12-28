@@ -55,6 +55,22 @@ async function skipReason({ gh, sha, first }) {
  * pull-request run of its second parent: a push to main has no journey lane at all.
  */
 export async function journeyEvidence({ gh, sha }) {
+  // MERGE-QUEUE-evidence (29 Dec 2026): with a merge queue, GitHub tests the merged tree on a gh-readonly-queue
+  // branch and then advances main to exactly that commit. The commit's own merge_group run is therefore evidence
+  // about its own bytes - strictly better than a pull request's run of a tree that differs by whatever entered the
+  // queue ahead of it. The release gate already accepts such a run (releaseEvidence: RELEASE_EVENTS plus
+  // MERGE_QUEUE_BRANCH); this is the resolver reading the same rule, so enabling the queue does not leave the
+  // resolver refusing every queue merge. A skipped journey lane is still not evidence: journeyProblem applies.
+  const own = await gh.ciRunsOf(sha);
+  const queued = own
+    .filter(r => r.path === CI_WORKFLOW && r.event === "merge_group" && /^gh-readonly-queue\//.test(r.head_branch ?? "") && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)[0];
+  if (queued) {
+    const jobs = await gh.ciJobs(queued.id);
+    if (!journeyProblem(jobs, sha, `merge-queue CI run ${queued.id}`)) {
+      return { qualified: true, run: queued, head: sha, why: `its own merge-queue CI run ${queued.id} tested this exact tree with the journeys executed` };
+    }
+  }
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
   const [first, head] = parents;
