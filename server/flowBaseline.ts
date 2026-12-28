@@ -104,7 +104,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Waiting demand and weekly outcomes come from the request rows themselves.
   const waitingByDomain = new Map<string, { waiting: number; oldestMs: number }>();
-  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
+  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
   const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);

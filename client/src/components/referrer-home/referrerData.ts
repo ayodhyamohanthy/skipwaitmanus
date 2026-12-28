@@ -229,7 +229,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
   if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly, saved] = await Promise.all([
     fetchReferrerPreferences(getToken),
-    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
+    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new referral requests."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),

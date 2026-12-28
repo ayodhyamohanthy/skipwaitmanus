@@ -270,3 +270,30 @@ describe("main's head is read first, and the walk stays as the fallback", () => 
     expect(got.refused).toMatch(/and \d+ GitHub reads/);
   });
 });
+
+// RELEASE-walk-reads-once (29 Dec 2026): the walk re-reads the same commits for candidate after candidate. On 28 Dec
+// that cost 223 reads for 11 candidates and the walk spent its 90s budget 16 candidates short of the fix production
+// was waiting for. These pin the sharing, not the timing: the same commit is read once inside one walk.
+describe("a walk reads each object once", () => {
+  it("reads a candidate that also appears in the previous candidate's chain only once", async () => {
+    const gh = fake({
+      green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, OLDER)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD], [ANCESTOR]: [OLDER, ANCESTOR_HEAD], [OLDER]: [DEPLOYED, DEPLOYED_HEAD] },
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR_HEAD]: [prRun(21, ANCESTOR_HEAD)] },
+      jobs: { 31: journeyJobs(TIP_HEAD), 21: journeyJobs(ANCESTOR_HEAD) },
+      mergeBaseOf: { [TIP_HEAD]: OLDER },
+    });
+    const parentReads: string[] = [];
+    const counting = new Proxy(gh, {
+      get(target, property) {
+        const value = (target as Record<string, unknown>)[property as string];
+        if (property !== "commitParents") return value;
+        return (sha: string) => { parentReads.push(sha); return (value as (s: string) => unknown)(sha); };
+      },
+    }) as unknown as Parameters<typeof journeyTestedMainTarget>[0]["gh"];
+    const got = await journeyTestedMainTarget({ gh: counting, deployed: DEPLOYED, isAncestor: descendant });
+    // The tip is stepped over for the gate's own reason, and its first parent is the next candidate: one read of it.
+    expect(got.target).toBeNull();
+    expect(parentReads.filter(sha => sha === ANCESTOR)).toHaveLength(1);
+  });
+});
