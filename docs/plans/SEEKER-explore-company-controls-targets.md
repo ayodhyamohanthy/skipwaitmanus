@@ -47,4 +47,4 @@
 
 ## Status
 
-- SEEKER-explore-company-controls-targets: todo — registered by CEO review, ZCode · 20c5, 29 Dec 2026 — phone hit boxes of the /explore Clear button, the company Filters toggle and the Connections.csv consent label only.
+- SEEKER-explore-company-controls-targets: in progress — DeepSeek v4.1 Flash · 34cb — 2026-12-29 — branch agent/queue/seeker-explore-company-controls-targets
