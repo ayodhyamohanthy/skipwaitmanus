@@ -4,7 +4,7 @@
 // sends the invite code once in the verify-work-email body, shows the server-confirmed
 // join-from-invite line and removes the invite key after a successful enrollment.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse } from "@shared/companies";
@@ -32,7 +32,7 @@ const DIRECTORY: CompanyDirectoryResponse = {
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; referrerSearch?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; referrerSearch?: Reply[]; inbox?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -47,6 +47,8 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
     if (path === "/api/referrer-preferences") return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
     if (path === "/api/profile/me") return asResponse(next(routes.profile ?? [ok({ profile: { handle: null } })]));
+    // REFER-verify-waiting-requests (D-9999): the done panel reads the referrer's assigned waiting requests.
+    if (path === "/api/company-referrals/inbox?scope=new") return asResponse(next(routes.inbox ?? [ok({ requests: [] })]));
     throw new Error(`unexpected ${path}`);
   }));
   return calls;
@@ -61,9 +63,9 @@ const JOINED_PENDING = "You joined from an invite. Your first decision on a refe
 const INVITE_KEY = "skipwait:company-coverage-invite";
 
 /** Walks /verify with the stored coverage invite to the done panel for the given enroll reply. */
-async function completeInviteVerify(enroll: Reply, options: { referrerSearch?: Reply[] } = {}) {
+async function completeInviteVerify(enroll: Reply, options: { referrerSearch?: Reply[]; inbox?: Reply[]; url?: string } = {}) {
   sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
-  window.history.replaceState({}, "", "/verify?company=tcs.com");
+  window.history.replaceState({}, "", options.url ?? "/verify?company=tcs.com");
   const calls = stubApi({
     send: [ok({ sent: true })],
     check: [ok({ verified: true, receipt: "receipt-invite" })],
@@ -228,5 +230,49 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     });
     expect(await screen.findByTestId("find-candidates-entry")).toBeTruthy();
     await waitFor(() => expect(calls.some(call => call.path === "/api/referrer-search/aggregate")).toBe(true));
+  });
+
+  // REFER-verify-waiting-requests (D-9999): the done panel names a waiting request and makes /queue
+  // the one primary next step when the link carried no returnTo.
+  const INBOX_REQUEST = { id: 7, companyDomain: "tcs.com", jobFunction: "Engineering", status: "pending", createdAt: "2026-12-28T10:00:00.000Z" };
+
+  it("makes Review the request the primary next step when a request is waiting and returnTo is empty", async () => {
+    const calls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), { inbox: [ok({ requests: [INBOX_REQUEST] })] });
+    const review = await screen.findByRole("link", { name: /Review the request/ });
+    expect(review.getAttribute("href")).toBe("/queue");
+    expect(review.hasAttribute("data-g-primary")).toBe(true);
+    expect(screen.getByText("1 referral request is waiting for your review at TCS.")).toBeTruthy();
+    const setup = screen.getByRole("link", { name: "Set up referring" });
+    expect(setup.getAttribute("href")).toBe("/referrer-setup");
+    expect(setup.hasAttribute("data-g-primary")).toBe(false);
+    expect(calls.some(call => call.path === "/api/company-referrals/inbox?scope=new")).toBe(true);
+  });
+
+  it("keeps Set up referring as the primary when the inbox is empty or its read fails", async () => {
+    const calls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), { inbox: [ok({ requests: [] })] });
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/inbox?scope=new")).toBe(true));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    const setup = await screen.findByRole("link", { name: "Set up referring" });
+    expect(setup.getAttribute("href")).toBe("/referrer-setup");
+    expect(setup.hasAttribute("data-g-primary")).toBe(true);
+    expect(screen.queryByText(/waiting for your review/)).toBeNull();
+    cleanup();
+    const errorCalls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), { inbox: [{ status: 500, body: { error: "unavailable" } }] });
+    await waitFor(() => expect(errorCalls.some(call => call.path === "/api/company-referrals/inbox?scope=new")).toBe(true));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    const setupAfterError = await screen.findByRole("link", { name: "Set up referring" });
+    expect(setupAfterError.getAttribute("href")).toBe("/referrer-setup");
+    expect(setupAfterError.hasAttribute("data-g-primary")).toBe(true);
+    expect(screen.queryByText(/waiting for your review/)).toBeNull();
+  });
+
+  it("keeps an explicit safe returnTo over the queue when a request is waiting", async () => {
+    const calls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), { url: "/verify?company=tcs.com&returnTo=%2Fsettings", inbox: [ok({ requests: [INBOX_REQUEST] })] });
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/inbox?scope=new")).toBe(true));
+    const next = await screen.findByRole("link", { name: "Continue" });
+    expect(next.getAttribute("href")).toBe("/settings");
+    expect(next.hasAttribute("data-g-primary")).toBe(true);
+    expect(screen.queryByRole("link", { name: /Review the request/ })).toBeNull();
+    expect(screen.queryByText(/waiting for your review/)).toBeNull();
   });
 });

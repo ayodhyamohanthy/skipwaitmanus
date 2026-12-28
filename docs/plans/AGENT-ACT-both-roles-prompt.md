@@ -63,4 +63,4 @@
 
 ## Status
 
-- AGENT-ACT-both-roles-prompt: registered — ZCode DeepSeek · 7aa1 — 2026-12-28 — branch docs/ceo-review-agent-act-both-roles-prompt-20261228
+- AGENT-ACT-both-roles-prompt: in progress — DeepSeek V4.1 Flash · e37b — 2026-12-29 — branch agent/queue/agent-act-both-roles-prompt

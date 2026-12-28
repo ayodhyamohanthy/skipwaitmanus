@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "warm-paths-inline-targets",
   "branch": "agent/queue/warm-paths-inline-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9966",
   "dependsOn": [],
   "epic": "ROADMAP",
