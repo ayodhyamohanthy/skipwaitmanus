@@ -104,12 +104,17 @@ const git = boundedGitReader();
  * default concurrency queue (one pending run per group) replaced each pending dispatch with the next arrival before a
  * runner ever picked it up. Nothing deployed for hours while every run reported success or a cancellation.
  */
+// RELEASE-gate-api-budget (28 Dec 2026): the same printed cost as the gate and the API catch-up, so a 403 names the
+// call that spent the budget. This path is small on purpose - one listing, no walk - and the count is here to prove it.
+export const reads = { total: 0 };
+
 export function activeDeployFrom(runs) {
   return (runs ?? []).some(run => run.status !== "completed");
 }
 
 async function activeDeployFor(env) {
   const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/runs?per_page=50`;
+  reads.total += 1;
   const res = await fetch(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`GitHub answered ${res.status} listing Deploy Web runs`);
   return activeDeployFrom((await res.json()).workflow_runs);
@@ -164,6 +169,7 @@ async function main(env = process.env) {
     liveSha, liveIsAncestor, changedFiles, paths, activeDeployForHead,
   });
   const line = `Deploy Web catch-up: ${decision.deploy ? "deploying" : "skipped"}: ${decision.reason}`;
+  console.error(`Deploy Web catch-up: GitHub reads: ${reads.total}`);
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.
   console.error(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${line}\n`);

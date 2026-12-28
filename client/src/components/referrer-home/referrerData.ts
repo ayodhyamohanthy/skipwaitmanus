@@ -315,7 +315,7 @@ export type ReferrerHomeView = {
   profileHandle: string | null;
 };
 
-export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
+export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, options: { confirmed?: boolean } = {}): ReferrerHomeView {
   const verified = data.access.verified;
   // REFERRER-home-waiting-truth: scope=new holds only the asks nobody has opened; an ask the referrer opened and has
   // not decided moves to scope=saved and stays pending in /queue. Both are pending asks they can still act on, so the
@@ -332,7 +332,12 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   // unconfirmed: it can predate the state that makes the rows readable, so it waits for a read made on this visit.
   // A cached non-zero renders immediately, because optimism costs nothing.
   const waitingUnavailable = data.saved === null;
-  const waitingConfirmed = !waitingUnavailable && !(data.fromPrefetch === true && waiting.length === 0);
+  // HOME-unconfirmed-zero: confirmation is about WHEN the read landed, not HOW the bundle arrived. A bundle already in
+  // hand at mount - prefetched or from the query cache - can predate the state that makes the rows readable, so its zero
+  // waits for a read made on this visit. `fromPrefetch` was the only marker of "already in hand", so a bundle that missed
+  // the prefetch but came out of the cache printed an unconfirmed 0. Callers that know the read's age pass `confirmed`;
+  // without it this keeps the prefetch rule so a caller that cannot tell is never made optimistic.
+  const waitingConfirmed = !waitingUnavailable && (waiting.length > 0 || (options.confirmed ?? !(data.fromPrefetch === true && waiting.length === 0)));
   const waitingComplete = waitingConfirmed;
   // Capacity follows the server's allocated slots (D-062), the same read model /queue follows; the month
   // count is separate history. A failed read is unknown (null), never an inferred open-load count.
