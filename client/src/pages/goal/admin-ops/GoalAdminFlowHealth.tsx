@@ -122,7 +122,7 @@ export default function GoalAdminFlowHealth() {
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
             <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Accepted, passed or declined, factually recorded." />
-            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
+            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found." />
           </section>
           <p className="mt-3">
             {health.funnel.waitingForCoverage > 0

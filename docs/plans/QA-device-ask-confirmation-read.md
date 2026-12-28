@@ -48,3 +48,5 @@
 ## Status
 
 - QA-device-ask-confirmation-read: registered 28 Dec 2026 by D-2115 (CEO review, docs-only).
+- QA-device-ask-confirmation-read: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/qa-device-ask-confirmation-read.
+- QA-device-ask-confirmation-read: done — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/qa-device-ask-confirmation-read: PR #6485. e2e/devices/journeys.ts now reads the visible confirmation as `page.getByRole("status").getByText("Referral request sent to Wipro.", { exact: true })` (matches the Explore drawer's <p> and the desktop /ask <h1> inside their role=status regions), measures `ask.confirmation`, requires it within 5 s after the 201 (records visible/absent and throws when the sent view never appeared), and drops the stale 51286994802 comment. Red-first scripts/deviceAskConfirmationRead.test.ts failed 3/5 on the old file then passed 5/5; all 7 device test files 64/64; pnpm check, design-token-audit, migration lint, deploy-triggers and pnpm build pass; required CI and landing follow. The next real-device run is where `ask.confirmation = visible` is read on hardware (not run in this lane).

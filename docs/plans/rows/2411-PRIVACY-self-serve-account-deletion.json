@@ -20,7 +20,9 @@
     "client/src/pages/accountDeletion.test.tsx",
     "client/src/App.tsx",
     "shared/publicRoutes.ts",
+    "shared/sitemap.ts",
     "shared/privacyErasure.ts",
+    "functions/_middleware.ts",
     "scripts/prerender-public-pages.tsx",
     "server/privateReferralRoutes.ts",
     "server/selfServeErasure.ts",
@@ -32,6 +34,8 @@
     "client/src/pages/goal/support/supportGoal.test.tsx",
     "client/src/pages/Support.tsx",
     "client/src/pages/support.promises.test.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "server/sitemapRoutes.test.ts",
     "docs/plans/PRIVACY-self-serve-account-deletion.md",
     "docs/plans/rows/2411-PRIVACY-self-serve-account-deletion.json"
   ],
