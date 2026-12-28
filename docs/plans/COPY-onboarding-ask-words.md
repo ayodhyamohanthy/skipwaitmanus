@@ -45,3 +45,4 @@
 ## Status
 
 - COPY-onboarding-ask-words: in progress — ZCode DeepSeek · 18b2 — 2026-12-28 — branch agent/queue/copy-onboarding-ask-words
+- COPY-onboarding-ask-words: done — 3a01aae5f — ZCode DeepSeek · 18b2 — 2026-12-28 — branch agent/queue/copy-onboarding-ask-words; GoalOnboarding.tsx:178,202 and the no-JS `/onboarding` snapshot now say "referral request" (D-180); red-first onboardingGoal pin failed 1/14 before and passed 14/14 after, snapshot pin failed before and 57/57 across prerenderPublicPages + onboardingGoal after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers, `pnpm build` and queueJsonCanonical --check pass on the branch merged with origin/main; built `dist/public/onboarding.html` and GoalOnboarding bundle carry the new wording with 0 old ask phrases; live readback after deploy unverified.

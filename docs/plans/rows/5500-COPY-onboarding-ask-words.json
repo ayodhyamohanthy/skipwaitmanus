@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-onboarding-ask-words",
   "branch": "agent/queue/copy-onboarding-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-5400",
   "dependsOn": [],
   "epic": "ROADMAP",
