@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-home-expiring-soon-truth: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · c8c2 — 2026-12-28 — branch agent/queue/refer-home-expiring-soon-truth
+- REFER-home-expiring-soon-truth: done — 713ef8d99 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · c8c2 — 2026-12-28 — branch agent/queue/refer-home-expiring-soon-truth — the Expiring soon card now shares one `waitingCountState` with the waiting card (`GoalReferrerHome.tsx:371-377`): `—` on a failed saved read, `Checking…` while a prefetched empty bundle awaits its confirming read, number otherwise; red-first tests in `referrerHome.test.tsx` (saved-down and fresh-only saved-down: `—Expiring soon`, never `0`/`1`) and `referrerHomeGoal.test.tsx` (pending prefetch: `Checking…Expiring soon`; confirmed empty stays `0Expiring soon`) failed before and pass after; focused `referrerHome`, `referrerHomeGoal`, `referrerHomeUnconfirmedZero` 3 files / 86 tests pass, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; live readback on the deployed release pending (unverified).
