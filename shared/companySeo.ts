@@ -362,9 +362,16 @@ export function companySeoMetadata(document: CompanySeoDocument, nowMs: number =
     title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
     canonicalUrl: null, robots: "noindex,follow" as const,
   };
+  // JOBS-refused-copy (owner, 28 Dec 2026): the meta description is the line a person reads in a search result before
+  // they click, so it must not promise a job list on a company page that has none to show. A "ready" document lists
+  // jobs and keeps the original sentence; an "empty" or "unavailable" one - a board we read and found empty, or a source
+  // we are refused or that has been retired - describes the referral instead, which is the thing that page does offer.
+  const description = document.state === "ready"
+    ? `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`
+    : `Ask verified ${document.name} employees for a private referral. Nothing is spent until one can see your request.`;
   return {
     title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
-    description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
+    description,
     canonicalUrl: companySeoCanonicalUrl(document.identity), robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };
 }

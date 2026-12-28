@@ -39,6 +39,11 @@ export interface CompanyJobsProps {
  * it is written once here rather than in each branch that can render it.
  */
 const STALE_EMPTY_LINE = "Our last check found no open roles on their careers site.";
+// JOBS-refused-copy (owner, 28 Dec 2026): a source we are refused, or one the catalog has retired, is not a board we
+// read and found empty - we do not read it at all. The page says that plainly, keeps the ask (a reader there still
+// wants a referral) and points at the employer's own site, which the careers link below already offers. The reason is
+// never named: whose terms say what is our business, not the reader's.
+const refusedLine = (name: string) => `We don’t list ${name}’s openings. You can still ask for a referral, and their own careers site has the roles.`;
 
 const EMPTY_FILTERS: CompanyJobsFilters = { location: "", level: "", function: "" };
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
@@ -101,6 +106,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   // Z7 (owner, 22 Dec 2026): a company whose source is registered but not verified yet is not the same as one with no
   // source at all, and the page says which it is.
   const sourceUnverified = first?.source?.status === "unverified";
+  const sourceRefused = first?.source?.refused === true || first?.source?.status === "dead";
   const viewed = useRef(false);
   const companyPath = `/explore/${encodeURIComponent(company.slug)}`;
   const facets = first?.facets ?? knownFacets;
@@ -164,9 +170,11 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     // facts, and this branch used to say the second for both. "We have not managed to look" is a lie about a board we read
     // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
     // above carries when that check was; this line carries what it found, and neither repeats the other.
-    body = sourceUnverified
-      ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
-      : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
+    body = sourceRefused
+      ? <p data-testid="company-jobs-refused" className="mt-4 text-g-meta text-g-ink-2">{refusedLine(company.name)}</p>
+      : sourceUnverified
+        ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
+        : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
@@ -208,7 +216,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
         hold says what our own last check found whether or not a live read answers. The empty case is not the unreadable one -
         "we could not read" is a different sentence in the body, and this line must never stand in for it. */}
     {staleCopy?.state === "empty" && shownJobs.length === 0
-      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
+      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{sourceRefused ? refusedLine(company.name) : STALE_EMPTY_LINE}</p>
       : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
