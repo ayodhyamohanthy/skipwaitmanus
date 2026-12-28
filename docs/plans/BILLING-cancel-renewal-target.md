@@ -1,6 +1,6 @@
 # BILLING-cancel-renewal-target: the /billing "Cancel renewal" control gets a 44px phone target
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1951.md) · `agent/queue/billing-cancel-renewal-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2001.md) · `agent/queue/billing-cancel-renewal-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone with an active renewing plan opens `/billing` to stop the renewal. The **Cancel renewal** control is a 20 px-tall text link — under half the owner's 44x44 phone target rule — while every other control on the page and the sibling text button in `BillingHistory` already carry the 44 px box.
 

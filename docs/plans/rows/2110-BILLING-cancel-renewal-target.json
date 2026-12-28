@@ -1,13 +1,13 @@
 {
   "id": "BILLING-cancel-renewal-target",
-  "title": "On /billing the Cancel renewal control for a renewing paid plan is a plain 13px text button (GoalBillingPanels.tsx:67 text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink) with no 44px phone hit area — measured 92.8x20 at 390x844 with no ::after expansion, the only interactive target under 44x44 on the page at phone width — while the sibling controls on /billing and /plans carry max-gdesk:min-h-11/g-hit — give it a 44px phone target with no desktop change and a red-first pin (D-1951, D-1350, D-1311, D-1422, D-1540, D-1560, D-437, D-153)",
+  "title": "On /billing the Cancel renewal control for a renewing paid plan is a plain 13px text button (GoalBillingPanels.tsx:67 text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink) with no 44px phone hit area — measured 92.8x20 at 390x844 with no ::after expansion, the only interactive target under 44x44 on the page at phone width — while the sibling controls on /billing and /plans carry max-gdesk:min-h-11/g-hit — give it a 44px phone target with no desktop change and a red-first pin (D-2001, D-1350, D-1311, D-1422, D-1540, D-1560, D-437, D-153)",
   "row": "ROADMAP",
   "packet": "docs/plans/BILLING-cancel-renewal-target.md",
   "tier": 2,
   "lane": "billing-cancel-renewal-target",
   "branch": "agent/queue/billing-cancel-renewal-target",
   "status": "todo",
-  "syncedTo": "D-1951",
+  "syncedTo": "D-2001",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
