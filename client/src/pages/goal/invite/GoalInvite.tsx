@@ -6,7 +6,7 @@
 import { ArrowLeft, Building2, Check, Copy, Mail, Share2, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -150,9 +150,12 @@ export default function GoalInvite() {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const fromReferrer = new URLSearchParams(useSearch()).get("mode") === "invite";
-  const [mode, setMode] = useState<Mode>(fromReferrer ? "invite" : "request");
+  const mode: Mode = fromReferrer ? "invite" : "request";
+  const [, navigate] = useLocation();
   const [round, setRound] = useState(0);
-  const choose = (next: Mode) => { setMode(next); setRound(value => value + 1); };
+  // INVITE-request-mode-signin-return (D-1802): choosing a path carries it in the URL, so the back
+  // link, a reload and the signed-out request Sign in return all follow the mode the seeker chose.
+  const choose = (next: Mode) => { setRound(value => value + 1); navigate(next === "invite" ? "/invite?mode=invite" : "/invite", { replace: true }); };
   const copy = MODE_COPY[mode];
 
   return (
