@@ -288,3 +288,11 @@ below-the-fold panels wait. Local mock Slow-4G referrer-home: 2468–2575 → 23
 `vitest run client/src/pages/referrerHomeGoal.test.tsx client/src/pages/referrerHome.test.tsx` 77/77 and
 `pnpm build` pass. CI perf-budget sample pending; issue #2239 stays open.
 
+CI perf-budget sample on the merged PR #6299 head (run 52190252704, artifact `perf-budget-52190252704-1-shard1`,
+6/6 valid routes, 0 integrity failures) was a uniformly slower runner than run 52184539744: home 2451.7,
+explore 2575.8, requests 2513.5, referrer-home 2659.6, queue 2556.8, inbox 2443 ms — all six +112 to +370 ms
+versus the previous sample, with referrer-home showing the smallest increase (+112 ms). Issue #2239 stays open;
+next cut: defer the Cloudflare Web Analytics beacon (`beacon.min.js`, 31,853 B raw / 10,260 B compressed,
+cross-origin, in `<head>` on every page) past the load event so its connection and download do not compete with
+the route graph on a slow phone.
+
