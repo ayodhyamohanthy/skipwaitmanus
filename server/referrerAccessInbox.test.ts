@@ -6,7 +6,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
-import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
 
 function appFor(overrides: Record<string, unknown> = {}) {
   const app = express();
@@ -15,6 +15,7 @@ function appFor(overrides: Record<string, unknown> = {}) {
   app.use((req, res, next) => {
     const verdict = req.header("x-gate");
     if (verdict === "pass") res.locals[REFERRER_SESSION_LOCAL] = true;
+    if (req.header("x-gate-identity")) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = { account: { id: 7, openId: "workos-test" } };
     if (verdict === "fail") res.locals[REFERRER_SESSION_LOCAL] = false;
     next();
   });
@@ -91,5 +92,28 @@ describe("GET /api/company-referrals/access?inbox=1", () => {
     const { app, inbox } = appFor();
     expect((await request(app).get("/api/company-referrals/access?inbox=1").set("x-gate", "pass")).status).toBe(401);
     expect(inbox).not.toHaveBeenCalled();
+  });
+});
+
+// PERF-referral-access-2300: the gate already resolved the identity for this request. Resolving it again cost a second
+// session and user read per access check - both named in Sentry - for an answer the gate was holding.
+describe("GET /api/company-referrals/access identity", () => {
+  it("uses the identity the session gate resolved instead of resolving it a second time", async () => {
+    const resolveIdentity = vi.fn(async () => ({ account: { id: 7, openId: "workos-test" } }));
+    const { app } = appFor({ resolveIdentity });
+    const res = await request(app).get("/api/company-referrals/access").set("x-gate", "pass").set("x-gate-identity", "1");
+    expect(res.status).toBe(200);
+    expect(res.body.verifiedCompanyAccess).toBe(true);
+    expect(resolveIdentity).not.toHaveBeenCalled();
+  });
+
+  it("still answers when no gate ran, resolving for itself", async () => {
+    const resolveIdentity = vi.fn(async () => ({ account: { id: 7, openId: "workos-test" } }));
+    const { app } = appFor({ resolveIdentity });
+    const res = await request(app).get("/api/company-referrals/access").set("x-test-user", "u").set("x-gate", "pass");
+    expect(res.status).toBe(200);
+    // Two, not one: with no gate in front, the workflow recorder and the handler each resolve. Both are real reads, so
+    // the number is asserted rather than hidden - it is the count that falls to zero when the gate has the answer.
+    expect(resolveIdentity).toHaveBeenCalledTimes(2);
   });
 });

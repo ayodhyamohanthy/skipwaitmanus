@@ -171,6 +171,10 @@ describe("Goal /email-review states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
     expect((await screen.findByRole("alert")).textContent).toContain("You already accepted this request with a different answer");
     expect(screen.queryByText("Request accepted.")).toBeNull();
+    // REFER-email-review-decision-error-title (D-3101): the link loaded and showed the review; the failed decision
+    // names itself and never tells the referrer the link is unavailable.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("We could not record your decision");
+    expect(screen.queryByText("Review link unavailable")).toBeNull();
     expect(screen.getByText("If your decision went through, it’s in My Company Inbox.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
