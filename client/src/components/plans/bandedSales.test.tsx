@@ -326,6 +326,13 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(within(card("Mid to Senior")).getByText("You already have a plan")).toBeTruthy();
   });
 
+  it("a member's plan card links Manage it from Billing to /billing", async () => {
+    routes({ [BANDED_OFFER_PATH]: () => json(200, onSale("early_to_mid")) });
+    show();
+    const link = await within(card("Early to Mid")).findByRole("link", { name: /Manage it from Billing/ });
+    expect(link.getAttribute("href")).toBe("/billing");
+  });
+
   it("a founding_full refusal refreshes the offer so the card shows the real cap state", async () => {
     routes({
       [BANDED_OFFER_PATH]: (_init, call) => json(200, onSale(null, call === 1 ? {} : { mid_to_senior: 0 })),
