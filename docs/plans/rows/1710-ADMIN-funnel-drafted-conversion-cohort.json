@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-drafted-conversion-cohort",
   "branch": "agent/queue/admin-funnel-drafted-conversion-cohort",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1530",
   "dependsOn": [],
   "epic": "ROADMAP",
