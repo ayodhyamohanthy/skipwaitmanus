@@ -84,7 +84,7 @@ export function LandingHeader() {
           <summary>{copy.menuLabel}</summary>
           <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
-        <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
+        <Link href="/sign-in" className="sw-sign-in">{copy.signIn}</Link>
       </div>
     </header>
   );
@@ -285,8 +285,11 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
             {copy.wordmarkLead}
           </p>
           <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
-          {/* Offer search presets only once there are words, never alongside a posting. */}
-          {bar.query && copy.tryChips ? (
+          {/* Offer search presets only once there are words, never alongside a posting. The static island
+              renders the slot only: its widget (heroIslandWidgets) fills it from the bar's live value. */}
+          {island ? (
+            <div id="sw-island-try-chips" />
+          ) : bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
               {copy.tryChips.map((label, index) => {
