@@ -114,6 +114,13 @@ export type JobCatalogRouteDeps = {
   boardReadTimeoutMs?: number;
   /** How long the whole create may take before it answers with the step it reached. Defaults to CREATE_DEADLINE_MS. */
   createDeadlineMs?: number;
+  /**
+   * JOBS-route-timing (owner, 28 Dec 2026): the browser cannot tell its own network from ours - a cloud-browser
+   * session measured a static CSS file at 1550 ms and /api/health at 1297 ms while this route's own read answered in
+   * 1504 ms when asked directly, yet the page saw 7.4 s. So the route reports its own split: time inside the catalog
+   * read, and time in the whole handler. Logged, never exposed in the response.
+   */
+  logJobsTiming?: (line: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }) => void;
 };
 
 /**
@@ -257,12 +264,19 @@ function newestFirst(a: StoredCatalogJob, b: StoredCatalogJob): number {
   return b.id - a.id;
 }
 
+/** The default marker sink: one structured line per jobs read, logged and never returned. */
+function defaultJobsTiming(line: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }) {
+  console.info("[JobsTiming]", line);
+}
+
 export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps) {
   const enabled = deps.enabled ?? JOB_CATALOG_ENABLED;
   const now = deps.now ?? (() => new Date());
   const lastRefreshAt = new Map<number, number>();
 
   app.get("/api/companies/:slug/jobs", async (req, res) => {
+    // JOBS-route-timing: the handler's own clock, started before the first store read.
+    const handlerStartedAt = performance.now();
     const unavailable = { jobs: [], facets: EMPTY_FACETS, source: null, syncedAt: null, completeness: "unavailable" as const };
     if (!enabled) {
       res.set("Cache-Control", "public, max-age=60");
@@ -308,7 +322,9 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // read the employer's terms forbid, so the refusal wins at the point of serving, not only at the point of reading.
       const refused = refusedSourceHost(source.boardToken);
       const retired = source.status === "dead" || refused !== null;
+      const queryStartedAt = performance.now();
       const all = retired ? [] : await deps.store.listCatalogJobs(company.id);
+      const queryMs = performance.now() - queryStartedAt;
       const open = all.filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
       const places = await loadJobPlaceResolver();
@@ -388,6 +404,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);
+      (deps.logJobsTiming ?? defaultJobsTiming)({
+        slug: company.slug, place: preferLocation || location || null,
+        queryMs: Math.round(queryMs), totalMs: Math.round(performance.now() - handlerStartedAt),
+        jobs: filtered.length, source: source.status,
+      });
       res.set("Cache-Control", "public, max-age=60");
       res.json(body);
     } catch (error) {
