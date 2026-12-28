@@ -48,6 +48,8 @@ beforeEach(() => {
   auth.isLoaded = true; auth.isSignedIn = true; state.searchOn = true;
   access.current = { status: "verified", access: VERIFIED_ACCESS };
   routes = {
+    // D-3701 (REFER-verify-candidates-entry-verdict): the page reads the server's candidate-search verdict first.
+    "/api/company-referrals/access": json({ verifiedCompanyAccess: true, workEmailDomain: "acme.example", companyName: "Acme", companyInitials: "A", referrerSearchAvailable: true }),
     "/api/referrer-search/aggregate": json({ aggregate: AGGREGATE }),
     "/api/referrer-search/candidates": json({ cards: [CARD], nextCursor: null, aggregate: AGGREGATE }),
     "/api/referrer-search/interests": json({ interests: [] }),
@@ -219,6 +221,27 @@ describe("FindCandidates", () => {
     expect(screen.getByText("We could not check your work-email verification.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  // D-3701 (REFER-verify-candidates-entry-verdict): a verified account the server says cannot use candidate
+  // search reads a truthful unavailable state instead of the 403 verify message, and makes no search request.
+  it("shows a truthful unavailable state and makes no search request when the server says the viewer cannot search", async () => {
+    routes["/api/company-referrals/access"] = json({ verifiedCompanyAccess: true, workEmailDomain: "acme.example", companyName: "Acme", companyInitials: "A", referrerSearchAvailable: false });
+    render(<FindCandidates />);
+    expect(await screen.findByText("Candidate search is available for verified employees at listed companies.")).toBeTruthy();
+    expect(screen.queryByText(/Verify your work email to see candidates/)).toBeNull();
+    expect(screen.queryByText("We couldn’t load candidates")).toBeNull();
+    expect(screen.queryByLabelText("Role or title")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
+  });
+
+  it("fails closed and makes no search request when the candidate-search verdict cannot be read", async () => {
+    routes["/api/company-referrals/access"] = json({ error: "We could not check your work-email verification." }, 503);
+    render(<FindCandidates />);
+    expect(await screen.findByText("We couldn’t load candidates")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByLabelText("Role or title")).toBeNull();
     expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/referrer-search/"))).toBe(false);
   });
