@@ -737,3 +737,19 @@ describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
     }
   });
 });
+
+// JOIN-coverage-notice-release (D-2700): the join-time seeker notice switch is read inside the container
+// (shared/joinCoverageNotice.ts:8), so a wrangler.jsonc flip only reaches it through the Worker allowlist.
+// These pins prove the key is forwarded into the container env while the switch keeps its false default.
+describe("join coverage notice release config contract (D-2700)", () => {
+  it("forwards JOIN_COVERAGE_NOTICE_ENABLED from the Worker to the API container", () => {
+    const worker = readFileSync(join(ROOT, "src", "worker.ts"), "utf8");
+    expect(workerPassthroughKeys()).toContain("JOIN_COVERAGE_NOTICE_ENABLED");
+    // The constructor copies every allowlisted Worker var into the container's env: that is how the flip arrives.
+    const bridge = worker.slice(worker.indexOf("export class SkipwaitApi"), worker.indexOf("import { fetchContainerReplayingIdempotent"));
+    expect(bridge).toMatch(/for \(const key of CONTAINER_ENV_KEYS\)\s*\{\s*const value = env\[key\];\s*if \(typeof value === "string" && value\.length > 0\) this\.envVars\[key\] = value;/);
+    expect(exampleKeys().has("JOIN_COVERAGE_NOTICE_ENABLED")).toBe(true);
+    // The server side default stays off until the owner release flips the Worker var.
+    expect(readFileSync(join(ROOT, "shared", "joinCoverageNotice.ts"), "utf8")).toMatch(/runtimeFlag\("JOIN_COVERAGE_NOTICE_ENABLED", false\)/);
+  });
+});
