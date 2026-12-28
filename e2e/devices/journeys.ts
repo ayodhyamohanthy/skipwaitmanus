@@ -454,6 +454,37 @@ export function exploreSearchField(page: Page) {
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
 
 /**
+ * QA-device-access-isolated (owner, 28 Dec 2026): the in-page figure for /api/company-referrals/access is 2.5-2.9 s on
+ * both platforms, but it is taken on a screen that fires 79-145 requests, so on its own it cannot say whether the
+ * endpoint is slow or the call is fifteenth in a queue. This reads the same endpoint twice from the page's own context -
+ * the device session's cookie jar, nothing else in flight - and records the durations beside the resource-timing entries
+ * the page itself recorded, so the isolated figure and the in-page figure sit next to each other without arithmetic.
+ * The status is recorded too: a 401 or 403 read is the gate answering, not the work, and must never be reported as a
+ * fast endpoint.
+ */
+async function isolatedAccessRead(page: Page): Promise<Measurement[]> {
+  const isolated = await page.evaluate(async () => {
+    const once = async () => {
+      const started = performance.now();
+      const response = await fetch("/api/company-referrals/access", { credentials: "include", cache: "no-store" });
+      const body = await response.text();
+      return { ms: Math.round(performance.now() - started), status: response.status, bytes: body.length };
+    };
+    const first = await once();
+    const second = await once();
+    const inPage = performance.getEntriesByType("resource")
+      .filter(entry => entry.name.includes("/api/company-referrals/access"))
+      .map(entry => Math.round(entry.duration));
+    return { first, second, inPage };
+  });
+  return [
+    { name: "isolated_ms", value: `${isolated.first.ms} ms (${isolated.first.status}, ${isolated.first.bytes} bytes)` },
+    { name: "isolated_warm_ms", value: `${isolated.second.ms} ms (${isolated.second.status}, ${isolated.second.bytes} bytes)` },
+    { name: "in_page_ms", value: isolated.inPage.length ? isolated.inPage.join(", ") : "no resource entry for the call" },
+  ];
+}
+
+/**
  * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
  * verdict and the report; this function owns only the journey.
  */
@@ -609,6 +640,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     });
     await collect("explore", () => performance(page));
     await collect("explore", () => tapTargets(page, minimumTarget));
+    // The isolated read of the call that is slowest in-page on every screen, taken here because the device is signed in
+    // and nothing else on this step is in flight.
+    await collect("access", () => isolatedAccessRead(page));
 
     await step(page, info, "send-ask", async () => {
       // The sheet's "Request a referral" already opens the composer, so the company page's own button is only needed when
