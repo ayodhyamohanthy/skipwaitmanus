@@ -1,6 +1,6 @@
 # RADAR-inline-link-targets: the /radar inline links are 16–28 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6200.md) · `agent/queue/radar-inline-link-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6400.md) · `agent/queue/radar-inline-link-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone opens `/radar`, their signed-in home listing the companies they chose, what is new there and how to reach them. Every way forward — the company-name heading link, each new role's posting, **Open &lt;company&gt;**, **Request a referral**, and **See who you already know at companies on SkipWait** — is an inline text line 16–28 px tall, under the owner's 44x44 phone target rule, while the page's navigation and next-step button already meet it.
 
