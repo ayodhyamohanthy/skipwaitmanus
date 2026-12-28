@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-setup-dialog-settings-error: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 206c — 2026-12-28 — branch agent/queue/refer-setup-dialog-settings-error
+- REFER-setup-dialog-settings-error: done — 92ef7d5e8e — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 206c — 2026-12-28 — branch agent/queue/refer-setup-dialog-settings-error
