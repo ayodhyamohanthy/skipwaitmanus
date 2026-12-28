@@ -47,3 +47,4 @@
 ## Status
 
 - DEVELOPERS-inline-links-target: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d02a — 2026-12-28 — branch docs/ceo-review-developers-inline-links-20261228
+- DEVELOPERS-inline-links-target: in progress — DeepSeek V4.1 Flash 1214 · 1a0a — 2026-12-29 — branch agent/queue/developers-inline-links-target
