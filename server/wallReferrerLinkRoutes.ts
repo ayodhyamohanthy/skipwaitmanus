@@ -22,6 +22,7 @@ import {
   type WallReferrerLinkManage,
   type WallReferrerLinkPost,
   type WallReferrerLinkPublic,
+  type WallReferrerLinkUpdate,
 } from "../shared/wallReferrerLink";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
@@ -131,6 +132,94 @@ function manageOf(input: { enabled: boolean; token: string | null; showFirstName
   });
 }
 
+/** The verified-work-email lookup: the person's domain, or undefined when no work email is verified. */
+export type WallReferrerLinkAccess = (userId: number) => Promise<{ workEmailDomain?: string | null } | undefined>;
+
+export type WallReferrerLinkSettings = {
+  /** The person's manage view, or null when they have no verified work email. */
+  read(userId: number): Promise<WallReferrerLinkManage | null>;
+  save(userId: number, input: WallReferrerLinkUpdate): Promise<WallReferrerLinkManage | null>;
+  revoke(userId: number): Promise<WallReferrerLinkManage | null>;
+  /** For callers that already read the verified domain (the person's own routes). */
+  readForDomain(userId: number, workEmailDomain: string): Promise<WallReferrerLinkManage>;
+  saveForDomain(userId: number, workEmailDomain: string, input: WallReferrerLinkUpdate): Promise<WallReferrerLinkManage>;
+  revokeForDomain(userId: number, workEmailDomain: string): Promise<WallReferrerLinkManage>;
+};
+
+/**
+ * D-568, D-443 (2), AGENT-ACT-wall-link (D-5000): the one public-referrals-link settings rule —
+ * the same store, verified work email check, token rule (a fresh token only when the link is not
+ * active, an active token kept on edit), share-line collapse/trim, company lookup and `manageOf`
+ * response the person's `/api/wall/referrer-link*` routes use. `read/save/revoke` answer null when
+ * the person has no verified work email; the `*ForDomain` forms are for the person's routes whose
+ * context already checked it.
+ */
+export function createWallReferrerLinkSettings(options: {
+  store?: WallReferrerLinkStore;
+  getAccess?: WallReferrerLinkAccess;
+  now?: () => Date;
+  newToken?: () => string;
+} = {}): WallReferrerLinkSettings {
+  const store = options.store ?? createWallReferrerLinkStore();
+  const now = options.now ?? (() => new Date());
+  const newToken = options.newToken ?? defaultToken;
+  const getAccess = options.getAccess ?? ((userId: number) => getVerifiedWorkEmailAccess(userId));
+  const companyOf = async (workEmailDomain: string): Promise<{ companyName: string; domains: readonly string[] }> => {
+    try { return await store.companyForDomain(workEmailDomain); } catch { return { companyName: workEmailDomain, domains: [workEmailDomain] }; }
+  };
+  const view = (row: StoredWallReferrerLink | null, companyName: string) =>
+    manageOf({ enabled: row?.isActive === true, token: row?.token ?? null, showFirstName: row?.showFirstName === true, shareLine: row?.shareLine ?? null, companyName });
+  const domainOf = async (userId: number): Promise<string | null> => {
+    const access = await getAccess(userId);
+    const domain = access?.workEmailDomain?.trim().toLowerCase();
+    return domain ? domain : null;
+  };
+
+  const settings: WallReferrerLinkSettings = {
+    async readForDomain(userId, workEmailDomain) {
+      const domain = workEmailDomain.trim().toLowerCase();
+      const [row, company] = await Promise.all([store.getByReferrer(userId), companyOf(domain)]);
+      return view(row, company.companyName);
+    },
+    async saveForDomain(userId, workEmailDomain, input) {
+      const domain = workEmailDomain.trim().toLowerCase();
+      const company = await companyOf(domain);
+      const existing = await store.getByReferrer(userId);
+      const shareLine = input.shareLine !== undefined ? (input.shareLine.replace(/[\r\n]+/g, " ").trim() || null) : existing?.shareLine ?? null;
+      let row: StoredWallReferrerLink | null;
+      if (input.enabled) {
+        // Off by default; a revoked or never-enabled link gets a fresh token, an active one keeps its link.
+        const token = existing?.isActive && isWallReferrerLinkToken(existing.token) ? existing.token : newToken();
+        if (!isWallReferrerLinkToken(token)) throw new Error("Could not mint a public link");
+        row = await store.enable(userId, { token, showFirstName: input.showFirstName ?? existing?.showFirstName === true, shareLine });
+      } else {
+        await store.revoke(userId, now());
+        row = existing ? { ...existing, isActive: false } : null;
+      }
+      return view(row, company.companyName);
+    },
+    async revokeForDomain(userId, workEmailDomain) {
+      const domain = workEmailDomain.trim().toLowerCase();
+      const company = await companyOf(domain);
+      await store.revoke(userId, now());
+      return manageOf({ enabled: false, token: null, showFirstName: false, shareLine: null, companyName: company.companyName });
+    },
+    async read(userId) {
+      const domain = await domainOf(userId);
+      return domain ? settings.readForDomain(userId, domain) : null;
+    },
+    async save(userId, input) {
+      const domain = await domainOf(userId);
+      return domain ? settings.saveForDomain(userId, domain, input) : null;
+    },
+    async revoke(userId) {
+      const domain = await domainOf(userId);
+      return domain ? settings.revokeForDomain(userId, domain) : null;
+    },
+  };
+  return settings;
+}
+
 export function registerWallReferrerLinkRoutes(app: Express, deps: WallReferrerLinkDeps): void {
   const store = deps.store ?? createWallReferrerLinkStore();
   const now = deps.now ?? (() => new Date());
@@ -140,6 +229,7 @@ export function registerWallReferrerLinkRoutes(app: Express, deps: WallReferrerL
   const windowMs = deps.rateWindowMs ?? 60_000;
   const tooMany = (_req: Request, res: Response) => { res.set("Retry-After", String(Math.max(1, Math.ceil(windowMs / 1000)))); res.status(429).json({ error: "Too many changes. Wait a minute and try again." }); };
   const limit = () => rateLimit({ windowMs, limit: deps.rateLimitMax ?? 60, standardHeaders: "draft-7" as const, legacyHeaders: false, handler: tooMany });
+  const settings = createWallReferrerLinkSettings({ store, getAccess, now, newToken });
 
   async function context(req: Request, res: Response): Promise<{ userId: number; workEmailDomain: string } | null> {
     let identity: { account: { id: number } } | undefined;
@@ -159,9 +249,9 @@ export function registerWallReferrerLinkRoutes(app: Express, deps: WallReferrerL
     try {
       const who = await context(req, res);
       if (!who) return;
-      const [row, company] = await Promise.all([store.getByReferrer(who.userId), companyOf(who.workEmailDomain)]);
+      const link = await settings.readForDomain(who.userId, who.workEmailDomain);
       res.set("Cache-Control", "private, no-store");
-      return res.json(manageOf({ enabled: row?.isActive === true, token: row?.token ?? null, showFirstName: row?.showFirstName === true, shareLine: row?.shareLine ?? null, companyName: company.companyName }));
+      return res.json(link);
     } catch (error) {
       captureServerError(error instanceof Error ? error : new Error("wall referrer link read failed"), { area: "wall_referrer_link" });
       return res.status(500).json({ error: "We could not load your public link" });
@@ -175,23 +265,10 @@ export function registerWallReferrerLinkRoutes(app: Express, deps: WallReferrerL
       if (!who) return;
       const parsed = wallReferrerLinkUpdateSchema.safeParse(req.body ?? {});
       if (!parsed.success) return res.status(400).json({ error: "Check your public link settings and try again" });
-      const company = await companyOf(who.workEmailDomain);
-      const existing = await store.getByReferrer(who.userId);
-      const shareLine = parsed.data.shareLine !== undefined ? (parsed.data.shareLine.replace(/[\r\n]+/g, " ").trim() || null) : existing?.shareLine ?? null;
-      let row: StoredWallReferrerLink | null;
-      if (parsed.data.enabled) {
-        // Off by default; a revoked or never-enabled link gets a fresh token, an active one keeps its link.
-        const token = existing?.isActive && isWallReferrerLinkToken(existing.token) ? existing.token : newToken();
-        if (!isWallReferrerLinkToken(token)) throw new Error("Could not mint a public link");
-        row = await store.enable(who.userId, { token, showFirstName: parsed.data.showFirstName ?? existing?.showFirstName === true, shareLine });
-        record({ actorUserId: who.userId, action: "wall_referrer_link.enabled", outcome: "success", resourceType: "wall_referrer_link" });
-      } else {
-        await store.revoke(who.userId, now());
-        row = existing ? { ...existing, isActive: false } : null;
-        record({ actorUserId: who.userId, action: "wall_referrer_link.revoked", outcome: "success", resourceType: "wall_referrer_link" });
-      }
+      const link = await settings.saveForDomain(who.userId, who.workEmailDomain, parsed.data);
+      record({ actorUserId: who.userId, action: parsed.data.enabled ? "wall_referrer_link.enabled" : "wall_referrer_link.revoked", outcome: "success", resourceType: "wall_referrer_link" });
       res.set("Cache-Control", "private, no-store");
-      return res.json(manageOf({ enabled: row?.isActive === true, token: row?.token ?? null, showFirstName: row?.showFirstName === true, shareLine: row?.shareLine ?? null, companyName: company.companyName }));
+      return res.json(link);
     } catch (error) {
       captureServerError(error instanceof Error ? error : new Error("wall referrer link update failed"), { area: "wall_referrer_link" });
       return res.status(500).json({ error: "We could not save your public link" });
@@ -203,11 +280,10 @@ export function registerWallReferrerLinkRoutes(app: Express, deps: WallReferrerL
       if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "Use SkipWait to revoke your public link" });
       const who = await context(req, res);
       if (!who) return;
-      const company = await companyOf(who.workEmailDomain);
-      await store.revoke(who.userId, now());
+      const link = await settings.revokeForDomain(who.userId, who.workEmailDomain);
       record({ actorUserId: who.userId, action: "wall_referrer_link.revoked", outcome: "success", resourceType: "wall_referrer_link" });
       res.set("Cache-Control", "private, no-store");
-      return res.json(manageOf({ enabled: false, token: null, showFirstName: false, shareLine: null, companyName: company.companyName }));
+      return res.json(link);
     } catch (error) {
       captureServerError(error instanceof Error ? error : new Error("wall referrer link revoke failed"), { area: "wall_referrer_link" });
       return res.status(500).json({ error: "We could not revoke your public link" });

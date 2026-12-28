@@ -985,6 +985,36 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never an employer name, verified date, share URL or token");
   });
 
+  it("documents the agent wall-link routes and the truthful acting sentence (D-443, D-5000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and managing that person's own public referrals link through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("turning it on, editing it or revoking it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("the public page and its posts stay public, read-only and separate");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/wall-link/revoke"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/wall-link`");
+    expect(line).toContain("`/wall-link/revoke`");
+    expect(line).toContain("`GET /api/agent/v1/wall-link` returns the grant owner's own settings");
+    expect(line).toContain("wallReferrerLinkManageSchema");
+    expect(line).toContain("`enabled`, `url`, `shareLine`, `showFirstName`, `companyName`");
+    expect(line).toContain("`PUT /api/agent/v1/wall-link` needs the `send` scope");
+    expect(line).toContain("enabling an inactive link mints a fresh link, editing keeps the active link");
+    expect(line).toContain("`POST /api/agent/v1/wall-link/revoke` needs the `send` scope");
+    expect(line).toContain("403 `wallLinkVerifiedOnly`");
+    expect(line).toContain("400 `wallLinkInvalid`");
+    expect(line).toContain("503 `wallLinkUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never the share line, token, URL, company or posts");
+    expect(line).toContain("never another person's link, token, company or posts");
+    expect(line).toContain("nothing is posted to LinkedIn");
+    expect(line).toContain("no counts, requests or seekers appear");
+    expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
   it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
