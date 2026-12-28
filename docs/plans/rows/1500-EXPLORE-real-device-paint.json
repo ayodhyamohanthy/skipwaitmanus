@@ -4,10 +4,10 @@
   "row": "ROADMAP",
   "packet": "docs/plans/EXPLORE-real-device-paint.md",
   "tier": 2,
-  "syncedTo": "D-1290",
+  "syncedTo": "D-1950",
   "lane": "explore-real-device-paint",
   "branch": "agent/queue/explore-real-device-paint-20261224-20261226",
-  "status": "todo",
+  "status": "done",
   "dependsOn": [],
   "owns": [
     "client/src/pages/Explore.tsx",
