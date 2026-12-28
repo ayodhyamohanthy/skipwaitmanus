@@ -107,3 +107,7 @@ clean clone with no worktrees pays almost nothing. **Answer:** D-520's build-spe
 queue's own PICKER-claim-cost, PICKER-branch-order-batch and PICKER-packet-lookup-batch rows treat
 picker wall time as queue throughput, and the fleet's shared clone carries this layout today. Not 8
 because the gain is bounded by the clone's worktree count.
+
+## Status
+
+- PICKER-local-state-batch: in progress — GPT-6 Codex · 2d5c — 2026-12-28 — branch agent/queue/picker-local-state-batch
