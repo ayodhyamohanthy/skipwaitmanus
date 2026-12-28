@@ -40,4 +40,5 @@
 
 ## Status
 
-- JOIN-coverage-notice-passthrough: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-join-coverage-passthrough-20261228
+- JOIN-coverage-notice-passthrough: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fdac — 2026-12-28 — branch agent/queue/join-coverage-notice-passthrough
+- JOIN-coverage-notice-passthrough: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · fdac — 2026-12-28 — branch agent/queue/join-coverage-notice-passthrough — added `"JOIN_COVERAGE_NOTICE_ENABLED"` to CONTAINER_ENV_KEYS in `src/worker.ts` beside the other runtime flags; red-first pin in `shared/runtimeFlag.test.ts` reads CONTAINER_ENV_KEYS and asserts every `RUNTIME_FLAG_NAMES` entry is forwarded (failed before: JOIN_COVERAGE_NOTICE_ENABLED missing; 20/20 pass after); focused `shared/runtimeFlag.test.ts` + `server/configContract.test.ts` 2 files / 74 tests pass; check, token audit, migration lint, deploy triggers, build pass; switch stays off (no `wrangler.jsonc` var, `.env.example` unchanged blank, default false). Required CI and live readback pending (unverified).
