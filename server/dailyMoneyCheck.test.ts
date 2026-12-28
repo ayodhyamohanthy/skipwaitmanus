@@ -1,11 +1,12 @@
 // D-065 daily money check: the job reconciles, reports, and never writes.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bandedCheckoutIntents, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, subscriptionEvents, tokenTransactions } from "../drizzle/schema";
+import { bandedCheckoutIntents, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, REFERRAL_TIMERS_SINCE } from "../shared/referral";
 import { listRecentPayments, PROVIDER_RECON_MAX_PAGES, type ProviderPayment } from "./chargebeeAccountApi";
 import { currentChargebeeSite } from "./chargebeeApi";
 import { bandedRuntime, type BandedCheckoutDeps } from "./bandedCheckout";
-import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDoublyReversedSpends, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDemoTestLedgerRows, listDoublyReversedSpends, listLegacyPlanWallets, listParkedPayments, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, listUnmatchedRefunds, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+import { DEMO_TEST_BILLING_EMAIL } from "./demoTestBilling";
 import { DAY_MS, LINK_OWNER, NOW as KIT_NOW, allocatedSlot, askRow, claimEvent, daysAgo, seedHeldAsks, spendRow, store } from "./heldAsk.testkit";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), sendEmail: vi.fn(), recordActivity: vi.fn() }));
@@ -522,13 +523,28 @@ describe("referred_deadline_stuck over the in-memory database", () => {
     const rows = await listReferredPastDeadline(later, 50);
     expect(rows.map(row => row.id)).toContain(703);
   });
+
+  it("still reports a stuck approved ask past the first page of approved asks (D-1255)", async () => {
+    const later = REFERRAL_TIMERS_SINCE + 9 * DAY_MS;
+    const asks = Array.from({ length: 200 }, (_, i) => askRow({ id: 800 + i, status: "approved", referrerId: LINK_OWNER }));
+    asks.push(askRow({ id: 1000, status: "approved", referrerId: LINK_OWNER }));
+    seedHeldAsks({
+      asks,
+      events: [{ ...claimEvent(1000, 90), action: "approve", operationKey: "one-click:2:approved", resultingStatus: "approved", createdAt: new Date(REFERRAL_TIMERS_SINCE + DAY_MS) }],
+    });
+
+    const rows = await listReferredPastDeadline(later, 50);
+    expect(rows.map(row => row.id)).toContain(1000);
+    expect(rows.map(row => row.id)).not.toContain(800);
+  });
 });
 
 /*
  * D-038-A (F4): `refund_after_pickup`. Once a referrer claimed the ask the credit stays spent
  * (D-034, D-076 (1)), so a withdrawal or expiry refund whose latest pickup-or-release event before
- * it was a claim is a money leak. The refund window is bounded (limit * 4 newest rows); the event
- * read is not, so an old claim cannot hide behind newer rows.
+ * it was a claim is a money leak. Every refund row is read in keyset pages, and the event read has no
+ * time window, so an old claim cannot hide behind newer rows. The paging, ordering and limits are
+ * proven against enforced SQL in dailyMoneyCheck.pickup.test.ts (MONEY-check-pickup-scan).
  */
 describe("refund_after_pickup over the in-memory database", () => {
   beforeEach(() => {
@@ -572,14 +588,14 @@ describe("refund_after_pickup over the in-memory database", () => {
   });
 
   it("finds an old claim behind more than limit x 4 newer rows for other asks", async () => {
-    // The refund window covers the newest limit * 4 refund rows, and the event read has no window,
-    // so a ten-day-old claim still convicts a recent refund among 30 newer rows for other asks.
-    // (The kit ignores ORDER BY, so this pins the unbounded event lookup, not the ordering.)
+    // The event read has no time window, so a ten-day-old claim still convicts a recent refund
+    // among 30 newer rows for other asks. (The kit ignores ORDER BY, so this pins the unbounded
+    // event lookup, not the ordering; dailyMoneyCheck.pickup.test.ts proves the ordering.)
     const newerRefunds = Array.from({ length: 30 }, (_, i) => refund(700 + i, "withdrawal_refund", at(2 * DAY), 900 + i));
     seedHeldAsks({
       asks: [askRow()],
       events: [event(39, "claim", at(10 * DAY))],
-      // The leak's id is the highest (newest under ORDER BY id DESC), so the bounded window holds it.
+      // The leak's id is the highest (newest under ORDER BY id DESC).
       spends: [refund(800, "withdrawal_refund", at(HOUR)), ...newerRefunds],
     });
 
@@ -593,8 +609,9 @@ describe("refund_after_pickup over the in-memory database", () => {
       spends: [refund(61, "withdrawal_refund", at(2 * DAY)), refund(62, "expiry_refund", at(DAY))],
     });
 
-    // Two leaks, one slot: the query's LIMIT bounds what the email can carry. Which row survives is
-    // the SQL's ORDER BY id DESC, which the in-memory kit ignores by design.
+    // Two leaks, one slot: the scan stops at `limit` findings, which bounds what the email can carry.
+    // Which row survives is the SQL's ORDER BY id DESC, which the in-memory kit ignores by design
+    // (dailyMoneyCheck.pickup.test.ts proves newest-first truncation against enforced ordering).
     expect(await listRefundsAfterPickup(1)).toHaveLength(1);
   });
 
@@ -1080,7 +1097,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
   const payment = (overrides: Partial<typeof paymentFulfillments.$inferSelect> = {}): typeof paymentFulfillments.$inferSelect => ({
     id: 71, provider: "chargebee", providerEventId: "evt_paid", providerInvoiceId: "inv_paid",
     providerHostedPageId: "hp_paid", checkoutIntentId: "intent_paid", userId: 7, role: "job_seeker",
-    tokenCount: 1, amount: 9900, currency: "INR", status: "requires_review",
+    tokenCount: 1, amount: 9900, currency: "INR", billingSite: null, status: "requires_review",
     reconciliationReason: "provider_page_mismatch", lastCheckedAt: paidAt, creditedAt: null,
     createdAt: new Date(NOW.getTime() - 4 * DAY), ...overrides,
   });
@@ -1264,7 +1281,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     ]);
     expect(text).toContain("skipped 2 provider payment(s) covering 2 invoice(s)");
     expect(text).toContain("1 employer credited row(s), 1 gift row(s) updated, 1 subscription paid event(s)");
-    expect(text).toContain("Pack records have no billing-site stamp; site isolation is unverified");
+    expect(text).toContain("Pack records: 0 stamped test, 0 stamped live, 1 without a billing-site stamp; site isolation is unverified");
     expect(text).not.toMatch(comparisonFinding);
   });
 
@@ -1430,5 +1447,157 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     expect(text).toContain("provider_recon_unavailable");
     expect(text).toContain("provider_recon_truncated");
     expect(text).not.toContain("provider_payment_unrecorded");
+  });
+
+  it("H1h: the coverage line counts stamped test, stamped live and unknown-stamp pack rows and keeps the unverified wording while unknown rows exist", async () => {
+    store.reset([
+      [paymentFulfillments, [
+        payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "test" }),
+        payment({ id: 72, providerEventId: "evt_unknown", providerInvoiceId: "inv_unknown", checkoutIntentId: "intent_unknown", status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: null }),
+      ]],
+      [operationalActivityLogs, [
+        paidEvidence(),
+        paidEvidence({ id: 82, resourceId: "72", metadata: JSON.stringify({ paidAmount: 9900, paidCurrency: "INR", invoiceId: "inv_unknown" }) }),
+      ]],
+    ]);
+    const text = await runDefault([
+      providerPayment(),
+      providerPayment({ id: "txn_unknown", amount: 9900, applications: [{ invoiceId: "inv_unknown", amount: 9900 }] }),
+    ]);
+    expect(text).toContain("Pack records: 1 stamped test, 0 stamped live, 1 without a billing-site stamp; site isolation is unverified");
+    expect(text).not.toMatch(comparisonFinding);
+  });
+
+  it("H1i: with every pack row stamped, the coverage line reports the counts and may say site isolation is verified", async () => {
+    store.reset([[paymentFulfillments, [payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "test" })]]]);
+    const text = await runDefault([providerPayment({ amount: 9900, applications: [{ invoiceId: "inv_paid", amount: 9900 }] })]);
+    expect(text).toContain("Pack records: 1 stamped test, 0 stamped live, 0 without a billing-site stamp; site isolation is verified");
+    expect(text).not.toContain("site isolation is unverified");
+    expect(text).not.toMatch(comparisonFinding);
+  });
+
+  it("H1j: a pack row stamped with another site than the check reads is a site mismatch, never compared or counted as a receipt", async () => {
+    store.reset([
+      [paymentFulfillments, [payment({ status: "credited", reconciliationReason: null, creditedAt: paidAt, billingSite: "live" })]],
+      [operationalActivityLogs, [paidEvidence()]],
+    ]);
+    const text = await runDefault();
+    expect(text).toContain("provider_recon_site_mismatch: pack payment #71 (intent_paid) is stamped live, but this check reads the test site fixture-test; it was not compared");
+    expect(text).toContain("1 site mismatch(es)");
+    expect(text).toContain("skipped 1 provider payment(s) covering 1 invoice(s)");
+    expect(text).not.toContain("provider_payment_unrecorded");
+  });
+});
+
+describe("MONEY-check-unmatched-refund-scan: unmatched refunds over the in-memory database (D-803)", () => {
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const refundLog = (id: number, over: Record<string, unknown> = {}) => ({
+    id, actorUserId: null, action: "billing.refund_needs_review", outcome: "failure",
+    resourceType: "chargebee_invoice", resourceId: `inv_${id}`, companyDomain: null,
+    metadata: JSON.stringify({ eventId: `ev_${id}`, reason: "refund_unmatched", paymentId: null }),
+    createdAt: new Date("2026-10-18T11:00:00Z"), ...over,
+  });
+  const parkedRefund = (id: number) => refundLog(id, {
+    resourceType: "payment_fulfillment", resourceId: String(id),
+    metadata: JSON.stringify({ reason: "refund_partial", eventId: `ev_${id}`, invoiceId: `inv_${id}`, refundAmount: 500, refundCurrency: "INR", amount: 9900, currency: "INR", tokenCount: 4 }),
+  });
+
+  it("reports only invoice-level rows with no positive paymentId, never a payment-level parked refund", async () => {
+    store.reset([[operationalActivityLogs, [
+      // A matched refund parked for review: payment-level row, metadata without paymentId (server/db.ts park()).
+      parkedRefund(1),
+      // The invoice-level unmatched marker: resourceType chargebee_invoice, paymentId null.
+      refundLog(2),
+      // An invoice-level matched row: paymentId 7.
+      refundLog(3, { metadata: JSON.stringify({ eventId: "ev_3", reason: "refund_partial", paymentId: 7 }) }),
+    ]]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #2 (inv_2");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #3");
+  });
+
+  it("still reports an unmatched refund written after 500 matched rows", async () => {
+    const rows = Array.from({ length: 500 }, (_, index) => parkedRefund(index + 1));
+    rows.push(refundLog(501));
+    store.reset([[operationalActivityLogs, rows]]);
+    const { deps, sent } = makeDeps({ listUnmatchedRefunds });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "2026-10-18T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("unmatched refund: log #501 (inv_501");
+    expect(sent[0]!.text).not.toContain("unmatched refund: log #1 ");
+  });
+});
+
+describe("MONEY-check-remaining-page-scans: the three remaining scans past the first 50 candidates over the in-memory database", () => {
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const demoLedgerRow = (id: number, userId: number) => ({
+    id, userId, role: "job_seeker", tokenCount: 1, kind: "purchase", referenceType: "chargebee_invoice",
+    referenceId: `demo-test:inv_${id}`, createdAt: new Date("2026-10-18T11:00:00Z"),
+  });
+  const parkedRow = (id: number) => ({
+    id, provider: "chargebee", providerEventId: `evt_parked_${id}`, providerInvoiceId: null, providerHostedPageId: null,
+    checkoutIntentId: null, userId: 1, role: "job_seeker", tokenCount: 1, amount: 9900, currency: "INR",
+    status: "requires_review", reconciliationReason: "unmatched", lastCheckedAt: null, creditedAt: null,
+    createdAt: new Date("2026-10-18T11:00:00Z"),
+  });
+  const legacyWalletRow = (id: number, plan: "pro" | "max" = "pro") => ({
+    id, userId: id + 100, role: "job_seeker", plan, subscriptionCurrentTermEnd: new Date(NOW.getTime() + 10 * DAY),
+  });
+
+  it("reports a non-demo TEST-marked ledger row after 50 expected demo-seeker rows", async () => {
+    store.reset([
+      [users, [
+        { id: 1, email: `  ${DEMO_TEST_BILLING_EMAIL.toUpperCase()}  ` },
+        { id: 2, email: "real@example.com" },
+      ]],
+      [tokenTransactions, [
+        ...Array.from({ length: 50 }, (_, index) => demoLedgerRow(index + 1, 1)),
+        demoLedgerRow(51, 2),
+      ]],
+    ]);
+    const { deps, sent } = makeDeps({ listDemoTestLedgerRows });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "money-check-remaining-page-scans-demo" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("demo_test_ledger_on_non_demo_account: ledger row #51 (user #2, purchase)");
+    expect(sent[0]!.text).not.toContain("ledger row #1 ");
+  });
+
+  it("reports a parked requires_review payment after 50 older parked payments", async () => {
+    store.reset([[paymentFulfillments, [
+      ...Array.from({ length: 50 }, (_, index) => parkedRow(index + 1)),
+      parkedRow(51),
+    ]]]);
+    const { deps, sent } = makeDeps({ listParkedPayments });
+    await createDailyMoneyCheck(deps)({ nowMs: KIT_NOW, windowKey: "money-check-remaining-page-scans-parked" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("parked payment: #51 ");
+    expect(sent[0]!.text.split("\n").filter(line => line.startsWith("parked payment:")).length).toBeLessThanOrEqual(FINDINGS_PREVIEW_LIMIT);
+  });
+
+  it("reports a legacy pro/max wallet with an active term after 50 older matching wallets", async () => {
+    store.reset([[tokenBalances, [
+      ...Array.from({ length: 50 }, (_, index) => legacyWalletRow(index + 1)),
+      legacyWalletRow(51, "max"),
+    ]]]);
+    const { deps, sent } = makeDeps({ listLegacyPlanWallets });
+    await createDailyMoneyCheck(deps)({ nowMs: NOW.getTime(), windowKey: "money-check-remaining-page-scans-legacy" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("legacy plan wallet: wallet #51 (job_seeker, max)");
+    expect(sent[0]!.text.split("\n").filter(line => line.startsWith("legacy plan wallet:")).length).toBeLessThanOrEqual(FINDINGS_PREVIEW_LIMIT);
   });
 });

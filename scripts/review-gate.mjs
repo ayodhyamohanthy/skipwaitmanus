@@ -30,9 +30,9 @@ import { bugIssueTaskFromBranch, modelOf, parseMarker, reviewLockOf, slugOf } fr
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { z } from "zod";
 import { INDEPENDENT_REVIEW_REQUIRED, NO_REVIEW_NOTICE } from "./sessionPolicy.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 
-
-const ASSIGNMENTS = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
 export const REVIEW_GATE_FAIL = "Tier 1: this head has no independent passing review (D-074, D-151). Run node scripts/next-task.mjs to get a review.";
 
 /** GATE-tier-floor (D-212): a declared Tier 2 row whose changed paths compute Tier 1 (money, sign-in, privacy). */
@@ -102,7 +102,7 @@ export function reviewGateViolation({
   if (computed !== 1 && !backstop) return null;
   // The higher of the two, by path (D-212): the message says which paths raised it and the cure.
   const raised = declared !== 1
-    ? `${TIER_FLOOR_FAIL} ${tierReasonPaths(changedPaths).map(path => `\`${path}\``).join(", ")}, which are Tier 1 (D-212). It needs an independent pass on its head; correct the row's tier in docs/plans/assignments.json (any session, D-200 (2)).`
+    ? `${TIER_FLOOR_FAIL} ${tierReasonPaths(changedPaths).map(path => `\`${path}\``).join(", ")}, which are Tier 1 (D-212). It needs an independent pass on its head; correct the row's tier in its row file under docs/plans/rows/ (any session, D-200 (2)).`
     : REVIEW_GATE_FAIL;
   const stage = lockMarkers.filter(m => m && m.id === task.id && m.verb !== "Heartbeat");
   const last = stage.at(-1);
@@ -353,14 +353,14 @@ export function runReviewGate({ local = false } = {}) {
       externalContext = /(?:^|\n)(?:provenance|execution)(?: |$)/m.test(git(["log", "-n", "1000", "--format=%b", "HEAD"]))
         || (() => {
           const registry = JSON.parse(git(["show", "origin/main:docs/model-provenance.json"]));
-          const tasks = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]))?.tasks;
+          const tasks = readRowRegisterAt(git(["rev-parse", "origin/main"]))?.tasks;
           const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
           const task = findGateRow(tasks, branch);
           return Boolean(task && registry.routes?.some(r => r.taskId === task.id));
         })();
     } catch { /* The work-history probe still detects an external branch when main is absent. */ }
     ensureOriginMainHistory();
-    const tasks = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]))?.tasks;
+    const tasks = readRowRegisterAt(git(["rev-parse", "origin/main"]))?.tasks;
     if (!Array.isArray(tasks)) {
       console.warn("review-gate: origin/main task list has an unknown structure.");
       return externalContext || mergeGroup ? 1 : 0;

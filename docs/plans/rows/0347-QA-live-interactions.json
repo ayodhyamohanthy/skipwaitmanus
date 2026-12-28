@@ -1,0 +1,19 @@
+{
+  "id": "QA-live-interactions",
+  "title": "Signed-in live QA opens the account menu on every signed-in route at 1280 and 390 and fails when Sign out is not offered, so dead controls file a bug issue (D-412 (7)(a), D-409)",
+  "row": "D-212",
+  "packet": "docs/plans/QA-live-interactions.md",
+  "tier": 2,
+  "lane": "qa-live-interactions",
+  "branch": "agent/queue/qa-live-interactions",
+  "status": "done",
+  "syncedTo": "D-412",
+  "dependsOn": [],
+  "owns": [
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "docs/plans/QA-live-interactions.md"
+  ],
+  "note": "Owner, Nov 27: QA must catch bugs and file issues for agents. Clicks only the account menu and Escape; never signs out, never /admin, no money.",
+  "epic": "D-212"
+}

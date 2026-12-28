@@ -1,19 +1,21 @@
-// Goal /reset-password (D-048-p3-signin, packet section 6 step 4). The same
-// three server routes as the kit page: GET /api/auth/password/reset/verify to
-// check the link, POST /api/auth/password/reset/confirm to finish, and the
-// server's three password rules. The token is read once from the address bar,
+// Goal /reset-password (D-048-p3-signin, packet section 6 step 4).
+// A token opens the form; POST /api/auth/password/reset/confirm validates it
+// and applies the server's rules. The token is read once from the address bar,
 // kept in memory and never rendered, logged or put in a link (section 4 rule
 // 10). The done panel says only what the server did: the confirm route signs
 // other sessions out and grants none, so this page never says "You're signed
 // in" (section 3 rule 7, section 4 rule 7).
 import { Check, Circle, CircleAlert, Eye, EyeOff } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
+import { apiFetch } from "@/lib/apiFetch";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
+import { referrerForgotPasswordHref, referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { seekerForgotPasswordHref, seekerSignInHref } from "@/lib/seekerPasswordReturn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -55,6 +57,11 @@ export default function GoalResetPassword() {
 }
 
 function OrdinaryResetPassword() {
+  const params = new URLSearchParams(useSearch());
+  const referrerIntent = params.get("intent") === "referrer";
+  const returnTo = safeReturnTo(params.get("returnTo"));
+  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : seekerSignInHref(params.get("returnTo"));
+  const newLinkHref = referrerIntent ? referrerForgotPasswordHref(returnTo) : seekerForgotPasswordHref(params.get("returnTo"));
   const [token] = useState(tokenFromUrl);
   const [linkState, setLinkState] = useState<LinkState>(() => (token ? "checking" : "invalid"));
   const [expiredReason, setExpiredReason] = useState("");
@@ -66,15 +73,8 @@ function OrdinaryResetPassword() {
   const [busy, setBusy] = useState(false);
 
   const checkLink = useCallback(async (signal: { active: boolean }) => {
-    setLinkState("checking");
-    try {
-      const response = await fetch(`/api/auth/password/reset/verify?token=${encodeURIComponent(token)}`, { credentials: "include" });
-      const payload: unknown = await response.json().catch(() => ({}));
-      const valid = response.ok && Boolean(payload && typeof payload === "object" && (payload as { valid?: unknown }).valid === true);
-      if (signal.active) setLinkState(valid ? "valid" : "invalid");
-    } catch {
-      if (signal.active) setLinkState("unreachable");
-    }
+    // The confirmation endpoint validates the token; do not preflight a retired URL.
+    if (signal.active && token) setLinkState("valid");
   }, [token]);
 
   useEffect(() => {
@@ -96,7 +96,7 @@ function OrdinaryResetPassword() {
     if (!rulesPass || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/reset/confirm", {
+      const response = await apiFetch("/api/auth/password/reset/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -135,7 +135,7 @@ function OrdinaryResetPassword() {
       <GoalNextStep>
         <h2 className="mt-3 text-g-label text-g-ink">This link has expired or was already used</h2>
         <p className="mt-1 text-g-meta text-g-ink-2">{expiredReason || "Reset links work for 1 hour, once. Request a new one and use the newest email."}</p>
-        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href="/forgot-password">Send a new link</Link></GoalButton>
+        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href={newLinkHref}>Send a new link</Link></GoalButton>
       </GoalNextStep>
     );
   } else if (done) {
@@ -143,7 +143,7 @@ function OrdinaryResetPassword() {
       <GoalNextStep>
         <h2 className="mt-3 text-g-label text-g-ink">Reset complete</h2>
         <p className="mt-1 text-g-meta text-g-ink-2">Every device signed in to this account was signed out for safety. Sign in again to continue.</p>
-        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href="/sign-in">Go to sign in</Link></GoalButton>
+        <GoalButton variant="primary" asChild className="mt-4 w-full"><Link href={signInHref}>Go to sign in</Link></GoalButton>
       </GoalNextStep>
     );
   } else {
@@ -180,7 +180,7 @@ function OrdinaryResetPassword() {
   }
 
   return (
-    <GoalAuthFrame screen="reset-password" page="reset-password" goalLine={GOAL_PAGE.goalLine} back={{ href: "/sign-in", label: "Back to sign in" }}>
+    <GoalAuthFrame screen="reset-password" page="reset-password" goalLine={GOAL_PAGE.goalLine} back={{ href: signInHref, label: "Back to sign in" }}>
       <div className="mt-8">{body}</div>
     </GoalAuthFrame>
   );

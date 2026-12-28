@@ -29,3 +29,14 @@ Evidence:
 - Draft #2832 ran these e2e commits with the typeahead on: run 50028428800, 775 passed, 2 skipped, with the place field on screen in its `mobile-v2-captures` artifact.
 - `companyOutcomes.test.tsx` fails 9/9 before the fix and passes 9/9 after.
 - No product code changes.
+
+## Status
+
+- FIX-red-main-install-bar-outcomes: done — `45e94e29e` — Claude Code · db76 — 2026-12-24 — verification re-sync (D-986). [#2859](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2859) (the PR #2837 carrier) merged as `45e94e29e`.
+  - **Its own main run** [50046612551](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50046612551) passed the unit shards but failed e2e prepare before any test ran: `0139_referral_drives.sql: ERROR 3141 ... json_extract`. That failure belongs to the migration, not to this row.
+  - **The row's acceptance is tests and CI only, with no live leg.** Both named failures stay fixed on current main run [51490662853](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51490662853) (`6d79cfe71`), where all four e2e shards and the unit tests passed.
+  - **Details:**
+    - `.github/workflows/ci.yml` still sets `VITE_COMPANY_TYPEAHEAD: "true"` for `e2e journeys`.
+    - The `mobile-install-everyone.e2e.ts` cases at 320x568 pass (Android Chrome :181 and :204, iPhone Safari :252).
+    - `companyOutcomes.test.tsx` passes in the green unit shard. Its pre-SEO pin was later replaced by `f358533c8` (Refs #2844), which keeps the fix's intent.
+

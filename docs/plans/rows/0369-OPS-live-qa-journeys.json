@@ -1,0 +1,32 @@
+{
+  "id": "OPS-live-qa-journeys",
+  "title": "Signed-in live QA proves the wallet, document privacy and send/claim/accept/withdraw rules on skipwait.me with the two demo accounts only, never a payment (D-389)",
+  "row": "D-212",
+  "packet": "docs/plans/OPS-live-qa-journeys.md",
+  "tier": 1,
+  "lane": "live-qa-journeys",
+  "branch": "agent/queue/ops-live-qa-journeys-proof-6155",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [
+    "OPS-live-qa-hardening",
+    "QA-sandbox-requests",
+    "P0-sandbox-isolation"
+  ],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/live-qa-journeys.mjs",
+    "scripts/liveQaJourneys.test.ts",
+    "scripts/liveQaJourneyContracts.mjs",
+    "scripts/liveQaJourneyContracts.test.ts",
+    "scripts/liveQaJourneyBrowser.mjs",
+    "scripts/liveQaJourneyHarness.ts",
+    "scripts/liveQaSignedIn.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/OPS-live-qa-journeys.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-373 (6): implementation PR #1697 repairs sandbox routing, strict response/keyed-ledger proof, failure cleanup and capture failures on the former acceptance carrier. Preserve that implementation history and keep this existing row todo on this fresh proof branch so the code merge cannot release LAUNCH-live-qa. Normal picker claim is required before acceptance work. Completion still requires one successful manual live-qa.yml mode=journeys run on the landed runner, exact tested web/API SHAs, sanitized transition/ledger/cleanup results and inspected 1280/390 captures. PR #1540 must not land first (D-390). Only the two demo identities and protected workflow secrets; shared live-qa concurrency; no public opportunity, real recipient, admin, payment/provider call, product money/login rule or production-setting change. Checked through D-414; fixture success is not live acceptance.",
+  "epic": "D-212"
+}

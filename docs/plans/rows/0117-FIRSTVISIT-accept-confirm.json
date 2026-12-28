@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-accept-confirm",
+  "title": "Accepting a request needs a confirm step; the 'A' key can no longer accept and reveal names instantly",
+  "tier": 1,
+  "lane": "firstvisit-accept-confirm",
+  "branch": "agent/queue/firstvisit-accept-confirm",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/components/goal/GoalDecisionBar.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/components/goal/GoalDecisionBar.test.tsx"
+  ],
+  "note": "Packet §2.20."
+}

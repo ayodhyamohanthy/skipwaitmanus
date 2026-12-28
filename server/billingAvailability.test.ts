@@ -85,3 +85,37 @@ describe("billing availability", () => {
     expect(await availablePriceIds(prices, { credentials, lookup: async () => liveStart })).toEqual(new Set([start.itemPriceId]));
   });
 });
+
+describe("a retired item price is not a disagreement (billing-noise)", () => {
+  const catalogWarnings = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(call => String(call[0]).includes("does not match the catalog"));
+
+  it("stays silent for an archived price and still says missing, because it can never be sold", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const archived: ProviderItemPrice = { ...liveStart, status: "archived", price: 100 } as ProviderItemPrice;
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => archived })).resolves.toBe("missing");
+    expect(catalogWarnings(warn)).toEqual([]);
+  });
+
+  it("still warns for an active price that disagrees, and carries both sides", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const wrong: ProviderItemPrice = { ...liveStart, price: 100 } as ProviderItemPrice;
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => wrong })).resolves.toBe("missing");
+    const call = catalogWarnings(warn)[0];
+    expect(call).toBeTruthy();
+    expect(call?.[1]).toEqual({
+      itemPriceId: start.itemPriceId,
+      expected: { currency: start.currency, amount: start.amount },
+      actual: { currency: liveStart.currency_code, price: 100, status: "active" },
+    });
+  });
+
+  it("says available and warns about nothing when an active price matches", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    clearPriceAvailabilityCache();
+    await expect(itemPriceAvailability(start, { credentials, lookup: async () => liveStart })).resolves.toBe("available");
+    expect(catalogWarnings(warn)).toEqual([]);
+  });
+});

@@ -19,6 +19,7 @@ import {
 import { OPEN_REFERRAL_LIMITS, OPEN_REFERRAL_POLICY_VERSION, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { openReferralCountries, openReferralCountryName } from "./OpenToReferralsCountries";
 import { completeOpenReferralPreview, openReferralSelectionBody } from "./OpenToReferralsModel";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 const STATE_PATH = "/api/open-referrals/seeker/state";
 const OPTIONS_PATH = "/api/open-referrals/seeker/options";
@@ -81,7 +82,7 @@ async function postOpenReferral<T>(path: string, body: unknown, fetchToken: Toke
   try {
     response = await fetch(path, {
       method: "POST", credentials: "include", headers: await authHeaders(fetchToken, true),
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(body), signal: timeoutSignal(30_000),
     });
   } catch {
     throw new Error(UNREACHABLE);
@@ -468,7 +469,7 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
           <p className="text-g-label text-g-ink">Let other verified employees at {name} find you too?</p>
           <p className="mt-1 text-g-meta text-g-ink-2">Choose companies and roles. They see only a short anonymous card, never your name or resume.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <GoalButton variant="outline" size="sm" onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
+            <GoalButton variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={editorOpen} onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
             <GoalButton variant="ghost" size="sm" onClick={() => { setDismissed(true); }}>Not now</GoalButton>
           </div>
         </div>

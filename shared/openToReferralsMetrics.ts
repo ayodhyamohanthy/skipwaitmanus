@@ -28,7 +28,7 @@ export const openReferralMetricsSnapshotSchema = z.strictObject({
   requests: z.array(z.strictObject({ id, seekerPersonId: id, companyId: id, createdAt: utc, firstVisibleAt: utc.nullable() })).nullable(),
   transitions: z.array(z.strictObject({
     id, requestId: id, actorPersonId: id, operationKey: z.string().min(1).max(120),
-    action: z.enum(["approve", "review", "pass", "claim", "other"]), resultingStatus: z.enum(["approved", "other"]), createdAt: utc,
+    action: z.enum(["approve", "review", "pass", "decline", "claim", "other"]), resultingStatus: z.enum(["approved", "other"]), createdAt: utc,
   })).nullable(),
   // No such durable exposure/request-to-consent source exists yet: the real adapter must return null.
   prompts: z.array(z.strictObject({ personId: id, requestId: id, consentId: id.nullable(), createdAt: utc })).nullable(),

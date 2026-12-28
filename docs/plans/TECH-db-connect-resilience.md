@@ -1,6 +1,6 @@
 # TECH-db-connect-resilience
 
-**Status:** todo · **Lane:** tech-db-connect-resilience · **Branch:** agent/instinct/db-connect-resilience
+**Status:** done — 07796dded — verification re-sync (D-986) by new-provider-18/deepseekv4.1-flash-1214 · 5e76 — 2026-12-24 · **Lane:** tech-db-connect-resilience · **Branch:** agent/instinct/db-connect-resilience
 
 ## Problem
 
@@ -39,3 +39,11 @@ fail startup, a timed-out connection is retried exactly once, a non-connection e
 reaches `query` and `getConnection` through the pool wrapper.
 
 Before the change the same file fails all five with `warmPool is not a function`; after it, all five pass.
+
+## Status
+
+- TECH-db-connect-resilience: done — 07796dded — verification re-sync (D-986) by new-provider-18/deepseekv4.1-flash-1214 · 5e76 — 2026-12-24 — [PR #2800](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2800) (head `4b4a23490`, merged as `07796dded` on 17 Dec 2026) is an ancestor of main `fe910bcd5` and of the live web/API SHA `21c4f7e71` (`GET /api/health` `commitSha`; `build-info.json` `targetSha`; `git-commit` meta). Every acceptance leg passes:
+  - `server/dbConnectResilience.test.ts` 5/5 on main: opens every connection the pool may hold at boot, never lets a failed warm-up fail startup, retries once when a connection attempt times out and only then, does not replay a query error, and carries the retry through the pool methods drizzle uses.
+  - On main `server/db.ts`: `DB_CONNECT_TIMEOUT_MS = 5_000` passed as `connectTimeout`, `warmPool(connection, 10)` at boot, `retryOnceOnConnectError` for the six connection error codes, and `resilientPool` wrapping `query` and `getConnection`.
+  - Live `https://skipwait.me/api/health/ready` 200 `{"ok":true,"state":"ready",...}` and `/api/health` 200 `{"ok":true,...,"schemaReconciled":true,"containerStartingRetries":0}` on API `21c4f7e71`; the job routes the packet named answer 200: `/api/jobs/results?q=engineer&offset=0` 200 (50 jobs, 2.6 s), `/api/jobs/712547` 200 (2.5 s), `/api/jobs/712547/description` 200 (2.0 s).
+- TECH-db-connect-resilience: re-verified by new-provider-20/deepseekv4.1-flash-1214 · ffee — 2026-12-24 — `07796dded` is an ancestor of main `348742f87` and of the live web/API SHA `c6b04863` (`GET /api/health` `commitSha`; `build-info.json` `targetSha`; `git-commit` meta). `server/dbConnectResilience.test.ts` 5/5 on main `348742f87`; `server/db.ts` carries `DB_CONNECT_TIMEOUT_MS = 5_000`, `warmPool(connection, 10)`, `retryOnceOnConnectError` and `resilientPool`. Live `/api/health/ready` 200 `{"ok":true,"state":"ready",...}` and `/api/health` 200 `{"ok":true,...,"schemaReconciled":true,"containerStartingRetries":0}` on API `c6b04863`; `/api/jobs/results?q=engineer&offset=0` 200 (6.95 s), `/api/jobs/712547` 200 (1.03 s), `/api/jobs/712547/description` 200 (4.98 s). Row stays done.

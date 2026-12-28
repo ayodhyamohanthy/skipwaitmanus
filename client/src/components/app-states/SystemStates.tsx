@@ -39,15 +39,15 @@ export function StatusBanner({ icon, children }: { icon: ReactNode; children: Re
   );
 }
 
-const CHUNK_LOAD_FAILURE = /dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed/i;
 
 /**
  * A lazy route whose module failed to download keeps that rejection cached, so
  * resetting the boundary would throw again at once. Only a reload recovers it.
  */
-export function needsReload(error: unknown): boolean {
-  return error instanceof Error && (error.name === "ChunkLoadError" || CHUNK_LOAD_FAILURE.test(error.message));
-}
+// The predicate itself lives in lib/staleChunkError so that lib/lazyWithReload does not pull this module into every
+// page's import graph; the definition stays single and this name keeps its existing callers working.
+import { needsReload } from "@/lib/staleChunkError";
+export { needsReload };
 
 /** Root error screen: wordmark, reassurance, Try again and Go home. Never shows the raw error. */
 export function ErrorScreen({ screen, onRetry }: { screen: string; onRetry: () => void }) {

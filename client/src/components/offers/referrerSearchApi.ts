@@ -10,6 +10,7 @@ import {
   type ReferrerSearchVisibilityInput,
 } from "@shared/referrerSearch";
 import { readApiJson } from "@/lib/apiResponse";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 export type TokenSource = () => Promise<string | null | undefined>;
 
@@ -112,7 +113,7 @@ async function send(path: string, init: RequestInit, fetchToken: TokenSource, fa
       ...init,
       credentials: "include",
       headers: { ...(init.body ? { "Content-Type": "application/json" } : {}), ...(await authHeaders(fetchToken, false)), ...(init.headers ?? {}) },
-      signal: init.signal ?? AbortSignal.timeout(30_000),
+      signal: init.signal ?? timeoutSignal(30_000),
     });
   } catch {
     throw new ReferrerSearchApiError(null, NETWORK_ERROR);

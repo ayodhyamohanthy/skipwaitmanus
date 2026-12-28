@@ -10,7 +10,7 @@ const ORIGIN = "https://skipwait.me";
 const referrerPaths = [
   "/refer", "/refer/acme/teammate", "/referrer", "/referrer/impact",
   "/referrer-home", "/referrer-setup", "/verify", "/queue", "/queue/review",
-  "/post-opportunity", "/email-review/link",
+  "/post-opportunity", "/email-review/link", "/drives/new", "/verified-history",
 ];
 const quietPaths = [
   "/ask", "/ask/draft", "/request", "/start", "/r/token", "/fast/code",
@@ -61,6 +61,14 @@ describe("D-510 device prompt audience", () => {
 
   it.each(unsafeReturns)("never turns a referrer route into a Google audience for returnTo=%j", returnTo => {
     for (const path of referrerPaths) expect(surface(path, returnSearch(returnTo), "seeker")).toBe("referrer");
+  });
+
+  it("classifies the live referrer routes /drives/new and /verified-history as referrer", () => {
+    for (const path of ["/drives/new", "/verified-history"]) {
+      expect(surface(path)).toBe("referrer");
+      expect(surface(path, "?intent=seeker", "seeker")).toBe("referrer");
+      expect(surface(path, "", "seeker")).toBe("referrer");
+    }
   });
 
   it("uses the live role selection even when the sign-in URL does not change", () => {
@@ -117,6 +125,7 @@ describe("D-510 device prompt audience", () => {
     "/queueing", "/referrers", "/referrer-homeward", "/referrer-setup-guide", "/verification",
     "/refer-a-friend", "/post-opportunities", "/email-reviews", "/requests", "/starter",
     "/rsvp", "/fastest", "/administrator", "/reviewers", "/management", "/forgotten",
+    "/drives", "/drives/newer", "/verified-history-x",
   ])("matches exact path boundaries, not %s", path => {
     expect(surface(path)).toBe("seeker");
     expect(surface("/sign-in", returnSearch(path))).toBe("seeker");

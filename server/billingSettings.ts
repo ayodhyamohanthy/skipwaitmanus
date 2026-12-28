@@ -46,11 +46,13 @@ export function employerSponsorshipEnabled(env: BillingEnv = process.env): boole
 }
 
 /**
- * RETIRED (D-127, owner Oct 21 2026, supersedes D-079): free monthly credits
- * are never gated on card validation at sign-up; validation belongs to the
- * first purchase. No live code reads this flag; it remains only so historical
- * env entries do not confuse operators. Do not reintroduce the gate without a
- * new owner decision.
+ * D-219 (3) rule, restored live by D-1259: Free monthly credits require a
+ * verified card. This is the real switch, declared at wrangler.jsonc:121 and
+ * passed through src/worker.ts; its default and the wrangler value stay true.
+ * On: a Free job_seeker cycle without cardValidatedAt opens locked (allowance
+ * 0, no plan_grant row) until grantFreeCycleOnValidationTx grants the same
+ * month once. Off: D-127's sign-up allowance (3 credits, no card) is unchanged;
+ * paid plans never read it for their cycle.
  */
 export function freeCreditsRequireCardValidation(env: BillingEnv = process.env): boolean {
   return flag(env, "FREE_CREDITS_REQUIRE_CARD_VALIDATION");

@@ -53,14 +53,14 @@ describe("Goal /invite signed-out", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("routes invite-mode sign-in through the work-email OTP href only", async () => {
+  it("routes invite-mode sign-in through the employer-policy door only", async () => {
     authState.isSignedIn = false;
     search.value = "mode=invite";
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Invite />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(`/sign-in?intent=referrer&returnTo=${encodeURIComponent("/invite?mode=invite")}`);
+    expect(link.getAttribute("href")).toBe(`/refer?returnTo=${encodeURIComponent("/invite?mode=invite")}`);
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -186,6 +186,29 @@ describe("Goal /invite invite panel", () => {
     const shown = await panel.findByText(/\/verify\?invite=r11-abcdef01/);
     expect(shown.textContent).toMatch(/\/verify\?invite=r11-abcdef01$/);
     expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toContain(encodeURIComponent(`${window.location.origin}/verify?invite=r11-abcdef01`));
+  });
+
+  it("gives the invite page's back links a 44px phone target (D-1364)", async () => {
+    search.value = "mode=invite";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+    renderWithQuery(<Invite />);
+    expect((await screen.findByRole("link", { name: "Back to referrer home" })).className).toContain("max-gdesk:min-h-11");
+    cleanup();
+    search.value = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ok(DIRECTORY)));
+    renderWithQuery(<Invite />);
+    expect((await screen.findByRole("link", { name: "Back to explore" })).className).toContain("max-gdesk:min-h-11");
+  });
+
+  // REFER-invite-copy-target (D-1470): the icon-only copy/share button beside the personal link must keep
+  // a 44x44 phone box (the icon 16px + 2x10px padding + 2px border is 38px wide without it).
+  it("gives the icon-only invite copy/share button a 44x44 phone target (D-1470)", async () => {
+    search.value = "mode=invite";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+    renderWithQuery(<Invite />);
+    const button = await screen.findByRole("button", { name: "Copy invitation link" });
+    expect(button.className).toContain("max-gdesk:min-w-11");
+    expect(button.className).toContain("max-gdesk:h-11");
   });
 
   it("shows a retryable error instead of the generic /verify when a legacy locked payload arrives", async () => {

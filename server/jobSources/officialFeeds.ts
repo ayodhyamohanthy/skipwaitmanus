@@ -25,6 +25,9 @@ export const JOBTECH_REQUEST_GAP_MS = 1000;
 export const jobTechEmployerSchema = z.string().trim().min(2).max(120)
   .refine(value => !/[\u0000-\u001f]/.test(value), "Use the employer's name");
 
+/** The API's employer= filter is a text search; compare the employer it names with the requested one. */
+const employerKey = (value: string): string => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+
 const jobTechLabelSchema = z.object({ label: z.string().nullable().optional() }).passthrough();
 /** One JobSearch hit: the fields the catalog reads; every other field the API sends is left unread. */
 export const jobTechHitSchema = z.object({
@@ -97,8 +100,11 @@ export async function waitJobTechGap(now: () => number = Date.now, sleep: (ms: n
 
 /**
  * One employer's open jobs from Sweden's JobTech JobSearch API, every page read in order until the list is
- * complete. A read that cannot finish (a page that fails, or more pages than one read takes) returns no jobs at
- * all, so a partial list never replaces a good one; a hit that names no employer is dropped.
+ * complete. The API's employer= filter is a text search, so only hits naming exactly this employer (ignoring
+ * case and repeated spaces) are returned: a fuzzy match such as "Hänvisning till Arbetsförmedlingen" or
+ * "Kriminalvården" must not be written under the requested company. A read that cannot finish (a page that
+ * fails, or more pages than one read takes) returns no jobs at all, so a partial list never replaces a good
+ * one; a hit that names no employer is dropped.
  */
 export async function fetchJobTechJobs(
   employer: string,
@@ -106,6 +112,7 @@ export async function fetchJobTechJobs(
 ): Promise<FetchJobBoardResult> {
   const name = jobTechEmployerSchema.safeParse(employer);
   if (!name.success) return { ok: false, reason: "invalid_input" };
+  const requestedEmployer = employerKey(name.data);
   const jobs: NormalizedCatalogJob[] = [];
   let bytes = 0;
   for (let page = 0; page < JOBTECH_MAX_PAGES; page += 1) {
@@ -121,6 +128,7 @@ export async function fetchJobTechJobs(
     if (!parsed.success) return { ok: false, reason: "invalid_payload" };
     for (const hit of parsed.data.hits) {
       if (hit.removed === true) continue;
+      if (employerKey(hit.employer?.name ?? "") !== requestedEmployer) continue;
       const job = jobTechCatalogJob(hit);
       if (job) jobs.push(job);
     }

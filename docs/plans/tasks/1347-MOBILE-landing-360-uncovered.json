@@ -1,0 +1,21 @@
+{
+  "id": "MOBILE-landing-360-uncovered",
+  "title": "No e2e journey runs at 360 wide, so the landing front door and the phone layout are untested at the width where the menu panel hung off the left edge and the install bar covered the first job row",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-landing-360-uncovered.md",
+  "tier": 2,
+  "lane": "mobile-landing-360-uncovered",
+  "branch": "agent/queue/mobile-landing-360-uncovered",
+  "status": "todo",
+  "syncedTo": "D-1019",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "e2e/mobile-install-release.e2e.ts",
+    "docs/plans/MOBILE-landing-360-uncovered.md",
+    "docs/plans/tasks/1347-MOBILE-landing-360-uncovered.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Measured 21 Dec 2026 on main d18064495: the landing-to-search transition is covered at 390x664 and 320x568 by e2e/mobile-app-shell-release.e2e.ts:217 (fills the landing field, clicks Search, asserts /explore and a visible Search companies), and e2e/front-door.e2e.ts covers it at 390x664 alone; grep -rn \"width: 360\" e2e/ client/ scripts/ returns nothing, so no journey runs at 360 at all (the suite uses 390x664, 320x568, 1280x800). 360 is the width where the 17:24 report still saw the Menu panel off the left edge and the install bar covering the first job row. Fix: add 360x780 to the phone viewport loops so the same assertions run there, red first against the current build. No product change in this row beyond whatever makes 360 pass without moving 390 or 320."
+}

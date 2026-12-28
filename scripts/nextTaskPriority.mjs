@@ -2,7 +2,7 @@
  * PICKER-priority (D-509, owner, Dec 10 2026): "i want all items to be automatically priotised as p0,p1,p2
  * priorities automatically and agents should always pick by priority only p0 then p1 then p2".
  *
- * Every open row of docs/plans/assignments.json gets one level on every picker run; nobody hand-sorts the array.
+ * Every open row of the register (docs/plans/rows/, one file per row since D-1267) gets one level on every picker run; nobody hand-sorts the rows.
  * A row takes the highest level whose rule it meets:
  *
  *   P0  live breakage or a blocker on everyone: a note carrying `Fixes release:` or `Fixes incident:`, a title that
@@ -99,7 +99,7 @@ const RELEASE_FIX = /^Fixes release: ([a-f0-9]{40})\s*$/m;
 const INCIDENT_FIX = /^Fixes incident: #([1-9][0-9]*)\s*$/m;
 const P0_TITLE = /^P0(?![A-Za-z0-9])/;
 const RETIREMENT = /^D-048-K-/;
-const DECISION_ID = /^D-\d{3}$/;
+const DECISION_ID = /^D-\d{3,}$/;
 
 /** The override a row carries, or null. An override without the decision that set it is not one (the validator refuses it). */
 const overrideOf = task => (PRIORITY_LEVELS.includes(task?.priority) && DECISION_ID.test(task?.priorityBy ?? "")

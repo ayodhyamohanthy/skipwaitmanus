@@ -10,9 +10,9 @@
 // - The min-3 gate counts DISTINCT ANSWERED ASKS, never events (QA note: one
 //   ask can carry more than one event from the same referrer).
 import { z } from "zod";
-import copy from "../design/goal-ui/content.json" with { type: "json" };
+import { SHARE_IMPACT_COPY } from "./shareImpactCopy";
 
-export const IMPACT_CARD_COPY = copy.shareImpact;
+export const IMPACT_CARD_COPY = SHARE_IMPACT_COPY;
 
 export type ImpactStats = {
   referredThisMonth: number;

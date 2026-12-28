@@ -1,0 +1,162 @@
+{
+ "kind": "synthetic-seo-door-degraded-copy-fixture",
+ "generatedAt": "2026-12-20T05:49:39.230Z",
+ "captures": [
+  {
+   "scenario": "zomato",
+   "variant": "before",
+   "width": 1280,
+   "path": "/companies/zomato.com",
+   "file": "zomato-before-1280.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Zomato How to get a referral at Zomato Browse jobs at Zomato and request a private referral. Verified employees decide whether to refer. Your next step Search for Zomato Jobs at Zomato We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company. Try again Visit Zomato’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Zomato. Work at Zomato? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 1280,
+    "document": 1280,
+    "alert": "We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company.Try again",
+    "primaryHref": "/explore?q=zomato.com",
+    "tryAgainHref": "/companies/zomato.com",
+    "websiteHref": "https://zomato.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "zomato",
+   "variant": "before",
+   "width": 390,
+   "path": "/companies/zomato.com",
+   "file": "zomato-before-390.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Zomato How to get a referral at Zomato Browse jobs at Zomato and request a private referral. Verified employees decide whether to refer. Your next step Search for Zomato Jobs at Zomato We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company. Try again Visit Zomato’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Zomato. Work at Zomato? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 390,
+    "document": 390,
+    "alert": "We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company.Try again",
+    "primaryHref": "/explore?q=zomato.com",
+    "tryAgainHref": "/companies/zomato.com",
+    "websiteHref": "https://zomato.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "zomato",
+   "variant": "after",
+   "width": 1280,
+   "path": "/companies/zomato.com",
+   "file": "zomato-after-1280.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Zomato How to get a referral at Zomato Browse jobs at Zomato and request a private referral. Verified employees decide whether to refer. Your next step Search for Zomato Jobs at Zomato We couldn’t reach Zomato’s careers board just now, so we can’t say yet which jobs it lists. Try again Visit Zomato’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Zomato. Work at Zomato? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 1280,
+    "document": 1280,
+    "alert": "We couldn’t reach Zomato’s careers board just now, so we can’t say yet which jobs it lists.Try again",
+    "primaryHref": "/explore?q=zomato.com",
+    "tryAgainHref": "/companies/zomato.com",
+    "websiteHref": "https://zomato.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "zomato",
+   "variant": "after",
+   "width": 390,
+   "path": "/companies/zomato.com",
+   "file": "zomato-after-390.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Zomato How to get a referral at Zomato Browse jobs at Zomato and request a private referral. Verified employees decide whether to refer. Your next step Search for Zomato Jobs at Zomato We couldn’t reach Zomato’s careers board just now, so we can’t say yet which jobs it lists. Try again Visit Zomato’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Zomato. Work at Zomato? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 390,
+    "document": 390,
+    "alert": "We couldn’t reach Zomato’s careers board just now, so we can’t say yet which jobs it lists.Try again",
+    "primaryHref": "/explore?q=zomato.com",
+    "tryAgainHref": "/companies/zomato.com",
+    "websiteHref": "https://zomato.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "shopify",
+   "variant": "before",
+   "width": 1280,
+   "path": "/companies/shopify.com",
+   "file": "shopify-before-1280.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Shopify How to get a referral at Shopify Browse jobs at Shopify and request a private referral. Verified employees decide whether to refer. Request now · goes to Shopify employees as they join Send your request now. It goes to verified Shopify employees as they join SkipWait, and nothing is spent until one can see it. Your next step Search for Shopify Jobs at Shopify No jobs were returned by this successful careers check. Careers check: 2026-12-20 05:47 UTC. This check covers the checked sources, not every company opening. Visit Shopify’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Shopify. Work at Shopify? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 1280,
+    "document": 1280,
+    "alert": null,
+    "primaryHref": "/explore?q=shopify.com",
+    "tryAgainHref": null,
+    "websiteHref": "https://shopify.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "shopify",
+   "variant": "before",
+   "width": 390,
+   "path": "/companies/shopify.com",
+   "file": "shopify-before-390.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Shopify How to get a referral at Shopify Browse jobs at Shopify and request a private referral. Verified employees decide whether to refer. Request now · goes to Shopify employees as they join Send your request now. It goes to verified Shopify employees as they join SkipWait, and nothing is spent until one can see it. Your next step Search for Shopify Jobs at Shopify No jobs were returned by this successful careers check. Careers check: 2026-12-20 05:47 UTC. This check covers the checked sources, not every company opening. Visit Shopify’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Shopify. Work at Shopify? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 390,
+    "document": 390,
+    "alert": null,
+    "primaryHref": "/explore?q=shopify.com",
+    "tryAgainHref": null,
+    "websiteHref": "https://shopify.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "shopify",
+   "variant": "after",
+   "width": 1280,
+   "path": "/companies/shopify.com",
+   "file": "shopify-after-1280.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Shopify How to get a referral at Shopify Browse jobs at Shopify and request a private referral. Verified employees decide whether to refer. Request now · goes to Shopify employees as they join Send your request now. It goes to verified Shopify employees as they join SkipWait, and nothing is spent until one can see it. Your next step Search for Shopify Jobs at Shopify We can’t read Shopify’s job list yet. Its jobs may be on its own careers site. Careers check: 2026-12-20 05:47 UTC. This check covers the checked sources, not every company opening. Visit Shopify’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Shopify. Work at Shopify? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 1280,
+    "document": 1280,
+    "alert": null,
+    "primaryHref": "/explore?q=shopify.com",
+    "tryAgainHref": null,
+    "websiteHref": "https://shopify.com"
+   },
+   "pageErrors": []
+  },
+  {
+   "scenario": "shopify",
+   "variant": "after",
+   "width": 390,
+   "path": "/companies/shopify.com",
+   "file": "shopify-after-390.png",
+   "facts": {
+    "text": "Skip to main content skipwait.me Companies Shopify How to get a referral at Shopify Browse jobs at Shopify and request a private referral. Verified employees decide whether to refer. Request now · goes to Shopify employees as they join Send your request now. It goes to verified Shopify employees as they join SkipWait, and nothing is spent until one can see it. Your next step Search for Shopify Jobs at Shopify We can’t read Shopify’s job list yet. Its jobs may be on its own careers site. Careers check: 2026-12-20 05:47 UTC. This check covers the checked sources, not every company opening. Visit Shopify’s official website Your name and resume stay private until an employee accepts. No referral is guaranteed. skipwait.me is independent and not affiliated with Shopify. Work at Shopify? Verify your work email to help. Referrers are never paid and never ask you for money. You decide whether to refer, following your employer’s process.",
+    "overflowX": false,
+    "viewport": 390,
+    "document": 390,
+    "alert": null,
+    "primaryHref": "/explore?q=shopify.com",
+    "tryAgainHref": null,
+    "websiteHref": "https://shopify.com"
+   },
+   "pageErrors": []
+  }
+ ],
+ "checks": {
+  "zomatoAfterHonest": true,
+  "zomatoAfterNoBlame": true,
+  "zomatoBeforeOldCopy": true,
+  "shopifyAfterHonest": true,
+  "shopifyAfterNoFalseCheck": true,
+  "shopifyBeforeOldCopy": true,
+  "noOverflow": true,
+  "noPageErrors": true,
+  "alertAndRetryKept": true,
+  "primaryAndWebsiteKept": true
+ }
+}

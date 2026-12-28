@@ -1,7 +1,7 @@
 // FEEDBACK-api (D-472, §6.1): derive the feedback actor from the already-authenticated
 // server identity plus the feedback session's per-request digest. Never from body fields.
 import type { Request } from "express";
-import { feedbackActorDigest, type FeedbackSessionOptions } from "./feedbackSession";
+import { agentFeedbackActorDigest, feedbackActorDigest, type FeedbackSessionOptions } from "./feedbackSession";
 import type { FeedbackActor } from "./feedbackStoreTypes";
 
 export interface ResolvedIdentityLike {
@@ -36,6 +36,27 @@ export function feedbackActorFor(
       verifiedEmail: verifiedEmailOf(identity),
     },
   };
+}
+
+/** The grant owner's own account row, read by the agent route from the server; never from the body. */
+export type AgentFeedbackAccount = {
+  readonly userId: number;
+  readonly canonicalPersonId: number | null;
+  readonly verifiedEmail: string | null;
+};
+
+/**
+ * D-443 (2), D-981 (AGENT-ACT-feedback): the agent route supplies the grant id, the request id
+ * and the grant owner's own account row; the digest binds the request to the grant and the
+ * account is carried as supplied. Never reads identity from the body.
+ */
+export function agentFeedbackActor(
+  grantId: number,
+  clientRequestId: string,
+  account: AgentFeedbackAccount | null,
+  options: FeedbackSessionOptions = {},
+): FeedbackActor {
+  return { actorDigest: agentFeedbackActorDigest(grantId, clientRequestId, options), account };
 }
 
 /** Admin feedback surfaces require the administrator role on the resolved session identity. */

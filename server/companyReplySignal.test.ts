@@ -22,7 +22,7 @@ const ask = (id: number, jobId: number, visibleAt: Date | null = VISIBLE): Row =
 });
 const decided = (id: number, requestId: number, action: string, at: Date, revision = 1, actorUserId = 1): Row => ({
   id, referralRequestId: requestId, operationKey: `${action}:${requestId}:${id}`, actorUserId, action,
-  fromStatus: "pending", resultingStatus: action === "approve" ? "approved" : "pending", resultingRevision: revision, createdAt: at,
+  fromStatus: "pending", resultingStatus: action === "approve" ? "approved" : action === "decline" ? "declined" : "pending", resultingRevision: revision, createdAt: at,
 });
 const user = (id: number, overrides: Row = {}): Row => ({
   id, openId: `open-${id}`, canonicalPersonId: null, name: `User ${id}`, email: `user${id}@example.com`,
@@ -75,6 +75,13 @@ describe("loadCompanyReplySignal", () => {
   it("counts a claimed-review approval as a decision beside approve and pass (D-719)", async () => {
     const store = seed(threeAsks(), [
       decided(1000, 100, "review", hours(30)), decided(1001, 101, "review", hours(31)), decided(1002, 102, "review", hours(32)),
+    ]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
+  });
+
+  it("counts a rules-post decline as a decision beside approve, review and pass (D-757)", async () => {
+    const store = seed(threeAsks(), [
+      decided(1000, 100, "decline", hours(30)), decided(1001, 101, "decline", hours(31)), decided(1002, 102, "decline", hours(32)),
     ]);
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });

@@ -1,0 +1,14 @@
+{
+  "id": "D-176-availability-framing-removal",
+  "title": "Remove 'Open to requests'/'Not open yet' labels, chips and open-first grouping from the directory per D-176",
+  "row": "D-176",
+  "packet": "docs/plans/D-048-seeker.md",
+  "tier": 2,
+  "lane": "d048-find",
+  "branch": "agent/coordinator/availability-framing-removal",
+  "status": "done",
+  "dependsOn": [
+    "D-166-journey-decisions-sync"
+  ],
+  "note": "Builds D-176 (merged in #601; user instruction phonemsg-01M5N0ED9V8M2929BBYJY7QXCG, Oct 24 00:00 IST): availability framing does not map to the seeker's mental model. Remove the labels, chips and open-first grouping; availability becomes backend routing only, with an honest delivered-vs-waiting status after save and no false immediate-referral claim. Supersedes the shipped D-048-fix-explore-open-first grouping (#594 stands as completed history - removal is this row, not a rollback). Preserves verified company-employee access and privacy rules. D-189: done by #609 (labels, chips and open-first grouping removed)."
+}

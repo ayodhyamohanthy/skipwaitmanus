@@ -42,7 +42,7 @@ describe("worldwide jobs-index contract", () => {
     ]) expect(jobsIndexCandidateSchema.safeParse(input).success).toBe(false);
   });
 
-  it("accepts the seven canonical board roots and retains regional roots", () => {
+  it("accepts every provider's canonical board root, with the provider set named explicitly", () => {
     const roots = [
       ["greenhouse", "https://job-boards.greenhouse.io/acme", "acme"],
       ["ashby", "https://jobs.ashbyhq.com/acme", "acme"],
@@ -53,14 +53,32 @@ describe("worldwide jobs-index contract", () => {
       ["personio", "https://acme.jobs.personio.com", "acme"],
       ["teamtailor", "https://acme.teamtailor.com", "acme"],
       ["recruitee", "https://acme.recruitee.com", "acme"],
+      ["smartrecruiters", "https://api.smartrecruiters.com/v1/companies/Freshworks/postings", "Freshworks"],
     ] as const;
-    expect(JOBS_INDEX_PROVIDERS).toEqual(["greenhouse", "ashby", "lever", "workable", "personio", "teamtailor", "recruitee"]);
+    // A set, not a count (D-1105): adding a provider means naming it here, with its grammar and its canonical
+    // root, rather than bumping a number and hoping the root was thought about.
+    expect([...JOBS_INDEX_PROVIDERS].sort()).toEqual(["ashby", "greenhouse", "lever", "personio", "recruitee", "smartrecruiters", "teamtailor", "workable"]);
     for (const [provider, root, boardToken] of roots) {
       const source = { provider, boardToken, evidenceUrl: jobsIndexEvidenceUrl(root) };
       expect(jobsIndexBoardSourceSchema.parse(source)).toEqual(source);
       expect(boardSourceFromUrl(provider, root)).toEqual(source);
     }
     expect(jobsIndexEvidenceUrl("https://job-boards.greenhouse.io/acme")).toBe("https://job-boards.greenhouse.io/acme#skipwait-jobs-index-proof-v1");
+  });
+
+  // D-1105: a board token is the identifier the provider itself uses in its own URLs. It is validated and never
+  // rewritten, so what comes back out is what went in, byte for byte - and a token the provider would not use is
+  // refused rather than corrected.
+  it("keeps a board token exactly as the provider writes it", () => {
+    const root = (token: string) => `https://api.smartrecruiters.com/v1/companies/${token}/postings`;
+    const source = { provider: "smartrecruiters", boardToken: "Freshworks", evidenceUrl: jobsIndexEvidenceUrl(root("Freshworks")) };
+    expect(jobsIndexBoardSourceSchema.parse(source).boardToken).toBe("Freshworks");
+    expect(boardSourceFromUrl("smartrecruiters", root("Freshworks"))?.boardToken).toBe("Freshworks");
+    // A lower-case identifier is a different string: it is stored as given, not silently capitalised to match.
+    expect(boardSourceFromUrl("smartrecruiters", root("freshworks"))?.boardToken).toBe("freshworks");
+    // The root is the postings path and nothing else: the board page is not the API root.
+    expect(boardSourceFromUrl("smartrecruiters", "https://api.smartrecruiters.com/v1/companies/Freshworks")).toBeNull();
+    expect(jobsIndexBoardSourceSchema.safeParse({ provider: "smartrecruiters", boardToken: "Fresh Works", evidenceUrl: jobsIndexEvidenceUrl(root("Fresh Works")) }).success).toBe(false);
   });
 
   it("rejects arbitrary URLs, forbidden providers, unknown fields and noncanonical roots", () => {

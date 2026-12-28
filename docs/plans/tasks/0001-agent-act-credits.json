@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-credits.md",
+  "syncedTo": "D-904",
+  "status": "todo",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "AGENT-ACT-credits",
+  "title": "An agent acting for a seeker cannot read the person's referral balance, plan usage or credit history: the credit-summary and ledger routes are session-only and the agent API has no credits route (D-443)",
+  "lane": "agent-act-credits",
+  "branch": "agent/queue/agent-act-credits",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentCredits.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/tasks/0001-agent-act-credits.json",
+    "docs/plans/AGENT-ACT-credits.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-904 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (main 4ab702cff, API 29163acb2, web 194643ed1): with a well-formed unknown swa_ grant bearer, GET /api/credits/summary?role=job_seeker answers 401 Sign in to view your referral credits, GET /api/credits/ledger answers 401 Sign in to view your credit history, GET /api/billing/receipts answers 401 Sign in to view your receipts, while GET /api/agent/v1/credits, /credits/summary and /credits/ledger answer 404 Not found and GET /api/agent/v1/requests answers 401 This agent key is not valid. On main 4ab702cff: server/privateReferralRoutes.ts:1220 GET /api/credits/summary (session-only, role job_seeker unless referrer, optional Chargebee reconcileCardValidation, deps.getCreditSummary wired at server/_core/index.ts:419 to db.getTokenWallet, fail-open getOpenAskSlots merged as slots); :1251 GET /api/credits/ledger (session-only, creditLedgerQuerySchema role/limit 1-100 default 50, listCreditLedger, creditLedgerResponseSchema); :1262 GET /api/billing/receipts; server/db.ts:6467 getTokenWallet returns CreditSummary (:5897 fields) and :6481 listCreditLedger returns own rows newest first with hidden kinds excluded; shared/creditLedger.ts:60-135 schemas; shared/openAskSlots.ts openAskSlotsSchema; client/src/hooks/useCreditBalance.ts:38, client/src/pages/Plans.tsx:63, client/src/pages/ReferralRequest.tsx:183, client/src/components/plans/BillingHistory.tsx:2 and billingApi.ts:55 read the same routes; server/seekerAgentRoutes.ts has 68 /api/agent/v1/* routes and none for credits or the ledger; shared/seekerAgents.ts has no credits schema; client/public/llms.txt mentions /credits 0 times. Fix per packet docs/plans/AGENT-ACT-credits.md: add read-only GET /api/agent/v1/credits (any live grant, own job-seeker CreditSummary view with optional fail-open slots through getTokenWallet(userId, job_seeker) and getOpenAskSlots, no role query, no Chargebee reconcile call, no credit movement) and GET /api/agent/v1/credits/ledger (any live grant, optional limit 1-100 default 50, fixed job_seeker, unknown query parameters 400, through listCreditLedger and creditLedgerResponseSchema) behind the agent switch, agentGuard and 30/min limiter; optional credits dep in server/seekerAgentDeps.ts; strict shared agentCreditsSummarySchema/agentCreditsResponseSchema; audit agent.credits_summary/agent.credits_ledger naming only the ledger limit, never balances/amounts/plans/references; llms.txt and scripts/llmsTxt.test.ts updated; red-first server/seekerAgentCredits.test.ts. Buying credits or plans, checkout, spend grants, refunds, payment receipts, the referrer wallet, MCP tools and every money path unchanged (agents still never buy credits or plans, D-141). No schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change. Packet docs/plans/AGENT-ACT-credits.md."
+}

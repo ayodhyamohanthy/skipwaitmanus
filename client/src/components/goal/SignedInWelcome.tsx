@@ -17,7 +17,10 @@ export function signedInWelcomeLine(name: string, rolePhrase: string | null): st
 export function SignedInWelcome({ access, currentPath }: { access: ReferrerAccessState; currentPath?: string }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const { user } = useUser();
-  const [visible, setVisible] = useState(false);
+  // PERF-phone-budget-2500-next: this component only mounts once auth is loaded and signed in, so the
+  // welcome decision can be made on the first render; deciding in an effect added a second full page
+  // commit on every signed-in route just to show this line.
+  const [visible, setVisible] = useState(() => isLoaded && isSignedIn && Boolean(userId) && shouldShowSignedInWelcome(userId));
   const [closed, setClosed] = useState(false);
   const decidedFor = useRef<string | null>(null);
 
@@ -54,7 +57,7 @@ export function SignedInWelcome({ access, currentPath }: { access: ReferrerAcces
           <a
             href={switchLink.href}
             data-testid="welcome-role-switch"
-            className="ml-2 font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
+            className="g-hit ml-2 font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
           >
             {switchLink.label}
           </a>

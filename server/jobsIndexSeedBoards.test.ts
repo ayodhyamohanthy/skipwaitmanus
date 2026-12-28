@@ -56,6 +56,12 @@ describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
     for (const { domain } of JOBS_INDEX_SEED_BOARD_ENTRIES) expect(BOARD_VENDORS).not.toContain(registrableDomain(domain));
   });
 
+  it("puts the Indian recorded boards first so the recorded lane admits them before the pending batches", () => {
+    const india = JOBS_INDEX_SEED_BOARD_ENTRIES.slice(0, 3);
+    expect(india.map(entry => entry.domain)).toEqual(["famapp.in", "athenaeducation.co.in", "playpowerlabs.com"]);
+    for (const entry of india) expect(entry.country).toBe("IN");
+  });
+
   it("names each employer once, and none already in the earlier seed", () => {
     const all = [...JOBS_INDEX_SEED_ENTRIES, ...JOBS_INDEX_SEED_BOARD_ENTRIES];
     const registrable = all.map(entry => registrableDomain(entry.domain));

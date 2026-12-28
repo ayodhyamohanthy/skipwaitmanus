@@ -1,0 +1,21 @@
+{
+  "id": "D-093.menu",
+  "title": "Language entry in the signed-in account menu (D-093); hidden while only English is visible",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 2,
+  "lane": "i18n-menu",
+  "branch": "agent/queue/d093-menu",
+  "status": "done",
+  "syncedTo": "D-368",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-093.picker",
+    "D-048-F-shell-parts"
+  ],
+  "owns": [
+    "client/src/components/accountMenu.language.test.tsx",
+    "client/src/components/AccountMenu.tsx"
+  ],
+  "note": "D-093 packet §5.6. Waits for the owner-held D-048-F-shell-parts (D-231); Settings carries the choice until then. Not a dependency of the release row. Nov 9 temporary D-057 handoff (packet §0b.8c): only client/src/components/AccountMenu.tsx (switch only) are temporarily serialized to D-057 for its code_required navigation repair. This row retains its original branch, code, other paths, status, findings and all owner/product holds. These paths return through a separately reviewed registry restoration after D-057 is landed, before this row resumes runtime work; first normally merge D-057/current main and preserve both changes. No dependency or blanket takeover. See §0b.8c for conditional entry, stale coordinator hold qualification and unpublished-work limits. AccountMenu.tsx Returned by the D-057 §0b.8c registry restoration (D-333 (7)): merge current main, including the D-057 result, and keep both changes before any runtime work on the returned file."
+}

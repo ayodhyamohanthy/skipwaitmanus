@@ -8,8 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReferralCirclesContract from "@shared/referralCircles";
 import { WarmFirstSection } from "./WarmFirstSection";
 
-const { toast, state } = vi.hoisted(() => ({ toast: vi.fn(), state: { circlesOn: false } }));
+const { toast, state } = vi.hoisted(() => ({ toast: vi.fn(), state: { circlesOn: false, isLoaded: true, isSignedIn: true } }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: state.isLoaded, isSignedIn: state.isSignedIn, userId: state.isSignedIn ? "user-1" : null, getToken: async () => null }),
+}));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@shared/referralCircles", async importOriginal => ({
   ...await importOriginal<typeof ReferralCirclesContract>(),
@@ -60,6 +63,8 @@ async function consentAndChoose(content: string) {
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   state.circlesOn = false;
+  state.isLoaded = true;
+  state.isSignedIn = true;
   routes = {
     "/api/companies/cedar-labs": json({ company: COMPANY }),
     "/api/account/own-employer-domains": json({ error: "Sign in to continue" }, 401),
@@ -122,6 +127,28 @@ describe("WarmFirstSection", () => {
 
   it("does not ask for circles while Circles is off", () => {
     mount();
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === "/api/circles")).toBe(false);
+  });
+
+  it("makes no circles request and renders no circle coverage when the visitor is signed out (D-735)", async () => {
+    state.circlesOn = true;
+    state.isLoaded = true;
+    state.isSignedIn = false;
+    routes["/api/circles"] = json({ circles: [CIRCLE, FEW_CIRCLE] });
+    mount();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === "/api/circles")).toBe(false);
+    expect(screen.queryByText(/People in your circles at/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Circle coverage at Cedar Labs" })).toBeNull();
+  });
+
+  it("waits for auth to load before asking for circles (D-735)", async () => {
+    state.circlesOn = true;
+    state.isLoaded = false;
+    state.isSignedIn = false;
+    routes["/api/circles"] = json({ circles: [CIRCLE] });
+    mount();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(fetchMock.mock.calls.some(([input]) => String(input) === "/api/circles")).toBe(false);
   });
 

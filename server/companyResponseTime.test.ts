@@ -114,6 +114,13 @@ describe("D-438 pure first-answer cohorts", () => {
     expect(result.company).toEqual({ version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 24 });
   });
 
+  it("counts a rules-post decline as a first answer beside approve, review and pass (D-757)", () => {
+    const rows = snapshot(3);
+    const result = report({ ...rows, decisions: rows.decisions.map((row, i) => ({ ...row, action: i === 0 ? "decline" : row.action })) });
+    expect(result.admin.answered).toEqual({ sampleSize: 3, medianHours: 24 });
+    expect(result.company).toEqual({ version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 24 });
+  });
+
   it("includes first answers exactly at the 90-day cutoff and now", () => {
     const result = report({ requests: [request(1, { coverageVisibleAt: new Date(START - HOUR) }), request(2, { coverageVisibleAt: new Date(NOW - HOUR) })],
       decisions: [decision(1, { createdAt: new Date(START) }), decision(2, { createdAt: new Date(NOW) })] });

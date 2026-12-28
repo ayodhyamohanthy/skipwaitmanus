@@ -12,7 +12,14 @@ export const NETWORK_MESSAGE = "We couldn't reach skipwait.me. Check your connec
 const errorPayload = z.object({ error: z.string().optional(), retryAfterSeconds: z.number().optional() });
 const sentPayload = z.object({ sent: z.literal(true) });
 const verifiedPayload = z.object({ verified: z.literal(true), receipt: z.string().min(1) });
-const enrolledPayload = z.object({ verified: z.literal(true), workEmailDomain: z.string().nullish() });
+const enrolledPayload = z.object({
+  verified: z.literal(true),
+  workEmailDomain: z.string().nullish(),
+  reward: z.object({ rewarded: z.boolean(), tokenCount: z.number().optional() }).optional(),
+});
+
+/** D-055/D-064: the server-confirmed join-from-invite line; skipwait.me never pays referrers. */
+export const JOINED_FROM_INVITE_MESSAGE = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
 
 /** status 0 = the request never got a response (offline, DNS, aborted). */
 export class VerifyRequestError extends Error {
@@ -65,8 +72,12 @@ export async function checkWorkEmailCode(email: string, code: string, getToken: 
   return parsed.data.receipt;
 }
 
-/** Redeems the receipt; only this call puts the verified company on the profile. */
-export async function enrollWorkEmail(email: string, receipt: string, getToken: TokenSource): Promise<void> {
-  const payload = await post("/api/company-referrals/verify-work-email", { email, receipt }, getToken, "We could not confirm this work email");
-  if (!enrolledPayload.safeParse(payload).success) throw new VerifyRequestError("We could not confirm this work email", 502);
+/** Redeems the receipt; only this call puts the verified company on the profile. D-064: a coverage invite code rides the same body once. */
+export async function enrollWorkEmail(email: string, receipt: string, getToken: TokenSource, inviteCode?: string): Promise<{ rewarded: boolean }> {
+  const body: Record<string, string> = { email, receipt };
+  if (inviteCode) body.inviteCode = inviteCode;
+  const payload = await post("/api/company-referrals/verify-work-email", body, getToken, "We could not confirm this work email");
+  const parsed = enrolledPayload.safeParse(payload);
+  if (!parsed.success) throw new VerifyRequestError("We could not confirm this work email", 502);
+  return { rewarded: parsed.data.reward?.rewarded === true };
 }

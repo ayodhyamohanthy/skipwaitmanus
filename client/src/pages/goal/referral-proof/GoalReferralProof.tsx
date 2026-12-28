@@ -9,6 +9,7 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import type { ReferralProofListItem, ReferralProofListResponse } from "@shared/referralProof";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import {
   consentReferralProof, createReferralProof, fetchReferralProofs, newProofOperationId,
   referralProofDateLabel, referralProofErrorMessage, revokeReferralProof,
@@ -180,21 +181,22 @@ export default function GoalReferralProof() {
   );
 
   if (isLoaded && !isSignedIn) {
+    const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the referrals you can share proof of.">
-            <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={signInHref}>Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!isLoaded || load.state === "loading") {
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Loading your referrals…">
@@ -202,13 +204,13 @@ export default function GoalReferralProof() {
           </GoalNextStep>
           <GoalSkeletonRows density="queue" count={3} className="mt-4 px-0" />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (load.state === "error") {
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="We could not load your referrals right now.">
@@ -216,13 +218,13 @@ export default function GoalReferralProof() {
           </GoalNextStep>
           <GoalErrorState className="mt-4 px-0" title="Your referral proofs did not load." body={load.message} retry={{ label: "Try again", onClick: reload }} />
         </div>
-      </main>
+      </div>
     );
   }
 
   const items = load.items;
   return (
-    <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
       {header}
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. A new proof link cannot be created or changed until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">
@@ -245,6 +247,6 @@ export default function GoalReferralProof() {
           </ul>
         </section>
       )}
-    </main>
+    </div>
   );
 }

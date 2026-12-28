@@ -1,0 +1,28 @@
+{
+  "id": "QA-sandbox-requests",
+  "title": "The demo accounts test any company and any referral with no limits, in a sandbox: every demo request reaches only the demo referrer and no real person (D-393)",
+  "row": "D-212",
+  "packet": "docs/plans/QA-sandbox-requests.md",
+  "tier": 1,
+  "lane": "qa-sandbox-requests",
+  "branch": "agent/queue/qa-sandbox-requests",
+  "status": "done",
+  "syncedTo": "D-395",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/sandbox.ts",
+    "shared/sandbox.ts",
+    "server/sandbox.test.ts",
+    "server/coverageDelivery.ts",
+    "server/referralReviewDispatch.ts",
+    "server/companyDemand.ts",
+    "server/impactCard.ts",
+    "server/dailyOpsCheck.ts",
+    "server/_core/reviewerLogin.ts",
+    "shared/openAskSlots.ts",
+    "docs/plans/QA-sandbox-requests.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-393): test accounts test any company, any referral, free or paid, with no limits. The sandbox boundary (no real person notified, shown or counted) is the D-023 safeguard; the owner may remove it. OPS-live-qa-journeys depends on this row.",
+  "epic": "D-212"
+}

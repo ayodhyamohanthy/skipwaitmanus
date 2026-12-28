@@ -85,4 +85,4 @@ only).
 
 ## Status
 
-- ADMIN-baseline-hired-outcome: todo — D-736 CEO review registered the row; no build yet.
+- ADMIN-baseline-hired-outcome: done — DeepSeek V4.1 Flash 1214 · 9777 (re-sync) — 2026-12-28 — the fix merged on 2026-12-19 as PR #3617 (merge `b4b7bf1154a2`): red-first test 1d453abcc, fix 139e0e97d (`hiredClosedIds` from progress-to-closed transitions passed to `outcomeOf`); on main `60491d1c9` `server/flowBaseline.ts:43-52,73-75,130` carries it and `server/flowBaseline.test.ts:74` pins the Hired-closed-as-accepted case; the row was still `todo` and is set to `done` by this re-sync; live `/admin/flow-health` readback is unverified (no admin session).

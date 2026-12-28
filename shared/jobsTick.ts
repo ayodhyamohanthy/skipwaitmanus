@@ -1,7 +1,7 @@
 // Worker -> container scheduled-jobs tick protocol. No owner secret of its own.
 //
-// The Cloudflare cron trigger (wrangler.jsonc triggers.crons = [JOBS_CRON])
-// fires the Worker's scheduled() handler, which POSTs JOBS_TICK_PATH to the API
+// The Cloudflare cron triggers (wrangler.jsonc triggers.crons = [JOBS_CRON, JOBS_SWEEPS_CRON])
+// fire the Worker's scheduled() handler, which POSTs JOBS_TICK_PATH to the API
 // container with JOBS_TICK_HEADER set to
 //   hex(HMAC-SHA256(JWT_SECRET, "jobs-tick:" + unix minute))
 // The container (server/jobsTickAuth.ts) accepts the previous, current or next
@@ -15,8 +15,19 @@ export const JOBS_TICK_PATH = "/api/internal/jobs/tick";
 export const INTERNAL_PATH_PREFIX = "/api/internal/";
 export const JOBS_TICK_HEADER = "x-skipwait-jobs-tick";
 export const JOBS_TICK_MESSAGE_PREFIX = "jobs-tick:";
-/** The one cron schedule wrangler.jsonc declares; server/scheduledJobsWorker.test.ts keeps them equal. */
+/** The hourly tick's cron schedule; server/scheduledJobsWorker.test.ts keeps wrangler.jsonc equal. */
 export const JOBS_CRON = "0 * * * *";
+/**
+ * P0-jobs-sweeps-overdue: the two heaviest search sweeps (board-discovery-sweep, jobs-index-sweep) run on
+ * their own :30 trigger so the hourly tick stays inside the Worker's 15-minute wall-clock limit. Both
+ * triggers are hourly, so every job's window still opens once per hour.
+ */
+export const JOBS_SWEEPS_CRON = "30 * * * *";
+/** Which jobs a tick runs: "main" is every job except the sweeps, "sweeps" is only the two sweeps. */
+export const JOBS_TICK_SCOPES = ["main", "sweeps"] as const;
+export type JobsTickScope = (typeof JOBS_TICK_SCOPES)[number];
+/** Query parameter carrying the scope; only the Worker's scheduled() can reach the internal path. */
+export const JOBS_TICK_SCOPE_QUERY = "scope";
 export const JOBS_TICK_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
 export function unixMinute(ms: number): number {
@@ -33,8 +44,10 @@ export async function deriveJobsTickToken(secret: string, minute: number): Promi
 }
 
 /** The scheduled() handler's tick: POST with a token for the minute it is sent in. */
-export async function buildJobsTickRequest(secret: string, nowMs: number, origin = "https://skipwait.me"): Promise<Request> {
-  return new Request(`${origin}${JOBS_TICK_PATH}`, { method: "POST", headers: { [JOBS_TICK_HEADER]: await deriveJobsTickToken(secret, unixMinute(nowMs)) } });
+export async function buildJobsTickRequest(secret: string, nowMs: number, origin = "https://skipwait.me", scope?: JobsTickScope): Promise<Request> {
+  const url = new URL(`${origin}${JOBS_TICK_PATH}`);
+  if (scope !== undefined) url.searchParams.set(JOBS_TICK_SCOPE_QUERY, scope);
+  return new Request(url.toString(), { method: "POST", headers: { [JOBS_TICK_HEADER]: await deriveJobsTickToken(secret, unixMinute(nowMs)) } });
 }
 
 /**

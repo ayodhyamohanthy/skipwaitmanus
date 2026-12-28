@@ -17,6 +17,10 @@ export const JOURNEY_EVENTS = {
   firstQualifiedAction: "first_qualified_action",
 } as const;
 
+/** The closed labels a completed seeker sign-in can carry; never a referrer method. */
+export const SIGNUP_COMPLETE_METHODS = ["code", "link", "password", "social", "google", "passkey"] as const;
+export type SignupCompleteMethod = (typeof SIGNUP_COMPLETE_METHODS)[number];
+
 const CAMPAIGN_KEY = "skipwait:journey-campaign";
 
 function rememberCampaign(): { experiment: string; channel: string } {
@@ -58,9 +62,29 @@ function sendJourneyEvent(eventName: string, properties: Record<string, string |
   trackMixpanel(eventName, properties);
 }
 
-/** A visitor opened a landing page. */
-export function trackLandingView(): void {
-  sendJourneyEvent(JOURNEY_EVENTS.landingView, { ...journeyDimensions() });
+/**
+ * The route prefixes a journey event may name. A closed list on purpose: a single-use link puts a token in
+ * the path, and a token must never reach an analytics property. Anything not under one of these is
+ * reported as "/other" rather than echoed back.
+ */
+const ROUTE_PREFIXES = [
+  "/jobs", "/explore", "/pricing", "/plans", "/refer", "/sign-in", "/requests",
+  // These three carry a token or a code in the path. Naming the prefix is safe precisely because only the
+  // prefix is ever returned; the segment after it never reaches a property.
+  "/fast", "/share-card", "/r",
+] as const;
+
+/** The pathname, stripped of its query and reduced to an allow-listed prefix. Never a token, never an id. */
+export function normalizeRoute(route: string): string {
+  const path = (route.split(/[?#]/)[0] ?? "").trim();
+  if (path === "" || path === "/") return "/";
+  const match = ROUTE_PREFIXES.find(prefix => path === prefix || path.startsWith(`${prefix}/`));
+  return match ?? "/other";
+}
+
+/** A visitor opened a page. Called at consent and on every later route change, never on a bare mount. */
+export function trackLandingView(route: string = "/"): void {
+  sendJourneyEvent(JOURNEY_EVENTS.landingView, { ...journeyDimensions(), route: normalizeRoute(route) });
 }
 
 /** The sign-up screen opened for a signed-out seeker: the start of registration, not a completion. */
@@ -69,11 +93,11 @@ export function trackSignupStart(): void {
 }
 
 /**
- * A seeker sign-in completed. `method` is the closed method label (code, password, google,
- * passkey). Mixpanel's own distinct id is what separates a first-time browser from a returning
- * one; this event never carries an account id or an email.
+ * A seeker sign-in completed, exactly once per completed method. `method` is one of the closed
+ * labels in SIGNUP_COMPLETE_METHODS. Mixpanel's own distinct id is what separates a first-time
+ * browser from a returning one; this event never carries an account id or an email.
  */
-export function trackSignupComplete(method: string): void {
+export function trackSignupComplete(method: SignupCompleteMethod): void {
   sendJourneyEvent(JOURNEY_EVENTS.signupComplete, { ...journeyDimensions(), method });
 }
 

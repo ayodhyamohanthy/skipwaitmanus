@@ -68,6 +68,12 @@ if (reset === "true" && env.REVIEWER_EMPLOYER_PASSWORD) {
 if (reset === "true" && env.REVIEWER_ADMIN_PASSWORD) {
   secrets.REVIEWER_ADMIN_PASSWORD_HASH = hashOf("REVIEWER_ADMIN_PASSWORD");
 }
+// NO-SHOW-ban (D-1141): the suspended demo identity, the one the real-device run signs in with to prove the
+// suspension notice is on the sign-in screen. Optional like the employer and admin demos: without the plaintext the
+// existing binding stays, and without a binding the identity refuses like any wrong password.
+if (reset === "true" && env.REVIEWER_SUSPENDED_PASSWORD) {
+  secrets.REVIEWER_SUSPENDED_PASSWORD_HASH = hashOf("REVIEWER_SUSPENDED_PASSWORD");
+}
 
 // A workflow preflight runs before migration/deploy jobs, without database or Cloudflare credentials.
 if (out === "--validate-reviewer-reset") {
@@ -93,6 +99,15 @@ if (namespace !== "") {
     process.exit(3);
   }
   secrets.TESTMAIL_NAMESPACE = namespace;
+}
+
+// PUSH-vapid-transport: the VAPID pair and the endpoint encryption key ride the release with the
+// Worker version, the same way the reviewer hashes do. They are not switches and not secrets an
+// operator edits by hand: blank keeps the existing binding, so a deploy that does not carry them
+// leaves push exactly as it was.
+for (const name of ["PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY"]) {
+  const value = (env[name] ?? "").trim();
+  if (value !== "") secrets[name] = value;
 }
 
 writeFileSync(out, JSON.stringify(secrets), { mode: 0o600 });

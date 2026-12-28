@@ -1,0 +1,12 @@
+{
+  "id": "P1-queue-attestation",
+  "title": "P1: accepting on /queue shows the official-process attestation the server records (live since #426)",
+  "row": "LIVE-OCT22",
+  "packet": "docs/plans/LIVE-OCT22-regressions.md",
+  "tier": 1,
+  "lane": "queue-attest",
+  "branch": "agent/queue/p1-queue-attestation",
+  "status": "done",
+  "dependsOn": [],
+  "note": "D-149 (1): the goal /queue always sends ethicsConfirmed: true without showing the sentence; the CEO ruling in the packet says show it above Accept, no checkbox."
+}

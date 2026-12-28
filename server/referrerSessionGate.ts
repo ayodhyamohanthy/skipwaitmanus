@@ -124,7 +124,13 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
 ];
 
 /** Routes that call one of those functions but stay open, each with its reason. */
-export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [];
+export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [
+  // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the verdict route stays open so a seeker's browser can read
+  // its answer (the queue and inbox gates route on it). Its opt-in `?inbox=1` lists are read only when the
+  // request's own verdict from the gate middleware says the session passed as a verified referrer; otherwise
+  // both lists are null. The gate middleware runs for this path before the handler.
+  { method: "get", path: "/api/company-referrals/access", reason: "ungated verdict route; its opt-in inbox lists are read only when the gate middleware says the session passed" },
+];
 
 /** The request's own app session cookie, never one the client names elsewhere. */
 function appSessionCookie(req: Request): string | undefined {

@@ -1,0 +1,282 @@
+{
+  "kind": "synthetic-company-claim-referrer-path-fixture",
+  "generatedAt": "2026-12-20T04:01:15.085Z",
+  "captures": [
+    {
+      "scenario": "claim",
+      "width": 1280,
+      "path": "/company/claim",
+      "facts": {
+        "links": [
+          {
+            "text": "Skip to main content",
+            "href": "#main-content"
+          },
+          {
+            "text": "skipwait.me",
+            "href": "/"
+          },
+          {
+            "text": "For companies",
+            "href": "/for-companies"
+          },
+          {
+            "text": "Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          }
+        ],
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "screenshot": "claim-1280.png"
+    },
+    {
+      "scenario": "explore-google",
+      "width": 1280,
+      "path": "/explore/google",
+      "facts": {
+        "links": [
+          {
+            "text": "Skip to main content",
+            "href": "#main-content"
+          },
+          {
+            "text": "skipwait.me",
+            "href": "/"
+          },
+          {
+            "text": "Find",
+            "href": "/explore"
+          },
+          {
+            "text": "Referrals offered",
+            "href": "/wall"
+          },
+          {
+            "text": "Ask",
+            "href": "/ask"
+          },
+          {
+            "text": "Refer",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "My referrals",
+            "href": "/requests"
+          },
+          {
+            "text": "Inbox",
+            "href": "/inbox"
+          },
+          {
+            "text": "Claim offerBETA",
+            "href": "/plans?offer=early-bird"
+          },
+          {
+            "text": "Sign in",
+            "href": "/sign-in"
+          },
+          {
+            "text": "Sign in",
+            "href": "/sign-in"
+          },
+          {
+            "text": "Give a referralWork email only",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "",
+            "href": "/plans?offer=early-bird"
+          },
+          {
+            "text": "All companies",
+            "href": "/explore"
+          },
+          {
+            "text": "Claim this company",
+            "href": "/company/claim"
+          },
+          {
+            "text": "Work at Google? Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "Open Google’s website (opens in a new tab)",
+            "href": "https://google.com"
+          },
+          {
+            "text": "Work at Google? Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "Read safety guide",
+            "href": "/safety"
+          },
+          {
+            "text": "Find",
+            "href": "/explore"
+          },
+          {
+            "text": "Referrals offered",
+            "href": "/wall"
+          },
+          {
+            "text": "My referrals",
+            "href": "/requests"
+          },
+          {
+            "text": "Inbox",
+            "href": "/inbox"
+          }
+        ],
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "screenshot": "explore-google-1280.png"
+    },
+    {
+      "scenario": "claim",
+      "width": 390,
+      "path": "/company/claim",
+      "facts": {
+        "links": [
+          {
+            "text": "Skip to main content",
+            "href": "#main-content"
+          },
+          {
+            "text": "skipwait.me",
+            "href": "/"
+          },
+          {
+            "text": "For companies",
+            "href": "/for-companies"
+          },
+          {
+            "text": "Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          }
+        ],
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "screenshot": "claim-390.png"
+    },
+    {
+      "scenario": "explore-google",
+      "width": 390,
+      "path": "/explore/google",
+      "facts": {
+        "links": [
+          {
+            "text": "Skip to main content",
+            "href": "#main-content"
+          },
+          {
+            "text": "skipwait.me",
+            "href": "/"
+          },
+          {
+            "text": "Find",
+            "href": "/explore"
+          },
+          {
+            "text": "Referrals offered",
+            "href": "/wall"
+          },
+          {
+            "text": "Ask",
+            "href": "/ask"
+          },
+          {
+            "text": "Refer",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "My referrals",
+            "href": "/requests"
+          },
+          {
+            "text": "Inbox",
+            "href": "/inbox"
+          },
+          {
+            "text": "Claim offerBETA",
+            "href": "/plans?offer=early-bird"
+          },
+          {
+            "text": "Sign in",
+            "href": "/sign-in"
+          },
+          {
+            "text": "Sign in",
+            "href": "/sign-in"
+          },
+          {
+            "text": "Give a referralWork email only",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "",
+            "href": "/plans?offer=early-bird"
+          },
+          {
+            "text": "All companies",
+            "href": "/explore"
+          },
+          {
+            "text": "Claim this company",
+            "href": "/company/claim"
+          },
+          {
+            "text": "Work at Google? Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "Open Google’s website (opens in a new tab)",
+            "href": "https://google.com"
+          },
+          {
+            "text": "Work at Google? Verify your work email",
+            "href": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+          },
+          {
+            "text": "Read safety guide",
+            "href": "/safety"
+          },
+          {
+            "text": "Find",
+            "href": "/explore"
+          },
+          {
+            "text": "Referrals offered",
+            "href": "/wall"
+          },
+          {
+            "text": "My referrals",
+            "href": "/requests"
+          },
+          {
+            "text": "Inbox",
+            "href": "/inbox"
+          }
+        ],
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "screenshot": "explore-google-390.png"
+    }
+  ]
+}

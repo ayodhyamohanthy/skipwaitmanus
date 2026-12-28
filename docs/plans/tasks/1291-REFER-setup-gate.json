@@ -1,0 +1,21 @@
+{
+  "id": "REFER-setup-gate",
+  "title": "/referrer-setup has no referrer access gate: a code_required session sees the setup wizard and its save fails with the step-up message and no code field; gate the page on useReferrerAccess with GoalWorkEmailStepUp and the /verify card (D-057, D-245, D-901)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-setup-gate.md",
+  "tier": 2,
+  "lane": "refer-setup-gate",
+  "branch": "agent/queue/refer-setup-gate",
+  "status": "todo",
+  "syncedTo": "D-936",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+    "client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx",
+    "docs/plans/REFER-setup-gate.md",
+    "docs/plans/tasks/1291-REFER-setup-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-936 CEO review (referrer journey focus; D-057, D-245, D-494, D-408, D-901, D-919, D-923, D-933, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx:173 reads only useAuth and imports neither useReferrerAccess nor GoalWorkEmailStepUp (:1-20); fetchSetup (:31-42) calls fetchCompanyAccess, which returns verified: true with codeRequired: true for a code_required session (server/privateReferralRoutes.ts:1354; shared/referrerAccess.ts:69; client/src/components/referrer-home/referrerData.ts:159), and fetchReferrerPreferences, whose GET /api/referrer-preferences is not gated (server/profileRoutes.ts:112-120; only the PUT is in server/referrerSessionGate.ts:123), so data.access.verified is true and the wizard renders (:217-230); saving calls saveReferrerPreferences (:92) -> PUT /api/referrer-preferences, which the session gate refuses with 403 workEmailCodeRequiredBody() (server/referrerSessionGate.ts:123,270-291; shared/referrerStepUp.ts:25-26), and the page shows that sentence in the alert (:145) with no code field and no step-up; when preferences are unset, :217 shows Verify work email -> /verify (:219-222), the enrollment page, instead of the in-session step-up. No test covers GoalReferrerSetup's access states. Fix per packet docs/plans/REFER-setup-gate.md: read useReferrerAccess in GoalReferrerSetup and gate the signed-in page - checking shows the intro and skeleton, error shows a retryable access error, code_required shows GoalWorkEmailStepUp, unverified shows Verify your work email linking to /verify, only verified runs the setup query and renders the wizard, bonus panel and wall picks; keep the signed-out gate on referrerSignInHref(/referrer-setup) and the wizard unchanged; red-first tests in a new client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no setup fetch, unverified /verify link with no setup fetch, checking/error states, existing verified and signed-out tests green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-gate.md."
+}

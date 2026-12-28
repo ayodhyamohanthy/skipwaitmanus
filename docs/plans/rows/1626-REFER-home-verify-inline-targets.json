@@ -1,0 +1,22 @@
+{
+  "id": "REFER-home-verify-inline-targets",
+  "title": "The remaining inline links in referrer-home and /verify states are 16-20 px tall on a phone, below the 44x44 rule: /referrer-home's Edit referral settings (123.5x20 measured) and Open your inbox and Invite someone inside, and /verify's code-step Change (D-1350's fixture state missed them)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-home-verify-inline-targets.md",
+  "tier": 2,
+  "lane": "refer-home-verify-inline-targets",
+  "branch": "agent/queue/refer-home-verify-inline-targets",
+  "status": "done",
+  "syncedTo": "D-1360",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "client/src/pages/goal/verify/verifyGoal.test.tsx",
+    "docs/plans/REFER-home-verify-inline-targets.md",
+    "docs/plans/rows/1626-REFER-home-verify-inline-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main ff5d6e65e. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 every interactive target at least 44x44 CSS px. Measured with a variant of the repo fixture design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json (inbox requests: [], preferAreas [Design], preferLevels [Mid-level], referralCapacity 3) on a local dev server at 390x844/320x568/1280x900: /referrer-home Edit referral settings (/referrer-setup) is 123.5x20 at 390 (top 441) and 320 (top 521), no g-hit or ::after expansion, 0 horizontal overflow; only other under-44 targets in that state are the four already on REFER-journey-touch-targets (D-1350). Code read: GoalReferrerHome.tsx:340 Edit referral settings, :199 Open your inbox (ThankYouNotes, notes only in conversations), :410 Invite someone inside (ColleagueInviteCard fallback) all use inline-block text-g-meta font-medium underline underline-offset-2 with no g-hit; GoalVerify.tsx:428 code-step Change is a plain underline button with no min height. Not covered by D-1350 (which named GoalReferrerHome.tsx:116,392-394 and GoalVerify.tsx:378 on the default waiting-request state), D-1311, D-1337 or D-1182; board and 110 open PRs on 27 Dec 2026 name none of these four. Fix per packet docs/plans/REFER-home-verify-inline-targets.md: add g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center to the three links and the Change button; red-first assertions in referrerHomeGoal.test.tsx and goal/verify/verifyGoal.test.tsx; desktop boxes unchanged; no copy, route, API, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/REFER-home-verify-inline-targets.md."
+}

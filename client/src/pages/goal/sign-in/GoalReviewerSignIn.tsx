@@ -23,6 +23,12 @@ function landingOf(body: unknown): string {
   return typeof redirectTo === "string" && /^\/(?!\/)/.test(redirectTo) ? redirectTo : "/plans";
 }
 
+/** The Group Plan link this reviewer was sent, so signing in returns them to it rather than /plans. */
+function returnToOf(search: string): string | undefined {
+  const value = new URLSearchParams(search).get("returnTo") ?? "";
+  return /^\/groups\/(?!\/)/.test(value) && !value.includes("..") ? value : undefined;
+}
+
 export default function GoalReviewerSignIn() {
   useGoalPageTitle("reviewerSignIn");
   const [email, setEmail] = useState("");
@@ -42,7 +48,7 @@ export default function GoalReviewerSignIn() {
     if (busy || !email.trim() || !password) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/reviewer/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password }) });
+      const response = await fetch("/api/auth/reviewer/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password, returnTo: returnToOf(window.location.search) }) });
       const payload: unknown = await response.json().catch(() => ({}));
       if (response.status === 404) { setError(SWITCHED_OFF); setBusy(false); return; }
       if (!response.ok) { setError(serverWords(payload, "We could not sign in.")); setBusy(false); return; }

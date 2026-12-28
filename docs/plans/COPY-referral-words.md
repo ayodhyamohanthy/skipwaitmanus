@@ -1,6 +1,6 @@
 # COPY-referral-words
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** copy-referral-words · **Synced to:** D-554
+**Status:** done — 7c18c0ff3 · **Row:** ROADMAP · **Tier:** 2 · **Lane:** copy-referral-words · **Synced to:** D-554
 
 ## Why
 
@@ -81,3 +81,4 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
 ## Status
 
 - COPY-referral-words: built — 2468a105b — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3219](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3219), branch agent/queue/copy-referral-words — Explore, PinnedWorkPicker, Skippy, plans coverage and owned pack copy, assistant activity and MCP description now say referral request / My referrals; red-first pins (8 failing) then 92 focused tests pass; 1280/390 captures in `design/goal-ui/captures/copy-referral-words/` (0 page errors); check, token audit, migration lint, deploy triggers and build pass; full vitest 23,314 passed with 3 macOS-host + 2 load flakes (both pass in isolation); required CI, release recovery and landing remain pending.
+- COPY-referral-words: done — 7c18c0ff3 — verified 2026-12-24 (verification re-sync, D-986) by DeepSeek V4.1 Flash 1214 · e3ce — [PR #3219](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3219) merged as `7c18c0ff3` (branch `agent/queue/copy-referral-words`); the merge is an ancestor of `origin/main`. Focused pins `explore.test.tsx`, `Skippy.test.tsx`, `coverageBlock.test.tsx`, `format.test.ts`, `mcpTools.test.ts`, `ask.pinnedWork.test.tsx`, `plans.goLive.test.tsx` 132/132 pass. Live API/web `21c4f7e71` at 1280 and 390: `/explore` shows "You see their answer in My referrals. No referral is guaranteed." and "My referrals", `/ask` shows "A referrer sees it with this referral request before deciding — never your name." and "your next referral request", with no noun "ask" (only the kept verbs "Ask a verified employee", "people are asking for a referral", "never ask you for money"). The deployed client chunks carry the signed-in copy: Skippy "Use it for this referral request" and "Track it under My referrals", Plans "Where your referral requests stand." and "A verified employee can see this referral request.", assistant activity "Drafted a referral request", and MCP "attach to a referral request". Every acceptance leg passed.

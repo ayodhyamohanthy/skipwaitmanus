@@ -82,6 +82,8 @@ describe("requests view model", () => {
     expect(slotMeter(slots("land_sprint", 7)).label).toBe("OPEN SLOTS · LAND SPRINT");
     // Concierge holds 75 open asks (no plan is unlimited).
     expect(slotMeter(slots("land_concierge", 80))).toMatchObject({ cap: 75, filled: 75, full: true });
+    // An unlimited plan (cap null; the sandbox demo seeker holds no plan slots, D-393) never fills.
+    expect(slotMeter({ planLabel: "Free", open: 13, cap: null })).toEqual({ label: "OPEN SLOTS · FREE", open: 13, cap: null, filled: 0, full: false });
   });
 
   it("writes the kit slots-full nudge with the next plan and its cap from the catalog", () => {

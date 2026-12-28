@@ -45,12 +45,13 @@ describe("classification-first local cleanup cost", () => {
     expect(result).toEqual({ deleted: ["merged"], kept: rows.filter(r => r.action === "keep"), failed: ["refused"] });
     expect(f.log.mock.calls).toEqual([
       ["LOCAL: deleted 1 of 2 merged local branches whose upstream is gone"],
-      ["LOCAL: checked is merged into main but checked out in /fixture/checked (kept)"],
+      ["LOCAL: checked is checked out in /fixture/checked and is NOT in main: its commits exist only in this clone, push them (kept)"],
       ["LOCAL: unmerged upstream is gone but commits are not in main (kept)"],
     ]);
     expect(f.err.mock.calls).toEqual([["branch-cleanup: refused: git branch -d refused"]]);
     expect(f.read.mock.calls.filter(args => args[0] === "branch")).toEqual([["branch", "-d", "merged"], ["branch", "-d", "refused"]]);
-    expect(ancestryReads(f.read)).toEqual(["5", "6", "7"].map(c => ["merge-base", "--is-ancestor", c.repeat(40), MAIN]));
+    // The checked-out row is kept whatever its ancestry, but the line now says which it is, so it asks too.
+    expect(ancestryReads(f.read)).toEqual(["5", "6", "7", "3"].map(c => ["merge-base", "--is-ancestor", c.repeat(40), MAIN]));
   });
 
   it("rereads changed worktrees, upstreams and main ancestry on the next invocation", () => {
@@ -59,10 +60,10 @@ describe("classification-first local cleanup cost", () => {
     const unmerged = branch("unmerged", { sha: "3".repeat(40), inMain: false });
     const f = fixture([checked, tracked, unmerged]);
     expect(f.run()).toEqual({ deleted: [], kept: classifyLocal({ local: f.state.local }), failed: [] });
-    expect(ancestryReads(f.read)).toEqual([["merge-base", "--is-ancestor", unmerged.sha, MAIN]]);
+    expect(ancestryReads(f.read)).toEqual([unmerged, checked].map(b => ["merge-base", "--is-ancestor", b.sha, MAIN]));
     f.state.local = [{ ...checked, worktree: null }, { ...tracked, upstreamGone: true }, { ...unmerged, inMain: true }];
     expect(f.run()).toEqual({ deleted: ["checked", "tracked", "unmerged"], kept: [], failed: [] });
-    expect(ancestryReads(f.read)).toEqual([unmerged, checked, tracked, unmerged].map(b => ["merge-base", "--is-ancestor", b.sha, MAIN]));
+    expect(ancestryReads(f.read)).toEqual([unmerged, checked, checked, tracked, unmerged].map(b => ["merge-base", "--is-ancestor", b.sha, MAIN]));
     for (const command of ["worktree", "for-each-ref"]) expect(f.read.mock.calls.filter(args => args[0] === command)).toHaveLength(2);
   });
 

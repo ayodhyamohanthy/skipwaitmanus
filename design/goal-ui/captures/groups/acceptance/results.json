@@ -1,0 +1,48 @@
+{
+  "kind": "group-plan-composed-qa-journey",
+  "status": "passed",
+  "testedAt": "2026-12-19",
+  "branch": "agent/queue/group-qa",
+  "codeCommit": "3f967ea4868a0a02c8ad9007018cce84cbd17d1e",
+  "mergedMain": "b85262346826e89c0d159c449a99e210e26de112",
+  "schema": "prepared local e2e database (0128_group_plan.sql plus applied deploy migrations)",
+  "policy": "group-d413-v1",
+  "catalog": "banded-d219-v1",
+  "fixtureWitness": {
+    "volumeDiscountBasis": "order",
+    "institutionApproved": false
+  },
+  "flags": {
+    "GROUP_PLAN_ENABLED": false,
+    "GROUP_DELEGATED_SEND_ENABLED": false
+  },
+  "mockedBoundaries": ["chargebee checkout pages", "chargebee invoice/subscription/credit-note reads", "transactional email sender"],
+  "tests": [
+    { "name": "flags off and recovery while off", "result": "passed" },
+    { "name": "purchase, partial payment, claim, grant, on-behalf send, spend buckets, privacy, decline and revocation", "result": "passed" },
+    { "name": "refund before claim, unspent-lot revocation, spent-shortfall review and recovery after a process restart", "result": "passed" }
+  ],
+  "sends": 9,
+  "debitSources": {
+    "banded:included:early": 3,
+    "banded:included:mid": 2,
+    "banded:free:mid": 2,
+    "banded:purchased:mid": 2
+  },
+  "screenCaptures": {
+    "buyer": "design/goal-ui/captures/groups/buyer/ (28 files, manifest.json)",
+    "candidate": "design/goal-ui/captures/groups/candidate/ (16 files, results.json)",
+    "recapturedByQa": false
+  },
+  "knownGaps": [
+    "multi-seat shared plan component cannot grant the second candidate (tokenBalances.subscriptionId unique index, ER_DUP_ENTRY)",
+    "real Chargebee adapter refuses plan/recurring components (unsupported_composition)",
+    "production quote witness refuses group_terms_unconfirmed",
+    "activation email enqueue only via admin retry",
+    "recoverRefund has no mounted route or job caller",
+    "candidate proposal view exposes numeric buyerId and proposal idempotencyKey",
+    "banded plan wallets resolve to Free open-request entitlements (3)",
+    "term starts at payment, not at candidate claim",
+    "claim route returns numeric activation-outbox id"
+  ]
+}

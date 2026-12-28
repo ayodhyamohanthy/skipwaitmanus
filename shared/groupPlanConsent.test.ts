@@ -206,12 +206,13 @@ describe("Group Plan candidate consent contracts", () => {
     expect(groupPlanBuyerProposalSchema.safeParse({ ...buyerProposal, state: "approved" }).success).toBe(false);
     expect(groupPlanBuyerProposalSchema.safeParse({ ...buyerProposal, updatedAt: before }).success).toBe(false);
   });
-  it("keeps candidate view bound to the full approval contract without extra data", () => {
-    expect(groupPlanCandidateProposalSchema).toBe(sendApprovalSchema);
-    expect(groupPlanCandidateProposalSchema.parse(approval)).toEqual(approval);
-    for (const field of ["autoSend", "apiKey", "resumeBytes", "referrerId"]) {
-      expect(groupPlanCandidateProposalSchema.safeParse({ ...approval, [field]: "private" }).success).toBe(false);
+  it("keeps the candidate view bound to the approval contract without the buyer id or idempotency key", () => {
+    const { buyerId: _buyerId, idempotencyKey: _idempotencyKey, ...candidate } = approval;
+    expect(groupPlanCandidateProposalSchema.parse(candidate)).toEqual(candidate);
+    for (const field of ["buyerId", "idempotencyKey", "autoSend", "apiKey", "resumeBytes", "referrerId"]) {
+      expect(groupPlanCandidateProposalSchema.safeParse({ ...candidate, [field]: "private" }).success).toBe(false);
     }
+    expect(groupPlanCandidateProposalSchema.safeParse(approval).success).toBe(false);
   });
   it.each([
     [false, false, true], [true, false, true], [true, true, true], [false, true, false],

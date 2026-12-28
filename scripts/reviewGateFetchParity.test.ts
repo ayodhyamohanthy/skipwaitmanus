@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { GATE_STEP, markerSubject } from "./nextTaskCore.mjs";
+import { writeSplit } from "./splitAssignments.mjs";
 import { REVIEW_GATE_FAIL } from "./review-gate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -67,7 +68,7 @@ function makeFixture() {
   const src = join(root, "src");
   g(root, "init", "-q", "-b", "main", src);
   mkdirSync(join(src, "docs/plans"), { recursive: true });
-  writeFileSync(join(src, "docs/plans/assignments.json"), `${JSON.stringify(TASKS, null, 2)}\n`);
+  writeSplit(TASKS, join(src, "docs/plans/rows"));
   writeFileSync(join(src, "README.md"), "fixture\n");
   g(src, "add", "-A");
   g(src, "commit", "-q", "-m", "main: task list");

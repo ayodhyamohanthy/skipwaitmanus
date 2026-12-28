@@ -5,7 +5,7 @@
 // no seeker and no outcome. Nothing is posted for the referrer: the LinkedIn share line is their own
 // words to copy, never submitted anywhere.
 import { z } from "zod";
-import { SITE_ORIGIN } from "./publicRoutes";
+import { SITE_ORIGIN } from "./siteOrigin";
 
 export const WALL_REFERRER_LINK_TOKEN_RE = /^[a-f0-9]{32}$/;
 export const WALL_REFERRER_LINK_MAX_SHARE_LINE = 200;

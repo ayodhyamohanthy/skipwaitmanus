@@ -33,6 +33,9 @@ export const policyLinks = [
 
 /** Kit legal header nav. Help collapses on phones exactly as the kit does. */
 const LEGAL_NAV = [
+  // SCORECARD-nav-shell (21 Dec 2026): a reader on a policy page reaches the price without the footer.
+  { href: "/pricing", label: "Pricing", phone: true },
+  { href: "/plans", label: "Plans", phone: true },
   { href: "/terms", label: "Terms", phone: true },
   { href: "/privacy", label: "Privacy", phone: true },
   { href: "/guidelines", label: "Guidelines", phone: true },

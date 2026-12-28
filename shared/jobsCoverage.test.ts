@@ -66,7 +66,8 @@ describe("jobsCoverageReportSchema", () => {
     { countries: [catalog.countries[0], catalog.countries[0]] },
     { providers: [{ provider: "ashby", sources: 1, currentlyFailingSources: 2 }] },
     { providers: [{ provider: "ashby", sources: 0, currentlyFailingSources: 0 }] },
-    { providers: [{ provider: "workday", sources: 2, currentlyFailingSources: 0 }] },
+    // SEARCH-jobs-workday: workday is a catalog provider now, so the unknown provider here is one no adapter reads.
+    { providers: [{ provider: "icims", sources: 2, currentlyFailingSources: 0 }] },
     { providers: [...catalog.providers, ...catalog.providers] },
     { providers: [{ provider: "lever", sources: 1, currentlyFailingSources: 0 }, ...catalog.providers] },
     { failureHistory: "available" },

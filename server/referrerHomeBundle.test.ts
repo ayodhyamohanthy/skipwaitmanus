@@ -215,3 +215,26 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(available).toHaveBeenCalledTimes(1);
   });
 });
+
+// REFERRER-home-waiting-truth: scope=new drops an ask the moment the referrer saves it, so the home counted 0 while
+// /queue listed the same ask. The saved list now rides in the page's one request, the same way inboxNew does.
+describe("GET /api/referrer/home-bundle saved asks", () => {
+  it("carries the saved asks beside the new ones in the same call", async () => {
+    const byState = vi.fn(async (_id: number, scope: string) => (scope === "new" ? [{ id: 1 }] : scope === "saved" ? [{ id: 5 }] : [{ id: 3 }]));
+    const { app } = appFor({ listCompanyReferralInboxByState: byState });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.inboxNew.requests.map((r: { id: number }) => r.id)).toEqual([1]);
+    expect(res.body.inboxSaved.requests.map((r: { id: number }) => r.id)).toEqual([5]);
+    expect(res.body.inboxCompleted.requests.map((r: { id: number }) => r.id)).toEqual([3]);
+    expect(byState.mock.calls.map(([, scope]) => scope).sort()).toEqual(["completed", "new", "saved"]);
+  });
+
+  it("gives an unverified account no saved list and never reads one", async () => {
+    const inbox = vi.fn(async () => [{ id: 1 }]);
+    const { app } = appFor({ getVerifiedWorkEmailAccess: async () => null, listCompanyReferralInboxByState: inbox });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.body.inboxSaved).toBeNull();
+    expect(inbox).not.toHaveBeenCalled();
+  });
+});

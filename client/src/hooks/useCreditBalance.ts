@@ -7,6 +7,8 @@ import { z } from "zod";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedCreditsForBalance } from "@/lib/creditsPrefetch";
+import { earlyOrRequest } from "@/lib/requestsPrefetch";
 
 export const CREDIT_BALANCE_ERROR = "We could not load your credits";
 
@@ -35,10 +37,13 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
     staleTime: 30_000,
     queryFn: async () => {
       const token = await fetchToken();
-      const response = await fetch("/api/credits/summary?role=job_seeker", {
+      // PERF-phone-budget-2500-next: the shared query takes one early answer once per page; a retry or
+      // a refetch after sending a request asks the server, never a stale prefetched summary.
+      const early = token ? null : takePrefetchedCreditsForBalance();
+      const response = await earlyOrRequest(early, () => fetch("/api/credits/summary?role=job_seeker", {
         credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      }));
       const payload = await readApiJson<Record<string, unknown>>(response, CREDIT_BALANCE_ERROR);
       if (!response.ok) throw new Error(CREDIT_BALANCE_ERROR);
       const parsed = balanceSchema.safeParse(payload);

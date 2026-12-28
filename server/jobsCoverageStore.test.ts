@@ -64,7 +64,7 @@ describe("jobs coverage consistent SQL snapshot", () => {
     { groups: [{ ...group, count: "1e3" }] }, { groups: [{ ...group, locations: "not-json" }] },
     { groups: [{ ...group, locations: '[1]' }] }, { groups: [{ ...group, workMode: "elsewhere" }] },
     { sources: [{ ...source, lastCount: "NaN" }] }, { sources: [{ ...source, status: "unknown" }] },
-    { sources: [{ ...source, provider: "workday" }] }, { sources: [{ ...source, lastFetchedAt: "2026-02-30 12:00:00" }] },
+    { sources: [{ ...source, provider: "icims" }] }, { sources: [{ ...source, lastFetchedAt: "2026-02-30 12:00:00" }] },
     { sources: [{ ...source, lastFetchedAt: "2026-12-14 24:00:00" }] }, { sources: [{ ...source, lastFetchedAt: "2026-12-14T11:30:00+05:30" }] },
     { groups: [{ ...group, companyId: 2 }] }, { domains: [{ companyId: 999, domain: "orphan.example" }] },
     { sources: [{ ...source, companyId: 999 }] }, { companies: [{ companyId: 1, slug: "acme", email: "private@example.test" }] },

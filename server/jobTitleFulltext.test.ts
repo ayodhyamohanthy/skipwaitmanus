@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildTitleFulltext, INNODB_FULLTEXT_MIN_TOKEN_SIZE, INNODB_FULLTEXT_STOPWORDS,
+  buildTitleFallbackTerms, buildTitleFulltext, INNODB_FULLTEXT_MIN_TOKEN_SIZE, INNODB_FULLTEXT_STOPWORDS,
   isFulltextIndexedToken, titleQueryFallsBackToLike,
 } from "./jobTitleFulltext";
 
@@ -96,5 +96,52 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
     const plan = buildTitleFulltext(Array.from({ length: 30 }, (_, index) => `engineer${index}x`).join(" "));
     expect(plan.mode).toBe("fulltext");
     if (plan.mode === "fulltext") expect(plan.booleanQuery.match(/\+/g)).toHaveLength(8);
+  });
+});
+
+describe("SEARCH-tech-skill-queries (D-775): technical skill terms use the bounded title-only LIKE reading", () => {
+  it.each([
+    "C++", "CPP", "cplusplus", "C#", "CSharp", ".NET", "DotNet", "ASP.NET", "ASPNet",
+    "Node.js", "NodeJS", "Node JS", "Next.js", "NextJS", "Next JS", "React.js", "ReactJS",
+    "React JS", "Vue.js", "VueJS", "Vue JS", "C++ developer", "C# developer", ".NET developer",
+    "Node.js developer", "nodejs",
+  ])("never plans a full-text query for %s", query => {
+    expect(titleQueryFallsBackToLike(query)).toBe(true);
+    expect(buildTitleFulltext(query)).toEqual({ mode: "like" });
+  });
+
+  it("never emits a bare c or net* term for any technical skill", () => {
+    for (const query of ["C++", "C#", ".NET", "Node.js", "Next.js", "React.js", "Vue.js", "C++ developer", "C# developer", ".NET developer"]) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode, query).toBe("like");
+      if (plan.mode === "fulltext") {
+        expect(plan.booleanQuery, query).not.toMatch(/(?<![a-z])net\*/);
+        expect(plan.booleanQuery, query).not.toMatch(/\+\(?c(?:\s|\)|\*|$)/);
+      }
+    }
+  });
+
+  it("leaves plain role words and full-text titles unchanged", () => {
+    expect(buildTitleFulltext("react developer")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+react* +(developer* engineer* dev devops* "dev ops")',
+      phraseQuery: '"react developer"',
+    });
+    expect(buildTitleFulltext("node engineer").mode).toBe("fulltext");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role queries keep the whole-word title fallback plan", () => {
+  it.each(["hr", "it", "ai", "ui", "ux", "qa", "ml", "pm", "bi", "pr"])("%s falls back to LIKE with its reviewed term groups", query => {
+    expect(buildTitleFulltext(query)).toEqual({ mode: "like" });
+    const plans = buildTitleFallbackTerms(query);
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.map(group => group.typed)).toEqual([[query]]);
+  });
+
+  it("reads it as information technology in the fallback plan and leaves full-text queries with no fallback plan", () => {
+    expect(buildTitleFallbackTerms("it")[0]?.[0]?.alternatives).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(buildTitleFallbackTerms("quality assurance engineer")).toEqual([]);
+    expect(buildTitleFulltext("quality assurance engineer").mode).toBe("fulltext");
   });
 });

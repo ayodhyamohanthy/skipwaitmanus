@@ -5,7 +5,9 @@ import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
 import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema, type ReferralContact, type ReferrerAskAttachment } from "@shared/referrerAskView";
 import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "@shared/opportunityAskRules";
 import { readApiJson } from "@/lib/apiResponse";
+import { WORK_EMAIL_CODE_REQUIRED } from "@shared/referrerStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "./vouchAcceptance";
 
@@ -41,6 +43,8 @@ const seekerRowSchema = z.object({
   referrerMessage: z.string().nullish(),
   createdAt: timestampSchema,
   attachmentCount: z.number().nullish(),
+  // ASK-resume-remove (D-1263): the seeker's own attached resumes, so their conversation can show and remove one.
+  attachments: z.array(z.object({ id: z.number().int(), fileName: z.string() })).nullish(),
   heldForReferrer: z.boolean().nullish().catch(null),
   unclaimedAssignment: z.boolean().optional().catch(undefined),
   // D-034/D-047: which coverage state the ask is in (server-computed); drives the waiting/held seeker copy.
@@ -61,6 +65,10 @@ const previewSchema = z.object({
     jobFunction: jobFunctionFieldSchema,
     candidateMessage: z.string().nullish(),
     attachments: z.array(attachmentSchema).nullish(),
+    // RULES-referrer-posts (D-517): the poster's rules and the seeker's answers, when the request carries them.
+    rules: opportunityAskRulesSchema.nullish(),
+    ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+    rulesStillMatch: z.boolean().nullish(),
   }),
 });
 
@@ -85,6 +93,8 @@ const detailSchema = z.object({
     vouchBasis: vouchBasisSchema.nullish(),
     // FIRSTVISIT-packet-contact (§2.8): accepted-view-only contact details; null/absent before acceptance or when off.
     candidateContact: referralContactSchema.nullish(),
+    // ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so.
+    resumeRemoved: z.boolean().nullish(),
   }),
 });
 
@@ -134,10 +144,31 @@ export type ThreadRequest = {
   vouchBasis?: VouchBasis | null;
   /** Accepting referrer only, packet switch on: seeker-shared contact details. */
   candidateContact?: ReferralContact | null;
+  /** Referrer side only, accepted: the seeker removed a resume from this ask (ASK-resume-remove). */
+  resumeRemoved?: boolean;
+  /** Referrer side only, before acceptance: the poster's rules and the seeker's answers (D-517). */
+  rules?: OpportunityAskRules | null;
+  ruleAnswers?: OpportunityAskRuleAnswers | null;
+  /** False when the post's rules were edited after the request was sent (D-517). */
+  rulesStillMatch?: boolean;
 };
 export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
 type TokenGetter = () => Promise<string | null>;
+
+/**
+ * D-057/D-245 (REFER-conversation-stepup): the server refused a referrer thread read because this
+ * session needs the in-session work-email step-up. Typed so the conversation page shows the step-up
+ * instead of mistaking the refusal for an unavailable thread.
+ */
+export class ThreadCodeRequiredError extends Error {
+  readonly status = 403 as const;
+  readonly code: typeof WORK_EMAIL_CODE_REQUIRED = WORK_EMAIL_CODE_REQUIRED;
+  constructor(message: string) {
+    super(message);
+    this.name = "ThreadCodeRequiredError";
+  }
+}
 
 export async function authedFetch(path: string, getToken: TokenGetter, init?: RequestInit) {
   const token = await getToken();
@@ -149,8 +180,13 @@ export async function authedFetch(path: string, getToken: TokenGetter, init?: Re
   }
   const payload = await readApiJson<Record<string, unknown>>(response, FALLBACK_ERROR);
   // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
-  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : FALLBACK_ERROR);
+  const codeRequired = isWorkEmailCodeRequired(response.status, payload);
+  if (codeRequired) notifyWorkEmailCodeRequired();
+  if (!response.ok) {
+    const message = typeof payload.error === "string" ? payload.error : FALLBACK_ERROR;
+    if (codeRequired) throw new ThreadCodeRequiredError(message);
+    throw new Error(message);
+  }
   return payload;
 }
 
@@ -176,13 +212,18 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       request: {
         id: own.id, title: own.title ?? null, pitch: own.pitch ?? null, candidateName: null, targetRoleUrl: own.targetRoleUrl ?? null,
         companyDomain: own.companyDomain, companyName: own.companyName ?? null, companyInitials: own.companyInitials ?? null, jobFunction: own.jobFunction ?? null, status: own.status, referrerId: own.referrerId ?? null, referrerName: own.referrerName ?? null, referrerTitle: own.referrerTitle ?? null, referrerMessage: own.referrerMessage ?? null,
-        createdAt: own.createdAt ?? null, attachments: [], attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, passedAt: own.passedAt ?? null,
+        createdAt: own.createdAt ?? null, attachments: (own.attachments ?? []).map(file => ({ id: file.id, fileName: file.fileName, url: null })), attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, passedAt: own.passedAt ?? null,
       },
     };
   }
   let previewPayload: Record<string, unknown> | null = null;
   try { previewPayload = await authedFetch(`/api/company-referrals/${requestId}/preview`, getToken); }
-  catch { /* not an available preview for this account; try the claimed detail */ }
+  catch (reason) {
+    // A session that needs the work-email step-up is not "no available preview": surface it so the
+    // conversation page can show the step-up in place.
+    if (reason instanceof ThreadCodeRequiredError) throw reason;
+    /* not an available preview for this account; try the claimed detail */
+  }
   if (previewPayload) {
     const { request } = parse(previewSchema, previewPayload);
     return {
@@ -194,6 +235,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
         id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: null, targetRoleUrl: request.targetRoleUrl ?? null,
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
         attachments: [], attachmentCount: request.attachments?.length ?? 0,
+        rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
       },
     };
   }
@@ -209,6 +251,8 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
       vouchBasis: accepted ? request.vouchBasis ?? null : null,
       candidateContact: accepted ? request.candidateContact ?? null : null,
+      resumeRemoved: accepted ? request.resumeRemoved === true : false,
+      rules: null, ruleAnswers: null,
     },
   };
 }
@@ -223,11 +267,13 @@ export async function sendConversationMessage(requestId: number, body: string, g
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
 }
 
-export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis) {
+export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) {
   const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
+    body: JSON.stringify(declineReason
+      ? { decision, declineReason, ...(passReason ? { passReason } : {}), ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}) }
+      : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
   });
   if (decision === "approved") notifyInstallSuccess();
   return result;
@@ -259,6 +305,11 @@ export async function recordProgress(requestId: number, status: string, getToken
 
 export async function withdrawThreadRequest(requestId: number, getToken: TokenGetter) {
   return authedFetch(`/api/company-referrals/${requestId}/withdraw`, getToken, { method: "POST" });
+}
+
+/** ASK-resume-remove (D-1263): remove one of the seeker's own resumes; the request stays open. */
+export async function removeResumeAttachment(attachmentId: number, getToken: TokenGetter) {
+  return authedFetch(`/api/documents/${attachmentId}`, getToken, { method: "DELETE" });
 }
 
 export async function extendReferredDeadline(requestId: number, getToken: TokenGetter) {

@@ -29,6 +29,13 @@ export type DefaultedPlace = z.infer<typeof defaultedPlaceSchema>;
 export const defaultLocationResponseSchema = z.strictObject({ place: defaultedPlaceSchema.nullable() });
 export type DefaultLocationResponse = z.infer<typeof defaultLocationResponseSchema>;
 
+/**
+ * PERF-jobs-lighthouse (D-1150): the /jobs edge names the connection's country it ranked a first visit by in a
+ * head meta of this name (only on that visit's private, no-store page). The app starts in it instead of asking
+ * GET /api/locations/default again; both read the same edge country and country name.
+ */
+export const JOBS_LOCATION_DEFAULT_META = "skipwait-location-default";
+
 /** Rounds to one decimal (about 8-11 km). Applied on the device and again on the server. */
 export function roundCoordinate(value: number): number {
   const rounded = Math.round(value * 10) / 10;

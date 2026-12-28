@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GLOBAL_LANDING, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_H1, HOW_IT_WORKS, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { landingSnapshot } from "../../../scripts/prerender-public-pages";
+import { landingIsland, landingSnapshot } from "../../../scripts/prerender-public-pages";
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
@@ -49,7 +49,9 @@ describe("MOBILE_LANDING_V2 switch", () => {
   });
 
   it("released default: the cold snapshot carries the phone entry", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    // PERF-hero-static-island: the header and the hero are in the island, outside #root, so the cold page is
+    // both halves - exactly what a visitor without JavaScript receives.
+    const doc = new DOMParser().parseFromString(`${landingIsland()}${landingSnapshot([])}`, "text/html");
     expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')).toBeTruthy();
   });
 
@@ -71,11 +73,12 @@ describe("MOBILE_LANDING_V2 switch", () => {
     expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
-  it("on: signed-in people never see a landing (rule 2)", () => {
+  it("on: signed-in people never see a landing (rule 2)", async () => {
     setPhone(true);
     auth.isSignedIn = true;
     render(<HomeView mobileLandingEnabled />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
   });
 });
@@ -122,16 +125,20 @@ describe("the phone landing", () => {
   });
 
   it("cold renders the same phone entry with a native search form and the referrer path", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
+    const doc = new DOMParser().parseFromString(`${landingIsland()}${landingSnapshot([], true)}`, "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
+    // A11Y-nojs-h1: the phone half no longer carries its own hero, because the island's hero is responsive and sits
+    // outside both width wrappers - so the document has exactly ONE h1, one search field and one referrer link, and a
+    // visitor without JavaScript reads the same headline at phone width as at desktop width.
+    expect(mobile).not.toBeNull();
     expect(mobile?.querySelector("h1")).toBeNull();
-    expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    const form = mobile?.querySelector('form[action="/explore"][method="get"]');
+    expect(doc.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    const form = doc.querySelector('form[action="/explore"][method="get"]');
     expect(form?.querySelector('input[name="q"][type="text"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
     // REFER-door (D-511): the phone entry goes to the door, which asks the policy question before the work email.
-    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe("/refer");
+    expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe("/refer");
   });
 
   it("sends the referrer link to the door, whose one commit is the work-email sign-in with the role carried (login rule D-030)", () => {
@@ -144,9 +151,12 @@ describe("the phone landing", () => {
     expect(url.searchParams.get("intent")).toBe("referrer");
   });
 
-  it("uses the slim cookie bar", () => {
+  // CONSENT-shell-mount (owner, 25 Dec 2026): the phone landing no longer mounts the notice; App.tsx mounts it once for
+  // every route. Two mounts would be two notices, so the page asserts it renders none.
+  it("mounts no cookie notice of its own: the shell's notice is the only one", () => {
     render(<GoalMobileLanding />);
-    expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
+    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
   });
 });
 
@@ -181,7 +191,8 @@ describe("cookie bar (layout only, rule 4)", () => {
 
   it("leaves the card's wording source unchanged", () => {
     // I18N-es-pt-landing: the wording moved to the LANDING_EN singleton when the banner went locale-aware; pin the English bytes there.
-    const source = readFileSync(path.resolve(process.cwd(), "shared/landingContent.ts"), "utf8");
+    // PERF-phone-budget-2500-next: the banner's copy lives in shared/cookieCopy.ts so the banner does not pull the landing deck.
+    const source = readFileSync(path.resolve(process.cwd(), "shared/cookieCopy.ts"), "utf8");
     expect(source).toContain('cookieStrong: "Cookies, honestly."');
     expect(source).toContain('cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads."');
   });

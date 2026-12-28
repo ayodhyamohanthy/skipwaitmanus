@@ -35,7 +35,10 @@ export class ReferralPricingUnavailableError extends Error {
  * assignment — claimed or pre-history (D-050, server/heldAsk.ts). An unclaimed
  * assignment, a personal-link ask or a queue allocation alike, keeps its slot
  * only on the visible-ask clock above. Always scoped to the one seeker it is
- * called for.
+ * called for. The plan gate ("met" and "counted" against the cap) and the
+ * /requests meter (getOpenAskSlots) use this same predicate; the one plan-cap
+ * exemption outside it is the sandbox demo seeker (D-393 (a)), whose requests
+ * skip the cap at creation and hold no slot in the meter.
  */
 export function openAskCondition(userId: number, nowMs: number): SQL {
   const cutoff = new Date(nowMs - ASK_TTL_MS);

@@ -79,6 +79,20 @@ afterEach(() => {
 });
 
 describe("MOBILE_INSTALL_BAR", () => {
+  it("reserves its own height in the page while it shows, so it never covers content, and gives it back on close", async () => {
+    // SCORECARD-install-bar-space: a fixed bar over the page hid whatever sat under it, including the page's own
+    // bottom bar on /jobs. The page now carries the space, and the space goes away with the bar.
+    const before = document.body.style.paddingBottom;
+    beginSecondVisit();
+    installEvent();
+    await flushPaint();
+    expect(bar()).not.toBeNull();
+    expect(document.body.style.paddingBottom).toContain("2.75rem");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(bar()).toBeNull());
+    expect(document.body.style.paddingBottom).toBe(before);
+  });
+
   it("ships on in its PR, and false is the rollback that leaves the after-success sheet alone", () => {
     expect(MOBILE_INSTALL_BAR).toBe(true);
     function MenuProbe() {
@@ -226,6 +240,68 @@ describe("MOBILE_INSTALL_BAR", () => {
     expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
   });
 
+  // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): the first-search signal asked for a field no live
+  // component renders, so on /explore a first-time visitor who searched could never trip the gate.
+  it("appears on a first visit when /explore's own search field holds a query and a result row is there", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
+  it("stays away on /explore when the field holds a query but no result row exists yet", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    document.body.append(field);
+    installEvent();
+    render(<InstallBar />);
+    await flushPaint();
+    expect(bar()).toBeNull();
+  });
+
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the search state can arrive with no event and no
+  // mutation this component sees - a controlled field's value is a property, not an attribute. Two runs with identical
+  // DOM differed only in whether the seen-marker was written, so the gate was decided by a lucky refresh.
+  it("appears when the search state arrives with no event after mount", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(bar()).toBeNull();
+    // The visitor types: the value lands as a property, with no input event and no DOM mutation to observe.
+    field.value = "Wipro";
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
   it("waits for an open dialog (the cookie notice finishes first) and appears after it closes", async () => {
     const notice = document.createElement("div");
     notice.setAttribute("role", "dialog");
@@ -368,5 +444,39 @@ describe("permanent phone menu item", () => {
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     await flushPaint();
     expect(screen.queryByRole("menuitem", { name: "Add to home screen" })).toBeNull();
+  });
+});
+
+describe("install bar over the phone bottom navigation (owner, 21 Dec 2026)", () => {
+  it.each([320, 360, 390])("lifts itself to the bottom bar's top edge at %ipx, not by the bar's height", async (width) => {
+    // 320 was the uncovered width (owner, 21 Dec 2026): the bar's bottom sat at the viewport bottom and covered
+    // the tab bar while 360 and 390 happened to agree. The offset is now measured from the navigation's top.
+    const nav = document.createElement("nav");
+    nav.setAttribute("data-goal-bottom-bar", "");
+    Object.defineProperty(nav, "getBoundingClientRect", {
+      value: () => ({ top: window.innerHeight - 56, bottom: window.innerHeight, height: 56, width, left: 0, right: width, x: 0, y: window.innerHeight - 56, toJSON: () => ({}) }),
+    });
+    document.body.appendChild(nav);
+    try {
+      beginSecondVisit();
+      installEvent();
+      await flushPaint();
+      await waitFor(() => expect(bar()).not.toBeNull());
+      const anchor = document.querySelector<HTMLElement>("[data-install-bar-anchor]");
+      expect(anchor?.style.bottom).toContain("56px");
+    } finally {
+      nav.remove();
+    }
+  });
+
+  it("keeps the full sentence as the accessible name while showing the short one that cannot clip", async () => {
+    beginSecondVisit();
+    installEvent();
+    await flushPaint();
+    await waitFor(() => expect(bar()).not.toBeNull());
+    const region = bar();
+    expect(region?.getAttribute("aria-label")).toBe(BAR_NAME);
+    // The short copy is what the bar renders; the full sentence stays the accessible name above.
+    expect(region?.querySelector("p")?.textContent).toBe("Save to home screen");
   });
 });

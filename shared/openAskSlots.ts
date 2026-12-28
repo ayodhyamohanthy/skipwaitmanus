@@ -1,10 +1,12 @@
 /**
  * Open-ask slots (kit /requests meter, the slots-full nudge, the ask-time cap).
- * An ask holds a slot while it is pending and unexpired; it frees the slot when
- * it is answered (accepted or passed), withdrawn, or expires unclaimed
- * (shared/referral.ts isAskExpired). The cap is the plan entitlement's
- * openRequests (every plan has one; Land Concierge holds 75). On every plan a
- * seeker also holds at most MAX_OPEN_ASKS_PER_COMPANY open asks at one company.
+ * An ask holds a slot while it is pending, unexpired and not waiting for
+ * coverage (D-061); it frees the slot when it is answered (accepted or passed),
+ * withdrawn, or expires unclaimed (shared/referral.ts isAskExpired). The cap is
+ * the plan entitlement's openRequests (every plan has one; Land Concierge holds
+ * 75). On every plan a seeker also holds at most MAX_OPEN_ASKS_PER_COMPANY open
+ * asks at one company. The sandbox demo seeker has no slot limit (D-393 (a)),
+ * so its asks hold no plan slot and its meter never reads full.
  */
 import { z } from "zod";
 import { CATALOG_PLANS, CATALOG_PLAN_IDS, MAX_OPEN_ASKS_PER_COMPANY, planDisplayName, tierRank, type CatalogTier } from "./planCatalog";
@@ -22,7 +24,7 @@ export type NextSlotPlan = z.infer<typeof nextSlotPlanSchema>;
 export const openAskSlotsSchema = z.object({
   plan: z.enum(ENTITLED_PLAN_IDS),
   planLabel: z.string().min(1),
-  /** The caller's own pending, unexpired asks. */
+  /** The caller's own slot-holding asks: pending, unexpired and not waiting for coverage (D-061); a sandbox seeker holds none (D-393 (a)). */
   open: z.number().int().min(0),
   cap: z.number().int().positive(),
   full: z.boolean(),

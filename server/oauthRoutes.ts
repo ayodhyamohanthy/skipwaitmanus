@@ -52,12 +52,12 @@ export function registerOAuthRoutes(app: Express, deps: OAuthRouteDeps) {
       grant_types_supported: ["authorization_code"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: ["read", "draft"],
+      scopes_supported: ["lookup", "draft"],
     });
   });
   app.get("/api/oauth/protected-resource", (_req, res) => {
     if (!deps.enabled()) return closed(res);
-    res.set("Cache-Control", "public, max-age=300").json({ resource: OAUTH_RESOURCE, authorization_servers: [ISSUER], bearer_methods_supported: ["header"], scopes_supported: ["read", "draft"] });
+    res.set("Cache-Control", "public, max-age=300").json({ resource: OAUTH_RESOURCE, authorization_servers: [ISSUER], bearer_methods_supported: ["header"], scopes_supported: ["lookup", "draft"] });
   });
 
   // Dynamic client registration (RFC 7591), public clients only. Registering grants nothing: every connection still needs the owner's Allow.
@@ -133,7 +133,7 @@ export function registerOAuthRoutes(app: Express, deps: OAuthRouteDeps) {
       try { minted = await deps.mintToken(exchanged.userId, `${(client?.clientName ?? "Assistant").slice(0, 100)} (OAuth ${randomBytes(3).toString("hex")})`, exchanged.expiresInDays); }
       catch { return oauthError(res, 403, "access_denied", "This account no longer has assistant access"); }
       record({ actorUserId: exchanged.userId, action: "assistant.oauth_token_issued", outcome: "success", resourceType: "oauth_client", resourceId: clientId });
-      res.set({ "Cache-Control": "no-store", Pragma: "no-cache" }).json({ access_token: minted.token, token_type: "Bearer", scope: "read draft" });
+      res.set({ "Cache-Control": "no-store", Pragma: "no-cache" }).json({ access_token: minted.token, token_type: "Bearer", scope: "lookup draft" });
     } catch { oauthError(res, 500, "server_error", "We could not complete that"); }
   });
 }

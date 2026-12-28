@@ -6,6 +6,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { useEffect, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 import { recordSavedPasskey, recordSuccessfulSignIn } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 
 // Created on first use, not at import: the app shell imports this module on every page.
@@ -125,20 +126,8 @@ export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
 }
 
 /** True when this browser can make a passkey with the device's own lock (face, fingerprint or screen lock). */
-export function usePlatformPasskeySupport(enabled: boolean): boolean | null {
-  const [supported, setSupported] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!enabled) { setSupported(null); return; }
-    const check = typeof window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable === "function" ? window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.bind(window.PublicKeyCredential) : null;
-    if (!browserSupportsWebAuthn() || !check) { setSupported(false); return; }
-    let live = true;
-    const settle = (value: boolean) => { if (live) { live = false; setSupported(value); } };
-    const timer = setTimeout(() => settle(false), 2_000);
-    Promise.resolve().then(check).then(settle).catch(() => settle(false)).finally(() => clearTimeout(timer));
-    return () => { live = false; clearTimeout(timer); };
-  }, [enabled]);
-  return supported;
-}
+import { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
+export { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
 
 const OFFER_SEEN_KEY = "skipwait_passkey_offer_seen";
 function readFlag(key: string): boolean { try { return Boolean(localStorage.getItem(key)); } catch { return true; } }
@@ -202,6 +191,7 @@ async function authenticateWithPasskey(returnTo: string): Promise<{ signedIn: bo
     const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
     if (!verifyRes.ok || !signInConfirmationSchema.safeParse(verifyRes.data).success) return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
     recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+    trackSignupComplete("passkey");
     window.location.assign(returnTo);
     return { signedIn: true };
   } catch {
@@ -229,6 +219,7 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
         const verifyRes = await postJSON("/api/auth/passkey/login/verify", { ...assertion, ceremonyId });
         if (!cancelled && verifyRes.ok && signInConfirmationSchema.safeParse(verifyRes.data).success) {
           recordSuccessfulSignIn({ plane: "seeker", method: "passkey" });
+          trackSignupComplete("passkey");
           window.location.assign(returnTo);
         }
         else if (!cancelled) setError(verifyRes.data?.error ?? "Passkey sign-in failed. Try another sign-in option.");

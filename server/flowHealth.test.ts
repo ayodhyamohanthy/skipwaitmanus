@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeCoverageGaps, countVerifiedCoverageByDomain, isVerifiedReferrerProfile, type CoverageReferrerCandidate } from "../shared/flowBaseline";
+import { getReferralFlowHealth } from "./db";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
 import type { BaselineReferrerRow, BaselineRequestRow, FlowBaselineSource } from "./flowBaselineSource";
 
@@ -35,7 +36,6 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
@@ -187,9 +187,82 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.demand.find(row => row.companyDomain === "acme.com")?.verifiedReferrers).toBe(2);
     expect(baseline.demand.find(row => row.companyDomain === "beta.com")?.verifiedReferrers).toBe(1);
 
-    // The weekly uncovered count uses the same verified coverage: 7 of the 9 asks have no verified referrer.
+    // D-800: the weekly uncovered count uses the same real-ask scope and verified coverage:
+    // 6 real asks (the 3 operator-domain asks excluded), 4 with no verified referrer.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(9);
-    expect(current.uncovered).toBe(7);
+    expect(current.asks).toBe(6);
+    expect(current.uncovered).toBe(4);
+  });
+});
+
+describe("D-828 coverage gaps across a listed company's domain family", () => {
+  const neutrinosDomains = [
+    { companyId: 3, domain: "neutrinos.com", isPrimary: true },
+    { companyId: 3, domain: "goneutrinos.com", isPrimary: false },
+  ];
+
+  it("returns no gap for an alias-domain ask when the company's referrer is verified on its primary domain", () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+    // Without the family rows the three-argument call keeps today's exact-domain result.
+    expect(computeCoverageGaps(referrers, requests, [])).toEqual([
+      { companyDomain: "goneutrinos.com", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("keys a real family gap by the primary domain and sums waiting requests across the family", () => {
+    const family = [
+      { companyId: 7, domain: "acme.example", isPrimary: true },
+      { companyId: 7, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "acme-old.example"), waiting(2, "acme-old.example"), waiting(3, "acme.example")];
+    expect(computeCoverageGaps([], requests, [], 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 3, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("still excludes operator domains when a listed family covers them", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const family = [
+      { companyId: 1, domain: "skipwait.me", isPrimary: true },
+      { companyId: 2, domain: "acme.example", isPrimary: true },
+      { companyId: 2, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "skipwait.me"), waiting(2, "acme.example"), waiting(3, "acme-old.example")];
+    expect(computeCoverageGaps([], requests, operator, 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("agrees with buildFlowBaseline on the Neutrinos fixture", async () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => requests,
+      loadReferrerProfiles: async () => referrers,
+      loadCompanyDomains: async () => neutrinosDomains,
+    }), { nowMs: NOW, operatorDomains: [] });
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverageSummary?.totalCompanies).toBe(1);
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+  });
+});
+
+// ADMIN-funnel-ask-drafted (D-1325): the flow-health read passes `ask_draft.saved` rows to the
+// funnel when the database is available; with no database it keeps the zero funnel with the
+// drafted step not measured rather than inventing a count.
+describe("flow-health drafted step read (ADMIN-funnel-ask-drafted, D-1325)", () => {
+  it("keeps ask drafted not measured when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      const drafted = health.activationFunnel.steps.find(step => step.key === "ask_drafted");
+      expect(drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+      expect(health.activationFunnel.requestConversion).toEqual({ signedInAccounts: 0, sendingAccounts: 0, conversionPct: null });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
   });
 });

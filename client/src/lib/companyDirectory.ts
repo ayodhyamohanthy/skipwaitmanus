@@ -4,6 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyDetailResponseSchema, companyDirectoryResponseSchema, companySlugFromDomain, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
+import { takePrefetchedExplore } from "@/lib/explorePrefetch";
 
 export type { PublicCompany } from "@shared/companies";
 
@@ -18,20 +19,44 @@ export const companyDirectoryKeys = {
   one: (slug: string) => ["company-directory", "company", slug] as const,
 };
 
-async function getJson(path: string, fallback: string): Promise<{ status: number; payload: Record<string, unknown> }> {
-  let response: Response;
-  try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+async function getJson(path: string, fallback: string, prefetched?: Promise<Response | null> | null): Promise<{ status: number; payload: Record<string, unknown> }> {
+  let response: Response | null = prefetched ? await prefetched : null;
+  if (!response) {
+    try { response = await fetch(path, { credentials: "same-origin" }); } catch { throw new Error(fallback); }
+  }
   if (response.status === 404) return { status: 404, payload: {} };
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
   return { status: response.status, payload };
 }
 
-export async function fetchCompanyDirectory(): Promise<CompanyDirectoryResponse> {
-  const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR);
-  const parsed = companyDirectoryResponseSchema.safeParse(payload);
-  if (status === 404 || !parsed.success) throw new Error(COMPANY_DIRECTORY_ERROR);
-  return parsed.data;
+// PERF-explore-one-search (D-1232): one directory read per page load. The early answer is taken once, so a
+// second caller (the page and the lazy Ask drawer) used to open a second /api/companies read; every caller
+// in the same query client (or every direct caller) now shares the read in flight. The cache clears when the
+// read settles, so a retry or an explicit invalidation still asks again.
+const directoryReadsByClient = new WeakMap<object, Promise<CompanyDirectoryResponse>>();
+let directoryRead: Promise<CompanyDirectoryResponse> | null = null;
+
+export function fetchCompanyDirectory(context?: { client?: object }): Promise<CompanyDirectoryResponse> {
+  const client = context?.client;
+  const shared = client ? directoryReadsByClient.get(client) : directoryRead;
+  if (shared) return shared;
+  const read = (async () => {
+    const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR, takePrefetchedExplore("companies"));
+    const parsed = companyDirectoryResponseSchema.safeParse(payload);
+    if (status === 404 || !parsed.success) throw new Error(COMPANY_DIRECTORY_ERROR);
+    return parsed.data;
+  })();
+  if (client) {
+    directoryReadsByClient.set(client, read);
+    const clear = () => { if (directoryReadsByClient.get(client) === read) directoryReadsByClient.delete(client); };
+    read.then(clear, clear);
+  } else {
+    directoryRead = read;
+    const clear = () => { if (directoryRead === read) directoryRead = null; };
+    read.then(clear, clear);
+  }
+  return read;
 }
 
 export async function fetchCompany(slug: string): Promise<PublicCompany> {
@@ -61,13 +86,14 @@ function companyFromHtml(slug: string): PublicCompany | undefined {
 }
 
 /** One door. Prefer the cached directory, then matching public HTML, while the detail confirms it. */
-export function useCompany(slug: string) {
+export function useCompany(slug: string, options: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   return useQuery({
     queryKey: companyDirectoryKeys.one(slug),
     queryFn: () => fetchCompany(slug),
     staleTime: 60_000,
     retry: retryTransient,
+    enabled: options.enabled ?? true,
     placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug) ?? companyFromHtml(slug),
   });
 }

@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/auth";
 import { Bell } from "lucide-react";
 import { useLocation } from "wouter";
 import { readApiJson } from "@/lib/apiResponse";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 type NotificationPreview = { id: number; readAt: string | null };
 type NotificationResponse = { notifications?: NotificationPreview[]; error?: string };
@@ -28,9 +29,12 @@ export function NotificationBell() {
   const { isSignedIn, getToken } = useAuth();
   const [, go] = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  // PERF-jobs-cold: the badge is not what the visitor came for; it loads once the first paint is done.
+  const afterFirstPaint = useAfterFirstPaint();
 
   useEffect(() => {
     if (!isSignedIn) { setUnreadCount(0); return; }
+    if (!afterFirstPaint) return;
     let active = true;
     void (async () => {
       try {
@@ -39,7 +43,7 @@ export function NotificationBell() {
       } catch { if (active) setUnreadCount(0); }
     })();
     return () => { active = false; };
-  }, [getToken, isSignedIn]);
+  }, [afterFirstPaint, getToken, isSignedIn]);
 
   if (!isSignedIn) return null;
   const countLabel = unreadCount > 9 ? "9+" : String(unreadCount);

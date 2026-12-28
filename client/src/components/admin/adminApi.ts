@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
 import { jobFunctionFieldSchema } from "@shared/jobFunctions";
 import { readApiJson } from "@/lib/apiResponse";
@@ -35,19 +36,7 @@ export const adminRetry = (count: number, error: Error) => !(error instanceof Ad
 
 const truthy = z.union([z.boolean(), z.number()]).transform(value => Boolean(value));
 
-/** D-054: aggregate server-side activation funnel; optional so an older API answer still parses. */
-export const activationFunnelStepSchema = z.object({
-  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
-  label: z.string(),
-  measured: z.boolean(),
-  count: z.number().int().nonnegative().nullable(),
-  conversionPct: z.number().int().nonnegative().nullable(),
-});
-export const activationFunnelSchema = z.object({
-  windowDays: z.number().int().positive(),
-  generatedAt: z.string(),
-  steps: z.array(activationFunnelStepSchema),
-});
+export { activationFunnelSchema, activationFunnelStepSchema, activationFunnelVisitCountsSchema } from "@shared/activationFunnel";
 
 export const flowHealthSchema = z.object({
   health: z.object({
@@ -87,6 +76,14 @@ export const safetyReportSchema = z.object({
   dueAt: z.string().nullable().optional(),
   events: z.array(z.object({ actor: z.string(), kind: z.string(), note: z.string().nullable(), createdAt: z.string() })).optional(),
   evidence: z.array(z.object({ sender: z.string(), body: z.string(), sentAt: z.string() })).optional(),
+  /** NO-SHOW-decision-evidence (D-1141 (9)): the confirmed call's facts for a no-show report; optional at the edge so an older API answer still parses. */
+  callId: z.number().nullable().optional(),
+  startsAt: z.string().nullable().optional(),
+  minutes: z.number().nullable().optional(),
+  proposedByUserId: z.number().nullable().optional(),
+  proposedBy: z.enum(["seeker", "referrer"]).nullable().optional(),
+  seekerAttendance: z.enum(["pending", "attended", "missed"]).nullable().optional(),
+  referrerAttendance: z.enum(["pending", "attended", "missed"]).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),
 });

@@ -1,0 +1,24 @@
+{
+  "id": "P0-deploy-api-runtime-tag-workflows",
+  "title": "Deploy API cannot move the api-runtime tag across a workflow-file change because it pushes the tag with the default GITHUB_TOKEN, which lacks workflows permission (incident #4908, live release light 5 red)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-deploy-api-runtime-tag-workflows.md",
+  "tier": 2,
+  "lane": "p0-deploy-api-runtime-tag-workflows",
+  "branch": "agent/queue/p0-deploy-api-runtime-tag-workflows",
+  "status": "todo",
+  "syncedTo": "D-1144",
+  "dependsOn": [],
+  "priority": "P0",
+  "priorityBy": "D-1144",
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    "scripts/requireGreenRelease.test.ts",
+    "scripts/deployApiCatchUp.test.ts",
+    "docs/plans/P0-deploy-api-runtime-tag-workflows.md",
+    "docs/plans/tasks/1405-P0-deploy-api-runtime-tag-workflows.json",
+    "docs/plans/assignments.json",
+    "scripts/releaseSmoke.test.ts"
+  ],
+  "note": "CEO review (D-515 stand-in, 23 Dec 2026; D-212, D-520 (5), D-085): Deploy API run 51259139641 on 6795b307e failed at Update deployed runtime marker with ! [remote rejected] api-runtime -> api-runtime (refusing to allow a GitHub App to create or update workflow .github/workflows/deploy-pages.yml without workflows permission). The step runs git tag -f api-runtime and git push -f origin refs/tags/api-runtime with the default GITHUB_TOKEN (contents: write). refs/tags/api-runtime is still b0c1d9476; the deployed target 6795b307e and live API 88fd0fc24 span changes to .github/workflows/ci.yml and .github/workflows/deploy-pages.yml (PR #4895 and others), so GitHub refuses the push. Light 5 (API vs api-runtime) stays red and incident #4908 stays open. No board row or open PR covers it. rollback.yml:182 already moves the same tag through the REST API with the same GITHUB_TOKEN (gh api --method PATCH repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime -f sha=... -F force=true). Fix per packet docs/plans/P0-deploy-api-runtime-tag-workflows.md: use that REST ref update in deploy-api.yml, keep the step after the release gate with the same if: condition, update the PRODUCTION regex in scripts/requireGreenRelease.test.ts (line 634) and any other marker pin, add a focused regression test, red-first. No change to the deployed container, build output, VITE_* flags, prices, money, login, identity, privacy, legal text, target resolution, release gate or rollback behavior. Packet docs/plans/P0-deploy-api-runtime-tag-workflows.md."
+}

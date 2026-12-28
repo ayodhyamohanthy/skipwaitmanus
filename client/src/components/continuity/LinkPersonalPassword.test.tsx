@@ -13,6 +13,7 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ getToken: async () => "t", us
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/reset-password", vi.fn()],
+  useSearch: () => "",
 }));
 
 const FRAGMENT = { kind: "password" as const, intentId: "22222222-2222-4222-8222-222222222222", resetToken: "reset-token-123456" };
@@ -114,15 +115,19 @@ describe("GoalResetPassword linking dispatch", () => {
     expect(document.body.innerHTML).not.toContain("reset-token-123456");
   });
 
-  it("leaves an ordinary reset link on the existing verify/confirm path", async () => {
+  it("routes an ordinary reset link through confirmation without preflight", async () => {
     window.history.replaceState(null, "", "/reset-password?token=ordinary-reset-token");
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply({ valid: true }));
     vi.stubGlobal("fetch", fetchMock);
     vi.resetModules();
     const { default: GoalResetPassword } = await import("@/pages/goal/sign-in/GoalResetPassword");
     render(<GoalResetPassword />);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/password/reset/verify?token=ordinary-reset-token", expect.objectContaining({ credentials: "include" })));
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Update password" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Set a new password and get back in.");
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/password/reset/confirm", expect.objectContaining({ method: "POST", credentials: "include", body: JSON.stringify({ token: "ordinary-reset-token", password: "StrongPass9!", confirm: "StrongPass9!" }) })));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

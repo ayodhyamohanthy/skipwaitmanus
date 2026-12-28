@@ -1,0 +1,23 @@
+{
+  "id": "ACTIVATION-coverage-before-resume",
+  "title": "A seeker learns a company has no referrers before spending a resume: coarse coverage under \"Company identified\" on /start (#99)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ACTIVATION-coverage-before-resume.md",
+  "tier": 2,
+  "lane": "activation-coverage-v2",
+  "branch": "agent/queue/activation-coverage-v2",
+  "status": "done",
+  "syncedTo": "D-1125",
+  "dependsOn": [],
+  "owns": [
+    "shared/companyCoverage.ts",
+    "server/companyCoverageRoutes.ts",
+    "server/companyCoverageRoutes.test.ts",
+    "server/_core/index.ts",
+    "client/src/pages/goal/start/GoalStart.tsx",
+    "client/src/pages/startGoal.coverage.test.tsx",
+    "docs/plans/ACTIVATION-coverage-before-resume.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "P0 growth issue #99 (owner, 23 Sep 2026). GET /api/company-coverage/:domain answers only covered|waiting (+ a display name) from the directory's own presence, rate limited, no person/count/request (D-174); /start shows the line under Company identified before the resume, using D-439's owner-approved waiting copy, and logs step1_coverage_shown.<state>. A failed read shows nothing."
+}

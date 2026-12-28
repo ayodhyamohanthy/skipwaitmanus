@@ -95,4 +95,5 @@ warm-first section and the company page stay unchanged for signed-in visitors.
 
 ## Status
 
-- CIRCLE-coverage-signed-out: todo — registered by CEO review (D-735), 2026-12-19.
+- CIRCLE-coverage-signed-out: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 43f2 — 2026-12-19 — branch agent/queue/circle-coverage-signed-out
+- CIRCLE-coverage-signed-out: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/circle-coverage-signed-out. Fix commit `849c3d317` gates the warm-first circles query on the existing auth state (`useAuth`: `isLoaded && isSignedIn`), so a signed-out visitor (or one whose auth is still loading) makes no `/api/circles` request and the component renders nothing; signed-in coverage, the 401/404 `[]` handling and the quiet retry are unchanged. Red-first `warmFirst.test.tsx` cases cover signed-out and auth-loading mounts; focused warm-first, company-page and ask-drawer suites pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass on the branch merged with current `main`; required CI and the post-deploy signed-out readback on `/explore/openai` and `/explore/stripe` follow.

@@ -1,0 +1,26 @@
+{
+  "id": "REFER-setup-controls-targets",
+  "title": "The referrer setup controls on a phone are under the 44x44 rule: /referrer?view=setup's Company and Work function selects and the /referrer setup dialog's Function select are 40 px tall (h-(--g-control-h), no max-gdesk:h-12), the three monthly-capacity range inputs are 16 px, and /invite?mode=invite's Back to referrer home (179x24) and /referrer/find-candidates' Open the referral request (153.3x20) are text links with no hit expansion (D-1350, D-1364)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-setup-controls-targets.md",
+  "tier": 2,
+  "lane": "refer-setup-controls-targets",
+  "branch": "agent/queue/refer-setup-controls-targets",
+  "status": "done",
+  "syncedTo": "D-1364",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+    "client/src/pages/goal/referrer/FindCandidates.tsx",
+    "client/src/pages/goal/invite/GoalInvite.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "client/src/pages/referrerSetup.test.tsx",
+    "client/src/pages/goal/referrer/findCandidates.test.tsx",
+    "client/src/pages/goal/invite/goalInvite.test.tsx",
+    "docs/plans/REFER-setup-controls-targets.md",
+    "docs/plans/rows/1629-REFER-setup-controls-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: setup and invite), 27 Dec 2026, origin/main 72187a96b. Measured with the repo's fictional fixture design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json (verified referrer at Quillmint, signed in) on a local dev server at 390x844, 320x568 and 1280x800, fresh context per state, document.fonts.ready + 0.6 s settle, /api/referrer-preferences carrying saved preferences (preferAreas [Engineering], referralCapacity 3, paused false; the wizard measured with preferAreas [] after picking an area). /referrer?view=setup: Company select 308x40 (390) and 238x40 (320), Work function select 308x40 / 238x40, Monthly request capacity range 308x16 / 238x16, all with no g-hit or ::after expansion (GoalReferrer.tsx:269 selectClass, used :273 :280; range :286). /referrer setup dialog step 3 of 3 Choose your lane (opened from Set up as a referrer): Function select 300x40 / 230x40 (GoalReferrer.tsx:210), Monthly referral capacity range 300x16 / 230x16 (:214). /referrer-setup wizard Capacity step: Monthly referral capacity range 324x16 / 254x16 (GoalReferrerSetup.tsx:131). /invite?mode=invite: Back to referrer home 179x24 at both widths (GoalInvite.tsx:160). /referrer/find-candidates Interests you sent (accepted interest): Open the referral request 153.3x20 at both widths (FindCandidates.tsx:419). Horizontal overflow 0 everywhere; 1280 selects stay 40 px (--g-control-h) as designed. Live skipwait.me bundle assets/goal-common-CiSQ1cxw.js and assets/index-3kWgmf4h.js carry the h-(--g-control-h) select class. Not covered: D-1350 (REFER-journey-touch-targets) fixed /referrer-setup's 14 chips, /referrer-home's 4 links, /verify Suggest it, /post-opportunity Back/Your openings, /referrer/find-candidates' 3 filter selects and /alerts' link, and its /referrer-setup state was the wizard Roles step (no range rendered); D-1360 (REFER-home-verify-inline-targets) names referrer-home and /verify inline links only; REFER-setup-dialog-capacity (D-945) added the dialog range and REFER-dialog-background-inert (D-1094) its focus handling, neither changed target sizes; board 1,649 row files on main 72187a96b and 108 open pull requests checked 27 Dec 2026 name none of these controls. Fix per packet docs/plans/REFER-setup-controls-targets.md: max-gdesk:h-12 on selectClass (Company, Work function) and the dialog Function select; max-gdesk:h-11 on the three capacity range inputs (GoalReferrer.tsx:214,286, GoalReferrerSetup.tsx:131); phone target class on FindCandidates.tsx:419 Open the referral request and GoalInvite.tsx:160 back link; red-first class pins in referrerGoal.test.tsx, referrerSetup.test.tsx, findCandidates.test.tsx and goalInvite.test.tsx; desktop boxes, labels, values, hrefs and behaviour unchanged; no copy, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

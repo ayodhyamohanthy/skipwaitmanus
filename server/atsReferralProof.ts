@@ -574,6 +574,100 @@ async function persistProof(db: Db, requestId: number, record: AtsReferralProofR
 }
 
 // ---------------------------------------------------------------------------
+// Shared receipt service: the person's routes and the agent routes
+// (AGENT-ACT-ats-proof, D-443 (2)) call the same owner scope, block check,
+// accepted-request rule, verifier, digest uniqueness and four-field record.
+// ---------------------------------------------------------------------------
+
+/** A closed HTTP-level failure with the person's plain message and status. */
+export class AtsProofServiceError extends Error {
+  constructor(readonly status: 404 | 503, message: string) {
+    super(message);
+    this.name = "AtsProofServiceError";
+  }
+}
+
+export type AtsProofServiceOptions = {
+  resolveTxt?: DnsTxtResolver;
+  timeoutMs?: number;
+  now?: () => Date;
+};
+
+/** Closed upload result: the verified status view, a closed refusal, or a typed HTTP error. */
+export type AtsProofUploadResult =
+  | { outcome: "verified"; status: AtsReferralProofStatus }
+  | { outcome: "refusal"; reason: string; status: 422 | 503 }
+  | { outcome: "error"; status: 400 | 404 | 409 | 413 | 503; error: string };
+
+async function requireAtsProofDb(): Promise<Db> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db;
+}
+
+/** Reads the status view for the grant owner's own (or the referrer's) accepted, reported request. */
+export async function readAtsProofStatus(userId: number, requestId: number): Promise<AtsReferralProofStatus> {
+  let blocked = false;
+  try { blocked = await isBlocked(userId, requestId); }
+  catch { throw new AtsProofServiceError(503, "This referral request is unavailable right now"); }
+  if (blocked) throw new AtsProofServiceError(404, "This referral request is not available");
+  const db = await requireAtsProofDb();
+  const facts = await loadRequestFacts(db, requestId);
+  const participant = facts && (facts.jobSeekerId === userId || facts.referrerId === userId);
+  if (!facts || !participant || !isPostApprovalReferralStatus(facts.status) || !REPORTED_SUBMITTED_STATUSES.has(facts.status)) {
+    throw new AtsProofServiceError(404, "This receipt status is not available");
+  }
+  const proof = await readProofForRequest(db, requestId);
+  return proof ? statusFromRecord(proof) : atsReferralProofStatusSchema.parse({ state: "reported_by_referrer" });
+}
+
+/** Verifies and stores the seeker's original .eml receipt on the grant owner's own accepted request. */
+export async function uploadAtsProofReceipt(
+  userId: number,
+  requestId: number,
+  bytes: Uint8Array,
+  options: AtsProofServiceOptions = {},
+): Promise<AtsProofUploadResult> {
+  if (bytes.length === 0) return { outcome: "error", status: 400, error: "Upload an ATS email receipt (.eml)" };
+  if (bytes.length > MAX_ATS_RECEIPT_BYTES) return { outcome: "error", status: 413, error: "That email is too large" };
+  let blocked = false;
+  try { blocked = await isBlocked(userId, requestId); }
+  catch { return { outcome: "error", status: 503, error: "This referral request is unavailable right now" }; }
+  if (blocked) return { outcome: "error", status: 404, error: "This referral request is not available" };
+  const db = await requireAtsProofDb();
+  const facts = await loadRequestFacts(db, requestId);
+  // Only the request's own seeker (the candidate who received the ATS email) may upload, on an accepted request.
+  if (!facts || facts.jobSeekerId !== userId || facts.referrerId === null || !isPostApprovalReferralStatus(facts.status)) {
+    return { outcome: "error", status: 404, error: "This referral request is not available" };
+  }
+  const acceptedAt = await latestAcceptanceAt(db, facts);
+  if (!acceptedAt) return { outcome: "error", status: 409, error: "This referral has not been accepted yet" };
+  const at = (options.now ?? (() => new Date()))();
+  const context = await buildReceiptContext(db, facts, acceptedAt, at);
+  if (!context) return { outcome: "error", status: 400, error: "We could not check a receipt for this referral request" };
+  const assessment = await assessUploadedAtsReceipt(Buffer.from(bytes), context, { resolveTxt: options.resolveTxt, timeoutMs: options.timeoutMs });
+  if (!assessment.verified) {
+    return { outcome: "refusal", reason: assessment.reason, status: assessment.reason === "verification_unavailable" ? 503 : 422 };
+  }
+  const persisted = await persistProof(db, requestId, assessment.record, at);
+  if (persisted.outcome === "digest_used" || persisted.outcome === "not_accepted" || !persisted.record) {
+    return { outcome: "error", status: 409, error: "This receipt cannot be used for this referral" };
+  }
+  return { outcome: "verified", status: statusFromRecord(persisted.record) };
+}
+
+/** The seeker-scoped receipt service both the person's routes and the agent routes share. */
+export function createAtsProofService(options: AtsProofServiceOptions = {}): {
+  status: (userId: number, requestId: number) => Promise<AtsReferralProofStatus>;
+  upload: (userId: number, requestId: number, bytes: Uint8Array) => Promise<AtsProofUploadResult>;
+} {
+  return {
+    status: (userId, requestId) => readAtsProofStatus(userId, requestId),
+    upload: (userId, requestId, bytes) => uploadAtsProofReceipt(userId, requestId, bytes, options),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Routes: GET status / POST bounded .eml upload
 // ---------------------------------------------------------------------------
 
@@ -597,6 +691,7 @@ function invalidRequestId(req: Request): number | null {
 export function registerAtsReferralProofRoutes(app: Express, deps: AtsProofRouteDeps): void {
   const enabled = deps.enabled ?? (() => ATS_RECEIPT_PROOF_ENABLED);
   const now = deps.now ?? (() => new Date());
+  const service = createAtsProofService({ resolveTxt: deps.resolveTxt, timeoutMs: deps.timeoutMs, now });
   // Bounded raw bytes only; the entity-too-large error becomes a closed 413 before any identity or DB read.
   const parser = express.raw({ type: () => true, limit: MAX_ATS_RECEIPT_BYTES });
   const rawBody = (req: Request, res: Response, next: NextFunction) => {
@@ -616,20 +711,9 @@ export function registerAtsReferralProofRoutes(app: Express, deps: AtsProofRoute
       if (!identity) return res.status(401).json({ error: "Sign in to view this receipt status" });
       const requestId = invalidRequestId(req);
       if (requestId === null) return res.status(400).json({ error: "Invalid referral request" });
-      let blocked = false;
-      try { blocked = await isBlocked(identity.account.id, requestId); }
-      catch { return res.status(503).json({ error: "This referral request is unavailable right now" }); }
-      if (blocked) return res.status(404).json({ error: "This referral request is not available" });
-      const db = await getDb();
-      if (!db) throw new Error("Database unavailable");
-      const facts = await loadRequestFacts(db, requestId);
-      const participant = facts && (facts.jobSeekerId === identity.account.id || facts.referrerId === identity.account.id);
-      if (!facts || !participant || !isPostApprovalReferralStatus(facts.status) || !REPORTED_SUBMITTED_STATUSES.has(facts.status)) {
-        return res.status(404).json({ error: "This receipt status is not available" });
-      }
-      const proof = await readProofForRequest(db, requestId);
-      return res.json(proof ? statusFromRecord(proof) : atsReferralProofStatusSchema.parse({ state: "reported_by_referrer" }));
-    } catch {
+      return res.json(await service.status(identity.account.id, requestId));
+    } catch (error) {
+      if (error instanceof AtsProofServiceError) return res.status(error.status).json({ error: error.message });
       console.error("[ats-proof] status failed", { reason: "status_failed" });
       return res.status(500).json({ error: "We could not load the ATS receipt status" });
     }
@@ -645,32 +729,10 @@ export function registerAtsReferralProofRoutes(app: Express, deps: AtsProofRoute
       const body: unknown = req.body;
       if (!Buffer.isBuffer(body) || body.length === 0) return res.status(400).json({ error: "Upload an ATS email receipt (.eml)" });
       if (body.length > MAX_ATS_RECEIPT_BYTES) return res.status(413).json({ error: "That email is too large" });
-      let blocked = false;
-      try { blocked = await isBlocked(identity.account.id, requestId); }
-      catch { return res.status(503).json({ error: "This referral request is unavailable right now" }); }
-      if (blocked) return res.status(404).json({ error: "This referral request is not available" });
-      const db = await getDb();
-      if (!db) throw new Error("Database unavailable");
-      const facts = await loadRequestFacts(db, requestId);
-      // Only the request's own seeker (the candidate who received the ATS email) may upload, on an accepted request.
-      if (!facts || facts.jobSeekerId !== identity.account.id || facts.referrerId === null || !isPostApprovalReferralStatus(facts.status)) {
-        return res.status(404).json({ error: "This referral request is not available" });
-      }
-      const acceptedAt = await latestAcceptanceAt(db, facts);
-      if (!acceptedAt) return res.status(409).json({ error: "This referral has not been accepted yet" });
-      const at = now();
-      const context = await buildReceiptContext(db, facts, acceptedAt, at);
-      if (!context) return res.status(400).json({ error: "We could not check a receipt for this referral request" });
-      const assessment = await assessUploadedAtsReceipt(body, context, { resolveTxt: deps.resolveTxt, timeoutMs: deps.timeoutMs });
-      if (!assessment.verified) {
-        const status = assessment.reason === "verification_unavailable" ? 503 : 422;
-        return res.status(status).json({ verified: false, reason: assessment.reason });
-      }
-      const persisted = await persistProof(db, requestId, assessment.record, at);
-      if (persisted.outcome === "digest_used" || persisted.outcome === "not_accepted" || !persisted.record) {
-        return res.status(409).json({ error: "This receipt cannot be used for this referral" });
-      }
-      return res.json(statusFromRecord(persisted.record));
+      const result = await service.upload(identity.account.id, requestId, body);
+      if (result.outcome === "verified") return res.json(result.status);
+      if (result.outcome === "refusal") return res.status(result.status).json({ verified: false, reason: result.reason });
+      return res.status(result.status).json({ error: result.error });
     } catch {
       // Fixed metadata only: raw email bytes, addresses and driver errors never reach logs or responses.
       console.error("[ats-proof] upload failed", { reason: "upload_failed" });

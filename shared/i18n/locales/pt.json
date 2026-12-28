@@ -1071,7 +1071,12 @@
   "copyText": "Copiar cartão como texto",
   "copyLinkedIn": "Copiar para o LinkedIn",
   "copied": "Copiado.",
-  "note": "Nada se publica sozinho. O cartão nunca nomeia seu indicador: a ajuda dele fica entre vocês dois, a menos que ele diga o contrário."
+  "note": "Nada se publica sozinho. O cartão nunca nomeia seu indicador: a ajuda dele fica entre vocês dois, a menos que ele diga o contrário.",
+  "linkNote": "Copiar cria um link que mostra apenas a empresa e que sua solicitação foi aceita. Você pode desativá-lo quando quiser.",
+  "copyLink": "Copiar link",
+  "linkOn": "Link ativo",
+  "turnOffLink": "Desativar link",
+  "linkTurnedOff": "Link desativado. Quem abrir agora verá um link privado."
  },
  "companySignal": {
   "intro": "O que quem pede pode esperar aqui, com base em atividade real, atualizada todo mês.",

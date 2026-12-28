@@ -47,13 +47,13 @@ function stripRawTextBlocks(html: string): string {
     });
     if (!tag) { out += "<"; cursor = open + 1; continue; }
     const openEnd = html.indexOf(">", open + 1);
-    if (openEnd < 0) { out += html.slice(open); break; }
+    if (openEnd < 0) { out += " "; break; }
     const closePattern = new RegExp(`</${tag}(?=[\\s/>])`, "gi");
     closePattern.lastIndex = openEnd + 1;
     const close = closePattern.exec(html);
-    if (!close) { out += " "; cursor = openEnd + 1; continue; }
+    if (!close) { out += " "; break; }
     const closeEnd = html.indexOf(">", close.index);
-    if (closeEnd < 0) { out += " "; cursor = openEnd + 1; continue; }
+    if (closeEnd < 0) { out += " "; break; }
     cursor = closeEnd + 1;
     out += " ";
   }

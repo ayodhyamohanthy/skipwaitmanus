@@ -52,6 +52,15 @@ describe("demo test billing routes (D-393)", () => {
     expect(otherOffer.body.onSale).toBe(false);
   });
 
+  it("switch on without TEST keys: the demo seeker's offer falls back to the normal runtime instead of 503", async () => {
+    vi.stubEnv("CHARGEBEE_SITE", "");
+    vi.stubEnv("CHARGEBEE_API_KEY", "");
+    const { app } = appWith(DEMO);
+    const res = await request(app).get("/api/chargebee/banded/offer");
+    expect(res.status).toBe(200);
+    expect(res.body.onSale).toBe(true);
+  });
+
   it("switch on: the demo plan checkout opens on the TEST site with no membership or founding limit", async () => {
     const checkout = fakeBandedDeps({
       salesEnabled: () => false,

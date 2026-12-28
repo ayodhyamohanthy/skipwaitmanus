@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { companySeoJobSchema, companySeoSourceSchema, createCompanySeoResolver, type CompanySeoPublication } from "@shared/companySeo";
 import { SITEMAP_STATIC_ROUTES } from "@shared/sitemap";
+import { SITEMAP_CHILD_PATHS, sitemapChildLocations } from "@shared/sitemapChildren";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import type { CompanySeoStoredSnapshot } from "./companySeoStore";
 import { companySeoPublicationFromSnapshot, registerSitemapRoutes } from "./sitemapRoutes";
@@ -117,6 +118,30 @@ describe("company SEO publication conversion from stored snapshots", () => {
 });
 
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
+  // SEARCH-sitemap-children (owner, 28 Dec 2026): the index named two children and the edge answered both
+  // with a 404 and the app shell, so the site published no URLs at all. This is the container half of the
+  // guarantee: the index names the shared list, and every child in that list answers XML here.
+  it("names the shared children in its index and serves each one as XML", async () => {
+    const app = appFor({
+      listCompanySlugs: async () => [{ slug: "wipro" }],
+      listJobsSitemap: async () => ({ jobs: [], note: "ok" }),
+      enabled: false,
+    });
+    const index = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(index.status).toBe(200);
+    const named = Array.from(index.text.matchAll(/<loc>([^<]+)<\/loc>/g)).map(match => match[1]);
+    expect(named).toEqual(sitemapChildLocations("https://skipwait.me").map(entry => entry.loc));
+    for (const child of SITEMAP_CHILD_PATHS) {
+      const res = await request(app).get(child).set("Host", "skipwait.me");
+      expect(res.status, child).toBe(200);
+      expect(res.headers["content-type"], child).toContain("application/xml");
+      expect(res.text, child).toContain("<urlset");
+      expect(res.text, child).toContain("source=api-container");
+    }
+    const pages = await request(app).get(SITEMAP_CHILD_PATHS[0]).set("Host", "skipwait.me");
+    expect(pages.text).toContain("<loc>https://skipwait.me/</loc>");
+  });
+
   it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
     const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}], enabled: false });
     const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
@@ -131,7 +156,10 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     // /help, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /app-states, /emails),
     // plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
     // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br.
-    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 51 : 49) + 1);
+    // This literal and seoRouteCoverage.test.ts guard different failures on purpose: the count catches a route that
+    // disappears from the sitemap, and the coverage check catches a route that is still advertised while nothing
+    // renders it. Neither implies the other, so both stay.
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 52 : 50) + 1);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 

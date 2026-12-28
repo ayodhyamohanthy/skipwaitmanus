@@ -1,0 +1,29 @@
+{
+  "id": "GROUP-api",
+  "title": "Group Plan: mount the complete authorized API and recoverable jobs with real adapters, disabled by default",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-api",
+  "branch": "agent/queue/group-api",
+  "status": "done",
+  "syncedTo": "D-751",
+  "dependsOn": [
+    "GROUP-recovery",
+    "GROUP-send"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanRoutes.ts",
+    "server/groupPlanRoutes.test.ts",
+    "server/_core/index.ts",
+    "server/scheduledJobRegistry.ts",
+    "shared/scheduledJobs.ts",
+    "server/scheduledJobsContract.test.ts",
+    "AGENTS.md",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

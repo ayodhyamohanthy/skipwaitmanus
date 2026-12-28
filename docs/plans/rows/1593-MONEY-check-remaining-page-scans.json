@@ -1,0 +1,21 @@
+{
+  "id": "MONEY-check-remaining-page-scans",
+  "title": "The daily money check still reads three scans through a fixed first page of 50 candidates (listDemoTestLedgerRows, listParkedPayments, listLegacyPlanWallets), so expected QA demo-test rows can hide a TEST-marked ledger row on a real account and a parked payment or legacy pro/max wallet after the first 50 is never reported (D-065): page each through every row by id",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-remaining-page-scans.md",
+  "tier": 2,
+  "lane": "money-check-remaining-page-scans",
+  "branch": "agent/queue/money-check-remaining-page-scans",
+  "status": "done",
+  "syncedTo": "D-1314",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.test.ts",
+    "docs/plans/MONEY-check-remaining-page-scans.md",
+    "docs/plans/tasks/1487-MONEY-check-remaining-page-scans.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-065, D-393 (4), D-803, D-1145, D-1255, D-153, D-434, D-200, D-437), 27 Dec 2026, main f65fbc957. The daily money check is the owner's only automated money-safety net; FINDINGS_PREVIEW_LIMIT = 50 is documented as the examples cap with complete counts, but three scans still cap candidates: (1) listDemoTestLedgerRows (server/dailyMoneyCheck.ts:1122-1131) reads referenceId LIKE 'demo-test:%' orderBy asc(id) limit 50, called at :1173; only then the caller skips the fixed demo seeker's expected rows (:1174-1177), while QA demo-test billing writes the same marker on every TEST write (server/demoTestBilling.ts:16,49-55) — once 50 expected demo rows exist, a TEST-marked row on a non-demo account with a higher id is never read and demo_test_ledger_on_non_demo_account goes quiet; (2) listParkedPayments (:175-180) reads status requires_review orderBy asc(id) limit 50, called :1201 — a later parked payment is hidden while 50 older rows remain and no total is emailed; (3) listLegacyPlanWallets (:297-302) reads active pro/max wallets orderBy asc(id) limit 50, called :1241 — a later missed normalization is hidden. Same class fixed for listUnmatchedRefunds by D-803 (:182-211), listRefundsAfterPickup by D-1145 (:436-473), and six banded/group/referred scans by D-1255; these three were outside D-1255's list. Tests mock listDemoTestLedgerRows (server/dailyMoneyCheck.test.ts:68-88); no test drives the real query past 50. No row or open PR covers it (1,590 rows on f65fbc957; open PRs checked 27 Dec 2026: #5627 MONEY-verify-0187-obligations; #4575/#3592 older superseded money-check PRs). Fix per packet docs/plans/MONEY-check-remaining-page-scans.md: page all three scans by id in MONEY_CHECK_BATCH pages collecting up to limit findings, throw if a page does not advance, skip expected demo-seeker rows inside listDemoTestLedgerRows (export it), keep finding text and FINDINGS_PREVIEW_LIMIT=50; red-first in-memory drizzle tests in server/dailyMoneyCheck.test.ts. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+}

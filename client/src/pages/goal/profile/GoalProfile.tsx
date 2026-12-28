@@ -106,10 +106,10 @@ export default function GoalProfile() {
   };
 
   const shell = (children: React.ReactNode, screen = "profile") => (
-    <main data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalHeader line={LINE} />
       {children}
-    </main>
+    </div>
   );
 
   if (!isSignedIn) {

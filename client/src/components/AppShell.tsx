@@ -7,23 +7,27 @@
 // uses the live seeker summary on every signed-in route (D-222).
 import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { AccountMenu } from "./AccountMenu";
 import { GoalShell } from "@/components/goal/GoalShell";
-import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
 import { signedInIdentityOf } from "@/components/goal/SignedInAs";
 import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
+import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { isReferrerSurfaceLocation, referDoorHref, referrerDoorReturnTo } from "@/lib/referrerSignIn";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { useMemo, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
+import { DeferredMount } from "@/components/DeferredMount";
+import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
 import { Link, useLocation } from "wouter";
 
-// Referrer surfaces show only the person's count, without plan/purchase linkage
-// (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
-const REFERRER_SURFACE = /^\/(queue|referrer(\/|-|$)|verify|post-opportunity)/;
+// PERF-phone-budget-2500-next: the account menu is not needed for the first paint; loading it on demand
+// keeps its chunk out of the shell's static graph on a slow phone. The welcome line is tiny and sits above
+// the page content, so it stays static and never pulls a late chunk (or shifts layout) after first paint.
+const AccountMenu = lazy(() => import("./AccountMenu").then(module => ({ default: module.AccountMenu })));
+
 // DESIGN.md:72 + BRIEF.md §149: no bottom bar on an opened request (conversation, and its
 // /thread alias) or under sheets; sheets arrive with the W1 drawer and wire in there.
 const HIDE_BOTTOM_BAR = /^\/(conversation|messages|thread)\b/;
@@ -46,7 +50,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
   // the referrer navigation; the surfaces themselves show the in-place step-up.
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
-  const onReferrerSurface = REFERRER_SURFACE.test(path);
+  // Referrer surfaces show only the person's count, without plan/purchase linkage
+  // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
+  // REFER-invite-mode-shell-entry (D-1391): /invite is a referrer surface only in its invite mode.
+  const onReferrerSurface = isReferrerSurfaceLocation(path, typeof window === "undefined" ? "" : window.location.search);
+  // REFER-request-verify-return (D-1281): /referrer renders in this shell, so a signed-out header Sign in on
+  // /referrer?request=<id> carries the waiting request through the door and sign-in; any other referrer surface
+  // keeps the /referrer-setup default (GoalAppShell.tsx does the same for the goal shell).
+  // REFER-coverage-invite-header-return (D-1340): it also keeps a coverage invite's company and invite code.
+  const referrerDoorHref = referDoorHref(referrerDoorReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
+  // SHELL-appshell-signin-return: on seeker routes the signed-out Sign in keeps the page the person is on,
+  // the same rule GoalAppShell carries (signInRedirectTarget with the current location); referrer routes
+  // keep the employer-policy door (REFER-request-verify-return owns their return target).
+  const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
   const claimOfferSlots = useShellClaimOfferSlots({
     isLoaded,
     isSignedIn: Boolean(isSignedIn),
@@ -56,7 +72,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
-  const credits = useCreditBalance(Boolean(isSignedIn));
+  // PERF-phone-budget-2500-next: a referrer surface hides the credits pill (D-055), so it does not read it.
+  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {
@@ -64,9 +81,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       return {
         initials: "·",
         menu: (
-          <Link href={onReferrerSurface ? referrerSignInHref() : "/sign-in"}>
-            <GoalButton variant="ghost" size="sm">Sign in</GoalButton>
-          </Link>
+          <GoalButton asChild variant="ghost" size="sm">
+            <Link href={onReferrerSurface ? referrerDoorHref : signInHref}>Sign in</Link>
+          </GoalButton>
         ),
       };
     }
@@ -75,9 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
       identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
-      menu: <AccountMenu />,
+      menu: <DeferredMount ms={1500}><AccountMenu /></DeferredMount>,
     };
-  }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
+  }, [isLoaded, isSignedIn, user, access, onReferrerSurface, referrerDoorHref, signInHref]);
 
   return (
     <GoalShell
@@ -93,8 +110,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      // REFER-coverage-invite-header-return (D-1340): on a referrer surface the shell's Refer / Give a
+      // referral control opens the same door with the same safe return target as the header Sign in.
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
-      showAlerts={isLoaded && isSignedIn === true}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >
       <GoalLanguageConsent />

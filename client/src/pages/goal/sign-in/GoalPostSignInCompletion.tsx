@@ -6,6 +6,7 @@ import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { usePasskeyAvailability, usePlatformPasskeySupport } from "@/components/goal/GoalPasskeySignIn";
 import { PasskeyStep } from "@/components/goal/PasskeyStep";
 import { PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 import { rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
 import { canOfferPasswordSave } from "./passwordOfferPolicy";
 import { consumePendingPostSignIn, hasSignInPromptThisVisit, isPasskeyOfferEligible } from "./passkeyOfferPolicy";
@@ -105,6 +106,7 @@ export function GoalPostSignInCompletion({
   const finish = useCallback(() => {
     if (!attempt || finished.current) return;
     finished.current = true;
+    if (attempt.plane === "seeker" && attempt.method === "social") trackSignupComplete("social");
     setDone(true);
     const context: PostSignInContinuation = {
       plane: attempt.plane, method: attempt.method, visitNonce: attempt.visitNonce, returnTo: attempt.returnTo,

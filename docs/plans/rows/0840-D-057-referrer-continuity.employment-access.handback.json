@@ -1,0 +1,24 @@
+{
+  "id": "D-057-referrer-continuity.employment-access.handback",
+  "title": "The D-433 old-company hand-back inside the employment transaction: open claims and allocations lapse to colleagues, grants revoked, pending review sends cancelled, reopened requests redelivered by key; notices after commit",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-employment-handback",
+  "branch": "agent/queue/d057-continuity-employment-handback",
+  "status": "done",
+  "syncedTo": "D-511",
+  "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/referrerEmploymentHandBack.ts",
+    "server/referrerEmploymentHandBack.test.ts",
+    "server/db.ts",
+    "shared/passReasons.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet 'Old-company hand-back (D-433)' and D-480 (2)(d): handBackOldWorkTx returns the strict count-only EmploymentDisposition; reuse the D-038 lapse/referred-lapse transitions in server/db.ts (credit stays with the reopened request, D-076 (1)), grant revocation, cancel-before-send and keyed redelivery; same lock order, one transaction, no network call inside it; in-app notifications in the transaction and the D-060-capped email after commit via the operationalActivityLogs daily key (no migration). Wiring into referrerDocumentAccess/referralReviewDispatch/coverageDelivery is shared with .callers."
+}

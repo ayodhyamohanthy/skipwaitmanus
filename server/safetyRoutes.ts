@@ -13,6 +13,8 @@ export type SafetyRouteDeps = {
   listMyCompanySuggestions?: typeof listMyCompanySuggestions;
   listSafetyReportsAdmin?: typeof listSafetyReportsAdmin;
   reviewSafetyReport?: typeof reviewSafetyReport;
+  getSafetyReportForDecision?: (reportId: number) => Promise<{ reporterUserId: number; reportedUserId: number | null; callId: number | null; status: string } | null>;
+  decideNoShowReport?: (input: { reportId: number; reportedUserId: number; reporterUserId: number; outcome: "upheld" | "overturned"; note: string; reviewerUserId: number }) => Promise<{ account: string; reporterConsequence: string }>;
   listCompanySuggestionsAdmin?: typeof listCompanySuggestionsAdmin;
   reviewCompanySuggestion?: typeof reviewCompanySuggestion;
   createNotification?: (userId: number, title: string, body: string) => Promise<unknown>;
@@ -109,7 +111,24 @@ export function registerSafetyRoutes(app: Express, deps: SafetyRouteDeps) {
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid report reference" });
       const decide = deps.reviewSafetyReport ?? reviewSafetyReport;
       const notify = deps.createNotification;
-      const result = await decide(identity.account.id, id, { status: (req.body ?? {}).status, note: (req.body ?? {}).note }, notify);
+      const body = (req.body ?? {}) as { status?: unknown; note?: unknown };
+      const result = await decide(identity.account.id, id, { status: body.status, note: body.note }, notify);
+      // D-1131: a no-show report is not only a report. Resolving it upholds the missed call
+      // (permanent ban, email and mobile blocked); dismissing it overturns the report and counts
+      // against the person who filed it. The same admin buttons now move the ladder.
+      if (deps.getSafetyReportForDecision && deps.decideNoShowReport && (body.status === "resolved" || body.status === "dismissed")) {
+        const report = await deps.getSafetyReportForDecision(id);
+        if (report?.callId && report.reportedUserId !== null) {
+          await deps.decideNoShowReport({
+            reportId: id,
+            reportedUserId: report.reportedUserId,
+            reporterUserId: report.reporterUserId,
+            outcome: body.status === "resolved" ? "upheld" : "overturned",
+            note: typeof body.note === "string" ? body.note : "",
+            reviewerUserId: identity.account.id,
+          });
+        }
+      }
       record({ actorUserId: identity.account.id, action: "admin.safety_report_decided", outcome: "success", resourceType: "safety_report", resourceId: id });
       res.json(result);
     } catch (error) {

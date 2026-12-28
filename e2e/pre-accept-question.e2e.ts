@@ -78,10 +78,13 @@ function expectAnonymous(payload: unknown, forbidden: Array<string | number>, al
   for (const token of forbidden) if (typeof token === "string") expect(text, `payload leaked ${token}`).not.toContain(token);
   for (const key of IDENTITY_KEYS) expect(text, `payload leaked ${key}`).not.toContain(key);
   if (!allowClaimEvent) expect(text).not.toContain("claimEventId");
-  const walk = (value: unknown): void => {
-    if (typeof value === "number") expect(numbers.has(value), `payload leaked id ${value}`).toBe(false);
-    else if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === "object") Object.values(value as Record<string, unknown>).forEach(walk);
+  // An allowed claim event id is the request's own event, not a person: in a fresh database its value can
+  // equal a person id by chance, so only that field is exempt. Every other number is still matched.
+  const walk = (value: unknown, key?: string): void => {
+    if (typeof value === "number") {
+      if (!(allowClaimEvent && key === "claimEventId")) expect(numbers.has(value), `payload leaked id ${value}`).toBe(false);
+    } else if (Array.isArray(value)) value.forEach(item => walk(item, key));
+    else if (value && typeof value === "object") Object.entries(value as Record<string, unknown>).forEach(([name, item]) => walk(item, name));
   };
   walk(payload);
 }

@@ -191,3 +191,26 @@ describe("goal start", () => {
     expect(await screen.findByTestId("goal-start")).toBeTruthy();
   });
 });
+
+describe("goal start preview visit labels (D-937)", () => {
+  it("sends the closed source label and landing_link_valid step, never the raw referrer", async () => {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => "https://www.google.com/search?q=designer" });
+    try {
+      let body: Record<string, unknown> | null = null;
+      stubFetch((url, init) => {
+        if (url.includes("/api/job-link/preview")) {
+          body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
+        }
+        return {};
+      });
+      render(<Onboarding />);
+      typeUrl(VALID_URL);
+      await waitFor(() => expect(body).not.toBeNull());
+      expect(body).toEqual({ url: VALID_URL, source: "search", step: "landing_link_valid" });
+      expect(JSON.stringify(body)).not.toContain("google.com");
+    } finally {
+      Reflect.deleteProperty(document, "referrer");
+    }
+  });
+});

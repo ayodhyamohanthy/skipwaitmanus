@@ -73,13 +73,21 @@ describe("Skippy job text uses the bounded public fetcher", () => {
     expect(result).toBe(description.trim());
   });
 
-  it("strips unclosed script tags without rescanning the rest of a large page", async () => {
+  it("drops the rest of a large page after repeated unclosed script tags", async () => {
     const safeReader = vi.fn<SafeReader>().mockResolvedValue({
       canonicalUrl: "https://careers.example.test/job",
-      body: `${"<script".repeat(100_000)}<p>${description}</p>`,
+      body: `${"<script>".repeat(20_000)}<p>${description}</p>`,
+    });
+    expect(await readJob("https://careers.example.test/job", safeReader)).toBeNull();
+  });
+
+  it("decodes HTML entities once so double-encoded markup stays text", async () => {
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://careers.example.test/job",
+      body: `<p>${description} &amp;lt;b&amp;gt; &amp;amp; &lt;ok&gt;</p>`,
     });
     const result = await readJob("https://careers.example.test/job", safeReader);
-    expect(result).toContain(description.trim());
+    expect(result).toContain("&lt;b&gt; &amp; <ok>");
   });
 
   it("decodes entities once so a double-escaped tag stays literal text", async () => {

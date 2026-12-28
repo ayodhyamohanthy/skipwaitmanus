@@ -24,6 +24,9 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
   const composer = `/ask?fast=${encodeURIComponent(link.linkCode)}`;
   await page.goto(composer);
   const jobLink = await writeAsk(page);
+  // FIX-e2e-personal-link-flake (#5358): Send starts sign-in only with the link in the field; a link lost first
+  // (#5168, D-1230) made the composer answer "Add the official job link first." and left a 15 s null wait below.
+  await expect(page.getByLabel("Job link"), "the job link is still in the field when Send is pressed (#5168, D-1230)").toHaveValue(jobLink);
   await page.getByRole("button", { name: "Sign in and send" }).click();
 
   // Sign-in on the dev plane brings the seeker back to the same composer.

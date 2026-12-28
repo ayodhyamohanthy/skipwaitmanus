@@ -1,0 +1,25 @@
+{
+  "id": "PERF-explore-company-logos",
+  "title": "Company logos on /explore are hotlinked from commons.wikimedia.org and are the longest request on the page (4.7-6.2s measured) (#4992)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-explore-company-logos.md",
+  "tier": 2,
+  "lane": "perf-explore-company-logos",
+  "branch": "agent/queue/perf-explore-company-logos",
+  "status": "done",
+  "syncedTo": "D-1220",
+  "dependsOn": [],
+  "owns": [
+    "server/companyDiscoveryRanking.ts",
+    "server/companyDiscovery.ts",
+    "shared/companies.ts",
+    "client/src/pages/Explore.tsx",
+    "server/companyDiscovery.test.ts",
+    "client/src/pages/explore.test.tsx",
+    "functions/_middleware.ts",
+    "docs/plans/PERF-explore-company-logos.md",
+    "docs/plans/tasks/1451-PERF-explore-company-logos.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1220 CEO review: #4992 — measured 23 Dec 2026 on build 597bd3963, /explore?q=wipro at 390x844: logo fetch from commons.wikimedia.org took 6.24s / incomplete at ~5s / 5.04s; last network resource at 9.59s / 12.35s / 12.29s; longest single request on the page, longer than /api/search (1.35s, 4.22s) and /api/companies (2.10s). Code: server/companyDiscoveryRanking.ts:9,164-167 logoUrlOf builds the Commons Special:FilePath URL from Wikidata P154; server/companyDiscovery.ts:275-276 puts it on the discovered company; shared/companies.ts:249 carries logoUrl; client/src/pages/Explore.tsx:637-651 DiscoveredLogo renders <img src={logoUrl}> with initial fallback; functions/_middleware.ts:246 CSP img-src allows https:. Fix per packet: remove the third-party hotlink (same-origin proxy/cache, self-host, or lettered placeholder) so /explore makes zero requests to commons.wikimedia.org and the initial still shows when no logo is available. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-explore-company-logos.md."
+}

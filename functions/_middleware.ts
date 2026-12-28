@@ -19,8 +19,10 @@
  */
 
 import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
+import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages";
 import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
+import { signedInHintAction, signedInHintSetCookie } from "../shared/signedInHint";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
 export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
@@ -59,6 +61,10 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/company/claim",
   "/company/dashboard/:slug",
   "/forgot-password",
+  "/groups/claim",
+  "/groups/claim/:token",
+  "/groups/permissions",
+  "/groups",
   "/guidelines",
   "/help",
   "/how-employees-refer-candidates",
@@ -67,6 +73,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/how-to-get-a-referral-without-knowing-anyone",
   "/linkedin-referral-message-examples",
   "/referral-vs-cold-application",
+  "/referral-refund-rules",
   "/job-referral-platform-india", "/hi/job-referral-kaise-maange", "/hi/job-referral-platform",
   "/es",
   "/es/como-pedir-un-referido", "/es/elegir-plataforma-de-referidos",
@@ -144,6 +151,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/approvals",
   "/admin/approvals/:kind/:id",
   "/admin/catalog-sync",
+  "/admin/companies-import",
   "/admin/flow-health",
   "/admin/partners",
   "/admin/bonuses",
@@ -190,8 +198,30 @@ export function isKnownRoute(pathname: string): boolean {
     const domain = normalized.slice("/companies/".length);
     return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
   }
+  // GROUP-buyer-ui (D-826): while Group Plan is off the app renders its 404 here, so the edge says so too.
+  if (isGroupPlanPagePath(normalized) && !GROUP_PLAN_PAGES_ENABLED) return false;
   return KNOWN_ROUTE_RE.test(normalized);
 }
+
+/**
+ * QUALITY-signed-in-routes-identity (D-1082): the private dynamic routes that are not public or entry
+ * pages. They carry `X-Robots-Tag: noindex, follow` so they never claim the home canonical to a crawler.
+ * Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle, /drive/:driveSlug)
+ * stay indexable, and the function-served token routes keep their own stricter headers.
+ */
+export const PRIVATE_ROUTE_PATTERNS: readonly RegExp[] = [
+  /^\/admin(?:\/|$)/,
+  /^\/conversation\/[^/]+\/?$/,
+  /^\/thread\/[^/]+\/?$/,
+  /^\/email-review\/[^/]+\/?$/,
+  /^\/company\/dashboard\/[^/]+\/?$/,
+  /^\/circles\/join\/[^/]+\/?$/,
+  /^\/groups\/claim\/[^/]+\/?$/,
+  /^\/appeal\/[^/]+\/?$/,
+  /^\/history\/[^/]+\/?$/,
+  /^\/w\/[^/]+\/?$/,
+  /^\/app-shell\/?$/,
+];
 
 const CANONICAL_HOST = "skipwait.me";
 const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
@@ -220,7 +250,11 @@ const CSP_POLICY = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
   `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
-  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
+  // CWV-beacon-connect (23 Dec 2026): Cloudflare Web Analytics ships a beacon from
+  // static.cloudflareinsights.com (already in script-src) and it POSTs its measurements to
+  // https://cloudflareinsights.com/cdn-cgi/rum. Without that host in connect-src the beacon loads and
+  // every report is blocked, which reads as "no field data" rather than as a CSP error.
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://cloudflareinsights.com ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
@@ -239,6 +273,15 @@ export function referrerPolicyFor(pathname: string): string {
  */
 export function isVerificationFile(pathname: string): boolean {
   return /^\/yandex_[0-9a-f]+(?:\.html)?$/.test(pathname);
+}
+
+/**
+ * The prerendered app-shell page (`/app-shell`, written by scripts/prerender-public-pages.tsx) is an internal
+ * built asset the jobs/explore/invite functions read through the ASSETS binding, not an app screen. Pages serves
+ * it at the extensionless path after its own 308, so it must keep its 200; unknown paths still report 404.
+ */
+export function isInternalAsset(pathname: string): boolean {
+  return /^\/app-shell\/?$/.test(pathname);
 }
 
 /**
@@ -273,6 +316,98 @@ type MiddlewareEnv = {
 };
 const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
 const JOB_REDIRECT_TIMEOUT_MS = 2500;
+
+/**
+ * PERF-explore-company-logos (D-1220, #4992): company logos are served from our own origin at
+ * `/company-logo/<file>` instead of hotlinking commons.wikimedia.org from the browser. The file name is
+ * validated against a plain Commons file-name shape (no paths, queries or other hosts), fetched with a
+ * descriptive user agent, and cached at the edge; a slow or failed upstream leaves the row's initial in
+ * place and never holds the browser open.
+ */
+const COMPANY_LOGO_PREFIX = "/company-logo/";
+const COMPANY_LOGO_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._ ,()'&+-]{0,160}\.(?:svg|png|jpe?g|webp)$/i;
+const COMPANY_LOGO_UPSTREAM = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+const COMPANY_LOGO_USER_AGENT = "skipwait-logo-proxy/1.0 (+https://skipwait.me/llms.txt)";
+const COMPANY_LOGO_WAIT_MS = 1200;
+const COMPANY_LOGO_FETCH_TIMEOUT_MS = 8000;
+const COMPANY_LOGO_CACHE_SECONDS = 7 * 24 * 60 * 60;
+const COMPANY_LOGO_MAX_BYTES = 512 * 1024;
+const COMPANY_LOGO_SECURITY_HEADERS = {
+  "strict-transport-security": "max-age=15552000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+};
+
+/** True when `file` is a plain Commons file name the logo proxy may fetch. */
+export function isAllowedCompanyLogoFile(file: string): boolean {
+  return file.length > 0 && !file.includes("..") && COMPANY_LOGO_FILE_RE.test(file);
+}
+
+/** The decoded file name from a `/company-logo/...` path, or null when the path is not one. */
+export function companyLogoFileFromPath(pathname: string): string | null {
+  if (!pathname.startsWith(COMPANY_LOGO_PREFIX)) return null;
+  const raw = pathname.slice(COMPANY_LOGO_PREFIX.length);
+  if (!raw || raw.includes("/")) return null;
+  try {
+    const file = decodeURIComponent(raw);
+    return isAllowedCompanyLogoFile(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+type LogoCache = {
+  match: (request: Request) => Promise<Response | undefined>;
+  put: (request: Request, response: Response) => Promise<void>;
+};
+
+function logoCache(): LogoCache | null {
+  try {
+    return typeof caches !== "undefined" ? (caches as unknown as { default?: LogoCache }).default ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+const logoCacheKey = (file: string) => new Request(`https://skipwait.invalid/company-logo/${encodeURIComponent(file)}`, { method: "GET" });
+
+/** Fetch one logo from Commons with a descriptive user agent and cache it at the edge; null on any failure. */
+async function fetchCompanyLogo(file: string, cache: LogoCache | null): Promise<Response | null> {
+  try {
+    const upstream = await fetch(`${COMPANY_LOGO_UPSTREAM}${encodeURIComponent(file)}?width=64`, {
+      headers: { accept: "image/*", "user-agent": COMPANY_LOGO_USER_AGENT },
+      signal: AbortSignal.timeout(COMPANY_LOGO_FETCH_TIMEOUT_MS),
+    });
+    const type = upstream.headers.get("content-type") ?? "";
+    if (!upstream.ok || !type.startsWith("image/")) return null;
+    const body = await upstream.arrayBuffer();
+    if (body.byteLength === 0 || body.byteLength > COMPANY_LOGO_MAX_BYTES) return null;
+    const response = new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": type,
+        "cache-control": `public, max-age=${COMPANY_LOGO_CACHE_SECONDS}, immutable`,
+        ...COMPANY_LOGO_SECURITY_HEADERS,
+      },
+    });
+    if (cache) await cache.put(logoCacheKey(file), response.clone()).catch(() => {});
+    return response;
+  } catch {
+    return null;
+  }
+}
+
+/** Same-origin logo response: edge cache first, a short wait for a fast upstream, then the initial (404) while the cache warms. */
+async function companyLogoResponse(context: PagesFunction<MiddlewareEnv>, file: string): Promise<Response> {
+  const cache = logoCache();
+  const hit = cache ? await cache.match(logoCacheKey(file)).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const pending = fetchCompanyLogo(file, cache);
+  const wait = new Promise<null>(resolve => setTimeout(() => resolve(null), COMPANY_LOGO_WAIT_MS));
+  const first = await Promise.race([pending, wait]);
+  if (first) return first;
+  if (context.waitUntil) context.waitUntil(pending.catch(() => null));
+  return new Response(null, { status: 404, headers: { "cache-control": "no-store", ...COMPANY_LOGO_SECURITY_HEADERS } });
+}
 
 /** SEARCH-job-pages-pages: an old `/jobs?job=<id>` link answers 301 to the job's own path when the role is open. */
 async function jobQueryRedirectTarget(env: MiddlewareEnv, id: number): Promise<string | null> {
@@ -330,6 +465,13 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
     }
   }
 
+  // PERF-explore-company-logos: same-origin company logos, never a browser hotlink to Wikimedia.
+  if (url.pathname.startsWith(COMPANY_LOGO_PREFIX)) {
+    const file = companyLogoFileFromPath(url.pathname);
+    if (!file) return new Response(null, { status: 404, headers: { "cache-control": "no-store", ...COMPANY_LOGO_SECURITY_HEADERS } });
+    return companyLogoResponse(context, file);
+  }
+
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
@@ -343,14 +485,37 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  // BUG-5898: production HTML is served here (Cloudflare Pages), not by the Express server whose
+  // signedInHintCookie sets the readable sw_signed_in=1 hint cookie. Apply the same rule so
+  // sw-prefetch.js starts the parallel /inbox reads on a first visit with a session cookie instead of
+  // falling back to the serial auth -> access -> bundle chain (12929 ms on slow 4G).
+  if (isHtml && (context.request.method === "GET" || context.request.method === "HEAD")) {
+    const hint = signedInHintSetCookie(signedInHintAction(context.request.headers.get("cookie")), url.protocol === "https:");
+    if (hint) headers.append("Set-Cookie", hint);
+  }
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
   if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
+  // QUALITY-signed-in-routes-identity (D-1082): private signed-in routes (the admin pages and the token
+  // routes that are not public or entry pages) carry noindex, follow so they never claim the home canonical
+  // to a crawler. Public dynamic pages (/explore/:slug, /companies/:domain, /jobs/:jobPath, /p/:handle,
+  // /drive/:driveSlug) keep their own indexability; /request-share/, /proof/ and the invite/share functions
+  // keep their own stricter headers.
+  if (!headers.has("X-Robots-Tag") && PRIVATE_ROUTE_PATTERNS.some(pattern => pattern.test(url.pathname))) {
+    headers.set("X-Robots-Tag", "noindex, follow");
+  }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
-  // already non-200 keeps its own status so real failures stay visible.
-  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) ? 404 : response.status;
+  // already non-200 keeps its own status so real failures stay visible. Internal
+  // built assets (/app-shell) are real files, not routes, and keep their 200.
+  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) && !isInternalAsset(url.pathname) ? 404 : response.status;
+  // DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ used to inherit the immutable policy the
+  // /assets/* rule sets, so a single request for a hash a colo did not have yet poisoned that colo for a year. IAD
+  // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
+  // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
+  // never be cached. A real asset keeps the long policy it earns.
+  if (status === 404 && url.pathname.startsWith("/assets/")) headers.set("Cache-Control", "private, no-store");
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.

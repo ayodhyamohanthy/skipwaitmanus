@@ -11,7 +11,7 @@ import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirectory";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { fetchPersonalInviteCode, requestCompany, type TokenSource } from "@/components/referrer-home/referrerData";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -39,7 +39,7 @@ function SignedOutPanel({ mode }: { mode: Mode }) {
       <div className="mt-5">
         {mode === "request"
           ? <SignInButton className="inline-flex h-(--g-control-h) items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
-          : <GoalButton variant="primary" asChild><Link href={referrerSignInHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
+          : <GoalButton variant="primary" asChild><Link href={referDoorHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
       </div>
       <p className="sr-only">{copy.goal}</p>
     </section>
@@ -135,7 +135,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
         <div className="mt-4 grid gap-4">
           <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-g-control border border-g-control-edge px-3 py-2">
             <span className="min-w-0 flex-1 break-all font-g-mono text-[13px] text-g-ink">{link.replace(/^https?:\/\//, "")}</span>
-            <GoalButton variant="ghost" size="xs" aria-label={canShare ? "Share invitation link" : "Copy invitation link"} onClick={() => { void shareOrCopy(); }}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : canShare ? <Share2 className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}</GoalButton>
+            <GoalButton variant="ghost" size="xs" className="max-gdesk:min-w-11" aria-label={canShare ? "Share invitation link" : "Copy invitation link"} onClick={() => { void shareOrCopy(); }}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : canShare ? <Share2 className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}</GoalButton>
           </div>
           {copied ? <p role="status" className="text-g-meta text-g-ink-3">Copied</p> : null}
           <div><GoalButton variant="primary" asChild leadingIcon={Mail}><a href={`mailto:?subject=${encodeURIComponent("Private referrals at your company")}&body=${encodeURIComponent(`${SHARE_TEXT} ${link}`)}`}>Email invite</a></GoalButton></div>
@@ -156,8 +156,8 @@ export default function GoalInvite() {
   const copy = MODE_COPY[mode];
 
   return (
-    <main data-skipwait-screen={isSignedIn ? "invite" : "invite-sign-in"} className="page-content bg-white font-g-sans text-g-ink">
-      <Link className="inline-flex items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink" href={fromReferrer ? "/referrer-home" : "/explore"}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{fromReferrer ? "Back to referrer home" : "Back to explore"}</Link>
+    <div data-skipwait-screen={isSignedIn ? "invite" : "invite-sign-in"} className="page-content bg-white font-g-sans text-g-ink">
+      <Link className="inline-flex max-gdesk:min-h-11 items-center gap-1.5 text-g-small font-medium text-g-ink-2 hover:text-g-ink" href={fromReferrer ? "/referrer-home" : "/explore"}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{fromReferrer ? "Back to referrer home" : "Back to explore"}</Link>
       <div className="mt-6 max-w-[640px]">
         <Kicker>{mode === "request" ? "SEEKER DEMAND" : "REFERRER NETWORK"}</Kicker>
         <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[40px]">{copy.goal}</h1>
@@ -178,6 +178,6 @@ export default function GoalInvite() {
           ? <RequestPanel key={round} fetchToken={fetchToken} onOtherPath={() => choose("invite")} />
           : <InvitePanel fetchToken={fetchToken} userId={userId ?? null} />}
       </div>
-    </main>
+    </div>
   );
 }

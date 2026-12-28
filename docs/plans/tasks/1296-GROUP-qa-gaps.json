@@ -1,0 +1,31 @@
+{
+  "id": "GROUP-qa-gaps",
+  "title": "The nine QA gaps blocking GROUP-release (multi-seat grant ER_DUP_ENTRY, real Chargebee plan/recurring mapping, quote witness, activation enqueue, recoverRefund caller, candidate view leak, banded entitlements, term start, claim route id) have no open queue row: fix them with both Group switches off (D-949)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GROUP-qa-gaps.md",
+  "tier": 2,
+  "lane": "group-qa-gaps",
+  "branch": "agent/queue/group-qa-gaps",
+  "status": "todo",
+  "syncedTo": "D-949",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/groupPlanProvider.ts",
+    "server/groupPlanCheckout.ts",
+    "server/groupPlanRoutes.ts",
+    "server/groupPlanQuote.ts",
+    "server/groupPlanNotifications.ts",
+    "server/groupPlanRecovery.ts",
+    "server/db.ts",
+    "shared/groupPlan*.ts",
+    "e2e/group-plan.e2e.ts",
+    "e2e/group-plan-fixtures.ts",
+    "docs/qa/group-plan-acceptance.md",
+    "docs/plans/GROUP-plan-split.md",
+    "docs/plans/GROUP-qa-gaps.md",
+    "docs/plans/tasks/1296-GROUP-qa-gaps.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-949 CEO review (red/blocked/re-sync rows focus; D-200, D-085, D-515, D-509, D-434, D-153, D-437): GROUP-release is parked at owner (D-760, D-826) on the owner's one-line yes to the Group sales/consent wording (D-434 (3), D-542 (3)) and on QA gaps 1-9 in docs/qa/group-plan-acceptance.md § Remaining gaps (blocking a real-provider or live release); the 22 GROUP build rows are done (board GROUP 22/23 done, 1 PR = GROUP-release) and no open queue row covers any gap. Gaps: (1) multi-seat shared plan component cannot grant the second candidate (tokenBalances.subscriptionId unique index token_balances_subscription_unique, ER_DUP_ENTRY, pinned in e2e/group-plan.e2e.ts); (2) real Chargebee adapter refuses plan/recurring components (unsupported_composition in validatedOrder, server/groupPlanProvider.ts); (3) production quote witness refuses group_terms_unconfirmed (volumeDiscountBasis unconfirmed, institutionApproved false, no admin institution-approval store); (4) activation email enqueue only via admin retry (retryAllocation); (5) recoverRefund has no mounted route or job caller; (6) candidate proposal view exposes numeric buyerId and proposal idempotencyKey; (7) banded plan wallets resolve to Free entitlements (planEntitlementsFor falls back to FREE_PLAN, openRequests 3) - needs a recorded ruling; (8) term starts at payment, not at candidate claim as D-413 (4) states; (9) claim route returns the numeric activation-outbox id, not the allocation UUID. Fix per packet docs/plans/GROUP-qa-gaps.md: fix gaps 1-6, 8 and 9 with red-first tests, record a ruling for gap 7 before code, flip the pinned multi-seat assertion, re-run the composed journey on the exact candidate SHA and record the evidence in docs/qa/group-plan-acceptance.md. Keep GROUP_PLAN_ENABLED and GROUP_DELEGATED_SEND_ENABLED false and VITE_GROUP_PLAN false; no price, legal, login, identity, privacy or money-rule change; the owner's one-line yes to the sales/consent wording stays with the owner. Packet docs/plans/GROUP-qa-gaps.md."
+}

@@ -13,6 +13,11 @@ export const SHARE_WIN_COPY = {
   copyLinkedIn: "Copy for LinkedIn",
   copied: "Copied.",
   note: "Nothing posts itself. The card never names your referrer – their help stays between you two unless they say otherwise.",
+  linkNote: "Copying makes a link that shows only the company and that your request was accepted. Turn it off any time.",
+  copyLink: "Copy link",
+  linkOn: "Link on",
+  turnOffLink: "Turn off link",
+  linkTurnedOff: "Link turned off. Anyone opening it now sees a private link.",
 } as const;
 
 export type WinCardInput = { roleTitle: string | null | undefined; companyName: string; status: string };
@@ -34,5 +39,8 @@ function lines(input: WinCardInput): string[] {
 /** Plain card text for any app. */
 export function winCardText(input: WinCardInput): string { return lines(input).join("\n"); }
 
-/** Same card plus the site link, for pasting into a LinkedIn post. */
-export function winCardLinkedIn(input: WinCardInput): string { return `${lines(input).join("\n")}\nhttps://skipwait.me`; }
+/** Same card plus a link, for pasting into a LinkedIn post: the seeker's own share link when they have one, else the site. */
+export function winCardLinkedIn(input: WinCardInput, shareUrl?: string | null): string {
+  const link = shareUrl?.trim() || "https://skipwait.me";
+  return `${lines(input).join("\n")}\n${link}`;
+}

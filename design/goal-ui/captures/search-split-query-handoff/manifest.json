@@ -1,0 +1,93 @@
+{
+  "kind": "synthetic-search-split-query-handoff-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T15:54:58.452Z",
+  "sourceCommit": "aef31a4a449c8982b51be9d33633409f1d328fe9",
+  "component": "client/src/pages/explore/UniversalSearchResults.tsx, client/src/pages/explore/SearchJobsPaged.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "name": "explore-split",
+      "path": "/explore?q=Engineer%20in%20Bengaluru",
+      "expect": [
+        "334 in Bengaluru · 11,706 across all locations",
+        "See all jobs for “Engineer in Bengaluru”",
+        "“Engineer” in Bengaluru"
+      ]
+    },
+    {
+      "name": "jobs-split",
+      "path": "/jobs?q=Engineer&location=Bengaluru",
+      "expect": [
+        "11,706",
+        "jobs match this search."
+      ]
+    }
+  ],
+  "screenshots": [
+    "explore-split-1280.png",
+    "explore-split-390.png",
+    "jobs-split-1280.png",
+    "jobs-split-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "results": [
+    {
+      "scenario": "explore-split",
+      "file": "explore-split-1280.png",
+      "width": 1280,
+      "overflow": 0,
+      "seeAll": "/jobs?q=Engineer&location=Bengaluru",
+      "statuses": [
+        "",
+        "334 in Bengaluru · 11,706 across all locations"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "explore-split",
+      "file": "explore-split-390.png",
+      "width": 390,
+      "overflow": 0,
+      "seeAll": "/jobs?q=Engineer&location=Bengaluru",
+      "statuses": [
+        "",
+        "334 in Bengaluru · 11,706 across all locations"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "jobs-split",
+      "file": "jobs-split-1280.png",
+      "width": 1280,
+      "overflow": 0,
+      "seeAll": null,
+      "statuses": [
+        "11,706 jobs match this search. Updated 54 min ago"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "jobs-split",
+      "file": "jobs-split-390.png",
+      "width": 390,
+      "overflow": 0,
+      "seeAll": null,
+      "statuses": [
+        "11,706 jobs match this search. Updated 54 min ago"
+      ],
+      "errors": []
+    }
+  ]
+}

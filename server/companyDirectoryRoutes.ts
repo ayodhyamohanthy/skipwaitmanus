@@ -12,16 +12,18 @@
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
+import { companyImportRequestSchema } from "../shared/companyImport";
+import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
-import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
-import { namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
+import { LANDING_PRESENCE_COMPANIES, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { aliasResolution, namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
 import { listOpportunityAskRules as storeListOpportunityAskRules } from "./opportunityAskRulesStore";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
-import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, openingOnlyPublicCompany } from "./companyDirectory";
+import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, listCompanyDirectoryWithTag, openingOnlyPublicCompany } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
@@ -41,6 +43,8 @@ export type CompanyDirectoryRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
   recordActivity?: (input: ActivityInput) => void | Promise<void>;
   listCompanyDirectory?: () => Promise<CompanyDirectoryResponse>;
+  /** PERF-companies-etag: the public list with its version tag. Defaults to the directory service. */
+  listCompanyDirectoryWithTag?: () => Promise<{ directory: CompanyDirectoryResponse; etag: string }>;
   getCompanyDirectoryEntry?: (slug: string) => Promise<PublicCompany | undefined>;
   /** Worldwide discovery (D-174-worldwide-discovery); defaults to the Wikidata adapter. The client key feeds its per-client upstream budget. */
   discoverCompanies?: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
@@ -75,6 +79,8 @@ export type CompanyDirectoryRouteDeps = {
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
+/** The company list: a longer shared-cache life is safe now that a revalidation costs two reads and an ETag compare. */
+const PUBLIC_LIST_CACHE = "public, max-age=60, s-maxage=600, stale-while-revalidate=60";
 
 function failure(res: Response, error: unknown, fallback: string) {
   res.set("Cache-Control", "no-store");
@@ -85,8 +91,35 @@ function failure(res: Response, error: unknown, fallback: string) {
   return res.status(500).json({ error: fallback });
 }
 
+/** The query parameters the company search reads. Anything else a caller sends is ignored. */
+export const COMPANY_SEARCH_PARAMS = ["q", "exact"] as const;
+
+/** Only the known search parameters, values untouched, so the schema still decides what a malformed value is. */
+export function pickSearchParams(query: Record<string, unknown>): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  for (const name of COMPANY_SEARCH_PARAMS) {
+    if (query[name] !== undefined) picked[name] = query[name];
+  }
+  return picked;
+}
+
+/**
+ * PERF-companies-etag: does the caller already hold this version? Handles the list form and a weak validator prefix;
+ * `*` matches any current representation, as the HTTP spec says.
+ */
+export function matchesIfNoneMatch(header: string | string[] | undefined, etag: string): boolean {
+  if (header === undefined) return false;
+  const raw = Array.isArray(header) ? header.join(",") : header;
+  return raw.split(",").some(part => {
+    const value = part.trim();
+    if (value === "*") return true;
+    return value.replace(/^W\//, "") === etag;
+  });
+}
+
 export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirectoryRouteDeps) {
   const list = deps.listCompanyDirectory ?? listCompanyDirectory;
+  const listWithTag = deps.listCompanyDirectoryWithTag ?? listCompanyDirectoryWithTag;
   const discover = deps.discoverCompanies ?? ((query: string, clientKey?: string) => discoverCompanies(query, { clientKey }));
   const getOne = deps.getCompanyDirectoryEntry ?? getCompanyDirectoryEntry;
   const retiredTarget = deps.retiredSlugTarget ?? retiredCompanySlugTarget;
@@ -133,7 +166,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   // no person, count or availability. A directory outage answers the existing sanitised 503.
   app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
     try {
-      const wordmarks = await Promise.all(GLOBAL_LANDING.wordmarks.map(async slug => ({
+      const wordmarks = await Promise.all(LANDING_PRESENCE_COMPANIES.map(async slug => ({
         slug,
         present: (await getOne(slug))?.referrerPresence === "present",
       })));
@@ -141,15 +174,29 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     } catch (error) { failure(res, error, "We could not load the landing wordmarks"); }
   });
 
-  app.get("/api/companies", async (_req, res) => {
-    try { const directory = await list(); res.set("Cache-Control", PUBLIC_CACHE).json(directory); }
-    catch (error) { failure(res, error, "We could not load companies"); }
+  /**
+   * PERF-companies-etag (owner, 22 Dec 2026): the directory list is 138KB for 875 companies, and it was re-sent in full
+   * to every visitor and every revalidation. It now carries an ETag over the exact rows it is built from, answers 304
+   * when the caller already holds that version, and may be held by a shared cache for longer because revalidation is
+   * now two small reads rather than a rebuild and 138KB.
+   */
+  app.get("/api/companies", async (req, res) => {
+    try {
+      const { directory, etag } = await listWithTag();
+      res.set("ETag", etag);
+      res.set("Cache-Control", PUBLIC_LIST_CACHE);
+      if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) return res.status(304).end();
+      res.json(directory);
+    } catch (error) { failure(res, error, "We could not load companies"); }
   });
 
   // D-174 company search: name and alias only, at most 10, no availability
   // field (D-176). Registered before /:slug or "search" would read as a slug.
   app.get("/api/companies/search", async (req, res) => {
-    const parsed = companySearchQuerySchema.safeParse(req.query);
+    // SEARCH-ignore-unknown-params (owner, 22 Dec 2026): a stray tracking parameter must not break company search. Only
+    // the parameters this route reads are parsed, so an unknown one is ignored; a malformed value of a known one still
+    // fails, which is what keeps `exact=0` and an over-long `q` a 400 rather than a silent guess.
+    const parsed = companySearchQuerySchema.safeParse(pickSearchParams(req.query));
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid search" });
     try {
       const { companies } = await list();
@@ -165,6 +212,9 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
         } catch { /* discovery failed: the correction stands, as before */ }
       }
       const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-alias-abbreviations: when a shorthand ("JPMC") resolved to a company, the answer says which
+      // one and why, rather than presenting a company the person did not type as if they had.
+      const aliasFor = forgiven.correctedQuery ? null : aliasResolution(forgiven.companies, parsed.data.q);
       const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
       const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
@@ -184,7 +234,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(aliasFor ? { aliasFor } : {}), ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 
@@ -322,6 +372,27 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       record({ actorUserId: identity.account.id, action: "admin.company_created", outcome: "success", resourceType: "company", resourceId: company.id });
       res.status(201).json({ company });
     } catch (error) { failure(res, error, "We could not create this company"); }
+  });
+
+  // COMPANY-directory-create-path (D-573, owner, Dec 21 2026): the guarded way to add companies that
+  // have no readable board. A preview names every row with its domain and source; the apply must carry
+  // the plan hash the admin saw, so what is written is exactly what was reviewed. Existing companies
+  // are skipped, never updated, and a domain that does not resolve is rejected in the preview.
+  app.post("/api/admin/companies/import", express.json({ limit: "256kb" }), async (req, res) => {
+    try {
+      const identity = await requireAdmin(req, res); if (!identity) return;
+      const parsed = companyImportRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the import" });
+      const importDeps: CompanyImportDeps = { ...drizzleCompanyImportDeps(), create };
+      const plan = await buildCompanyImportPlan(parsed.data.rows, importDeps);
+      if (!parsed.data.apply) return res.json({ plan });
+      if (!parsed.data.planHash) return res.status(400).json({ error: "Preview the list before applying it", plan });
+      if (parsed.data.planHash !== plan.planHash) return res.status(409).json({ error: "The list changed since it was previewed. Preview it again.", plan });
+      // COMPANY-import-chunked: one bounded slice per request, and the answer says where to continue.
+      const result = await applyCompanyImportPlan(plan, parsed.data.rows, importDeps, { offset: parsed.data.offset });
+      record({ actorUserId: identity.account.id, action: "admin.companies_imported", outcome: "success", resourceType: "company", resourceId: String(result.created.length) });
+      res.status(result.done ? 201 : 200).json({ plan, result });
+    } catch (error) { failure(res, error, "We could not import these companies"); }
   });
 
   app.patch("/api/admin/companies/:id", express.json({ limit: "16kb" }), async (req, res) => {

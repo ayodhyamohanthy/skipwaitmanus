@@ -9,8 +9,11 @@
 // While ERASURE_COMPLETION_ENABLED is false the completion endpoint keeps its earlier 409 answer and
 // the admin page offers no completion control. The release row turns it on after its live check.
 import { z } from "zod";
+import { runtimeFlag } from "./runtimeFlag";
 
-export const ERASURE_COMPLETION_ENABLED = false;
+// RELEASE-flag-runtime: the constant stays the default; the deployed Worker overrides it
+// from ERASURE_COMPLETION_ENABLED so this one switch can go off again without a rebuild.
+export const ERASURE_COMPLETION_ENABLED = runtimeFlag("ERASURE_COMPLETION_ENABLED", false);
 
 export const ERASURE_STEPS = [
   "access_ended",

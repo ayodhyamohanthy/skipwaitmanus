@@ -103,3 +103,52 @@ describe("language preference (D-093.capture)", () => {
     expect(calls.saved).toEqual([]);
   });
 });
+
+// D-1245: the signup attribution capture is signed-in only, answers 204 for every body
+// (never an oracle), and never returns the attribution columns from GET preferences.
+describe("signup attribution capture (D-1245)", () => {
+  const identity = async (req: { header(name: string): string | undefined }) =>
+    req.header("x-u") ? { account: { id: Number(req.header("x-u")) } } : undefined;
+
+  const appWithAttribution = (calls: { attribution: unknown[] }) => {
+    const app = express();
+    registerAccountPreferenceRoutes(app, {
+      resolveIdentity: identity,
+      getPreferences: async () => ({ timeZone: null, dateFormat: null }),
+      savePreferences: async () => ({ timeZone: null, dateFormat: null }),
+      recordSignupAttribution: async (id, input, now) => { calls.attribution.push([id, input, now instanceof Date]); return true; },
+    });
+    return app;
+  };
+
+  it("answers 401 signed out and 204 for every body, capturing only valid input", async () => {
+    const calls = { attribution: [] };
+    const app = appWithAttribution(calls);
+    expect((await request(app).post("/api/account/signup-attribution").send({ experiment: "guide" })).status).toBe(401);
+    for (const body of [{ experiment: "Referral Guide", channel: "LinkedIn" }, {}, { experiment: "x".repeat(201) }, { experiment: 42 }, { extra: "x" }, { experiment: "ok", channel: "hn" }]) {
+      const res = await request(app).post("/api/account/signup-attribution").set("x-u", "1").send(body);
+      expect(res.status).toBe(204);
+      expect(res.text).toBe("");
+    }
+    expect(calls.attribution).toEqual([
+      [1, { experiment: "Referral Guide", channel: "LinkedIn" }, true],
+      [1, {}, true],
+      [1, { experiment: "ok", channel: "hn" }, true],
+    ]);
+  });
+
+  it("answers 204 for an oversized body without calling capture", async () => {
+    const calls = { attribution: [] };
+    const app = appWithAttribution(calls);
+    const res = await request(app).post("/api/account/signup-attribution").set("x-u", "1").set("Content-Type", "application/json").send(JSON.stringify({ experiment: "a".repeat(2000) }));
+    expect(res.status).toBe(204);
+    expect(calls.attribution).toEqual([]);
+  });
+
+  it("never returns the attribution columns from GET preferences", async () => {
+    const calls = { attribution: [] };
+    const res = await request(appWithAttribution(calls)).get("/api/account/preferences").set("x-u", "1");
+    expect(res.body.preferences).not.toHaveProperty("signupExperiment");
+    expect(res.body.preferences).not.toHaveProperty("signupChannel");
+  });
+});

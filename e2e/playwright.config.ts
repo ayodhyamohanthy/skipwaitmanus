@@ -35,6 +35,12 @@ export default defineConfig({
   webServer: {
     command: "node scripts/e2e-server.mjs start",
     cwd: "..",
+    // The company SEO directory cache (server/companySeoRoutes.ts) keeps a 60-second copy of the directory in the
+    // server process. A journey seeds a company, a source and a catalogue job and then loads that company's page in
+    // this same process, so a warm cache hides the row it just wrote and the page takes the empty-source branch -
+    // which is what made e2e/referral-title.e2e.ts fail intermittently on main from 22 Dec 2026. Zero is the only
+    // lifetime that makes a seeded row visible on the next request; production keeps its 60 seconds.
+    env: { ...process.env, COMPANY_SEO_DIRECTORY_TTL_MS: "0" },
     url: `http://127.0.0.1:${port}/api/plans/catalog`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

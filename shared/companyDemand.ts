@@ -21,6 +21,8 @@ export const COMPANY_DEMAND_ADMIN_ENABLED = true;
 export const DEMAND_PUBLIC_MIN = 3;
 /** The admin queue's output bound. */
 export const UNLISTED_DEMAND_MAX_ROWS = 200;
+/** D-443: one client's public demand reads per minute; a person browsing stays far below it. */
+export const COMPANY_DEMAND_RATE_LIMIT = 60;
 
 export type PublicDemand = { state: "none" } | { state: "few" } | { state: "count"; people: number };
 

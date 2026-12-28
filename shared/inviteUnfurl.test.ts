@@ -22,6 +22,7 @@ describe("invite unfurl contract", () => {
     { kind: "refer", companySlug: "example", vanityAlias: "helpful-person" },
     { kind: "fast", linkCode: "a".repeat(32) },
     { kind: "invite", token },
+    { kind: "share", token: "b".repeat(32) },
   ])("accepts a bounded public link descriptor", input => {
     expect(inviteUnfurlRequestSchema.parse(input)).toEqual(input);
   });
@@ -32,6 +33,8 @@ describe("invite unfurl contract", () => {
     { kind: "fast", linkCode: "https://example.test/secret" },
     { kind: "fast", linkCode: "a".repeat(65) },
     { kind: "invite", token: "short" },
+    { kind: "share", token: "short" },
+    { kind: "share", token: "b".repeat(65) },
     { kind: "invite", token, viewerUserId: 1 },
     { kind: "refer", companySlug: "example", vanityAlias: "helper", email: "private@example.test" },
   ])("refuses malformed descriptors or private fields", input => {
@@ -68,6 +71,15 @@ describe("invite preview HTML", () => {
     expect(html).toContain("Review a referral request at Example &amp; Co");
     expect(html).not.toContain("Old description");
     expect(html).not.toContain("accepted this request");
+  });
+
+  it("names the company a share card was accepted at, without a person, role or note (#97)", () => {
+    const html = renderInviteUnfurlHtml(shell, { kind: "share", token: "b".repeat(32) }, { available: true, company: { name: "Example & Co" } });
+    expect(html).toContain("<title>Referral accepted at Example &amp; Co — skipwait.me</title>");
+    expect(html).toContain('property="og:title" content="Referral accepted at Example &amp; Co — skipwait.me"');
+    expect(html).toContain('content="https://skipwait.me/share-card/' + "b".repeat(32) + '"');
+    expect(html).toContain("Shared voluntarily. No hiring outcome is implied.");
+    expect(html).not.toContain("Old description");
   });
 
   it("uses the same neutral preview for every unavailable link", () => {

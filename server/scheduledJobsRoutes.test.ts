@@ -101,6 +101,42 @@ describe("POST /api/internal/jobs/tick", () => {
   });
 });
 
+describe("POST /api/internal/jobs/tick scopes (P0-jobs-sweeps-overdue)", () => {
+  const scopedJobs = (): ScheduledJobDefinition[] => [
+    { name: "ask-expiry-sweep", description: "other hourly job", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+    { name: "board-discovery-sweep", description: "heavy search sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+    { name: "jobs-index-sweep", description: "heavy search sweep", windowMs: 60 * MINUTE, leaseMs: 10 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+  ];
+
+  it("runs only the two heavy sweeps for scope=sweeps and every other job for scope=main", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const sweeps = await request(app).post(`${JOBS_TICK_PATH}?scope=sweeps`).set(JOBS_TICK_HEADER, token());
+    expect(sweeps.status).toBe(200);
+    expect(sweeps.body.results.map((result: { job: string }) => result.job)).toEqual(["board-discovery-sweep", "jobs-index-sweep"]);
+    const main = await request(app).post(`${JOBS_TICK_PATH}?scope=main`).set(JOBS_TICK_HEADER, token());
+    expect(main.status).toBe(200);
+    expect(main.body.results.map((result: { job: string }) => result.job)).toEqual(["ask-expiry-sweep"]);
+  });
+
+  it("keeps a tick without a scope running every job (an older Worker during a deploy)", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const response = await request(app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(200);
+    expect(response.body.results.map((result: { job: string }) => result.job)).toEqual(["ask-expiry-sweep", "board-discovery-sweep", "jobs-index-sweep"]);
+  });
+
+  it("refuses an unknown scope with 400 and runs nothing", async () => {
+    const jobs = scopedJobs();
+    const { app } = appWith({ jobs });
+    const response = await request(app).post(`${JOBS_TICK_PATH}?scope=everything`).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Unknown tick scope" });
+    for (const job of jobs) expect(job.run).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /api/admin/jobs", () => {
   const succeeded = (finishedAt: number): JobRunRecord => ({ id: 1, jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:45Z", status: "succeeded", attempt: 1, leaseOwner: "a", startedAt: new Date(finishedAt - 2_000), leaseExpiresAt: new Date(finishedAt + 5 * MINUTE), finishedAt: new Date(finishedAt), processedCount: 3, failedCount: 0, error: null });
 

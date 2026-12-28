@@ -13,12 +13,15 @@ export type GoalDetailPaneProps = {
   meta?: ReactNode[];
   children: ReactNode;
   dock?: ReactNode;
+  /** Where the dock sits: after the reading content (default) or directly under the title/meta (first screen). */
+  dockPlacement?: "start" | "end";
   phoneBack?: { href: string; label: string };
   phonePosition?: ReactNode;
   className?: string;
 };
 
-export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, meta, children, dock, phoneBack, phonePosition, className }: GoalDetailPaneProps) {
+export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, meta, children, dock, dockPlacement = "end", phoneBack, phonePosition, className }: GoalDetailPaneProps) {
+  const dockNode = dock ? <div className={dockPlacement === "start" ? "mt-6" : "mt-auto pt-8 max-gdesk:pt-7"}>{dock}</div> : null;
   return (
     <article aria-labelledby={labelledBy} data-testid="goal-detail-pane" className={cn("flex h-full flex-col", className)}>
       {(phoneBack || phonePosition) ? (
@@ -41,8 +44,9 @@ export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, m
             {meta.map((item, index) => <span key={index}>{item}</span>)}
           </div>
         ) : null}
+        {dockPlacement === "start" ? dockNode : null}
         <div className="mt-6 flex-1">{children}</div>
-        {dock ? <div className="mt-auto pt-8 max-gdesk:pt-7">{dock}</div> : null}
+        {dockPlacement === "end" ? dockNode : null}
       </div>
     </article>
   );

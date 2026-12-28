@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { bandedReferralBalances, tokenBalances, tokenTransactions } from "../drizzle/schema";
+import { bandedReferralBalances, groupPlanGrantReceipts, tokenBalances, tokenTransactions } from "../drizzle/schema";
 import { acceptedAskCostSchema, isBandedPlan, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { bandIncludes, referralLevelForJobLevel, type JobLevelNumber } from "../shared/planFamily";
 import { SUPPLY_REWARD_V2_ENABLED, supplyRewardCycleKeySchema } from "../shared/supplyReward";
@@ -12,8 +12,12 @@ const sourcePrefix = "banded:";
 const cycleIdentity = (key: string) => digest("banded-cycle", key).slice(0, 16);
 
 function activeBand(wallet: WalletRow, now: Date) {
-  return isBandedPlan(wallet.plan) && wallet.subscriptionId !== null &&
-    (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing") &&
+  // GROUP-qa gap 1: a group seat binds its wallet by plan and term dates, not by a provider
+  // subscription id (several seats share one subscription, and tokenBalances.subscriptionId is unique).
+  // PAY-cancel-keeps-term (owner, 22 Dec 2026): a cancelled subscription keeps what was paid for until its term end, so
+  // a cancelled wallet inside its term still spends; the term window is what ends it, not the cancellation.
+  return isBandedPlan(wallet.plan) &&
+    (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing" || wallet.subscriptionStatus === "cancelled") &&
     wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= now.getTime() &&
     wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > now.getTime()
     ? wallet.plan : null;
@@ -83,6 +87,7 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
     if (Number(changed[0]?.affectedRows) !== 1) throw new CreditSpendConflictError();
   }
   let creditGrantId: number | null = null;
+  let attributedPurchase: typeof tokenTransactions.$inferSelect | undefined;
   if (source.bucket === "purchased") {
     // Attribute to oldest purchase row with available units
     const candidatePurchases = await tx.select().from(tokenTransactions)
@@ -101,11 +106,26 @@ export async function spendBandedReferralTx(tx: LedgerTx, input: { wallet: Walle
       const netSpent = debits - reversals;
       if (purchase.tokenCount > netSpent) {
         creditGrantId = purchase.id;
+        attributedPurchase = purchase;
         break;
       }
     }
   }
   await writeLedgerRow(tx, { userId: wallet.userId, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: `${sourcePrefix}${source.bucket}:${allocation.cost.band}`, sourceCycleKey: source.cycleKey, referenceType: input.meta.referenceType, referenceId: `${input.meta.referenceId}#1`, idempotencyKey: ledgerIdempotencyKey(input.meta.idempotencyKey, 1), creditGrantId, monthlyCreditsAfter: wallet.monthlyCreditsRemaining, balanceAfter: wallet.balance });
+  // D-1358 (GROUP-purchased-spend-reversal): a Group Plan purchased lot's receipt carries the
+  // remaining units of that lot; keep it in step with the spend attributed to it.
+  if (attributedPurchase?.referenceType === "group_plan_allocation") {
+    const receipt = (await tx.select().from(groupPlanGrantReceipts)
+      .where(and(eq(groupPlanGrantReceipts.ledgerTransactionId, attributedPurchase.id), eq(groupPlanGrantReceipts.grantKind, "purchased"))).limit(1))[0];
+    if (receipt) {
+      const remaining = BigInt(receipt.remainingUnits);
+      if (remaining > BigInt(0)) {
+        const changed = await tx.update(groupPlanGrantReceipts).set({ remainingUnits: remaining - BigInt(1) })
+          .where(and(eq(groupPlanGrantReceipts.id, receipt.id), eq(groupPlanGrantReceipts.remainingUnits, receipt.remainingUnits)));
+        if (Number(changed[0]?.affectedRows) !== 1) throw new CreditSpendConflictError();
+      }
+    }
+  }
   return { wallet, chargedCost: allocation.cost };
 }
 
@@ -140,9 +160,11 @@ export async function refundBandedDebitTx(tx: LedgerTx, wallet: WalletRow, debit
   if (!balance) throw new Error("Banded refund balance is missing; retry after recovery");
   const plan = activeBand(wallet, now);
   let eligible = false;
+  let attributedPurchase: typeof tokenTransactions.$inferSelect | undefined;
   if (source.bucket === "purchased") {
     if (debit.creditGrantId != null) {
       const [purchase] = await tx.select().from(tokenTransactions).where(eq(tokenTransactions.id, debit.creditGrantId)).limit(1);
+      attributedPurchase = purchase;
       if (purchase) {
         const revocations = (await tx.select().from(tokenTransactions).where(and(eq(tokenTransactions.creditGrantId, purchase.id), eq(tokenTransactions.referenceType, "chargebee_refund")))).reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
         eligible = purchase.tokenCount > revocations;
@@ -158,5 +180,20 @@ export async function refundBandedDebitTx(tx: LedgerTx, wallet: WalletRow, debit
   if (!eligible) return { handled: true, restored: 0, monthly: wallet.monthlyCreditsRemaining };
   const patch = source.bucket === "included" ? { includedRemaining: balance.includedRemaining + 1 } : { purchasedRemaining: balance.purchasedRemaining + 1 };
   await tx.update(bandedReferralBalances).set(patch).where(and(eq(bandedReferralBalances.id, balance.id), eq(bandedReferralBalances.userId, wallet.userId)));
+  // D-1358: a returned unit goes back on the Group Plan purchased receipt that holds the lot.
+  if (source.bucket === "purchased" && attributedPurchase?.referenceType === "group_plan_allocation") {
+    const receipt = (await tx.select().from(groupPlanGrantReceipts)
+      .where(and(eq(groupPlanGrantReceipts.ledgerTransactionId, attributedPurchase.id), eq(groupPlanGrantReceipts.grantKind, "purchased"))).limit(1))[0];
+    if (receipt) {
+      const remaining = BigInt(receipt.remainingUnits);
+      const ceiling = BigInt(receipt.grantedUnits) - BigInt(receipt.revokedUnits);
+      const next = remaining + BigInt(1) > ceiling ? ceiling : remaining + BigInt(1);
+      if (next !== remaining) {
+        const changed = await tx.update(groupPlanGrantReceipts).set({ remainingUnits: next })
+          .where(and(eq(groupPlanGrantReceipts.id, receipt.id), eq(groupPlanGrantReceipts.remainingUnits, receipt.remainingUnits)));
+        if (Number(changed[0]?.affectedRows) !== 1) throw new CreditSpendConflictError();
+      }
+    }
+  }
   return { handled: true, restored: 1, monthly: wallet.monthlyCreditsRemaining };
 }

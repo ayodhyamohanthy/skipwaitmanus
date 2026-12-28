@@ -75,7 +75,7 @@ describe("block enforcement on referral surfaces", () => {
     const agent = request(app);
     expect((await agent.post("/api/company-referrals/601/claim").set(auth)).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/save").set(auth).send({ saved: true })).status).toBe(404);
-    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved", vouchBasis: "known_work" })).status).toBe(404);
+    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/one-click-review").set(auth).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/progress").set(auth).send({ status: "intro_made" })).status).toBe(404);
     const withdraw = await agent.post("/api/company-referrals/601/withdraw").set("x-test-user", "seeker");
@@ -104,7 +104,7 @@ describe("block enforcement on referral surfaces", () => {
 describe("block enforcement on private email review links", () => {
   const token = "a".repeat(48);
   const foreignToken = "b".repeat(48);
-  const readyBody = JSON.stringify({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
+  const readyBody = JSON.stringify({ review: { ready: true, requestId: 601, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
   const neutralDenial = JSON.stringify({ error: "This private request is not available" });
   const signInFirst = JSON.stringify({ error: "Sign in with your verified company email to use this private review link" });
   const unavailableLink = JSON.stringify({ error: "This private review link is unavailable" });

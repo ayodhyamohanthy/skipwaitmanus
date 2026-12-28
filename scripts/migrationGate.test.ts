@@ -239,7 +239,11 @@ describe("gateVerdict", () => {
 
 describe("ci.yml e2e prepare step", () => {
   const ci = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "ci.yml"), "utf8");
-  const job = ci.slice(ci.indexOf("  e2e:"));
+  // GATE-e2e-shard: the database is prepared in the shard job that runs the journeys. The `e2e journeys`
+  // job is now the aggregate over those shards and prepares nothing.
+  const start = ci.indexOf("  e2e-shard:");
+  const end = ci.indexOf("\n  e2e:\n");
+  const job = ci.slice(start, end > start ? end : undefined);
 
   it("passes the base revision into the prepare step and still runs prepare", () => {
     expect(job).toContain("MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}");

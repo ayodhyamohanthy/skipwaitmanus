@@ -1,6 +1,6 @@
 # SEARCH-job-pages: job query URLs leave the sitemap, and job pages get their own paths
 
-Status: todo. Registered 2026-12-15 by the SkipWait build session under D-200 (2).
+Status: done — 84429d95d. Registered 2026-12-15 by the SkipWait build session under D-200 (2).
 
 ## What went wrong
 
@@ -49,3 +49,30 @@ change safely: production serves the container's sitemap, so the fallback is not
   link working.
 - No IndexNow ping from this work.
 - SEARCH-job-pages-pages: done — 0d4a58aa8 — DeepSeek V4.1 Flash · 40cc — 2026-12-18 — branch agent/queue/search-job-pages-pages — D-545 step 2: server-rendered `/jobs/<id>-<slug>` pages with `JobPosting` JSON-LD, self-canonical, unique title/description, 301 from `/jobs?job=<id>`, 404 noindex for closed roles and the `/sitemap.xml` index listing `/sitemap-pages.xml` and `/sitemap-jobs.xml`; merged latest main (including the 0174 e2e-base fix `e8b9f9b6b`) and re-pointed main's newer store-scan assertions at `/sitemap-pages.xml`; full gate re-run on the final head; live acceptance via `/sitemap.xml`, `/sitemap-jobs.xml` and a sampled `/jobs/<id>-<slug>` follows the merge.
+
+## Live verification (2026-12-24, Claude Code · db76, D-986)
+
+Pull request #2571 merged as `84429d95d` on Dec 15 and step 2 landed through SEARCH-job-pages-pages (`0d4a58aa8`).
+Checked on `https://skipwait.me` on Dec 24, API and web on `f9ef2e5e3`:
+
+- **Step 1, in the shape step 2 gave it.** `/sitemap.xml` is now a sitemap index listing `/sitemap-pages.xml` and
+  `/sitemap-jobs.xml`. The pages file has 284 `<loc>` entries, no `/jobs?job=` URL and no job path. Its note reads
+  `companies=233 (seo), jobs=separate file (/sitemap-jobs.xml)`.
+- **Step 2.** `/sitemap-jobs.xml` answers 200 with 44,982 `/jobs/<id>-<slug>` URLs and no query URL; note
+  `jobs=44982 (ok)`. Four roles were sampled from the start, middle and end of the file. Each answered 200 with:
+  - the server-rendered `data-skipwait-snapshot="job"` body;
+  - a unique `<title>` naming the role and company, and an `<h1>` naming the role;
+  - a self-canonical at its own path;
+  - a per-role meta description.
+
+  A Googlebot user agent and a browser user agent got the same 200 page.
+- **Redirects.** `/jobs?job=709617` and `/jobs?job=662079` answer 301 to their paths. A wrong slug
+  (`/jobs/709617-wrong-slug`) answers 301 to the right one, and an unknown id answers 404.
+- **Structured data.** `JobPosting` JSON-LD appeared on three of the four samples. The fourth, an Expedia role with no
+  resolvable country, has none, as D-871 intends: Google requires a job location.
+- **Not goals, unchanged.** `robots.txt` still lists only `/sitemap.xml`, and no IndexNow ping was sent.
+
+**Watch.** The jobs file holds 44,982 of the 50,000 URLs one sitemap file may list. `JOB_SITEMAP_MAX_URLS` caps it there,
+and the store lists ids newest first, so past 50,000 open roles the oldest are left out of the sitemap without
+notice. Before the catalog reaches that, the
+jobs sitemap needs to split into several files under the index.

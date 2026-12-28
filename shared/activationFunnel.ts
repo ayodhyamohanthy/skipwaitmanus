@@ -1,8 +1,37 @@
 // D-054 (D-018, D-204 (3)): the aggregate server-side activation funnel the admin flow-health
 // panel shows. Counts only: no person, email, request text or per-person row ever enters this
-// contract. Visit and ask drafted have no server-side event today and are marked not measured
-// rather than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
+// contract. Visit comes from the `funnelDaily` counter (D-937) and drafted from the explicit
+// `ask_draft.saved` activity rows (D-1325); an absent source keeps that step not measured rather
+// than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
 import { z } from "zod";
+import { isDemandEligibleSeeker } from "./companyDemand";
+import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySource } from "./journeyDimensions";
+
+/**
+ * D-054 addition (D-937): the closed step labels the server-side visit counter stores in
+ * `funnelDaily`. The client sends one of these with a valid job-link preview; the server
+ * validates it and never infers it from the request's Referer. `ask_link_valid` is a valid
+ * preview from the ask composer and never marks `ask_drafted` measured.
+ */
+export const FUNNEL_COUNTER_STEPS = [
+  "landing_link_valid", "ask_link_valid",
+  // FUNNEL-drawer-open: the first steps the app itself reports on its own path, so the funnel can
+  // finally see the person who signs up, opens the drawer and leaves. Closed labels only: no query
+  // text, no person, nothing that depends on a consent decision. `search_executed` is counted
+  // server-side in the jobs-results route; the other two come from the drawer through
+  // POST /api/funnel/step (server/funnelStepRoutes.ts).
+  "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+] as const;
+/**
+ * FUNNEL-drawer-open: the subset of counter steps that mean "a valid job-link preview was counted
+ * as a visit". The drawer steps are rows in the same table but they are not visits, so the visit
+ * total and its source/device breakdown keep reading only these two labels.
+ */
+export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
+export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
+export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
+export const journeyDeviceSchema = z.enum(JOURNEY_DEVICES);
 
 export const ACTIVATION_FUNNEL_STEPS = [
   "visit",
@@ -32,6 +61,13 @@ export const ACTIVATION_SIGN_IN_ACTIONS = [
   "auth.passkey_sign_in",
 ] as const;
 
+/**
+ * ADMIN-funnel-seen-referrer (D-1405): referrer transitions that mean a verified referrer acted on
+ * the request, so they imply the ask was seen even when no view activity row exists.
+ */
+export const SEEN_REFERRER_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+const SEEN_REFERRER_ACTION_SET: ReadonlySet<string> = new Set(SEEN_REFERRER_ACTIONS);
+
 export const activationFunnelStepSchema = z.object({
   key: z.enum(ACTIVATION_FUNNEL_STEPS),
   label: z.string(),
@@ -39,16 +75,47 @@ export const activationFunnelStepSchema = z.object({
   measured: z.boolean(),
   /** Whole count, or null when the step is not measured. */
   count: z.number().int().nonnegative().nullable(),
-  /** Share of the previous measured step, or null when there is no previous count. */
+  /** Share of the previous request step, or null when the counts are not comparable. */
   conversionPct: z.number().int().nonnegative().nullable(),
 });
 export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
+
+/** D-937: valid job-link preview counts by closed source and device labels. Counts only. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: journeySourceSchema, count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: journeyDeviceSchema, count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
+
+function requestConversionPct(signedInAccounts: number, sendingAccounts: number): number | null {
+  return signedInAccounts === 0 ? null : Math.round(100 * sendingAccounts / signedInAccounts);
+}
 
 export const activationFunnelSchema = z.object({
   windowDays: z.number().int().positive(),
   generatedAt: z.string(),
   steps: z.array(activationFunnelStepSchema),
-});
+  /** D-937: additive visit counts; absent or null on an older API answer keeps visit not measured. */
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
+  /** D-1154: observed accounts only. Older replies have no matched cohort. */
+  requestConversion: z.strictObject({
+    signedInAccounts: z.number().int().nonnegative(),
+    sendingAccounts: z.number().int().nonnegative(),
+    conversionPct: z.number().int().min(0).max(100).nullable(),
+  }).optional(),
+}).refine(({ steps, requestConversion }) => {
+  if (requestConversion === undefined) return true;
+  const { signedInAccounts, sendingAccounts, conversionPct } = requestConversion;
+  const withinMeasuredCount = (key: "sign_in" | "request_sent", accounts: number) => {
+    const [step, duplicate] = steps.filter(row => row.key === key);
+    return !duplicate && step?.measured === true && step.count !== null && accounts <= step.count;
+  };
+  return sendingAccounts <= signedInAccounts
+    && withinMeasuredCount("sign_in", signedInAccounts)
+    && withinMeasuredCount("request_sent", sendingAccounts)
+    && conversionPct === requestConversionPct(signedInAccounts, sendingAccounts);
+}, { path: ["requestConversion"], message: "Request conversion is inconsistent with the measured counts" });
 export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
 
 export type ActivationFunnelRequestRow = {
@@ -57,6 +124,11 @@ export type ActivationFunnelRequestRow = {
   status: string;
   coverageVisibleAt: Date | string | null;
   createdAt: Date | string;
+  /** D-807: the real-ask scope fields the flow-health query already reads. */
+  companyDomain?: string | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
 };
 export type ActivationFunnelTransitionRow = {
   referralRequestId: number;
@@ -71,17 +143,41 @@ export type ActivationFunnelAuthEventRow = {
   metadata: string | null;
   createdAt: Date | string;
 };
+/** ADMIN-funnel-ask-drafted (D-1325): one `ask_draft.saved` activity row joined to the saver's account flags. */
+export type ActivationFunnelDraftSaveRow = {
+  actorUserId: number | null;
+  createdAt: Date | string;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+/** One `funnelDaily` row: a UTC day, closed labels and a whole count. No identifier. */
+export type ActivationFunnelVisitRow = {
+  day: Date | string;
+  step: string;
+  source: string;
+  device: string;
+  count: number;
+};
 export type ActivationFunnelInput = {
   windowDays?: number;
   nowMs?: number;
   sandboxSeekerId?: number | null;
+  /** D-807: operator domains excluded from the request cohort (D-593/D-704). */
+  operatorDomains?: readonly string[];
   requests: readonly ActivationFunnelRequestRow[];
   transitions: readonly ActivationFunnelTransitionRow[];
   authEvents: readonly ActivationFunnelAuthEventRow[];
+  /** D-937: `funnelDaily` rows in the window; absent or null keeps the visit step not measured. */
+  visitCounts?: readonly ActivationFunnelVisitRow[] | null;
+  /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
+  draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
+  /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
+  viewedRequestIds?: readonly number[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
-  visit: "Visited the site",
+  visit: "Valid job-link previews",
   ask_drafted: "Drafted a request",
   sign_in: "Signed in",
   request_sent: "Request sent",
@@ -106,6 +202,13 @@ const ACCEPTED_STATUSES: ReadonlySet<string> = new Set(["approved", "intro_made"
 
 function timeOf(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
+/** A UTC day key (YYYY-MM-DD) for a DATE column value, or null when unreadable. */
+function dayKeyOf(value: Date | string): string | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : null;
+  const text = value.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
 }
 
 function parseMetadata(raw: string | null): { reason?: string; emailKey?: string; maskedEmail?: string; plane?: string } | null {
@@ -140,13 +243,19 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     return Number.isFinite(at) && at >= since && at <= nowMs;
   };
 
-  const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt));
+  // D-807: the request cohort is real asks only — operator domains (D-593/D-704) and admin or
+  // suspended seekers (D-086/D-710) are excluded, the same rule as the coverage-gap table and the
+  // D-018 baseline.
+  const operator = new Set((input.operatorDomains ?? []).map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt)
+    && !operator.has((row.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(row));
   const requestIds = new Set(requests.map(row => row.id));
 
   // Sign-in: distinct seeker-plane people from successful auth events in the window (D-644). An event
   // with no account and no hashed/masked email is its own person and is never merged with another
   // anonymous event.
   const people = new Set<string>();
+  const firstSignInByAccount = new Map<number, number>();
   input.authEvents.forEach((event, index) => {
     if (event.outcome !== "success" || !SIGN_IN_ACTION_SET.has(event.action) || !inWindow(event.createdAt)) return;
     const meta = parseMetadata(event.metadata);
@@ -168,22 +277,92 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
           ? `masked:${meta.maskedEmail}`
           : `anon:${index}`;
     people.add(key);
+
+    // D-1154: email and anonymous keys count above but never establish an account match.
+    const id = event.actorUserId;
+    if (id == null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) return;
+    const at = timeOf(event.createdAt);
+    const first = firstSignInByAccount.get(id);
+    if (first === undefined || at < first) firstSignInByAccount.set(id, at);
   });
+
+  const senders = new Set<number>();
+  for (const { jobSeekerId, createdAt } of requests) {
+    const first = firstSignInByAccount.get(jobSeekerId);
+    if (first !== undefined && timeOf(createdAt) >= first) senders.add(jobSeekerId);
+  }
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
+  // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
+  // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
+  const seenIds = new Set<number>();
+  for (const id of input.viewedRequestIds ?? []) {
+    if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
 
+  // D-937: valid job-link preview counts by closed source and device. Absent rows keep the visit
+  // step not measured (never zero); invalid labels and days outside the window are ignored.
+  const visitRows = input.visitCounts ?? null;
+  const visitMeasured = visitRows !== null;
+  const sinceDay = new Date(since).toISOString().slice(0, 10);
+  const todayDay = new Date(nowMs).toISOString().slice(0, 10);
+  const sourceTotals = new Map<JourneySource, number>();
+  const deviceTotals = new Map<JourneyDevice, number>();
+  let visitTotal = 0;
+  if (visitRows) {
+    const stepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+    const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
+    const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
+    for (const row of visitRows) {
+      if (!stepSet.has(row.step) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
+      const day = dayKeyOf(row.day);
+      if (day === null || day < sinceDay || day > todayDay) continue;
+      const count = Number.isFinite(row.count) && row.count > 0 ? Math.floor(row.count) : 0;
+      if (count === 0) continue;
+      visitTotal += count;
+      const source = row.source as JourneySource;
+      const device = row.device as JourneyDevice;
+      sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + count);
+      deviceTotals.set(device, (deviceTotals.get(device) ?? 0) + count);
+    }
+  }
+  const visitCounts: ActivationFunnelVisitCounts | null = visitMeasured
+    ? {
+        total: visitTotal,
+        bySource: JOURNEY_SOURCES.filter(source => sourceTotals.has(source)).map(source => ({ source, count: sourceTotals.get(source) ?? 0 })),
+        byDevice: JOURNEY_DEVICES.filter(device => deviceTotals.has(device)).map(device => ({ device, count: deviceTotals.get(device) ?? 0 })),
+      }
+    : null;
+
+  // D-1325: distinct real-seeker accounts that saved an ask draft in the window. Absent rows keep
+  // the drafted step not measured (never zero); sandbox, admin and suspended accounts are excluded
+  // by the same rule as the request cohort, and one account saving twice counts once.
+  const draftRows = input.draftSaves ?? null;
+  const draftMeasured = draftRows !== null;
+  const drafters = new Set<number>();
+  if (draftRows) {
+    for (const row of draftRows) {
+      const id = row.actorUserId;
+      if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
+      if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      drafters.add(id);
+    }
+  }
+
   const counts: Record<ActivationFunnelStepKey, number | null> = {
-    visit: null,
+    visit: visitMeasured ? visitTotal : null,
     sign_in: people.size,
-    ask_drafted: null,
+    ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
-    seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
+    seen_by_referrer: seenIds.size,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };
@@ -191,11 +370,17 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const steps: ActivationFunnelStep[] = [];
   let previous: number | null = null;
   for (const key of ACTIVATION_FUNNEL_STEPS) {
-    const measured = MEASURED_STEPS.has(key);
+    const measured = key === "visit" ? visitMeasured : key === "ask_drafted" ? draftMeasured : MEASURED_STEPS.has(key);
     const count = measured ? counts[key] : null;
-    const conversionPct = measured && count !== null && previous !== null && previous > 0 ? Math.round((count / previous) * 100) : null;
+    const conversionPct = key !== "sign_in" && key !== "request_sent" && count !== null && previous !== null && previous > 0
+      ? Math.round((count / previous) * 100) : null;
     steps.push({ key, label: STEP_LABELS[key], measured, count, conversionPct });
     if (measured && count !== null) previous = count;
   }
-  return { windowDays, generatedAt: new Date(nowMs).toISOString(), steps };
+  const signedInAccounts = firstSignInByAccount.size;
+  const sendingAccounts = senders.size;
+  return {
+    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts,
+    requestConversion: { signedInAccounts, sendingAccounts, conversionPct: requestConversionPct(signedInAccounts, sendingAccounts) },
+  };
 }

@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-553",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-fit-honest",
+  "title": "'Referral fit: Strong' says only what it measures, plus a deterministic different-field warning",
+  "tier": 2,
+  "lane": "firstvisit-fit",
+  "branch": "agent/queue/firstvisit-fit-honest",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/inboxEnrichment.ts",
+    "server/inboxEnrichment.test.ts",
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/MyCompanyInbox.tsx"
+  ],
+  "note": "Packet §2.7. A backend résumé on a sales job showed 'Strong'.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

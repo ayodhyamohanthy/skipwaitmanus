@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-requests",
+  "title": "D-048 phase 3 (#360): My asks (/requests) moves to the goal list",
+  "row": "D-048",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "d048-asks",
+  "branch": "agent/qoder/d048-phase-3-requests",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed by workbuddy · 8dc3 (takeover, 2026-10-21) after merging origin/main: the shared goal/ shell takes main's newer W0 version (designer review 01:52: pill mono numeral + g-hit + /plans, account-menu slot, BetaBadge), MyRequests joins MOVED_SURFACES, and the pilot's superseded avatar assertion is re-pinned to the shell's real contract. Captures at 1280/390 in four states added with a reusable live-route capture tool (design/goal-ui/tools/capture-live.mjs). Gate: tsc, token audit, deploy triggers, 54 focused tests, build green; migration lint runs in CI (macOS bash 3.2 lacks declare -A). D-048-p3-live-review checked it (#472). Landed, but not yet goal-focused (D-150): D-048-p3-live-review-requests redesigns it to the doctrine.",
+  "epic": "D-048-p3"
+}

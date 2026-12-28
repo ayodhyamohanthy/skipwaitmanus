@@ -1,0 +1,79 @@
+{
+  "origin": "https://skipwait.me",
+  "results": [
+    {
+      "width": 390,
+      "route": "/explore/stripe",
+      "status": "ok",
+      "lcpMs": 2648,
+      "firstRowMs": 5265,
+      "companyJobsRequests": [
+        {
+          "path": "/api/companies/stripe/jobs",
+          "atMs": 7247
+        },
+        {
+          "path": "/api/companies/stripe/jobs?location=Bengaluru%2C+Karnataka%2C+India",
+          "atMs": 8334
+        }
+      ],
+      "locationDefaultRequests": [
+        {
+          "path": "/api/locations/default",
+          "atMs": 5244
+        }
+      ],
+      "notificationRequests": [],
+      "companyJobsResponses": [
+        {
+          "path": "/api/companies/stripe/jobs",
+          "status": 200,
+          "edgeCache": null
+        },
+        {
+          "path": "/api/companies/stripe/jobs?location=Bengaluru%2C+Karnataka%2C+India",
+          "status": 200,
+          "edgeCache": null
+        }
+      ],
+      "screenshot": "/Users/ayodhya/Documents/GitHub/skipwaitmanus-wt/perf-jobs-cold-b0f0/design/goal-ui/captures/perf-jobs-cold/live-explore-stripe-390.png"
+    },
+    {
+      "width": 1280,
+      "route": "/explore/stripe",
+      "status": "ok",
+      "lcpMs": 2716,
+      "firstRowMs": 4931,
+      "companyJobsRequests": [
+        {
+          "path": "/api/companies/stripe/jobs",
+          "atMs": 5547
+        },
+        {
+          "path": "/api/companies/stripe/jobs?location=Bengaluru%2C+Karnataka%2C+India",
+          "atMs": 6119
+        }
+      ],
+      "locationDefaultRequests": [
+        {
+          "path": "/api/locations/default",
+          "atMs": 4930
+        }
+      ],
+      "notificationRequests": [],
+      "companyJobsResponses": [
+        {
+          "path": "/api/companies/stripe/jobs",
+          "status": 200,
+          "edgeCache": null
+        },
+        {
+          "path": "/api/companies/stripe/jobs?location=Bengaluru%2C+Karnataka%2C+India",
+          "status": 200,
+          "edgeCache": null
+        }
+      ],
+      "screenshot": "/Users/ayodhya/Documents/GitHub/skipwaitmanus-wt/perf-jobs-cold-b0f0/design/goal-ui/captures/perf-jobs-cold/live-explore-stripe-1280.png"
+    }
+  ]
+}

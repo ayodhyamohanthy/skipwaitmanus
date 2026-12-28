@@ -1,0 +1,70 @@
+name: Deploy reconcile
+
+# DEPLOY-reconcile (D-890): production is reconciled with main on a clock instead of queued behind a trigger.
+#
+# Deploy API is triggered by each CI completion on main, and GitHub keeps one pending run per concurrency group,
+# so each new green commit queued a deploy that replaced the one before it. On 20 Dec 2026 the last successful
+# Deploy API run was at 10:39Z; the 34 runs after it were 22 cancelled (none of them ever started a job), 11
+# skipped and 1 failed, because main moved every one to two minutes while a queued run waited many minutes for a
+# runner. Production served one commit for over two hours while merges piled up behind it.
+#
+# This workflow asks the question directly every ten minutes: is the live commit behind the newest main commit
+# whose own CI passed? If it is, it dispatches the deploy. A tick that is late or missed costs a delay, never a
+# deploy: the next tick reconciles from scratch. It never decides what to ship - deploy-api.yml's own release
+# gate still resolves the target and refuses a commit whose checks are not green.
+on:
+  # The schedule is a backstop, not the primary path: GitHub throttles scheduled workflows on this repo to a
+  # few hours apart. Measured 20 Dec 2026 from the repo's own crons: api-health-watch.yml is `*/5` and its last
+  # runs were 16:07Z, 11:10Z, 05:41Z, 00:43Z and 22:01Z, and drift-watch.yml `*/15` shows the same gaps. So a
+  # `*/10` cron here fires a handful of times a day, which is fine for catching a missed deploy and useless as
+  # the thing that makes a deploy happen. CI completions are events and do fire promptly, which is why the
+  # deploy and the catch-ups have been firing all night, so the reconciliation listens to those too.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deploy-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reconcile production with main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SKIPWAIT_HEALTH_URL: https://skipwait.me/api/health
+          DEPLOY_WORKFLOW: deploy-api.yml
+        run: node scripts/deployReconcile.mjs
+      - name: Reconcile production web with main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEPLOY_TARGET: web
+          SKIPWAIT_WEB_URL: https://skipwait.me/
+          DEPLOY_WORKFLOW: deploy-pages.yml
+        run: node scripts/deployReconcile.mjs
+
+  # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
+  # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
+  behind-check:
+    uses: ./.github/workflows/live-behind-check.yml
+    permissions:
+      contents: read
+      issues: write
+      actions: read

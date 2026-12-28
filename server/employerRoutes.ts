@@ -30,6 +30,8 @@ export type EmployerRouteDeps = {
   endCompanyOpportunitySponsorship: (adminUserId: number, opportunityId: number) => Promise<unknown>;
   listSponsoredCompanyOpportunities: (limit?: number) => Promise<unknown[]>;
   listEmployerOpportunities: (userId: number) => Promise<unknown[]>;
+  /** EMPLOYER-post-urgent-role: an approved employer posts an urgent role; the account, not a work email, is the authority. */
+  publishEmployerOpportunity?: (userId: number, body: unknown) => Promise<unknown>;
   listPartnerModules: (input: { category?: PartnerCategory; roleKeywords?: string[]; limit?: number }) => Promise<unknown[]>;
   recordPartnerImpression: (moduleId: number) => Promise<void>;
   recordPartnerClick: (moduleId: number) => Promise<{ recorded: boolean }>;
@@ -209,6 +211,23 @@ export function registerEmployerRoutes(app: Express, deps: EmployerRouteDeps) {
       res.set("Cache-Control", "private, no-store");
       res.json({ opportunities: await deps.listEmployerOpportunities(gate.identity.account.id) });
     } catch { res.status(500).json({ error: "We could not load your opportunities" }); }
+  });
+
+  // EMPLOYER-post-urgent-role: the employer's own path to publishing a role. It
+  // used to exist only for a verified work email, which an approved employer
+  // account does not have to hold, so an approved employer could not post at all.
+  app.post("/api/employer/opportunities", async (req, res) => {
+    try {
+      const gate = await requireEmployer(req);
+      if ("error" in gate) return res.status(gate.error.status).json(gate.error.body);
+      if (!deps.publishEmployerOpportunity) return res.status(503).json({ error: "Posting a role is unavailable right now. Nothing was changed." });
+      const opportunity = await deps.publishEmployerOpportunity(gate.identity.account.id, req.body);
+      const logged = opportunity as { id?: number; companyDomain?: string };
+      record({ actorUserId: gate.identity.account.id, action: "employer.opportunity_posted", outcome: "success", resourceType: "opportunity", ...(typeof logged.id === "number" ? { resourceId: logged.id } : {}), ...(typeof logged.companyDomain === "string" ? { companyDomain: logged.companyDomain } : {}), metadata: { kind: "hiring_now" } });
+      res.status(201).json({ opportunity });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "We could not post that role" });
+    }
   });
 
   app.get("/api/employer/spend-history", async (req, res) => {

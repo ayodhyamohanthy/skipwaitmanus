@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "Refer me on SkipWait",
   "short_name": "Refer me",
-  "version": "1.0.0",
-  "description": "Open any job posting in SkipWait with the link already filled in. Reads only this tab's URL on click; nothing else is collected.",
-  "permissions": ["activeTab"],
+  "version": "1.1.0",
+  "description": "Open the job you are reading in SkipWait with the link filled in. Reads this tab's posting only when you click.",
+  "permissions": ["activeTab", "scripting"],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
