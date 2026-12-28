@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-claimed-review-note: in progress — GPT-6 Astra · a74d — 2026-12-28 — branch agent/queue/refer-claimed-review-note
+- REFER-claimed-review-note: done — GPT-6 Astra · a74d — 2026-12-28 — branch agent/queue/refer-claimed-review-note: `ClaimedCompanyRequest` gains `candidateMessage?: string | null`; `ClaimedReview` renders a labelled `Note from the seeker` section (`aria-labelledby`, `whitespace-pre-line break-words`) above `FitPacket` when the trimmed note is non-empty, and nothing when the note is absent, null, empty or whitespace. Red-first `claimedReview.test.tsx`: the new note case failed before (no note region) then 24/24 with the 4 no-note cases; `goalReferrer.vouch`, `.loadError` and `.verifyGate` 39/39 across the 4 files; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI running; live readback at 390x844 and 1280x900 pending deploy (unverified).
