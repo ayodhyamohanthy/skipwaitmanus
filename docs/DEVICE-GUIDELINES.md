@@ -92,17 +92,34 @@ session `70481d37636a4c6b00b87d2e9d2ab9c66a45ed62`. Two reads on /plans, one on 
 | Tap targets | checked, under the platform minimum | /explore 54 checked, 25 under 44; ask sheet 39 checked, 18 under 44; referrer home 62 checked, 20 under 44; /plans not read this run | /explore 54 checked, 32 under 48; ask sheet 41 checked, 26 under 48; referrer home 62 checked, 26 under 48; /plans not read this run |
 | Landed page | page errors, console errors, horizontal overflow | 0, 0, 0 px | 0, 0, 0 px |
 
-Two breaches of the bars, both on Android and both on this build. /explore shifts **0.489** against the 0.1 bar - the
-page moves as the results mount, which the 23 Dec rows already recorded at 0.161 to 0.463, so this is the same movement
-and not a new one. The referrer home's largest contentful paint is **3,344 ms** against the 2.5 s bar. iOS is clean on
-both screens in the same run (CLS 0, LCP 471-747 ms), so neither reading is a property of the page as both platforms
-received it, and neither is carried across.
+Two readings over the bars, both on Android and both on this build, and they are not in the same state of proof.
+
+**/explore shifts 0.489** against the 0.1 bar. This is the movement the 23 Dec rows already recorded at 0.161 to 0.463,
+so it is the same shift, still unfixed, and #6524 is expected to close it: it inlines the rules the server-rendered
+snapshot paints with, measured on the cold path at 0.2406 -> 0.0114 on this same instrument. **The closing condition is a
+deployed build that contains the #6524 merge, measured here with the block absent or correctly placed - 0.489 is the
+before number.** Until that reading exists the row stays open.
+
+**The referrer home's largest contentful paint reads 3,344 ms** against the 2.5 s bar, and that number is not yet
+attributable to the referrer home's own content. The element it names is `p "Ask a verified employee. Your name and r..."`,
+which is the seeker hero paragraph and the same element /explore reports, while the iOS read of the same screen in the
+same run names a referrer-home element, `p "Checking your referral access - taking y..."`, at 471 ms. So on Android the
+largest paint at that moment was seeker copy, and either the home renders it or the observer was still holding the
+previous screen. Either way the number belongs to a re-measure that captures the URL and the element together, and it is
+recorded here as unproven rather than as a breach. iOS is clean on both screens in the same run (CLS 0, LCP 471-747 ms),
+so nothing here is carried across platforms.
 
 The weight behind the numbers, same run, both platforms: the slowest API call on every screen is
 `/api/company-referrals/access` at 2,501-2,939 ms on iOS and 2,576-2,669 ms on Android; /explore makes 132 requests on
 iOS and 133 on Android with 8 over a second on each; the referrer home makes 145 and 142 with 7 over a second on each.
 Safari still reports no network type on this profile, so how much of the iOS figure is the connection remains unmeasured
 rather than assumed.
+
+One partial isolation of that call, so the next person does not start in the wrong place: from a server outside the
+device, unauthenticated and unthrottled, `/api/company-referrals/access` answers in **0.14-0.22 s over five reads**
+(401, edge and routing path only), against `/api/health` at 0.14-0.23 s over three. That does not clear the endpoint - it
+never ran the authenticated work - but it puts the 2.5-2.9 s inside the page rather than at the edge, so the question is
+the authenticated path or the page's own request queue, not the CDN.
 
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
