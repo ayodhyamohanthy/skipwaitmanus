@@ -315,7 +315,10 @@ describe("Find a referral directory", () => {
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(screen.getByText("Try a wider search. If your company is missing, request it and we’ll open the door.")).toBeTruthy();
     expect(screen.queryAllByRole("link", { name: /open to requests|not open yet/ })).toHaveLength(0);
-    expect(screen.getByRole("link", { name: "Request a company" }).getAttribute("href")).toBe("/invite");
+    const requestCompany = screen.getByRole("link", { name: "Request a company" });
+    expect(requestCompany.getAttribute("href")).toBe("/invite");
+    // EXPLORE-no-match-links-target (D-2202): the empty-state link carries the phone 44px hit expansion.
+    expect(requestCompany.className.split(/\s+/)).toContain("g-hit");
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
   });
@@ -1107,6 +1110,9 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     const empty = await screen.findByTestId("company-search-no-match");
     const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
     expect(link.getAttribute("href")).toBe("/ask");
+    // EXPLORE-no-match-links-target (D-2202): the no-match line's two links carry the phone 44px hit expansion.
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(within(empty).getByRole("link", { name: "Request a company" }).className.split(/\s+/)).toContain("g-hit");
     expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
@@ -1307,7 +1313,10 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
     renderWithQuery(<Explore />);
     const empty = await screen.findByTestId("company-search-no-match");
-    expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    const primary = within(empty).getByRole("link", { name: "Request a referral with this job link" });
+    expect(primary.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    // EXPLORE-no-match-links-target (D-2202): the job-link no-match primary link carries the phone 44px hit expansion.
+    expect(primary.className.split(/\s+/)).toContain("g-hit");
     expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
     if (action === "Enter") fireEvent.keyDown(words(), { key: "Enter" });
     else fireEvent.click(screen.getByRole("button", { name: "Search" }));

@@ -51,10 +51,10 @@ describe("Settings work email", () => {
     expect(screen.getByRole("link", { name: "Switch to Job Referrer mode" }).getAttribute("href")).toBe("/referrer");
   });
 
-  it("asks for a deletion review instead of claiming an immediate deletion", async () => {
+  it("offers self-serve deletion instead of the old deletion review request", async () => {
     renderAt("?section=account");
-    expect(await screen.findByRole("button", { name: "Request account deletion" })).toBeTruthy();
-    expect(screen.getByText(/review deletion requests rather than silently removing/i)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Delete account" })).toBeTruthy();
+    expect(screen.getByText(/happens right away and cannot be undone/i)).toBeTruthy();
   });
 
   it("keeps the personal data download in Privacy", async () => {
