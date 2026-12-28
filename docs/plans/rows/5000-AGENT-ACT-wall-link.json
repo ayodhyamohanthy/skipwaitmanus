@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-wall-link",
   "branch": "agent/queue/agent-act-wall-link",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-5000",
   "dependsOn": [],
   "epic": "ROADMAP",

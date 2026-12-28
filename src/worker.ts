@@ -5,6 +5,8 @@ import { Container, getContainer } from "@cloudflare/containers";
 const CONTAINER_ENV_KEYS = [
   // READY-exercises-product: the readiness probe latency budget rides the release.
   "READY_PRODUCT_BUDGET_MS",
+  // PERF-company-access-2s: the slow pooled-connection wait threshold the server logs (warn-only).
+  "SLOW_POOL_ACQUIRE_MS",
   // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
   // the banned identities table never holds an address in the clear. Rotating it invalidates every
   // stored ban hash, so it is a container secret, not a switch.
