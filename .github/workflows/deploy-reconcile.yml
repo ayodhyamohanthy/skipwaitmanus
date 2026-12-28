@@ -31,9 +31,15 @@ permissions:
   contents: read
   actions: write
 
+# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, for the same reason the
+# catch-ups now do - surface-keyed, an arrival for one head cancelled the run deciding another, so the
+# replay that followed re-decided it. A repeat for the same head now supersedes its predecessor instead
+# of queueing beside it, and runs for different heads no longer cancel each other. The cron backstop
+# falls back to github.sha, so a scheduled run shares a group with a push run for the same tip, which is
+# the same work.
 concurrency:
-  group: deploy-reconcile
-  cancel-in-progress: false
+  group: deploy-reconcile-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   reconcile:
