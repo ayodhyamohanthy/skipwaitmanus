@@ -7,7 +7,7 @@
   "lane": "agent-act-push-subscription-off",
   "branch": "agent/queue/agent-act-push-subscription-off",
   "status": "todo",
-  "syncedTo": "D-1951",
+  "syncedTo": "D-1960",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

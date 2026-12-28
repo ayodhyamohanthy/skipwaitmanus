@@ -1,6 +1,6 @@
 # AGENT-ACT-push-subscription-off: an agent cannot turn off notifications for one of the person's own devices (D-443, D-1379)
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1951.md) · `agent/queue/agent-act-push-subscription-off` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1960.md) · `agent/queue/agent-act-push-subscription-off` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in person opens Settings → Notifications → "Updates on this device" and taps **Turn off notifications**; the app sends `DELETE /api/push/subscriptions/<id>` and the device stops getting SkipWait push updates. An assistant acting on the same account's grant can read the person's device subscriptions (`GET /api/agent/v1/push`) and change quiet hours (`POST /api/agent/v1/push/preferences`), but has no route to turn one of those subscriptions off — even though the shared store already accepts a grant-bound actor for the delete.
 
