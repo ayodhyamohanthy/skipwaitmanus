@@ -10,7 +10,7 @@ import { createReasonsCoachService } from "./reasonsCoachProvider";
 import { deleteAskDraft, getAskDraft, saveAskDraft } from "./askDrafts";
 import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
 import { readPushConfig } from "./pushNotificationEndpoint";
-import { getSafePushPreview, listPushSubscriptionSummaries, resolvePushGrantActor, updatePushPreferences, PushStoreError } from "./pushNotificationStore";
+import { deletePushSubscription, getSafePushPreview, listPushSubscriptionSummaries, resolvePushGrantActor, updatePushPreferences, PushStoreError } from "./pushNotificationStore";
 import { currentSkippieSurface, skippieSeekerAllowed } from "./skippieSeekerRoutes";
 import type { CoachDatabase } from "./reasonsCoachBudgetAuthority";
 import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
@@ -1271,6 +1271,11 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         const config = await readPushConfig();
         const actor = await resolvePushGrantActor(db, { userId, grantId });
         return getSafePushPreview(db, { actor, subscriptionId: input.subscriptionId, generation: input.generation, config, now: new Date() });
+      },
+      remove: async (userId: number, grantId: number, subscriptionId: string, input) => {
+        const db = await requireDb();
+        const actor = await resolvePushGrantActor(db, { userId, grantId });
+        return deletePushSubscription(db, { actor, subscriptionId, input, now: new Date() });
       },
     },
     /**

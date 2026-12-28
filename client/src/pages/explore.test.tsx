@@ -925,7 +925,8 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
-    expect(referrer.getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(referrer.getAttribute("href")).toBe("/verify?company=wipro.com");
   });
 
   it("keeps the signed-out claim-section referrer path on the work-email sign-in", async () => {

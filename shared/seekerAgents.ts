@@ -1376,6 +1376,8 @@ export const AGENT_ERROR = {
   assistantScope: "This agent cannot manage your connected assistants",
   /** D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
   assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
+  pushSubscriptionOffInvalid: "Check the notification settings and try again",
 } as const;
 
 /**

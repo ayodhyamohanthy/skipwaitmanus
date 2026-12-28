@@ -77,7 +77,8 @@ describe("company route-code loading referrer invitation", () => {
   it("follows the signed-in referrer verdict on the loading fallback (D-940)", () => {
     access.status = "unverified"; access.access = { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null };
     const unverified = renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
-    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify?company=acme.com");
     unverified.unmount();
     access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
     renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
