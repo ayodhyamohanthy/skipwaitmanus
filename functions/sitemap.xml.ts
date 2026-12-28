@@ -3,6 +3,7 @@
 // fallback shape. Page URLs live in /sitemap-pages.xml and job URLs in /sitemap-jobs.xml so each
 // can be managed and withdrawn independently. Static routes stay exported for the coverage tests.
 import { SITEMAP_STATIC_ROUTES, buildSitemapIndexXml } from "../shared/sitemap";
+import { sitemapChildLocations } from "../shared/sitemapChildren";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 
@@ -11,10 +12,9 @@ export const STATIC_ROUTES = SITEMAP_STATIC_ROUTES;
 export const onRequest: PagesFunction<{ API_ORIGIN?: string }> = async context => {
   const origin = new URL(context.request.url).origin;
   const apiOrigin = context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
-  const children = [
-    { loc: `${origin}/sitemap-pages.xml` },
-    { loc: `${origin}/sitemap-jobs.xml` },
-  ];
+  // SEARCH-sitemap-children: the children come from the shared list the edge handlers are keyed on, so the
+  // index and the paths that answer it cannot drift apart again.
+  const children = sitemapChildLocations(origin);
   const body = buildSitemapIndexXml(children, `pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, api=${apiOrigin}`);
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 };

@@ -150,7 +150,7 @@ export default function GoalVerifiedHistory() {
     return frame(
       <>
         <GoalNextStep reason="Verify a work email to add your first company. Each company you prove appears here with the dates of that proof.">
-          <GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton>
+          <GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/verified-history")}`}>Verify your work email</Link></GoalButton>
         </GoalNextStep>
         <div className="mt-4">
           <GoalEmptyState title="No verified work history yet." body="Only companies you proved with a work-email code appear here." />

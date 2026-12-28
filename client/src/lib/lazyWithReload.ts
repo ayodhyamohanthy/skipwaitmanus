@@ -84,11 +84,35 @@ export function staleChunkReloadStarted(): boolean {
 }
 
 /**
+ * BOUNDARY-diagnostic (owner, 27 Dec 2026): which mechanism spent the tab's one reload, and whether one was spent at
+ * all. The guard is one flag shared by the lazy wrapper and the boundary, so a boolean alone collapses three
+ * different situations into "spent": the wrapper reloaded and the page came back stale (the edge still served the old
+ * file), the boundary reloaded and caught a second error, and a genuine render bug on a tab that happened to reload
+ * earlier. Recording who spent it separates them, and costs one extra value read at the same moment as the flag.
+ */
+export type StaleReloadCause = "wrapper" | "boundary" | "retry";
+
+let reloadedBy: StaleReloadCause | null = null;
+
+/** What the boundary reports: was the reload spent, and by whom. Read once, at the moment the error is caught. */
+export function staleChunkReloadSnapshot(): { spent: boolean; by: StaleReloadCause | null } {
+  let sessionSpent = reloadedInThisPageAt > 0;
+  if (!sessionSpent) {
+    try {
+      sessionSpent = (browserDeps.storage()?.getItem(RELOAD_KEY) ?? null) !== null;
+    } catch {
+      sessionSpent = false;
+    }
+  }
+  return { spent: sessionSpent, by: sessionSpent ? reloadedBy : null };
+}
+
+/**
  * Starts one reload for a stale page file and returns true, or returns false when this tab session has already
  * had its one. The session flag is the whole guard: a chunk the deploy genuinely does not serve fails again
  * after the reload, and that second failure must reach the error screen rather than reload on a timer.
  */
-export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
+export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps, cause: StaleReloadCause = "wrapper"): boolean {
   // BUG-5301: while offline a failed chunk fetch is the network, not a stale page file; a reload would land on
   // the browser's offline error page and blank the page.
   if ((deps.online ?? browserOnline)() === false) return false;
@@ -103,6 +127,7 @@ export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps
     // Storage exists but threw (quota, policy): the in-memory flag below still limits this page to one reload.
   }
   reloadedInThisPageAt = deps.now() || 1;
+  reloadedBy = cause;
   deps.reload();
   return true;
 }

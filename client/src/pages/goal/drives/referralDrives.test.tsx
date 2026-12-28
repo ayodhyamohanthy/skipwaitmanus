@@ -325,7 +325,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     const { container } = mountCreate();
     assertGoalPage(container, CREATE_GOAL_PAGE);
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
     expect(verify.getAttribute("href")).not.toContain("intent=referrer");
     expect(screen.queryByLabelText("Drive title")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -359,7 +359,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     expect(alert.textContent).toContain("Verify your work email before publishing a drive.");
     expect(alert.textContent).not.toContain("verify_work_email");
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
   });
 
   it("maps rate_limited, operation_conflict and work_email_code_required refusals to plain copy, never raw codes", async () => {

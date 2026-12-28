@@ -131,6 +131,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   locDefault: z.literal("1").optional(),
   /** D-773: "Search instead for …" — the typed words exactly, no company-name typo correction (like /api/search). */
   exact: z.literal("1").optional(),
+  /** ANALYTICS-search-executed-route (D-1393): the Explore paged list continues a one-box search already counted by /api/search; never read from or emitted into a public /jobs URL. */
+  explore: z.literal("1").optional(),
   offset: z.union([
     offsetSchema,
     z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(offsetSchema),
@@ -975,6 +977,9 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   const parsedPage = jobsResultsPageSchema.parse(page);
   const params = new URLSearchParams();
   if (parsed.q) params.set("q", parsed.q);
+  // ANALYTICS-search-executed-route: only the Explore paged read passes explore=1 through fetchJobsResultsPage;
+  // readJobsResultsUrl never reads it, so a public /jobs URL never carries it.
+  if (parsed.explore === "1") params.set("explore", "1");
   for (const slug of parsed.company ?? []) params.append("company", slug);
   for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];

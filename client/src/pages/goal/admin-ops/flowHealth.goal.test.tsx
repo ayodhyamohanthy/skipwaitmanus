@@ -301,6 +301,24 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeNull();
   });
 
+  it("lists every verified company when the answer carries the full coverageAll list (D-1480)", async () => {
+    const fullCoverage = Array.from({ length: 15 }, (_, index) => ({
+      companyDomain: `covered${String(index + 1).padStart(2, "0")}.example`,
+      verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: index < 12 ? 1 : 0,
+    }));
+    const complete = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 15 },
+      coverage: fullCoverage.slice(0, 12),
+      coverageAll: fullCoverage,
+    };
+    stub({ health: reply({ health: HEALTH, baseline: complete }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Verified coverage by company" });
+    for (const row of fullCoverage) expect(within(region).getByText(row.companyDomain)).toBeTruthy();
+    expect(screen.queryByText(/Showing the top 12 of 15 verified companies/)).toBeNull();
+  });
+
   it("shows Available now and Paused or full in the Waiting demand by company table (D-1092)", async () => {
     const paused = {
       ...BASELINE,
