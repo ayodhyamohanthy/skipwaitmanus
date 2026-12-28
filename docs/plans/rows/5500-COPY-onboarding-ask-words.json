@@ -13,6 +13,8 @@
   "owns": [
     "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
     "client/src/pages/onboardingGoal.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
     "docs/plans/COPY-onboarding-ask-words.md",
     "docs/plans/rows/5500-COPY-onboarding-ask-words.json"
   ],
