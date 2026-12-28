@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "guides-inline-links-target",
   "branch": "agent/queue/guides-inline-links-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9990",
   "dependsOn": [],
   "epic": "ROADMAP",
