@@ -1,6 +1,6 @@
 # INVITE-request-controls-targets: the /invite Request-a-company panel's Sign in button and Work function select are 40 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6400.md) · `agent/queue/invite-request-controls-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6750.md) · `agent/queue/invite-request-controls-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On a phone, a seeker who follows "Request a company" from `/explore` to `/invite` gets a panel whose only commit button, **Sign in**, is 40 px tall instead of the 44 px minimum — the sibling "Sign in with work email" button in the other mode is 44 px. After signing in, the request form's **Work function** select is 40 px tall beside a 48 px Company name input and a 44 px Send button.
 
@@ -41,7 +41,7 @@
 - Code on origin/main `9cfd79d95`: `client/src/pages/goal/invite/GoalInvite.tsx:33-46` (Sign in at `:41`), `:93` (Work function select); `client/src/components/goal/GoalButton.tsx:28,49`; `client/src/components/goal/GoalField.tsx:56`; `client/src/_core/auth.tsx:239-259`; `client/src/index.css:426`; `client/src/pages/goal/invite/goalInvite.test.tsx:14-26,284-304`.
 - Live probe 28 Dec 2026 on `https://skipwait.me/invite` (web commit `6531094e7d`) at 390x844, 320x568, 1280x900 signed out (Sign in 74x40 at all three).
 - Local Vite probe of origin/main `9cfd79d95` at 390x844, 320x568, 1280x900 signed in with mocked `/api/*` (select 308x40 / 238x40 / 590x40; input 308x48 / 238x48; Send 185x44).
-- Related rows and decisions: D-6400, D-1364, D-1470, D-1506, D-1636, D-2001, D-1350, D-1368, D-1193, D-437, D-153, D-434, D-200, D-085, D-515.
+- Related rows and decisions: D-6750, D-1364, D-1470, D-1506, D-1636, D-2001, D-1350, D-1368, D-1193, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
