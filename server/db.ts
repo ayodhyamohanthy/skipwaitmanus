@@ -304,6 +304,26 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
   await Promise.all(warmups);
 }
 
+/** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
+export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
+
+/**
+ * PERF-company-access-2s: a request that waits for a pooled connection costs the wait, not the query, so it takes the
+ * same time however much the query reads. mysql2 queues a request (enqueue) before it hands over a connection
+ * (acquire); the gap between those two events is the wait itself, measured apart from any query's own time.
+ * Warn-only: nothing here changes a connection, a query or an answer.
+ */
+export function watchPoolAcquire(pool: { on(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+  const queuedAt: number[] = [];
+  pool.on("enqueue", () => { if (queuedAt.length < 1000) queuedAt.push(performance.now()); });
+  pool.on("acquire", () => {
+    const started = queuedAt.shift();
+    if (started === undefined) return;
+    const waited = performance.now() - started;
+    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms`);
+  });
+}
+
 type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
 const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
 
@@ -345,6 +365,7 @@ export async function getDb() {
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
+      watchPoolAcquire(connection);
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
       void warmPool(connection, 10);
