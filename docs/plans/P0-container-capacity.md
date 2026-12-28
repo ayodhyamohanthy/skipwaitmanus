@@ -43,4 +43,4 @@ still holds, and the next live cutover at one request in flight records zero fai
 
 ## Status
 
-- P0-container-capacity: verification re-sync — DeepSeek V4.1 Flash · c7dc — 2026-12-28 — landed build `c34e941f9` is in `origin/main` (through the 23 Dec batch merges) and in live web/API `ec9e0978`; `server/companySeoEdge.test.ts` 61/61 passes on main `7c1a9173c`, including the cutover page ("answers the page this isolate already rendered when the container is replaced during a cutover"), the thin page when the Pages shell fails and the deadline cases. Live probe 28 Dec 2026 against `ec9e0978`: `/explore/stripe` 200 `x-skipwait-snapshot: company` `data-company-seo-state="ready"`, `/explore/google` 200 `empty`, `/explore/wipro` 200. Remaining leg unverified: no post-fix live cutover at one request in flight has recorded zero failed pages (D-1128's 00:15 probe predates the 00:25 build); row left `todo` and moved to carrier `agent/queue/p0-container-capacity-20261228`. No code rebuild.
+- P0-container-capacity: in progress — new-provider-14/deepseek-v4.1-flash-1214-free · f86a — 2026-12-28 — branch agent/queue/p0-container-capacity-20261228
