@@ -272,6 +272,14 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
 
       const referrerPage = await referrerContext.newPage();
       await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
+      // The count's own answers, so a red names the status that refused it instead of only the copy it produced.
+      const aggregateAnswers: string[] = [];
+      referrerPage.on("response", response => {
+        if (response.url().includes("/api/referrer-search/aggregate")) aggregateAnswers.push(String(response.status()));
+      });
+      referrerPage.on("requestfailed", request => {
+        if (request.url().includes("/api/referrer-search/aggregate")) aggregateAnswers.push(`failed:${request.failure()?.errorText ?? "unknown"}`);
+      });
       const latestConsent = new Map<number, number>();
       for (const row of (await pool.execute<RowDataPacket[]>("SELECT canonicalPersonId, consent FROM referrerSearchConsents ORDER BY id"))[0]) latestConsent.set(Number(row.canonicalPersonId), Number(row.consent));
       const activeConsentCount = Array.from(latestConsent.values()).filter(value => value === 1).length;
@@ -287,7 +295,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       while (Date.now() < countDeadline) {
         entryText = await entry.innerText();
         if (entryText.includes(expectedCount)) break;
-        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed: ${entryText.replace(/\s+/g, " ").trim()}`);
+        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed (aggregate: ${aggregateAnswers.join(", ") || "no response seen"}): ${entryText.replace(/\s+/g, " ").trim()}`);
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       expect(entryText, "the entry prints the consented count").toContain(expectedCount);
