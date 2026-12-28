@@ -771,7 +771,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read
+      actions: write
       contents: read
     steps:
       - name: Require every shard green
@@ -791,10 +791,47 @@ jobs:
             echo "No e2e shards on ${{ github.event_name }} by design; nothing to aggregate."
             exit 0
           fi
-          echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
-          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
-            --jq '.check_runs[] | select(.name | startswith("e2e journeys (shard")) | select(.conclusion != "success") | "::error::\(.name) concluded \(.conclusion)"' || true
-          exit 1
+          # GATE-e2e-absent (owner, 28 Dec 2026): a shard that never ran is not a failed journey, and the required check
+          # read the shard job's failure as one twice tonight - a job killed in actions/checkout before its tests
+          # (run 52253612346), and shards cancelled outright (#6451). So the aggregate reads each shard's own "Journeys"
+          # step: a step that ran and failed is a journey failure and stays one; a step that is neither success nor
+          # failure never started, and is reported as absent, named with its job id, and re-run once. It stays red,
+          # because a check that could not run is not a passed check - but it no longer says the journeys failed.
+          rerun() {
+            local job="$1"
+            if gh api -X POST "repos/${{ github.repository }}/actions/jobs/$job/rerun" >/dev/null 2>&1; then
+              echo "Re-ran shard job $job"
+            else
+              echo "::warning::could not re-run shard job $job; run it again by hand"
+            fi
+          }
+          jobs=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("e2e journeys (shard")) | [(.id|tostring), .name, (.conclusion // "none"), ([.steps[]? | select(.name=="Journeys") | .conclusion][0] // "absent")] | @tsv' || true)
+          failed=""; absent=""
+          while IFS=$'\t' read -r id name conclusion step; do
+            [ -z "${id:-}" ] && continue
+            case "$step" in
+              failure) failed="${failed}${name} (job ${id})"$'\n' ;;
+              success) echo "::notice::${name} (job ${id}) ran its journeys and passed them; the shard job failed on a later step" ;;
+              *) absent="${absent}${name} (job ${id}: Journeys ${step}, shard ${conclusion})"$'\n' ;;
+            esac
+          done <<< "$jobs"
+          status=0
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do [ -n "$line" ] && echo "::error::e2e journey shard failed: $line"; done <<< "$failed"
+            status=1
+          fi
+          if [ -n "$absent" ]; then
+            while IFS= read -r line; do [ -n "$line" ] && echo "::error::e2e shard did not run, so there is no journey verdict from it: $line"; done <<< "$absent"
+            for id in $(printf '%s' "$jobs" | awk -F'\t' '$4!="failure" && $4!="success" {print $1}'); do rerun "$id"; done
+            status=1
+          fi
+          if [ "$status" -eq 0 ]; then
+            echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
+            gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.name | startswith("e2e journeys (shard")) | select(.conclusion != "success") | "::error::\(.name) concluded \(.conclusion)"' || true
+          fi
+          exit "$status"
 
   capture-plan:
     name: release captures (plan)
