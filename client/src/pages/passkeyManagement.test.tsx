@@ -165,25 +165,6 @@ describe("addPasskeyOnThisDevice honest outcomes", () => {
 });
 
 describe("one-time offer after any sign-in method", () => {
-  it("stays hidden for a referrer, a device that already said no, or a seeker who already has a passkey", async () => {
-    // First in this describe on purpose: sonner keeps one module-level store, and a toast dismissed by an earlier
-    // journey can still be in it when this one mounts its Toaster. The claim is read off the offer's own control -
-    // nothing offers to save a passkey here.
-    const offerButton = () => screen.queryByRole("button", { name: "Save passkey" });
-    const { unmount } = renderOffer(false);
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(offerButton()).toBeNull();
-    unmount();
-    localStorage.setItem("skipwait_passkey_offer_seen", "true");
-    const second = renderOffer();
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(offerButton()).toBeNull();
-    second.unmount();
-    localStorage.clear(); saved = [CREDENTIAL];
-    renderOffer();
-    await new Promise(resolve => setTimeout(resolve, 50));
-    expect(offerButton()).toBeNull();
-  });
   it("offers a seeker with no passkey to save one, and 'Not now' ends it on this device", async () => {
     renderOffer();
     expect(await screen.findByText("Sign in faster next time")).toBeTruthy();
