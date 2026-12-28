@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-claimed-review-note: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · c4a2 — 2026-12-28 — branch docs/ceo-review-refer-claimed-review-note-20261228
+- REFER-claimed-review-note: in progress — GPT-6 Astra · a74d — 2026-12-28 — branch agent/queue/refer-claimed-review-note
