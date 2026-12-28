@@ -364,7 +364,9 @@ export default function GoalReferrer() {
   const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
   const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
   // D-2200: a signed-out colleague opening a valid coverage invite link sees the invitation before signing in.
-  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && Boolean(safeInviteCode);
+  // D-2901: the colleague invite link carries only a company, so a valid company with no invite code shows it too;
+  // a supplied code that fails validation keeps the generic page (D-2200).
+  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && (!inviteCode || Boolean(safeInviteCode));
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -542,7 +544,7 @@ export default function GoalReferrer() {
         ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} />
         : <GoalOverview nextHref={doorHref} inviteCompany={signedOutInvite ? safeInviteCompany : undefined} />;
       if (!signedOutInvite) return signedOut;
-      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode} /></div>{signedOut}</>;
+      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode || undefined} /></div>{signedOut}</>;
     }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
