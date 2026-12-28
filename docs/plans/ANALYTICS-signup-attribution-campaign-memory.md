@@ -58,4 +58,4 @@
 
 ## Status
 
-- ANALYTICS-signup-attribution-campaign-memory: in progress — DeepSeek V4.1 Flash · 8114 — 2026-12-28 — branch agent/queue/analytics-signup-attribution-campaign-memory
+- ANALYTICS-signup-attribution-campaign-memory: done — DeepSeek V4.1 Flash · 8114 — 2026-12-28 — branch agent/queue/analytics-signup-attribution-campaign-memory; PR #6353.
