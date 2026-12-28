@@ -43,3 +43,4 @@
 ## Status
 
 - REFER-email-review-deciding-state: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0af4 — 2026-12-28 — branch docs/ceo-review-email-review-deciding-state-20261228
+- REFER-email-review-deciding-state: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · f0a0 — 2026-12-28 — branch agent/queue/refer-email-review-deciding-state
