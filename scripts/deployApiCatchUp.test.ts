@@ -217,12 +217,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
   it("lets the newest CI completion decide, per head (D-865)", () => {
-    // The group is the surface, not the head: a group carrying the head sha is a new group on every push, so
-    // an older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
-    // two Deploy API catch-up runs queued at once for two different heads). The catch-up itself still skips a
-    // head that an earlier run already decided (scripts/catchUpOncePerHead.mjs), and that check ignores a
-    // cancelled run, so a head whose only run was cancelled can still be decided.
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
+    // DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head. Surface-keyed, an arrival for one
+    // head cancelled the run deciding a different head, so the only survivor for a head was always cancelled and
+    // the next replay found "no earlier run for this head" and decided it again (measured 28 Dec 2026: six Deploy
+    // API catch-up runs for one head, none for that head's own CI). Keyed on the head, a repeat supersedes its
+    // predecessor and the completed run stays visible to scripts/catchUpOncePerHead.mjs, so a replay skips.
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderHook } from "@testing-library/react";
-import { getLanguage, selectableLanguages, setLanguage, UNTRANSLATED_UI_LANGUAGES, useT } from "./i18n";
+import { getLanguage, selectableLanguages, setLanguage, skipLinkLabel, UNTRANSLATED_UI_LANGUAGES, useT } from "./i18n";
 
 // D-093 packet §5.3 red-first tests. They fail on main because ./i18n does not
 // exist yet.
@@ -86,5 +86,20 @@ describe("D-093 i18n store", () => {
   it("useT looks up the active language and returns plain text", () => {
     const { result } = renderHook(() => useT());
     expect(result.current("shell.brand")).toBe("SkipWait");
+  });
+});
+
+describe("the skip link speaks the page's language", () => {
+  // The skip link is the first Tab stop and lives in the document's own HTML, so it shipped English
+  // on the /es and /pt-br landings while everything around it was translated.
+  it("is Spanish on the Spanish landing, Portuguese on the Portuguese one, and English otherwise", () => {
+    expect(skipLinkLabel("es")).toBe("Saltar al contenido principal");
+    expect(skipLinkLabel("pt")).toBe("Pular para o conteúdo principal");
+    expect(skipLinkLabel("en")).toBe("Skip to main content");
+  });
+
+  it("falls back to the English label rather than to silence when a language has no catalogue entry", () => {
+    // A language with no registered tree must read English, never an empty first Tab stop.
+    expect(skipLinkLabel("de")).toBe("Skip to main content");
   });
 });
