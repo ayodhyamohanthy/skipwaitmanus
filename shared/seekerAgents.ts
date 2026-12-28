@@ -1368,6 +1368,8 @@ export const AGENT_ERROR = {
   pushStaleGeneration: "These notification settings changed. Read them again and retry.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
   pushOperationConflict: "This operation was already used for different settings",
+  /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
+  pushSubscriptionOffInvalid: "Check the notification settings and try again",
 } as const;
 
 /**
