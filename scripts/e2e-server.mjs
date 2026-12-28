@@ -395,10 +395,28 @@ function seedSuspendedReviewer(env) {
   });
 }
 
+/**
+ * The two fixed demo accounts and their one labelled sandbox journey. The suspended fixture attaches its call to that
+ * journey - it refuses to invent a request - so this has to run first. It exits on its own (process.exit(0)), so a plain
+ * wait for exit is right here; the fixture below does not, which is why the two are handled differently.
+ */
+function resetDemoAccounts(env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("pnpm", ["exec", "tsx", "scripts/reset-demo-accounts.ts", "--reset"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => { try { child.kill("SIGTERM"); } catch { /* already gone */ } reject(new Error(`the demo-account reset did not finish in 120s: ${(stderr || stdout).slice(0, 300)}`)); }, 120_000);
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.on("exit", code => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error(`the demo-account reset failed: ${(stderr || stdout).slice(0, 500)}`)); });
+  });
+}
+
 async function start() {
   database();
   const env = serverEnv();
   await seed(env);
+  await resetDemoAccounts(env);
   await seedSuspendedReviewer(env);
   log("seeded the suspended reviewer fixture");
   const server = spawn("node", ["dist/index.js"], { cwd: root, env, stdio: "inherit" });
