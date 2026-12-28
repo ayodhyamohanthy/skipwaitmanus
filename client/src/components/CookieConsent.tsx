@@ -4,10 +4,40 @@ import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
 import { COOKIE_COPY } from "@shared/cookieCopy";
 import { useLandingLocaleCode } from "@/lib/landingLocaleCode";
-import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
+import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent as persistCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
+
+/**
+ * Stores the visitor's choice and applies it, then tells the inline Umami loader in client/index.html
+ * (which reads the same stored choice itself) so an Accept all or withdrawal made after load starts or
+ * stops the analytics script (D-4702).
+ */
+function saveCookieConsent(choice: CookieConsentChoice): void {
+  persistCookieConsent(choice);
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new Event("skipwait:cookie-consent-change"));
+  }
+}
 
 export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
 export type { CookieConsentChoice };
+
+/**
+ * D-4702: true only when this build carries both Umami build-time values, so the cookie notice offers
+ * the analytics choice as it does for Clarity and Mixpanel. Mirrors clarityConfig.ts: the bundle reads
+ * import.meta.env and the Node prerender reads process.env; a blank or placeholder value counts as absent.
+ */
+function umamiValue(key: "VITE_ANALYTICS_ENDPOINT" | "VITE_ANALYTICS_WEBSITE_ID"): string | null {
+  const metaValue = import.meta.env?.[key];
+  const nodeValue = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[key];
+  const value = typeof metaValue === "string" ? metaValue : nodeValue;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.indexOf("%") !== 0 ? trimmed : null;
+}
+
+function isUmamiConfigured(): boolean {
+  return umamiValue("VITE_ANALYTICS_ENDPOINT") !== null && umamiValue("VITE_ANALYTICS_WEBSITE_ID") !== null;
+}
 
 // Both choices wear GoalButton's ink-outline recipe at the large phone height
 // (variant="outline" touch="large"), class for class: the page under the banner
@@ -179,8 +209,8 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     Promise.all(loading).then(settle, settle);
     return () => { live = false; clearTimeout(failsafe); };
   }, [facesSettled]);
-  // D-490 A5 / D-715: no analytics project id built in (Clarity or Mixpanel) -> an essential-cookies notice, not a choice.
-  const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured();
+  // D-490 A5 / D-715 / D-4702: no analytics project id built in (Clarity, Mixpanel or Umami) -> an essential-cookies notice, not a choice.
+  const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured() && !isUmamiConfigured();
   const dialogLabel = essentialOnly ? "Cookie notice" : "Cookie choices";
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);

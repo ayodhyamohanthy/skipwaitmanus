@@ -706,6 +706,47 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same referrer gate, mutual-follow gate, hourly refusal limit, 30-per-hour sender limit and idempotent replay as the person's own `/messages`");
   });
 
+  it("documents the agent follow routes and the truthful acting sentence (D-443, D-6501)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own follow state and following or unfollowing members through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/users/<id>/follow-state"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/users/<id>/follow-state`");
+    expect(line).toContain("`/users/<id>/follow`");
+    expect(line).toContain("`GET /api/agent/v1/users/<id>/follow-state` returns the grant owner's follow state for that member");
+    expect(line).toContain("any live grant, 404 for an unknown member, `private, no-store`");
+    expect(line).toContain("`POST /api/agent/v1/users/<id>/follow` and `DELETE /api/agent/v1/users/<id>/follow` need the `send` scope");
+    expect(line).toContain("are idempotent through the same follow store as the person's own `/api/users/:userId/follow` routes");
+    expect(line).toContain("refuse following yourself with 400 and an unknown member with 404");
+    expect(line).toContain("the follow state is what the mutual-follow direct-message gate reads, and no follower identities are exposed");
+  });
+
+  it("documents the agent both-roles-prompt routes and the truthful acting sentence (D-443, D-9965)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading whether that person's own first-request \"Where do you work now?\" offer still shows and recording their \"Not now\" dismissal through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("dismissing needs the `send` scope");
+    expect(acting).toContain("one durable receipt per canonical person");
+    expect(acting).toContain("verifying a work email stays in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/both-roles-prompt/dismiss"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/both-roles-prompt`");
+    expect(line).toContain("`/both-roles-prompt/dismiss`");
+    expect(line).toContain("`GET /api/agent/v1/both-roles-prompt?requestId=<id>` returns `{ show }`");
+    expect(line).toContain("bothRolesPromptFor");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("404 when the agent switch or the prompt switch is off");
+    expect(line).toContain("`POST /api/agent/v1/both-roles-prompt/dismiss` needs the `send` scope");
+    expect(line).toContain("store.dismiss");
+    expect(line).toContain("404 `This offer is no longer available`");
+    expect(line).toContain("503 `bothRolesPromptUnavailable`");
+    expect(line).toContain("never the request id, employer, work-email domain or verified state");
+    expect(line).toContain("verifying a work email stays in the person's own signed-in session");
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -985,6 +1026,58 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never an employer name, verified date, share URL or token");
   });
 
+  it("documents the agent impact-card route and the truthful acting sentence (D-443, D-9400)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own aggregate impact card through the grant surface");
+    expect(acting).toContain("any live grant");
+    expect(acting).toContain("impactCardPayloadSchema");
+    expect(acting).toContain("{ state: \"insufficient\" }");
+    expect(acting).toContain("SHARE_IMPACT_CARD_ENABLED");
+    expect(acting).toContain("read-only, no share action");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/impact-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/impact-card`");
+    expect(line).toContain("`GET /api/agent/v1/impact-card` returns the grant owner's own impact card");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("impactCardPayloadSchema");
+    expect(line).toContain("SHARE_IMPACT_CARD_ENABLED");
+    expect(line).toContain("404 when the agent switch or the card switch is off");
+    expect(line).toContain("503 `impactCardUnavailable`");
+    expect(line).toContain("never the screen name, company, link path, counts or stats");
+  });
+
+  it("documents the agent wall-link routes and the truthful acting sentence (D-443, D-5000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and managing that person's own public referrals link through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("turning it on, editing it or revoking it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("the public page and its posts stay public, read-only and separate");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/wall-link/revoke"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/wall-link`");
+    expect(line).toContain("`/wall-link/revoke`");
+    expect(line).toContain("`GET /api/agent/v1/wall-link` returns the grant owner's own settings");
+    expect(line).toContain("wallReferrerLinkManageSchema");
+    expect(line).toContain("`enabled`, `url`, `shareLine`, `showFirstName`, `companyName`");
+    expect(line).toContain("`PUT /api/agent/v1/wall-link` needs the `send` scope");
+    expect(line).toContain("enabling an inactive link mints a fresh link, editing keeps the active link");
+    expect(line).toContain("`POST /api/agent/v1/wall-link/revoke` needs the `send` scope");
+    expect(line).toContain("403 `wallLinkVerifiedOnly`");
+    expect(line).toContain("400 `wallLinkInvalid`");
+    expect(line).toContain("503 `wallLinkUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never the share line, token, URL, company or posts");
+    expect(line).toContain("never another person's link, token, company or posts");
+    expect(line).toContain("nothing is posted to LinkedIn");
+    expect(line).toContain("no counts, requests or seekers appear");
+    expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
   it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1051,6 +1144,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same validation, plan gate and terms rules as the person's own `/developer-console` route");
     expect(line).toContain("the audit log records only the app id, never the app's name, description, website, redirect URLs, webhook URL or client id");
     expect(line).toContain("never a client secret");
+  });
+
+  it("documents the agent connected-assistants routes and the truthful acting sentence (D-443, D-2311)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and disconnecting that person's own connected assistants, listing and revoking their personal API tokens and reading their assistant activity through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/assistants/connections/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/assistants/connections`");
+    expect(line).toContain("`/assistants/connections/<id>`");
+    expect(line).toContain("`/assistants/tokens`");
+    expect(line).toContain("`/assistants/tokens/<id>`");
+    expect(line).toContain("`/assistants/activity`");
+    expect(line).toContain("`GET /api/agent/v1/assistants/connections` returns the grant owner's own connected assistants");
+    expect(line).toContain("`DELETE /api/agent/v1/assistants/connections/<id>` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/assistants/tokens` returns the grant owner's own personal API tokens");
+    expect(line).toContain("never the plaintext token");
+    expect(line).toContain("`DELETE /api/agent/v1/assistants/tokens/<id>` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/assistants/activity` returns the grant owner's own assistant activity");
+    expect(line).toContain("Connecting an assistant, creating a personal API token and the approvals queue stay in the person's own signed-in session");
+    expect(line).toContain("the audit log records only the operation and the connection or token id, never a token prefix or plaintext");
   });
 
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {

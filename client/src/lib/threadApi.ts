@@ -49,6 +49,9 @@ const seekerRowSchema = z.object({
   unclaimedAssignment: z.boolean().optional().catch(undefined),
   // D-034/D-047: which coverage state the ask is in (server-computed); drives the waiting/held seeker copy.
   queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullish(),
+  // ASK-conversation-coverage-invite (D-2900, D-1004): the caller's own active company-coverage invitation
+  // code for this waiting request; tolerant like requestsApi so an older or malformed payload keeps parsing.
+  coverageInviteCode: z.string().max(64).optional().catch(undefined),
   // FIRSTVISIT-inbox-alerts: latest anonymous pass time (no referrer identity).
   passedAt: timestampSchema,
 });
@@ -132,6 +135,8 @@ export type ThreadRequest = {
   unclaimedAssignment?: boolean;
   /** Seeker side only: coverage state of a pending ask (D-034/D-047/D-061). */
   queueStatus?: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
+  /** Seeker side only: the caller's own active company-coverage invitation code for this waiting request (D-1004, D-2900). */
+  coverageInviteCode?: string;
   /** Seeker side only: latest anonymous pass time on this request (FIRSTVISIT-inbox-alerts); never who passed. */
   passedAt?: string | number | null;
   /** Referrer side only: when the viewer's own claim/allocation decision is due (D-038-A). */
@@ -212,7 +217,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       request: {
         id: own.id, title: own.title ?? null, pitch: own.pitch ?? null, candidateName: null, targetRoleUrl: own.targetRoleUrl ?? null,
         companyDomain: own.companyDomain, companyName: own.companyName ?? null, companyInitials: own.companyInitials ?? null, jobFunction: own.jobFunction ?? null, status: own.status, referrerId: own.referrerId ?? null, referrerName: own.referrerName ?? null, referrerTitle: own.referrerTitle ?? null, referrerMessage: own.referrerMessage ?? null,
-        createdAt: own.createdAt ?? null, attachments: (own.attachments ?? []).map(file => ({ id: file.id, fileName: file.fileName, url: null })), attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, passedAt: own.passedAt ?? null,
+        createdAt: own.createdAt ?? null, attachments: (own.attachments ?? []).map(file => ({ id: file.id, fileName: file.fileName, url: null })), attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, coverageInviteCode: own.coverageInviteCode, passedAt: own.passedAt ?? null,
       },
     };
   }
@@ -265,6 +270,16 @@ export async function loadConversation(requestId: number, getToken: TokenGetter,
 
 export async function sendConversationMessage(requestId: number, body: string, getToken: TokenGetter) {
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
+}
+
+/**
+ * REFER-clarify-claim-event (D-4600): claim a pending ask for review, so the released pre-accept question panel
+ * (which reads can_ask only while this referrer holds a current claim event) is reachable. The server's
+ * claim:${userId} operation is idempotent (a replay for an already-claimed or allocated ask); a refusal such as
+ * the 5-claim cap throws its own message.
+ */
+export async function claimReferralRequest(requestId: number, getToken: TokenGetter) {
+  return authedFetch(`/api/company-referrals/${requestId}/claim`, getToken, { method: "POST" });
 }
 
 export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) {

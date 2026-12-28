@@ -485,7 +485,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/company/claim",
-      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral requests for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: referral requests answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered referral requests qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       route: "/circles",
@@ -564,7 +564,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/onboarding",
-      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your referral request), show your work and say where you can work.</p></main>`,
     },
     {
       route: "/profile",

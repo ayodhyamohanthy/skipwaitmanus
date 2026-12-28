@@ -78,7 +78,7 @@ export default function GoalHelp() {
         <ul className="mt-2 grid gap-1 text-g-body text-g-ink-2">
           <li>You are charged when a verified employee can see your request.</li>
           <li>You get it back if you withdraw before anyone picks it up.</li>
-          <li>An ask a referrer picked up and acted on is not refunded.</li>
+          <li>A referral request a referrer picked up and acted on is not refunded.</li>
         </ul>
         <p className="mt-2"><Link href="/refunds" className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-4">Refund policy</Link></p>
       </section>

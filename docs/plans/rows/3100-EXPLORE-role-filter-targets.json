@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "explore-role-filter-targets",
   "branch": "agent/queue/explore-role-filter-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2600",
   "dependsOn": [],
   "epic": "ROADMAP",

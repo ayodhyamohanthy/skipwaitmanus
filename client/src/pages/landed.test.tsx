@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Landed from "./Landed";
-import { UNDELIVERED_ERROR } from "@/components/landed/landedModel";
+import { DEFAULT_THANK_YOU, UNDELIVERED_ERROR } from "@/components/landed/landedModel";
 import "./goal/seeker-small/GoalLanded";
 
 const { authState, go, search } = vi.hoisted(() => ({
@@ -150,7 +150,7 @@ describe("Landed journey (live data)", () => {
     await waitFor(() => expect(sent[0]).toMatchObject({ referralRequestId: 12, payForward: "yes" }));
     expect(await screen.findByRole("heading", { name: "Welcome to the other side of the door." })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Close my other referral requests" }).getAttribute("href")).toBe("/requests");
-    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Flanded");
   });
 
   it("offers an honest done state for the later choice", async () => {
@@ -163,5 +163,13 @@ describe("Landed journey (live data)", () => {
     await waitFor(() => expect(sent[0]).toMatchObject({ payForward: "later" }));
     expect(await screen.findByRole("heading", { name: "Done." })).toBeTruthy();
     expect(screen.getByText(/No reminders from us/)).toBeTruthy();
+  });
+});
+
+// COPY-ask-words-live-pages (D-180, D-5830): the default thank-you note uses referral-request wording.
+describe("landed default thank-you wording", () => {
+  it("names the referral request, never the retired noun ask", () => {
+    expect(DEFAULT_THANK_YOU).toBe("Thank you for taking a chance on my referral request — I really appreciate you opening the door.");
+    expect(DEFAULT_THANK_YOU).not.toContain("my ask");
   });
 });
