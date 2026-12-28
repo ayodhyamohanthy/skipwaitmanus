@@ -5,7 +5,7 @@ import { reachUtcDaySchema, reachUtcTimestampSchema } from "./reach";
 /** Reusable provenance copy; these are stored-read measurements, never a claim to all global jobs. */
 export const JOBS_COVERAGE_PROVENANCE = {
   catalog: "Open catalog jobs at listed companies with a verified source belonging to the same company.",
-  freshness: "A company matches when any verified source was successfully read within one hour and its current open-job count agrees with its last stored normalized read. This does not prove every registered source or the employer's full careers site is complete; normalization may omit malformed postings.",
+  freshness: "Freshness is judged against each source's own sweep interval - 50 minutes for the hourly boards, six hours for a per-org careers page read a posting at a time - not one global hour. A fresh match means read within its own interval and its current open-job count equals the count its last stored normalized read reported; a count mismatch means the catalog and that read disagree, not that the board is stale. A source between one and two intervals old is due and waiting its turn in the sweep, which is normal for most companies at any moment. Past two whole intervals it has missed a sweep it should have had, and that count is the only fault here. None of this proves every registered source or the employer's full careers site is complete, and normalization may omit malformed postings.",
   countries: "Countries resolved from job locations, with each job counted once per country. Multi-country jobs can appear in several countries; unresolved locations have no country guess.",
   reach: "Up to 1,000 most-searched companies in the previous full UTC week, merging current directory aliases before ranking. Companies outside the readable catalog stay in the denominator.",
   failures: "Currently failing registered sources by provider. Historical read attempts and failure rates are unavailable.",
@@ -33,6 +33,10 @@ const catalogSchema = z.discriminatedUnion("state", [
     state: z.literal("ok"), openJobs: count, readableCompanies: count,
     /** ANY qualifying source agrees with its stored normalized read, not all sources/full employer-site equality. */
     freshMatchingCompanies: count,
+    /** Read within its own sweep interval but the stored open rows disagree with the last read's count. */
+    countMismatchCompanies: count,
+    /** Past its own sweep interval and not read: the one fault. A company is never in both this and freshMatching. */
+    dueNotSweptCompanies: count,
     oldestReadAt: reachUtcTimestampSchema.nullable(), newestReadAt: reachUtcTimestampSchema.nullable(),
     countries: z.array(countrySchema), jobsWithoutCountry: count, providers: z.array(providerSchema),
     failureHistory: z.literal("unavailable"),
@@ -41,7 +45,9 @@ const catalogSchema = z.discriminatedUnion("state", [
     const countryTotal = value.countries.reduce((sum, row) => sum + row.openJobs, 0);
     const sourceTotal = value.providers.reduce((sum, row) => sum + row.sources, 0);
     const nonFailing = value.providers.reduce((sum, row) => sum + row.sources - row.currentlyFailingSources, 0);
-    return value.freshMatchingCompanies <= value.readableCompanies && value.readableCompanies <= nonFailing &&
+    return value.freshMatchingCompanies <= value.readableCompanies && value.readableCompanies <= nonFailing
+      && value.countMismatchCompanies <= value.readableCompanies && value.dueNotSweptCompanies <= value.readableCompanies
+      && value.freshMatchingCompanies + value.countMismatchCompanies + value.dueNotSweptCompanies <= value.readableCompanies &&
       Number.isSafeInteger(sourceTotal) && value.jobsWithoutCountry <= value.openJobs &&
       Number.isSafeInteger(countryTotal) && countryTotal >= covered && value.countries.every(row => row.openJobs <= covered) &&
       ordered(value.countries.map(row => row.code)) && ordered(value.providers.map(row => row.provider)) &&

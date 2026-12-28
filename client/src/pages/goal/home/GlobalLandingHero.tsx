@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
@@ -234,7 +235,11 @@ export function LandingHero({ island = false }: { island?: boolean } = {}) {
     initialValue: boot().__swLandingQuery ?? "",
     onSearch: query => setLocation(searchHref(query)),
     // The commit hands over and sends nothing: the request form opens with the link filled in.
-    onRequest: url => setLocation(requestFormHref(url)),
+    // ASK-fresh-link-wins: save this link as the prefill so an older saved ask cannot win on /ask.
+    onRequest: url => {
+      saveAskPrefill({ companySlug: null, targetRoleUrl: url, note: "" });
+      setLocation(requestFormHref(url));
+    },
   });
   const { accept, inputRef } = bar;
   // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a

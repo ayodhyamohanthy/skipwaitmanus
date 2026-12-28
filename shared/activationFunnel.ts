@@ -49,6 +49,15 @@ export const DEFAULT_ACTIVATION_FUNNEL_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /**
+ * D-1495: the UTC day key (YYYY-MM-DD) of the first UTC midnight at or after `sinceMs`.
+ * Exact midnight keeps that same day; a mid-day window start drops the partial boundary day so
+ * the visit step's `funnelDaily` day rows count the same exact-instant window as every event step.
+ */
+export function funnelVisitWindowStartDay(sinceMs: number): string {
+  return new Date(Math.ceil(sinceMs / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
  * Successful auth events that mean a person signed in (server/authEvents.ts AUTH_ACTIONS).
  * Admin/reviewer sign-ins, sign-out, step-up, password reset and code sends are not sign-ins.
  */
@@ -312,7 +321,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   // step not measured (never zero); invalid labels and days outside the window are ignored.
   const visitRows = input.visitCounts ?? null;
   const visitMeasured = visitRows !== null;
-  const sinceDay = new Date(since).toISOString().slice(0, 10);
+  const sinceDay = funnelVisitWindowStartDay(since);
   const todayDay = new Date(nowMs).toISOString().slice(0, 10);
   const sourceTotals = new Map<JourneySource, number>();
   const deviceTotals = new Map<JourneyDevice, number>();
