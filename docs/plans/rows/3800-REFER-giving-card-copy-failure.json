@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-giving-card-copy-failure",
   "branch": "agent/queue/refer-giving-card-copy-failure",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3502",
   "dependsOn": [],
   "epic": "ROADMAP",
