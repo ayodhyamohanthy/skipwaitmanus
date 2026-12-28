@@ -56,4 +56,4 @@
 
 ## Status
 
-- ADMIN-flow-health-signup-recheck: registered — DeepSeek V4.1 Flash 1214 · 1a35 — 2026-12-28 — branch docs/ceo-review-flow-health-signup-recheck-20261228
+- ADMIN-flow-health-signup-recheck: in progress — ZCode · e94a — 2026-12-28 — branch agent/queue/admin-flow-health-signup-recheck
