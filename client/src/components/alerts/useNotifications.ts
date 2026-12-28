@@ -16,9 +16,13 @@ export const notificationsQueryKey = (userId: string | null | undefined) => ["al
  * renders without an AuthProvider (a test harness, or chrome above the session) gets a disabled query instead of a
  * thrown error - the same defensiveness the badge already had.
  */
+/** The session this list belongs to, or null when the chrome renders above an AuthProvider. Never throws. */
+export function useNotificationsAuth(): ReturnType<typeof useAuth> | null {
+  try { return useAuth(); } catch { return null; }
+}
+
 export function useNotificationsList({ enabled = true }: { enabled?: boolean } = {}) {
-  let auth: ReturnType<typeof useAuth> | null = null;
-  try { auth = useAuth(); } catch { auth = null; }
+  const auth = useNotificationsAuth();
   const isLoaded = auth?.isLoaded ?? false;
   const isSignedIn = auth?.isSignedIn ?? false;
   const userId = auth?.userId ?? null;

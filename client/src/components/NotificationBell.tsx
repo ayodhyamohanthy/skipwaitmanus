@@ -1,5 +1,4 @@
-import { useNotificationsList } from "@/components/alerts/useNotifications";
-import { useAuth } from "@/_core/auth";
+import { useNotificationsAuth, useNotificationsList } from "@/components/alerts/useNotifications";
 import { Bell } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
@@ -8,7 +7,8 @@ type NotificationPreview = { id: number; readAt: string | null };
 type NotificationResponse = { notifications?: NotificationPreview[]; error?: string };
 
 export function NotificationBell() {
-  const { isSignedIn } = useAuth();
+  // A shell can render above the session; the bell hides instead of taking the page down with it.
+  const isSignedIn = useNotificationsAuth()?.isSignedIn ?? false;
   const [, go] = useLocation();
   // PERF-jobs-cold: the badge is not what the visitor came for; it reads once the first paint is done.
   const afterFirstPaint = useAfterFirstPaint();

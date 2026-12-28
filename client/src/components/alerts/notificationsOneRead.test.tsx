@@ -10,9 +10,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const authState = vi.hoisted(() => ({ getToken: async () => "tok" }));
+const authState = vi.hoisted(() => ({ getToken: async () => "tok", noProvider: false }));
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "12", getToken: authState.getToken }),
+  // A shell can render above the session (chrome outside AuthProvider). The shared query is defensive about it, and the
+  // second journey below is what keeps that defensiveness from silently meaning "a bell that never loads".
+  useAuth: () => {
+    if (authState.noProvider) throw new Error("useAuth must be used within an AuthProvider");
+    return { isLoaded: true, isSignedIn: true, userId: "12", getToken: authState.getToken };
+  },
 }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -33,6 +38,7 @@ let calls = 0;
 
 beforeEach(() => {
   calls = 0;
+  authState.noProvider = false;
   try { localStorage.clear(); } catch { /* jsdom */ }
   // Everything above the marker is "new", so the badge's count is the same three rows the bell counts unread from.
   writeAlertsLastSeen("12", "2026-12-28T03:00:00.000Z");
@@ -57,5 +63,18 @@ describe("the bell and the alerts badge read one list", () => {
     expect(await screen.findByLabelText("3 new")).toBeTruthy();
     await waitFor(() => expect(calls).toBe(1));
     expect(calls).toBe(1);
+  });
+
+  it("stays silent rather than throwing when a shell renders above the session", async () => {
+    authState.noProvider = true;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <NotificationBell />
+      </QueryClientProvider>,
+    );
+    // The disabled state is observable: no bell, and no request made on behalf of a session that is not there.
+    expect(screen.queryByRole("button", { name: /Notifications/ })).toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(calls).toBe(0);
   });
 });
