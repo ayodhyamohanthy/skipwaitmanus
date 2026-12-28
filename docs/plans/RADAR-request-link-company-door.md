@@ -45,3 +45,4 @@
 
 - RADAR-request-link-company-door: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 391f — 2026-12-28 — branch docs/ceo-review-radar-request-link-20261228
 - RADAR-request-link-company-door: in progress — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch agent/queue/radar-request-link-company-door
+- RADAR-request-link-company-door: takeover/done — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/radar-request-link-company-door: the earlier lane had already pushed the red-first pin and the fix; finished it by merging origin/main `7b4b3891e` (keeping row 6400's g-hit class) into `3ec2ba58e` and re-running radar.test.tsx 6/6, pnpm check, design-token-audit, migration lint and deploy-triggers. GoalRadar.tsx now links Request a referral at /explore/<slug>?open=1 and no link on /radar holds /ask?company=; required CI and landing follow.
