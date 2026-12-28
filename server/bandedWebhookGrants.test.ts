@@ -502,3 +502,48 @@ describe("banded webhook fulfillment", () => {
     expect(refundResult).toMatchObject({ status: "revoked", tokenCount: 2 });
   });
 });
+
+// CHECKOUT-anchored-identity (28 Dec 2026): the webhook and the recovery describe one checkout with different event
+// ids, so one of them can arrive for a page that already has a receipt. That race had no trace at all, which made a
+// routine double delivery indistinguishable from a rare one - and would be the only way to see a legitimate
+// page-carrying event being suppressed.
+describe("a suppressed page duplicate leaves a trace", () => {
+  const checkout = {
+    hostedPageId: "hp_plan_001",
+    passThruContent: "bp_intent_001",
+    subscriptionId: "sub_banded_001",
+    plan: "early_to_mid" as const,
+    currency: "INR",
+  };
+
+  it("warns with the page, the arriving event and the receipt that owns it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const first = await applyChargebeeSubscriptionEvent({
+        ...checkout,
+        eventId: "ev_first_001", eventType: "subscription_created", status: "active",
+        currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+      });
+      expect(first).toMatchObject({ status: "applied" });
+      expect(warn).not.toHaveBeenCalled();
+
+      // The wallet's status no longer matches the arriving event, so the receipt's own visibility check cannot answer
+      // "already applied" and the page duplicate is suppressed instead.
+      tables.tokenBalances[0].subscriptionStatus = "non_renewing";
+      const second = await applyChargebeeSubscriptionEvent({
+        ...checkout,
+        eventId: "ev_second_001", eventType: "subscription_created", status: "active",
+        currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+      });
+      expect(second).toMatchObject({ status: "ignored" });
+
+      expect(warn).toHaveBeenCalledWith("[Chargebee] duplicate receipt suppressed", {
+        hostedPageId: "hp_plan_001",
+        eventId: "ev_second_001",
+        receiptEventId: "ev_first_001",
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
