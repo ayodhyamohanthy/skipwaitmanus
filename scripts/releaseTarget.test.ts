@@ -270,3 +270,37 @@ describe("main's head is read first, and the walk stays as the fallback", () => 
     expect(got.refused).toMatch(/and \d+ GitHub reads/);
   });
 });
+
+// MERGE-QUEUE-evidence (29 Dec 2026): the queue tests the merged tree and then advances main to that commit, so a
+// merge_group run of the commit itself is evidence about its own bytes. Without this the resolver would refuse every
+// queue merge - the pull request's tree differs by whatever entered the queue ahead of it - and enabling the queue
+// would freeze production instead of fixing it.
+describe("a merge-queue run is evidence about the commit it tested", () => {
+  const queued = (id: number, head: string, step = "success"): Run => ({ ...mainRun(id, head), event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6711-abc" });
+
+  it("takes the tip when its own merge_group run executed the journeys", async () => {
+    const gh = fake({
+      green: [],
+      // The tip is a candidate through its push run; its evidence is the merge_group run of the same commit.
+      recentRuns: [mainRun(42, TIP)],
+      prRuns: { [TIP]: [queued(40, TIP)] },
+      jobs: { 40: journeyJobs(TIP) },
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(TIP);
+    expect(got.run).toContain("CI run 40");
+  });
+
+  it("refuses the same run when the journey lane was skipped", async () => {
+    const gh = fake({
+      green: [],
+      recentRuns: [mainRun(43, TIP)],
+      prRuns: { [TIP]: [queued(41, TIP)] },
+      jobs: { 41: journeyJobs(TIP, { conclusion: "skipped" }) },
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBeNull();
+  });
+});
