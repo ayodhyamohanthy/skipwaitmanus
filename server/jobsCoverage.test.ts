@@ -9,7 +9,7 @@ const window = { weekStart: "2026-12-07", weekEndExclusive: "2026-12-14T00:00:00
 const company = (id = 1) => ({ companyId: id, slug: `company-${id}`, domains: [`company-${id}.example`] });
 const source = (id = 1): JobsCoverageCatalogSnapshot["sources"][number] => ({
   sourceId: id, companyId: id, provider: "ashby", status: "verified", evidenceUrl: `https://company-${id}.example/careers`,
-  verifiedAt: "2026-12-01T00:00:00.000Z", lastFetchedAt: "2026-12-14T07:00:00.000Z", lastCount: 2,
+  verifiedAt: "2026-12-01T00:00:00.000Z", lastFetchedAt: "2026-12-14T07:50:00.000Z", lastCount: 2,
 });
 const group = (id = 1, count = 2): JobsCoverageCatalogSnapshot["jobGroups"][number] => ({
   sourceId: id, companyId: id, locations: ["Bengaluru, India"], workMode: "onsite", count,
@@ -47,7 +47,7 @@ describe("createJobsCoverage", () => {
     expect(report.window).toEqual(window);
     expect(report.generatedAt).toBe(now.toISOString());
     expect(report.catalog).toEqual({
-      state: "ok", openJobs: 2, readableCompanies: 1, freshMatchingCompanies: 1,
+      state: "ok", openJobs: 2, readableCompanies: 1, freshMatchingCompanies: 1, countMismatchCompanies: 0, dueNotSweptCompanies: 0,
       oldestReadAt: source().lastFetchedAt, newestReadAt: source().lastFetchedAt,
       countries: [{ code: "IN", name: "India", openJobs: 2 }], jobsWithoutCountry: 0,
       providers: [{ provider: "ashby", sources: 1, currentlyFailingSources: 0 }], failureHistory: "unavailable",
@@ -56,6 +56,27 @@ describe("createJobsCoverage", () => {
     expect(deps.readReach).toHaveBeenCalledWith({ firstDay: "2026-12-07", lastDay: "2026-12-13" });
     expect(jobsCoverageReportSchema.safeParse(report).success).toBe(true);
     expect(JSON.stringify(report)).not.toMatch(/company-1|companyId|companyKey|evidenceUrl|hashKeyEpoch/);
+  });
+
+  // JOBS-coverage-freshness (owner, 28 Dec 2026): the snapshot judged every source against one global hour and
+  // reported 1 of 714 readable companies fresh, while the catalog held 51,804 open jobs. A full sweep of one large
+  // board takes many sweeps, so almost every company is legitimately mid-cycle: the bar measured the clock.
+  it("judges freshness against each source's own interval, and calls only a missed sweep a fault", async () => {
+    const perOrg = (overrides: Partial<JobsCoverageCatalogSnapshot["sources"][number]> = {}) => ({
+      ...source(), provider: "careers_page" as const, lastFetchedAt: "2026-12-14T06:00:00.000Z", ...overrides,
+    });
+    // A per-org board read two hours ago is inside its six-hour interval: fresh, not a fault.
+    const fresh = await createJobsCoverage(dependencies({ companies: [company()], sources: [perOrg()], jobGroups: [group()] }))(now);
+    expect(fresh.catalog).toMatchObject({ readableCompanies: 1, freshMatchingCompanies: 1, countMismatchCompanies: 0, dueNotSweptCompanies: 0 });
+    // An hourly board read 60 minutes ago is past its 50-minute interval and waiting its turn in the sweep: neither fresh nor a fault.
+    const waiting = await createJobsCoverage(dependencies({ companies: [company()], sources: [{ ...source(), lastFetchedAt: "2026-12-14T07:00:00.000Z" }], jobGroups: [group()] }))(now);
+    expect(waiting.catalog).toMatchObject({ readableCompanies: 1, freshMatchingCompanies: 0, countMismatchCompanies: 0, dueNotSweptCompanies: 0 });
+    // Two whole intervals with no read is a sweep it should have had: the fault.
+    const missed = await createJobsCoverage(dependencies({ companies: [company()], sources: [{ ...source(), lastFetchedAt: "2026-12-14T06:00:00.000Z" }], jobGroups: [group()] }))(now);
+    expect(missed.catalog).toMatchObject({ readableCompanies: 1, freshMatchingCompanies: 0, countMismatchCompanies: 0, dueNotSweptCompanies: 1 });
+    // Read in time, but the stored open rows disagree with the count that read reported.
+    const mismatch = await createJobsCoverage(dependencies({ companies: [company()], sources: [{ ...source(), lastCount: 3 }], jobGroups: [group()] }))(now);
+    expect(mismatch.catalog).toMatchObject({ readableCompanies: 1, freshMatchingCompanies: 0, countMismatchCompanies: 1, dueNotSweptCompanies: 0 });
   });
 
   it.each([

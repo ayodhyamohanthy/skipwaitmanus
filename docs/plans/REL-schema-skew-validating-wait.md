@@ -41,4 +41,6 @@ Not in scope: any schema, migration, route list, API shape, workflow env, switch
 
 ## Status
 
+- REL-schema-skew-validating-wait: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/rel-schema-skew-validating-wait; red-first tests and the bounded 503 wait pending.
+- REL-schema-skew-validating-wait: done — 37272fd65 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — `readLiveApiCommit` waits through an HTTP 503 from `/api/health/ready` (`validating`/`degraded`) until `SCHEMA_SKEW_WAIT_SECONDS` (default 300 s), then fails closed naming the last HTTP status, body state and wait; every other answer still fails closed after 3 tries; red-first 5963cbfc7 (2 new cases failed) → fix 37272fd65; focused `scripts/requireGreenRelease.test.ts` 160/160; live deploy unverified until the next Deploy Web run.
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (open incident follow-up and release reliability): row `todo`, `syncedTo: D-1510`, no dependencies. No code change; packet is the build handoff.

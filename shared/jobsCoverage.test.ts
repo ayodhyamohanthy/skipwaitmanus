@@ -4,7 +4,7 @@ import { jobsCoverageReportSchema } from "./jobsCoverage";
 const generatedAt = "2026-12-14T08:00:00.000Z";
 const window = { weekStart: "2026-12-07", weekEndExclusive: "2026-12-14T00:00:00.000Z" };
 const catalog = {
-  state: "ok", openJobs: 4, readableCompanies: 2, freshMatchingCompanies: 1,
+  state: "ok", openJobs: 4, readableCompanies: 2, freshMatchingCompanies: 1, countMismatchCompanies: 1, dueNotSweptCompanies: 0,
   oldestReadAt: "2026-12-13T08:00:00.000Z", newestReadAt: "2026-12-14T07:00:00.000Z",
   countries: [{ code: "IN", name: "India", openJobs: 3 }, { code: "US", name: "United States", openJobs: 2 }],
   jobsWithoutCountry: 1,
@@ -29,7 +29,7 @@ describe("jobsCoverageReportSchema", () => {
 
   it("accepts a real empty catalog and state-only missing baselines", () => {
     const empty = {
-      state: "ok", openJobs: 0, readableCompanies: 0, freshMatchingCompanies: 0,
+      state: "ok", openJobs: 0, readableCompanies: 0, freshMatchingCompanies: 0, countMismatchCompanies: 0, dueNotSweptCompanies: 0,
       oldestReadAt: null, newestReadAt: null, countries: [], jobsWithoutCountry: 0,
       providers: [], failureHistory: "unavailable",
     };
