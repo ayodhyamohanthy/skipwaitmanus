@@ -57,4 +57,4 @@
 
 ## Status
 
-- INVITE-listed-company-send-noop: todo — registered by CEO review (D-085, D-515 stand-in, seeker demand panel on /invite), 28 Dec 2026, main `4ed110eb1`; no implementation yet.
+- INVITE-listed-company-send-noop: in progress — ZCode DeepSeek V4.1 Flash · f775 — 2026-12-28 — branch agent/queue/invite-listed-company-send-noop
