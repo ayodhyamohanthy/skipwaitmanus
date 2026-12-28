@@ -227,6 +227,24 @@ function classify(raw: string, index: number, total: number): Part {
   return { kind: "other", raw };
 }
 
+/**
+ * A label whose last part is a two-letter code that is BOTH a country and a region code ("Bengaluru, IN", "Toronto, CA")
+ * was read as the region and the country was lost, so the address fell to null and the page published no country at all.
+ * The label states a country, so it resolves as one - unless a city in the same label pins the code to another country
+ * ("Austin, IN" is Indiana, not India), which is the one case where the region reading is the only honest one.
+ * Nothing else is guessed: a code that is not a country stays a region, and a label with no country still returns null.
+ */
+function resolveStatedCountryCode(parts: readonly Part[]): Part[] {
+  if (parts.length < 2) return [...parts];
+  const last = parts[parts.length - 1]!;
+  if (last.kind !== "other") return [...parts];
+  const code = COUNTRY_CODE_BY_NAME.get(foldLocation(last.raw));
+  if (!code) return [...parts];
+  const cityCountry = parts.find(part => part.kind === "city")?.country ?? null;
+  if (cityCountry !== null && cityCountry !== code) return [...parts];
+  return [...parts.slice(0, -1), { kind: "country", raw: last.raw, country: code }];
+}
+
 function withRegions(parts: readonly Part[]): Part[] {
   const cityCountry = parts.find(part => part.kind === "city")?.country ?? null;
   return parts.map(part => {
@@ -245,7 +263,8 @@ function withRegions(parts: readonly Part[]): Part[] {
 export function postalAddress(place: string): PostalAddress | null {
   const raw = place.trim();
   if (!raw) return null;
-  const parts = withRegions(raw.split(",").map(part => part.trim()).filter(Boolean).map((part, index, list) => classify(part, index, list.length)));
+  const classified = raw.split(",").map(part => part.trim()).filter(Boolean).map((part, index, list) => classify(part, index, list.length));
+  const parts = withRegions(resolveStatedCountryCode(classified));
   const countryPart = parts.find(part => part.kind === "country");
   const cityPart = parts.find(part => part.kind === "city");
   const regionPart = parts.find(part => part.kind === "region");
