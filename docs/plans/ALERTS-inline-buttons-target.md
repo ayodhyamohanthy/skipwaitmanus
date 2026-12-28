@@ -44,3 +44,4 @@
 ## Status
 
 - ALERTS-inline-buttons-target: registered — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch docs/ceo-review-alerts-inline-buttons-20261228
+- ALERTS-inline-buttons-target: in progress — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch agent/queue/alerts-inline-buttons-target
