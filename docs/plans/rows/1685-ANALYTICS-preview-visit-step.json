@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "analytics-preview-visit-step",
   "branch": "agent/queue/analytics-preview-visit-step",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1482",
   "dependsOn": [],
   "epic": "ROADMAP",
