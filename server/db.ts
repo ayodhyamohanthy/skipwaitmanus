@@ -3734,13 +3734,13 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   let ask: ReferrerReviewAskSummary | undefined;
   if (emailStepsEnabled()) {
     try {
-      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
+      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl })
         .from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, requestId)).limit(1);
       const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize })
         .from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
       const row = rows[0];
       if (row) {
-        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
+        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, targetRoleUrl: row.targetRoleUrl, attachments });
         if (summary.ok) ask = summary.view;
       }
     } catch (error) {
@@ -5645,7 +5645,10 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   }
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules and the
+  // seeker's answers, the same facts the queue preview and the review link read; a plain or accepted request carries none.
+  const rulesFacts = row.status === "pending" ? await readPostRulesFacts(db, requestId) : null;
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}), ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesStillMatch: rulesFacts.rulesStillMatch } : {}) };
 }
 
 /**

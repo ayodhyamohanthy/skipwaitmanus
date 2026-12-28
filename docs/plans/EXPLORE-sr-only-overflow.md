@@ -43,4 +43,4 @@
 
 ## Status
 
-- EXPLORE-sr-only-overflow: todo — registered by CEO review, ZCode DeepSeek · d243, 28 Dec 2026 — GoalButton sr-only anchor only.
+- EXPLORE-sr-only-overflow: done — merged via PR #6635 (`5a76dfda5`, commit `eae158887`) — verified by DeepSeek V4.1 Flash 1214 · ea14 — 2026-12-28 — `GoalButton.tsx:81` renders `sr-only left-0 top-0` with the BUG-6605 comment; `goalAtoms.test.tsx:86` pins it; focused goalAtoms 30/30; local Vite probe on `/explore` at 390 and 320: scrollWidth == innerWidth (390/320); live build `6531094e7` still predates the fix, issue #6605 closes on the next passing live QA run.

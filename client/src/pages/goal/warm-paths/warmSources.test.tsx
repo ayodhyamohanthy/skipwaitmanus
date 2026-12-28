@@ -198,4 +198,19 @@ describe("/warm-paths with WARM_SOURCES_ENABLED on", () => {
     expect(screen.queryByLabelText("College list CSV file")).toBeNull();
     expect(screen.queryByText(/Save your list as a CSV/)).toBeNull();
   });
+
+  // D-9966 (WARM-paths-inline-targets): the LinkedIn-only card (switch off) carries the same 44px phone hit areas.
+  it("gives the LinkedIn-only card's heading, person, ask and message-toggle controls a 44px phone hit area", async () => {
+    state.sourcesOn = false;
+    mount();
+    await consent();
+    await choose(fileInput(), LINKEDIN_CSV, "Connections.csv");
+    expect(await screen.findByRole("heading", { name: "1 person you know at 1 company" })).toBeTruthy();
+    const headingLink = within(screen.getByRole("heading", { level: 3 })).getByRole("link");
+    expect(headingLink.className).toContain("max-gdesk:min-h-11");
+    expect(headingLink.className).toContain("max-gdesk:min-w-11");
+    expect(screen.getByRole("link", { name: "Ada Lovelace" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Ask for a referral at Cedar Labs" }).className).toContain("g-hit");
+    expect(screen.getByText("Show the message").className).toContain("g-hit");
+  });
 });

@@ -6,13 +6,15 @@
   "tier": 2,
   "lane": "copy-onboarding-ask-words",
   "branch": "agent/queue/copy-onboarding-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-5400",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
     "client/src/pages/onboardingGoal.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
     "docs/plans/COPY-onboarding-ask-words.md",
     "docs/plans/rows/5500-COPY-onboarding-ask-words.json"
   ],

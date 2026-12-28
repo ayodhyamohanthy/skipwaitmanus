@@ -666,6 +666,50 @@ describe("clarity replay release config contract (D-490 A5, D-481, D-881)", () =
   });
 });
 
+// ANALYTICS-umami-consent (D-4702/D-481): the optional Umami loader is off until the owner provisions
+// Umami and sets both repository variables; the Pages build env reads them from repository variables,
+// an unset variable expands empty and the loader returns early (after the consent gate too). .env.example
+// stays blank and no Umami secret or Worker/container value is added.
+describe("umami analytics consent build config contract (D-4702, D-481)", () => {
+  it("keeps both Umami keys blank in .env.example and no Umami secret", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_ANALYTICS_ENDPOINT=$/m);
+    expect(example).toMatch(/^VITE_ANALYTICS_WEBSITE_ID=$/m);
+    expect(example).not.toMatch(/^UMAMI_(SECRET|API_KEY|PASSWORD)=/m);
+  });
+
+  it("keeps both build inputs out of the Worker and the API container", () => {
+    const keys = workerPassthroughKeys();
+    expect(keys).not.toContain("VITE_ANALYTICS_ENDPOINT");
+    expect(keys).not.toContain("VITE_ANALYTICS_WEBSITE_ID");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      const manifest = readFileSync(join(ROOT, file), "utf8");
+      expect(manifest).not.toContain("VITE_ANALYTICS_ENDPOINT");
+      expect(manifest).not.toContain("VITE_ANALYTICS_WEBSITE_ID");
+    }
+  });
+
+  it("the Pages build env reads both values from repository variables with the release comment", () => {
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const lines = build.split("\n");
+    const expected: Array<[string, RegExp]> = [
+      ["VITE_ANALYTICS_ENDPOINT", /^\s+VITE_ANALYTICS_ENDPOINT:\s*\$\{\{\s*vars\.VITE_ANALYTICS_ENDPOINT\s*\}\}\s*$/],
+      ["VITE_ANALYTICS_WEBSITE_ID", /^\s+VITE_ANALYTICS_WEBSITE_ID:\s*\$\{\{\s*vars\.VITE_ANALYTICS_WEBSITE_ID\s*\}\}\s*$/],
+    ];
+    for (const [key, pattern] of expected) {
+      const matching = lines.filter(line => new RegExp(`${key}\\s*:`).test(line));
+      expect(matching).toHaveLength(1);
+      expect(matching[0]).toMatch(pattern);
+    }
+    const index = lines.findIndex(line => /^\s+VITE_ANALYTICS_ENDPOINT\s*:/.test(line));
+    const comment = lines.slice(Math.max(0, index - 4), index).join("\n");
+    expect(comment).toMatch(/ANALYTICS-umami-consent/);
+    expect(comment).toMatch(/D-4702/);
+    expect(comment).toMatch(/Rollback: clear the repository variables or remove the lines/);
+  });
+});
+
 // JOBS-company-registries-wire (D-609, JOBS-engine §3.18): the owner's free UK Companies House API key is a
 // server-only Worker secret. It is declared blank in .env.example and forwarded to the container like
 // USAJOBS_API_KEY; without it Companies House stays no_key and the other registries still answer.

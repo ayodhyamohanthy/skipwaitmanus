@@ -383,6 +383,33 @@ export const agentBlockRemoveResultSchema = z.strictObject({
 export type AgentBlockRemoveResultView = z.infer<typeof agentBlockRemoveResultSchema>;
 
 /**
+ * D-443 (2), D-6501 (AGENT-ACT-follow): the grant owner's follow state for another member,
+ * the same six fields the person's own /api/users/:userId/follow-state route returns
+ * (`followers`, `followingCount`, `isFollowingViewer`, `isFollowingTarget`, `isMutual`,
+ * `joinedMonthYear`). Follow and unfollow add `following`; no follower identity is exposed.
+ */
+export const agentFollowStateSchema = z.strictObject({
+  followers: z.number().int().nonnegative(),
+  followingCount: z.number().int().nonnegative(),
+  isFollowingViewer: z.boolean(),
+  isFollowingTarget: z.boolean(),
+  isMutual: z.boolean(),
+  joinedMonthYear: z.string().max(40),
+});
+export type AgentFollowStateView = z.infer<typeof agentFollowStateSchema>;
+
+export const agentFollowResultSchema = z.strictObject({
+  following: z.boolean(),
+  followers: z.number().int().nonnegative(),
+  followingCount: z.number().int().nonnegative(),
+  isFollowingViewer: z.boolean(),
+  isFollowingTarget: z.boolean(),
+  isMutual: z.boolean(),
+  joinedMonthYear: z.string().max(40),
+});
+export type AgentFollowResultView = z.infer<typeof agentFollowResultSchema>;
+
+/**
  * D-443 (2), D-930 (AGENT-ACT-talent-hides): the grant owner's own companies hidden from employer
  * talent discovery. The list entry is the same `SeekerTalentHide` shape the person's own
  * `/api/talent/hides` returns (`id`, `companyId`, `companyName`, `companyDomain`, `createdAt`);
@@ -1278,6 +1305,10 @@ export const AGENT_ERROR = {
   dmsKey: "A valid Idempotency-Key header is required",
   /** D-443 (2), D-867 (AGENT-ACT-dms): the direct-message store is unavailable right now. */
   dmsUnavailable: "Direct messages are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-6501 (AGENT-ACT-follow): following or unfollowing a member needs the `send` scope. */
+  followScope: "This agent cannot follow or unfollow members",
+  /** D-443 (2), D-6501 (AGENT-ACT-follow): the follow store is unavailable right now. */
+  followUnavailable: "Follows are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
@@ -1334,6 +1365,12 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
+  impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
+  bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
+  /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
+  bothRolesPromptUnavailable: "Your workspace prompt is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
   safetyReportsScope: "This agent cannot file safety reports",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
