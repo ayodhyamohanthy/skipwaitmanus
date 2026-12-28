@@ -314,3 +314,37 @@ describe("the public list does not compute what it strips (P0-api-slowdown-no-de
     expect(stub.candidateQueries).toEqual([]);
   });
 });
+
+// PERF-referral-access-2300: naming one work-email domain used to read and sort both directory tables - 875 companies
+// for a 117-byte answer on /api/company-referrals/access. The targeted read answers it directly, and a source that
+// predates it still gets the old answer rather than an error.
+describe("resolveIdentities", () => {
+  it("answers from the targeted read and never loads both directory tables", async () => {
+    const base = source({ companies: [acme, beta], domains });
+    const calls = { companies: 0, domains: 0 };
+    const targeted: CompanyDirectorySource = {
+      ...base,
+      loadCompanies: async () => { calls.companies += 1; return [acme, beta]; },
+      loadDomains: async () => { calls.domains += 1; return domains; },
+      loadIdentities: async wanted => domains
+        .filter(row => wanted.includes(row.domain))
+        .flatMap(row => {
+          const record = [acme, beta].find(item => item.id === row.companyId);
+          return record ? [{ domain: row.domain, slug: record.slug, name: record.name, initials: record.initials }] : [];
+        }),
+    };
+    const resolved = await createCompanyDirectory(targeted).resolveIdentities(["ACME.com"]);
+    expect(resolved.get("acme.com")).toEqual({ slug: "acme", name: "ACME", initials: "A" });
+    expect(calls).toEqual({ companies: 0, domains: 0 });
+  });
+
+  it("still answers from the two reads for a source that predates the targeted one", async () => {
+    const resolved = await createCompanyDirectory(source({ companies: [acme, beta], domains })).resolveIdentities(["beta.io"]);
+    expect(resolved.get("beta.io")).toEqual({ slug: "beta", name: "BETA", initials: "B" });
+  });
+
+  it("leaves an unknown domain out of the answer", async () => {
+    const resolved = await createCompanyDirectory(seedCompanySource()).resolveIdentities(["not-a-registered-domain.example"]);
+    expect(resolved.size).toBe(0);
+  });
+});
