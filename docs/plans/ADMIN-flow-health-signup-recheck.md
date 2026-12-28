@@ -56,4 +56,5 @@
 
 ## Status
 
-- ADMIN-flow-health-signup-recheck: registered — DeepSeek V4.1 Flash 1214 · 1a35 — 2026-12-28 — branch docs/ceo-review-flow-health-signup-recheck-20261228
+- ADMIN-flow-health-signup-recheck: in progress — ZCode · e94a — 2026-12-28 — branch agent/queue/admin-flow-health-signup-recheck
+- ADMIN-flow-health-signup-recheck: done — 7f5876ef8 — ZCode · e94a — 2026-12-28 — distinct panel keys keep one Signup attribution region at load and after two Re-checks; recheck also invalidates the signup-attribution and unmatched-domains reads and their isFetching states feed the busy label; red-first flowHealth.goal.test.tsx failed 3 (2 regions, stale total, unmatched domains) and passes 68/68. Gate: pnpm check 0 · design-token audit OK · migration lint OK · deploy triggers OK · focused vitest 68/68 · pnpm build 0. No server/API/schema/switch/env/dependency/money/login/privacy/legal change.
