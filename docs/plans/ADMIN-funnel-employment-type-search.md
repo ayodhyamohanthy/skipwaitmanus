@@ -42,4 +42,4 @@
 
 ## Status
 
-- ADMIN-funnel-employment-type-search: todo — registered by CEO review, DeepSeek V4.1 Flash 1214 · 7aa1, 28 Dec 2026 — count a first-page Employment-type-only /jobs filter search in the activation funnel.
+- ADMIN-funnel-employment-type-search: in progress — DeepSeek V4.1 Flash 1214 · aa66 — 2026-12-28 — branch agent/queue/admin-funnel-employment-type-search
