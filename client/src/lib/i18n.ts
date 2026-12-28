@@ -8,7 +8,6 @@ import { translate, type TranslateParams } from "../../../shared/i18n/catalog";
 import { loadLanguageFont } from "./languageFont";
 import { hasChosenLanguage, useLanguage } from "./i18nStore";
 import { publicRoute } from "@shared/publicRoutes";
-import { desiredDocumentLang } from "./documentLanguage";
 
 export {
   LANGUAGE_STORAGE_KEY,
@@ -57,14 +56,7 @@ export function skipLinkTranslation(code: string): { text: string; fellBack: boo
 export function useT() {
   const code = useLanguage();
   useEffect(() => {
-    // I18N-lang-hydration (28 Dec 2026): this writer used documentLangFor, whose first branch answers
-    // the store's language whenever the public registry does not resolve the path - so /es and /pt-br
-    // declared themselves English after hydration while the served document said es and pt-BR. seo.ts
-    // was moved onto desiredDocumentLang on 27 Dec for this same bug (its comment records
-    // /how-to-ask-for-a-referral writing "en"); this writer was left behind. Same resolver now, so the
-    // two agree: the person's choice, then the route's declaration, then the language the server
-    // declared for this document, then the store.
-    const lang = desiredDocumentLang(window.location.pathname);
+    const lang = documentLangFor(window.location.pathname, code);
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang as LanguageCode);
     const skip = document.getElementById("sw-skip-link");
