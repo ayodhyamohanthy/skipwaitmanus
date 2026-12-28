@@ -134,33 +134,47 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
           action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
-        <ul className="grid gap-2">
-          {view.waiting.map(item => {
-            const countdown = askCountdown(item, nowMs);
-            const files = item.attachmentCount ?? 0;
-            const companyName = company?.name ?? item.companyDomain;
-            const requestComplete = item.askStrength === "strong";
-            return (
-              <li key={item.id} className="min-w-0">
-                <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
-                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
-                  <span className="min-w-0 flex-1">
-                    <RequestTitle item={item} />
-                    <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
-                      {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
-                      {displayJobFunction(item.jobFunction) ?? companyName}
-                      {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
-                      {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
-                      {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+        <>
+          {view.waitingUnavailable ? (
+            // REFER-home-saved-read-notice (D-2300): a failed saved-ask read (scope=saved) must not hide behind the
+            // fresh rows that did load. Keep the rows and name the missing saved requests above them, with the same
+            // retry the empty-list error uses, as /inbox does for its partial failure.
+            <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-g-tile border border-g-hairline p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block text-g-label text-g-ink">Some referral requests could not load.</span>
+                <span className="block text-g-meta text-g-ink-2">Check your connection and try again.</span>
+              </span>
+              <GoalButton size="sm" variant="ghost" onClick={onRetry}>Try again</GoalButton>
+            </div>
+          ) : null}
+          <ul className="grid gap-2">
+            {view.waiting.map(item => {
+              const countdown = askCountdown(item, nowMs);
+              const files = item.attachmentCount ?? 0;
+              const companyName = company?.name ?? item.companyDomain;
+              const requestComplete = item.askStrength === "strong";
+              return (
+                <li key={item.id} className="min-w-0">
+                  <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
+                    <span className="min-w-0 flex-1">
+                      <RequestTitle item={item} />
+                      <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
+                        {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
+                        {displayJobFunction(item.jobFunction) ?? companyName}
+                        {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
+                        {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
+                        {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+                      </span>
                     </span>
-                  </span>
-                  {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
-                  <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
+                    <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </section>
   );

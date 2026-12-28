@@ -6,6 +6,7 @@
 // (hosted checkout), Apply for a by-application plan, the cap-full state, or
 // the member's own plan. Places left come only from the offer's real count.
 import type { ReactNode } from "react";
+import { Link } from "wouter";
 import { EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { planFamilyEntry, type PlanFamilyId } from "@shared/planFamily";
 import type { BandedSales } from "./bandedSales";
@@ -78,7 +79,7 @@ export function BandedPlanAction({ planId, sales, primary, offPrimary, earlyBird
 
   const row = live?.plans.find(plan => plan.planId === planId) ?? null;
   if (live && row) {
-    if (live.memberPlan === planId) return <><Status compact={compact}>Your plan</Status><Note>Manage it from Billing.</Note></>;
+    if (live.memberPlan === planId) return <><Status compact={compact}>Your plan</Status><Note><Link href="/billing" className="g-hit inline-flex items-center underline decoration-g-control-edge underline-offset-[3px] hover:text-g-ink hover:decoration-g-ink max-gdesk:min-h-11">Manage it from Billing.</Link></Note></>;
     if (row.foundingPlacesLeft === 0) return <><Status compact={compact}>{CAP_FULL_LABEL}</Status><Note>Nothing is on sale for this plan right now.</Note></>;
     if (live.memberPlan !== null) return <><Status compact={compact}>You already have a plan</Status><PlacesLeft planId={planId} count={row.foundingPlacesLeft} /></>;
   } else if (live) {
