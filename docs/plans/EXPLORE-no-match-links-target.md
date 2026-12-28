@@ -45,4 +45,4 @@
 
 ## Status
 
-- EXPLORE-no-match-links-target: registered — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch docs/ceo-review-explore-no-match-links-20261228
+- EXPLORE-no-match-links-target: in progress — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch agent/queue/explore-no-match-links-target
