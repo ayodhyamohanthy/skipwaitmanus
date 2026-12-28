@@ -802,7 +802,7 @@ deliberate-off decision**. No new switch was added and no new row is needed.
   (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
   `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
 
-### 5.23 December 28 recount (CEO review stand-in, D-481 focus): one dark switch found and registered — the join coverage notice (D-481, D-2400)
+### 5.23 December 28 recount (CEO review stand-in, D-481 focus): one dark switch found and registered — the join coverage notice (D-481, D-2700)
 
 Recounted on main `06d365647`, 203 commits after §5.22's `c9e581c35`, over the same switch set as §5.11–§5.22 — the
 `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
@@ -811,7 +811,7 @@ Recounted on main `06d365647`, 203 commits after §5.22's `c9e581c35`, over the 
 PR #6451 (`e2f08b198`, commit `a2d792e38`) behind `JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag("JOIN_COVERAGE_NOTICE_ENABLED", false)`
 (`shared/joinCoverageNotice.ts:8`; send path `server/privateReferralRoutes.ts:395-408,1058,1067`; read
 `server/db.ts:820-830`; kind `server/notificationKinds.ts:2`). The key is absent from `wrangler.jsonc`, `.env.example`
-and `src/worker.ts:5-51` `CONTAINER_ENV_KEYS`, so the Worker does not forward a flip to the container; D-2400 registers
+and `src/worker.ts:5-51` `CONTAINER_ENV_KEYS`, so the Worker does not forward a flip to the container; D-2700 registers
 Tier 2 row `JOIN-coverage-notice-release` at `owner` for the owner to read the two sentences, then the passthrough,
 the `wrangler.jsonc` flip, the sandbox proof and the live readback. Open PRs #6498 and #6503 declare the blank
 `.env.example` keys only (the red-main config-contract fix), not a finishing row.
@@ -840,7 +840,7 @@ the `wrangler.jsonc` flip, the sandbox proof and the live readback. Open PRs #64
   `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
   `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
   `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release`
-  todo); the new `JOIN-coverage-notice-release` is `owner` (D-2400).
+  todo); the new `JOIN-coverage-notice-release` is `owner` (D-2700).
 - **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
   (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
   `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
