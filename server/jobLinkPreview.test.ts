@@ -13,7 +13,7 @@ describe("reachable employer evidence",()=>{
  it("does not trust a hostname-derived employer when DNS/page fetch fails",async()=>{const result=await previewJobLink("https://careers.no-such-company-zzz987.com/jobs/12345",async()=>"no-such-company-zzz987.com",async()=>{throw Error("dns")});expect(result).toMatchObject({status:"unreachable",employerConfidence:"unreachable"});expect(result.companyDomain).toBeUndefined()});
  it("treats a safely reached oversized direct careers page as reachable without parsing its body",async()=>{const result=await previewJobLink("https://careers.google.com",async()=>"google.com",async url=>({canonicalUrl:"https://www.google.com/about/careers/applications/",body:""}));expect(result).toMatchObject({status:"fresh",companyDomain:"google.com"})});
  it("allows public Greenhouse company boards through the pinned fetcher policy",async()=>{const source=await import("node:fs").then(fs=>fs.readFileSync(new URL("./jobLinkPreview.ts",import.meta.url),"utf8"));expect(source).toContain('url.hostname==="boards.greenhouse.io"');expect(source).toContain('url.hostname==="job-boards.greenhouse.io"')});
- it("resolves a reachable Greenhouse board when employer evidence is returned",async()=>{const result=await previewJobLink("https://boards.greenhouse.io/stripe",async()=>"stripe.com",async()=>({canonicalUrl:"https://stripe.com/jobs/search",body:"Stripe jobs"}));expect(result).toMatchObject({status:"fresh",companyDomain:"stripe.com"})});
+ it("resolves a reachable Greenhouse board when employer evidence is returned",async()=>{const result=await previewJobLink("https://boards.greenhouse.io/stripe/jobs/4567",async()=>"stripe.com",async()=>({canonicalUrl:"https://stripe.com/jobs/search",body:"Stripe jobs"}));expect(result).toMatchObject({status:"fresh",companyDomain:"stripe.com"})});
 });
 
 describe("bounded public job-link fetch options",()=>{
@@ -138,6 +138,35 @@ describe("a jobs list is not a broken link", () => {
     const result = await previewJobLink("https://careers.no-such-company-zzz987.com/jobs/12345", async () => undefined, async () => { throw Error("dns"); });
     expect(result.reason).toBe("We could not reach this job link.");
     expect(result.recoveryAction).toBe("Check the link and try again.");
+  });
+
+  it("answers a jobs index on a recognised employer's own domain as a jobs list, not a posting", async () => {
+    resetJobLinkPreviewCache();
+    const result = await previewJobLink("https://stripe.com/jobs", async () => "stripe.com", async () => ({ canonicalUrl: "https://stripe.com/jobs", body: "<!doctype html><html><head><title>Stripe careers</title></head><body>Open roles</body></html>" }));
+    expect(result.reason).toBe("This link is a jobs list, not one job posting.");
+    expect(result.recoveryAction).toBe("Open the role you want, then paste its link.");
+    expect(result.employerConfidence).not.toMatch(/verified|direct-domain/);
+    expect(result.companyDomain).toBeUndefined();
+    expect(result.companyName).toBeUndefined();
+  });
+
+  it("answers a recognised job board root as a jobs list, not a verified posting", async () => {
+    resetJobLinkPreviewCache();
+    const result = await previewJobLink("https://boards.greenhouse.io/stripe", async () => ({ domain: "stripe.com", evidence: "verified-job-source", companyName: "Stripe" }), async () => ({ canonicalUrl: "https://boards.greenhouse.io/stripe", body: "Stripe jobs" }));
+    expect(result.reason).toBe("This link is a jobs list, not one job posting.");
+    expect(result.recoveryAction).toBe("Open the role you want, then paste its link.");
+    expect(result.employerConfidence).not.toMatch(/verified|direct-domain/);
+    expect(result.companyDomain).toBeUndefined();
+    expect(result.companyName).toBeUndefined();
+  });
+
+  it("keeps posting URLs on the same employers as postings", async () => {
+    resetJobLinkPreviewCache();
+    const page = `<!doctype html><html><head><script type="application/ld+json">${JSON.stringify({ "@type": "JobPosting", title: "Engineering Manager" })}</script></head><body></body></html>`;
+    const stripe = await previewJobLink("https://stripe.com/jobs/search?gh_jid=8509491", async () => "stripe.com", async () => ({ canonicalUrl: "https://stripe.com/jobs/search?gh_jid=8509491", body: page }));
+    expect(stripe).toMatchObject({ status: "fresh", employerConfidence: "direct-domain", companyDomain: "stripe.com", roleTitle: "Engineering Manager" });
+    const greenhouse = await previewJobLink("https://boards.greenhouse.io/stripe/jobs/4567", async () => ({ domain: "stripe.com", evidence: "verified-job-source", companyName: "Stripe" }), async () => ({ canonicalUrl: "https://boards.greenhouse.io/stripe/jobs/4567", body: "Stripe jobs" }));
+    expect(greenhouse).toMatchObject({ status: "fresh", employerConfidence: "verified", companyDomain: "stripe.com", companyName: "Stripe" });
   });
 });
 

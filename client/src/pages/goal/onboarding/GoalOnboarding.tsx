@@ -175,7 +175,7 @@ export default function GoalOnboarding() {
     </section>,
     2: <section>
       <h2 className="text-g-heading text-g-ink">Add your resume</h2>
-      <p className="mt-1 text-g-meta text-g-ink-2">Private. Shared only with a referrer after they accept your ask.</p>
+      <p className="mt-1 text-g-meta text-g-ink-2">Private. Shared only with a referrer after they accept your referral request.</p>
       {isSignedIn ? <>
         <label className="mt-4 flex w-full flex-col items-start gap-1 rounded-g-tile border border-g-hairline p-4 hover:bg-g-surface-hover" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void uploadPicked(event.dataTransfer.files); }}>
           <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" disabled={uploading} aria-label={state.resume ? "Replace resume" : "Choose resume"} onChange={event => { void uploadPicked(event.target.files); event.currentTarget.value = ""; }} />
@@ -199,7 +199,7 @@ export default function GoalOnboarding() {
           onDismiss={() => setAutofillDismissed(true)}
         /> : null}
       </> : <div className="mt-4"><GoalButton variant="outline" onClick={() => openSignIn()}>Sign in to upload</GoalButton></div>}
-      <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first ask.</p>
+      <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first referral request.</p>
     </section>,
     3: <section>
       <h2 className="text-g-heading text-g-ink">Show your work</h2>

@@ -11,7 +11,7 @@ import { usePremiumPayment } from "./usePremiumPayment";
 import type { TokenRole } from "@/lib/tokens";
 
 export const GOAL_PAGE = { goalLine: "Get more referral requests." } as const;
-const LINK = "inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4";
+const LINK = "g-hit inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4";
 
 export default function GoalPremium() {
   const search = useLocationSearch();

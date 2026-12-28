@@ -14,10 +14,11 @@
 
 ## What to build (`owns`)
 
-`client/src/pages/goal/onboarding/GoalOnboarding.tsx`, `client/src/pages/onboardingGoal.test.tsx`, this packet and its row file.
+`client/src/pages/goal/onboarding/GoalOnboarding.tsx`, `client/src/pages/onboardingGoal.test.tsx`, `scripts/prerender-public-pages.tsx`, `scripts/prerenderPublicPages.test.ts`, this packet and its row file.
 
 - `GoalOnboarding.tsx:178`: replace "Private. Shared only with a referrer after they accept your ask." with "Private. Shared only with a referrer after they accept your referral request."
 - `GoalOnboarding.tsx:202`: replace "No resume yet? Done skips it. You can add it before your first ask." with "No resume yet? Done skips it. You can add it before your first referral request."
+- `scripts/prerender-public-pages.tsx:567` (added during the build, 28 Dec 2026, ZCode DeepSeek · 18b2): the no-JS `/onboarding` entry snapshot still says "(private, shared only with a referrer after they accept your ask)" — the same D-180 drift on the same page; replace "after they accept your ask" with "after they accept your referral request", keeping every other word, and pin it in `scripts/prerenderPublicPages.test.ts`.
 - Keep every other word, class name, markup structure and behaviour on both lines and every other line of the file; "Get ready to ask for a referral." and "You are ready to ask." use the verb and stay unchanged.
 - Red-first test in `client/src/pages/onboardingGoal.test.tsx`: render signed in, click the "Add Resume" checklist row, assert both new sentences are shown and neither "accept your ask" nor "before your first ask" appears (fails before the copy change); keep every existing onboarding case green.
 - **Not in scope:** no change to routes, server, API, schema, migration, switches, environment keys, dependencies, prices, money, login rules, identity, privacy, legal text or ranking order; no change to internal identifiers or the verb "ask".
@@ -43,4 +44,5 @@
 
 ## Status
 
-- COPY-onboarding-ask-words: registered — DeepSeek V4.1 Flash 1214 · df60 — 2026-12-28 — branch docs/ceo-review-copy-onboarding-ask-words-20261228
+- COPY-onboarding-ask-words: in progress — ZCode DeepSeek · 18b2 — 2026-12-28 — branch agent/queue/copy-onboarding-ask-words
+- COPY-onboarding-ask-words: done — 3a01aae5f — ZCode DeepSeek · 18b2 — 2026-12-28 — branch agent/queue/copy-onboarding-ask-words; GoalOnboarding.tsx:178,202 and the no-JS `/onboarding` snapshot now say "referral request" (D-180); red-first onboardingGoal pin failed 1/14 before and passed 14/14 after, snapshot pin failed before and 57/57 across prerenderPublicPages + onboardingGoal after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers, `pnpm build` and queueJsonCanonical --check pass on the branch merged with origin/main; built `dist/public/onboarding.html` and GoalOnboarding bundle carry the new wording with 0 old ask phrases; live readback after deploy unverified.

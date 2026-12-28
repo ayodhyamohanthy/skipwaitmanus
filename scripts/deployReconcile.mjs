@@ -16,6 +16,7 @@
  * A missed tick costs a delay, never a deploy: the next tick reconciles from scratch, and it does nothing when a
  * deploy for the target is already queued or running.
  */
+import { describeGitHubFailure } from "./require-green-release.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
 import { liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -51,7 +52,17 @@ async function gh(path, init = {}) {
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", ...(init.headers ?? {}) },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path} answered ${res.status}`);
+  if (!res.ok) {
+    // RECONCILE-403-names-itself (28 Dec 2026): this client threw on the status alone, so a 403 from an exhausted
+    // installation read exactly like a permission failure and the reconcile log could not say which. Run 52304355908
+    // failed on `GET /repos/.../commits?sha=main` with nothing but "answered 403". The gate's describer already knows
+    // the difference; the same words belong here.
+    let body = "";
+    try { body = await res.text(); } catch { body = ""; }
+    throw new Error(describeGitHubFailure({
+      status: res.status, message: body, headers: res.headers, reader: "the reconcile job's workflow token", path,
+    }));
+  }
   return res.status === 204 ? null : res.json();
 }
 

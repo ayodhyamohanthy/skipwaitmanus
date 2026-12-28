@@ -115,6 +115,16 @@ describe("goal onboarding", () => {
     expect(openSignIn).toHaveBeenCalled();
   });
 
+  it("calls the referral request a referral request on the Add your resume step", async () => {
+    vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: [] }));
+    await renderProfileSetup();
+    fireEvent.click(await screen.findByRole("button", { name: /Add Resume/ }));
+    expect(await screen.findByText("Private. Shared only with a referrer after they accept your referral request.")).toBeTruthy();
+    expect(screen.getByText("No resume yet? Done skips it. You can add it before your first referral request.")).toBeTruthy();
+    expect(screen.queryByText(/accept your ask/)).toBeNull();
+    expect(screen.queryByText(/before your first ask/)).toBeNull();
+  });
+
   it("names checklist rows with their visible text and gives Skip for now a 44 px phone target", async () => {
     vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: [] }));
     await renderProfileSetup();
