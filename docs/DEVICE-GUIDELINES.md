@@ -143,6 +143,23 @@ For completeness, the partial isolation from outside the device: unauthenticated
 0.14-0.22 s over five reads (401, edge and routing only) against `/api/health` at 0.14-0.23 s over three. That figure is
 the edge, not the work, and the isolated in-page read above is the one that measures the work.
 
+### A harness gap, not two separate gaps: iOS cannot do an async page evaluate
+
+This is the second iOS measurement lost to the same limitation, so it is recorded once, here, as a property of the
+harness rather than as two unrelated unverified lines:
+
+- the accept-stability poll (`journeys.ts`, `waitForStillBox`) could not read a box position over the iOS bridge - the
+  async evaluate came back `{}`, runs 52076315226 and 52081756675 - which is why that check reads the box synchronously
+  and compares in Node;
+- the isolated access read on 28 Dec 2026 came back `unverified: access: Cannot read properties of undefined (reading
+  "ms")` on ios-large, while the same step read cleanly on the S23 Ultra.
+
+The consequence is stated rather than worked around: **iOS isolation of a single API call is not measurable with this
+harness today.** A reading taken through a different path would not be the same reading, and a number that looks like the
+Android one while meaning something else is worse than an empty cell. Anyone who can make an async page evaluate answer
+on BrowserStack's WebKit removes this row; until then iOS cells that depend on it stay unverified.
+
+
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
 these rows stay unread here and the build lane's end-to-end matrix owns the case. A row that says why it has no number is
