@@ -681,11 +681,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       requestId = body.requestId as number;
       coverageStatus = typeof body?.coverageStatus === "string" ? body.coverageStatus : "unknown";
       measured.taken.push({ name: "ask.coverage_status", value: coverageStatus });
-      // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
-      // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
-      // the heading is reported rather than required - asserting it would fail a send that worked.
-      const confirmation = page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true });
-      measured.taken.push({ name: "ask.confirmation_heading", value: (await confirmation.isVisible({ timeout: 5_000 }).catch(() => false)) ? "visible" : "absent" });
+      // The visible confirmation, not a heading: after a successful send the phone's Explore drawer keeps the sent
+      // view open and renders "Referral request sent to <company>." as a <p> inside its role="status" region
+      // (AskDrawer), beside its shorter dialog title "Referral request sent"; the desktop /ask page renders the same
+      // sentence as an <h1> inside its role="status" region (Ask.tsx). Measure the sentence where both flows render
+      // it, and require it: the locator must match what the rendered page fulfils (D-2115), and a 201 whose sent view
+      // never appears is a real break. So `absent` means the sent view never showed the confirmation within 5 s.
+      const confirmation = page.getByRole("status").getByText("Referral request sent to Wipro.", { exact: true }).first();
+      const confirmationVisible = await confirmation.waitFor({ state: "visible", timeout: 5_000 }).then(() => true).catch(() => false);
+      measured.taken.push({ name: "ask.confirmation", value: confirmationVisible ? "visible" : "absent" });
+      if (!confirmationVisible) {
+        throw new Error("the send answered 201 with a request id, but the sent view never showed \"Referral request sent to Wipro.\" in its status region within 5 s");
+      }
     });
 
     // The composer's own numbers, taken before the send navigates away from it.
