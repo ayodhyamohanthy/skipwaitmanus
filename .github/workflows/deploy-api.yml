@@ -607,10 +607,18 @@ jobs:
 
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
+        # DEPLOY-fallback-legible (28 Dec 2026): the values arrive through env. `live` is read from
+        # /api/health, so it is the one value here the runner did not produce itself, and an expression inside a
+        # `run:` block is substituted before bash parses it - a `$(...)` in the API's answer would run.
+        env:
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          LIVE: ${{ needs.resolve-target.outputs.live }}
+          STATUS: ${{ job.status }}
         run: |
           printf '### %s\n- shipped commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
-            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" "${{ job.status }}" \
-            "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "$TARGET" "$STATUS" \
+            "$TIP" "$LIVE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always() && steps.changes.outputs.classification != 'skip'
