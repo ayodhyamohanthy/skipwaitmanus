@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "skippy-job-link-input-target",
   "branch": "agent/queue/skippy-job-link-input-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9450",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -42,4 +42,4 @@
 
 ## Status
 
-- SKIPPY-job-link-input-target: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 120f — 2026-12-28 — branch agent/queue/skippy-job-link-input-target
+- SKIPPY-job-link-input-target: done — c5eb19264 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 120f — 2026-12-28 — branch agent/queue/skippy-job-link-input-target. Built: `GoalSkippy.tsx` Job link input adds `max-gdesk:h-12` (48 px phone box like `GoalTextInput`), keeping the 40 px desktop box, label, placeholder, type, value and onChange. Evidence: red-first pin in `GoalSkippy.purchase.test.tsx` failed before (`expected '…' to contain 'max-gdesk:h-12'`) and passes after, 4/4 tests; `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `pnpm build` pass; local Vite dev probe (mocked signed-in `/api/*`) at 390x844 Job link 251×48, overflow 0, no target under 44 px; 320x568 201×48, overflow 0; 1280x900 525×40 (desktop unchanged). Live readback after release unverified.
