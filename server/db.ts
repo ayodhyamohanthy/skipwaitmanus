@@ -3734,13 +3734,13 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   let ask: ReferrerReviewAskSummary | undefined;
   if (emailStepsEnabled()) {
     try {
-      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
+      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl })
         .from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, requestId)).limit(1);
       const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize })
         .from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
       const row = rows[0];
       if (row) {
-        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
+        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, targetRoleUrl: row.targetRoleUrl, attachments });
         if (summary.ok) ask = summary.view;
       }
     } catch (error) {

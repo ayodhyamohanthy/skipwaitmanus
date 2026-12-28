@@ -81,6 +81,37 @@ describe("goal onboarding", () => {
     expect(await screen.findByText(/Show your work/)).toBeTruthy();
   });
 
+  it("Done on the unfinished resume step opens the next unfinished item", async () => {
+    vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: ["Software Engineer"] }));
+    await renderProfileSetup();
+    expect(await screen.findByRole("heading", { name: "Add your resume" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("heading", { name: "Show your work" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Add your resume" })).toBeNull();
+  });
+
+  it("Done on the last unfinished item shows the ready section", async () => {
+    vi.stubGlobal("fetch", stubFetch({
+      ...emptyOnboarding(), roles: ["Software Engineer"], links: ["LinkedIn"],
+      resume: { id: "a", fileName: "cv.pdf", mimeType: "application/pdf", byteSize: 1, storageKey: "k" },
+    }));
+    await renderProfileSetup();
+    expect(await screen.findByRole("heading", { name: "Where can you work?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("You are ready to ask.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Find a referrer/ }).getAttribute("href")).toBe("/explore");
+    expect(screen.getByRole("link", { name: /Set alerts/ }).getAttribute("href")).toBe("/alerts");
+  });
+
+  it("checklist rows still open their editor after Done advances", async () => {
+    vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: ["Software Engineer"] }));
+    await renderProfileSetup();
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("heading", { name: "Show your work" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Add Resume/ }));
+    expect(await screen.findByRole("heading", { name: "Add your resume" })).toBeTruthy();
+  });
+
   it("ready state commits to finding a referrer", async () => {
     vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: ["Software Engineer"], links: ["LinkedIn"], city: "Bengaluru", resume: { id: "a", fileName: "cv.pdf", mimeType: "application/pdf", byteSize: 1, storageKey: "k" } }));
     await renderProfileSetup();

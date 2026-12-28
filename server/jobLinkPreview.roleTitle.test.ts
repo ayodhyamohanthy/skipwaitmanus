@@ -277,8 +277,9 @@ describe("ASK-careers-page-role-title: a page title is a role title only from a 
     const fetcher = vi.fn(async () => body(url, page(og(careerTitle) + title(careerTitle))));
     const result = await previewJobLink(url, async () => "stripe.com", fetcher);
     expect(result.roleTitle).toBeUndefined();
-    expect(result).toMatchObject({ status: "fresh", fetched: true, companyDomain: "stripe.com", canonicalUrl: url });
-    expect(result.reason).toBe("Company identified from the job link.");
+    expect(result).toMatchObject({ status: "fresh", fetched: true, canonicalUrl: url, employerConfidence: "ambiguous" });
+    expect(result.companyDomain).toBeUndefined();
+    expect(result.reason).toBe("This link is a jobs list, not one job posting.");
   });
 
   it("previews a board page and a dead job link redirected to the board without a slogan title", async () => {

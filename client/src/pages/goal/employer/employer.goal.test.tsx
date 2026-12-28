@@ -336,3 +336,23 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
     expect(container.querySelector("[data-testid='goal-skeleton-rows']")).toBeTruthy();
   });
 });
+
+// D-9450 (EMPLOYER-frame-talent-controls-target): on a phone the shared employer frame's
+// brand link and doors links need a 44px phone hit box; desktop keeps its 26px logo row.
+describe("phone targets on the employer frame (D-9450)", () => {
+  it("gives the brand link and every doors link the phone min-height, keeping labels and hrefs", async () => {
+    serve({ account: ACCOUNT, opportunities: { opportunities: [] }, spend: { spend: [] } });
+    renderPage(<GoalEmployer />);
+    await screen.findByText("Talent unlock balance");
+    const brand = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(brand.className).toContain("max-gdesk:min-h-11");
+    expect(brand.getAttribute("href")).toBe("/");
+    const nav = screen.getByRole("navigation", { name: "Employer" });
+    for (const name of ["Overview", "Talent", "Sponsor roles", "Billing", "For companies"]) {
+      const link = within(nav).getByRole("link", { name });
+      expect(link.className, name).toContain("max-gdesk:min-h-11");
+      expect(link.className, name).toContain("max-gdesk:inline-flex");
+    }
+    expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  });
+});

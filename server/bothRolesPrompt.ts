@@ -6,7 +6,9 @@ import {
   BOTH_ROLES_PROMPT_DISMISS_PATH,
   BOTH_ROLES_PROMPT_PATH,
   bothRolesPromptDismissRequestSchema,
+  bothRolesPromptDismissResponseSchema,
   bothRolesPromptQuerySchema,
+  bothRolesPromptResponseSchema,
   shouldShowBothRolesPrompt,
 } from "../shared/bothRolesPrompt";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
@@ -30,15 +32,46 @@ export type BothRolesPromptRouteDeps = {
   store?: () => Promise<BothRolesPromptStore | null>;
 };
 
-async function defaultStore(): Promise<BothRolesPromptStore | null> {
+/** The switch, store and eligibility helpers shared by the person routes and the agent routes. */
+export type BothRolesPromptAccessDeps = {
+  enabled?: () => boolean;
+  store?: () => Promise<BothRolesPromptStore | null>;
+};
+
+export type BothRolesPromptReadResult =
+  | { outcome: "off" }
+  | { outcome: "unavailable" }
+  | { outcome: "ok"; show: boolean };
+
+export type BothRolesPromptDismissResult = {
+  outcome: "off" | "unavailable" | "recorded" | "replayed" | "not_eligible";
+};
+
+export async function loadBothRolesPromptStore(): Promise<BothRolesPromptStore | null> {
   const { getDb } = await import("./db");
   const db = await getDb();
   return db ? drizzleBothRolesPromptStore(db) : null;
 }
 
+/** One shared reader: the same switch, store lookup and eligibility for the person and agent routes. */
+export async function readBothRolesPrompt(userId: number, requestId: number, deps: BothRolesPromptAccessDeps = {}): Promise<BothRolesPromptReadResult> {
+  if (!(deps.enabled ?? (() => BOTH_ROLES_PROMPT))()) return { outcome: "off" };
+  const store = await (deps.store ?? loadBothRolesPromptStore)();
+  if (!store) return { outcome: "unavailable" };
+  return { outcome: "ok", show: await bothRolesPromptFor(store, { userId, requestId }) };
+}
+
+/** One shared dismissal: a single `store.dismiss({ userId, requestId })` call with the same switch and store lookup. */
+export async function dismissBothRolesPromptForUser(userId: number, requestId: number, deps: BothRolesPromptAccessDeps = {}): Promise<BothRolesPromptDismissResult> {
+  if (!(deps.enabled ?? (() => BOTH_ROLES_PROMPT))()) return { outcome: "off" };
+  const store = await (deps.store ?? loadBothRolesPromptStore)();
+  if (!store) return { outcome: "unavailable" };
+  return { outcome: await store.dismiss({ userId, requestId }) };
+}
+
 export function registerBothRolesPromptRoutes(app: Express, deps: BothRolesPromptRouteDeps): void {
   const enabled = deps.enabled ?? (() => BOTH_ROLES_PROMPT);
-  const loadStore = deps.store ?? defaultStore;
+  const loadStore = deps.store ?? loadBothRolesPromptStore;
   app.get(BOTH_ROLES_PROMPT_PATH, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return res.status(404).json({ error: "Not found" });
@@ -47,9 +80,10 @@ export function registerBothRolesPromptRoutes(app: Express, deps: BothRolesPromp
       if (!identity) return res.status(401).json({ error: "Sign in to continue" });
       const query = bothRolesPromptQuerySchema.safeParse(req.query);
       if (!query.success) return res.status(400).json({ error: "Send the request you just sent" });
-      const store = await loadStore();
-      if (!store) return res.status(503).json({ error: "This is unavailable right now" });
-      return res.json({ show: await bothRolesPromptFor(store, { userId: identity.account.id, requestId: query.data.requestId }) });
+      const result = await readBothRolesPrompt(identity.account.id, query.data.requestId, { enabled, store: loadStore });
+      if (result.outcome === "off") return res.status(404).json({ error: "Not found" });
+      if (result.outcome === "unavailable") return res.status(503).json({ error: "This is unavailable right now" });
+      return res.json(bothRolesPromptResponseSchema.parse({ show: result.show }));
     } catch (error) {
       captureServerError(error, { area: "both_roles_prompt" });
       return res.status(500).json({ error: "This is unavailable right now" });
@@ -65,11 +99,11 @@ export function registerBothRolesPromptRoutes(app: Express, deps: BothRolesPromp
       if (!identity) return res.status(401).json({ error: "Sign in to continue" });
       const body = bothRolesPromptDismissRequestSchema.safeParse(req.body);
       if (!body.success) return res.status(400).json({ error: "Choose the request you just sent" });
-      const store = await loadStore();
-      if (!store) return res.status(503).json({ error: "We could not save your choice. Try again." });
-      const result = await store.dismiss({ userId: identity.account.id, requestId: body.data.requestId });
-      if (result === "not_eligible") return res.status(404).json({ error: "This offer is no longer available" });
-      return res.json({ dismissed: true });
+      const result = await dismissBothRolesPromptForUser(identity.account.id, body.data.requestId, { enabled, store: loadStore });
+      if (result.outcome === "off") return res.status(404).json({ error: "Not found" });
+      if (result.outcome === "unavailable") return res.status(503).json({ error: "We could not save your choice. Try again." });
+      if (result.outcome === "not_eligible") return res.status(404).json({ error: "This offer is no longer available" });
+      return res.json(bothRolesPromptDismissResponseSchema.parse({ dismissed: true }));
     } catch (error) {
       captureServerError(error, { area: "both_roles_prompt_dismiss" });
       return res.status(500).json({ error: "We could not save your choice. Try again." });

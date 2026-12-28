@@ -59,7 +59,18 @@ type DeclineReason = "role_not_a_fit" | "cannot_support" | "timing";
 // D-057 (§0b.8b): `code_required` — the review link answered 403 work_email_code_required,
 // so a signed-in person confirms their work email in place (the ordinary access verdict's
 // step-up), never the standalone code sign-in, and the same link is retried afterwards.
-type State = "loading" | "review" | "approved" | "passed" | "error" | "code_required";
+type State = "loading" | "deciding" | "review" | "approved" | "passed" | "error" | "code_required";
+
+/** REFER-email-review-job-link (D-5700): only a safe http(s) job posting URL becomes a link; anything else renders nothing. */
+function safeJobPostingUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 function getErrorMessageAndReport(reason: unknown, source: string, path: string): string {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
@@ -251,7 +262,8 @@ export default function GoalEmailReviewAction() {
   const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) => {
     if (!params?.linkToken) return;
     if (decision === "approved" && !vouchBasis) return;
-    setState("loading");
+    // REFER-email-review-deciding-state (D-5600): the choice was pressed, so the page says it is being recorded.
+    setState("deciding");
     setDecisionFailed(false);
     try {
       const token = await getTokenRef.current();
@@ -349,6 +361,18 @@ export default function GoalEmailReviewAction() {
     );
   }
 
+  if (state === "deciding") {
+    return (
+      <GoalFrame>
+        {/* REFER-email-review-deciding-state (D-5600): a press was recorded as sent; never the initial-load copy. */}
+        <div role="status">
+          <h1 className="text-g-display">Recording your decision…</h1>
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your choice has been sent. No second press is needed.</p>
+        </div>
+      </GoalFrame>
+    );
+  }
+
   if (state === "loading") {
     return (
       <GoalFrame>
@@ -384,6 +408,7 @@ export default function GoalEmailReviewAction() {
   }
 
   if (state === "review") {
+    const jobPostingUrl = safeJobPostingUrl(ask?.targetRoleUrl);
     return (
       <GoalFrame>
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PRIVATE REVIEW</p>
@@ -394,7 +419,15 @@ export default function GoalEmailReviewAction() {
             <dl className="grid gap-2">
               <div>
                 <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Role</dt>
-                <dd className="text-g-ink">{ask.roleTitle ?? "Role not stated"}</dd>
+                <dd className="text-g-ink">
+                  {ask.roleTitle ?? "Role not stated"}
+                  {jobPostingUrl ? (
+                    <>
+                      {" · "}
+                      <a href={jobPostingUrl} target="_blank" rel="noreferrer" className="g-hit font-medium underline underline-offset-[3px]">View job posting</a>
+                    </>
+                  ) : null}
+                </dd>
               </div>
               <div>
                 <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Company</dt>

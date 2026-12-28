@@ -107,6 +107,8 @@ export default function GoalOnboarding() {
   }, [state, revision, isSignedIn, authHeaders, saveNonce]);
 
   const edit = (apply: (current: OnboardingState) => OnboardingState) => {
+    // ONBOARDING-done-skips-step: keep the step the seeker is editing on screen until Done advances past it.
+    setFocus(current => current ?? active);
     // Record the edit before React commits so an older response cannot acknowledge it.
     const revision = ++latestEditRef.current;
     setDraft(current => {
@@ -147,7 +149,12 @@ export default function GoalOnboarding() {
   const percent = completionPercent(items);
   const firstOpen = items.findIndex(item => !item.done);
   const active = focus ?? firstOpen;
-  const ready = firstOpen === -1 && focus === null;
+  const ready = focus === READY_SECTION || (firstOpen === -1 && focus === null);
+  // ONBOARDING-done-skips-step: Done moves past the current step to the next unfinished item, or the ready section when none follows.
+  const advance = () => {
+    const next = active >= 0 ? items.findIndex((item, index) => index > active && !item.done) : -1;
+    setFocus(next === -1 ? READY_SECTION : next);
+  };
   const autofillSuggestions = resumeAutofill.state === "ready" ? resumeAutofill.suggestions : null;
   const autofillPatch = autofillSuggestions ? onboardingAutofillPatch(state, autofillSuggestions) : null;
   const showAutofill = autofillSuggestions !== null && !autofillDismissed
@@ -247,7 +254,7 @@ export default function GoalOnboarding() {
       <h2 className="text-g-heading text-g-ink">Your next step</h2>
       <div className="mt-4">{editors[active] ?? null}</div>
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <GoalButton variant="primary" onClick={() => setFocus(null)}>Done</GoalButton>
+        <GoalButton variant="primary" onClick={advance}>Done</GoalButton>
         <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink max-gdesk:min-h-11" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
       </div>
     </section> : null}
@@ -266,3 +273,4 @@ export default function GoalOnboarding() {
 }
 
 const READY_CHECKLIST_SKIP = -2;
+const READY_SECTION = -1;

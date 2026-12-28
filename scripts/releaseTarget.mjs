@@ -55,6 +55,22 @@ async function skipReason({ gh, sha, first }) {
  * pull-request run of its second parent: a push to main has no journey lane at all.
  */
 export async function journeyEvidence({ gh, sha }) {
+  // MERGE-QUEUE-evidence (29 Dec 2026): with a merge queue, GitHub tests the merged tree on a gh-readonly-queue
+  // branch and then advances main to exactly that commit. The commit's own merge_group run is therefore evidence
+  // about its own bytes - strictly better than a pull request's run of a tree that differs by whatever entered the
+  // queue ahead of it. The release gate already accepts such a run (releaseEvidence: RELEASE_EVENTS plus
+  // MERGE_QUEUE_BRANCH); this is the resolver reading the same rule, so enabling the queue does not leave the
+  // resolver refusing every queue merge. A skipped journey lane is still not evidence: journeyProblem applies.
+  const own = await gh.ciRunsOf(sha);
+  const queued = own
+    .filter(r => r.path === CI_WORKFLOW && r.event === "merge_group" && /^gh-readonly-queue\//.test(r.head_branch ?? "") && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)[0];
+  if (queued) {
+    const jobs = await gh.ciJobs(queued.id);
+    if (!journeyProblem(jobs, sha, `merge-queue CI run ${queued.id}`)) {
+      return { qualified: true, run: queued, head: sha, why: `its own merge-queue CI run ${queued.id} tested this exact tree with the journeys executed` };
+    }
+  }
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
   const [first, head] = parents;
@@ -131,6 +147,37 @@ async function headTarget({ gh, deployed, isAncestor }) {
  * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
  * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
  */
+/**
+ * RELEASE-walk-reads-once (29 Dec 2026): a walk re-reads the same objects for candidate after candidate - the first
+ * parent of one candidate is the candidate after it, a merge's first-parent chain back to its pull request's merge
+ * base overlaps the next merge's, and one pull request's jobs are read once per merge that borrows them. On 28 Dec
+ * that cost 223 reads for 11 candidates, about 20 each, and the walk spent its whole 90s budget 16 candidates short
+ * of the fix production was waiting for (deploy run 52360066219). Memoizing the read calls changes no decision: the
+ * same read answers the same question for the length of one walk, and a cached read is not counted, so the budget
+ * buys candidates instead of repeats.
+ */
+const WALK_READS = new Set(["commitParents", "ciRunsOf", "ciJobs", "commitTree", "compareFiles", "mergeBase", "prRuns", "recentMainRuns", "greenMainRuns"]);
+
+function memoizedReads(gh) {
+  const cache = new Map();
+  return new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function" || !WALK_READS.has(property)) return value;
+      return (...args) => {
+        const key = `${String(property)}:${args.map(arg => String(arg)).join(":")}`;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        const pending = Promise.resolve()
+          .then(() => value.apply(target, args))
+          .catch(error => { cache.delete(key); throw error; });
+        cache.set(key, pending);
+        return pending;
+      };
+    },
+  });
+}
+
 export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP, budgetMs = WALK_BUDGET_MS, now = Date.now }) {
   if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
   // Count what this costs. A walk that runs out of time should say how much it spent, not only what it never reached:
@@ -143,7 +190,7 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       return (...args) => { reads += 1; return value.apply(target, args); };
     },
   });
-  gh = counted;
+  gh = memoizedReads(counted);
   const head = await headTarget({ gh, deployed, isAncestor });
   if (head) return head;
   const green = (await gh.greenMainRuns(cap))
