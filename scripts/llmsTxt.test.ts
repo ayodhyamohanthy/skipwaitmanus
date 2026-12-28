@@ -794,20 +794,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the email, token, domain or slug");
   });
 
-  it("documents the agent personal-invite route and the truthful acting sentence (D-443, D-983)", () => {
+  it("documents the agent personal-invite routes and the truthful acting sentence (D-443, D-983, D-1580)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
-    expect(acting).toContain("getting that person's own personal invite link through the grant surface");
+    expect(acting).toContain("getting that person's own personal invite link and claiming an invite code shared with that person through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/personal-invite"));
     expect(line).toBeDefined();
     expect(line).toContain("`/personal-invite`");
+    expect(line).toContain("`/personal-invite/claim`");
     expect(line).toContain("`GET /api/agent/v1/personal-invite` returns the grant owner's own `{ invite: { inviteCode } }`");
     expect(line).toContain("any live grant");
     expect(line).toContain("the same code the person's `/share` page uses");
     expect(line).toContain("https://skipwait.me/start?invite=<inviteCode>");
     expect(line).toContain("is idempotent and never sends or spends");
-    expect(line).toContain("the joiner's claim (`POST /api/personal-invites/claim`) stays with the existing verified-email signup path");
+    expect(line).toContain("`POST /api/agent/v1/personal-invite/claim` takes `{ inviteCode }`, needs the `send` scope and the grant owner's own verified email");
+    expect(line).toContain("uses the same store rules and rewards as the person's `POST /api/personal-invites/claim` route");
+    expect(line).toContain("is retry-safe through the store's duplicate rule");
+    expect(line).not.toContain("the joiner's claim");
   });
 
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
