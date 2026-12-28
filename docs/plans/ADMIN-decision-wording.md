@@ -19,6 +19,7 @@
 - **`server/flowBaselineEmail.ts`** — change the latency line (`:40`) to the same phrase: `${plural(latency.sampleSize, "ask", "asks")} with an accept, pass or decline)`; keep the zero-sample sentence and every other line.
 - **`client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`** — change the "Decisions recorded" detail (`:107`) to "Accepted, passed or declined, factually recorded."; keep the label, value and the other three cards.
 - **`client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`** and **`server/flowBaselineEmail.test.ts`** — update the pinned strings at `:776` and `:52` and add a red-first assertion for the flow-health card detail; the existing fixtures and counts stay unchanged.
+- **`client/src/pages/adminFlowHealth.test.tsx`** — added to `owns` during implementation: the legacy `/admin/flow-health` wrapper test also renders `GoalAdminFlowHealth` and pins the same baseline sentence (`:86`), so its copy of the pinned string moves with the phrase.
 - **`docs/plans/ADMIN-decision-wording.md`** and its row file **`docs/plans/rows/1655-ADMIN-decision-wording.json`** — row state only.
 
 Not in scope: any count, predicate, action set, schema, migration, route, API shape, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking-order change; any change to `docs/plans/ADMIN-supply-reading-email.md` (the completed packet stays as historical record).
@@ -42,4 +43,5 @@ Not in scope: any count, predicate, action set, schema, migration, route, API sh
 
 ## Status
 
+- ADMIN-decision-wording: done — 3faefa78c — ZCode DeepSeek · adae — 2026-12-28 — branch agent/queue/admin-decision-wording: GoalFlowBaselinePanel "Median time to first decision" detail and server/flowBaselineEmail latency line now say "an accept, pass or decline", GoalAdminFlowHealth "Decisions recorded" detail now says "Accepted, passed or declined, factually recorded."; red-first flowHealth.goal.test.tsx (new card assertion + updated pin) and flowBaselineEmail.test.ts failed before the change (3 failed / 67 passed) and pass after — 75/75 with adminFlowHealth.test.tsx (its `:86` pin updated); admin-ops + flowBaseline + adminFlowHealth focused set 271/271; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full `vitest run` 34,418 passed / 11 failed unrelated (4 server route suites pass isolated; 7 script/process tests fail on git-fetch environment and origin/main's pending-decision state); live readback after release unverified.
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1409`, no dependencies. No code change; packet is the build handoff.
