@@ -807,6 +807,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               // The real bundle, with only its waiting rows emptied. A hand-built body is rejected by the page's own
               // bundleSchema, and the page then falls back to an ordinary read - which is exactly what run 52266106289
               // measured: two patched responses, and a card showing the real count because the schema refused them.
+              //
+              // That fallback is PRODUCT behaviour worth keeping in view, not only an instrument lesson: a prefetch that
+              // fails bundleSchema is dropped silently and the page quietly makes an ordinary read instead. Refusing a
+              // malformed prefetch is right, but it costs a duplicate read with no signal anywhere, so the prefetch
+              // could rot unnoticed. The row count recorded below is what makes that visible, and it stays useful
+              // after the guard row closes.
               return original.call(window, input, init).then(response => response.clone().json().then((raw: unknown) => {
                 const body = raw as { inboxNew?: { requests: unknown[] }; inboxSaved?: { requests: unknown[] } };
                 state.hits += 1;
