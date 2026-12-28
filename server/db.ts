@@ -7517,6 +7517,13 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
+      // A redelivery older than the receipt we already hold for this checkout is the provider retrying something old,
+      // not a second delivery of the same work: it keeps the `stale` answer the banded branch would have given. Nothing
+      // is recorded for it - a second row for this page would break the page index, and overwriting the applied
+      // receipt's outcome would erase what actually happened.
+      if (duplicate[0].resourceVersion && input.resourceVersion && input.resourceVersion < duplicate[0].resourceVersion) {
+        return { status: "stale" as const };
+      }
       if (isRetiredPlanItemPrice(input.itemPriceId)) {
         await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
         return { status: "duplicate" as const };
