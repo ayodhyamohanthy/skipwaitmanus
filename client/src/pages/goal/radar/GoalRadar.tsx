@@ -107,7 +107,7 @@ function TargetCard({ target }: { target: RadarTarget }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Link href={`/explore/${target.slug}`} className="g-hit text-g-meta font-medium text-g-ink underline underline-offset-2">Open {target.name}</Link>
-        <Link href={`/ask?company=${encodeURIComponent(target.slug)}`} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Request a referral</Link>
+        <Link href={`/explore/${target.slug}?open=1`} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Request a referral</Link>
       </div>
     </li>
   );
