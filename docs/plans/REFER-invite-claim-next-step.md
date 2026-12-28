@@ -46,3 +46,4 @@
 ## Status
 
 - REFER-invite-claim-next-step: registered by CEO review (D-085, D-515 stand-in, referrer journey focus) on `docs/ceo-review-refer-invite-claim-next-step-20261228`; `todo`, no implementation yet.
+- REFER-invite-claim-next-step: in progress — DeepSeek V4.1 Flash · 9c95 — 2026-12-28 — branch agent/queue/refer-invite-claim-next-step

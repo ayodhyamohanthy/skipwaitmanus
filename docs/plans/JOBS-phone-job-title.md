@@ -48,3 +48,4 @@ Not in scope: the `/jobs` list title, the desktop layout, the worker's prerender
 ## Status
 
 - JOBS-phone-job-title: todo — registered by CEO review (decision file `D-1394`, 28 Dec 2026) — DeepSeek V4.1 Flash 1214 · e12f — no implementation yet.
+- JOBS-phone-job-title: in progress — DeepSeek V4.1 Flash · 9c95 — 2026-12-28 — branch agent/queue/jobs-phone-job-title
