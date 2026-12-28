@@ -359,14 +359,15 @@ describe("Quillmint company inbox goal review", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 
-  it("sends a signed-in unverified referrer to /verify from the Add work email action", async () => {
+  it("sends a signed-in unverified referrer to /verify with the queue as the return target from the Add work email action", async () => {
     accessState.status = "unverified";
     accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
     const fetchMock = stubFetch();
     render(<Queue />);
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
-    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).toHaveBeenCalledWith("/verify?returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/verify");
     expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
@@ -384,7 +385,7 @@ describe("Quillmint company inbox goal review", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 
-  it.each(["0", "abc", "-5", "1.5"])("keeps bare /verify when the queue link's request value %s is invalid", async value => {
+  it.each(["0", "abc", "-5", "1.5"])("keeps the queue through /verify when the queue link's request value %s is invalid", async value => {
     searchState.value = `?request=${value}`;
     accessState.status = "unverified";
     accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
@@ -392,7 +393,8 @@ describe("Quillmint company inbox goal review", () => {
     render(<Queue />);
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
-    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).toHaveBeenCalledWith("/verify?returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/verify");
   });
 
   it("hands a successful acceptance directly to its private conversation", async () => {
