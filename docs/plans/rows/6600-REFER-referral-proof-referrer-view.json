@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-referral-proof-referrer-view.md",
   "tier": 2,
   "lane": "refer-referral-proof-referrer-view",
-  "branch": "agent/queue/refer-referral-proof-referrer-view",
+  "branch": "agent/queue/refer-referral-proof-referrer-view-20261228",
   "status": "todo",
   "syncedTo": "D-6600",
   "dependsOn": [],

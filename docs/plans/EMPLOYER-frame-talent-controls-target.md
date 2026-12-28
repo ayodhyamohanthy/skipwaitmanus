@@ -49,3 +49,4 @@
 ## Status
 
 - EMPLOYER-frame-talent-controls-target: todo — registered by CEO review, new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0a6c, 28 Dec 2026 — phone boxes for the EmployerGoalFrame brand and doors links, the /employer/talent inputs and its top-up link only.
+- EMPLOYER-frame-talent-controls-target: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/employer-frame-talent-controls-target.

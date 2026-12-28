@@ -70,6 +70,8 @@ export const referrerReviewAskSummarySchema = z.strictObject({
   companyDomain: z.string().max(160).nullable(),
   note: z.string().max(4000).nullable(),
   lockedFileCount: z.number().int().nonnegative(),
+  // REFER-email-review-job-link (D-5700): the seeker's job posting URL, safe http(s) or null, so the review page can link it.
+  targetRoleUrl: z.string().max(2048).nullable(),
 });
 export type ReferrerReviewAskSummary = z.infer<typeof referrerReviewAskSummarySchema>;
 

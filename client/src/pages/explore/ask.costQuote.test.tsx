@@ -655,7 +655,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     await pickNonDefaultWork();
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
     await invokeTopUpRecovery();
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Your ask is still here"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Your referral request is still here"));
     expect(go).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/job link/i) as HTMLInputElement).value).toBe(LINK);
     expect(screen.getByText("selected-resume.pdf")).toBeTruthy();
