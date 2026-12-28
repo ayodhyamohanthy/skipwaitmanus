@@ -37,7 +37,7 @@ export function formatSupplyReadingEmail(input?: object): string {
   const latency = baseline.decisionLatency;
   lines.push(latency.sampleSize === 0 || latency.medianHours === null
     ? "Median time to first decision: no referrer decision in the window yet."
-    : `Median time to first decision: ${latency.medianHours} h (p90 ${latency.p90Hours === null ? NOT_REPORTED : `${latency.p90Hours} h`}, ${plural(latency.sampleSize, "ask", "asks")} with an accept or pass)`);
+    : `Median time to first decision: ${latency.medianHours} h (p90 ${latency.p90Hours === null ? NOT_REPORTED : `${latency.p90Hours} h`}, ${plural(latency.sampleSize, "ask", "asks")} with an accept, pass or decline)`);
   lines.push("Live panel: https://skipwait.me/admin/flow-health");
   return lines.join("\n");
 }
