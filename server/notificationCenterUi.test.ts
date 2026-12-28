@@ -13,7 +13,13 @@ describe("notification center interface safeguards", () => {
 
     expect(bell).toContain('data-skipwait-notification-bell="true"');
     expect(bell).toContain('data-skipwait-notification-count={String(unreadCount)}');
-    expect(bell).toContain('fetch("/api/notifications"');
+    // PERF-notifications-one-read: the bell and the badge read one list, so the private authenticated read moved into the
+    // shared hook. The safeguard is unchanged - the bell still gets its count from /api/notifications and from nothing
+    // else - it is asserted where the read now lives, plus the bell's own use of it.
+    const notificationsHook = source("client/src/components/alerts/useNotifications.ts");
+    expect(bell).toContain('@/components/alerts/useNotifications');
+    expect(notificationsHook).toContain('fetch("/api/notifications"');
+    expect(bell).not.toContain("demoNotifications");
     expect(notifications).toContain('data-skipwait-screen="notifications"');
     expect(notifications).toContain("h-dvh min-h-dvh overflow-hidden");
     expect(notifications).toContain("/api/notifications/${notification.id}/read");
