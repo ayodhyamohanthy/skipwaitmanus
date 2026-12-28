@@ -10,6 +10,7 @@ import {
   buildActivationFunnel,
   emptyActivationFunnel,
   FUNNEL_COUNTER_STEPS,
+  funnelVisitWindowStartDay,
   SEEN_REFERRER_ACTIONS,
   type ActivationFunnelAuthEventRow,
   type ActivationFunnelDraftSaveRow,
@@ -523,6 +524,50 @@ describe("activation funnel visit counts by source and device (D-937)", () => {
       ],
     });
     expect(funnel.visitCounts).toEqual({ total: 3, bySource: [{ source: "search", count: 3 }], byDevice: [{ device: "mobile", count: 3 }] });
+  });
+
+  it("excludes the partial UTC boundary day when the window starts mid-day (D-1495)", () => {
+    const nowMs = Date.parse("2026-12-28T18:00:00.000Z");
+    const funnel = buildActivationFunnel({
+      nowMs, windowDays: 30, requests: [], transitions: [], authEvents: [],
+      visitCounts: [
+        visit({ day: "2026-11-28", count: 100 }),
+        visit({ day: "2026-11-29", count: 5 }),
+        visit({ day: "2026-12-28", count: 1 }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: true, count: 6 });
+    expect(funnel.visitCounts).toEqual({ total: 6, bySource: [{ source: "search", count: 6 }], byDevice: [{ device: "mobile", count: 6 }] });
+  });
+
+  it("pins the visit step and the request steps to the same exact-instant window (D-1495)", () => {
+    const nowMs = Date.parse("2026-12-28T18:00:00.000Z");
+    const funnel = buildActivationFunnel({
+      nowMs, windowDays: 30,
+      requests: [
+        requestRow({ id: 1, createdAt: "2026-11-28T10:00:00.000Z" }),
+        requestRow({ id: 2, createdAt: "2026-11-28T19:00:00.000Z" }),
+      ],
+      transitions: [], authEvents: [],
+      visitCounts: [visit({ day: "2026-11-28", count: 100 })],
+    });
+    expect(funnel.steps.find(step => step.key === "request_sent")).toMatchObject({ measured: true, count: 1 });
+    expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: true, count: 0 });
+  });
+
+  it("keeps the boundary UTC day when the window starts at exact midnight (D-1495)", () => {
+    const nowMs = Date.parse("2026-12-28T00:00:00.000Z");
+    const funnel = buildActivationFunnel({
+      nowMs, windowDays: 30, requests: [], transitions: [], authEvents: [],
+      visitCounts: [visit({ day: "2026-11-28", count: 4 })],
+    });
+    expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: true, count: 4 });
+  });
+
+  it("funnelVisitWindowStartDay returns the first UTC midnight at or after the window start (D-1495)", () => {
+    expect(funnelVisitWindowStartDay(Date.parse("2026-11-28T00:00:00.000Z"))).toBe("2026-11-28");
+    expect(funnelVisitWindowStartDay(Date.parse("2026-11-27T23:59:59.999Z"))).toBe("2026-11-28");
+    expect(funnelVisitWindowStartDay(Date.parse("2026-11-28T18:00:00.000Z"))).toBe("2026-11-29");
   });
 
   it("parses an older API payload without visitCounts and keeps the visit step as sent", () => {
