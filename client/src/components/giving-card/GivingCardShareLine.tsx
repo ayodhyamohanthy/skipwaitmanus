@@ -6,13 +6,16 @@ import { givingCardLinkedInShareHref, givingCardShareLine, type GivingCard as Gi
 
 export function GivingCardShareLine({ card, shareUrl }: { card: GivingCardData; shareUrl: string | null }) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => { setCopied(false); }, [card, shareUrl]);
+  const [copyFailed, setCopyFailed] = useState(false);
+  useEffect(() => { setCopied(false); setCopyFailed(false); }, [card, shareUrl]);
   if (!shareUrl) {
     return <p className="mt-2 text-g-meta text-g-ink-3">Create your referral link or public page to add a URL to the LinkedIn line.</p>;
   }
   const line = givingCardShareLine(card, shareUrl);
   const copy = () => {
-    void navigator.clipboard?.writeText(line).then(() => setCopied(true)).catch(() => undefined);
+    const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+    if (!clipboard?.writeText) { setCopied(false); setCopyFailed(true); return; }
+    void clipboard.writeText(line).then(() => { setCopied(true); setCopyFailed(false); }).catch(() => { setCopied(false); setCopyFailed(true); });
   };
   return (
     <div className="mt-3" data-giving-card-share-line>
@@ -24,6 +27,7 @@ export function GivingCardShareLine({ card, shareUrl }: { card: GivingCardData; 
         </GoalButton>
       </div>
       {copied ? <p role="status" className="mt-1 text-g-meta text-g-ink-2">Copied to your clipboard.</p> : null}
+      {copyFailed ? <p role="alert" className="mt-1 text-g-meta text-g-ink-2">Copy is unavailable in this browser. Select the line above and copy it.</p> : null}
     </div>
   );
 }
