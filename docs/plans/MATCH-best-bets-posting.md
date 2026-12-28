@@ -26,3 +26,7 @@ The first phone sample measured a 17 px title link against 44 px for the control
 2. In client/src/components/home/BestBets.tsx render GoalJobTitleLink inside the existing h3 with the bet's title, companyName and applyUrl. It already handles invalid and credential-bearing URLs, new-tab isolation, focus and phone sizing. Keep the prefill handler on Ask and the onboarding Link. This requires only a client change.
 3. Exercise the job title and Ask destinations in client/src/pages/bestBets.integration.test.tsx and retain coverage of both placements. Run both suites, pnpm check, the design-token audit, pnpm build and required CI. Repeat the table's experiment on the fix and record the results and build SHA.
 4. After web delivery, verify both routes with a recommended job on BrowserStack where available. Record session IDs, phone target height and the original tab's saved draft after returning. Identify any uncovered route or device. Roll back by reverting the component change and its tests.
+
+## Status
+
+- MATCH-best-bets-posting: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 50ef — 2026-12-29 — branch agent/queue/match-best-bets-posting
