@@ -1,6 +1,6 @@
 # REFER-claimed-review-rules: the claimed review page shows no rules or rule-named decline
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-7000.md) · `agent/queue/refer-claimed-review-rules` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-7100.md) · `agent/queue/refer-claimed-review-rules` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A poster opens a rules request on `/referrer?request=<id>` to decide. The page shows the role, note, fit packet, evidence and documents, but not the rules they set or the seeker's answers, and the decline action can only say "Not a fit for this role" — while the queue, the conversation and the email-review page all show the rules and offer the rule-named decline (D-517 (4)).
 
@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-claimed-review-rules: todo — registered by CEO review (D-7000) — 2026-12-28.
+- REFER-claimed-review-rules: todo — registered by CEO review (D-7100) — 2026-12-28.
