@@ -46,3 +46,4 @@
 ## Status
 
 - EXPLORE-no-match-links-target: in progress — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch agent/queue/explore-no-match-links-target
+- EXPLORE-no-match-links-target: done — 80c774971 — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch agent/queue/explore-no-match-links-target; `Explore.tsx:443,814,815` three inline anchors gain `g-hit` (44px ::after hit expansion, desktop visual boxes unchanged); red-first `explore.test.tsx` 4 failed / 85 passed before and 89/89 after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; local Vite dev server probe (VITE_COMPANY_TYPEAHEAD=true, mocked API) at 390x844 and 1280x900 shows the three links carrying `g-hit` with effective 44px hit area and the desktop boxes unchanged (324x20, 119.3x16); live readback after deploy unverified.
