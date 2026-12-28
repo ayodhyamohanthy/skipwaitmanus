@@ -71,7 +71,7 @@ import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
 import { creditLedgerQuerySchema, creditLedgerResponseSchema, type CreditLedgerEntry } from "../shared/creditLedger";
 import type { ReferrerAccessResponse } from "../shared/referrerAccess";
-import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
@@ -480,7 +480,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   app.use(async (req, res, next) => {
     if (!workflowPrefixes.some(prefix => req.path === prefix || req.path.startsWith(`${prefix}/`))) return next();
     const startedAt = Date.now();
-    const identity = await deps.resolveIdentity(req).catch(() => undefined);
+    // The session gate runs before this router and already resolved the identity for a route it guards; reuse it.
+    const gated = res.locals[REFERRER_GATE_IDENTITY_LOCAL] as Awaited<ReturnType<typeof deps.resolveIdentity>> | undefined;
+    const identity = gated ?? await deps.resolveIdentity(req).catch(() => undefined);
     if (!identity) return next();
     const route = normalizedWorkflowRoute(req.path);
     res.once("finish", () => {
@@ -1488,7 +1490,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
-      const identity = await deps.resolveIdentity(req);
+      // The session gate resolved this identity for the same request; resolving it again cost a second session and
+      // user read per access check (Sentry names both). Fall back to resolving only when no gate ran.
+      const gated = res.locals[REFERRER_GATE_IDENTITY_LOCAL] as Awaited<ReturnType<typeof deps.resolveIdentity>> | undefined;
+      const identity = gated ?? await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
       const body = await loadAccess(identity.account.id);
       // BUG-3154/BUG-3347: only the home's separate-endpoint fallback asks for the availability verdicts.

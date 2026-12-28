@@ -218,6 +218,11 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
                 <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
                 {settings.isPending ? (
                   <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
+                ) : settings.isError ? (
+                  <div className="mt-4">
+                    <p role="alert" className={alertClass}>{settings.error.message || "We could not load your referrer settings."}</p>
+                    <div className="mt-3"><GoalButton variant="outline" busy={settings.isFetching} busyLabel="Trying again…" onClick={() => { void settings.refetch(); }}>Try again</GoalButton></div>
+                  </div>
                 ) : domain ? (
                   <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
                 ) : (
@@ -364,7 +369,9 @@ export default function GoalReferrer() {
   const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
   const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
   // D-2200: a signed-out colleague opening a valid coverage invite link sees the invitation before signing in.
-  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && Boolean(safeInviteCode);
+  // D-2901: the colleague invite link carries only a company, so a valid company with no invite code shows it too;
+  // a supplied code that fails validation keeps the generic page (D-2200).
+  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && (!inviteCode || Boolean(safeInviteCode));
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -542,7 +549,7 @@ export default function GoalReferrer() {
         ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} />
         : <GoalOverview nextHref={doorHref} inviteCompany={signedOutInvite ? safeInviteCompany : undefined} />;
       if (!signedOutInvite) return signedOut;
-      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode} /></div>{signedOut}</>;
+      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode || undefined} /></div>{signedOut}</>;
     }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;

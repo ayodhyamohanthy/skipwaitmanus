@@ -438,12 +438,28 @@ describe("REFER-coverage-invite-signed-out: a valid coverage invite shows the in
     expect(screen.queryByText("Help when the fit feels right.")).toBeNull();
   });
 
+  it("renders the invitation banner and a company next step for the company-only colleague invite link (D-2901)", async () => {
+    search.value = "company=acme.com";
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /Preview incoming referral requests/ })).toBeNull();
+    expect(screen.getByText("Help at acme.com, on your terms.")).toBeTruthy();
+    expect(screen.getByText(/Verify your work email at acme.com to choose whether to help with referral requests there/)).toBeTruthy();
+    const next = screen.getByRole("link", { name: /Verify your work email at acme.com/ });
+    expect(next.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com");
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com");
+    expect(screen.queryByText("Help when the fit feels right.")).toBeNull();
+  });
+
   it.each([
     ["bare /referrer", ""],
     ["a company with no dot", "company=acme&invite=abc123"],
     ["an unsafe company value", "company=javascript:alert(1)&invite=abc123"],
     ["an invite code with a slash", "company=acme.com&invite=bad%2Fcode"],
-    ["a company with no invite", "company=acme.com"],
   ])("keeps the generic signed-out page for %s", async (_label, query) => {
     search.value = query;
     authState.isSignedIn = false;

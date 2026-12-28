@@ -6,7 +6,7 @@
 // Data, actions and copy all come from the existing thread model; nothing new
 // is invented here. Referrer-side variants stay on the kit page (W4).
 import { ArrowLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
@@ -32,6 +32,10 @@ import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
+
+// ASK-conversation-coverage-invite (D-2900, D-1004): the same company-coverage invite sheet /requests
+// uses, lazy-loaded like MyRequests.tsx:20 so it stays out of the conversation's first paint.
+const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -144,6 +148,7 @@ export function SeekerConversation(props: Props) {
   const sent = formatDay(request.createdAt === null ? "" : typeof request.createdAt === "number" ? new Date(request.createdAt) : request.createdAt);
   const line = nextLine(request, company, unknown);
   const canWithdraw = request.status === "pending" && (request.referrerId === null || request.heldForReferrer === true || request.unclaimedAssignment === true);
+  const coverageInviteCode = request.coverageInviteCode?.trim() ?? "";
   const closedFor = ["Declined", "Expired", "Withdrawn"].includes(stage);
   // ENTRY-live-pages (D-891): an accepted or referred seeker can share proof of the referral.
   const proofEligible = ["Accepted", "Referred", "Interviewing", "Offer", "Hired"].includes(stage);
@@ -207,8 +212,16 @@ export function SeekerConversation(props: Props) {
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw request</GoalButton> : null}
-          {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
-          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
+          {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner.
+              ASK-conversation-coverage-invite (D-2900, D-1004): when the request carries the caller's own company-coverage
+              invitation code, show the company invite (/requests' CoverageInviteSheet); otherwise keep the /share link. */}
+          {canWithdraw && confirm !== "withdraw" ? (
+            coverageInviteCode ? (
+              <Suspense fallback={null}><CoverageInviteSheet companyName={company} companyDomain={request.companyDomain} coverageInviteCode={coverageInviteCode} /></Suspense>
+            ) : (
+              <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton>
+            )
+          ) : null}
           {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
           {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share proof</Link> : null}
           {laterMilestones.map(m => (
