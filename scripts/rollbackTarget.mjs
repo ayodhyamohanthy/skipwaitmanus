@@ -240,7 +240,7 @@ async function main() {
     const result = await runWebGate({
       gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN }),
       intent, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "",
-      sleep: sleepMs, intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 30) * 1000,
+      sleep: sleepMs, intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     });
     const verdict = `WEB RECOVERY GATE ${result.ok ? "PASS" : "REFUSED"}: ${plain(env.RECOVERY_COMMIT) || "<no commit>"} — ${result.reason}`;
     const record = `Web recovery requested by ${plain(env.GITHUB_ACTOR)}, run ${plain(env.GITHUB_RUN_ID)} attempt ${plain(env.GITHUB_RUN_ATTEMPT)}: target ${plain(env.RECOVERY_COMMIT)}, workflow commit ${plain(env.GITHUB_SHA)}, reason: ${plain(env.RECOVERY_REASON)}`;
