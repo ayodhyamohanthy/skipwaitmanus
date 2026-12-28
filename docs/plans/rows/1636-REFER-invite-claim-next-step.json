@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-invite-claim-next-step.md",
   "tier": 2,
   "lane": "refer-invite-claim-next-step",
-  "branch": "agent/queue/refer-invite-claim-next-step",
+  "branch": "agent/queue/refer-invite-claim-next-step-20261228",
   "status": "todo",
   "syncedTo": "D-1384",
   "dependsOn": [],

@@ -70,7 +70,7 @@ describe("My asks withdraw entry point", () => {
     stubRequestsFetch([claimed(21), claimed(22), { ...claimed(23), unclaimedAssignment: true }], full);
     renderPage();
     const lead = await screen.findByText(/All 3 slots are in use\./);
-    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer, withdraw an ask, or get more slots with Momentum (15).");
+    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer, withdraw a request, or get more slots with Momentum (15).");
   });
 
   it("does not offer withdrawing when every open ask was picked up", async () => {
