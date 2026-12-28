@@ -1,6 +1,6 @@
 # ADMIN-funnel-drafted-share-copy: the funnel footnote says percentages start at “Seen” while “Drafted a request” shows one
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1409.md) · `agent/queue/admin-funnel-drafted-share-copy` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1423.md) · `agent/queue/admin-funnel-drafted-share-copy` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder reads the activation funnel and sees "Drafted a request — 4 — 80%" above "Seen by a verified referrer", with a footnote that says percentages only start at "Seen" and are a share of the previous request step. The drafted percentage is actually drafted accounts over the Signed in count, and nothing on the panel says so.
 
@@ -15,7 +15,7 @@
 
 - **`client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`** — replace the footnote at `:138` with a sentence that says truthfully that the "Drafted a request" percentage is a share of the "Signed in" count and that from "Seen" onward each percentage is a share of the previous request step. Keep the panel subtitle's drafted-source sentence, the step table, `stepRate`, counts and percentages unchanged.
 - **`client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`** (red first) — pin the new footnote text on the rendered panel; keep the measured-drafted (80%) and not-measured cases green.
-- **`docs/plans/ADMIN-funnel-drafted-share-copy.md`** and **`docs/plans/rows/1655-ADMIN-funnel-drafted-share-copy.json`** — row state only.
+- **`docs/plans/ADMIN-funnel-drafted-share-copy.md`** and **`docs/plans/rows/1663-ADMIN-funnel-drafted-share-copy.json`** — row state only.
 
 **Not in scope:** no change to `shared/activationFunnel.ts`, the builder, `stepRate`, the counts, the percentages, the API shape, the panel subtitle, or any server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order rule.
 
@@ -36,8 +36,9 @@
 ## Sources
 
 - Code on main `17c2c4650`: `shared/activationFunnel.ts:36-44,248-270,328-362`; `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:50-54,120,132-138`; `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx:865-877`; `docs/plans/ADMIN-funnel-ask-drafted.md:36`.
-- Packets and decisions: D-054, D-937, D-1325, D-1365, D-1409, D-153, D-437, D-434, D-200, D-085, D-515.
+- Packets and decisions: D-054, D-937, D-1325, D-1365, D-1423, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- ADMIN-funnel-drafted-share-copy: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `17c2c4650`; no implementation yet.
+- ADMIN-funnel-drafted-share-copy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/admin-funnel-drafted-share-copy
+- ADMIN-funnel-drafted-share-copy: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — PR #6257; the funnel footnote now reads "The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step."; red-first test f8497259c failed (footnote absent), fix 7af12ae4f; focused flowHealth 55/55, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; live readback pending release.

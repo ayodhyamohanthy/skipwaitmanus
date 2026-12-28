@@ -150,4 +150,13 @@ describe("goal /for-companies (D-048-p3-for-companies)", () => {
     renderPage();
     expect(screen.queryByRole("link", { name: "Claim your company page" })).toBeNull();
   });
+
+  it("keeps /for-companies in the header Sign in destination", () => {
+    stubDirectory("ok");
+    renderPage(<GoalForCompanies />);
+    const header = document.querySelector("header");
+    const signIn = Array.from(header?.querySelectorAll("a") ?? []).find(anchor => anchor.textContent?.trim() === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Ffor-companies");
+    cleanup();
+  });
 });

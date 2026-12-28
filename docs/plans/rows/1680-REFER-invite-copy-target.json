@@ -1,0 +1,20 @@
+{
+  "id": "REFER-invite-copy-target",
+  "title": "On /invite?mode=invite the icon-only Copy invitation link / Share invitation link button is 38x44 on a phone, below the 44x44 rule: GoalInvite.tsx:138 renders GoalButton variant ghost size xs with only a 16px icon child, GoalButton SIZES.xs is h-8 px-2.5 plus phone max-gdesk:h-11 and has no minimum width or g-hit, so 16 + 2x10 padding + 2 border = 38px wide (D-1470, D-1350, D-1364, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-invite-copy-target.md",
+  "tier": 2,
+  "lane": "refer-invite-copy-target",
+  "branch": "agent/queue/refer-invite-copy-target",
+  "status": "done",
+  "syncedTo": "D-1470",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/invite/GoalInvite.tsx",
+    "client/src/pages/goal/invite/goalInvite.test.tsx",
+    "docs/plans/REFER-invite-copy-target.md",
+    "docs/plans/rows/1680-REFER-invite-copy-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-1350, D-1364, D-437, D-153, D-434, D-200), 28 Dec 2026, main 83e578262; local e2e server dist/index.js on the current client, seeded verified referrer qa.referrer@acme.example, signed in, 390x844 and 1280x900. client/src/pages/goal/invite/GoalInvite.tsx:138 renders the personal invite link's copy/share action as an icon-only <GoalButton variant=\"ghost\" size=\"xs\" aria-label={canShare ? \"Share invitation link\" : \"Copy invitation link\"} onClick={() => { void shareOrCopy(); }}> with a single h-4 w-4 icon child (Share2/Copy/Check) inside the link field row (:135-139). client/src/components/goal/GoalButton.tsx SIZES.xs = \"h-8 px-2.5\", touch default phone height \"max-gdesk:h-11\" (44px), no min width; px-2.5 is 10px each side and the border 2px, so 16 + 20 + 2 = 38px wide; the button has no g-hit class and no max-gdesk:min-w-11. Measured signed in (headless Chromium has no navigator.share so the label is Copy invitation link): 38x44 at 390x844 (width 38 < 44, height 44, g-hit false) and 38x32 at 1280x900 (desktop box unchanged). docs/design/DEVICE_PRINCIPLES.md section 1 rule 2: Every interactive target at least 44x44, including chips, icon buttons, the currency toggle and anything inside a list row; Check: measure each target's box on the route; every one is >= 44x44 CSS px. Report the count. /invite?mode=invite is the referrer-network page whose one next step is Send your personal link. (:126-130); D-1364 already gave the page's Back to referrer home link (:160) a 44px phone target, and the copy/share icon button is the remaining sub-44px box on the page. Not covered: no row, packet, decision or open PR names the invite copy/share button's target size; REFER-setup-controls-targets (D-1364) fixed only the invite Back link; REFER-journey-touch-targets (D-1350) names other pages; REFER-invite-mode-shell-entry (D-1391) is the shell header/give links on the same route; REFER-invite-claim-next-step is the /r/:token claim outcome; REFER-home-verify-inline-targets (D-1360) is referrer-home and /verify. Fix per packet docs/plans/REFER-invite-copy-target.md: in GoalInvite.tsx:138 give the icon-only copy/share GoalButton a minimum 44x44 phone box (e.g. max-gdesk:min-w-11 keeping max-gdesk:h-11, or max-gdesk:size-11 max-gdesk:px-0; g-hit acceptable if the expanded box is proven) while keeping the 1280 desktop 38x32 box, aria-label (Share/Copy by capability), icon states, shareOrCopy behaviour and every other control unchanged; red-first class pin in client/src/pages/goal/invite/goalInvite.test.tsx; no copy, link, route, API, server, schema, migration, switch, env key, dependency, price, money, login rule, identity, privacy, legal text or ranking-order change."
+}

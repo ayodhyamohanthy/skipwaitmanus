@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfaceLocation, isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -36,6 +36,43 @@ describe("isReferrerSurfacePath", () => {
 
   it("keeps the work-email sign-in href unchanged", () => {
     expect(referrerSignInHref()).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+});
+
+// REFER-invite-mode-shell-entry (D-1391): /invite is shared for its seeker request panel (mode=request,
+// the default) but invite mode is the referrer-network "Invite someone inside." page; the shell must
+// classify it as a referrer surface only with the exact mode=invite query.
+describe("isReferrerSurfaceLocation (D-1391)", () => {
+  it("treats /invite with mode=invite as a referrer surface", () => {
+    expect(isReferrerSurfaceLocation("/invite", "?mode=invite")).toBe(true);
+    expect(isReferrerSurfaceLocation("/invite", "mode=invite")).toBe(true);
+  });
+
+  it("keeps /invite without the invite mode a shared surface", () => {
+    expect(isReferrerSurfaceLocation("/invite", "")).toBe(false);
+    expect(isReferrerSurfaceLocation("/invite", "?mode=request")).toBe(false);
+    expect(isReferrerSurfaceLocation("/invite", "?mode=invite-other")).toBe(false);
+  });
+
+  it("keeps the path-only referrer surfaces true for any location and other paths false", () => {
+    expect(isReferrerSurfaceLocation("/queue", "?request=7")).toBe(true);
+    expect(isReferrerSurfaceLocation("/referrer", "?mode=invite")).toBe(true);
+    expect(isReferrerSurfaceLocation("/explore", "?mode=invite")).toBe(false);
+  });
+});
+
+describe("referrerDoorReturnTo invite mode (D-1391)", () => {
+  it("keeps /invite?mode=invite through the door", () => {
+    expect(referrerDoorReturnTo("/invite?mode=invite")).toBe("/invite?mode=invite");
+  });
+
+  it("drops any other query parameter on /invite?mode=invite", () => {
+    expect(referrerDoorReturnTo("/invite?mode=invite&next=//evil.com")).toBe("/invite?mode=invite");
+    expect(referrerDoorReturnTo("/invite?next=https%3A%2F%2Fevil.example&mode=invite")).toBe("/invite?mode=invite");
+  });
+
+  it.each(["/invite", "/invite?mode=request", "/invite?mode=INVITE", "/invite?view=invite", "/invite?mode=invite%20"])("falls back to the setup path for %s", value => {
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
   });
 });
 
@@ -192,7 +229,7 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
 // REFER-page-header-return (D-1375): the header Sign in on the remaining referrer pages keeps the
 // page through the employer-policy door, matching each page's own signed-out CTA.
 describe("referrer page header return (D-1375)", () => {
-  const PAGES = ["/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/verified-history", "/drives/new", "/post-opportunity", "/queue"] as const;
+  const PAGES = ["/referrer-home", "/referrer/impact", "/referrer/find-candidates", "/referrer/wall-link", "/verified-history", "/drives/new", "/post-opportunity", "/queue"] as const;
 
   it.each(PAGES)("both helpers keep %s with its query and hash dropped", page => {
     expect(referrerPageReturnTo(page)).toBe(page);
@@ -220,7 +257,6 @@ describe("referrer page header return (D-1375)", () => {
     "/verify?invite=bad%20code",
     "/queue/other",
     "/referrer-home/extra",
-    "/referrer/wall-link",
     "//evil.com/referrer-home",
     "https://evil.com/referrer/impact",
     "javascript:alert(1)",
@@ -273,5 +309,28 @@ describe("verify link return target (D-1362)", () => {
   it("leaves referrerPageReturnTo's request-only rule unchanged for a /verify path", () => {
     expect(referrerPageReturnTo("/verify?invite=r7-abcd1234")).toBe("/referrer-setup");
     expect(referrerPageReturnTo("/verify?company=acme.com&returnTo=%2Freferrer%3Frequest%3D901")).toBe("/referrer-setup");
+  });
+});
+
+// REFER-wall-link-header-return (D-1389): the header Sign in on /referrer/wall-link keeps the page
+// through the employer-policy door, matching the page's own signed-out CTA.
+describe("referrer wall-link page return (D-1389)", () => {
+  it("both helpers keep /referrer/wall-link with its query and hash dropped", () => {
+    expect(referrerPageReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link?x=1")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link?x=1#y")).toBe("/referrer/wall-link");
+    expect(referrerPageReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+    expect(referrerDoorReturnTo("/referrer/wall-link#y")).toBe("/referrer/wall-link");
+  });
+
+  it.each([
+    "//evil.com/referrer/wall-link",
+    "https://evil.com/referrer/wall-link",
+    "javascript:alert(1)",
+    "",
+  ])("falls back for unsafe value %j", value => {
+    expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
+    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
   });
 });

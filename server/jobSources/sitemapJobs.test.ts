@@ -300,3 +300,44 @@ describe("entity decoding is one pass and names the double-encoded shape", () =>
     expect(decodeEntities("x&amp;amp;amp;lt;y")).not.toBe("x<y");
   });
 });
+
+// JOBS-sitemap (owner, 28 Dec 2026): two defects the live feed showed and the tests could not, because the tests used
+// synthetic URLs and synthetic pages. Read on the served build at 04:11 IST: 40 Capgemini jobs, every one with
+// locations: [], and an applyUrl carrying XML escaping -
+// https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&amp;-Audience-Manager/1443120833/
+// A sitemap <loc> is XML-escaped, and the reader decoded the title but not the URL.
+const ESCAPED_LOC = "https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&amp;-Audience-Manager/1443120833/";
+const DECODED_LOC = "https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&-Audience-Manager/1443120833/";
+
+describe("a sitemap <loc> is XML-escaped, and the posting page states its place", () => {
+  const xml = `<urlset><url><loc>${ESCAPED_LOC}</loc></url></urlset>`;
+
+  it("decodes a loc's XML escaping, so the apply link is the URL the server serves", () => {
+    expect(parseSitemapLocs(xml)).toEqual([DECODED_LOC]);
+    expect(jobUrlsForHost(parseSitemapLocs(xml), "careers.capgemini.com")).toEqual([DECODED_LOC]);
+  });
+
+  it("carries the decoded URL into the catalog job, through the whole chain from the sitemap", () => {
+    const facts = { title: "Customer Data & Audience Manager", country: null, location: "Navi Mumbai, IN", postedAt: null };
+    // The chain the reader actually runs: sitemap XML -> locs -> same-host posting URLs -> catalog job.
+    const [url] = jobUrlsForHost(parseSitemapLocs(xml), "careers.capgemini.com");
+    expect(sitemapJobOf(url, facts)?.applyUrl).toBe(DECODED_LOC);
+    expect(sitemapJobOf(url, facts)?.applyUrl).not.toContain("&amp;");
+  });
+
+  it("reads the place the posting page states, from the two pages measured on 27 Dec", () => {
+    const page = (address: string) => `<html><head><title>Role Job Details | Capgemini</title>`
+      + `<meta itemprop="streetAddress" content="${address}"></head><body></body></html>`;
+    expect(parseSitemapJobPage(page("Navi Mumbai, IN"))?.location).toBe("Navi Mumbai, IN");
+    expect(parseSitemapJobPage(page("Diegem, BE"))?.location).toBe("Diegem, BE");
+    const facts = parseSitemapJobPage(page("Navi Mumbai, IN"))!;
+    expect(sitemapJobOf(DECODED_LOC, facts)?.locations).toEqual(["Navi Mumbai, IN"]);
+  });
+
+  it("decodes an escaped place, and still refuses to store a bare number as a location", () => {
+    const page = (address: string, spans = "") => `<html><head><title>Role Job Details | Capgemini</title>`
+      + `<meta itemprop="streetAddress" content="${address}"></head><body>${spans}</body></html>`;
+    expect(parseSitemapJobPage(page("Navi Mumbai &amp; Pune, IN"))?.location).toBe("Navi Mumbai & Pune, IN");
+    expect(parseSitemapJobPage(page("", '<span class="rtltextaligneligible">India</span><span class="rtltextaligneligible">| 600148</span>'))?.location).toBeNull();
+  });
+});

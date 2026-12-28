@@ -17,6 +17,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { GoalButton, GoalField, GoalNextStep } from "@/components/goal";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { EMPLOYER_PLANS, employerPlanPriceLabel } from "@/components/employer/employerPlans";
 import { REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -133,7 +134,7 @@ export default function GoalForCompanies() {
   useGoalPageTitle("forCompanies");
   return (
     <div data-goal-page="for-companies">
-      <GoalStaticFrame>
+      <GoalStaticFrame signInHref={staticSignInHref("/for-companies")}>
         <div className="grid gap-6">
           <section className="border border-g-hairline bg-g-surface p-5 gdesk:p-6">
             <p className="text-g-meta text-g-ink-3">For employers</p>

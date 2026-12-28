@@ -216,6 +216,14 @@ jobs:
             # still does not resolve, the classifier keeps the read substantive.
             git fetch --no-tags --unshallow origin "$BASE_SHA" "$HEAD_SHA" || true
           fi
+          # PROCESS-decision-id-assign-converge: scripts/decisionIdAssign.test.ts reads `git ls-tree origin/main`.
+          # A fetch by sha creates no refs/remotes/origin/main, so in a pull request that read threw and the test's
+          # catch returned early - the guard passed on every pull request that introduced a D-PENDING file and only
+          # ever failed on main, after the file had landed. On a push the checkout's own origin/main is the tip and
+          # is already right; on a pull request origin/main means the base this branch will merge into.
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git update-ref refs/remotes/origin/main "$BASE_SHA"
+          fi
       - name: Classify the change from the pinned diff
         id: classify
         env:

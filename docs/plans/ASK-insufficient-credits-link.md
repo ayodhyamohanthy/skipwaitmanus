@@ -45,4 +45,4 @@
 
 ## Status
 
-- ASK-insufficient-credits-link: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay), 28 Dec 2026, main `17c2c4650`.
+- ASK-insufficient-credits-link: done — DeepSeek V4.1 Flash 1214 · 70a5 — 2026-12-28 — branch agent/queue/ask-insufficient-credits-link, [PR #6250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6250) merged as `7ff2a3fdb`: `parseInsufficientCredits` in `askApi.ts`; `useAskComposer.tsx` `send()` renders the server sentence with a `See Plans` link to `/plans`; red-first tests in `askApi.test.ts`, `askCta.test.tsx`, `exploreDrawer.test.tsx` (3 new assertions failed before, 38 tests pass after); `pnpm check` 0, token audit / migration lint / deploy triggers OK, `pnpm build` exit 0; required checks green on the exact head (e2e shard 4/4 pending at merge).

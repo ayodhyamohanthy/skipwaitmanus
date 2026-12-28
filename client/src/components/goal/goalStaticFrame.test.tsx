@@ -50,6 +50,12 @@ describe("GoalStaticFrame", () => {
     expect(referrer).not.toContain('href="/sign-in"');
   });
 
+  it("renders a static page destination passed as signInHref", async () => {
+    const { staticSignInHref } = await import("@/lib/staticSignInHref");
+    const html = renderToStaticMarkup(<GoalStaticFrame signInHref={staticSignInHref("/about")}><p>body</p></GoalStaticFrame>);
+    expect(html).toContain('href="/sign-in?returnTo=%2Fabout"');
+  });
+
   it("uses goal tokens only (no hex literals in the frame source)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");

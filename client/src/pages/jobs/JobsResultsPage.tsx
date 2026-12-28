@@ -24,6 +24,7 @@ import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, jobsResult
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { readJobPagePreload } from "./jobPagePreload";
 import { applySeo } from "@/lib/seo";
+import { markTitleWritten } from "@/lib/pageTitle";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import { QuietBoundary } from "@/components/app-states/QuietBoundary";
 import { lazyWithReload } from "@/lib/lazyWithReload";
@@ -205,6 +206,13 @@ export default function JobsResultsPage() {
   useEffect(() => {
     if (onJobPath) return;
     applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
+  }, [onJobPath]);
+  // JOBS-phone-job-title (D-1394): the phone GoalAppShell captures the title-write version when it renders and
+  // replaces the page's head with its "Roles" fallback unless a write lands before its passive effect runs.
+  // This page renders the shell itself, so its own passive effect would run too late after the shell's; a
+  // layout effect flush runs before passive effects and marks the worker's role title as written for this commit.
+  useLayoutEffect(() => {
+    if (onJobPath) markTitleWritten();
   }, [onJobPath]);
   // D-514/D-1122: a /jobs visit with no location in its link starts in the seeker's saved location, or their
   // country when they never chose one; a link that names a location, or any filter change, wins. A place the

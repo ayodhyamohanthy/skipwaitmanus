@@ -9,6 +9,7 @@ import {
   devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
 } from "./DeviceAutoPrompt";
 import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
+import { toast } from "sonner";
 
 const trackSignupComplete = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/journeyEvents", async importOriginal => {
@@ -541,5 +542,42 @@ describe("D-510 device prompt orchestration", () => {
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
     listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "cancel_called" });
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
+  });
+});
+
+// D-1451 (AUTH-device-prompt-fallback-return): the default failure toast's "Other ways to sign in"
+// keeps the seeker's validated destination through sign-in.
+describe("One Tap failure toast keeps the destination (D-1451)", () => {
+  async function failureToastAction(pathname: string, search: string) {
+    const { storage } = fixture();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
+    const toastError = vi.spyOn(toast, "error").mockImplementation(() => "toast-id" as never);
+    const navigate = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, pathname, search, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    const call = toastError.mock.calls.at(-1);
+    const action = call?.[1] as { action?: { label?: string; onClick?: () => void } } | undefined;
+    expect(action?.action?.label).toBe("Other ways to sign in");
+    action?.action?.onClick?.();
+    return { navigate, message: call?.[0] };
+  }
+
+  it("navigates to /sign-in with an /explore company page kept", async () => {
+    const { navigate, message } = await failureToastAction("/explore/acme", "?tab=jobs");
+    expect(message).toBe("Google sign-in is not available right now.");
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore%2Facme%3Ftab%3Djobs");
+  });
+
+  it("navigates to /sign-in with the /explore search kept", async () => {
+    const { navigate } = await failureToastAction("/explore", "?q=stripe");
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore%3Fq%3Dstripe");
+  });
+
+  it("keeps the safe /explore default on the home page", async () => {
+    const { navigate } = await failureToastAction("/", "");
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore");
   });
 });

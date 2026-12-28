@@ -50,6 +50,14 @@ describe("company access UI", () => {
     expect(screen.getByText("Page not available")).toBeTruthy();
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it("keeps /company/claim in the header Sign in destination on the claim page and the flag-off page", () => {
+    render(<CompanyClaim />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fcompany%2Fclaim");
+    cleanup();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "false");
+    render(<CompanyClaim />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fcompany%2Fclaim");
+  });
   it("shows the min-three privacy boundary and sends only a work email", async () => {
     const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ sent: true }) })); vi.stubGlobal("fetch", fetcher);
     render(<CompanyClaim />);

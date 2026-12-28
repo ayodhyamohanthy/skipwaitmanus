@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-read-robots-public-reads",
   "branch": "agent/queue/agent-read-robots-public-reads",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1371",
   "dependsOn": [],
   "epic": "ROADMAP",
