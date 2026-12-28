@@ -44,4 +44,5 @@
 
 ## Status
 
-- REFER-email-review-decision-error-title: todo — registered by CEO review (D-3101) — 2026-12-28.
+- REFER-email-review-decision-error-title: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · f0a0 — 2026-12-28 — branch agent/queue/refer-email-review-decision-error-title.
+- REFER-email-review-decision-error-title: done — dc62e2ea8 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · f0a0 — 2026-12-28 — branch agent/queue/refer-email-review-decision-error-title; `GoalEmailReviewAction.tsx` error-state `h1` is `decisionFailed ? "We could not record your decision" : "Review link unavailable"`, keeping the alert, note, Try again and Open My Company Inbox unchanged; red-first `goalEmailReview.test.tsx` failed on the old heading (`expected 'Review link unavailable' to be 'We could not record your decision'`) then 19/19 pass; `pnpm check`, token audit, migration lint, deploy triggers, `pnpm build` pass on the branch merged with `origin/main`; Playwright readback of the built bundle at 390x844 and 1280x900: decision POST 500 shows `h1` "We could not record your decision" with the server's alert, the inbox note, both buttons and 0 overflow, link GET 409 still shows `h1` "Review link unavailable" with no note; full local `vitest run` not completed (511 files, 0 failures, stopped under load; required CI covers it).

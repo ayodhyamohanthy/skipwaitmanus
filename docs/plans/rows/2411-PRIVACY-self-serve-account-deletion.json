@@ -6,7 +6,7 @@
   "tier": 1,
   "lane": "privacy-self-serve-account-deletion",
   "branch": "agent/queue/privacy-self-serve-account-deletion",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2023",
   "dependsOn": [],
   "epic": "ROADMAP",

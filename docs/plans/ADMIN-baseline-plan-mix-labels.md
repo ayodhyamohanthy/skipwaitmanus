@@ -42,3 +42,4 @@
 
 - ADMIN-baseline-plan-mix-labels: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-baseline-plan-mix-labels-20261228
 - ADMIN-baseline-plan-mix-labels: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d02a — 2026-12-28 — branch agent/queue/admin-baseline-plan-mix-labels
+- ADMIN-baseline-plan-mix-labels: done — ceefb1a57 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2da5 — 2026-12-28 — D-986 verification re-sync of PR #6563 (merged, 18 checks pass, 2 skipped): merged tree renders `billingPlanLabel(row.plan)` at GoalFlowBaselinePanel.tsx:92 with pins at flowHealth.goal.test.tsx:445-455 and adminFlowHealth.test.tsx:94-95, focused vitest 72/72 passed; owned-files-only diff, no server/API/switch/money/privacy/legal change; no live admin-session capture (packet names no live acceptance leg).
