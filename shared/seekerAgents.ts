@@ -1212,6 +1212,14 @@ export const AGENT_ERROR = {
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
   shareCardScope: "This agent cannot manage your win share link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): changing the person's public referrals link needs the `send` scope. */
+  wallLinkScope: "This agent cannot change your public link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the body is not the strict public-link settings shape. */
+  wallLinkInvalid: "Check your public link settings and try again",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the person has no verified work email, so there is no public link to manage. */
+  wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
+  wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
