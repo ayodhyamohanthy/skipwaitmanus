@@ -46,4 +46,4 @@
 
 ## Status
 
-- ASK-conversation-coverage-invite: registered — DeepSeek V4.1 Flash 1214 · 724d — 2026-12-28 — branch docs/ceo-review-ask-conversation-coverage-invite-20261228
+- ASK-conversation-coverage-invite: in progress — DeepSeek V4.1 Flash · 3f0a — 2026-12-28 — branch agent/queue/ask-conversation-coverage-invite
