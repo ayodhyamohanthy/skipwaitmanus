@@ -49,3 +49,4 @@
 ## Status
 
 - ONBOARDING-done-skips-step: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 391f — 2026-12-28 — branch docs/ceo-review-onboarding-done-skips-step-20261228
+- ONBOARDING-done-skips-step: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 6c3d — 2026-12-28 — branch agent/queue/onboarding-done-skips-step — Done advances past the active step to the next unfinished item or the ready section (`advance` + `READY_SECTION`; `edit()` pins the step being edited); red-first tests in `onboardingGoal.test.tsx` (3 failed before, 17/17 + 13/13 profileSetup pass); `pnpm check`, `design-token-audit`, `lint-deploy-migrations`, `check-deploy-triggers`, `pnpm build` pass; 390/1280 probe OK; [PR #6703](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6703) open, landing held by red live release (D-212)
