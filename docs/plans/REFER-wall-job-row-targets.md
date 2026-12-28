@@ -1,6 +1,6 @@
 # REFER-wall-job-row-targets: the "Roles you refer for" job rows' tick and job link are 20 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4251.md) · `agent/queue/refer-wall-job-row-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4601.md) · `agent/queue/refer-wall-job-row-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer opens `/referrer-home` or `/referrer-setup` on a phone and ticks the roles they will refer for in the "Roles you refer for" panel. The tick checkbox is 20x20 and its title label is one 20px text line; the "View job posting" link is a 20px text line. The panel's search input, location select, policy chips, "Show my first name" label and buttons all meet the owner's 44x44 phone target rule; the job row's tick and job link do not.
 
