@@ -127,6 +127,7 @@ export type PublicPage = {
 export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/terms", load: () => import("../client/src/pages/Terms") },
   { route: "/privacy", load: () => import("../client/src/pages/TrustPrivacy") },
+  { route: "/account-deletion", load: () => import("../client/src/pages/AccountDeletion") },
   { route: "/refunds", load: () => import("../client/src/pages/RefundPolicy") },
   { route: "/cancellations", load: () => import("../client/src/pages/CancellationPolicy") },
   { route: "/shipping", load: () => import("../client/src/pages/ShippingPolicy") },

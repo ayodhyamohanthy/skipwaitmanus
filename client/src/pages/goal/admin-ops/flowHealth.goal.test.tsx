@@ -154,7 +154,8 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText("Requests created")).toBeTruthy();
     expect(screen.getByText("128")).toBeTruthy();
     expect(screen.getByText("17")).toBeTruthy();
-    expect(screen.getByText("Pending requests at companies with no available verified employee yet.")).toBeTruthy();
+    expect(screen.getByText("Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found.")).toBeTruthy();
+    expect(screen.queryByText("Pending requests at companies with no available verified employee yet.")).toBeNull();
     expect(screen.queryByText("Pending requests with no employee claim.")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeTruthy();
@@ -175,6 +176,17 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     await screen.findByText("Requests created");
     expect(screen.getByText("Accepted, passed or declined, factually recorded.")).toBeTruthy();
     expect(screen.queryByText("Approved or declined, factually recorded.")).toBeNull();
+  });
+
+  // D-2100 (ADMIN-waiting-coverage-copy): the Waiting for coverage count includes both asks waiting
+  // for an available employee and held asks (an employee was found, the seeker had no credit).
+  it("states what the Waiting for coverage count covers (D-2100)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found.")).toBeTruthy();
+    expect(screen.queryByText("Pending requests at companies with no available verified employee yet.")).toBeNull();
+    expect(screen.getByText("17 waiting for coverage")).toBeTruthy();
   });
 
   // D-1406 (ADMIN-instrumentation-health-window): the panel says what period the three

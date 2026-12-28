@@ -17,10 +17,10 @@
 
 ## What to build (`owns`)
 
-`client/src/pages/Explore.tsx`, `client/src/pages/explore/universalSearch.test.tsx`, this packet and its row file.
+`client/src/pages/Explore.tsx`, `client/src/pages/explore.test.tsx`, this packet and its row file.
 
 - Give the three inline anchors in `Explore.tsx` (`:814` the no-match primary link, `:815` the no-match "Request a company" link, `:443` the directory empty-state "Request a company" link) a 44 px phone hit area (`g-hit`, the same mechanism D-1368 used on the sibling `/explore` links, or `max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center` where an inline-flex box fits), keeping labels, hrefs, the `onClick` prefill save and the desktop boxes unchanged.
-- Red-first tests in `client/src/pages/explore/universalSearch.test.tsx` (the harness that already pins the "See all jobs" `g-hit` link): the no-match line's primary link and "Request a company" link carry the phone hit-area class (fails before); a directory-empty-state case for the `:443` link carries it too; keep the existing no-match, prefill and search cases green.
+- Red-first tests in `client/src/pages/explore.test.tsx` (the harness that already renders the no-match line and the empty state): the no-match line's primary link and "Request a company" link carry the phone hit-area class (fails before); the directory-empty-state "Request a company" link carries it too; keep the existing no-match, prefill and search cases green. (Correction at build: the registration named `universalSearch.test.tsx`, but that file tests `UniversalSearchResults`; the no-match line and empty state are rendered by `Explore.tsx` and tested in `explore.test.tsx`.)
 - **Not in scope:** no change to `universalSearch.ts`, copy, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order; no desktop layout change.
 
 ## 10/10 precheck (D-437)
@@ -32,7 +32,7 @@
 
 ## Acceptance
 
-- Red-first tests in `client/src/pages/explore/universalSearch.test.tsx` fail before (the links have no phone hit-area class) and pass after; the suite stays green.
+- Red-first tests in `client/src/pages/explore.test.tsx` fail before (the links have no phone hit-area class) and pass after; the suite stays green.
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, focused vitest on the file, `pnpm build` and required CI on the exact head pass (D-082).
 - Local fixture probe at 390x844 shows each named link at least 44 px tall (box or `g-hit`); a 1280x900 capture shows the desktop layout unchanged (D-547).
 - No server, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal-text or ranking-order change.
@@ -40,9 +40,10 @@
 ## Sources
 
 - Local Vite dev server probe 28 Dec 2026 at 390x844 and 1280x900 on origin/main `f14fc7825` (mocked API, `VITE_COMPANY_TYPEAHEAD=true`): `/explore?q=zzzznomatch` and the empty-directory state after the "Design" chip.
-- Code on main `f14fc7825`: `client/src/pages/Explore.tsx:443,812-817`; `client/src/pages/explore/universalSearch.ts:67-75`; `client/src/pages/explore/universalSearch.test.tsx:426-430`; `docs/design/DEVICE_PRINCIPLES.md` §1 rule 2.
+- Code on main `f14fc7825`: `client/src/pages/Explore.tsx:443,812-817`; `client/src/pages/explore/universalSearch.ts:67-75`; `client/src/pages/explore.test.tsx:310-320,1081-1090,1283-1296`; `docs/design/DEVICE_PRINCIPLES.md` §1 rule 2.
 - D-1368, D-1193, D-1422, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- EXPLORE-no-match-links-target: registered — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch docs/ceo-review-explore-no-match-links-20261228
+- EXPLORE-no-match-links-target: in progress — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch agent/queue/explore-no-match-links-target
+- EXPLORE-no-match-links-target: done — 80c774971 — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch agent/queue/explore-no-match-links-target; `Explore.tsx:443,814,815` three inline anchors gain `g-hit` (44px ::after hit expansion, desktop visual boxes unchanged); red-first `explore.test.tsx` 4 failed / 85 passed before and 89/89 after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; local Vite dev server probe (VITE_COMPANY_TYPEAHEAD=true, mocked API) at 390x844 and 1280x900 shows the three links carrying `g-hit` with effective 44px hit area and the desktop boxes unchanged (324x20, 119.3x16); live readback after deploy unverified.

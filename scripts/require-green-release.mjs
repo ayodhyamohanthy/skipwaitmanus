@@ -1225,7 +1225,27 @@ const READ_BACKOFF_MS = [250, 1_000];
 // a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
 const retryable = status => status === undefined || status === 429 || status >= 500;
 
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+/**
+ * RELEASE-403-two-things (owner, 28 Dec 2026): a 403 is either a spent installation limit or a missing permission, and
+ * only the first clears on a reset. Tonight we had two 403s on /compare in the same hour from two different identities -
+ * a token with 4,171 reads left and the gate with none - and the refusal line could not tell them apart, so the reader
+ * is named and the body's own message decides which of the two it is.
+ */
+export function describeGitHubFailure({ status, message, headers, reader, path }) {
+  const header = name => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+  const remaining = header("x-ratelimit-remaining");
+  const reset = header("x-ratelimit-reset");
+  const body = typeof message === "string" ? message.trim() : "";
+  const exhausted = /rate limit/i.test(body) || remaining === "0";
+  if (status !== 403 && status !== 429) return `HTTP ${status} for ${path} as ${reader}${body ? ` (${body.slice(0, 160)})` : ""}`;
+  if (exhausted) {
+    const resetsAt = reset && /^\d+$/.test(reset) ? new Date(Number(reset) * 1000).toISOString() : null;
+    return `HTTP ${status} for ${path} as ${reader}: the limit is exhausted${resetsAt ? `, it resets at ${resetsAt}` : ""}${remaining !== null ? ` (x-ratelimit-remaining ${remaining})` : ""}`;
+  }
+  return `HTTP ${status} for ${path} as ${reader}: permission denied, not a limit${body ? ` (${body.slice(0, 160)})` : ""}`;
+}
+
+export function gitHubClient({ apiUrl, repo, token, reader = "the Actions installation token", fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const url = path => `${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`;
   const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) };
   // RELEASE-gate-api-budget (28 Dec 2026): the gate asks the same compare question more than once in one process -
@@ -1239,7 +1259,14 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
   const once = async (path, missingOk) => {
     const res = await fetchImpl(url(path), { headers, signal: AbortSignal.timeout(20_000) });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
+    if (!res.ok) {
+      // The body and the headers are what separate a spent limit from a missing permission; both are read before the
+      // response is thrown away, and the reader is named because two identities can 403 the same endpoint in one hour.
+      let message = "";
+      try { message = (await res.text()).slice(0, 400); } catch { message = ""; }
+      const described = describeGitHubFailure({ status: res.status, message, headers: res.headers, reader, path: path.split("?")[0] });
+      throw Object.assign(new Error(described), { status: res.status });
+    }
     return res.json();
   };
   const get = async (path, { missingOk = false } = {}) => {

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-waiting-coverage-copy",
   "branch": "agent/queue/admin-waiting-coverage-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2100",
   "dependsOn": [],
   "epic": "ROADMAP",
