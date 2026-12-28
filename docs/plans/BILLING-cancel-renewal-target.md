@@ -44,4 +44,4 @@
 
 ## Status
 
-- BILLING-cancel-renewal-target: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-billing-cancel-target-20261228
+- BILLING-cancel-renewal-target: done — DeepSeek V4.1 Flash 1214 · a739 — 2026-12-28 — branch agent/queue/billing-cancel-renewal-target: `GoalBillingPanels.tsx` "Cancel renewal" now carries `g-hit` (44px phone hit area via `::after`, desktop box unchanged 92.8x20); red-first test in `plansGoal.test.tsx` failed before then 31/31; check 0 · token audit OK · migration lint OK · deploy triggers OK · build 0; local dist/public fixture probe 390x844: hit area 92.8x44, 0 targets under 44x44, 0 page errors; 1280x900 box 92.8x20 unchanged; no server/API/schema/env/price change. Commit cf590f3ce.

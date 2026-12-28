@@ -437,6 +437,20 @@ async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expec
   if (!verdict.ok) throw new Error(`${role} no-show warning: ${verdict.reason}`);
 }
 
+/**
+ * Issue #5446 (SEARCH-universal, D-1217): the /explore search field. Production builds with
+ * VITE_COMPANY_TYPEAHEAD=true render a role="combobox" input whose accessible name is "Job title, company or job
+ * link" (type="text", no searchbox role), while the non-typeahead build keeps the searchbox and type="search"
+ * input. Ask for the combobox by its accessible name first and keep the other two as fallbacks; the old
+ * placeholder-only regex (/job title, a company/i) matched neither build, so every real-device run read
+ * search.field=absent and the search step never ran.
+ */
+export function exploreSearchField(page: Page) {
+  return page.getByRole("combobox", { name: /job title, company or job link/i })
+    .or(page.getByRole("searchbox"))
+    .or(page.locator('input[type="search"]')).first();
+}
+
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
 
 /**
@@ -555,8 +569,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
       // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
       // So the search is typed the way a person types it, and the field is read back before the result is expected.
-      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
-        .or(page.locator('input[type="search"]')).first();
+      const searchField = exploreSearchField(page);
       const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
       measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
       for (const attempt of fieldUp ? [1, 2] : []) {
@@ -681,11 +694,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       requestId = body.requestId as number;
       coverageStatus = typeof body?.coverageStatus === "string" ? body.coverageStatus : "unknown";
       measured.taken.push({ name: "ask.coverage_status", value: coverageStatus });
-      // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
-      // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
-      // the heading is reported rather than required - asserting it would fail a send that worked.
-      const confirmation = page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true });
-      measured.taken.push({ name: "ask.confirmation_heading", value: (await confirmation.isVisible({ timeout: 5_000 }).catch(() => false)) ? "visible" : "absent" });
+      // The visible confirmation, not a heading: after a successful send the phone's Explore drawer keeps the sent
+      // view open and renders "Referral request sent to <company>." as a <p> inside its role="status" region
+      // (AskDrawer), beside its shorter dialog title "Referral request sent"; the desktop /ask page renders the same
+      // sentence as an <h1> inside its role="status" region (Ask.tsx). Measure the sentence where both flows render
+      // it, and require it: the locator must match what the rendered page fulfils (D-2115), and a 201 whose sent view
+      // never appears is a real break. So `absent` means the sent view never showed the confirmation within 5 s.
+      const confirmation = page.getByRole("status").getByText("Referral request sent to Wipro.", { exact: true }).first();
+      const confirmationVisible = await confirmation.waitFor({ state: "visible", timeout: 5_000 }).then(() => true).catch(() => false);
+      measured.taken.push({ name: "ask.confirmation", value: confirmationVisible ? "visible" : "absent" });
+      if (!confirmationVisible) {
+        throw new Error("the send answered 201 with a request id, but the sent view never showed \"Referral request sent to Wipro.\" in its status region within 5 s");
+      }
     });
 
     // The composer's own numbers, taken before the send navigates away from it.
