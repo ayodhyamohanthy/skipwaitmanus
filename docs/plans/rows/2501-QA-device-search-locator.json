@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-device-search-locator",
   "branch": "agent/queue/qa-device-search-locator",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2024",
   "dependsOn": [],
   "epic": "ROADMAP",
