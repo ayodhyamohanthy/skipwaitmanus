@@ -121,6 +121,8 @@ export type JobCatalogRouteDeps = {
    * read, and time in the whole handler. Logged, never exposed in the response.
    */
   logJobsTiming?: (line: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }) => void;
+  /** How slow a read must be to earn a line. Defaults to JOBS_TIMING_SLOW_MS; tests set it to prove both directions. */
+  jobsTimingSlowMs?: number;
 };
 
 /**
@@ -264,7 +266,14 @@ function newestFirst(a: StoredCatalogJob, b: StoredCatalogJob): number {
   return b.id - a.id;
 }
 
-/** The default marker sink: one structured line per jobs read, logged and never returned. */
+/**
+ * JOBS-route-timing: a jobs read slower than this earns a line. The gate is the point - this is the busiest read on the
+ * site, so a line per request would be log volume we pay for and noise that buries the lines worth reading. Gated this
+ * way the log is self-selecting: it appears exactly when a read was slow, and stays silent otherwise.
+ */
+export const JOBS_TIMING_SLOW_MS = 750;
+
+/** The default marker sink: one structured line for a slow jobs read, logged and never returned. */
 function defaultJobsTiming(line: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }) {
   console.info("[JobsTiming]", line);
 }
@@ -404,11 +413,14 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);
-      (deps.logJobsTiming ?? defaultJobsTiming)({
-        slug: company.slug, place: preferLocation || location || null,
-        queryMs: Math.round(queryMs), totalMs: Math.round(performance.now() - handlerStartedAt),
-        jobs: filtered.length, source: source.status,
-      });
+      const totalMs = Math.round(performance.now() - handlerStartedAt);
+      const slowAfter = deps.jobsTimingSlowMs ?? JOBS_TIMING_SLOW_MS;
+      if (queryMs >= slowAfter || totalMs >= slowAfter) {
+        (deps.logJobsTiming ?? defaultJobsTiming)({
+          slug: company.slug, place: preferLocation || location || null,
+          queryMs: Math.round(queryMs), totalMs, jobs: filtered.length, source: source.status,
+        });
+      }
       res.set("Cache-Control", "public, max-age=60");
       res.json(body);
     } catch (error) {

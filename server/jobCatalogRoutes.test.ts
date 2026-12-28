@@ -83,11 +83,12 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
   return { app, store, maybeRefresh };
 }
 
-describe("JOBS-route-timing: the route reports its own split", () => {
+describe("JOBS-route-timing: the route reports its own split, and only when it is slow", () => {
   it("logs the catalog read time apart from the handler time, and exposes neither", async () => {
     const lines: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }[] = [];
-    const { app, store } = appWith({ logJobsTiming: line => lines.push(line) }, [jobRow({ id: 1 }), jobRow({ id: 2 })]);
-    // The read is the part the browser cannot see: hold it long enough that its time cannot be confused with zero.
+    // The read is the part the browser cannot see: hold it long enough that its time cannot be confused with zero, and
+    // set the gate below it so this read is one of the slow ones the log exists for.
+    const { app, store } = appWith({ logJobsTiming: line => lines.push(line), jobsTimingSlowMs: 20 }, [jobRow({ id: 1 }), jobRow({ id: 2 })]);
     store.listCatalogJobs.mockImplementation(async () => {
       await new Promise(resolve => setTimeout(resolve, 30));
       return [jobRow({ id: 1 }), jobRow({ id: 2 })];
@@ -108,9 +109,17 @@ describe("JOBS-route-timing: the route reports its own split", () => {
     expect(JSON.stringify(res.body)).not.toContain("queryMs");
   });
 
+  it("logs nothing for a read that is not slow, so the log is self-selecting", async () => {
+    const lines: unknown[] = [];
+    const { app } = appWith({ logJobsTiming: line => lines.push(line) }, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs?preferLocation=India");
+    expect(res.status).toBe(200);
+    expect(lines).toHaveLength(0);
+  });
+
   it("carries no place when the reader asked for none", async () => {
     const lines: { place: string | null }[] = [];
-    const { app } = appWith({ logJobsTiming: line => lines.push(line) }, [jobRow()]);
+    const { app } = appWith({ logJobsTiming: line => lines.push(line), jobsTimingSlowMs: 0 }, [jobRow()]);
     await request(app).get("/api/companies/acme/jobs");
     expect(lines[0]?.place).toBeNull();
   });
