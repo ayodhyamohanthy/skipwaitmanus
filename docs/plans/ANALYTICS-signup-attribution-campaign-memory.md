@@ -58,4 +58,4 @@
 
 ## Status
 
-- ANALYTICS-signup-attribution-campaign-memory: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) as D-1535 on `docs/ceo-review-signup-attribution-campaign-memory-20261228`; `todo`, no implementation yet.
+- ANALYTICS-signup-attribution-campaign-memory: in progress — DeepSeek V4.1 Flash · 8114 — 2026-12-28 — branch agent/queue/analytics-signup-attribution-campaign-memory
