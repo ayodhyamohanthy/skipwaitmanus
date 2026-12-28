@@ -1,13 +1,13 @@
 {
   "id": "SEEKER-explore-company-controls-targets",
-  "title": "Three seeker phone controls on /explore and the company page are below the owner's 44x44 target rule: /explore's location Clear button (LocationPicker.tsx:59 GoalButton ghost touch=large) is 39.2x48, the company page's mobile Filters toggle (CompanyJobs.tsx:230 GoalButton outline gdesk:hidden) is 42.1x44, and the Connections.csv consent label (WarmConnectionsCheck.tsx:109) is 358x40 at 390x844 — GoalButton sets phone heights but no minimum width, so short labels render narrow — give all three a 44 px phone box (max-gdesk:min-w-11 for the two buttons, max-gdesk:min-h-11 for the label) with red-first pins in locationPicker.test.tsx, companyJobs.test.tsx and warmFirst.test.tsx (D-9998, D-1470, D-1350, D-1364, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "title": "Three seeker phone controls on /explore and the company page are below the owner's 44x44 target rule: /explore's location Clear button (LocationPicker.tsx:59 GoalButton ghost touch=large) is 39.2x48, the company page's mobile Filters toggle (CompanyJobs.tsx:230 GoalButton outline gdesk:hidden) is 42.1x44, and the Connections.csv consent label (WarmConnectionsCheck.tsx:109) is 358x40 at 390x844 — GoalButton sets phone heights but no minimum width, so short labels render narrow — give all three a 44 px phone box (max-gdesk:min-w-11 for the two buttons, max-gdesk:min-h-11 for the label) with red-first pins in locationPicker.test.tsx, companyJobs.test.tsx and warmFirst.test.tsx (D-9997, D-1470, D-1350, D-1364, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/SEEKER-explore-company-controls-targets.md",
   "tier": 2,
   "lane": "seeker-explore-company-controls-targets",
   "branch": "agent/queue/seeker-explore-company-controls-targets",
   "status": "todo",
-  "syncedTo": "D-9998",
+  "syncedTo": "D-9997",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

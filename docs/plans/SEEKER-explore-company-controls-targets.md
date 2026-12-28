@@ -1,6 +1,6 @@
 # SEEKER-explore-company-controls-targets: three phone controls on /explore and the company page are under the 44x44 target rule
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9998.md) · `agent/queue/seeker-explore-company-controls-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9997.md) · `agent/queue/seeker-explore-company-controls-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On a phone, the Clear button beside the `/explore` location field is 39.2 px wide, the company page's only way into job filters ("Filters") is 42.1 px wide, and the Connections.csv consent line under "People you already know" is 40 px tall — all under the owner's measured 44x44 phone-target rule.
 
@@ -43,7 +43,7 @@
 
 - Code on origin/main `db442ccbb`: `client/src/components/location/LocationPicker.tsx:59`; `client/src/pages/Explore.tsx:540`; `client/src/pages/explore/CompanyJobs.tsx:113,230-231`; `client/src/components/goal/GoalButton.tsx:31,54-56`; `client/src/components/warm-first/WarmConnectionsCheck.tsx:108-112`; `client/src/components/warm-first/WarmFirstSection.tsx:21`; `docs/design/DEVICE_PRINCIPLES.md:31-33`.
 - Live https://skipwait.me (web `c9ebfc765d`) at 390x844 and 320x568, Playwright signed out: `/explore` Clear your location 39.2x48; `/explore/stripe` Filters 42.1x44 and consent label 358x40 (label 288x60 at 320); overflow 0.
-- Related rows and decisions: D-9998, D-1470, D-1193, D-1121, D-1364, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
+- Related rows and decisions: D-9997, D-1470, D-1193, D-1121, D-1364, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
