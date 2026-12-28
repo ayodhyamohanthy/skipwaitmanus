@@ -48,3 +48,4 @@
 ## Status
 
 - QA-device-ask-confirmation-read: registered 28 Dec 2026 by D-2115 (CEO review, docs-only).
+- QA-device-ask-confirmation-read: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/qa-device-ask-confirmation-read.
