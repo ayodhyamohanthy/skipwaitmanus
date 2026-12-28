@@ -10,6 +10,7 @@ import type { PublicCompany } from "@shared/companies";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { isForbiddenJobLinkHost } from "@shared/jobLinkHosts";
 import { completeTargetRoleUrl, HOSTED_JOB_PLATFORMS, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { isJobsListPreview, type JobLinkPreview } from "./jobLinkPrefill";
 
 export type DirectoryFilter = { query: string; fn: JobFunction | null };
 export const FILTER_FUNCTIONS: readonly JobFunction[] = JOB_FUNCTIONS;
@@ -81,7 +82,7 @@ export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "n
 }
 
 /** What the job-link field says under itself. `touched` decides whether an unfinished link is an error yet. */
-export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean): LinkHint {
+export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean, preview?: JobLinkPreview | null): LinkHint {
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
@@ -90,6 +91,9 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
       ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
       : { tone: "muted", text: UNLISTED_COMPANY_HINT };
   }
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting
+  // match; the jobs-list line under the field says what the link is.
+  if (isJobsListPreview(preview)) return null;
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));

@@ -69,6 +69,14 @@ describe("job-link hint", () => {
     expect(linkHint("https://careers.acme.com/jobs/1", acme, false)).toEqual({ tone: "pass", text: "Matches Acme’s careers site" });
   });
 
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting match.
+  it("does not call a jobs-list link on the company's own domain a match (D-9675)", () => {
+    const jobsList = { canonicalUrl: "https://stripe.com/jobs", status: "fresh" as const, employerConfidence: "ambiguous" as const, fetched: true, reason: "This link is a jobs list, not one job posting." };
+    const stripe = company("Stripe", { domains: ["stripe.com"] });
+    expect(linkHint("https://stripe.com/jobs", stripe, true, jobsList)).toBeNull();
+    expect(linkHint("https://stripe.com/jobs", stripe, true, null)).toEqual({ tone: "pass", text: "Matches Stripe’s careers site" });
+  });
+
   it("refuses a link from a different employer", () => {
     expect(linkHint("https://other.com/jobs/1", acme, false)).toEqual({ tone: "error", text: "This link isn’t from Acme. Paste a job link from Acme’s own careers page." });
   });

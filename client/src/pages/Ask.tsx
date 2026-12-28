@@ -47,7 +47,7 @@ import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -248,7 +248,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
   return (
     <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
       <div className="grid gap-2">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">01 · Official job posting</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">{isJobsListPreview(composer.jobLinkPreview) ? "01 · Jobs list" : "01 · Official job posting"}</p>
         <GoalField
           label={composer.linkOptional ? "Job link (optional)" : "Job link"}
           htmlFor={linkId}
