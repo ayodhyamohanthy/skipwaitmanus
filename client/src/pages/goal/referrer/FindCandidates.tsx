@@ -14,6 +14,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
@@ -124,6 +125,7 @@ function CardItem({ card, onSent }: { card: ReferrerSearchCard; onSent: () => vo
         body: JSON.stringify({ cardRef: card.cardRef, job: { kind: "link", url: jobUrl.trim() }, note: note.trim(), idempotencyKey: operation.current.id }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       setSent(true);
       onSent();
@@ -243,6 +245,7 @@ function SignedInFindCandidates() {
         const response = await fetch(AGGREGATE_PATH, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
+        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
         if (!response.ok) return;
         const parsed = referrerSearchAggregateSchema.safeParse(payload.aggregate);
         if (parsed.success) setAggregate(parsed.data);
@@ -256,6 +259,7 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = Array.isArray(payload.interests) ? payload.interests.map(entry => referrerSearchSenderInterestSchema.safeParse(entry)) : [];
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
@@ -274,6 +278,7 @@ function SignedInFindCandidates() {
         const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, null)}`, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
+        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
         if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
         const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
         if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -293,6 +298,7 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, nextCursor)}`, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
       if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -312,6 +318,7 @@ function SignedInFindCandidates() {
         body: JSON.stringify({ idempotencyKey: newOperationId() }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       await loadInterests();
     } catch { setInterestsError(online ? UNAVAILABLE : "You're offline. Connect to withdraw."); }
