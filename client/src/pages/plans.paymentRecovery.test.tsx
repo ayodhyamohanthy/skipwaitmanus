@@ -38,6 +38,26 @@ const ACCOUNT_GETS = ["/api/credits/summary", "/api/plans/catalog", "/api/compan
 const onlyAccountReads = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.every(([url, init]) => ACCOUNT_GETS.some(path => String(url).startsWith(path)) && (init?.method ?? "GET") === "GET");
 const planPurchase = /upgrade|\bpay\b|choose|gift|checkout|checking sign-in/i;
 
+describe("the pending record survives the move from sessionStorage (RECOVERY-pending-local)", () => {
+  const legacy = { hostedPageId: "older-legacy-page", role: "job_seeker", kind: "plan" };
+
+  beforeEach(() => { window.localStorage.clear(); window.sessionStorage.clear(); });
+
+  it("reads a record written before the move, and moves it forward as it reads", () => {
+    window.sessionStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify(legacy));
+    expect(readPendingCheckout()).toEqual(legacy);
+    expect(window.localStorage.getItem("skipwait.pending-chargebee-checkout")).not.toBeNull();
+    expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).toBeNull();
+  });
+
+  it("prefers the current record when both stores hold one", () => {
+    const current = { hostedPageId: "page_now", role: "job_seeker", kind: "pack" };
+    window.localStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify(current));
+    window.sessionStorage.setItem("skipwait.pending-chargebee-checkout", JSON.stringify(legacy));
+    expect(readPendingCheckout()).toEqual(current);
+  });
+});
+
 describe("default banded plans payment recovery (D-042)", () => {
   function renderDefaultPlans() {
     expect(PLAN_FAMILY_V2_CLIENT).toBe(true);
