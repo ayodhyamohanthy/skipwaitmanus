@@ -61,4 +61,4 @@ The wrapper only opens skipwait.me. Nothing about a TWA changes the deletion pat
 
 ## Status
 
-- PRIVACY-self-serve-account-deletion: in progress — ZCode DeepSeek · 6572 — 2026-12-28 — branch `agent/queue/privacy-self-serve-account-deletion`
+- PRIVACY-self-serve-account-deletion: built — ZCode DeepSeek · 6572 — 2026-12-28 — PR #6520 — red-first server/selfServeErasure.test.ts and settings/accountDeletion tests; 9 focused files 87/87 pass; tsc, build, token audit, migration lint and deploy triggers pass; full local suite 34,682 passed with 10 unrelated env/main failures; live check pending after merge — branch `agent/queue/privacy-self-serve-account-deletion`
