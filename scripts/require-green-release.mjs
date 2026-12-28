@@ -40,7 +40,7 @@
 //
 // --once never waits for CI: anything but green refuses at once. A GitHub API error (including a
 // malformed response) is the one thing it retries, like the waiting gate does: at most 5 attempts in a
-// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 2 minutes at the default), then it refuses.
+// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 10 minutes at the default), then it refuses.
 //
 // --recovery (#751) is the one deliberate exception to the last rule, for rollback.yml run from
 // main: production may move back to an older commit, chosen on purpose. Everything else holds:
@@ -55,8 +55,8 @@
 // GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL; optional
 // RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
 // gate judges it instead of GITHUB_SHA),
-// RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
-// RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
+// RELEASE_GATE_TIMEOUT_MINUTES (15), RELEASE_GATE_APPEAR_MINUTES (10),
+// RELEASE_GATE_INTERVAL_SECONDS (120). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -1177,6 +1177,11 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
     } catch (error) {
       errors++;
       verdict = { state: "error", reason: `GitHub API error: ${error instanceof Error ? error.message : String(error)}` };
+      // RELEASE-gate-api-budget (28 Dec 2026): a rate limit is an answer, not a hiccup. The per-read retry already
+      // refuses to re-send a 403, but this loop then re-ran the whole evaluation up to five times - which is how one
+      // exhausted installation budget turned into "5 attempts in a row" and cost four more evaluations per gate.
+      const status = error?.status;
+      if (status === 403 || status === 429) return { ok: false, reason: `${verdict.reason} (rate limited: not retried)` };
       if (errors >= MAX_API_ERRORS) return { ok: false, reason: `${verdict.reason} (${errors} attempts in a row)` };
     }
     if (verdict.state === "green") return { ok: true, reason: verdict.reason };
@@ -1223,6 +1228,14 @@ const retryable = status => status === undefined || status === 429 || status >= 
 export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const url = path => `${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`;
   const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  // RELEASE-gate-api-budget (28 Dec 2026): the gate asks the same compare question more than once in one process -
+  // the verdict, the merge base and the file list all read /compare/<base>...<head> - and a 403 from the installation
+  // rate limit is what has been refusing production deploys all night. A compare between two commits does not change
+  // inside one run, so one read answers every asker, and the count is reported so the next exhaustion can be
+  // attributed to a call rather than guessed at.
+  const compareCache = new Map();
+  const reads = { compare: 0, compareCached: 0, other: 0 };
+  const stats = () => ({ ...reads, total: reads.compare + reads.compareCached + reads.other });
   const once = async (path, missingOk) => {
     const res = await fetchImpl(url(path), { headers, signal: AbortSignal.timeout(20_000) });
     if (missingOk && res.status === 404) return null;
@@ -1230,10 +1243,14 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     return res.json();
   };
   const get = async (path, { missingOk = false } = {}) => {
+    const isCompare = path.startsWith("/compare/");
+    if (isCompare && compareCache.has(path)) { reads.compareCached += 1; return compareCache.get(path); }
     let last;
     for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
       try {
-        return await once(path, missingOk);
+        const value = await once(path, missingOk);
+        if (isCompare) { compareCache.set(path, value); reads.compare += 1; } else { reads.other += 1; }
+        return value;
       } catch (error) {
         last = error;
         if (!retryable(error?.status)) break;
@@ -1292,6 +1309,8 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);
     },
+    /** RELEASE-gate-api-budget: what this process actually spent, so a refusal can name its own cost. */
+    stats,
     async apiRuntimeMarker() {
       const ref = await get("/git/ref/tags/api-runtime", { missingOk: true });
       if (ref === null) return null;
@@ -1377,9 +1396,9 @@ async function main() {
     gh,
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,
     recovery, intent, workflowSha: env.GITHUB_SHA ?? "",
-    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 45) * 60_000,
+    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 15) * 60_000,
     appearMs: minutes(env.RELEASE_GATE_APPEAR_MINUTES, 10) * 60_000,
-    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 30) * 1000,
+    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     log: line => console.log(line),
   });
@@ -1401,6 +1420,10 @@ async function main() {
     : null;
   if (record) console.log(record);
   console.log(result.ok ? verdict : `::error::${verdict}`);
+  // RELEASE-gate-api-budget: the cost of this verdict, in GitHub reads. A 403 from the installation limit is what
+  // refused every production deploy on 28 Dec, and without this line nobody can say which call spent the budget.
+  const spent = gh.stats();
+  console.log(`[release-gate] GitHub reads: ${spent.total} total, ${spent.compare} compare, ${spent.compareCached} compare served from this process's own copy, ${spent.other} other`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${verdict}\n${record ? `${record}\n` : ""}`);
   process.exit(result.ok ? 0 : 1);
 }
