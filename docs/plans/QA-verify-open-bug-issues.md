@@ -84,4 +84,4 @@ privacy or legal-text change. Docs-only; required CI.
 
 ## Status
 
-- QA-verify-open-bug-issues: todo — registered by CEO review (D-085, D-515 stand-in, open bug/incident issues focus), 28 Dec 2026, main `0e3a39628`; no implementation yet.
+- QA-verify-open-bug-issues: in progress — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/qa-verify-open-bug-issues
