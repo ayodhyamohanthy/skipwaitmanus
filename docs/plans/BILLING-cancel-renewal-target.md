@@ -44,4 +44,4 @@
 
 ## Status
 
-- BILLING-cancel-renewal-target: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-billing-cancel-target-20261228
+- BILLING-cancel-renewal-target: in progress — DeepSeek V4.1 Flash 1214 · a739 — 2026-12-28 — branch agent/queue/billing-cancel-renewal-target
