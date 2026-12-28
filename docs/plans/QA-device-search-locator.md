@@ -45,4 +45,5 @@
 
 ## Status
 
-- QA-device-search-locator: todo — registered by CEO review (D-085, D-515 stand-in, open GitHub issues with no queue row), 28 Dec 2026, main `e8237a84c`; no implementation yet.
+- QA-device-search-locator: done — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/qa-device-search-locator — `e2e/devices/journeys.ts` now exports `exploreSearchField(page)` (role `combobox` with accessible name `/job title, company or job link/i` first, then `searchbox` and `input[type=search]` fallbacks, `.first()`) and the `company-search` step calls it instead of the placeholder-only locator. Red-first `scripts/deviceSearchLocator.test.ts` 7/7, device suites 66/66, `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass. Full local vitest on the merged branch 34,676 passed / 11 failed across 10 unrelated files: 6 pass alone; 3 are the macOS `/private/var` path flakes (`branchHygiene`, `syncClone`, `syncTidy`) and `server/configContract.test.ts` fails on the pre-existing main `VITE_JOIN_COVERAGE_NOTICE_ENABLED` `.env.example` gap (open fix PRs #6498/#6503/#6505). The next real-device run's `search.field=visible` remains unverified until BrowserStack runs.
+- QA-device-search-locator: in progress — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/qa-device-search-locator
