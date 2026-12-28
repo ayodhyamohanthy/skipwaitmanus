@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "radar-inline-link-targets",
   "branch": "agent/queue/radar-inline-link-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6400",
   "dependsOn": [],
   "epic": "ROADMAP",

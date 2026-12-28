@@ -81,6 +81,10 @@ import {
   agentBlockCreateResultSchema,
   agentBlockListSchema,
   agentBlockRemoveResultSchema,
+  agentFollowStateSchema,
+  agentFollowResultSchema,
+  type AgentFollowStateView,
+  type AgentFollowResultView,
   agentTalentHideListSchema,
   agentTalentHideAddResultSchema,
   agentTalentHideRemoveResultSchema,
@@ -291,7 +295,7 @@ import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from 
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
-import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, type DmThreadMessage, type DmThreadSummary } from "./db";
+import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
 import { DirectMessageReferrerGateError } from "./dmReferrerGate";
 import { askReconfirmResponseSchema, type AskReconfirmResponse } from "../shared/askReconfirm";
 import {
@@ -861,6 +865,20 @@ export type SeekerAgentRouteDeps = {
     mutualFollow: (userA: number, userB: number) => Promise<boolean>;
     referrerGate: (senderUserId: number, recipientUserId: number) => Promise<ReferrerDmGate>;
     recentRefusals: (senderUserId: number) => Promise<number>;
+  };
+  /**
+   * D-443 (2), D-6501 (AGENT-ACT-follow): the person's own follow graph
+   * (`followUser`, `unfollowUser`, `followState` in server/db.ts), always on the
+   * grant owner's user id; the idempotent follow/unfollow writes, target
+   * existence check and the six-field state the person's own
+   * /api/users/:userId/follow-state route returns stay single-sourced. Optional
+   * so an older caller answers 503 until wired.
+   */
+  follow?: {
+    userExists: (userId: number) => Promise<boolean>;
+    state: (viewerUserId: number, targetUserId: number) => Promise<FollowSummary>;
+    follow: (followerUserId: number, targetUserId: number) => Promise<void>;
+    unfollow: (followerUserId: number, targetUserId: number) => Promise<void>;
   };
   /**
    * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
@@ -5682,6 +5700,125 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(404).json({ error: "This member is not available" });
       }
       return unavailable();
+    }
+  });
+
+  // ---- AGENT-ACT-follow (D-443 (2), D-6501): the grant owner's own follow graph ----
+  // Same follow store the person's /api/users/:userId/follow routes call: the idempotent
+  // follow/unfollow writes, target existence check and the six-field state stay single-sourced.
+  // Any live grant may read the follow state; following and unfollowing need the `send` scope.
+  // The response carries only the person route's counts and booleans, never a follower identity.
+  const followLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const followUserIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const followUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.followUnavailable });
+  const followStateView = (state: FollowSummary): AgentFollowStateView => agentFollowStateSchema.parse({
+    followers: state.followers,
+    followingCount: state.followingCount,
+    isFollowingViewer: state.isFollowingViewer,
+    isFollowingTarget: state.isFollowingTarget,
+    isMutual: state.isMutual,
+    joinedMonthYear: state.joinedMonthYear,
+  });
+  const followResultView = (following: boolean, state: FollowSummary): AgentFollowResultView => agentFollowResultSchema.parse({
+    following,
+    ...followStateView(state),
+  });
+
+  app.get("/api/agent/v1/users/:userId/follow-state", followLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.follow_state_read");
+    if (!grant) return;
+    const targetUserId = followUserIdOf(req.params.userId);
+    if (targetUserId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "denied", detail: "invalid member" });
+      return noStore(res).status(404).json({ error: "This member is not available" });
+    }
+    if (!deps.follow) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
+    }
+    try {
+      if (!(await deps.follow.userExists(targetUserId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "denied", detail: `member ${targetUserId}` });
+        return noStore(res).status(404).json({ error: "This member is not available" });
+      }
+      const state = await deps.follow.state(grant.userId, targetUserId);
+      const view = followStateView(state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "success", detail: `member ${targetUserId}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/users/:userId/follow", followLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.follow_created");
+    if (!grant) return;
+    const targetUserId = followUserIdOf(req.params.userId);
+    if (targetUserId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: "invalid member" });
+      return noStore(res).status(400).json({ error: "Invalid member" });
+    }
+    if (targetUserId === grant.userId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: "self" });
+      return noStore(res).status(400).json({ error: "You cannot follow yourself" });
+    }
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: AGENT_ERROR.followScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.followScope });
+    }
+    if (!deps.follow) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
+    }
+    try {
+      if (!(await deps.follow.userExists(targetUserId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: `member ${targetUserId}` });
+        return noStore(res).status(404).json({ error: "This member is not available" });
+      }
+      await deps.follow.follow(grant.userId, targetUserId);
+      const state = await deps.follow.state(grant.userId, targetUserId);
+      const view = followResultView(true, state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "success", detail: `member ${targetUserId}` });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
+    }
+  });
+
+  app.delete("/api/agent/v1/users/:userId/follow", followLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.follow_removed");
+    if (!grant) return;
+    const targetUserId = followUserIdOf(req.params.userId);
+    if (targetUserId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "denied", detail: "invalid member" });
+      return noStore(res).status(400).json({ error: "Invalid member" });
+    }
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "denied", detail: AGENT_ERROR.followScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.followScope });
+    }
+    if (!deps.follow) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
+    }
+    try {
+      await deps.follow.unfollow(grant.userId, targetUserId);
+      const state = await deps.follow.state(grant.userId, targetUserId);
+      const view = followResultView(false, state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "success", detail: `member ${targetUserId}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "failure", detail: `member ${targetUserId}` });
+      return followUnavailable(res);
     }
   });
 

@@ -123,6 +123,17 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     expect(screen.queryByLabelText("Share link")).toBeNull();
   });
 
+  it("gives the Open the shared page link a 44px phone hit area", async () => {
+    fetchMock.mockResolvedValueOnce(json(ME_ACTIVE));
+    render(<GoalVerifiedHistory />);
+    await screen.findByLabelText("Share link");
+    const link = screen.getByRole("link", { name: "Open the shared page" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe(URL_VALUE);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
   it("shows an expired link as expired with a fresh create action", async () => {
     fetchMock.mockResolvedValueOnce(json(ME_EXPIRED));
     render(<GoalVerifiedHistory />);

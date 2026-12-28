@@ -706,6 +706,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same referrer gate, mutual-follow gate, hourly refusal limit, 30-per-hour sender limit and idempotent replay as the person's own `/messages`");
   });
 
+  it("documents the agent follow routes and the truthful acting sentence (D-443, D-6501)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own follow state and following or unfollowing members through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/users/<id>/follow-state"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/users/<id>/follow-state`");
+    expect(line).toContain("`/users/<id>/follow`");
+    expect(line).toContain("`GET /api/agent/v1/users/<id>/follow-state` returns the grant owner's follow state for that member");
+    expect(line).toContain("any live grant, 404 for an unknown member, `private, no-store`");
+    expect(line).toContain("`POST /api/agent/v1/users/<id>/follow` and `DELETE /api/agent/v1/users/<id>/follow` need the `send` scope");
+    expect(line).toContain("are idempotent through the same follow store as the person's own `/api/users/:userId/follow` routes");
+    expect(line).toContain("refuse following yourself with 400 and an unknown member with 404");
+    expect(line).toContain("the follow state is what the mutual-follow direct-message gate reads, and no follower identities are exposed");
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
