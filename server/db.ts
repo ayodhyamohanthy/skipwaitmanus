@@ -5645,7 +5645,10 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   }
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules and the
+  // seeker's answers, the same facts the queue preview and the review link read; a plain or accepted request carries none.
+  const rulesFacts = row.status === "pending" ? await readPostRulesFacts(db, requestId) : null;
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}), ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesStillMatch: rulesFacts.rulesStillMatch } : {}) };
 }
 
 /**
