@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-impact-card",
   "branch": "agent/queue/agent-act-impact-card",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9400",
   "dependsOn": [],
   "epic": "ROADMAP",

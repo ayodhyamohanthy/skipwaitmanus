@@ -14,8 +14,10 @@ import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
 import { Handoff } from "@/components/referrer-review/Handoff";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
+import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
 // acceptance a file is named, and linked while the referrer's document access is active (url null once it ended).
@@ -24,7 +26,7 @@ type ViewableAttachment = ClaimedAttachment & { id: string | number; fileName: s
 const isViewable = (attachment: ClaimedAttachment): attachment is ViewableAttachment => attachment.id !== undefined && Boolean(attachment.fileName && attachment.url);
 /** Named (accepted) but unlinked: access has ended, which is not the same as "ready after acceptance". */
 const isAccessEnded = (attachment: ClaimedAttachment) => Boolean(attachment.fileName) && !attachment.url;
-export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; candidateMessage?: string | null; decisionDueAt?: string | null; attachments: ClaimedAttachment[] };
+export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; candidateMessage?: string | null; decisionDueAt?: string | null; rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean; attachments: ClaimedAttachment[] };
 
 /** D-038-A / D-4700: the queue's own 48-hour deadline line for the viewer's pending claim or allocation. */
 function decisionDueLine(request: Pick<ClaimedCompanyRequest, "status" | "decisionDueAt">, nowMs: number): string | null {
@@ -67,7 +69,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   /** REFER-honest-vouch (D-511): approving needs the referrer's explicit answer; neither is preselected. */
   vouch: VouchBasis | null;
   setVouch: (next: VouchBasis) => void;
-  onDecide: (approved: boolean) => void;
+  /** REFER-claimed-review-rules (D-7100, D-517 (4)): a rule-named decline carries the chosen rule index (null = Not a fit). */
+  onDecide: (approved: boolean, declineRuleIndex?: number | null) => void;
   /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
   handoffEnabled?: boolean;
 }) {
@@ -111,6 +114,9 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
                 Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
               </GoalButton>
               <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+              {/* REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request may be declined naming the rule
+                  the seeker did not follow, as the queue, the conversation and the email review offer. */}
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={deciding || handedOff} onDecline={index => onDecide(false, index)} />
               {/* D-585: the optional note follows the two decision actions so the vouch choice and
                   approve/decline controls stay within the first phone screen. */}
               <label className="mt-4 grid gap-2 text-g-label text-g-ink">
@@ -144,6 +150,9 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               <p className="mt-2 whitespace-pre-line break-words text-g-body text-g-ink">{note}</p>
             </section>
           ) : null}
+          {/* REFER-claimed-review-rules (D-7100, D-517 (4)): the poster's rules beside the seeker's answers, in
+              the evidence article as the queue, the conversation and the email review show them. Plain requests render nothing. */}
+          <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
           {/* FIT-packet (D-553): verified versus claimed facts and the deterministic field match. */}
           <FitPacket requestId={request.id} />
           {/* VOUCH-ui (D-572): shared evidence section; renders nothing while VOUCH_EVIDENCE_ENABLED is off. */}
