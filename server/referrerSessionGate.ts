@@ -15,6 +15,7 @@ import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
+import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
@@ -229,10 +230,23 @@ async function hasFreshPasswordSession(req: Request, identity: GateIdentity, dep
   return freshPasswordSession(session.credentialOpenId, identity, deps, employment);
 }
 
-export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  const employment = await employmentFor(identity, deps);
-  return (await hasWorkEmailCodeSession(req, identity, deps, employment)) || (await hasFreshPasskeySession(req, identity, deps, employment))
-    || (await hasFreshPasswordSession(req, identity, deps, employment)) || (await hasFreshStepUp(identity, deps, employment));
+/**
+ * PERF-company-access-2s: `mark` names where the verdict's time went (the employment read opens a transaction, so it
+ * is the step that would hold a connection). It is timing only: the checks and their order are unchanged.
+ */
+export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {
+  // Timing only, and generic so a step can return the employment lookup as well as a verdict: the helper records how
+  // long a step took and hands back exactly what the step returned. Typing it to boolean made the employment step
+  // (which returns EmploymentLookup) unassignable once the gate started resolving the identity once, per #6556.
+  const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    const started = performance.now();
+    try { return await run(); } finally { mark?.(name, performance.now() - started); }
+  };
+  const employment = await timed("employment", async () => employmentFor(identity, deps));
+  return (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)))
+    || (await timed("session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)))
+    || (await timed("session-password", () => hasFreshPasswordSession(req, identity, deps, employment)))
+    || (await timed("session-stepup", () => hasFreshStepUp(identity, deps, employment)));
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */
@@ -288,13 +302,15 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
       // no handler could read as a request id is a sibling: anything Number() or parseInt() takes as a positive id
       // ("0x2bd", "701.0", "+701", " 701") is that request to the handler, so the gate guards it too.
       if (route.path.includes(":requestId") && !readableAsRequestId(req.params.requestId)) return next();
+      const identityStarted = performance.now();
       const identity = await deps.resolveIdentity(req);
+      markTiming(res, "identity", performance.now() - identityStarted);
       if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
       // Signed out: the route answers its own 401, and the client offers the signed-out work-email sign-in.
       if (!identity) return next();
       const gate = await gateDeps();
       if (route.when === "referrer_actor" && !(await gate.isReferrerOfRequest?.(identity.account.id, Number(req.params.requestId)) ?? true)) return next();
-      if (await referrerSessionPasses(req, identity, gate)) return next();
+      if (await referrerSessionPasses(req, identity, gate, timingMarksFor(res))) return next();
       deps.onDenied?.(req, identity);
       return res.status(403).json(workEmailCodeRequiredBody());
     } catch (error) {
@@ -306,9 +322,11 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
   for (const route of REFERRER_ACTION_ROUTES) app[route.method](route.path, guard(route));
   app.get("/api/company-referrals/access", async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const identityStarted = performance.now();
       const identity = await deps.resolveIdentity(req);
+      markTiming(res, "identity", performance.now() - identityStarted);
       if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
-      if (identity) res.locals[REFERRER_SESSION_LOCAL] = await referrerSessionPasses(req, identity, await gateDeps());
+      if (identity) res.locals[REFERRER_SESSION_LOCAL] = await referrerSessionPasses(req, identity, await gateDeps(), timingMarksFor(res));
     } catch (error) {
       deps.onError?.(error, req);
       res.locals[REFERRER_SESSION_LOCAL] = false;

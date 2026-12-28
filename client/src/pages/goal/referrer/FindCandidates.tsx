@@ -22,6 +22,7 @@ import {
   referrerSearchSenderInterestSchema, type ReferrerSearchCard, type ReferrerSearchFilters,
 } from "@shared/referrerSearch";
 import { fetchReferrerSearchAggregate, type ReferrerSearchAggregate, type TokenSource } from "@/components/offers/referrerSearchApi";
+import { fetchCompanyAccess } from "@/components/referrer-home/referrerApi";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const GOAL_LINE = "Find people who want a referral at your company.";
@@ -215,6 +216,19 @@ function SignedInFindCandidates() {
   const signedIn = isLoaded && isSignedIn === true;
   const access = useReferrerAccess();
   const verified = access.status === "verified";
+  // REFER-verify-candidates-entry-verdict (D-3701): the server's candidate-search verdict gates this page too.
+  // Until it says yes the page searches nothing; an ineligible verified account reads a truthful unavailable
+  // state instead of the aggregate route's 403 "Verify your work email" message.
+  const [searchVerdict, setSearchVerdict] = useState<"checking" | "available" | "unavailable" | "error">("checking");
+  useEffect(() => {
+    if (!signedIn || !verified) return;
+    let active = true;
+    setSearchVerdict("checking");
+    void fetchCompanyAccess(fetchToken, { referrerSearch: true }).then(result => {
+      if (active) setSearchVerdict(result.referrerSearchAvailable === true ? "available" : "unavailable");
+    }).catch(() => { if (active) setSearchVerdict("error"); });
+    return () => { active = false; };
+  }, [signedIn, verified, fetchToken, reloadKey]);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const token = await fetchToken();
@@ -222,7 +236,7 @@ function SignedInFindCandidates() {
   }, [fetchToken]);
 
   useEffect(() => {
-    if (!signedIn || !verified) return;
+    if (!signedIn || !verified || searchVerdict !== "available") return;
     let active = true;
     void (async () => {
       try {
@@ -235,10 +249,10 @@ function SignedInFindCandidates() {
       } catch { /* the count is supplementary; the search shows its own error */ }
     })();
     return () => { active = false; };
-  }, [signedIn, verified, authHeaders, reloadKey]);
+  }, [signedIn, verified, searchVerdict, authHeaders, reloadKey]);
 
   const loadInterests = useCallback(async () => {
-    if (!signedIn || !verified) return;
+    if (!signedIn || !verified || searchVerdict !== "available") return;
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
@@ -247,12 +261,12 @@ function SignedInFindCandidates() {
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
       setInterestsError("");
     } catch { setInterestsError(UNAVAILABLE); }
-  }, [signedIn, verified, authHeaders]);
+  }, [signedIn, verified, searchVerdict, authHeaders]);
 
   useEffect(() => { void loadInterests(); }, [loadInterests, reloadKey]);
 
   useEffect(() => {
-    if (!signedIn || !verified) return;
+    if (!signedIn || !verified || searchVerdict !== "available") return;
     let active = true;
     setLoading(true); setError(""); setCards([]); setNextCursor(null);
     void (async () => {
@@ -271,7 +285,7 @@ function SignedInFindCandidates() {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [signedIn, verified, applied, authHeaders, reloadKey, online]);
+  }, [signedIn, verified, searchVerdict, applied, authHeaders, reloadKey, online]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -345,6 +359,31 @@ function SignedInFindCandidates() {
       <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/referrer/find-candidates")}`}>Verify your work email</Link></GoalButton></GoalNextStep></div>
+      </div>
+    );
+  }
+  // REFER-verify-candidates-entry-verdict (D-3701): the server's candidate-search verdict, read before any search.
+  if (searchVerdict === "checking") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>
+      </div>
+    );
+  }
+  if (searchVerdict === "unavailable") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalEmptyState className="px-0" title="Candidate search is available for verified employees at listed companies." body="This account does not have access to candidate search." /></div>
+      </div>
+    );
+  }
+  if (searchVerdict === "error") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalErrorState title="We couldn’t load candidates" body={online ? UNAVAILABLE : "You're offline. Connect to find candidates."} retry={{ label: "Try again", onClick: () => setReloadKey(key => key + 1) }} /></div>
       </div>
     );
   }

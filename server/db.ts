@@ -304,6 +304,30 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
   await Promise.all(warmups);
 }
 
+/** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
+export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
+
+/**
+ * PERF-company-access-2s: a request that waits for a pooled connection costs the wait, not the query, so it takes the
+ * same time however much the query reads. mysql2 queues a request (enqueue) before it hands over a connection
+ * (acquire); the gap between those two events is the wait itself, measured apart from any query's own time.
+ * Warn-only: nothing here changes a connection, a query or an answer.
+ */
+export function watchPoolAcquire(pool: { on?(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+  // Warn-only means it cannot change a connection, a query or an answer - including in a test that mocks the pool.
+  // Calling `on` on a pool that has none threw inside getDb's try/catch, which set _db to null and made every test
+  // touching the database fail with "Database unavailable". A pool that cannot be watched is simply not watched.
+  if (typeof pool?.on !== "function") return;
+  const queuedAt: number[] = [];
+  pool.on("enqueue", () => { if (queuedAt.length < 1000) queuedAt.push(performance.now()); });
+  pool.on("acquire", () => {
+    const started = queuedAt.shift();
+    if (started === undefined) return;
+    const waited = performance.now() - started;
+    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms`);
+  });
+}
+
 type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
 const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
 
@@ -345,6 +369,7 @@ export async function getDb() {
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
+      watchPoolAcquire(connection);
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
       void warmPool(connection, 10);
@@ -3709,13 +3734,13 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   let ask: ReferrerReviewAskSummary | undefined;
   if (emailStepsEnabled()) {
     try {
-      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
+      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl })
         .from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, requestId)).limit(1);
       const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize })
         .from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
       const row = rows[0];
       if (row) {
-        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
+        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, targetRoleUrl: row.targetRoleUrl, attachments });
         if (summary.ok) ask = summary.view;
       }
     } catch (error) {
@@ -5620,7 +5645,10 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   }
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules and the
+  // seeker's answers, the same facts the queue preview and the review link read; a plain or accepted request carries none.
+  const rulesFacts = row.status === "pending" ? await readPostRulesFacts(db, requestId) : null;
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}), ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesStillMatch: rulesFacts.rulesStillMatch } : {}) };
 }
 
 /**

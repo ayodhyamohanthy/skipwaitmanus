@@ -63,6 +63,15 @@ describe("Goal /invite signed-out", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // INVITE-request-controls-targets (D-6750): the request panel's only commit control must meet the 44 px phone box.
+  it("gives the request panel's Sign in button a 44 px phone target (D-6750)", async () => {
+    authState.isSignedIn = false;
+    vi.stubGlobal("fetch", vi.fn());
+    renderWithQuery(<Invite />);
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(button.className).toContain("max-gdesk:min-h-11");
+  });
+
   it("routes invite-mode sign-in through the employer-policy door only", async () => {
     authState.isSignedIn = false;
     search.value = "mode=invite";
@@ -128,6 +137,14 @@ describe("Goal /invite request panel", () => {
     expect(screen.getByText("We saved your request for Acme Labs. It does not create a referral request, and nothing is posted publicly.")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith("/api/company-suggestions", expect.objectContaining({ method: "POST", body: JSON.stringify({ companyName: "Acme Labs", role: "seeker" }) }));
     expect(screen.getByRole("button", { name: "Try the other path" })).toBeTruthy();
+  });
+
+  // INVITE-request-controls-targets (D-6750): the Work function select matches the 48 px phone box of GoalTextInput.
+  it("gives the Work function select a 48 px phone box like the Company name input (D-6750)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(DIRECTORY)));
+    renderWithQuery(<Invite />);
+    const select = await screen.findByLabelText("Work function");
+    expect(select.className).toContain("max-gdesk:h-12");
   });
 
   it("sends the chosen work function and says when a duplicate request was already counted", async () => {
