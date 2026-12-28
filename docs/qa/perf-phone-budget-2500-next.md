@@ -275,3 +275,16 @@ CI perf-budget sample on the merged PR head (run 52184539744, artifact `perf-bud
 next cut is the referrer-home below-fold lazy panels that mount at first commit and fetch their chunks ~200 ms
 after it (defer them past first paint).
 
+## 28 Dec 2026, round 11: defer referrer-home below-fold lazy panels
+
+The referrer-home local Slow-4G timeline showed the below-fold lazy panels mounting at the first commit and
+fetching their chunks ~200 ms after it (GoalSearchInput, GoalIconButton, companyOpportunities, GoalAppShell,
+opportunityAskRules, ColleagueInviteCard, …), holding the measured ready point near 2.47 s. They now mount through
+`DeferredMount ms={400}` in `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx`:
+`WallCareersPicksPanel`, `ColleagueInviteCard`, `GoalReferralLinkPanel`, `ReferrerDmKit`, `ReferrerBonusTracker`,
+`TrustScoreCard`, `GoalImpactCard`, `OpenCandidates`, `FindCandidatesEntry`. The top content and the readiness
+anchors (Referral requests heading and capacity progress bar) still render on the first commit; only the
+below-the-fold panels wait. Local mock Slow-4G referrer-home: 2468–2575 → 2391–2429 ms (3 runs);
+`vitest run client/src/pages/referrerHomeGoal.test.tsx client/src/pages/referrerHome.test.tsx` 77/77 and
+`pnpm build` pass. CI perf-budget sample pending; issue #2239 stays open.
+

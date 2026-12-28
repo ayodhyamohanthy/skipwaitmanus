@@ -64,4 +64,4 @@
 
 ## Status
 
-- ANALYTICS-funnel-visit-window: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) as D-1495 on `docs/ceo-review-funnel-visit-window-20261228`; `todo`, no implementation yet.
+- ANALYTICS-funnel-visit-window: in progress — DeepSeek V4.1 Flash · c7dc — 2026-12-28 — branch agent/queue/analytics-funnel-visit-window.
