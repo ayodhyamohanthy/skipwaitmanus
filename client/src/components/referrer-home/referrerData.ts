@@ -261,6 +261,16 @@ export async function fetchProfileHandle(getToken: TokenSource): Promise<string 
   return profileHandleOf(await getOptional("/api/profile/me", getToken, handleSchema));
 }
 
+/**
+ * REFER-verify-waiting-requests (D-9999): the number of referral requests already assigned to the
+ * signed-in referrer and waiting for review (the same scope=new inbox read the home uses).
+ * A failed read throws, so the caller shows nothing extra rather than a zero (D-086, D-437).
+ */
+export async function fetchReferrerInboxCount(getToken: TokenSource): Promise<number> {
+  const inbox = await getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load your waiting referral requests.");
+  return inbox.requests.length;
+}
+
 /** The verified company's directory name and initials ("Wipro", "W"); the raw domain otherwise. */
 export function companyIdentity(access: Pick<CompanyAccess, "domain" | "companyName" | "companyInitials">): CompanyIdentity {
   return companyIdentityOf({ companyDomain: access.domain, companyName: access.companyName, companyInitials: access.companyInitials });
