@@ -10,6 +10,7 @@ import type * as SeoContract from "@shared/companySeo";
 import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 import ExploreCompany from "./ExploreCompany";
+import { savePreferredLocation } from "@/lib/preferredLocation";
 
 const flags = vi.hoisted(() => ({ enabled: true }));
 const openings = vi.hoisted(() => ({ posts: [] as PublicOpportunityPost[] }));
@@ -70,12 +71,21 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(now);
   window.history.replaceState({}, "", "/explore/example-works");
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.head.innerHTML = ""; document.getElementById("skipwait-company-seo-data")?.remove(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.head.innerHTML = ""; document.getElementById("skipwait-company-seo-data")?.remove(); window.localStorage.clear(); });
+
+/**
+ * JOBS-snapshot-preferred-place (28 Dec 2026): the company jobs list no longer paints the served snapshot while the
+ * location default is still settling or known, because that snapshot is unfiltered by place and the live answer is
+ * filtered. These journeys hold the page's own reads pending, so the location lookup must settle the way it does for a
+ * reader with no default - answered, no place - instead of hanging with them.
+ */
+const pendingExceptLocationDefault = () => vi.fn((input: RequestInfo | URL) =>
+  String(input) === "/api/locations/default" ? response({ place: null }) : new Promise<Response>(() => {}));
 
 describe("directory company SEO navigation", () => {
   it("keeps matching initial jobs and shared metadata visible while normal reads are pending", async () => {
     bootstrap(documentFor());
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    vi.stubGlobal("fetch", pendingExceptLocationDefault());
     mount();
     expect(screen.getByRole("heading", { name: "How to get a referral at Example Works" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
@@ -84,12 +94,28 @@ describe("directory company SEO navigation", () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
     expect(screen.queryByRole("status", { name: "Loading careers-site jobs" })).toBeNull();
   });
+  it("withholds the served snapshot when the reader has a preferred place, so the list cannot shrink under them", async () => {
+    // JOBS-snapshot-preferred-place (28 Dec 2026): the snapshot is the catalogue, unfiltered by place; the live answer
+    // is filtered by the reader's place. /explore/stripe painted 50 rows from the document and swapped to 41 at 13.9 s.
+    bootstrap(documentFor());
+    savePreferredLocation("India", "typed");
+    vi.stubGlobal("fetch", pendingExceptLocationDefault());
+    const jobs = mount();
+    const region = await screen.findByRole("region", { name: "Jobs from the company careers site" });
+    // The document's job never appears: the reader keeps one list, the one the live answer will give them.
+    await waitFor(() => expect(within(region).queryByRole("heading", { name: job.title })).toBeNull());
+    expect(within(region).getByTestId("goal-skeleton-rows")).toBeTruthy();
+    expect(jobs).toBeTruthy();
+  });
+
   it("passes an initial public job's exact URL to the existing drawer without inventing a catalog ID", async () => {
     bootstrap(documentFor());
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    vi.stubGlobal("fetch", pendingExceptLocationDefault());
     mount();
     const jobs = await screen.findByRole("region", { name: "Jobs from the company careers site" });
-    fireEvent.click(within(jobs).getByRole("button", { name: /Ask for a referral/ }));
+    // JOBS-snapshot-preferred-place: the snapshot paints once the location default has settled, so this waits for
+    // the row instead of assuming it is there with the section.
+    fireEvent.click(await within(jobs).findByRole("button", { name: /Ask for a referral/ }));
     expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
 
@@ -328,7 +354,7 @@ describe("SEO company page initials badge", () => {
   it("derives the badge with the shared two-word rule while the directory read is pending", async () => {
     const kornFerrySeo = documentFor("korn-ferry", "kornferry.com", "Korn Ferry");
     bootstrap(kornFerrySeo);
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    vi.stubGlobal("fetch", pendingExceptLocationDefault());
     mount("/explore/korn-ferry");
     await screen.findByRole("heading", { name: job.title });
     expect(badgeInitials()).toBe("KF");

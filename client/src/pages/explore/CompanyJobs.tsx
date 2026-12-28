@@ -89,7 +89,16 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const first = query.data?.pages[0];
   const snapshot = bootstrap && bootstrap.state === "ready" && bootstrap.identity.kind === "directory" && bootstrap.identity.slug === company.slug && Date.parse(bootstrap.validUntil) > Date.now() ? bootstrap : undefined;
   const catalogOlder = Boolean(snapshot && (!first?.syncedAt || (snapshot.checkedAt && Date.parse(first.syncedAt) < Date.parse(snapshot.checkedAt))));
-  const initial = snapshot && !filters.location && !filters.level && !filters.function && (query.isPending || query.isError || catalogOlder) ? snapshot : undefined;
+  // JOBS-snapshot-preferred-place (owner, 28 Dec 2026): the snapshot is the catalogue, unfiltered by place, and the
+  // live read it is standing in for is filtered by the reader's preferred location. Painting it anyway showed one list
+  // and then a shorter one under the reader - /explore/stripe painted 50 rows from the document and swapped to 41 at
+  // 13.9 s when `?preferLocation=India` answered. So a reader whose place default is still settling, or already known,
+  // never paints the snapshot; the skeleton in the body holds the section while the real answer comes. A reader with no
+  // default at all - the crawler and signed-out case - still paints it immediately, which is what the document is for.
+  // The snapshot cannot simply be filtered here: the server resolves the preferred string to a gazetteer place and
+  // filters with that resolver (server/jobPlaceFacets.ts, server/jobPlaces.ts), which the client does not carry, and the
+  // document holds at most 50 jobs, so no client filter could equal a live page anyway.
+  const initial = snapshot && !preferLocation && !awaitingDefault && !filters.location && !filters.level && !filters.function && (query.isPending || query.isError || catalogOlder) ? snapshot : undefined;
   // COMPANY-seo-stale-copy: a document past its validity is not a snapshot this list can paint from (its validUntil has
   // gone), but it is still the document the page was served, and it is the one that has to say how old its jobs are.
   const staleCopy = bootstrap && "listingsStale" in bootstrap && bootstrap.listingsStale === true ? bootstrap : null;
