@@ -40,4 +40,5 @@
 
 ## Status
 
+- ADMIN-baseline-no-transition-buckets: in progress — ZCode DeepSeek · bb50 — 2026-12-28 — branch agent/queue/admin-baseline-no-transition-buckets
 - ADMIN-baseline-no-transition-buckets: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) on `docs/ceo-review-baseline-no-transition-buckets-20261227`; renumbered to D-9000 / row 9000 on 28 Dec 2026 after main took D-1346 and D-6300 (ZCode · 1740); `todo`, no implementation yet.
