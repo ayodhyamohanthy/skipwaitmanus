@@ -1016,6 +1016,21 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
   if (expectation !== "on") throw new Error("the suspended-account journey runs only when NO_SHOW_EXPECTED=on");
   let failure: Error | null = null;
+  // SUSPENDED-identity (owner, 28 Dec 2026): a suspended account cannot hold a session (resolveDevIdentity returns
+  // undefined for it), so a screen showing an ordinary signed-in person means the session under test is not the
+  // suspended identity at all. Record which account the app resolves before and after the attempt, beside the email
+  // submitted, so a failure names both identities instead of guessing. Nothing about the notice or its assertions moves.
+  const sessionIdentity = async () => page.evaluate(async () => {
+    try {
+      const response = await fetch("/api/trpc/auth.me", { credentials: "include" });
+      const body = await response.json().catch(() => null);
+      const user = body?.result?.data?.json ?? body?.result?.data ?? null;
+      return `http=${response.status} email=${user?.email ?? "-"} id=${user?.id ?? "-"}`;
+    } catch (error) {
+      return `unreadable: ${String((error as Error)?.message ?? error).slice(0, 40)}`;
+    }
+  }).catch(() => "unreadable");
+  const identityBefore = await sessionIdentity();
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
@@ -1045,7 +1060,8 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
   } catch (error) {
-    failure = error as Error;
+    const identityAfter = await sessionIdentity();
+    failure = new Error(`${(error as Error)?.message ?? error} [identities: submitted=${SUSPENDED_ACCOUNT}; session before=${identityBefore}; session after=${identityAfter}]`);
   }
   return { failure };
 }
