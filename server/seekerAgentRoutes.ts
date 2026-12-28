@@ -14,6 +14,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
+import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_TO_REFERRALS_ENABLED,
@@ -825,6 +826,16 @@ export type SeekerAgentRouteDeps = {
     me: (userId: number) => Promise<VerifiedHistoryMe | null>;
     share: (userId: number, expiresInDays: VerifiedHistoryExpiryDays) => Promise<VerifiedHistoryShareResult>;
     revoke: (userId: number) => Promise<VerifiedHistoryShareResult>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-impact-card (D-9400): the grant owner's own aggregate impact card,
+   * through the same `loadImpactCard` and `impactCardEnabled()` switch the person's own
+   * `/api/referrer/impact-card` route uses, always on the grant owner's user id. Optional so an
+   * older caller answers 503.
+   */
+  impactCard?: {
+    load: (userId: number) => Promise<ImpactCardPayload>;
+    enabled: () => boolean;
   };
   /**
    * D-443 (2), AGENT-ACT-wall-link (D-5000): the grant owner's own public referrals link, through
@@ -5383,6 +5394,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-impact-card (D-443 (2), D-9400): the grant owner's own aggregate impact card ----
+  // The same `loadImpactCard`, `SHARE_IMPACT_CARD_ENABLED` switch and strict
+  // `impactCardPayloadSchema` the person's own GET /api/referrer/impact-card route uses, always
+  // on the grant owner's own id. Read-only: any live grant reads; no scope is needed and there is
+  // no share action. The audit event carries only the outcome — never the screen name, company,
+  // link path, counts or stats.
+  const impactCardLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/impact-card", impactCardLimit, async (req, res) => {
+    const action = "agent.impact_card_read";
+    if (!deps.enabled() || (deps.impactCard && !deps.impactCard.enabled())) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.impactCard) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.impactCardUnavailable });
+    }
+    try {
+      const card = impactCardPayloadSchema.parse(await deps.impactCard.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(card);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.impactCardUnavailable });
     }
   });
 
