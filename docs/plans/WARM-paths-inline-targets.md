@@ -50,4 +50,4 @@
 
 ## Status
 
-- WARM-paths-inline-targets: todo — registered by CEO review, new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5d09, 28 Dec 2026 — the four result-card controls' phone hit area only.
+- WARM-paths-inline-targets: in progress — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/warm-paths-inline-targets
