@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem, describeGitHubFailure } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -901,7 +901,9 @@ describe.each([
         // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
         // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
         // commit production already served and report success.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): a resolved target production already serves stops
+        // before the build, the gate reads or the production steps (8570365dca).
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live"]);
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
@@ -1753,5 +1755,41 @@ describe("deploy-pages.yml shared-schema skew guard", () => {
     const record = steps.findIndex(s => has(s, /steps\.schema-skew\.outcome == 'failure'/));
     expect(record).toBeGreaterThan(skew);
     expect(steps[record].body.join("\n")).toContain("REL-api-schema-skew");
+  });
+});
+
+describe("a 403 says which of the two it is, and who read it", () => {
+  const headers = (values: Record<string, string>) => ({ get: (name: string) => values[name.toLowerCase()] ?? null });
+
+  it("names an exhausted limit with its reset time", () => {
+    const line = describeGitHubFailure({
+      status: 403,
+      message: JSON.stringify({ message: "API rate limit exceeded for installation. If you reach out to GitHub Support..." }),
+      headers: headers({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1798451310" }),
+      reader: "the Actions installation token",
+      path: "/compare/a...main",
+    });
+    expect(line).toContain("as the Actions installation token");
+    expect(line).toContain("the limit is exhausted");
+    expect(line).toContain("resets at 2026-12-28T09:48:30.000Z");
+    expect(line).toContain("x-ratelimit-remaining 0");
+  });
+
+  it("names a permission problem instead, and does not pretend a reset will fix it", () => {
+    const line = describeGitHubFailure({
+      status: 403,
+      message: JSON.stringify({ message: "Resource not accessible by integration" }),
+      headers: headers({ "x-ratelimit-remaining": "4171" }),
+      reader: "the Actions installation token",
+      path: "/compare/a...main",
+    });
+    expect(line).toContain("permission denied, not a limit");
+    expect(line).toContain("Resource not accessible by integration");
+    expect(line).not.toContain("exhausted");
+  });
+
+  it("still describes an ordinary error without the 403 vocabulary", () => {
+    const line = describeGitHubFailure({ status: 502, message: "", headers: headers({}), reader: "the Actions installation token", path: "/compare/a...main" });
+    expect(line).toBe("HTTP 502 for /compare/a...main as the Actions installation token");
   });
 });

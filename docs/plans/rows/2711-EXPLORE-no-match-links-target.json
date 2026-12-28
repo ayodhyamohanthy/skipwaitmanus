@@ -6,13 +6,13 @@
   "tier": 2,
   "lane": "explore-no-match-links-target",
   "branch": "agent/queue/explore-no-match-links-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2202",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/Explore.tsx",
-    "client/src/pages/explore/universalSearch.test.tsx",
+    "client/src/pages/explore.test.tsx",
     "docs/plans/EXPLORE-no-match-links-target.md",
     "docs/plans/rows/2711-EXPLORE-no-match-links-target.json"
   ],

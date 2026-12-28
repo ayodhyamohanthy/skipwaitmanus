@@ -40,7 +40,7 @@ function workEmailNextStep(accessPending: boolean, accessError: boolean, accessF
     <GoalNextStep reason="A verified company email unlocks private Job Referrer access. It is never shown to Job Seekers.">
       <p className="mt-3 text-g-label text-g-ink">No verified work email yet</p>
       <p className="mt-1 text-g-meta text-g-ink-2">Use a company email and confirm the one-time code to unlock Job Referrer mode.</p>
-      <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href="/verify">Add work email</Link></GoalButton>
+      <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/settings?section=account")}`}>Add work email</Link></GoalButton>
     </GoalNextStep>
   );
 }
@@ -138,7 +138,7 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
           {verified ? <GoalVerifiedMark as="p">{`Verified · ${access.data.workEmailDomain ?? "work email"}`}</GoalVerifiedMark> : <p className="text-g-meta text-g-ink-2">No verified work email yet.</p>}
           {verified
             ? <GoalButton variant="outline" size="sm" asChild><Link href="/referrer">Switch to Job Referrer mode</Link></GoalButton>
-            : <GoalButton variant="outline" size="sm" asChild><Link href="/verify">Add work email</Link></GoalButton>}
+            : <GoalButton variant="outline" size="sm" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/settings?section=account")}`}>Add work email</Link></GoalButton>}
         </div>
       ) : null}
       {continuityNextStep && access.isError ? (
