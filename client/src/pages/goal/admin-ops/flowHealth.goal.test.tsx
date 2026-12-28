@@ -440,6 +440,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(panel.queryByText(/Refunded ₹/)).toBeNull();
   });
 
+  // D-2301 (ADMIN-baseline-plan-mix-labels): the plan mix names each paid plan the way
+  // /plans and /billing do, never the raw stored plan id with underscores turned into spaces.
+  it("names the paid plans in the Paying subscribers plan mix (D-2301)", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, subscribers: { paid: 3, trialing: 0, byPlan: [{ plan: "momentum", count: 2 }, { plan: "early_to_mid", count: 1 }] } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("Momentum")).toBeTruthy();
+    expect(panel.getByText("Early to Mid")).toBeTruthy();
+    expect(panel.queryByText("momentum")).toBeNull();
+    expect(panel.queryByText("early to mid")).toBeNull();
+  });
+
   // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
   // screen-reader users need to reach each scroll wrapper and hear which table it is
   // (axe scrollable-region-focusable).
