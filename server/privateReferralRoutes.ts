@@ -205,6 +205,8 @@ export type PrivateReferralRouteDeps = {
   referredDeadlineEnabled?: boolean;
   lapseReferredTx: (tx: any, requestId: number, nowMs: number) => Promise<{ lapsed: boolean; reason?: string }>;
   getClaimedCompanyReferralDetail: (userId: number, requestId: number) => Promise<({ attachments: Attachment[] } & Record<string, unknown>) | undefined>;
+  /** REFER-claimed-review-passed-state (D-4250): this account's own pass row on a request; only whether it is still open. */
+  getReferrerPassedRequestState?: (userId: number, requestId: number) => Promise<{ stillOpen: boolean } | undefined>;
   reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string }>;
   oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; declineMessage?: string; revision?: number; replayed?: boolean; reopened?: boolean; vouchBasis?: VouchBasis | null }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
@@ -2256,7 +2258,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!Number.isInteger(requestId) || requestId <= 0) return res.status(400).json({ error: "Invalid referral request" });
       if (await isRequestBlocked(identity.account.id, requestId)) return blockedThreadDeny(identity.account.id, requestId, res);
       const request = await deps.getClaimedCompanyReferralDetail(identity.account.id, requestId);
-      if (!request) return res.status(404).json({ error: "This private request is not assigned to your verified employee account" });
+      if (!request) {
+        // REFER-claimed-review-passed-state (D-4250): only the account whose own pass row names this request
+        // gets its passed state back; every other missing, other-account, blocked or unverified case stays 404.
+        const passed = await deps.getReferrerPassedRequestState?.(identity.account.id, requestId);
+        if (passed) { res.set("Cache-Control", "private, no-store"); return res.json({ request: null, passedByYou: true, stillOpen: passed.stillOpen }); }
+        return res.status(404).json({ error: "This private request is not assigned to your verified employee account" });
+      }
       // D-019(e): an explicit allow-list; before acceptance no seeker name and no file names, ids or links.
       const built = buildClaimedAskDetailView(request);
       if (!built.ok) { captureServerError(built.error, { route: "GET /api/company-referrals/:requestId", requestId }); return res.status(500).json({ error: "We could not load this private referral request" }); }
