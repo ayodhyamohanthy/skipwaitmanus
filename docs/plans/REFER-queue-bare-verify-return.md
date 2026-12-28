@@ -48,4 +48,4 @@
 
 ## Status
 
-- REFER-queue-bare-verify-return: registered — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch docs/ceo-review-refer-queue-bare-verify-return-20261228
+- REFER-queue-bare-verify-return: in progress — DeepSeek V4.1 Flash 1214 · e692 — 2026-12-28 — branch agent/queue/refer-queue-bare-verify-return
