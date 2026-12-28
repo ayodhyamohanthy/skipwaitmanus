@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-verify-company-context.md",
   "tier": 2,
   "lane": "refer-verify-company-context",
-  "branch": "agent/queue/refer-verify-company-context",
+  "branch": "agent/queue/refer-verify-company-context-20261228",
   "status": "todo",
   "syncedTo": "D-1012",
   "dependsOn": [
