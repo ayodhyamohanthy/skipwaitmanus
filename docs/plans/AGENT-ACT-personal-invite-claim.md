@@ -46,4 +46,5 @@
 
 ## Status
 
+- AGENT-ACT-personal-invite-claim: in progress — ZCode DeepSeek · adae — 2026-12-28 — branch agent/queue/agent-act-personal-invite-claim
 - AGENT-ACT-personal-invite-claim: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 28 Dec 2026, main `2dd31f0b5`.
