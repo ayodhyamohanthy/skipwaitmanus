@@ -52,4 +52,4 @@
 
 ## Status
 
-- ADMIN-flow-health-malformed-zero: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) on `docs/ceo-review-flow-health-malformed-zero-20261228`; `todo`, no implementation yet.
+- ADMIN-flow-health-malformed-zero: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dcd4 — 2026-12-28 — branch agent/queue/admin-flow-health-malformed-zero
