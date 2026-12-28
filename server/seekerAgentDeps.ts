@@ -61,6 +61,8 @@ import { ALERTS_CHANNELS_ENABLED } from "../shared/alertChannels";
 import { createReferralProofStore } from "./referralProofStore";
 import { byorLinkEnabled, createAskInvite, revokeAskInvite } from "./askInvites";
 import { consumeLimits, hasDeliverableMailDomain, limiterKey, refundLimits } from "./workEmailOtp";
+import { BOTH_ROLES_PROMPT } from "../shared/bothRolesPrompt";
+import { loadBothRolesPromptStore } from "./bothRolesPrompt";
 import {
   VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from "../shared/vouchEvidence";
@@ -377,7 +379,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "dms" | "follow" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -1021,6 +1023,17 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       read: userId => wallLinkSettings.read(userId),
       save: (userId, input) => wallLinkSettings.save(userId, input),
       revoke: userId => wallLinkSettings.revoke(userId),
+    },
+    /**
+     * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
+     * "Where do you work now?" offer and its durable dismissal, through the same
+     * `bothRolesPromptFor` eligibility helper, `store.dismiss` and `BOTH_ROLES_PROMPT`
+     * switch the person's /api/account/both-roles-prompt* routes use, always on the
+     * grant owner's user id.
+     */
+    bothRolesPrompt: {
+      enabled: () => BOTH_ROLES_PROMPT,
+      store: loadBothRolesPromptStore,
     },
     /**
      * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and

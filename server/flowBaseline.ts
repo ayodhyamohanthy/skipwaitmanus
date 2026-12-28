@@ -258,15 +258,18 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
     })
     .map(request => request.companyDomain.trim().toLowerCase()));
-  // ADMIN-baseline-no-transition-scope: the row counts the same in-window real-ask cohort as the weekly table
-  // beside it (isRealAsk), not a second raw SQL predicate: operator domains (and their listed aliases), admin
-  // accounts, suspended users and suspended people are excluded. Every transition for an in-window ask happens
-  // after its creation, so loadTransitionsSince(windowStartMs) covers it.
+  // ADMIN-baseline-no-transition-scope, ADMIN-baseline-no-transition-buckets (D-9000): the row counts the
+  // same in-window real-ask cohort as the weekly table beside it (isRealAsk and the table's UTC-week bucket
+  // rule weekKeyFor(createdAt, weeks) !== null), not a second raw SQL predicate: operator domains (and their
+  // listed aliases), admin accounts, suspended users and suspended people are excluded, and an ask before the
+  // earliest UTC week bucket is never counted even when it falls inside the rolling 28 days. Every transition
+  // for an in-bucket ask happens after its creation, so loadTransitionsSince(windowStartMs) covers it because
+  // every bucket start is on or after windowStartMs.
   const transitionedIds = new Set(transitions.map(transition => transition.requestId));
   const asksWithoutTransition = requests
     .filter(request => {
       const domain = request.companyDomain.trim().toLowerCase();
-      return toMs(request.createdAt) >= windowStartMs && isRealAsk(request, domain) && !transitionedIds.has(request.id);
+      return weekKeyFor(toMs(request.createdAt), weeks) !== null && isRealAsk(request, domain) && !transitionedIds.has(request.id);
     })
     .length;
   const dataQuality = [

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-baseline-no-transition-buckets",
   "branch": "agent/queue/admin-baseline-no-transition-buckets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9000",
   "dependsOn": [],
   "epic": "ROADMAP",

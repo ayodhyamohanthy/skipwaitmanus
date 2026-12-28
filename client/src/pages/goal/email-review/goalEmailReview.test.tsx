@@ -182,6 +182,29 @@ describe("Goal /email-review states", () => {
     expect(decisions).toBe(1);
   });
 
+  it("a pending decision shows a recording state, never the initial-load copy", async () => {
+    let releaseDecision: () => void = () => {};
+    const decisionGate = new Promise<void>(resolve => { releaseDecision = resolve; });
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/decision")) { await decisionGate; return ok({ status: "approved", replayed: false }); }
+      return ok({ review: { ready: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
+    // REFER-email-review-deciding-state (D-5600): while the decision POST is in flight the page says the decision
+    // is being recorded and no second press is needed; it never shows the initial-load frame's copy.
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Recording your decision…");
+    expect(screen.queryByText("Opening private review…")).toBeNull();
+    expect(screen.queryByText("No decision is recorded until you press a confirmation button.")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("No second press is needed");
+    releaseDecision();
+    expect(await screen.findByText("Request accepted.")).toBeTruthy();
+  });
+
   it("records a decline with its reason, referral-only copy, and no unapproved disclosure", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith("/decision")) return ok({ status: "passed", declineReason: "timing" });

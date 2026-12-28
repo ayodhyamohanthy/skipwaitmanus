@@ -8,7 +8,7 @@ import { SELF_SERVE_DELETE_CONFIRMATION } from "@shared/privacyErasure";
 import { GoalButton, GoalErrorState, GoalTextInput } from "@/components/goal";
 import { PRIVACY_REQUESTS_ERROR, SELF_SERVE_DELETION_ERROR, SESSIONS_ERROR, deleteOwnAccount, fetchPrivacyRequests, fetchSessions, revokeOtherSessions, revokeSessionById, settingsKeys, type TokenSource } from "@/components/settings/settingsApi";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
-import { DoneNote, InlineError } from "./settingsParts";
+import { DoneNote, InlineError, InlineLink } from "./settingsParts";
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
 
@@ -83,7 +83,7 @@ export function DeleteAccountPanel({ getToken, online }: { getToken: TokenSource
         <li>Open referral requests are withdrawn through the usual rules. If a verified employee is reviewing one of your requests, or you accepted a referral and have not marked it Referred, finish or step back from that first.</li>
         <li>Kept: payment, refund and credit records, without your name or email address, for financial records and fraud prevention, as our Privacy page says.</li>
       </ul>
-      <p className="mt-2 text-g-label text-g-ink"><Link href="/account-deletion" className="underline underline-offset-2 hover:no-underline">How account deletion works</Link></p>
+      <p className="mt-2 text-g-label text-g-ink"><InlineLink href="/account-deletion">How account deletion works</InlineLink></p>
       {deletion.isError ? <InlineError>{messageOf(deletion.error, SELF_SERVE_DELETION_ERROR)}</InlineError> : null}
       {confirming ? (
         <div role="alertdialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={descriptionId} className="mt-4 border border-g-control-edge p-4">
