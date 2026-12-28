@@ -52,4 +52,4 @@
 
 ## Status
 
-- ADMIN-flow-health-malformed-zero: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dcd4 — 2026-12-28 — branch agent/queue/admin-flow-health-malformed-zero
+- ADMIN-flow-health-malformed-zero: done — f744af3c9 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dcd4 — 2026-12-28 — branch agent/queue/admin-flow-health-malformed-zero — `loadFlowHealth` now throws `FLOW_HEALTH_FALLBACK` / `REVENUE_FALLBACK` on any `flowHealthSchema` / `revenueSummarySchema` parse failure (activationFunnel-only throw and `EMPTY_FLOW_HEALTH` / `EMPTY_REVENUE` removed; baseline-null path and optional fields kept); red-first `flowHealth.goal.test.tsx`: 2 new tests failed before (zero funnel / "No revenue recorded yet") and pass after, 64/64 pass on head merged with main `c2a6df41f`; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI and live readback pending (unverified).
