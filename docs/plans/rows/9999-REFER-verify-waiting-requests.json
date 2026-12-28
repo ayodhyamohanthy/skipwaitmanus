@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-verify-waiting-requests",
   "branch": "agent/queue/refer-verify-waiting-requests",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9999",
   "dependsOn": [],
   "epic": "ROADMAP",
