@@ -517,35 +517,6 @@ jobs:
               console.log('Notification skipped (non-fatal): ' + err.message);
             }
 
-  # DEPLOY-web-rearm (29 Dec 2026): a failed Deploy Web run re-arms itself, once. The catch-up path
-  # (deploy-web-catch-up.yml, D-388) is raised by a CI completion on main or by its own schedule, never by a
-  # deploy failing: run 52389589420 refused at 21:32:33Z on one 20s read timeout, no CI completed after it, and
-  # the live web stayed a commit behind its API until the run was dispatched by hand. One failure gets one retry
-  # per head, and scripts/rearmFailedWebDeploy.mjs stops on a streak, so a genuinely broken deploy leaves the
-  # incident issue it already opened to a person instead of looping. It dispatches deploy-pages.yml, the manual
-  # recovery docs/DEPLOY.md names, so every gate runs again in the dispatched run.
-  rearm:
-    needs: [release-gate, deploy]
-    if: failure()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Decide whether this failure re-arms the web
-        id: decide
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/rearmFailedWebDeploy.mjs
-      - name: Re-arm Deploy Web on main
-        if: steps.decide.outputs.dispatch == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run deploy-pages.yml --ref main
-
   # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
   # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
   # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
