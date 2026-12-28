@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chargebeePublicHost, isLiveBillingRuntime, publicCheckoutUrl } from "./chargebeeCheckoutHost";
+import { chargebeePublicHost, isLiveBillingRuntime, publicCheckoutUrl, testChargebeeSite } from "./chargebeeCheckoutHost";
 
 // The rewrite is the LIVE runtime's job (see the cases at the end of this file), so these cases state
 // the runtime they mean rather than relying on the test process's own BILLING_ENV.
@@ -104,5 +104,39 @@ describe("isLiveBillingRuntime", () => {
     expect(isLiveBillingRuntime({})).toBe(false);
     expect(isLiveBillingRuntime({ BILLING_ENV: "   " })).toBe(false);
     expect(isLiveBillingRuntime({ BILLING_ENV: "production" })).toBe(false);
+  });
+});
+
+describe("a live runtime holding a TEST page", () => {
+  // Proved on live f1afc4025: the demo Claim created page TYwNqsKSZn50m39JnMtBGS36whMcu2YNe on the
+  // TEST site (200 on skipwait-test.chargebee.com) and the app sent the browser to
+  // billing.skipwait.me, which answered 400 "The order URL is invalid". A live process and a live
+  // page are not the same thing.
+  const TEST_SITE = "skipwait-test";
+  const testPage = "https://skipwait-test.chargebee.com/pages/v4/TYwNqsKSZn50m39JnMtBGS36whMcu2YNe/";
+
+  it("leaves the test site's own page where Chargebee put it", () => {
+    expect(publicCheckoutUrl(testPage, "billing.skipwait.me", true, TEST_SITE)).toBe(testPage);
+  });
+
+  it("still rewrites a LIVE page, so the guard keeps doing its original job", () => {
+    const livePage = "https://skipwait.chargebee.com/pages/v4/hp_live/checkout?pass_thru_content=abc";
+    expect(publicCheckoutUrl(livePage, "billing.skipwait.me", true, TEST_SITE)).toBe(
+      "https://billing.skipwait.me/pages/v4/hp_live/checkout?pass_thru_content=abc",
+    );
+  });
+
+  it("still rewrites a live page that came back on a host we did not predict", () => {
+    expect(publicCheckoutUrl("https://skipwait-eu.chargebee.com/pages/v4/hp_1/checkout", "billing.skipwait.me", true, TEST_SITE)).toBe(
+      "https://billing.skipwait.me/pages/v4/hp_1/checkout",
+    );
+  });
+
+  it("recognises the test site from CHARGEBEE_SITE and treats a blank value as no test site", () => {
+    expect(testChargebeeSite({ CHARGEBEE_SITE: " Skipwait-Test " })).toBe("skipwait-test");
+    expect(testChargebeeSite({})).toBe("");
+    // With no test site configured nothing is skipped: the live rewrite is never weakened by silence.
+    const livePage = "https://skipwait.chargebee.com/pages/v4/hp_1/checkout";
+    expect(publicCheckoutUrl(livePage, "billing.skipwait.me", true, "")).toBe("https://billing.skipwait.me/pages/v4/hp_1/checkout");
   });
 });

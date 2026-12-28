@@ -417,6 +417,10 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
       const id = row.actorUserId;
       if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
       if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      // D-1530: drafters are the Signed in cohort — a save counts only when the account's first
+      // observed in-window sign-in is at or before the save (the senders rule), so the share is 0-100%.
+      const first = firstSignInByAccount.get(id);
+      if (first === undefined || timeOf(row.createdAt) < first) continue;
       drafters.add(id);
     }
   }

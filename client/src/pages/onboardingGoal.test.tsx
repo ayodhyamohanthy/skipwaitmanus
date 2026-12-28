@@ -115,7 +115,7 @@ describe("goal onboarding", () => {
     expect(openSignIn).toHaveBeenCalled();
   });
 
-  it("names checklist rows with their visible text and gives Skip for now a 24 px target", async () => {
+  it("names checklist rows with their visible text and gives Skip for now a 44 px phone target", async () => {
     vi.stubGlobal("fetch", stubFetch({ ...emptyOnboarding(), roles: [] }));
     await renderProfileSetup();
     const row = await screen.findByRole("button", { name: "Add Work links" });
@@ -129,6 +129,7 @@ describe("goal onboarding", () => {
     const skip = screen.getByRole("button", { name: "Skip for now" });
     expect(skip.className).toContain("min-h-6");
     expect(skip.className).toContain("inline-flex");
+    expect(skip.className).toContain("max-gdesk:min-h-11");
   });
 
   it("renders the goal page by default without a surface override", async () => {

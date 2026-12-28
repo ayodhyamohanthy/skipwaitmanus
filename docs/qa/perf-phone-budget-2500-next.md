@@ -296,3 +296,11 @@ next cut: defer the Cloudflare Web Analytics beacon (`beacon.min.js`, 31,853 B r
 cross-origin, in `<head>` on every page) past the load event so its connection and download do not compete with
 the route graph on a slow phone.
 
+Verification re-sync (28 Dec 2026, D-986): PR #6358 merged as `db71f9cc6` (beacon loaded after window load +
+`scheduleIdle` in `main.tsx`, removed from `index.html` head) is in main. Its CI perf-budget sample (run
+52203269743, artifact `perf-budget-52203269743-1-shard1`, 6/6 valid routes, 0 integrity failures) has 2 overruns:
+home 2303.4 within, explore 2659.5 over, requests 2399.4 within, referrer-home 2549.9 over, queue 2391.4 within,
+inbox 2343.4 within ms. Issue #2239 stays open; the row stays todo on the fresh carrier
+`agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227-20261228-20261228-20261228-20261228`;
+next cuts: explore and referrer-home.
+

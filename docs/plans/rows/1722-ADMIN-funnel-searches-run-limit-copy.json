@@ -6,7 +6,7 @@
   "tier": 3,
   "lane": "admin-funnel-searches-run-limit-copy",
   "branch": "agent/queue/admin-funnel-searches-run-limit-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1561",
   "dependsOn": [
     "ADMIN-funnel-drawer-counters"

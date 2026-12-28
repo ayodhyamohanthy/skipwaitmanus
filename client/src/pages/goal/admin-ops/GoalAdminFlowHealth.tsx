@@ -44,7 +44,7 @@ function RequestConversion({ conversion }: { conversion: ActivationFunnel["reque
           <>{number(sendingAccounts)} of {number(signedInAccounts)} observed signed-in account{signedInAccounts === 1 ? "" : "s"} sent a request <GoalNum>({conversionPct}%)</GoalNum>.</>
         )}
       </p>
-      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers.</p>
+      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial because only sign-ins inside the last 30 days are observed, and a sign-in event without an account id (email-only or anonymous) counts in Signed in but cannot be matched to a request.</p>
     </div>
   );
 }
@@ -66,7 +66,7 @@ function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts
     <div className="mt-4">
       <h3 className="text-g-label text-g-ink">Searches, drawer opens and drafts from search</h3>
       <OpsTable label="Searches, drawer opens and drafts from search" head={["Step", "Count"]} rows={rows} />
-      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts admitted /api/jobs/results calls before the store read. Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.</p>
+      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted). Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.</p>
     </div>
   );
 }
