@@ -43,4 +43,4 @@
 
 ## Status
 
-- COPY-onboarding-ask-words: registered — DeepSeek V4.1 Flash 1214 · df60 — 2026-12-28 — branch docs/ceo-review-copy-onboarding-ask-words-20261228
+- COPY-onboarding-ask-words: in progress — ZCode DeepSeek · 18b2 — 2026-12-28 — branch agent/queue/copy-onboarding-ask-words
