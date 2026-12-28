@@ -79,6 +79,31 @@ https://skipwait.me, on BrowserStack real devices.
 
 **A reading belongs to the platform it was taken on.** The same page and the same request shape read 17,635-18,418 ms on iOS Safari (runs 51299348666, 51302020077 and 51307930060 - the three readings in the LCP row) against 552-616 ms on Android Chrome (runs 51516528704, 51517354454 and 51563101519). The iOS figure was traced to the observer having no first-input cut-off, not to the page. Recording one platform's number as the page's number would have sent the owner after a performance problem Android did not have. Every row above carries a separate iOS and Android cell, and an empty cell means unmeasured, never shared.
 
+### Readings on build `e285bb7e`, 28 Dec 2026
+
+Run 52277277589 (quick tier, page build `e285bb7e`): iOS session `17e116f63c1466be3baa562f9d83f98e30c2f622`, S23 Ultra
+session `70481d37636a4c6b00b87d2e9d2ab9c66a45ed62`. Two reads on /plans, one on each of the others.
+
+| Screen | Reading | iOS (44pt bar) | S23 Ultra (48dp bar) |
+| --- | --- | --- | --- |
+| /plans | LCP, CLS | 153 ms, 675 ms; 0, 0 | 312 ms, 340 ms; 0.03, 0.111 |
+| /explore | LCP, CLS | 747 ms; 0 | 1,788 ms; **0.489** |
+| Referrer home | LCP, CLS | 471 ms; 0 | **3,344 ms**; 0.153 |
+| Tap targets | checked, under the platform minimum | /explore 54 checked, 25 under 44; ask sheet 39 checked, 18 under 44; referrer home 62 checked, 20 under 44; /plans not read this run | /explore 54 checked, 32 under 48; ask sheet 41 checked, 26 under 48; referrer home 62 checked, 26 under 48; /plans not read this run |
+| Landed page | page errors, console errors, horizontal overflow | 0, 0, 0 px | 0, 0, 0 px |
+
+Two breaches of the bars, both on Android and both on this build. /explore shifts **0.489** against the 0.1 bar - the
+page moves as the results mount, which the 23 Dec rows already recorded at 0.161 to 0.463, so this is the same movement
+and not a new one. The referrer home's largest contentful paint is **3,344 ms** against the 2.5 s bar. iOS is clean on
+both screens in the same run (CLS 0, LCP 471-747 ms), so neither reading is a property of the page as both platforms
+received it, and neither is carried across.
+
+The weight behind the numbers, same run, both platforms: the slowest API call on every screen is
+`/api/company-referrals/access` at 2,501-2,939 ms on iOS and 2,576-2,669 ms on Android; /explore makes 132 requests on
+iOS and 133 on Android with 8 over a second on each; the referrer home makes 145 and 142 with 7 over a second on each.
+Safari still reports no network type on this profile, so how much of the iOS figure is the connection remains unmeasured
+rather than assumed.
+
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
 these rows stay unread here and the build lane's end-to-end matrix owns the case. A row that says why it has no number is
