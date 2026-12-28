@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-clarify-claim-event.md",
   "tier": 2,
   "lane": "refer-clarify-claim-event",
-  "branch": "agent/queue/refer-clarify-claim-event",
+  "branch": "agent/queue/refer-clarify-claim-event-20261228",
   "status": "todo",
   "syncedTo": "D-4600",
   "dependsOn": [],
