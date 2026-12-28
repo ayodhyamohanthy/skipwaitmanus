@@ -54,6 +54,11 @@ on:
         required: false
         type: string
         default: ""
+      trace:
+        description: "Optional: '1' passively captures every /api/referrer/home-bundle response (status, row count, body) and the waiting-count card at load, after a 3s settle and after a reload. Nothing is intercepted or replaced. By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -224,6 +229,8 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
+          DEVICE_HOME_TRACE: ${{ inputs.trace }}
         # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier had never been green, and every failure was a timeout at a
         # different step on a different device each night - the shape of sessions competing rather than five defects.
         # `serial=1` runs the same journeys on the same devices one at a time: green means the matrix was contention, and
@@ -248,6 +255,8 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
+          DEVICE_HOME_TRACE: ${{ inputs.trace }}
           DEVICE_SERIAL: ${{ inputs.serial }}
           DEVICE_HOME_STALE: ${{ inputs.stale }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
