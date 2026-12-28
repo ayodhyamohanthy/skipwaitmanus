@@ -193,6 +193,15 @@ describe("/proof/:token (public proof page)", () => {
     expect(screen.queryByRole("link", { name: /email|profile|linkedin/i })).toBeNull();
   });
 
+  it("gives the What is SkipWait? link a 44px phone hit area", async () => {
+    fetchMock.mockResolvedValueOnce(json(PUBLIC));
+    render(<GoalReferralProofPublic />);
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
+  });
+
   it("shows an honest unavailable state for a revoked or unknown token and retries a network error", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: "not_available" }, 404));
     render(<GoalReferralProofPublic />);
