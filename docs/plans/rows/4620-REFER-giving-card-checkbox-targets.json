@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-giving-card-checkbox-targets",
   "branch": "agent/queue/refer-giving-card-checkbox-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4602",
   "dependsOn": [],
   "epic": "ROADMAP",
