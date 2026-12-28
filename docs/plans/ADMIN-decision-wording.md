@@ -42,4 +42,5 @@ Not in scope: any count, predicate, action set, schema, migration, route, API sh
 
 ## Status
 
+- ADMIN-decision-wording: in progress — ZCode DeepSeek · adae — 2026-12-28 — branch agent/queue/admin-decision-wording
 - Registered 28 Dec 2026 by CEO review under D-085 and D-515 (money and funnel numbers): row `todo`, `syncedTo: D-1409`, no dependencies. No code change; packet is the build handoff.
