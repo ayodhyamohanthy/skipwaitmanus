@@ -56,6 +56,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           SKIPWAIT_HEALTH_URL: https://skipwait.me/api/health
           DEPLOY_WORKFLOW: deploy-api.yml
+          # RELEASE-gate-api-budget: the web step below reads this answer instead of walking main again.
+          DEPLOY_RECONCILE_SHARE: ${{ runner.temp }}/deploy-reconcile-newest-green-${{ github.run_id }}
         run: node scripts/deployReconcile.mjs
       - name: Reconcile production web with main
         env:
@@ -64,6 +66,7 @@ jobs:
           DEPLOY_TARGET: web
           SKIPWAIT_WEB_URL: https://skipwait.me/
           DEPLOY_WORKFLOW: deploy-pages.yml
+          DEPLOY_RECONCILE_SHARE: ${{ runner.temp }}/deploy-reconcile-newest-green-${{ github.run_id }}
         run: node scripts/deployReconcile.mjs
 
   # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
