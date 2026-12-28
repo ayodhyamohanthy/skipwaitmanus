@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-funnel-employment-type-search",
   "branch": "agent/queue/admin-funnel-employment-type-search",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6150",
   "dependsOn": [],
   "epic": "ROADMAP",
