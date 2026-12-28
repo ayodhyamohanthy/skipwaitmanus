@@ -30,13 +30,13 @@ import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/refe
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
+import { JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
-type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
+type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
 const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
@@ -89,16 +89,26 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   );
 }
 
-function GoalOverview({ onPreviewAsks, nextHref }: { onPreviewAsks?: () => void; nextHref?: string }) {
+function GoalOverview({ onPreviewAsks, nextHref, inviteCompany }: { onPreviewAsks?: () => void; nextHref?: string; inviteCompany?: string }) {
+  const nextLabel = inviteCompany ? `Verify your work email at ${inviteCompany}` : "Preview incoming referral requests";
   return (
     <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
-          <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
-          <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+          {inviteCompany ? (
+            <>
+              <p className="mt-2 text-g-body font-semibold text-g-ink">Help at {inviteCompany}, on your terms.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+            </>
+          )}
           <div className="mt-4">{nextHref
-            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
-            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -353,6 +363,8 @@ export default function GoalReferrer() {
   // D-064: the signed-in unverified gate only trusts a real company domain and a bounded invite code.
   const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
   const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
+  // D-2200: a signed-out colleague opening a valid coverage invite link sees the invitation before signing in.
+  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && Boolean(safeInviteCode);
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -429,6 +441,7 @@ export default function GoalReferrer() {
       markWorkEmailHandoff(WORK_EMAIL_PENDING_LANDING);
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
       if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
+      else if (payload.reward?.reason === "pending_first_decision") setCoverageRewardMessage(JOINED_FROM_INVITE_PENDING_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
@@ -524,7 +537,13 @@ export default function GoalReferrer() {
   const overviewAlert = isSignedIn && view === "overview" ? workEmailError || inboxError : "";
 
   const workspace = (() => {
-    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview nextHref={doorHref} />;
+    if (!isSignedIn) {
+      const signedOut = view === "setup"
+        ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} />
+        : <GoalOverview nextHref={doorHref} inviteCompany={signedOutInvite ? safeInviteCompany : undefined} />;
+      if (!signedOutInvite) return signedOut;
+      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode} /></div>{signedOut}</>;
+    }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
     if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} returnTo={verifyReturnTo === "/referrer-setup" ? undefined : verifyReturnTo} />;

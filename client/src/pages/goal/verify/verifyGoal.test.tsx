@@ -55,7 +55,28 @@ function enterCode(digits: string) {
 }
 
 const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+const JOINED_PENDING = "You joined from an invite. Your first decision on a referral request unlocks 3 extra referral requests for the person who invited you. skipwait.me never pays referrers.";
 const INVITE_KEY = "skipwait:company-coverage-invite";
+
+/** Walks /verify with the stored coverage invite to the done panel for the given enroll reply. */
+async function completeInviteVerify(enroll: Reply) {
+  sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
+  window.history.replaceState({}, "", "/verify?company=tcs.com");
+  stubApi({
+    send: [ok({ sent: true })],
+    check: [ok({ verified: true, receipt: "receipt-invite" })],
+    enroll: [enroll],
+  });
+  renderVerify();
+  await screen.findAllByRole("radio");
+  fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+  fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@tcs.com" } });
+  fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+  await screen.findByText("Enter the code");
+  enterCode("123456");
+  fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+  expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
+}
 
 beforeEach(() => {
   authState.isLoaded = true;
@@ -121,6 +142,26 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(enrolls).toHaveLength(1);
     expect(enrolls[0]?.body).toEqual({ email: "name@tcs.com", receipt: "receipt-2" });
     expect(screen.queryByText(JOINED)).toBeNull();
+  });
+
+  it("shows the v2 pending-first-decision line and not the v1 line for a pending reward", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: false, reason: "pending_first_decision" } }));
+    expect(await screen.findByText(JOINED_PENDING)).toBeTruthy();
+    expect(screen.queryByText(JOINED)).toBeNull();
+  });
+
+  it("keeps the v1 rewarded line and shows no pending line for a rewarded response", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: true, tokenCount: 1 } }));
+    expect(await screen.findByText(JOINED)).toBeTruthy();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+  });
+
+  it("shows neither join-from-invite line when the reward is ineligible", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: false, reason: "ineligible" } }));
+    await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+    expect(screen.queryByText(/You joined from an invite/)).toBeNull();
   });
 
   it("ignores an unsafe company param and preselects no company (D-997)", async () => {

@@ -131,9 +131,15 @@ export function decideApiCatchUp(c) {
 
 const git = boundedGitReader();
 
+// RELEASE-gate-api-budget (28 Dec 2026): the catch-up reads are part of the same installation budget the release gate
+// exhausted tonight, and they were the only paths nobody had counted. Every run now prints its own total, the same
+// way the gate does, so the next 403 names a call instead of a guess.
+export const reads = { total: 0 };
+
 function github(env) {
   const root = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}`;
   return async path => {
+    reads.total += 1;
     const res = await fetch(`${root}${path}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status} reading ${path}`);
     return res.json();
@@ -159,10 +165,16 @@ async function readRunState(get, liveSha) {
   const since = liveDeployedAt ? Date.parse(liveDeployedAt) : null;
   const rollbacks = (await get(`/actions/workflows/rollback.yml/runs?per_page=30`)).workflow_runs ?? [];
   const rollbackRuns = [];
+  // A rollback older than the live commit's deploy cannot hold it, and when the deploy time is unknown every completed
+  // rollback looked relevant - which turned one question into up to thirty jobs reads. The newest five is the honest
+  // bound: a rollback that put this commit live is among the most recent ones by definition.
+  let rollbackJobReads = 0;
   for (const r of rollbacks) {
     // A finished rollback created before the live commit's deploy cannot hold it: skip its job read.
     const relevant = r.status !== "completed" || since === null || Date.parse(r.created_at) > since;
-    const recoverApi = relevant && r.status === "completed" ? (await jobsOf(get, r.id)).find(j => j.name === "recover-api")?.conclusion ?? null : null;
+    const readJobs = relevant && r.status === "completed" && rollbackJobReads < 5;
+    if (readJobs) rollbackJobReads += 1;
+    const recoverApi = readJobs ? (await jobsOf(get, r.id)).find(j => j.name === "recover-api")?.conclusion ?? null : null;
     rollbackRuns.push({ status: r.status, createdAt: r.created_at, recoverApi });
   }
   return { activeDeploy, activeDeployReason: queue.reason, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
@@ -210,6 +222,8 @@ async function main(env = process.env) {
   let decision = decideApiCatchUp(facts);
   if (decision.deploy) decision = decideApiCatchUp({ ...facts, ...(await readRunState(github(env), liveSha)) });
   const reason = decision.reason.replace(/[\r\n]+/g, " ");
+  // RELEASE-gate-api-budget: the cost of this decision, in GitHub reads, on the same line the decision prints.
+  console.error(`Deploy API catch-up: GitHub reads: ${reads.total}`);
   const line = `Deploy API catch-up: ${decision.deploy ? "deploying" : "skipped"}: ${reason}`;
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.
   console.error(line);

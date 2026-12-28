@@ -124,7 +124,7 @@ export default function GoalReferrerImpact() {
   if (error) return <Frame screen="referrer-impact-error"><GoalErrorState title="We could not load your referral impact." body={error} retry={{ label: "Try again", onClick: () => { void loadSummary(); } }} /></Frame>;
   if (!summary) return null;
 
-  if (summary.acceptedReferrals === 0) {
+  if (summary.acceptedReferrals === 0 && summary.pendingRequests === 0 && summary.unreadMessages === 0) {
     return (
       <Frame screen="referrer-impact">
         <div className="rounded-[10px] border border-g-hairline p-5 gdesk:p-6">
@@ -163,7 +163,9 @@ export default function GoalReferrerImpact() {
           </section>
         ) : null}
         <nav aria-label="Next steps" className="mt-5 flex flex-wrap gap-2">
-          <GoalButton variant="primary" asChild><Link href="/inbox">Open my inbox<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>
+          {summary.pendingRequests > 0 && summary.acceptedReferrals === 0
+            ? <GoalButton variant="primary" asChild><Link href="/queue">Review your referral requests<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" asChild><Link href="/inbox">Open my inbox<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
           <GoalButton variant="outline" asChild><Link href="/share">Share skipwait.me</Link></GoalButton>
         </nav>
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>

@@ -1,0 +1,20 @@
+{
+  "id": "ASK-fast-link-restore-target",
+  "title": "On /ask after a seeker drops a pinned fast-track link, the dropped notice's 'Put the link back' button is a 20 px inline text button (Ask.tsx:176 font-semibold underline underline-offset-2) while the mismatch notice's two choices carry g-hit inline-flex min-h-11 — give it a 44 px phone hit area and a red-first pin (D-2101, D-1092, D-1193, D-1422, D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-fast-link-restore-target.md",
+  "tier": 2,
+  "lane": "ask-fast-link-restore-target",
+  "branch": "agent/queue/ask-fast-link-restore-target",
+  "status": "done",
+  "syncedTo": "D-2101",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/askPinnedFastLink.test.tsx",
+    "docs/plans/ASK-fast-link-restore-target.md",
+    "docs/plans/rows/2601-ASK-fast-link-restore-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1092, D-1193, D-1422, D-1350, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main 77e9bcc2f; local dist/public build probe at 390x844 and 1280x900 with mocked API. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px. client/src/pages/Ask.tsx:164-177 renders data-testid fast-link-notice when composer.fastLinkNotice is set: the mismatch state (:166-174) has two choices at :171-172 carrying g-hit inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge px-3 text-g-label font-medium text-g-ink (44 px phone box); the dropped state (:176) ends the sentence with <button type=button onClick={composer.fastLinkNotice.restore} className=\"font-semibold underline underline-offset-2\">Put the link back</button> — no g-hit, no min-h-11, no max-gdesk sizing. A personal fast-track link pins the ask to its referrer's company (useAskComposer.tsx:642-656): pasting a job link for another company shows the mismatch notice and choosing Ask at <company> without the link sets droppedFastLink and renders the dropped notice (askPinnedFastLink.test.tsx:71 clicks Put the link back). Measured on the probe (/api/referrer-fast-track/<code> { link: { companyDomain: netskope.com, isActive: true } }, /api/companies with Netskope and Wipro, /ask?fast=<code>, a Wipro job link typed and blurred, then Ask at Wipro without the link clicked): 390x844 the Put the link back button measures 103.5x20 (display inline-block, class font-semibold underline underline-offset-2); 1280x900 the same 103.5x20 (desktop must stay unchanged by a max-gdesk class). Not covered (28 Dec 2026, origin/main 77e9bcc2f, docs/plans/rows and open PR files checked): no row, packet, decision or open PR names Put the link back or the fast-link notice; ASK-touch-targets (D-1092, done) covered PinnedWorkPicker.tsx and EvidenceChoices.tsx only; SEEKER-touch-targets (D-1193) covered /explore demand links, /jobs Roles, the cookie Privacy link, /pricing and /sign-in; SEEKER-request-inline-touch-targets (D-1422) covered /requests and SeekerConversation.tsx; no open PR touches Ask.tsx. Fix per packet docs/plans/ASK-fast-link-restore-target.md: give the Put the link back button at Ask.tsx:176 a 44 px phone hit area (max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center, or g-hit) keeping its label, onClick={composer.fastLinkNotice.restore} handler, the surrounding sentence and the desktop box unchanged; red-first test in client/src/pages/explore/askPinnedFastLink.test.tsx asserting the button class carries the phone hit-area class after the drop click (fails before), keeping the existing mismatch/drop/restore case green; no change to useAskComposer.tsx, copy, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/ASK-fast-link-restore-target.md."
+}
