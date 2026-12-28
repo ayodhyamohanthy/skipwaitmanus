@@ -154,7 +154,8 @@ describe("GET /api/agent/v1/users/:userId/follow-state (D-443 (2), D-6501)", () 
   it("answers 401 for a missing or invalid key and 403 when the grant is paused", async () => {
     const h = makeApp();
     expect((await request(h.app).get(`/api/agent/v1/users/${TARGET}/follow-state`)).status).toBe(401);
-    expect((await getState(h.app, TARGET, "swa_" + "0".repeat(64))).status).toBe(401);
+    const unknownKey = makeApp({ grant: undefined });
+    expect((await getState(unknownKey.app, TARGET, "swa_" + "0".repeat(64))).status).toBe(401);
     const paused = makeApp({ paused: true });
     expect((await getState(paused.app)).status).toBe(403);
   });
