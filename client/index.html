@@ -280,22 +280,47 @@
     </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Analytics loads only when both values were provided at build time;
-      // an unset placeholder previously produced a broken request on every page.
-      // Never on /reset-password (its address bar briefly holds a single-use reset
-      // token), and never with query strings (S-10).
+      // Analytics loads only when both values were provided at build time AND the
+      // visitor chose "Accept all" (D-4702/D-087/D-490 A5): the stored
+      // localStorage "skipwait:cookie-consent" must be "all", never before a choice
+      // and never after "Essential only". An unset placeholder previously produced a
+      // broken request on every page. Never on /reset-password (its address bar
+      // briefly holds a single-use reset token), and never with query strings (S-10).
+      // A choice made after this ran is signalled with the
+      // "skipwait:cookie-consent-change" window event.
       (function () {
         try {
           var endpoint = "%VITE_ANALYTICS_ENDPOINT%";
           var websiteId = "%VITE_ANALYTICS_WEBSITE_ID%";
           if (!endpoint || endpoint.indexOf("%") === 0 || !websiteId || websiteId.indexOf("%") === 0) return;
           if (location.pathname.replace(/\/+$/, "") === "/reset-password") return;
-          var s = document.createElement("script");
-          s.defer = true;
-          s.src = endpoint + "/umami";
-          s.setAttribute("data-website-id", websiteId);
-          s.setAttribute("data-exclude-search", "true");
-          document.head.appendChild(s);
+          var STORAGE_KEY = "skipwait:cookie-consent";
+          var CHANGE_EVENT = "skipwait:cookie-consent-change";
+          var script = null;
+          function sync() {
+            try {
+              var allowed = false;
+              try { allowed = window.localStorage.getItem(STORAGE_KEY) === "all"; } catch (e) {}
+              if (!allowed) {
+                if (script && script.parentNode) script.parentNode.removeChild(script);
+                script = null;
+                return;
+              }
+              if (script) return;
+              var s = document.createElement("script");
+              s.defer = true;
+              s.src = endpoint + "/umami";
+              s.setAttribute("data-website-id", websiteId);
+              s.setAttribute("data-exclude-search", "true");
+              s.setAttribute("data-sw-analytics", "umami");
+              document.head.appendChild(s);
+              script = s;
+            } catch (e) {}
+          }
+          sync();
+          if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            window.addEventListener(CHANGE_EVENT, sync);
+          }
         } catch (e) {}
       })();
     </script>

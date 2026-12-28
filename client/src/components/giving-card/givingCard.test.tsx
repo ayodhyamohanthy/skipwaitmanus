@@ -211,4 +211,14 @@ describe("GivingCardSettings (D-557)", () => {
     render(<GivingCardSettings />);
     expect((await screen.findByRole("alert")).textContent).toContain("We could not load your giving card.");
   });
+
+  it("gives all four checkbox labels a 44px phone target (D-4602)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(OWNER)));
+    render(<GivingCardSettings />);
+    const boxes = await screen.findAllByRole("checkbox");
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.closest("label")?.className ?? "").toContain("max-gdesk:min-h-11");
+    }
+  });
 });

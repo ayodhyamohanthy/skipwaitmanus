@@ -28,7 +28,7 @@ const RATE_LIMIT = 60;
 const MAX_CLIENTS = 5_000;
 const ERROR_MESSAGE = "We could not load jobs right now. Please try again.";
 /** ANALYTICS-search-executed-route: a filter alone starts a search; sort, locDefault and exact are modifiers, not filters. */
-const SEARCH_START_FILTERS = ["company", "location", "loc", "workMode", "level", "function", "posted", "postedSalary", "referrer", "industry"] as const;
+const SEARCH_START_FILTERS = ["company", "location", "loc", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry"] as const;
 
 /** ANALYTICS-search-executed-route: only a request that starts a search counts — never a continuation page, the bare browse or the Explore paged read. */
 function startsJobSearch(query: JobsResultsQuery): boolean {
