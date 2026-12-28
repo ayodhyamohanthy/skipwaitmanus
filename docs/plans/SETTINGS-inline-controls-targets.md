@@ -46,4 +46,4 @@
 
 ## Status
 
-- SETTINGS-inline-controls-targets: todo — registered by CEO review, new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 50ef, 28 Dec 2026 — Company-to-hide input phone height (22 px), hides error retry and account-deletion link targets only.
+- SETTINGS-inline-controls-targets: in progress — DeepSeek V4.1 Flash · a61b — 2026-12-28 — branch agent/queue/settings-inline-controls-targets
