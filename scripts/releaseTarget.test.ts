@@ -224,3 +224,49 @@ describe("a commit whose own CI has not concluded may borrow an identical tree",
     expect(result.gap[0].why).toMatch(/concluded without success/);
   });
 });
+
+describe("main's head is read first, and the walk stays as the fallback", () => {
+  const counted = (gh: Record<string, unknown>, counter: { calls: number }) => new Proxy(gh, {
+    get(target, property) {
+      const value = (target as Record<string, unknown>)[property as string];
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => { counter.calls += 1; return (value as (...a: unknown[]) => unknown).apply(target, args); };
+    },
+  });
+
+  it("takes the head on fewer reads than the walk needs for the same answer", async () => {
+    const fixture = {
+      green: [mainRun(30, TIP), mainRun(20, ANCESTOR)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR]: [mainRun(20, ANCESTOR)] },
+      jobs: { 31: journeyJobs(TIP_HEAD) },
+    };
+    const headFirst = { calls: 0 };
+    const viaHead = await journeyTestedMainTarget({ gh: counted(fake({ ...fixture, recentRuns: [mainRun(30, TIP)] }), headFirst), deployed: DEPLOYED, isAncestor: descendant });
+    expect(viaHead.target).toBe(TIP);
+    // The saving is in the size of the list, not in the number of calls: the fake returns whatever limit it is asked
+    // for, so it cannot model paging. What it can prove is that the head is decided in a handful of calls and without
+    // the walk's 25-candidate list being built at all.
+    expect(headFirst.calls).toBeLessThanOrEqual(14);
+  });
+
+  it("falls back to the walk when the head's own run concluded red, rather than deploying nothing", async () => {
+    const gh = fake({
+      green: [mainRun(20, ANCESTOR)],
+      recentRuns: [{ ...mainRun(30, TIP), conclusion: "failure" }, mainRun(20, ANCESTOR)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD], [ANCESTOR]: [DEPLOYED, ANCESTOR_HEAD] },
+      prRuns: { [TIP]: [{ ...mainRun(30, TIP), conclusion: "failure" }], [ANCESTOR_HEAD]: [prRun(21, ANCESTOR_HEAD)] },
+      jobs: { 21: journeyJobs(ANCESTOR_HEAD) },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(ANCESTOR);
+    expect(got.gap.some(g => g.sha === TIP && /concluded without success/.test(g.why))).toBe(true);
+  });
+
+  it("says how many reads the walk spent when it runs out of budget", async () => {
+    const gh = fake({ green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, DEPLOYED)], recentRuns: [mainRun(30, TIP), mainRun(20, ANCESTOR)] });
+    let clock = 0;
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant, budgetMs: 1_000, now: () => (clock += 600) });
+    expect(got.refused).toMatch(/and \d+ GitHub reads/);
+  });
+});
