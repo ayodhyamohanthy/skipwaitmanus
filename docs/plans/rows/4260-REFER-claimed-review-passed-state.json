@@ -16,6 +16,8 @@
     "server/privateReferralRoutes.integration.test.ts",
     "client/src/pages/goal/referrer/GoalReferrer.tsx",
     "client/src/pages/goal/referrer/goalReferrer.loadError.test.tsx",
+    "server/_core/index.ts",
+    "server/db.referrerPassedState.test.ts",
     "docs/plans/REFER-claimed-review-passed-state.md",
     "docs/plans/rows/4260-REFER-claimed-review-passed-state.json"
   ],

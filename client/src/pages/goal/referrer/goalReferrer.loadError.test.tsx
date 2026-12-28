@@ -83,3 +83,23 @@ describe("claimed review load failure (REFER-claimed-review-load-error, D-1345)"
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
+
+describe("claimed review passed state (REFER-claimed-review-passed-state, D-4250)", () => {
+  it("the account's own open pass shows You passed privately and Return to My Company Inbox, never the not-available sentence", async () => {
+    read = () => reply({ request: null, passedByYou: true, stillOpen: true });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "You passed privately." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
+    expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a pass whose request is no longer open says so truthfully and still offers the inbox", async () => {
+    read = () => reply({ request: null, passedByYou: true, stillOpen: false });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "You passed privately." })).toBeTruthy();
+    expect(screen.getByText(/no longer open/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
+    expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+  });
+});

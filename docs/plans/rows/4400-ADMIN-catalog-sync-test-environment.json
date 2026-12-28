@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-catalog-sync-test-environment",
   "branch": "agent/queue/admin-catalog-sync-test-environment",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4400",
   "dependsOn": [],
   "epic": "ROADMAP",

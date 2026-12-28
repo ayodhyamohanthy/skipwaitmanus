@@ -1,0 +1,22 @@
+{
+  "id": "COPY-onboarding-ask-words",
+  "title": "On /onboarding step 2 Add your resume two visible lines call the referral request an ask (GoalOnboarding.tsx:178,202) while D-180 makes referral the only user-facing word — change both to referral request and add a red-first pin (D-5400, D-180, D-173, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COPY-onboarding-ask-words.md",
+  "tier": 2,
+  "lane": "copy-onboarding-ask-words",
+  "branch": "agent/queue/copy-onboarding-ask-words",
+  "status": "done",
+  "syncedTo": "D-5400",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+    "client/src/pages/onboardingGoal.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "docs/plans/COPY-onboarding-ask-words.md",
+    "docs/plans/rows/5500-COPY-onboarding-ask-words.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay — first-run onboarding; D-180, D-173, D-153, D-437, D-434, D-200), 28 Dec 2026, origin/main f36fbbb06; code read and live page. client/src/pages/goal/onboarding/GoalOnboarding.tsx:178 (step 2 editor heading line) renders <p className=\"mt-1 text-g-meta text-g-ink-2\">Private. Shared only with a referrer after they accept your ask.</p> and :202 renders <p className=\"mt-3 text-g-meta text-g-ink-3\">No resume yet? Done skips it. You can add it before your first ask.</p>, both using the internal noun ask that D-180 (owner, Oct 24 2026) retired from user-facing copy, while the same page's step 3 at :206 already says referral requests with a work link stand out. The page is live: /onboarding routes at client/src/App.tsx:237-239 to ProfileSetup, which renders GoalOnboarding (client/src/pages/ProfileSetup.tsx:2-5); a live readback on https://skipwait.me/onboarding in headless Chromium (signed out, 1280x900 and 390x844) clicked the checklist row Add Resume and rendered both sentences at both widths. Existing tests pin only the h1 Get ready to ask for a referral. (client/src/pages/onboardingGoal.test.tsx:56, client/src/pages/profileSetup.test.tsx:64) and no row, packet, decision or open PR names these two lines or changes GoalOnboarding.tsx for copy (open PR #4852 touches it only for the 44px chip focus ring; rows 1720, 1664, 0888 and 0905 cover touch targets, draft restore, a11y and autofill on this page; 0409 D-180-referral-words is done and did not touch these strings). Fix per packet docs/plans/COPY-onboarding-ask-words.md: in GoalOnboarding.tsx:178 replace after they accept your ask with after they accept your referral request and at :202 replace before your first ask with before your first referral request, keeping every other word, class, structure and behaviour unchanged and leaving the verb ask in Get ready to ask for a referral. and You are ready to ask. untouched; add a red-first test in client/src/pages/onboardingGoal.test.tsx that clicks the Add Resume checklist row and asserts both new sentences are shown and neither accept your ask nor before your first ask appears, keeping every existing onboarding case green; no change to routes, server, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/COPY-onboarding-ask-words.md."
+}
