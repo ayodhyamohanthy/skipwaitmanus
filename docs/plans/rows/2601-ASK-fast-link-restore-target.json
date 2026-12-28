@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-fast-link-restore-target",
   "branch": "agent/queue/ask-fast-link-restore-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2101",
   "dependsOn": [],
   "epic": "ROADMAP",
