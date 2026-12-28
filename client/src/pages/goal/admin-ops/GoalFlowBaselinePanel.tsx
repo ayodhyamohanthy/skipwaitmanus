@@ -50,7 +50,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             <OpsTable
               label="Baseline by UTC week"
               head={["Week of", "Asks", "Accepted", "Passed", "Expired", "Declined", "Withdrawn", "Waiting", "No coverage", "Referred ≤7d"]}
-              rows={[...baseline.weeks].reverse().map(week => [week.weekStart, number(week.asks), number(week.accepted), number(week.passed), number(week.expired), number(week.declined), number(week.withdrawn), number(week.waiting), number(week.uncovered), number(week.referredWithin7Days ?? 0)])}
+              rows={[...baseline.weeks].reverse().map(week => [week.weekStart, number(week.asks), number(week.accepted), number(week.passed), number(week.expired), number(week.declined), number(week.withdrawn), number(week.waiting), number(week.uncovered), week.referredWithin7Days === undefined ? "—" : number(week.referredWithin7Days)])}
             />
             <p className="mt-2 text-g-meta text-g-ink-2">Outcome is the ask&rsquo;s state now, grouped by the week it was created. &ldquo;Waiting&rdquo; means no referrer has decided it yet; a passed ask still counts in waiting demand below, because it is open to that company again. &ldquo;No coverage&rdquo; counts asks at a company with no verified referrer today.</p>
           </>

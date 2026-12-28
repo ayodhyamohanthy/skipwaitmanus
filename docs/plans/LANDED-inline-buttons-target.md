@@ -38,9 +38,9 @@
 ## Sources
 
 - Local Vite dev server probe 28 Dec 2026 at 390x844 and 1280x900 on origin/main `00a16a17f` (mocked API): `/landed` thank-you step and pay-it-forward step for one closed hire.
-- Code on main `a503a7541`: `client/src/pages/goal/seeker-small/GoalLanded.tsx:117,126,129`; `docs/design/DEVICE_PRINCIPLES.md` §1 rule 2.
+- Code on main `00a16a17f`: `client/src/pages/goal/seeker-small/GoalLanded.tsx:117,126,129`; `docs/design/DEVICE_PRINCIPLES.md` §1 rule 2.
 - D-1350, D-1368, D-1193, D-1422, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- LANDED-inline-buttons-target: registered — DeepSeek V4.1 Flash 1214 · 31d5 — 2026-12-28 — branch docs/ceo-review-landed-inline-targets-20261228
+- LANDED-inline-buttons-target: in progress — DeepSeek V4.1 Flash 1214 · 31d5 — 2026-12-28 — branch agent/queue/landed-inline-buttons-target

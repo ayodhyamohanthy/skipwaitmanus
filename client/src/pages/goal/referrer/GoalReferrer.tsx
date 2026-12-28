@@ -36,7 +36,7 @@ import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
-type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest };
+type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest; passedByYou?: boolean; stillOpen?: boolean };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
 const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
@@ -380,6 +380,8 @@ export default function GoalReferrer() {
   const employeeSignInEmail = workEmailHandoff === WORK_EMAIL_PENDING_LANDING ? "" : workEmailHandoff;
   const [setupStep, setSetupStep] = useState<number | null>(null);
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
+  // REFER-claimed-review-passed-state (D-4250): this account's own pass on the linked request, read back on a reload or revisit.
+  const [passedState, setPassedState] = useState<{ stillOpen: boolean } | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [message, setMessage] = useState("");
   // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry after an error keeps the choice.
@@ -464,12 +466,14 @@ export default function GoalReferrer() {
     void companyFetch(path).then(payload => {
       if (!active) return;
       if (hasClaimedRequestId) {
-        if (payload.request) { setClaimedRequest(payload.request); setActiveDocument(0); }
-        else { setClaimedRetryable(true); setInboxError("We could not load this private request. Try again."); }
+        if (payload.request) { setClaimedRequest(payload.request); setPassedState(null); setActiveDocument(0); }
+        else if (payload.passedByYou === true) { setInboxError(""); setPassedState({ stillOpen: payload.stillOpen === true }); }
+        else { setPassedState(null); setClaimedRetryable(true); setInboxError("We could not load this private request. Try again."); }
       }
     }).catch((error: unknown) => {
       if (!active) return;
       if (hasClaimedRequestId) {
+        setPassedState(null);
         // REFER-claimed-review-load-error (D-1345): only a 404 says the request is not available to this account;
         // every other failure keeps the server's own message (or an honest offline/network sentence) and can be retried.
         if ((error as CompanyFetchFailure | null)?.status === 404) {
@@ -487,6 +491,7 @@ export default function GoalReferrer() {
   const retryClaimedRequest = () => {
     if (!hasClaimedRequestId) return;
     setClaimedRetryable(false);
+    setPassedState(null);
     setInboxError("");
     setInboxReady(false);
     setClaimedAttempt(value => value + 1);
@@ -521,6 +526,19 @@ export default function GoalReferrer() {
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
+  // REFER-claimed-review-passed-state (D-4250): a reload or reopened request email link after this account passed
+  // reads its own passed state back (never anyone else's) instead of the false not-available sentence.
+  if (isSignedIn && verified && hasClaimedRequestId && passedState) {
+    if (passedState.stillOpen) return <DecisionRecorded decision="passed" request={null} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
+    return (
+      <ReviewFrame screen="referrer-passed" eyebrow="PRIVATE REVIEW" title="You passed privately." backHref="/inbox">
+        <div className="mt-7 max-w-xl">
+          <p className="text-g-body text-g-ink-2">You passed on this referral request. Your name was never shown. This referral request is no longer open.</p>
+          <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/inbox">Return to My Company Inbox</Link></GoalButton></div>
+        </div>
+      </ReviewFrame>
+    );
+  }
   // REFER-claimed-review-revisit-state (D-1388): a reopened email link or reload reads the already-accepted
   // request back with its post-approval status; show the recorded acceptance instead of the pending form.
   if (claimedRequest?.status !== undefined && isPostApprovalReferralStatus(claimedRequest.status)) return <DecisionRecorded decision="approved" request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
