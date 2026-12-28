@@ -981,27 +981,58 @@ export function schemaSkewProblem({ webSha, apiSha, webPaths, apiPaths, readText
   return `The web was NOT deployed (${SCHEMA_SKEW_LABEL}): it wanted to serve ${webSha}, and the live API ${apiSha} sends a field its Pages functions would reject - ${details}.${run}`;
 }
 
-/** The live API commit from /api/health/ready, with the same proof of readiness and retries as wait-api. */
-export async function readLiveApiCommit({ base = LIVE_SITE, attempts = 3, intervalMs = 2_000, fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+/** A wait label for the schema-skew refusal: "50 ms" under a second, "300 s" above. */
+function waitLabel(ms) {
+  const safe = Math.max(0, ms);
+  return safe < 1000 ? `${Math.round(safe)} ms` : `${Math.round(safe / 1000)} s`;
+}
+
+/**
+ * The live API commit from /api/health/ready, with the same proof of readiness and retries as wait-api.
+ * HTTP 503 is the readiness endpoint's honest "not ready yet": during a container roll the new instance
+ * answers 503 `state: "validating"` until its schema validation passes (DEPLOY-validating-503), so a web
+ * deploy must wait through that window rather than fail while the API is only rolling forward. The wait is
+ * bounded by waitMs; every other failure (a 200 not reporting ready, any other status, no full SHA, a dropped
+ * connection) fails closed after `attempts` tries, as before.
+ */
+export async function readLiveApiCommit({ base = LIVE_SITE, attempts = 3, intervalMs = 2_000, waitMs = 300_000, fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now } = {}) {
+  const startedAt = now();
   let last = "no attempt made";
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  let failures = 0;
+  for (;;) {
+    let res = null;
+    let body = null;
     try {
-      const res = await fetchImpl(`${base.replace(/\/$/, "")}/api/health/ready`, {
+      res = await fetchImpl(`${base.replace(/\/$/, "")}/api/health/ready`, {
         headers: { "cache-control": "no-cache", accept: "application/json" },
         signal: AbortSignal.timeout(20_000),
       });
-      const body = await res.json().catch(() => null);
-      if (res.status !== 200) throw new Error(`the health endpoint answered HTTP ${res.status}`);
-      if (body?.state !== "ready") throw new Error(`the API reports "${typeof body?.state === "string" && body.state ? body.state : "no state"}", not ready`);
-      const sha = typeof body?.commitSha === "string" ? body.commitSha.trim() : "";
-      if (!FULL_SHA.test(sha)) throw new Error("the health endpoint reports no full commit SHA");
-      return sha;
+      body = await res.json().catch(() => null);
     } catch (error) {
       last = error instanceof Error ? error.message : String(error);
-      if (attempt + 1 < attempts) await sleep(intervalMs);
     }
+    if (res?.status === 503) {
+      const state = typeof body?.state === "string" && body.state ? body.state : "no state";
+      const waited = now() - startedAt;
+      if (waited >= waitMs) throw new Error(`the live API commit could not be read (the health endpoint still answered HTTP 503 "${state}" after ${waitLabel(waited)})`);
+      await sleep(intervalMs);
+      continue;
+    }
+    if (res) {
+      try {
+        if (res.status !== 200) throw new Error(`the health endpoint answered HTTP ${res.status}`);
+        if (body?.state !== "ready") throw new Error(`the API reports "${typeof body?.state === "string" && body.state ? body.state : "no state"}", not ready`);
+        const sha = typeof body?.commitSha === "string" ? body.commitSha.trim() : "";
+        if (!FULL_SHA.test(sha)) throw new Error("the health endpoint reports no full commit SHA");
+        return sha;
+      } catch (error) {
+        last = error instanceof Error ? error.message : String(error);
+      }
+    }
+    failures += 1;
+    if (failures >= attempts) throw new Error(`the live API commit could not be read (${last})`);
+    await sleep(intervalMs);
   }
-  throw new Error(`the live API commit could not be read (${last})`);
 }
 
 function gitText(args) {
@@ -1028,7 +1059,12 @@ async function runSchemaSkewCli(args) {
   if (!FULL_SHA.test(webSha)) { refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): no full web commit SHA to judge (got "${webSha}")`); return; }
   if (!apiSha) {
     try {
-      apiSha = await readLiveApiCommit({ base: env.LIVE_SITE_URL || LIVE_SITE, attempts: 3, intervalMs: minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000 });
+      apiSha = await readLiveApiCommit({
+        base: env.LIVE_SITE_URL || LIVE_SITE,
+        attempts: 3,
+        intervalMs: minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000,
+        waitMs: minutes(env.SCHEMA_SKEW_WAIT_SECONDS, 300) * 1000,
+      });
     } catch (error) {
       refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): ${error instanceof Error ? error.message : String(error)}; the web deploy does not ship when it cannot compare the web build with the live API`);
       return;
