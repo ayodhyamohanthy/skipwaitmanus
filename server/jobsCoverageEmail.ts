@@ -14,6 +14,7 @@ export function formatJobsCoverageEmail(input?: object): string {
   if (catalog.state === "unavailable") lines.push("Catalog: unavailable. Open jobs, readable companies, countries and provider source counts could not be established.");
   else {
     lines.push(`Open jobs: ${catalog.openJobs}`, `Readable companies: ${catalog.readableCompanies}`, `Fresh matching companies: ${catalog.freshMatchingCompanies}`,
+      `Read in time but count disagrees: ${catalog.countMismatchCompanies}`, `Due and not swept: ${catalog.dueNotSweptCompanies}`,
       `Countries: ${catalog.countries.length}`, `Jobs without a resolved country: ${catalog.jobsWithoutCountry}`,
       `Stored successful reads: ${catalog.oldestReadAt ?? "none"} to ${catalog.newestReadAt ?? "none"}.`, JOBS_COVERAGE_PROVENANCE.countries);
     for (const country of catalog.countries) lines.push(`${country.code} · ${country.name}: ${country.openJobs} open jobs`);
