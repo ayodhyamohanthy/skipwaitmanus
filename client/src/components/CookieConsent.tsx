@@ -28,7 +28,7 @@ function CookieWords({ className, essentialOnly = false }: { className: string; 
   // PERF-phone-budget-2500-next: the banner reads the small cookie copy, not the whole landing deck.
   const copy = COOKIE_COPY[useLandingLocaleCode()];
   // D-490 A5: without an analytics project id built in, the notice says essential cookies only and offers no analytics choice.
-  return <p className={className}><strong>{copy.cookieStrong}</strong> {essentialOnly ? copy.cookieEssentialOnly : copy.cookieBody} <Link href="/privacy" className="g-hit underline">Privacy</Link></p>;
+  return <p className={className}><strong>{copy.cookieStrong}</strong> {essentialOnly ? copy.cookieEssentialOnly : copy.cookieBody} <Link href="/privacy" className="g-hit underline">{copy.cookiePrivacy}</Link></p>;
 }
 
 /**
