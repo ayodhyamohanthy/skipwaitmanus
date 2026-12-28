@@ -71,7 +71,7 @@ export default function GoalSuggestCompany() {
       <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-label text-g-ink">{role === "employee" ? "Verify your work email. Unlisted domains go to a person for review." : "Know someone there? Invite them to be the first referrer."}</p>
-        <div className="mt-4"><GoalButton variant="primary" asChild>{role === "employee" ? <Link href="/verify">Verify work email</Link> : <Link href="/invite?mode=invite">Invite someone</Link>}</GoalButton></div>
+        <div className="mt-4"><GoalButton variant="primary" asChild>{role === "employee" ? <Link href="/verify?returnTo=%2Fsuggest-company">Verify work email</Link> : <Link href="/invite?mode=invite">Invite someone</Link>}</GoalButton></div>
       </section>
       <p className="mx-4 text-g-meta text-g-ink-3 gdesk:mx-5">You can suggest up to 3 companies a day.</p>
     </div>;

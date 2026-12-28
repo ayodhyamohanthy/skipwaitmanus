@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-verify-page-links-return: todo — registered by CEO review (D-3100) — 2026-12-28.
+- REFER-verify-page-links-return: in progress — DeepSeek V4.1 Flash · d834 — 2026-12-28 — branch agent/queue/refer-verify-page-links-return.

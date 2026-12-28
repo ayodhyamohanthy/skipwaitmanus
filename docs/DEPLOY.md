@@ -18,6 +18,13 @@ The gate waits for pending CI for up to 45 minutes and missing CI for up to 10 m
 
 **API half of light 5 (D-1119):** `/api/health` names one instance. An exact `api-runtime` match is green. A proven ancestor is `unknown` for the first 60 minutes from the newest Deploy API run's `created_at` on `main`, then red if still behind. **D-1210:** Deploy API serves its target before acceptance moves the tag, so a live API that descends from the tag and is inside the newest Deploy API run's head gets the same window, but only while that run is still running. After the run finishes, or outside its head, it is red at once. Any other proven divergence is red immediately; missing evidence is `unknown`. This grace period does not change web identity, `release/verified` or landing holds.
 
+### What a merge publishes
+
+- **Merging is publishing.** A merged change on a deploy path is carried to production by the automatic deploy paths when main's CI is green — the `deploy-pages.yml` push paths, and `deploy-api-catch-up.yml`, `deploy-web-catch-up.yml` and `deploy-reconcile.yml` on CI completion — with no chosen-release marker, and the deploy resolves its target at execution time: the API to the newest journey-tested green main commit, the web to the commit the live API runs. A commit other than the one merged can therefore be what ships.
+- **Do not merge anything that must not be live** — a migration, a price change, a policy page, any owner-held or unfinished user-visible change. A path-scoped release marker for an intermediate commit that must not be public is built first, not after.
+- **The served output is the only proof a change is live.** Main being green, a merged pull request or a deploy run's status is not proof. The proof is a read of the canonical origin's served output — the page's `<meta name="git-commit">` and `/api/health` `commitSha`, cache-busted after the deploy settles — and it can sit behind main by the queue delay.
+- **The lag is a separate question.** The queue delay itself (a deploy takes about 14 minutes, main CI about 20) is the capacity question `PROCESS-deploy-lag-structural`, not part of this rule.
+
 ### Retry a normal release
 
 Inspect the intended SHA, CI run IDs, failed step and current live identities first. Correct the source or environment through its authorized route; do not weaken a check or retry around a payment-path failure. These are procedure examples, not actions executed by this documentation task:

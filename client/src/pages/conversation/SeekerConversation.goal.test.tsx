@@ -24,6 +24,7 @@ import {
   withdrawConfirmLine,
 } from "@shared/conversationCopy";
 import type { ThreadRequest } from "@/lib/threadApi";
+import { coverageInviteUrl } from "@/components/requests/CoverageInviteSheet";
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 4106, getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() }),
@@ -407,6 +408,35 @@ describe("removing a resume from a live request (ASK-resume-remove, D-1263)", ()
     expect(alert.getAttribute("role")).toBe("alert");
     expect(screen.getByRole("heading", { level: 1, name: "Get referred at Acme." })).toBeTruthy();
     expect(screen.getByText("Avery_Lee_Resume.pdf")).toBeTruthy();
+  });
+});
+
+// ASK-conversation-coverage-invite (D-2900, D-1004): a waiting request that carries the caller's own
+// company-coverage invitation code shows the company invite (the control /requests already offers),
+// not the friend-invite hub at /share; a request without a code keeps today's /share link.
+describe("waiting conversation company-coverage invite (ASK-conversation-coverage-invite)", () => {
+  it("shows Invite a colleague at Acme opening the sheet with the request's coverage link, and no /share link", async () => {
+    renderConversation({ ...base, queueStatus: "waiting_for_coverage", coverageInviteCode: "abc123" });
+    const trigger = await screen.findByRole("button", { name: "Invite a colleague at Acme" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(screen.queryByRole("link", { name: "Invite a verified employee" })).toBeNull();
+    fireEvent.click(trigger);
+    const link = await screen.findByLabelText("Company invitation link");
+    expect((link as HTMLInputElement).value).toBe(coverageInviteUrl(window.location.origin, "acme.com", "abc123"));
+    expect((link as HTMLInputElement).value).toContain("/referrer?company=acme.com&source=coverage&invite=abc123");
+  });
+
+  it("keeps the /share link for a pending unclaimed request without a coverage code", async () => {
+    renderConversation({ ...base, queueStatus: "waiting_for_coverage" });
+    expect(screen.getByRole("link", { name: "Invite a verified employee" }).getAttribute("href")).toBe("/share");
+    expect(screen.queryByRole("button", { name: /Invite a colleague at/ })).toBeNull();
+  });
+
+  it("shows no invite control once the request is accepted", async () => {
+    renderConversation({ ...base, status: "approved", referrerId: 77, queueStatus: "available_for_review", coverageInviteCode: "abc123" });
+    await screen.findByTestId("goal-status");
+    expect(screen.queryByRole("link", { name: "Invite a verified employee" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Invite a colleague at/ })).toBeNull();
   });
 });
 
