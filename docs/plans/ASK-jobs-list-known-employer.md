@@ -49,4 +49,4 @@
 
 ## Status
 
-- ASK-jobs-list-known-employer: registered — 2026-12-28 — branch docs/ceo-review-ask-jobs-list-known-employer-20261228
+- ASK-jobs-list-known-employer: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 50ef — 2026-12-28 — branch agent/queue/ask-jobs-list-known-employer
