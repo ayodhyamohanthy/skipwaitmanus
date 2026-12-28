@@ -81,45 +81,57 @@ https://skipwait.me, on BrowserStack real devices.
 
 ### Readings on build `e285bb7e`, 28 Dec 2026
 
-Run 52277277589 (quick tier, page build `e285bb7e`): iOS session `17e116f63c1466be3baa562f9d83f98e30c2f622`, S23 Ultra
-session `70481d37636a4c6b00b87d2e9d2ab9c66a45ed62`. Two reads on /plans, one on each of the others.
+Run 52277277589 (quick tier, page build `e285bb7e`). iOS session `17e116f63c1466be3baa562f9d83f98e30c2f622`, S23 Ultra
+session `70481d37636a4c6b00b87d2e9d2ab9c66a45ed62`. **Both are real devices** (iPhone 16 Pro Max Safari, Samsung Galaxy S23
+Ultra Chrome through BrowserStack), and Android ran on the harness's throttled profile, `4g 1.55Mbps 0ms rtt`. Safari
+reports no network type on this profile, so the iOS column has no connection figure at all.
 
-| Screen | Reading | iOS (44pt bar) | S23 Ultra (48dp bar) |
-| --- | --- | --- | --- |
-| /plans | LCP, CLS | 153 ms, 675 ms; 0, 0 | 312 ms, 340 ms; 0.03, 0.111 |
-| /explore | LCP, CLS | 747 ms; 0 | 1,788 ms; **0.489** |
-| Referrer home | LCP, CLS | 471 ms; 0 | **3,344 ms**; 0.153 |
-| Tap targets | checked, under the platform minimum | /explore 54 checked, 25 under 44; ask sheet 39 checked, 18 under 44; referrer home 62 checked, 20 under 44; /plans not read this run | /explore 54 checked, 32 under 48; ask sheet 41 checked, 26 under 48; referrer home 62 checked, 26 under 48; /plans not read this run |
-| Landed page | page errors, console errors, horizontal overflow | 0, 0, 0 px | 0, 0, 0 px |
+**Cold page loads, each URL navigated fresh** (`pageAudit`, the same surfaces the headless audit reads, so a phone number
+and a headless number describe the same URL):
 
-Two readings over the bars, both on Android and both on this build, and they are not in the same state of proof.
+| URL | Android CLS | Android LCP | Android LCP element | iOS CLS | iOS LCP | iOS LCP element |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 0.153 | **3,344 ms** | `p "Ask a verified employee. Your name and r..."` | 0 | 471 ms | `p "Checking your referral access - taking y..."` |
+| `/plans` | 0.03 | 340 ms | `p "Cookies, honestly. Essential ones keep y..."` | 0 | 153 ms | detached 29,031 px², painted by the prerendered snapshot (removed at 171 ms) |
+| `/explore?q=Wipro` | **0.168** | 1,496 ms | `p "Ask a verified employee. Your name and r..."` | 0 | 742 ms | detached 19,175 px², painted by the prerendered snapshot (removed at 749 ms) |
+| `/explore/<company>` | 0.002 | 972 ms | `p "Averages only, never a ranking, never fo..."` | 0 | 430 ms | detached 47,029 px², removed before the read by an unknown layer |
+| `/requests` | 0.119 | 524 ms | `h1 "Get your referral requests answered."` | 0 | 143 ms | detached 36,428 px², painted by the prerendered snapshot (removed at 152 ms) |
 
-**/explore shifts 0.489** against the 0.1 bar. This is the movement the 23 Dec rows already recorded at 0.161 to 0.463,
-so it is the same shift, still unfixed, and #6524 is expected to close it: it inlines the rules the server-rendered
-snapshot paints with, measured on the cold path at 0.2406 -> 0.0114 on this same instrument. **The closing condition is a
-deployed build that contains the #6524 merge, measured here with the block absent or correctly placed - 0.489 is the
-before number.** Until that reading exists the row stays open.
+**`/` is not the same screen on the two platforms in this run**, and the readings are not comparable: iOS was signed in as
+the referrer, so its `/` rendered the referrer home, while Android's `/` rendered the seeker landing with the hero
+paragraph. The two cells describe two pages. A number is only a reading of the screen it was taken on.
 
-**The referrer home's largest contentful paint reads 3,344 ms** against the 2.5 s bar, and that number is not yet
-attributable to the referrer home's own content. The element it names is `p "Ask a verified employee. Your name and r..."`,
-which is the seeker hero paragraph and the same element /explore reports, while the iOS read of the same screen in the
-same run names a referrer-home element, `p "Checking your referral access - taking y..."`, at 471 ms. So on Android the
-largest paint at that moment was seeker copy, and either the home renders it or the observer was still holding the
-previous screen. Either way the number belongs to a re-measure that captures the URL and the element together, and it is
-recorded here as unproven rather than as a breach. iOS is clean on both screens in the same run (CLS 0, LCP 471-747 ms),
-so nothing here is carried across platforms.
+**One journey reading, not a cold load:** `/explore?q=Wipro` with the ask composer open, measured after the journey's own
+search, row tap, sheet and "Request a referral" tap (`journeys.ts`, the `explore` collect that follows that step): Android
+**CLS 0.489**, LCP 1,788 ms, element `p "Ask a verified employee. Your name and r..."`; iOS CLS 0, LCP 747 ms. The same
+element as the cold `/` read, because the composer carries that paragraph.
 
-The weight behind the numbers, same run, both platforms: the slowest API call on every screen is
-`/api/company-referrals/access` at 2,501-2,939 ms on iOS and 2,576-2,669 ms on Android; /explore makes 132 requests on
-iOS and 133 on Android with 8 over a second on each; the referrer home makes 145 and 142 with 7 over a second on each.
-Safari still reports no network type on this profile, so how much of the iOS figure is the connection remains unmeasured
-rather than assumed.
+So the 0.489 is neither the listing cold (0.168 on this instrument) nor a company page cold (0.002): it is the listing
+with the composer open over it, and the shift is the composer arriving. **The expected fix is therefore neither #6524
+(listing snapshot rules) nor #6487 (the Before-you-ask block on a company page)** - both are different screen states - and
+the row stays open until someone measures the composer state on a deployed build. Recording a wrong expected fix would
+cost a verification cycle and prove nothing.
 
-One partial isolation of that call, so the next person does not start in the wrong place: from a server outside the
-device, unauthenticated and unthrottled, `/api/company-referrals/access` answers in **0.14-0.22 s over five reads**
-(401, edge and routing path only), against `/api/health` at 0.14-0.23 s over three. That does not clear the endpoint - it
-never ran the authenticated work - but it puts the 2.5-2.9 s inside the page rather than at the edge, so the question is
-the authenticated path or the page's own request queue, not the CDN.
+The Android 3,344 ms is the **seeker landing `/`**, not the referrer home, and it is the one reading here over the 2.5 s
+bar on a page both platforms can be compared on once they are signed in as the same account. It is recorded as a reading
+against that bar, with the element named.
+
+Tap targets, same run, Android (48 dp) and iOS (44 pt): `/` 62 checked with 26 under on Android, 62 checked with 20 under
+on iOS; `/plans` 21 checked with 14 under on Android; `/explore?q=Wipro` 35 checked with 22 under on Android, 54 checked
+with 25 under on iOS; `/explore/<company>` 21 checked with 13 under on Android; `/requests` 34 checked with 22 under on
+Android; the ask sheet 41 checked with 26 under on Android, 39 checked with 18 under on iOS.
+
+Landed-page checks on both: 0 page errors, 0 console errors, 0 px horizontal overflow.
+
+Offline navigation is unmeasured on iOS for a tool reason already recorded here (BrowserStack's WebKit rejects
+`setOffline`), and on Android the offline read in this run reported the shell serving with status 200.
+
+The weight behind the timings, same run: the slowest API call on every surface is `/api/company-referrals/access`, 2,286-2,806 ms
+on Android and 2,501-2,939 ms on iOS, on pages making 79-145 requests with 4-8 over a second. One partial isolation, so the
+next person does not start in the wrong place: from a server outside the device, unauthenticated and unthrottled, that
+endpoint answers in **0.14-0.22 s over five reads** (401, edge and routing only) against `/api/health` at 0.14-0.23 s over
+three. That does not clear the endpoint - it never ran the authenticated work - but it puts the 2.5-2.9 s inside the page
+rather than at the edge.
 
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
