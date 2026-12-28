@@ -44,4 +44,4 @@
 
 ## Status
 
-- RADAR-inline-link-targets: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bb50 — 2026-12-28 — branch docs/ceo-review-radar-inline-link-targets-20261228
+- RADAR-inline-link-targets: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/radar-inline-link-targets
