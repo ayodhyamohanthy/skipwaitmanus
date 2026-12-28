@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-wall-job-row-targets",
   "branch": "agent/queue/refer-wall-job-row-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4601",
   "dependsOn": [],
   "epic": "ROADMAP",
