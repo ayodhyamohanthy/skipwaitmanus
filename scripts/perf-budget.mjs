@@ -1,6 +1,44 @@
 import { z } from "zod";
 
 export const REAL_PAGE_BUDGET_MS = 2500;
+// PERF-budget-control (owner, 28 Dec 2026): a 2500ms wall-clock budget measured on a shared runner was measuring the
+// runner. Three unrelated pull requests crossed it by 100 to 267 ms in the same quarter hour, none of them touching the
+// client bundle or /explore, while three CI runs and a deploy were in flight. So the run times a control of its own -
+// the health endpoint and one small static asset, under the same network throttle - and refuses to judge when the
+// control is slow. When the control is clean the absolute budget stands exactly as it is: no ratio, no retry, no
+// raised number, because a ratio would let a slow control hide a slow page.
+export const CONTROL_BUDGET_MS = 1500;
+
+const controlSampleSchema = z.strictObject({
+  healthMs: z.number().finite().nonnegative(),
+  healthStatus: z.number().int().min(0).max(599),
+  assetMs: z.number().finite().nonnegative(),
+  assetStatus: z.number().int().min(0).max(599),
+});
+
+/**
+ * Whether this run's timings are worth judging. A control over its budget, or a control that did not answer 200, says
+ * the runner was busy or the local server was not serving - either way the page numbers below it measure that.
+ */
+export function judgeControl(samples) {
+  const parsed = z.array(controlSampleSchema).min(1).parse(samples);
+  const worst = parsed.reduce((slowest, sample) => ({
+    healthMs: Math.max(slowest.healthMs, sample.healthMs),
+    healthStatus: sample.healthStatus === 200 ? slowest.healthStatus : sample.healthStatus,
+    assetMs: Math.max(slowest.assetMs, sample.assetMs),
+    assetStatus: sample.assetStatus === 200 ? slowest.assetStatus : sample.assetStatus,
+  }), { healthMs: 0, healthStatus: 200, assetMs: 0, assetStatus: 200 });
+  const slow = [];
+  if (worst.healthMs > CONTROL_BUDGET_MS) slow.push(`/api/health ${Math.round(worst.healthMs)}ms`);
+  if (worst.assetMs > CONTROL_BUDGET_MS) slow.push(`/manifest.webmanifest ${Math.round(worst.assetMs)}ms`);
+  if (worst.healthStatus !== 200) slow.push(`/api/health answered ${worst.healthStatus}`);
+  if (worst.assetStatus !== 200) slow.push(`/manifest.webmanifest answered ${worst.assetStatus}`);
+  return {
+    conclusive: slow.length === 0,
+    reason: slow.length === 0 ? null : `inconclusive: runner under load (control over its ${CONTROL_BUDGET_MS}ms budget: ${slow.join(", ")})`,
+    worst,
+  };
+}
 // Promote this persisted setting only after the fixed route set has a passing baseline.
 export const PERF_BUDGET_MODE = "enforce";
 

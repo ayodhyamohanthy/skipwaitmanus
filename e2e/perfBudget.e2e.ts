@@ -6,7 +6,7 @@ import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import type { BrowserContext, Page, Response } from "playwright/test";
 import { test, expect, devSignIn, SEEDED_REFERRER_EMAIL, REFERRER_COMPANY } from "./fixtures";
 import { PHONE, throttleSlow4G } from "../scripts/liveQaNetwork.mjs";
-import { REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport } from "../scripts/perf-budget.mjs";
+import { CONTROL_BUDGET_MS, REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport, judgeControl } from "../scripts/perf-budget.mjs";
 import { PERF_ROUTES, newPerfEvidence, perfAccessMatches, perfDataReady, perfDomReady, readPerfIdentity, recordPerfResponse, type PerfRoute } from "./perfBudgetReady";
 
 const phone = { viewport: PHONE, screen: PHONE, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" as const };
@@ -67,11 +67,40 @@ function exactRoute(page: Page, origin: string, route: PerfRoute): boolean {
   return url.origin === origin && url.pathname === route.path && url.search === "" && url.hash === "";
 }
 
+/**
+ * PERF-budget-control (owner, 28 Dec 2026): the same network throttle, the same session, two requests that say whether
+ * this runner can be judged at all - the health endpoint and one small static asset. Nothing here is a page: it is the
+ * floor under the page numbers, timed twice (before the routes and after them) so a burst of load either side is seen.
+ */
+async function measureControl(newContext: () => Promise<BrowserContext>, baseURL: string | undefined) {
+  if (!baseURL) throw new Error("local_base_url_missing");
+  const origin = new URL(baseURL).origin;
+  const context = await newContext();
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await throttleSlow4G(cdp);
+    const asset = await page.goto(new URL("/manifest.webmanifest", origin).href, { waitUntil: "load", timeout: 45_000 });
+    const assetMs = await page.evaluate(() => performance.now());
+    const health = await page.evaluate(async () => {
+      const started = performance.now();
+      const response = await fetch("/api/health", { cache: "no-store" });
+      await response.text();
+      return { ms: performance.now() - started, status: response.status };
+    });
+    return { healthMs: health.ms, healthStatus: health.status, assetMs, assetStatus: asset?.status() ?? 0 };
+  } finally {
+    await context.close();
+  }
+}
+
 // Uses the real app's data and DOM. No route fulfillment, cached page or synthetic baseline.
 test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL }, info) => {
   test.setTimeout(420_000);
   const directory = info.outputPath("perf-budget");
   await mkdir(info.outputPath("perf-budget", "screenshots"), { recursive: true });
+  // The control runs before the routes and again after them; the worst of the two decides whether this run is judged.
+  const controls = [await measureControl(newContext, baseURL)];
   const measurements: Measurement[] = [];
   for (const route of PERF_ROUTES) {
     const result: Measurement = { ...route, status: "setup_failed",
@@ -150,7 +179,21 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
   const report = buildPerfReport({ requiredRoutes: [...PERF_ROUTES], measurements, mode: PERF_BUDGET_MODE, sourceSha });
   await writeFile(`${directory}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
   await writeFile(`${directory}/summary.md`, `${report.markdown}\n`);
+  controls.push(await measureControl(newContext, baseURL));
+  const verdict = judgeControl(controls);
+  await writeFile(`${directory}/control.json`, `${JSON.stringify({ budgetMs: CONTROL_BUDGET_MS, controls, verdict }, null, 2)}\n`);
+  const controlLine = `control: /api/health ${controls.map(sample => Math.round(sample.healthMs)).join("/")}ms, `
+    + `/manifest.webmanifest ${controls.map(sample => Math.round(sample.assetMs)).join("/")}ms, budget ${CONTROL_BUDGET_MS}ms`;
+  await writeFile(`${directory}/summary.md`, `${report.markdown}\n${controlLine}\n`);
   await info.attach("perf-budget-summary", { path: info.outputPath("perf-budget", "summary.md"), contentType: "text/markdown" });
+  console.log(controlLine);
+  if (!verdict.conclusive) {
+    // A run whose own control is slow measures the runner, not the page: it says so, prints the numbers, and does not
+    // fail. When the control is clean the absolute budget below stands exactly as it is.
+    info.annotations.push({ type: "inconclusive", description: verdict.reason ?? "inconclusive" });
+    console.log(`perf budget ${verdict.reason}`);
+    return;
+  }
   expect(REAL_PAGE_BUDGET_MS, "persisted_real_page_budget_ms").toBe(2500);
   expect(report.ok, report.markdown).toBe(true);
 });

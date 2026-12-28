@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS } from "./perf-budget.mjs";
+import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, CONTROL_BUDGET_MS, judgeControl } from "./perf-budget.mjs";
 
 const HOME = { id: "public-home", audience: "public", path: "/", readiness: "home-content" };
 const REQUESTS = { id: "seeker-requests", audience: "seeker", path: "/requests", readiness: "requests-content" };
@@ -184,5 +184,34 @@ describe("phone real-page performance report", () => {
     expect(result.markdown).toContain("missing_route");
     expect(result.markdown).toContain(QUEUE.id);
     expect(result.markdown).toContain("2700");
+  });
+});
+
+describe("perf budget control", () => {
+  const clean = { healthMs: 120, healthStatus: 200, assetMs: 240, assetStatus: 200 };
+
+  it("judges the run when the control is inside its own budget", () => {
+    const verdict = judgeControl([clean]);
+    expect(verdict.conclusive).toBe(true);
+    expect(verdict.reason).toBeNull();
+  });
+
+  it("refuses to judge a loaded runner, names the control and prints its numbers", () => {
+    const verdict = judgeControl([clean, { healthMs: 2400, healthStatus: 200, assetMs: 300, assetStatus: 200 }]);
+    expect(verdict.conclusive).toBe(false);
+    expect(verdict.reason).toContain("inconclusive: runner under load");
+    expect(verdict.reason).toContain("/api/health 2400ms");
+    expect(verdict.worst.healthMs).toBe(2400);
+  });
+
+  it("treats a control that did not answer 200 as unjudgeable too", () => {
+    const verdict = judgeControl([{ ...clean, assetStatus: 503 }]);
+    expect(verdict.conclusive).toBe(false);
+    expect(verdict.reason).toContain("answered 503");
+  });
+
+  it("keeps the absolute page budget where it is: no ratio, no raised number", () => {
+    expect(REAL_PAGE_BUDGET_MS).toBe(2500);
+    expect(CONTROL_BUDGET_MS).toBe(1500);
   });
 });
