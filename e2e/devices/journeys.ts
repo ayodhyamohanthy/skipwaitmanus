@@ -743,6 +743,59 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
+      // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
+      // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
+      // stale page-load prefetch has - and the card is read twice: immediately, and again after a three-second settle,
+      // so a loading state that resolves to a number can never be reported as a guard that holds.
+      // Two things that run taught, both encoded here: the route is registered on the CONTEXT (a page-level route saw
+      // zero requests on both platforms, run 52137347548), and the stale navigation happens before anything else in
+      // this step reads the endpoint, so no warm cache can satisfy the parse-time prefetch.
+      const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
+      if (staleHome) {
+        const readHomeCard = async () => {
+          const card = page.getByText("Referral requests waiting", { exact: true }).first();
+          await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+          return card.evaluate(element => {
+            const checking = document.querySelector('[data-testid="goal-count-checking"]');
+            let node: HTMLElement | null = element as HTMLElement;
+            for (let depth = 0; depth < 4 && node; depth += 1) {
+              const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+              const digits = /(\d+)/.exec(text.replace("Referral requests waiting", "").trim());
+              if (digits) return `${text.slice(0, 50)} -> value ${digits[1]}${checking ? " (checking state present)" : ""}`;
+              node = node.parentElement;
+            }
+            return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
+          }).catch(() => "unreadable");
+        };
+        let staleRouteHits = 0;
+        let staleRouteNote = "route never fired";
+        const staleBundlePattern = "**/api/referrer/home-bundle*";
+        await page.context().route(staleBundlePattern, async route => {
+          const response = await route.fetch();
+          const body = await response.json().catch(() => null);
+          const realRows = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests.length : -1;
+          if (body?.inboxNew) body.inboxNew.requests = [];
+          if (body?.inboxSaved) body.inboxSaved.requests = [];
+          staleRouteHits += 1;
+          staleRouteNote = `served ${realRows} real row(s) as 0`;
+          await route.fulfill({
+            status: response.status(),
+            headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+            body: JSON.stringify(body ?? {}),
+          }).catch(error => { staleRouteNote = `fulfil failed: ${String((error as Error)?.message ?? error).slice(0, 60)}`; });
+        });
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const staleImmediate = await readHomeCard();
+        await page.waitForTimeout(3_000);
+        const staleSettled = await readHomeCard();
+        measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
+        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: `immediate: ${staleImmediate}` });
+        measured.taken.push({ name: "home.rendered_count_stale_settled", value: `settled after 3s: ${staleSettled}` });
+        await page.context().unroute(staleBundlePattern).catch(() => {});
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.rendered_count_confirmed", value: `settled after reload: ${await readHomeCard()}` });
+      }
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       // QA-device-queue-route: on the iPhone 16 Pro Max (run 52200703922, build ec9e09781) the referrer's /inbox answered
       // with the referrer home - "Review the referral requests waiting for you. Open referral queue" and a counter of 3 -
