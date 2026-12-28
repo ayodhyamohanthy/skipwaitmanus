@@ -4,7 +4,7 @@
 // through which a referrer's name, id or message could reach the card, and nothing here posts anywhere.
 export const SHARE_WIN_COPY = {
   heading: "Share the win?",
-  intro: "Your ask was accepted at {company}. Tell people if you want to – it is always your choice.",
+  intro: "Your referral request was accepted at {company}. Tell people if you want to – it is always your choice.",
   badgeAccepted: "Accepted",
   badgeReferred: "Referred",
   quote: "Someone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.",

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-ask-words-live-pages",
   "branch": "agent/queue/copy-ask-words-live-pages",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-5830",
   "dependsOn": [],
   "epic": "ROADMAP",
