@@ -42,4 +42,4 @@
 
 ## Status
 
-- REFER-wall-policy-no-alert: todo — registered by CEO review (D-4001) — 2026-12-28.
+- REFER-wall-policy-no-alert: in progress — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-28 — branch agent/queue/refer-wall-policy-no-alert
