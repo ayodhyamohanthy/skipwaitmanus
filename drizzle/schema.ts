@@ -2334,6 +2334,11 @@ export const subscriptionCheckoutIntents = mysqlTable("subscriptionCheckoutInten
   failureCode: varchar("failureCode", { length: 64 }),
   failedAt: timestamp("failedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
+  // RECOVERY-site-from-intent (28 Dec 2026): the billing site that issued this hosted page, recorded when the
+  // checkout is created. Recovery must ask THAT site, never the process's current pair: on 28 Dec a TEST hosted
+  // page could not be recovered because the route resolved the live pair from BILLING_ENV. Rows that predate the
+  // column are all live (the demo path writes bandedCheckoutIntents, which has carried `site` since it existed).
+  site: mysqlEnum("site", ["test", "live"]).default("live").notNull(),
 }, table => [uniqueIndex("subscription_checkout_hosted_page_unique").on(table.hostedPageId), uniqueIndex("subscription_checkout_intent_unique").on(table.checkoutIntentId), index("subscription_checkout_user_idx").on(table.userId), index("subscription_checkout_subscription_idx").on(table.subscriptionId)]);
 
 // Subscription management (0090). The Chargebee customer that holds a member's
