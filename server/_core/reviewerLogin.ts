@@ -65,7 +65,12 @@ function createLimiter(max: number) {
 
 type Provisioned = { account: { id: number; openId: string; name: string | null } } | { suspendedUserId: number };
 
-async function provision(role: ReviewerRole, email: string): Promise<Provisioned | undefined> {
+/**
+ * NO-SHOW-ban (D-1141): exported so the e2e server can create the suspended demo identity before seeding its
+ * suspension - the seed refuses to touch a partial match, and the identity only exists after a first sign-in. The
+ * route below is the only other caller.
+ */
+export async function provisionReviewerAccount(role: ReviewerRole, email: string): Promise<Provisioned | undefined> {
   const openId = `reviewer_${role}`;
   const account = await db.resolveLoginIdentity({ provider: "reviewer", subject: email, openId, email, emailVerified: true, name: `Demo ${role}`, loginMethod: "reviewer_password" });
   // A suspended demo account gets no session, but the door tells it why (D-1141): the password was
@@ -120,7 +125,7 @@ export function registerReviewerLoginRoutes(app: Express) {
     const ok = verifyReviewerPassword(password, role ? process.env[ACCOUNTS[role].hashEnv] : undefined);
     if (!role || !ok) { console.warn("[ReviewerLogin] rejected sign-in"); event("failure", { reason: "wrong_password" }); return fail(); }
     try {
-      const provisioned = await provision(role, email);
+      const provisioned = await provisionReviewerAccount(role, email);
       if (!provisioned) { event("failure", { reason: "unavailable" }); return fail(); }
       if ("suspendedUserId" in provisioned) {
         event("denied", { reason: "suspended", userId: provisioned.suspendedUserId });

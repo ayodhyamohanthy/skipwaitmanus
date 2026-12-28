@@ -21,6 +21,7 @@
 // written to e2e/.auth/seed.json for the journeys. The server runs with
 // NODE_ENV=test and no WorkOS keys, so the dev sign-in plane is on. Nothing here
 // may point at a real database: it refuses any host other than localhost.
+import { randomBytes, scryptSync } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,6 +30,17 @@ import mysql from "mysql2/promise";
 import { baseRevisionOf, compareSchemas, gateVerdict, normalizeSnapshot, pushOutcome } from "./migrationGateCore.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * NO-SHOW-ban (D-1141): the suspended demo identity's password for the local run. The scrypt hash is derived here rather
+ * than committed, and the account it opens is suspended, so the only thing it can reach is the refusal notice - it can
+ * never hold a session. The device run against production keeps its own repository secret.
+ */
+export const SUSPENDED_REVIEWER_PASSWORD = "e2e-suspended-notice-demo";
+function reviewerPasswordHash(password) {
+  const salt = randomBytes(16).toString("hex");
+  return `scrypt$${salt}$${scryptSync(password, salt, 32).toString("hex")}`;
+}
 export const E2E_PORT = Number(process.env.E2E_PORT || 3100);
 export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait";
 export const SEED_FILE = join(root, "e2e", ".auth", "seed.json");
@@ -298,6 +310,10 @@ function serverEnv() {
     DATABASE_URL: E2E_DATABASE_URL,
     JWT_SECRET: process.env.E2E_JWT_SECRET || "e2e-only-session-secret-not-used-anywhere-else",
     VITE_APP_ID: "skipwait",
+    // The reviewer form is where the suspended notice lives, so the local run turns it on and gives the suspended demo
+    // identity a password it can only use to be refused.
+    REVIEWER_LOGIN_ENABLED: "true",
+    REVIEWER_SUSPENDED_PASSWORD_HASH: reviewerPasswordHash(SUSPENDED_REVIEWER_PASSWORD),
     BILLING_ENV: "test",
     // Placeholders only: the journeys never reach checkout, and startup refuses
     // an incomplete test billing config.
@@ -346,10 +362,29 @@ function writeSeed(stdout) {
   log(`seeded ${Object.keys(accounts).length} accounts`);
 }
 
+/**
+ * The suspended-notice fixture. `suspended@reviewer.skipwait.me` is documented as suspended on purpose, but nothing
+ * ever set the flag and the notice needs a moderation decision plus a safety report carrying a call id, so the journey
+ * could never render it. The database here is a throwaway MySQL container, which is exactly the place to write that
+ * state: no production row is touched and no device run is spent.
+ */
+function seedSuspendedReviewer(env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("pnpm", ["exec", "tsx", "scripts/seed-suspended-reviewer.ts", "--apply", "--provision"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.on("exit", code => code === 0 ? resolve() : reject(new Error(`the suspended-reviewer fixture failed: ${(stderr || stdout).slice(0, 500)}`)));
+  });
+}
+
 async function start() {
   database();
   const env = serverEnv();
   await seed(env);
+  await seedSuspendedReviewer(env);
+  log("seeded the suspended reviewer fixture");
   const server = spawn("node", ["dist/index.js"], { cwd: root, env, stdio: "inherit" });
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
   server.on("exit", code => process.exit(code ?? 0));
