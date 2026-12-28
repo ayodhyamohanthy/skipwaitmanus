@@ -44,3 +44,4 @@
 ## Status
 
 - PREMIUM-inline-links-target: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-premium-inline-links-target-20261228
+- PREMIUM-inline-links-target: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/premium-inline-links-target.

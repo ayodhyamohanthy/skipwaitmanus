@@ -52,6 +52,20 @@ vi.mock("./explore/useCompanySearch", async importOriginal => ({
 
 // CLS-explore-responsiveness (28 Dec 2026): D-104's section is on for the reservation test and off for every
 // other journey here, which is how it ships to a build that has not turned it on.
+// PERF-explore-warm-budget (#6645): count the directory filter passes, so the reuse is pinned by a test
+// rather than by the comment that claims it. Every other journey in this file still gets the real function.
+const filterCalls = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./explore/findModel", async importOriginal => {
+  const actual = await importOriginal<typeof import("./explore/findModel")>();
+  return {
+    ...actual,
+    filterCompanies: (companies: Parameters<typeof actual.filterCompanies>[0], filter: Parameters<typeof actual.filterCompanies>[1]) => {
+      filterCalls.count += 1;
+      return actual.filterCompanies(companies, filter);
+    },
+  };
+});
+
 vi.mock("@/lib/flags", async importOriginal => ({
   ...(await importOriginal<typeof import("@/lib/flags")>()),
   get COMPANY_RESPONSE_SIGNAL() { return flags.responseSignal; },
@@ -1563,5 +1577,34 @@ describe("PERF-explore-one-search: one query, one search, one directory read", (
     expect(first.companies.map(item => item.slug)).toEqual(ALL_OPEN.companies.map(item => item.slug));
     expect(second.companies).toEqual(first.companies);
     expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual([]);
+  });
+});
+
+// PERF-explore-warm-budget (#6645): with no function chip active, `queryMatches` asks the question `shown`
+// already answered, so the directory is filtered and sorted once for a query, not twice. This measures the
+// passes instead of trusting the comment: a chip keeps its own pass, so only the no-chip case is pinned.
+describe("PERF-explore-warm-budget: one directory pass for a query with no chip", () => {
+  it("filters once per query with no chip, and once more when a chip narrows the directory", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
+
+    const beforeNoChip = filterCalls.count;
+    fireEvent.change(search, { target: { value: "tcs" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    const noChip = filterCalls.count - beforeNoChip;
+
+    fireEvent.change(search, { target: { value: "" } });
+    const beforeChip = filterCalls.count;
+    fireEvent.click(screen.getByRole("button", { name: "Product", pressed: false }));
+    fireEvent.change(search, { target: { value: "tcs" } });
+    const withChip = filterCalls.count - beforeChip;
+
+    // Measured both ways on 28 Dec: without the reuse this is 2 (shown's pass plus queryMatches' own),
+    // and with it 1. The chip count is left as an inequality because a chip click re-renders more than
+    // once; the number that pins the change is the no-chip pass count.
+    expect(noChip).toBe(1);
+    expect(withChip).toBeGreaterThan(noChip);
   });
 });
