@@ -295,6 +295,20 @@ describe("the home counts an ask the referrer opened and has not decided", () =>
     expect(await screen.findByText("We could not load your referral requests.")).toBeTruthy();
     expect(screen.queryByText("Your queue is clear for now.")).toBeNull();
     expect(screen.queryByText("No referral requests right now.")).toBeNull();
+    // REFER-home-expiring-soon-truth: the Expiring soon card follows the waiting card's unread state; it never prints 0.
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("—Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("—Expiring soon");
+  });
+
+  it("never prints a fresh-only Expiring soon count when the saved asks could not be read", async () => {
+    const now = Date.now();
+    stubHome({ fresh: [ask(51, now - 6.5 * DAY)], savedDown: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Private referral request\s*R-00051/ })).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("—Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("—Expiring soon");
+    expect(screen.queryByText(/^1Expiring soon$/)).toBeNull();
   });
 });
 
