@@ -44,4 +44,4 @@
 
 ## Status
 
-- GUIDES-inline-links-target: registered — ZCode DeepSeek · 18b2 — 2026-12-29 — branch docs/ceo-review-guides-inline-links-target-20261229
+- GUIDES-inline-links-target: in progress — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/guides-inline-links-target
