@@ -47,4 +47,4 @@
 
 ## Status
 
-- COPY-ask-words-request-path: registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay) on `docs/ceo-review-ask-words-request-path-20261228`; `todo`, no implementation yet.
+- COPY-ask-words-request-path: in progress — DeepSeek V4.1 Flash · bacd — 2026-12-28 — branch agent/queue/copy-ask-words-request-path

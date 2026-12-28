@@ -61,7 +61,9 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
     const runs = await gh.greenMainRuns(1);
     expect(urls).toEqual(["https://api.github.com/repos/owner/repo/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1&exclude_pull_requests=true"]);
     expect(runs.map(run => run.head_sha)).toEqual([sha]);
-    expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
+    // RELEASE-walk-has-a-budget: the walk carries a deadline, so an exhausted walk reports what it did not reach
+    // instead of being killed with no output. The cap and the rule are unchanged.
+    expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
   });
 
   it("answers nothing to deploy when CI reports no successful run or an unreadable body", async () => {

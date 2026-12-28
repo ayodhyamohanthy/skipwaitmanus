@@ -144,7 +144,7 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/warm-paths", title: "Warm paths", description: "See who you already know at companies on skipwait.me and copy a message to send yourself. Your list is read in this browser and never uploaded.", changefreq: "monthly", priority: "0.1" },
   { route: "/work", title: "My work", description: "Add a case study, project, article or code, then pin your best so it leads your profile. You choose who sees each piece.", changefreq: "monthly", priority: "0.1" },
   { route: "/wallet", title: "Wallet", description: "Your wallet now opens Plans, where you can see your referral balance and plan options.", changefreq: "monthly", priority: "0.1" },
-  { route: "/request", title: "Start a request", description: "Open the ask form with the job link you shared. We keep only the hand-off fields and take you to the request form.", changefreq: "monthly", priority: "0.1" },
+  { route: "/request", title: "Start a request", description: "Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.", changefreq: "monthly", priority: "0.1" },
   { route: "/thread", title: "Inbox", description: "Your referral conversations and updates, the same inbox as /inbox.", changefreq: "monthly", priority: "0.1" },
   { route: "/invite", title: "Invite", description: "Send your personal invite link or name a company you want on skipwait.me. They choose whether to verify and help.", changefreq: "monthly", priority: "0.1" },
   { route: "/admin-review", title: "Admin review", description: "Decide what's waiting: reports, enrollments and company submissions, with the evidence and a required note saved with each decision.", changefreq: "monthly", priority: "0.1" },
