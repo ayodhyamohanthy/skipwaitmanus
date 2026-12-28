@@ -107,6 +107,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/plans` | `?` | `D-048-p3-plans` | D-048-p3-plans: to be added by its lane packet |
 | `/billing` | `pages/Billing` | `D-048-p3-plans` | D-048-p3-plans: to be added by its lane packet |
 | `/privacy` | `pages/TrustPrivacy` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/account-deletion` | `pages/AccountDeletion` | `PRIVACY-self-serve-account-deletion` | D-2023: public self-serve deletion page, no-JS snapshot, goal tokens |
 | `/terms` | `pages/Terms` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/refunds` | `pages/RefundPolicy` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/shipping` | `pages/ShippingPolicy` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |

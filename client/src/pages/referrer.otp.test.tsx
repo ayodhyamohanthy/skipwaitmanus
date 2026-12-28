@@ -252,17 +252,17 @@ describe("Referrer work-email OTP verification", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("sends a signed-out company-coverage invitation through the door with its deep link kept (D-973)", async () => {
+  it("shows the coverage invitation banner and the company next step for a signed-out invite link, keeping the deep link on the door (D-973, D-2200)", async () => {
     resetReferrerState();
     stubReferrerFetch();
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer?company=acme.com&source=coverage&invite=abc123");
     renderWithQuery(<Referrer />);
-    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(await screen.findByText("Help at acme.com, on your terms.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeTruthy();
     const expected = `/refer?returnTo=${encodeURIComponent("/referrer?company=acme.com&source=coverage&invite=abc123")}`;
-    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe(expected);
+    expect(screen.getByRole("link", { name: /Verify your work email at acme.com/ }).getAttribute("href")).toBe(expected);
     expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(expected);
     window.history.pushState({}, "", "/");
   });

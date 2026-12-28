@@ -6,6 +6,7 @@ import { PASS_REOPENED_EMAIL_LINE } from "../shared/alertCopy";
 import { AskReconfirmError, DuplicatePostRequestError, PostRulesAnswersInvalidError, PostRulesAnswersRequiredError, PostRulesChangedError, VouchAnswerConflict, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, type VouchBasis } from "../shared/referralVouch";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
+import { JOIN_COVERAGE_NOTICE_ENABLED, joinCoverageNotice } from "../shared/joinCoverageNotice";
 import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -18,8 +19,9 @@ import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView
 import { captureServerError } from "./sentry";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
 import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
-import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, SELF_SERVE_DELETE_CONFIRMATION, privacyDeclineRequestSchema, privacyReviewResponseSchema, selfServeDeletionRequestSchema, selfServeErasureResultSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
+import { selfServeDeleteAccountWithDb, type SelfServeDeletionOutcome } from "./selfServeErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -35,7 +37,7 @@ import express, { type Express, type Request, type Response as ExpressResponse }
 import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK, validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
-import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, getReferralShareCardState, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
+import { seekersWithOpenRequestsAtCompany, getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, getReferralShareCardState, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
 import type { CreateCompanyReferralInput, ReferrerImpactSummary } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { sendReferrerReviewEmail } from "./referrerReviewEmail";
@@ -184,6 +186,8 @@ export type PrivateReferralRouteDeps = {
   setSeekerAlertPaused?: (userId: number, alertId: number, paused: boolean) => Promise<unknown>;
   deleteSeekerAlert?: (userId: number, alertId: number) => Promise<{ deleted: boolean; id: number }>;
   notifySeekerAlertsForCompany?: (companyDomain: string) => Promise<{ notified: number }>;
+  /** JOIN-coverage-notice: who has an open request waiting at a company (server/db.ts). */
+  seekersWithOpenRequestsAtCompany?: (companyDomain: string, excludeUserId?: number) => Promise<Array<{ userId: number; email: string | null }>>;
   /** Directory name/initials for row company domains (server/companyDirectory.ts). */
   resolveCompanyIdentities?: CompanyIdentityLookup;
   reconcileExpiredPendingReferrals?: (userId: number, nowMs?: number) => Promise<{ expiredRequestIds: number[] }>;
@@ -287,6 +291,8 @@ export type PrivateReferralRouteDeps = {
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
+  /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
+  selfServeDeleteAccount?: (input: { userId: number }) => Promise<SelfServeDeletionOutcome>;
   listNotifications?: (userId: number) => Promise<PrivateNotification[]>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
   listRequiresReviewPayments?: (limit?: number) => Promise<unknown[]>;
@@ -385,6 +391,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     return rows.map(row => byRow.get(row) ?? row);
   };
   const notifyInApp = (userId: number | undefined, title: string, body: string) => { if (!userId) return; void deps.createNotification?.(userId, "status", title, body).catch(() => undefined); };
+  // JOIN-coverage-notice: a verified employee joining is its own event, and the seeker waiting at that company hears the
+  // fact and nothing more (the copy rule lives beside the sentences in shared/joinCoverageNotice.ts). Same two legs as
+  // the claim handler - the in-app notice and the best-effort email - so the two events behave alike. Fail-soft: a join
+  // notice never breaks enrollment.
+  const notifyJoinCoverage = async (companyDomain: string | undefined, joiningUserId: number) => {
+    if (!JOIN_COVERAGE_NOTICE_ENABLED || !companyDomain) return;
+    try {
+      const seekers = await (deps.seekersWithOpenRequestsAtCompany ?? seekersWithOpenRequestsAtCompany)(companyDomain, joiningUserId);
+      const notice = joinCoverageNotice(companyDomain);
+      for (const seeker of seekers) {
+        notifyInApp(seeker.userId, notice.title, notice.body);
+        if (seeker.email) notifyEmail(seeker.userId, notice.subject, notice.html);
+      }
+    } catch { /* a join notice never breaks enrollment */ }
+  };
   const notifyEmail = (userId: number | undefined, subject: string, html: string) => { void (async () => { if (!userId) return; const email = await deps.getUserEmailById?.(userId); if (!email) return; await deps.sendEmail?.({ to: email, subject, html }); })().catch(() => undefined); };
   // Block enforcement is availability-safe: if the check itself fails (e.g. the
   // userBlocks table is absent in an environment), private access stays
@@ -959,6 +980,35 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(privacyRequest.alreadyRequested ? 200 : 201).json({ request: privacyRequest });
     } catch { res.status(500).json({ error: "We could not create your account deletion request" }); }
   });
+  app.post("/api/privacy/account/delete", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to delete your account" });
+      const parsed = selfServeDeletionRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: `Type ${SELF_SERVE_DELETE_CONFIRMATION} to confirm account deletion.` });
+      const outcome = deps.selfServeDeleteAccount
+        ? await deps.selfServeDeleteAccount({ userId: identity.account.id })
+        : await selfServeDeleteAccountWithDb({ userId: identity.account.id }, { sendEmail: deps.sendEmail, record: entry => record(entry) });
+      if (outcome.outcome === "deleted") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_completed", outcome: "success", resourceType: "privacy_request", metadata: {} });
+        return res.set("Cache-Control", "private, no-store").json(selfServeErasureResultSchema.parse({ deleted: true }));
+      }
+      if (outcome.outcome === "blocked") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_paused", outcome: "failure", resourceType: "privacy_request", metadata: { block: outcome.block } });
+        return res.status(409).json({ code: "deletion_paused", error: outcome.message });
+      }
+      if (outcome.outcome === "founder_refused") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_refused", outcome: "failure", resourceType: "privacy_request", metadata: { reason: "founder" } });
+        return res.status(403).json({ error: "This account cannot be deleted here. Contact support@skipwait.me." });
+      }
+      record({ actorUserId: identity.account.id, action: "privacy.self_erasure_incomplete", outcome: "failure", resourceType: "privacy_request", metadata: { failedStep: outcome.failedStep ?? "none", reason: outcome.reason ?? "none" } });
+      captureServerError(new Error("Self-serve account deletion incomplete"), { route: "POST /api/privacy/account/delete", failedStep: outcome.failedStep, reason: outcome.reason });
+      return res.status(500).json({ code: "deletion_incomplete", error: "We could not finish deleting your account. Your request is saved for our team to complete. Contact support@skipwait.me." });
+    } catch (error) {
+      captureServerError(error, { route: "POST /api/privacy/account/delete" });
+      return res.status(500).json({ error: "We could not delete your account. Try again, or contact support@skipwait.me." });
+    }
+  });
   app.post("/api/work-email/otp/send", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
@@ -1037,6 +1087,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         record({ actorUserId: identity.account.id, action: "work_email.enrolled", outcome: "success", resourceType: "profile", companyDomain: completed.workEmailDomain, metadata: { verification: "server_otp_receipt", replayed: completed.replayed } });
         if (completed.reward.rewarded) record({ actorUserId: identity.account.id, action: "company_coverage.rewarded", outcome: "success", resourceType: "coverage_invitation", companyDomain: completed.workEmailDomain, metadata: { tokenCount: completed.reward.tokenCount ?? 0 } });
         try { await (deps.notifySeekerAlertsForCompany ?? notifySeekerAlertsForCompanyDomain)(completed.workEmailDomain); } catch { /* alerts never break enrollment */ }
+        await notifyJoinCoverage(completed.workEmailDomain, identity.account.id);
         return res.json({ verified: true, workEmailDomain: completed.workEmailDomain, reward: completed.reward });
       }
       const profile = await deps.saveVerifiedWorkEmail(identity.account.id, verifiedEmail.emailAddress);
@@ -1045,6 +1096,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       record({ actorUserId: identity.account.id, action: "work_email.enrolled", outcome: "success", resourceType: "profile", companyDomain: profile?.workEmailDomain ?? undefined, metadata: { verification: "email_code" } });
       if (reward.rewarded) record({ actorUserId: identity.account.id, action: "company_coverage.rewarded", outcome: "success", resourceType: "coverage_invitation", companyDomain: profile?.workEmailDomain ?? undefined, metadata: { tokenCount: reward.tokenCount ?? 0 } });
       if (profile?.workEmailDomain) { try { await (deps.notifySeekerAlertsForCompany ?? notifySeekerAlertsForCompanyDomain)(profile.workEmailDomain); } catch { /* alerts never break enrollment */ } }
+      await notifyJoinCoverage(profile?.workEmailDomain ?? undefined, identity.account.id);
       res.json({ verified: true, workEmailDomain: profile?.workEmailDomain, reward });
     } catch (error) {
       const message = error instanceof Error ? error.message : "We could not verify your work email";

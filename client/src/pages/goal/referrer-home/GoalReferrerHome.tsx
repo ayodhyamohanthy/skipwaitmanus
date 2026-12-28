@@ -134,33 +134,47 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
           action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
-        <ul className="grid gap-2">
-          {view.waiting.map(item => {
-            const countdown = askCountdown(item, nowMs);
-            const files = item.attachmentCount ?? 0;
-            const companyName = company?.name ?? item.companyDomain;
-            const requestComplete = item.askStrength === "strong";
-            return (
-              <li key={item.id} className="min-w-0">
-                <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
-                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
-                  <span className="min-w-0 flex-1">
-                    <RequestTitle item={item} />
-                    <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
-                      {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
-                      {displayJobFunction(item.jobFunction) ?? companyName}
-                      {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
-                      {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
-                      {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+        <>
+          {view.waitingUnavailable ? (
+            // REFER-home-saved-read-notice (D-2300): a failed saved-ask read (scope=saved) must not hide behind the
+            // fresh rows that did load. Keep the rows and name the missing saved requests above them, with the same
+            // retry the empty-list error uses, as /inbox does for its partial failure.
+            <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-g-tile border border-g-hairline p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block text-g-label text-g-ink">Some referral requests could not load.</span>
+                <span className="block text-g-meta text-g-ink-2">Check your connection and try again.</span>
+              </span>
+              <GoalButton size="sm" variant="ghost" onClick={onRetry}>Try again</GoalButton>
+            </div>
+          ) : null}
+          <ul className="grid gap-2">
+            {view.waiting.map(item => {
+              const countdown = askCountdown(item, nowMs);
+              const files = item.attachmentCount ?? 0;
+              const companyName = company?.name ?? item.companyDomain;
+              const requestComplete = item.askStrength === "strong";
+              return (
+                <li key={item.id} className="min-w-0">
+                  <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
+                    <span className="min-w-0 flex-1">
+                      <RequestTitle item={item} />
+                      <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
+                        {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
+                        {displayJobFunction(item.jobFunction) ?? companyName}
+                        {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
+                        {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
+                        {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+                      </span>
                     </span>
-                  </span>
-                  {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
-                  <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
+                    <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -259,6 +273,12 @@ export default function GoalReferrerHome() {
   const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
+  // HOME-unconfirmed-zero: a bundle already in hand when this page mounted was not read on this visit, whatever route it
+  // arrived by, so its zero is unconfirmed. Anything the query updates after mount is a read this page can stand behind.
+  const mountedAt = useRef(Date.now());
+  // A prefetched bundle is unconfirmed however late it lands: it was assembled before the page mounted, so D-1440's one
+  // confirming read still has to happen for it. Anything else counts once the query has updated after mount.
+  const readConfirmed = home.dataUpdatedAt > mountedAt.current && home.data?.fromPrefetch !== true;
   // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
@@ -270,13 +290,13 @@ export default function GoalReferrerHome() {
   const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
   useEffect(() => {
     const data = home.data;
-    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (!data || readConfirmed || home.isFetching || data.access.codeRequired) return;
     if (prefetchConfirmAttempted.current === data) return;
-    const view = deriveReferrerHome(data, Date.now());
+    const view = deriveReferrerHome(data, Date.now(), { confirmed: readConfirmed });
     if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
     prefetchConfirmAttempted.current = data;
     void home.refetch();
-  }, [home.data, home.isFetching, home.refetch]);
+  }, [home.data, home.isFetching, home.refetch, readConfirmed]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -296,8 +316,11 @@ export default function GoalReferrerHome() {
   }
 
   const nowMs = Date.now();
-  const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
+  const view = home.data ? deriveReferrerHome(home.data, nowMs, { confirmed: readConfirmed }) : null;
   const company = view?.company ?? null;
+  // REFER-home-expiring-soon-truth: one shared truth state for both head-count cards, so a failed or unconfirmed
+  // waiting read never leaves "Expiring soon" printing a number beside the waiting card's dash or "Checking…".
+  const waitingCountState = view === null ? undefined : view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking";
   // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
   // load error and its retry that can never pass the session gate.
   const stepUpAccess = referrerAccess.status === "code_required"
@@ -371,10 +394,10 @@ export default function GoalReferrerHome() {
               <CountCard
                 label="Referral requests waiting"
                 value={view.waiting.length}
-                state={view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking"}
+                state={waitingCountState}
                 icon={<Inbox className="size-4" aria-hidden="true" />}
               />
-              <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
+              <CountCard label="Expiring soon" value={view.expiringSoon} state={waitingCountState} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
                   <GoalErrorState

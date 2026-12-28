@@ -2,7 +2,9 @@ import { z } from "zod";
 
 export const REAL_PAGE_BUDGET_MS = 2500;
 // Promote this persisted setting only after the fixed route set has a passing baseline.
-export const PERF_BUDGET_MODE = "enforce";
+// D-2711 (PERF-budget-enforce-rollback): the 2500 ms band straddles the line on the shared CI runner
+// (2204-2767 ms on unchanged pages), so the run reports and does not fail the workflow until it is stable.
+export const PERF_BUDGET_MODE = "report";
 
 const modeSchema = z.enum(["report", "enforce"]);
 const keySchema = z.string().max(64).regex(/^[a-z][a-z0-9-]*$/);
