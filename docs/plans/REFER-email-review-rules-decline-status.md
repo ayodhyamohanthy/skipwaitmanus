@@ -42,3 +42,7 @@
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm vitest run client/src/pages/goal/email-review/GoalEmailReviewAction.rules.test.tsx client/src/pages/goal/email-review/goalEmailReview.test.tsx` and required CI on the exact head pass.
 - Readback at 390x844 and 1280x900 on `/email-review/:linkToken` with mocked answers in the server's shape: `{ status: "declined" }` shows the closed success screen; `{ status: "passed" }` shows today's open sentence; `{ status: "approved" }` is unchanged; 0 horizontal overflow.
 - No server, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
+
+## Status
+
+- REFER-email-review-rules-decline-status: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 79ae — 2026-12-29 — branch agent/queue/refer-email-review-rules-decline-status
