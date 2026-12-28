@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-verify-waiting-requests: registered — DeepSeek V4.1 Flash · e37b — 2026-12-28 — branch `docs/ceo-review-refer-verify-waiting-20261228`; D-9999 + this packet + row `docs/plans/rows/9999-REFER-verify-waiting-requests.json` (`todo`, `syncedTo` D-9999); docs only.
+- REFER-verify-waiting-requests: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-29 — branch agent/queue/refer-verify-waiting-requests
