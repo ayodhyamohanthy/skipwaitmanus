@@ -135,7 +135,7 @@ export default function GoalLanded() {
         <span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-g-ink" />
         <span>{payForward === "later" ? "No reminders from us. Verify whenever you are ready." : "Verify your new work email whenever you are ready."}</span></p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <GoalButton variant="primary" asChild><Link href="/verify">Verify work email</Link></GoalButton>
+        <GoalButton variant="primary" asChild><Link href="/verify?returnTo=%2Flanded">Verify work email</Link></GoalButton>
         <GoalButton variant="ghost" asChild><Link href="/requests">Close my other referral requests</Link></GoalButton>
       </div>
     </section> : null}

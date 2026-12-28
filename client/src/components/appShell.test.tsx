@@ -194,6 +194,32 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
+  // REFER-colleague-invite-header-return (D-2201): the colleague invite link carries only a company
+  // (/referrer?company=acme.com, no invite code) and keeps it through the header Sign in and the
+  // shell's Refer / Give a referral link.
+  it("signed out on a colleague invite link, the header Sign in and the refer links keep the company through the door", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?company=acme.com");
+    try {
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const expected = "/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com";
+      const signIn = screen.getAllByRole("link", { name: "Sign in" });
+      expect(signIn.length).toBeGreaterThan(0);
+      for (const link of signIn) expect(link.getAttribute("href")).toBe(expected);
+      const giveReferral = screen.getAllByTestId("goal-give-referral");
+      expect(giveReferral.length).toBeGreaterThan(0);
+      for (const link of giveReferral) expect(link.getAttribute("href")).toBe(expected);
+      unmount();
+      window.history.replaceState({}, "", "/referrer");
+      render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByRole("link", { name: "Sign in" })) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+      for (const link of screen.getAllByTestId("goal-give-referral")) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   // REFER-invite-mode-shell-entry (D-1391): /invite?mode=invite is the referrer-network "Invite someone
   // inside." panel, so the shell around it is a referrer surface there (header Sign in and the give links
   // open the work-email door with the invite page as the return target; the seeker claim offer is off);

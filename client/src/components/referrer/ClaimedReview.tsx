@@ -266,7 +266,7 @@ export function DecisionRecorded({ decision, request, onMessage }: { decision: "
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
         <h1 className="mt-2.5 text-balance text-g-display text-g-ink">{approved ? "Referral approved." : "You passed privately."}</h1>
-        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their ask is open again to other verified employees."}</p>
+        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
         {approved && request ? <div className="mt-7 w-full"><ReferralCoverageInviteBanner companyDomain={request.companyDomain} /></div> : null}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {approved && request ? <GoalButton variant="primary" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} /></GoalButton> : null}

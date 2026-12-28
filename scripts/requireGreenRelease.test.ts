@@ -901,7 +901,9 @@ describe.each([
         // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
         // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
         // commit production already served and report success.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): a resolved target production already serves stops
+        // before the build, the gate reads or the production steps (8570365dca).
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live"]);
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
