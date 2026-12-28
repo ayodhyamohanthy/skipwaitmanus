@@ -4,10 +4,10 @@ import { useRoute } from "wouter";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoLookupSchema, companySeoMetadata } from "@shared/companySeo";
 import { DISCOVERED_REQUEST_ENABLED } from "@shared/companies";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { noReferrerYetExplainer, oneRequestSentence, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { readCompanySeoBootstrap } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 
@@ -51,7 +51,7 @@ export function CompanySeoRouteLoading({ fallback }: { fallback: ReactNode }) {
     <div className="mt-6">
       <section aria-labelledby="company-loading-next-step" className="border border-g-hairline p-4 gdesk:p-5">
         <h2 id="company-loading-next-step" className="text-g-heading text-g-ink">Your next step</h2>
-        <p className="mt-2 text-g-meta text-g-ink-2">{company.identity.kind === "directory" ? "One request to a verified employee of this company." : requestAvailable ? "Browse the jobs below. Search for this company to start a request while this page finishes loading." : "Referral requests for this company aren’t available here right now. Browse its careers sources or search for another company."}</p>
+        <p className="mt-2 text-g-meta text-g-ink-2">{company.identity.kind === "directory" ? oneRequestSentence(company.name) : requestAvailable ? "Browse the jobs below. Search for this company to start a request while this page finishes loading." : "Referral requests for this company aren’t available here right now. Browse its careers sources or search for another company."}</p>
         {company.identity.kind === "directory"
           ? <a href={requestHref} data-g-primary className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-g-control bg-g-primary px-4 text-g-label text-g-on-primary gdesk:h-(--g-control-h) gdesk:w-auto gdesk:min-w-[280px]">Ask for a referral</a>
           : <a href={requestHref} className={`${LINK} mt-3`}>Search for {company.name}</a>}
@@ -74,6 +74,6 @@ export function CompanySeoRouteLoading({ fallback }: { fallback: ReactNode }) {
         <a href={source.boardUrl} target="_blank" rel="noopener noreferrer" className={LINK}>Open {company.name}’s {source.provider} careers source<span className="sr-only"> (opens in a new tab)</span></a>{" · Checked "}<GoalNum>{formatDay(source.checkedAt)}</GoalNum>
       </li>)}</ul>
     </section>
-    <p className="mt-4 text-g-meta text-g-ink-2">Work at {company.name}? <a href={referrerSignInHref(company.canonicalPath)} className={LINK}>Verify your work email to give referrals</a>. You decide each request.</p>
+    <div className="mt-4 text-g-meta text-g-ink-2">Work at {company.name}? <ReferrerVerifyLink companyDomain={company.identity.domain} className={LINK}>Verify your work email to give referrals</ReferrerVerifyLink>. You decide each request.</div>
   </main>;
 }

@@ -124,6 +124,18 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(blob).toMatch(/A referral request is used only when a verified employee can see it/);
   });
 
+  // COPY-credit-words-pages (D-173, D-180, D-787): the English guides use referral words, never "credit(s)",
+  // and keep the reworded spend-rule and FAQ sentences truthful.
+  it("the guides speak in referral words, never credits", async () => {
+    const guides = await import("@/content/guides");
+    const blob = JSON.stringify(Object.values(guides));
+    expect(blob).not.toMatch(/\bcredits?\b/i);
+    expect(blob).toContain("A per-request charge. A referral request is used only when a verified employee can see it.");
+    expect(blob).toContain("A monthly fee that includes a set number of referral requests");
+    expect(blob).toContain("On skipwait.me the referral request stays used");
+    expect(blob).toContain("When is a referral request charged, and what is the refund window?");
+  });
+
   it("the guides include the calm employer-rules answer (D-323)", async () => {
     const guides = await import("@/content/guides");
     const guide = guides.guideFor("/how-employees-refer-candidates");
@@ -148,6 +160,36 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
       expect(guide?.callout?.label.length).toBeGreaterThan(10);
     }
     expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
+  });
+});
+
+// GUIDES-comparative-claim-guard (#5818, D-153, D-088): the two guide guards above check vocabulary and our
+// own charge rule; neither can see a comparative claim about what other services do. This narrow lexical
+// guard catches the shape ("usually charge", "most services"), not the substance: a sentence can still be
+// unsourced without matching one of these phrases, so review still reads every claim.
+describe("GUIDES-comparative-claim-guard (#5818)", () => {
+  const MARKET_FREQUENCY_SHAPES = [
+    "are common",
+    "is common",
+    "most services",
+    "most refund rules",
+    "usually charge",
+    "usually visible",
+    "usually free",
+    "typically charge",
+    "Every service in this category",
+  ] as const;
+
+  it("no guide claims what other services usually, mostly or commonly do", async () => {
+    const guides = await import("@/content/guides");
+    const offenders: string[] = [];
+    for (const guide of guides.GUIDES) {
+      const blob = JSON.stringify(guide).toLowerCase();
+      for (const shape of MARKET_FREQUENCY_SHAPES) {
+        if (blob.includes(shape.toLowerCase())) offenders.push(`${guide.route}: ${shape}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 

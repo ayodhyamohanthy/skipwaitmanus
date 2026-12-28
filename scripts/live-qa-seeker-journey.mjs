@@ -116,7 +116,9 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
     if (!summary.release.api || !summary.release.web) return fail("release_unavailable", "Stable ready release identities are required");
     browser = await launch();
     for (const audience of ["seeker", "referrer"]) {
-      const context = await browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: "block" });
+      // Issue #3729: reduced motion turns the app's global smooth scroll off (client/src/index.css), so the keyboard
+      // walk's focus snapshot sees the focused element in the viewport immediately after Tab.
+      const context = await browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: "block", reducedMotion: "reduce" });
       contexts.push(context);
       if (audience === "seeker") seeker = context; else referrer = context;
       const attempt = signInAttemptSchema.parse({ audience, status: null, identityVerified: false, failureCode: null });
@@ -158,7 +160,7 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
       const pathname = new URL(response.url()).pathname;
       if (response.request().method() !== "POST" || response.status() !== 201) return;
       if (pathname === "/api/documents/uploads") uploadRead = json(response).then(body => { uploadId = typeof body?.sessionId === "string" && /^[a-zA-Z0-9_-]+$/.test(body.sessionId) ? body.sessionId : null; });
-      if (uploadId && pathname === `/api/documents/uploads/${uploadId}/complete`) attachmentRead = json(response).then(body => { state.attachmentId = uploadedAttachment({ status: 201, body }); });
+      if (uploadId && pathname === `/api/documents/uploads/${uploadId}/complete`) attachmentRead = json(response).then(body => { state.attachmentId = uploadedAttachment({ status: 201, body }, state.fileName); });
     });
     const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
     await seeker.route("**/*", async route => {

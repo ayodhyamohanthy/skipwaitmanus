@@ -300,7 +300,8 @@ export default function GoalMessages() {
         {next ? <>
           <p className="mt-2 text-g-label text-g-ink">{next.counterpartLabel}</p>
           <p className="mt-1 truncate text-g-meta text-g-ink-2">{next.lastMessageBody}</p>
-          <div className="mt-4"><GoalButton variant="primary" touch="large" onClick={() => { void openThread(next.counterpartUserId); }}>{`Reply to ${next.counterpartLabel}`}</GoalButton></div>
+          {/* BUG-5154: a long counterpart label made the nowrap button wider than a 320px phone and scrolled the page sideways. */}
+          <div className="mt-4"><GoalButton variant="primary" touch="large" className="h-auto max-gdesk:h-auto min-h-12 max-w-full whitespace-normal text-left" onClick={() => { void openThread(next.counterpartUserId); }}>{`Reply to ${next.counterpartLabel}`}</GoalButton></div>
         </> : <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/requests">Go to My requests</Link></GoalButton></div>}
       </GoalNextStep></div>
       <ul aria-label="Chats" className="mt-4" data-skipwait-thread-list="open">

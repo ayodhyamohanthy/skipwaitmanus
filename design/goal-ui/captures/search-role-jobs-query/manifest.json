@@ -1,0 +1,131 @@
+{
+  "kind": "synthetic-search-role-jobs-query-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T22:42:50.729Z",
+  "sourceCommit": "f39ea5df6043cac92ae6b5f8cdabfed630025aab",
+  "component": "client/src/pages/Explore.tsx, client/src/pages/explore/UniversalSearchResults.tsx, client/src/pages/explore/universalSearch.ts, client/src/pages/jobs/JobsResultsPage.tsx, server/search.ts, server/jobExplorerStore.ts, shared/jobsResults.ts",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false,
+    "typeaheadForcedForFixture": true
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "explore-role-jobs",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-role-jobs",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/explore?q=engineer+jobs"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "jobs-role-jobs",
+      "status": "passed",
+      "states": [
+        {
+          "state": "jobs-role-jobs",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          },
+          "url": "http://127.0.0.1:5173/jobs?q=engineer"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "explore-role-jobs",
+      "status": "passed",
+      "states": [
+        {
+          "state": "explore-role-jobs",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/explore?q=engineer+jobs"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "jobs-role-jobs",
+      "status": "passed",
+      "states": [
+        {
+          "state": "jobs-role-jobs",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          },
+          "url": "http://127.0.0.1:5173/jobs?q=engineer"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/search-role-jobs-query/explore-role-jobs-1280.png",
+    "design/goal-ui/captures/search-role-jobs-query/jobs-role-jobs-1280.png",
+    "design/goal-ui/captures/search-role-jobs-query/explore-role-jobs-390.png",
+    "design/goal-ui/captures/search-role-jobs-query/jobs-role-jobs-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/search/catalog data",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T22:42:56.498Z"
+}

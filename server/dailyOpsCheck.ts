@@ -4,7 +4,10 @@ import { jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliv
 import { JOB_RUN_MAX_ATTEMPTS, jobWindowKeySchema } from "../shared/scheduledJobs";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import type { JobsCoverageReport } from "../shared/jobsCoverage";
+import type { FlowBaseline } from "../shared/flowBaseline";
 import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
+import { getReferralFlowBaseline } from "./flowBaseline";
+import { formatSupplyReadingEmail } from "./flowBaselineEmail";
 import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
@@ -34,6 +37,8 @@ export type DailyOpsCheckDeps = {
   exhaustedJobs: (now: Date) => Promise<FindingSample>;
   purgeCounts: (since: Date, now: Date) => Promise<PurgeCounts>;
   jobsCoverage: (now: Date, weekAnchor: Date) => Promise<JobsCoverageReport>;
+  /** D-064: the Monday supply reading, the same aggregate baseline /admin/flow-health shows. */
+  flowBaseline: (now: Date) => Promise<FlowBaseline>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
 };
 
@@ -132,6 +137,7 @@ const defaultDeps: DailyOpsCheckDeps = {
   exhaustedJobs: readExhaustedJobs,
   purgeCounts: readPurgeCounts,
   jobsCoverage: readJobsCoverage,
+  flowBaseline: now => getReferralFlowBaseline(now.getTime()),
   sendEmail: sendOpsEmail,
 };
 
@@ -163,6 +169,9 @@ export function createDailyOpsCheck(overrides: Partial<DailyOpsCheckDeps> = {}) 
       let coverage: JobsCoverageReport | undefined;
       try { coverage = await deps.jobsCoverage(now, windowStart); } catch { /* The email reports unavailable, never the underlying records/error. */ }
       text += `\n\n${formatJobsCoverageEmail(coverage)}`;
+      let baseline: FlowBaseline | undefined;
+      try { baseline = await deps.flowBaseline(now); } catch { /* The email reports unavailable, never the underlying records/error. */ }
+      text += `\n\n${formatSupplyReadingEmail(baseline)}`;
     }
     try {
       if (await deps.sendEmail({ ...email, text })) return { processed: 4, failed: 0 };

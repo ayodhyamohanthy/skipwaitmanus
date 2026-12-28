@@ -1,0 +1,23 @@
+{
+  "id": "XP-cookie-notice",
+  "title": "The cookie notice never covers the page's search or commit on phones (D-430)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/XP-first-experience.md",
+  "tier": 2,
+  "lane": "xp-cookie-notice",
+  "branch": "agent/queue/xp-cookie-notice",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/CookieConsent.test.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore.test.tsx",
+    "design/goal-ui/captures/xp-cookie-notice/",
+    "docs/plans/XP-first-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Same wording, choices and consent behavior; a slim pinned phone bar plus a mount on the existing Explore page, where no dialog previously rendered; captures at 390.",
+  "epic": "ROADMAP"
+}

@@ -81,7 +81,7 @@ export function countExpiringSoon(requests: readonly ReferralRequest[], nowMs: n
 export type SlotMeter = {
   /** Kit eyebrow, e.g. "OPEN SLOTS · FREE". */
   label: string;
-  /** The seeker's open asks: pending and unexpired (server-counted). */
+  /** The seeker's slot-holding asks: pending, unexpired and counted by the plan cap (server-counted). */
   open: number;
   /** The plan's open-ask cap; null means unlimited. */
   cap: number | null;
@@ -91,11 +91,11 @@ export type SlotMeter = {
 };
 
 /**
- * The kit "OPEN SLOTS · FREE 2/3" meter: open asks out of the plan's cap. An
+ * The kit "OPEN SLOTS · FREE 2/3" meter: slot-holding asks out of the plan's cap. An
  * ask holds a slot until it is answered, withdrawn or expires, so the bar fills
  * the slots in use and is full at the cap (an unlimited plan never is).
  */
-export function slotMeter(slots: OpenAskSlots): SlotMeter {
+export function slotMeter(slots: Pick<OpenAskSlots, "planLabel" | "open"> & { cap: number | null }): SlotMeter {
   const open = Math.max(0, slots.open);
   return {
     label: `OPEN SLOTS · ${slots.planLabel.toUpperCase()}`,

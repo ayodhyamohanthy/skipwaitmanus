@@ -3,7 +3,8 @@ import { bandedIncludedReferralsForPlan } from "../shared/bandedGrants";
 import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
 import type { ReferralLevel } from "../shared/planFamily";
 import {
-  groupGrantLedgerKey, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey, groupWithdrawalLedgerKey,
+  groupCycleIdentity, groupGrantLedgerKey, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
+  groupSeatTermEnd, groupWithdrawalLedgerKey, netPurchasedSpentUnits,
   planGroupGrant, planGroupGrantWithdrawal,
   type GroupGrantAllocationFacts, type GroupGrantBalanceFacts, type GroupGrantComponentFacts,
   type GroupGrantFacts, type GroupGrantReceiptFacts, type GroupGrantWalletFacts,
@@ -12,6 +13,9 @@ import {
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 const TERM_START = new Date("2026-12-10T00:00:00.000Z");
 const TERM_END = new Date("2027-01-10T00:00:00.000Z");
+// D-413 (4): the seat term starts at the candidate claim, not at payment.
+const CLAIMED_AT = new Date("2026-12-11T09:00:00.000Z");
+const SEAT_END = new Date("2027-01-11T09:00:00.000Z");
 const SITE = "group-proof", ENVIRONMENT = "test" as const, SUB = "sub-group-1", INVOICE = "inv-1";
 const ALLOCATION = "11111111-1111-4111-8111-111111111111";
 const PLAN_COMPONENT = "22222222-2222-4222-8222-222222222222";
@@ -21,7 +25,7 @@ const allocation = (patch: Partial<GroupGrantAllocationFacts> = {}): GroupGrantA
   id: ALLOCATION, groupId: "44444444-4444-4444-8444-444444444444", orderId: "55555555-5555-4555-8555-555555555555",
   site: SITE, environment: ENVIRONMENT, state: "claimed", plan: "mid_to_senior", currency: "INR",
   extras: [{ level: "mid", quantity: 2 }], candidateCanonicalPersonId: 7, verifiedAliasId: 9,
-  claimedAt: new Date("2026-12-11T09:00:00.000Z"), paidAt: new Date("2026-12-10T08:00:00.000Z"),
+  claimedAt: CLAIMED_AT, paidAt: new Date("2026-12-10T08:00:00.000Z"),
   paymentComponentId: PLAN_COMPONENT, ...patch,
 });
 const planComponent = (patch: Partial<GroupGrantComponentFacts> = {}): GroupGrantComponentFacts => ({
@@ -42,17 +46,17 @@ const facts = (patch: Partial<GroupGrantFacts> = {}): GroupGrantFacts => ({
   allocation: allocation(), components: [planComponent(), referralComponent("mid", 2)], siblings: [],
   accountAvailable: true, wallet: wallet(), balances: [], receipts: [], now: NOW, ...patch,
 });
-const termKey = () => groupProviderTermKey(SITE, ENVIRONMENT, SUB, TERM_START);
+const termKey = () => groupProviderTermKey(SITE, ENVIRONMENT, SUB, CLAIMED_AT);
 const lotKey = (level: ReferralLevel, componentId = REFERRAL_COMPONENT) =>
   groupPurchaseLotKey(SITE, ENVIRONMENT, INVOICE, componentId);
-const cycle = (level: ReferralLevel) => groupIncludedCycleKey(SITE, ENVIRONMENT, SUB, TERM_START, level);
+const cycle = (level: ReferralLevel) => groupIncludedCycleKey(SITE, ENVIRONMENT, SUB, CLAIMED_AT, level);
 const includedCounts = bandedIncludedReferralsForPlan("mid_to_senior");
 
 function grantedFacts(): GroupGrantFacts {
   return facts({
     allocation: allocation({ state: "active" }),
-    wallet: wallet({ plan: "mid_to_senior", subscriptionId: SUB, subscriptionStatus: "active",
-      subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: TERM_END }),
+    wallet: wallet({ plan: "mid_to_senior", subscriptionId: null, subscriptionStatus: "active",
+      subscriptionCurrentTermStart: CLAIMED_AT, subscriptionCurrentTermEnd: SEAT_END }),
     balances: includedCounts.map((entry): GroupGrantBalanceFacts => ({
       level: entry.level, includedRemaining: entry.count, includedCycleKey: cycle(entry.level),
       includedExpiresAt: TERM_END, purchasedRemaining: entry.level === "mid" ? 2 : 0,
@@ -69,12 +73,28 @@ function grantedFacts(): GroupGrantFacts {
   });
 }
 
+describe("groupSeatTermEnd (D-413)", () => {
+  it.each([
+    ["2027-01-31", "2027-02-28"],
+    ["2028-01-31", "2028-02-29"],
+    ["2028-03-31", "2028-04-30"],
+    ["2027-04-30", "2027-05-30"],
+    ["2027-12-31", "2028-01-31"],
+  ])("ends a seat claimed on %s on %s at the same UTC time of day", (from, to) => {
+    const time = "T23:58:59.321Z";
+    const claimedAt = new Date(from + time);
+    const end = groupSeatTermEnd(claimedAt);
+    expect(claimedAt.toISOString()).toBe(from + time);
+    expect(end.toISOString()).toBe(to + time);
+  });
+});
+
 describe("planGroupGrant", () => {
   it("grants the confirmed term's included referrals and the paid extras into the banded buckets", () => {
     const plan = planGroupGrant(facts());
     expect(plan.status).toBe("grant");
     if (plan.status !== "grant") return;
-    expect(plan.term).toEqual({ start: TERM_START, end: TERM_END, subscriptionId: SUB });
+    expect(plan.term).toEqual({ start: CLAIMED_AT, end: SEAT_END, subscriptionId: SUB });
     const included = plan.lines.filter(line => line.kind === "included");
     expect(included.map(line => [line.level, line.units])).toEqual(includedCounts.map(entry => [entry.level, entry.count]));
     expect(included.every(line => line.kind === "included" && line.cycleKey === cycle(line.level))).toBe(true);
@@ -84,6 +104,18 @@ describe("planGroupGrant", () => {
 
   it("is a no-op replay once the term's receipts and cycles already exist", () => {
     expect(planGroupGrant(grantedFacts()).status).toBe("duplicate");
+  });
+
+  it("stops granting at the exact clamped February deadline, not in March", () => {
+    const claimedAt = new Date("2027-01-31T10:34:56.789Z");
+    const end = new Date("2027-02-28T10:34:56.789Z");
+    const seat = facts({
+      allocation: allocation({ claimedAt }),
+      components: [planComponent({ termStart: claimedAt, termEnd: end }), referralComponent("mid", 2)],
+      now: new Date(end.getTime() - 1),
+    });
+    expect(planGroupGrant(seat)).toMatchObject({ status: "grant", term: { start: claimedAt, end } });
+    expect(planGroupGrant({ ...seat, now: end })).toEqual({ status: "requires_review", reason: "term_elapsed" });
   });
 
   it("defers a paid term that has not started yet and parks an elapsed one without restarting it", () => {
@@ -98,7 +130,7 @@ describe("planGroupGrant", () => {
     expect(plan).toEqual({ status: "requires_review", reason: "existing_subscription" });
   });
 
-  it("ignores a stale older term and grants a newer term of the same group subscription", () => {
+  it("ignores a stale older term and anchors the seat term at the candidate claim (D-413 (4))", () => {
     const stale = planGroupGrant(facts({ wallet: wallet({ subscriptionId: SUB, subscriptionStatus: "active",
       subscriptionCurrentTermStart: new Date("2027-01-10T00:00:00.000Z"), subscriptionCurrentTermEnd: new Date("2027-02-10T00:00:00.000Z") }) }));
     expect(stale).toEqual({ status: "ignored", reason: "stale_term" });
@@ -109,7 +141,8 @@ describe("planGroupGrant", () => {
         subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: new Date("2026-12-14T00:00:00.000Z") }),
     }));
     expect(renewed.status).toBe("grant");
-    if (renewed.status === "grant") expect(renewed.term.start).toEqual(renewalStart);
+    // The provider term moved, but the seat's own full month still starts at the candidate's claim.
+    if (renewed.status === "grant") expect(renewed.term).toEqual({ start: CLAIMED_AT, end: SEAT_END, subscriptionId: SUB });
   });
 
   it("defers a renewal that overlaps a still-live cycle of the same subscription", () => {
@@ -170,19 +203,18 @@ describe("planGroupGrant", () => {
     if (isolated.status === "grant") expect(isolated.lines.map(line => [line.kind, line.level])).toEqual([["purchased", "mid"]]);
   });
 
-  it("treats a late/renewed term as a fresh term and refuses to reuse an earlier term's receipts", () => {
+  it("keeps the seat term anchored at claim across a provider renewal (D-413 (4))", () => {
     const renewalStart = new Date("2027-01-10T00:00:00.000Z"), renewalEnd = new Date("2027-02-10T00:00:00.000Z");
     const base = grantedFacts();
     const renewed = planGroupGrant({
       ...base,
       components: [planComponent({ termStart: renewalStart, termEnd: renewalEnd }), referralComponent("mid", 2)],
-      wallet: wallet({ plan: "mid_to_senior", subscriptionId: SUB, subscriptionStatus: "active",
-        subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: new Date("2027-01-10T00:00:00.000Z") }),
+      wallet: wallet({ plan: "mid_to_senior", subscriptionId: null, subscriptionStatus: "active",
+        subscriptionCurrentTermStart: CLAIMED_AT, subscriptionCurrentTermEnd: SEAT_END }),
       now: new Date("2027-01-11T00:00:00.000Z"),
     });
-    // A new term brings new included lines; the old term's receipts do not satisfy it.
-    expect(renewed.status).toBe("grant");
-    if (renewed.status === "grant") expect(renewed.lines.filter(line => line.kind === "included").length).toBe(includedCounts.length);
+    // The seat's term is its own full month from claim; a provider renewal does not refill it.
+    expect(renewed.status).toBe("duplicate");
   });
 
   it("keeps every ledger and receipt key inside its column bound", () => {
@@ -190,6 +222,7 @@ describe("planGroupGrant", () => {
     expect(groupGrantLedgerKey("purchased", ALLOCATION, lotKey("executive"), "executive").length).toBeLessThanOrEqual(64);
     expect(groupWithdrawalLedgerKey(ALLOCATION, termKey(), "mid").length).toBeLessThanOrEqual(64);
     expect(cycle("mid").length).toBeLessThanOrEqual(128);
+    expect(groupCycleIdentity(cycle("mid"))).toMatch(/^[0-9a-f]{16}$/);
     expect(termKey().length).toBeLessThanOrEqual(255);
     expect(groupPurchaseLotKey(SITE, ENVIRONMENT, "x".repeat(300), REFERRAL_COMPONENT).length).toBeLessThanOrEqual(200);
   });
@@ -228,5 +261,36 @@ describe("planGroupGrantWithdrawal", () => {
         ? { ...receipt, grantedUnits: 2, spentUnits: 2, remainingUnits: 2 } : receipt) });
     expect(plan.status).toBe("nothing");
     expect(plan.shortfall).toBe(true);
+  });
+
+  // D-1358 (GROUP-purchased-spend-reversal): a spend returned by a withdrawal/expiry is not
+  // spent; the restored unit is withdrawable and raises no shortfall.
+  it("withdraws a returned purchased unit with no shortfall and nets reversal rows", () => {
+    expect(netPurchasedSpentUnits([])).toBe(0);
+    expect(netPurchasedSpentUnits([{ kind: "credit_spend", tokenCount: -1, reversesTransactionId: null }])).toBe(1);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "withdrawal_refund", tokenCount: 1, reversesTransactionId: 7 },
+    ])).toBe(0);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "expiry_refund", tokenCount: 1, reversesTransactionId: 7 },
+    ])).toBe(0);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "withdrawal_refund", tokenCount: -1, reversesTransactionId: null },
+    ])).toBe(1);
+
+    const base = grantedFacts();
+    const plan = planGroupGrantWithdrawal({ ...base,
+      allocation: allocation({ state: "refunded" }),
+      balances: base.balances.map(balance => balance.level === "mid"
+        ? { ...balance, includedRemaining: 1, purchasedRemaining: 2 }
+        : balance),
+      receipts: base.receipts.map(receipt => receipt.grantKind === "purchased" ? { ...receipt, spentUnits: 0 } : receipt) });
+    expect(plan.status).toBe("withdraw");
+    expect(plan.shortfall).toBe(false);
+    expect(plan.lines.map(line => [line.kind, line.level, line.units]).sort())
+      .toEqual([["included", "mid", 1], ["included", "senior", 2], ["purchased", "mid", 2]]);
   });
 });

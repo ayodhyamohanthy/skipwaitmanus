@@ -31,14 +31,14 @@ import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
-import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
+import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS, QUIET_SOURCE_RETIRE_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
   createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
-  planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+  NO_PASS, planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
   type CatalogDuplicateRow, type CatalogDedupePlan,
 } from "./catalogSyncStore";
 
@@ -54,11 +54,18 @@ export type CatalogSourceRow = {
   companyId: number;
   provider: string;
   boardToken: string;
-  status: "verified" | "unverified" | "failing";
+  status: "verified" | "unverified" | "failing" | "dead";
   /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
   etag?: string | null;
+  /**
+   * JOBS-full-read (owner, 25 Dec 2026): this board has postings whose last full read is older than the window, or has
+   * never had one. The sweep then reads it without the conditional request, so the board answers with its real listing
+   * and the full-read stamp is written. Without this a stable board answers 304 for ever, never writes the stamp, and
+   * its pages would carry no validThrough for ever; it also bounds how long a 304 that lies can keep a posting alive.
+   */
+  fullReadDue?: boolean;
   lastCount?: number | null;
 };
 
@@ -87,7 +94,7 @@ export type CatalogJobUpsert = {
 
 export type CatalogFetchPublication =
   | { notModified: true }
-  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null };
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd };
 
 export type CatalogFetchOutcome =
   | { applied: true; closed: number; count: number }
@@ -96,11 +103,41 @@ export type CatalogFetchOutcome =
 export type CatalogSyncStore = {
   /** Due boards: never fetched, then busy, then the rest, oldest first inside each; quiet boards every 3 hours (D-614). */
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
+  /**
+   * JOBS-per-org-cadence: the per-org boards this sweep left out because their six-hour interval had not come round.
+   * Optional so a harness written before the cadence still satisfies the type; a store that cannot answer holds none.
+   */
+  heldForCadence?(now?: Date): Promise<CatalogCadenceHeld[]>;
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
   /** A late failed read must not degrade a newer publication or changed source. */
-  markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
+  markFetchFailed(source: CatalogSourceRow, now?: Date, failure?: string): Promise<void>;
+  /**
+   * OPS-source-failure-record: a read we could not use, where the row's status must not change. A throttle or a
+   * refusal is the host's answer to us, not the board's state, so the row records what was said and keeps its status.
+   * Optional so a harness written before this still satisfies the type.
+   */
+  noteFetchFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
+  /**
+   * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window,
+   * so its read has to be unconditional. The sweep answers this for every board it loads; a read outside the sweep (a
+   * company page's re-read, an admin read) asks here, so a board cannot be dated only when the hourly window happens
+   * to reach it. Optional so a harness written before this still satisfies the type; a store that cannot answer reads
+   * conditionally, exactly as every reader did before the stamp existed.
+   */
+  needsFullRead?(sourceId: number, now?: Date): Promise<boolean>;
+  /**
+   * JOBS-quiet-source: close the postings of boards nobody has read for two full passes. Optional so a harness written
+   * before this still satisfies the type; a store that cannot answer retires nothing and the sweep still reads.
+   */
+  retireQuietSources?(now?: Date): Promise<{ sources: number; postings: number; retired: CatalogQuietSource[] }>;
 };
+
+/** A board a sweep closed postings for because nothing had read it (JOBS-quiet-source). */
+export type CatalogQuietSource = { provider: string; boardToken: string; lastFetchedAt: Date | null; postings: number };
+
+/** A per-org board a sweep deliberately did not read, with the read it is waiting on (cadence.ts). */
+export type CatalogCadenceHeld = { provider: string; boardToken: string; lastFetchedAt: Date; nextDueAt: Date };
 
 /**
  * The one place a provider row becomes a catalog row, for every adapter. P0-catalog-field-clamp (JOBS-engine §3.5):
@@ -155,10 +192,26 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
     // The raw career readers report a failed feed without an HTTP status; like a 5xx it may clear by itself.
     return status === undefined || status >= 500 || status === 408 || status === 425 ? "passing" : "lasting";
   }
-  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
+  // A per-sweep page budget stop is temporary by construction: the next sweep has a fresh budget.
+  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
-export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
+/** OPS-source-failure-record: the sentence a failed read leaves on its row. Truncated to the column (500). */
+export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedBoardRead): string {
+  const status = "status" in result && typeof result.status === "number" ? ` (status ${result.status})` : "";
+  const detail = "detail" in result && typeof result.detail === "string" && result.detail.trim() ? ` - ${result.detail.trim()}` : "";
+  return `${kind}: ${result.reason}${status}${detail}`.slice(0, 500);
+}
+
+import { isPerOrgCatalogProvider } from "./cadence";
+import { boardCursorOffset } from "./boardCursor";
+import type { BoardPassEnd } from "./boardCursor";
+
+export { boardCursorOffset, boardEndedAtCap, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
+
+export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult;
+  /** How long the board's HTTP read and normalization actually took, when the reader measured it (D-1127). */
+  durationMs?: number };
 /** `skipped`: postings left out of a published board because their id or link is longer than its column. */
 export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
 
@@ -169,8 +222,23 @@ export async function readOneSource(
 ): Promise<CatalogBoardRead> {
   const expected = { ...source };
   if (source.lastFetchedAt) expected.lastFetchedAt = new Date(source.lastFetchedAt);
-  const result = await fetchJobBoard({ provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined, etag: expected.etag }, { fetchImpl });
-  return { expected, result };
+  // D-1127 (owner, 24 Dec 2026): the sync records how long a read actually took, so a per-org board's cost is a
+  // measured number in the run rather than an assumption about how fast a host answers.
+  const startedAt = Date.now();
+  // JOBS-full-read: a board due a full read is asked without its validator, so the host answers with its listing
+  // rather than a 304 that proves nothing about dating a posting. The tag stays on the snapshot, deliberately: the
+  // store locks the row it read against this snapshot, and dropping the tag here made every forced read of a board
+  // that stores one fail that comparison and publish nothing at all (measured 25 Dec 2026, 22:00 sweep: the boards
+  // that answered 304 were exactly the ones whose forced read was thrown away).
+  // JOBS-full-read-pass-cursor (D-1801): on Workday the stored tag is our own pass state (`cursor:<offset>@pass:<iso>`),
+  // not an HTTP validator, so a forced read keeps a cursor in flight to resume the pass where it stopped instead of
+  // restarting at 0. Every real validator is still omitted on a forced read, so the host answers with its listing.
+  const forcedEtag = boardCursorOffset(expected.etag) !== null ? expected.etag : undefined;
+  const result = await fetchJobBoard({
+    provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
+    etag: source.fullReadDue ? forcedEtag : expected.etag,
+  }, { fetchImpl });
+  return { expected, result, durationMs: Date.now() - startedAt };
 }
 
 /** Publishes one read through the store: the full list or the 304 on success, the failure rule otherwise. */
@@ -178,11 +246,20 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
   const { expected, result } = read;
   if (!result.ok) {
     const kind = catalogFailureKind(result);
-    if (kind === "throttled" || kind === "refused") return { ok: false, closed: 0, count: 0, held: kind };
+    const failure = describeCatalogFailure(kind, result);
+    if (kind === "throttled" || kind === "refused") {
+      // OPS-source-failure-record: the row says why it was not read, without claiming the board is broken. A store
+      // error here is recorded and swallowed - throwing out of a failure path would stop the sweep, not the row.
+      if (store.noteFetchFailure) {
+        try { await store.noteFetchFailure(expected, failure, now); }
+        catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: expected.id }); }
+      }
+      return { ok: false, closed: 0, count: 0, held: kind };
+    }
     const lastGood = expected.lastFetchedAt?.getTime();
     const keepsLastGoodList = kind === "passing" && expected.status === "verified" && lastGood !== undefined
       && now.getTime() - lastGood < JOB_CATALOG_FAILING_GRACE_MS;
-    if (!keepsLastGoodList) await store.markFetchFailed(expected, now);
+    if (!keepsLastGoodList) await store.markFetchFailed(expected, now, failure);
     return { ok: false, closed: 0, count: 0 };
   }
   // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left
@@ -191,7 +268,18 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
   const skipped = result.notModified ? 0 : result.jobs.length - storable.length;
   const publication: CatalogFetchPublication = result.notModified
     ? { notModified: true }
-    : { notModified: false, jobs: storable.map(job => toUpsert(expected, job)), etag: result.etag };
+    // `whole` is stated only when it is false: a reader that read the board to its end says nothing, so a publication
+    // keeps the shape every other reader already produced. A cursor in the etag means part-read even when the reader
+    // does not say so itself.
+    : {
+      notModified: false,
+      jobs: storable.map(job => toUpsert(expected, job)),
+      etag: result.etag,
+      ...(result.whole ?? boardCursorOffset(result.etag) === null ? {} : { whole: false }),
+      // The value is carried, not flattened: a cap end (`"cap"`) must reach the store as a cap, because it is the one
+      // end that may not close a posting nor mark the board read in full.
+      ...(result.passComplete ? { passComplete: result.passComplete } : {}),
+    };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.
   return { ok: outcome.applied, closed: outcome.closed, count: outcome.count, ...(outcome.applied && skipped > 0 ? { skipped } : {}) };
@@ -203,8 +291,12 @@ export async function syncOneSource(
   now: Date,
   fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
 ): Promise<CatalogSyncOutcome> {
-  // HTTP and normalization happen before opening the store transaction.
-  return publishOneRead(await readOneSource(source, fetchImpl), store, now);
+  // HTTP and normalization happen before opening the store transaction. JOBS-full-read: a board with no full-read
+  // stamp is read in full here too, or the page a seeker opens keeps a sighting with no date behind it while the
+  // board reads as freshly synced - the state the sweep's forcing was added to end, reachable only through the sweep
+  // until this read asked the same question.
+  const fullReadDue = source.fullReadDue || (store.needsFullRead ? await store.needsFullRead(source.id, now).catch(() => false) : false);
+  return publishOneRead(await readOneSource(fullReadDue ? { ...source, fullReadDue } : source, fetchImpl), store, now);
 }
 
 /** The lane a board is read in: one per provider, so one host (and both Lever regions, which share a crawl delay) is never asked twice at once. */
@@ -244,6 +336,36 @@ export function createJobCatalogSync(
     const resolved = store ?? (await createDrizzleCatalogSyncStore());
     const now = new Date(context.nowMs);
     const sources = await resolved.loadSources(now);
+    // JOBS-per-org-cadence: a per-org board runs on a six-hour interval, so most sweeps leave it out. Read that list
+    // here, before any board is read, and report it as a note: the run must say plainly that it did not look, or a
+    // seeker-facing "verified" starts to mean "we never checked this time". A store that cannot answer fails nothing.
+    const held = resolved.heldForCadence
+      ? await resolved.heldForCadence(now).catch((error) => {
+        captureServerError(error, { lane: "job-catalog-cadence" });
+        return [] as CatalogCadenceHeld[];
+      })
+      : [];
+    const cadenceNotes = held.length === 0 ? [] : [
+      `per-org cadence: ${held.length} board${held.length === 1 ? "" : "s"} not read this sweep (`
+      + `${held.slice(0, 5).map(board => `${board.provider} ${board.boardToken}, last read ${board.lastFetchedAt.toISOString()}, due ${board.nextDueAt.toISOString()}`).join("; ")}`
+      + `${held.length > 5 ? `; ${held.length - 5} more` : ""})`,
+    ];
+    const readNotes: string[] = [];
+    // JOBS-quiet-source: before any board is read, close the postings of boards nobody has read for two full passes.
+    // The read below can reopen anything that comes back, so this runs first and never races a publication. A store
+    // that cannot answer fails nothing: a sweep still reads boards even when the quiet pass is unavailable.
+    const quiet = resolved.retireQuietSources
+      ? await resolved.retireQuietSources(now).catch((error) => {
+        captureServerError(error, { lane: "job-catalog-quiet-source" });
+        return null;
+      })
+      : null;
+    if (quiet && quiet.postings > 0) {
+      readNotes.push(`quiet boards: ${quiet.sources} board${quiet.sources === 1 ? "" : "s"} unread for over ${Math.round(QUIET_SOURCE_RETIRE_MS / 3_600_000)}h, `
+        + `${quiet.postings} posting${quiet.postings === 1 ? "" : "s"} closed (`
+        + `${quiet.retired.slice(0, 5).map(board => `${board.provider} ${board.boardToken}, last read ${board.lastFetchedAt instanceof Date ? board.lastFetchedAt.toISOString() : "never"}, ${board.postings}`).join("; ")}`
+        + `${quiet.retired.length > 5 ? `; ${quiet.retired.length - 5} more` : ""})`);
+    }
     const started = clock();
     let processed = 0;
     let failed = 0;
@@ -255,6 +377,12 @@ export function createJobCatalogSync(
       failed += 1;
       firstError ??= error;
       captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
+      // OPS-source-failure-record: a read that threw leaves the same trace as one that answered badly. A row that
+      // could not be written is captured and does not stop the sweep.
+      if (resolved.noteFetchFailure) {
+        const message = `threw: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500);
+        void resolved.noteFetchFailure(source, message, now).catch((storeError) => captureServerError(storeError, { lane: "job-catalog-failure-record", sourceId: source.id }));
+      }
     };
     // Due order (busy first, then oldest first, D-614) is kept inside each lane.
     const lanes = new Map<string, CatalogSourceRow[]>();
@@ -278,12 +406,19 @@ export function createJobCatalogSync(
         attempted += 1;
         let board: CatalogBoardRead;
         try {
+          // JOBS-full-read is carried on the source itself: readOneSource sends no validator for a due board and keeps
+          // the stored tag on the snapshot the publication is locked against.
           board = await read(source);
         } catch (error) {
           fail(error, source);
           continue;
         }
         processed += 1;
+        // A per-org board is the one read whose cost matters to the sweep's four-minute pot, so its wall clock goes
+        // in the run's notes: a number to check the cadence against, not a guess.
+        if (isPerOrgCatalogProvider(source.provider)) {
+          readNotes.push(`per-org read: ${source.provider} ${source.boardToken} took ${((board.durationMs ?? 0) / 1000).toFixed(1)} s`);
+        }
         const kind = board.result.ok ? undefined : catalogFailureKind(board.result);
         if (kind === "throttled" || kind === "refused") {
           // The host's answer to us, not the board's state: nothing is written, and the provider is left alone.
@@ -315,8 +450,9 @@ export function createJobCatalogSync(
     // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
     // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
     const cause = firstError === undefined ? {} : { firstError };
-    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause };
+    const notes = cadenceNotes.length + readNotes.length > 0 ? { notes: [...cadenceNotes, ...readNotes] } : {};
+    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause, ...notes };
     const itemFailures = failed + leftOut;
-    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause };
+    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause, ...notes };
   };
 }

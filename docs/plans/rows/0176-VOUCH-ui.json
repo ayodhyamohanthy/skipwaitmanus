@@ -1,0 +1,38 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/VOUCH-evidence.md",
+  "syncedTo": "D-572",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "VOUCH-ui",
+  "title": "VOUCH-evidence UI: Settings verified-employers verify/list/remove, send-step evidence choices with honest AI consent, shared VouchEvidence section on queue detail and claimed review, Suggest a 15-min call draft button in accepted conversations (D-572)",
+  "tier": 2,
+  "lane": "vouch-ui",
+  "branch": "agent/queue/vouch-ui",
+  "dependsOn": [
+    "VOUCH-contracts"
+  ],
+  "owns": [
+    "client/src/pages/goal/settings/VerifiedEmployersSection.tsx",
+    "client/src/pages/goal/settings/verifiedEmployersSection.test.tsx",
+    "client/src/pages/goal/settings/GoalSettings.tsx",
+    "client/src/components/ask/EvidenceChoices.tsx",
+    "client/src/components/ask/evidenceChoices.test.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/askSend.ts",
+    "client/src/components/referrer-review/VouchEvidence.tsx",
+    "client/src/components/referrer-review/vouchEvidence.test.tsx",
+    "client/src/components/referrer/ClaimedReview.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/components/thread/introCallDraft.ts",
+    "client/src/components/thread/introCallDraft.test.ts",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "docs/plans/VOUCH-evidence.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Behind VOUCH_EVIDENCE_ENABLED: Settings verify/list/remove verified employers (code, wrong, expired, resend, limit, non-work domain, remove); send-step EvidenceChoices ticking max 3 verified employers and the default-off AI summary consent with exact copy, wired into the send body through useAskComposer/askSend; shared VouchEvidence section on the queue detail and ClaimedReview (replaces the queue's inline pinned-work block, no score or verdict copy, honest labels, loading/empty/error/offline/retry and brief states); Suggest a 15-min call button fills an editable message draft in accepted conversations and never auto-sends. Keyboard/screen-reader names and 320/390/1280 no overflow. No route, schema or money change."
+}

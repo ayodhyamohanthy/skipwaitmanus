@@ -124,7 +124,13 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
 ];
 
 /** Routes that call one of those functions but stay open, each with its reason. */
-export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [];
+export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [
+  // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the verdict route stays open so a seeker's browser can read
+  // its answer (the queue and inbox gates route on it). Its opt-in `?inbox=1` lists are read only when the
+  // request's own verdict from the gate middleware says the session passed as a verified referrer; otherwise
+  // both lists are null. The gate middleware runs for this path before the handler.
+  { method: "get", path: "/api/company-referrals/access", reason: "ungated verdict route; its opt-in inbox lists are read only when the gate middleware says the session passed" },
+];
 
 /** The request's own app session cookie, never one the client names elsewhere. */
 function appSessionCookie(req: Request): string | undefined {
@@ -263,6 +269,13 @@ export function readableAsRequestId(raw: unknown): boolean {
 export const REFERRER_SESSION_LOCAL = "referrerSessionPasses";
 
 /**
+ * PERF-referral-access-2300: the identity the gate already resolved for this request. The /access handler used to
+ * resolve it a second time - a session read and a user read per request, twice - and it only needs the answer the gate
+ * has in hand. Set here, read there, and the handler still resolves for itself when no gate ran (tests, other mounts).
+ */
+export const REFERRER_GATE_IDENTITY_LOCAL = "referrerGateIdentity";
+
+/**
  * Installs the gate in front of every listed route and the /access verdict.
  * Register it before the routers it guards: Express runs these first.
  */
@@ -276,6 +289,7 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
       // ("0x2bd", "701.0", "+701", " 701") is that request to the handler, so the gate guards it too.
       if (route.path.includes(":requestId") && !readableAsRequestId(req.params.requestId)) return next();
       const identity = await deps.resolveIdentity(req);
+      if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
       // Signed out: the route answers its own 401, and the client offers the signed-out work-email sign-in.
       if (!identity) return next();
       const gate = await gateDeps();
@@ -293,6 +307,7 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
   app.get("/api/company-referrals/access", async (req: Request, res: Response, next: NextFunction) => {
     try {
       const identity = await deps.resolveIdentity(req);
+      if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
       if (identity) res.locals[REFERRER_SESSION_LOCAL] = await referrerSessionPasses(req, identity, await gateDeps());
     } catch (error) {
       deps.onError?.(error, req);

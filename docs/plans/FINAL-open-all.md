@@ -6,37 +6,67 @@ Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "w
 
 SKIPPY-surface: done — 6f0cfb4c7 — ZCode · b980 — 2026-12-17 — branch agent/queue/skippy-surface, [PR #2775](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2775). Opened seeker Skippy to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` (D-444 allow-all convention) in `wrangler.jsonc` vars, pinned red-first in `server/configContract.test.ts`; `.env.example` stays blank and the switch off/removed is the rollback. `GET /api/skippie/access` answers `{ available }` for the signed-in account; Explore, Ask, My referrals and the account menu link `/skippy` only when it says available (D-153 zero dead links). Gate on the branch merged with main (head `33ca9585c`): pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, build 0, full vitest 20,962 passed / 59 skipped with 3 known macOS script flakes and 1 parallel-load test passing alone. Sandbox captures and flag-off rollback proof: `design/goal-ui/captures/skippy-surface/20261217/PROOF.md`. Required CI, canonical live check and 24 h Sentry watch follow the deploy.
 
-QA-final-employer: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0cc0 — 2026-12-16 — branch agent/queue/qa-final-employer, [PR #2735](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2735). Added the manual-only employer Live QA mode (`.github/workflows/live-qa.yml`, `scripts/live-qa-employer.mjs`, `scripts/liveQaEmployer.mjs`, `scripts/liveQaEmployer.test.ts`): the fixed D-393 demo employer opens `/employer`, `/employer/talent`, `/employer/billing` (view only: the purchase and sponsor mutations are blocked at the browser boundary and never clicked) and `/employer/opportunities` at 1280 and 390 with every shown number compared with the API; the unlock gate is probed only when the demo balance cannot pay, and an intro request is exercised only up to seeker consent (locked rows refused 409, an already-unlocked consented row may receive one, then the run stops). The fixed demo referrer publishes a QA-marked walk-in opening on `/post-opportunity`, verifies it in My openings and on `/wall`, verifies the company page when one exists, then closes it and proves the closed state. 41 focused tests plus privacy and CI-marker suites pass; `pnpm check` 0. One defect found outside owns is registered under D-536: `EMPLOYER-opening-company-page` — the demo referrer's `reviewer.skipwait.me` domain has no listed company page, so the opening appears only on `/wall` while My openings promises a company page; the mode fails closed with `company_page_unlisted` until it lands. Live canonical dispatch [run 49880185617](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49880185617) on stable API/web `b8338d8ac` verified both demo sign-ins, all four employer screens with API-matched numbers at 1280/390 (balance 0, budget $0, 0 talent rows, 0 spend rows, 0 opportunities, no payment request), and the QA opening publish plus My openings; it exposed and this branch fixes a strict-locator failure on `/wall` where the selected opening renders twice. The follow-up live dispatch for the wall, the registered `company_page_unlisted` blocker and the close remains unverified.
+QA-final-employer: done — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0cc0 — 2026-12-16 — branch agent/queue/qa-final-employer, [PR #2735](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2735). Added the manual-only employer Live QA mode (`.github/workflows/live-qa.yml`, `scripts/live-qa-employer.mjs`, `scripts/liveQaEmployer.mjs`, `scripts/liveQaEmployer.test.ts`): the fixed D-393 demo employer opens `/employer`, `/employer/talent`, `/employer/billing` (view only: the purchase and sponsor mutations are blocked at the browser boundary and never clicked) and `/employer/opportunities` at 1280 and 390 with every shown number compared with the API; the unlock gate is probed only when the demo balance cannot pay, and an intro request is exercised only up to seeker consent (locked rows refused 409, an already-unlocked consented row may receive one, then the run stops). The fixed demo referrer publishes a QA-marked walk-in opening on `/post-opportunity`, verifies it in My openings and on `/wall`, verifies the company page when one exists, then closes it and proves the closed state. 41 focused tests plus privacy and CI-marker suites pass; `pnpm check` 0. One defect found outside owns was registered under D-536: `EMPLOYER-opening-company-page` — historically the demo referrer's `reviewer.skipwait.me` domain had no listed company page, so the opening appeared only on `/wall` while My openings promised a company page, triggering `company_page_unlisted`. The unlisted-domain company-page fallback is now implemented ([completion evidence](EMPLOYER-opening-company-page.md#status), commit `07ade1f6e`, merged into main). Live canonical dispatch [run 49880185617](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49880185617) on stable API/web `b8338d8ac` verified both demo sign-ins, all four employer screens with API-matched numbers at 1280/390 (balance 0, budget $0, 0 talent rows, 0 spend rows, 0 opportunities, no payment request), and the QA opening publish plus My openings; it exposed and this branch fixes a strict-locator failure on `/wall` where the selected opening renders twice. The follow-up canonical live dispatch at 1280/390 for the wall, the implemented company-page fallback and the close remains unverified.
 COMPANY-claim-release: done — 16fb86675 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf — 2026-12-16 — branch agent/queue/company-claim-release. Flipped `COMPANY_CLAIM_ENABLED` (`"true"` in `wrangler.jsonc` vars) and `VITE_COMPANY_CLAIM` (`"true"` in the deploy-pages build env; `.env.example` stays false; rollback both false), pinned red-first in `server/configContract.test.ts`. Guarded-MySQL sandbox proof at 1280 and 390: `/for-companies` → `/company/claim` → same-account single-use mailbox link → aggregate-only dashboard; below 3 referrers or 3 answered asks every figure hidden; payload only `company` and `signal` with no per-person data; no role or profile mutation; captures `design/goal-ui/captures/claim-company/release-20261216/`. Local gate: `pnpm check`, token audit, migration lint, deploy triggers and build pass; full vitest 20,562 passed / 59 skipped with 3 known macOS `/private/var` script flakes (`syncTidy`, `syncClone`, `branchHygiene`). Canonical live check and the 24 h Sentry watch (monitoring, D-497) follow the deploy.
 
-QA-final-privacy: in progress — deepseek-v4.1-flash · da0a — 2026-12-16 — branch agent/queue/qa-final-privacy, [PR #2721](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2721). Added the manual-only privacy Live QA mode (`.github/workflows/live-qa.yml`, `scripts/live-qa-privacy.mjs`, `scripts/liveQaPrivacy.mjs`, `scripts/liveQaPrivacy.test.ts`): as the demo seeker at 1280 and 390 it requests or reuses the personal-data export, waits for the hourly sweep through a bounded 75-minute poll, downloads and validates only that account's ZIP, and verifies the account-deletion confirm and plain received states; it never completes erasure and submits a deletion request only when a signed-in administrator decline path is proved, otherwise it fails closed before any mutation and captures the read-only confirm dialog. Live branch dispatch [run 49829597134](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49829597134) on stable API `c09bccc92` / web `0ee5d673e` verified the demo export (9924 bytes; only that account's sections/counts; 1280 and 390 captures) and the deletion confirm dialog at 1280 and 390, then stopped closed with `admin_credentials_missing` before submitting anything because the admin demo credential is not provisioned. 40 focused tests, related workflow/config suites, typecheck and production build pass; full local vitest 20,382 passed / 59 skipped with 3 unrelated macOS `/private/var` script flakes. Defects found outside owns are registered under D-534: `PRIVACY-erasure-decline` (admin review route cannot decline, 409) and `QA-admin-demo-access` (no production admin demo credential). Required CI on the latest head and the canonical main dispatch remain unverified.
+QA-final-privacy: done — deepseek-v4.1-flash · da0a — 2026-12-16 — branch agent/queue/qa-final-privacy, [PR #2721](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2721). Added the manual-only privacy Live QA mode (`.github/workflows/live-qa.yml`, `scripts/live-qa-privacy.mjs`, `scripts/liveQaPrivacy.mjs`, `scripts/liveQaPrivacy.test.ts`): as the demo seeker at 1280 and 390 it requests or reuses the personal-data export, waits for the hourly sweep through a bounded 75-minute poll, downloads and validates only that account's ZIP, and verifies the account-deletion confirm and plain received states; it never completes erasure and submits a deletion request only when a signed-in administrator decline path is proved, otherwise it fails closed before any mutation and captures the read-only confirm dialog. Live branch dispatch [run 49829597134](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49829597134) on stable API `c09bccc92` / web `0ee5d673e` verified the demo export (9924 bytes; only that account's sections/counts; 1280 and 390 captures) and the deletion confirm dialog at 1280 and 390, then stopped closed with `admin_credentials_missing` before submitting anything because that run lacked the admin demo credential. 40 focused tests, related workflow/config suites, typecheck and production build pass; full local vitest 20,382 passed / 59 skipped with 3 unrelated macOS `/private/var` script flakes. Historical defects found outside owns were registered under D-534: `PRIVACY-erasure-decline` (the admin review route then refused decline with 409) and `QA-admin-demo-access` (the run lacked a production admin demo credential). The audited decline is now implemented ([completion evidence](PRIVACY-erasure-decline.md#status), commit `2bff99558`, merged into main). That historical run does not establish current privileged credential provisioning. Required CI on the latest head, the canonical main dispatch and the full admin rejection journey with 1280/390 captures remain unverified.
 
 OPS-tick-heartbeat: done — df2c9620a — DeepSeek-V4.1-Flash · 98b7 — 2026-12-16 — branch agent/queue/ops-tick-heartbeat. Evidence — §4.3: Sentry Crons heartbeat `server/scheduledJobHeartbeat.ts` (monitor `scheduled-jobs-tick`, schedule `0 * * * *`, UTC, 5 min margin, 15 min max runtime, thresholds 1/1; created by first check-in) wraps the hourly tick in `server/scheduledJobsRoutes.ts` with in_progress → ok/error and its duration; skipped entirely without a Sentry DSN and a failing check-in never breaks the tick. 10 focused heartbeat tests (failed tick reports error, nothing-due tick reports ok, unavailable store reports error, rejected token sends no check-in, inactive/throwing Sentry keeps the tick answering) plus 73 across the six scheduled-jobs/sentry suites; pnpm check 0; design-token-audit OK; migration lint OK; deploy triggers OK; pnpm build 0; full vitest 19,964 passed with 3 unrelated macOS /private/var script flakes and 2 server tests that pass alone. Live Sentry monitor creation and alerts stay with the owner (`idle tick alerts on` in the Sentry dashboard).
 
-PROVIDER-recon-release: in progress — Claude Code · 7b00 — 2026-12-16 — branch agent/queue/provider-recon-release. H1 gaps closed: enabled the daily read-only comparison, read the same Chargebee site as banded checkout and report other-site banded rows as findings, cover banded plan and extra-referral invoices and count unknown kinds; focused 95 daily money tests (105 across the four suites), pnpm check, build and design/migration/deploy checks pass; full local suite 19,863 passed / 59 skipped / 5 unrelated local failures (3 scripts /private/var or hook, 2 companyDirectory pass alone); TEST-site sandbox run, 1280/390 captures, three-email watch and live deploy unverified.
+PROVIDER-recon-release: done — Claude Code · 7b00 — 2026-12-16 — branch agent/queue/provider-recon-release. H1 gaps closed: enabled the daily read-only comparison, read the same Chargebee site as banded checkout and report other-site banded rows as findings, cover banded plan and extra-referral invoices and count unknown kinds; focused 95 daily money tests (105 across the four suites), pnpm check, build and design/migration/deploy checks pass; full local suite 19,863 passed / 59 skipped / 5 unrelated local failures (3 scripts /private/var or hook, 2 companyDirectory pass alone); TEST-site sandbox run, 1280/390 captures, three-email watch and live deploy unverified.
 
-QA-test-inbox-signin: in review — DeepSeek V4.1 Flash · e54e (takeover after Buffy · d4fd) — 2026-12-16 — branch agent/queue/qa-test-inbox-signin, PR #2592, merged with main `85de492a5`. Fixed on the way: helper role tags and namespace rule match `server/sandboxEmailTransport` (`qa-seeker`/`qa-referrer`, `[a-z0-9]{3,48}`); the wrong-role negative check offers the other fixed account's address on this role's route (it previously posted the account's own code to the other route, which would have signed in); `decodeHtmlEntities` decodes once (CodeQL); per-role capture filenames; the resend cooldown is proved in a fresh 30 s bucket and the resend waits for the server's answer; Testmail timestamps accept ms or ISO and display-name `to`, role still enforced by the exact mailbox address; `scripts/ciMarkerSkip.test.ts` counts the new inbox-signin Playwright job (10 → 11). D-516 guarded activation: the protected `TESTMAIL_NAMESPACE` binding is verified in the API deploy (run 49688476079) and `SANDBOX_EMAIL_TRANSPORT_ENABLED = true` (false is the rollback; `server/sandboxEmailTransport.test.ts`, `.env.example`, `AGENTS.md` in owns). Focused 122 transport + 24 helper tests and typecheck pass; canonical live inbox journey, redacted 1280/390 captures and owner secrets are unverified until the dispatched run.
+QA-test-inbox-signin: in progress — ZCode · da6d — 2026-12-24 — branch agent/queue/qa-test-inbox-signin-2. Runner build (D-1194) on the branch: resend runs in the desktop code cell and the phone link cell (4 of 8 cells, 6 sends per role); each journey keeps one clock per send and stamps request start/end, inbox arrival, provider latency and the completed sign-in on every send; sends pace inside the server's five-per-ten-minute window so a resend cell's cooldown probe still fits (`a4b5afdf3`, `410629201`). Focused 30/30 tests, `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass on main `8ef30e749`; the live `inbox-signin` proof on a stable API/web release remains unverified and is the row's acceptance ([§4.2.2](#422-qa-test-inbox-signin-tier-2-d-516)).
+QA-test-inbox-signin: verification re-sync — Kimi k3.1 pro · 50ee — 2026-12-25 — PR #5333 merged `66c44a066`; live dispatch runs 51806784518 and 51807590445 on stable API/web `2737201df` fail at seeker code 1280 with `inbox_timeout` (send 200, cooldown probed, no Testmail arrival); row stays `todo` on fresh carrier `agent/queue/qa-test-inbox-signin-2-20261225` ([§4.2.2](#422-qa-test-inbox-signin-tier-2-d-516)).
+QA-test-inbox-signin: verification re-sync — new-provider-18/deepseekv4.1-flash-1214 · b234 — 2026-12-26 — PR #5333 merged `66c44a066`; fresh `inbox-signin` dispatch run 51925256538 on main `fd1d01270` (API `522b08f05`, web `35bc36abf`, `stable false`) fails at seeker code 1280 with `inbox_timeout` (send 200, cooldown 429, no Testmail arrival); row stays `todo` on fresh carrier `agent/queue/qa-test-inbox-signin-2-20261226` ([§4.2.2](#422-qa-test-inbox-signin-tier-2-d-516)).
+QA-test-inbox-signin: unblock — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-27 — block valid: D-1194 build in main `66c44a066`, suites 86/86 and 280/280, no code step left; the live proof still gets zero Testmail matches (26 Dec 09:29Z run 51925256538: send 200, cooldown 429, 120 s of successful queries, artifact 17904259059), and the 19:17Z deploy kept the namespace binding (`env.TESTMAIL_NAMESPACE` Secret). Row stays `todo`, waits at the owner with `needsAccess: testmail-inbox`: check the Testmail namespace plan/quota/delivery since 24 Dec; clear when delivery is confirmed and a stable `inbox-signin` run proves 8/8. D-1294.
 
-QA-device-cloud: GPT-6.3 Astra · a1f2 (2026-12-13), takeover after `fe20e45a5` on `agent/queue/qa-device-cloud` — manual Android/iOS runner, 90 device tests and 435 QA regressions passed locally against `9f75d22a8`. Local config scan timed out at 20 s. Required CI and real-device proof pending. No provider run or spend.
+QA-device-cloud: in progress — ZCode · fb72 — 2026-12-25 — branch agent/queue/qa-device-cloud-20261224. Build-ahead of QA-device-hit-checks (D-315). Run 51732267554 (main `72f050400`) failed on both phones in the shared device instrument: the iPhone dropped the clearance read's object argument because the read was a named `function` declaration (the arrow reads on the same phone returned their values), and the S23's accept step could not see "Mark as referred" because the after-success install sheet ("Keep SkipWait one tap away", D-486) was open and the page behind it aria-hidden. `readControlClearance` is now an arrow function like the other device reads, and the accept step records the sheet, dismisses it with its own Not now/Done button, then asserts the next step. The next post-deploy device run is the proof; unverified until then.
 
-QA-test-inbox: done — b28c48216 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox. Evidence — §4.2: red-first import failure before the module; 24/24 inbox contract tests pass, 126/126 across five workflow suites; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full vitest 18469 pass with 5–7 unrelated macOS /private/var path and parallel-load flakes (no failure in owned files). No TESTMAIL secrets locally: the live inbox run is unverified; the owner adds TESTMAIL_API_KEY/TESTMAIL_NAMESPACE and dispatches mode=inbox. No spend, no body or link in logs.
+QA-device-cloud: requests journey proven on real devices; blocked on the owner's provider confirmation and the suspended demo secret — DeepSeek V4.1 Flash 1214 · 1b28 — 2026-12-25 — branch agent/architect/qa-device-cloud-20261224 (takeover). Two post-deploy `quick` runs passed `seeker asks for a referral and the referrer accepts it` on both real phones. [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (main `a1bb7c001`; page build `72f050400` read twice 20 s apart, 06:13:40–06:14:00 UTC; API deploy [51737650969](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737650969) rolled the API `72f050400` → `80b579d9c`, deployed 06:18:46 UTC and verified 06:27:10 UTC): iPhone 16 Pro Max Safari (`ios-large`) ✓ 5.0m; Samsung Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`, build `skipwait-devices-51737662633`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`; page build `80b579d9c`; API deploy [51739608205](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739608205) rolled `80b579d9c` → `cdcfb8e90`, deployed 06:34:16 UTC and verified 06:42:25 UTC): iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the newer `suspended account notice` journey (P0-device-no-show-state, D-1165): repository secret `REVIEWER_SUSPENDED_PASSWORD` is absent, so the test fails before any sign-in. This branch makes the lane fail closed before provider contact when any required demo password is missing (`missingDeviceSecrets` in `scripts/browserstack-devices.mjs`, first step in `.github/workflows/live-qa-devices-live.yml`), masks all demo passwords, passes the run's `DEVICE_BUILD_NAME` into the Android SDK config, and reads sessions through `/automate/builds.json` → `/automate/builds/{id}/sessions.json` (the old `/sessions.json?build=` answered HTTP 404 on every run, so the job summary printed no sessions; iOS session ids for these two runs were not recorded before the fix). Leg 1 is met; leg 2 (native share/paste and passkey prompt) still needs the owner's provider confirmation and manual dispatch. Owner-parked on the queue (D-377, D-373 (6)): status `owner`, fresh carrier `agent/queue/qa-device-cloud-20261225`, the `QA-device-hit-checks` dependency dropped as satisfied. The suspended binding gap: `REVIEWER_SUSPENDED_PASSWORD_HASH` is read by `server/_core/reviewerLogin.ts` but is not forwarded by `src/worker.ts` or `deploy-api.yml`, not derived by `scripts/build-deploy-secrets.mjs` or `reviewer-qa-passwords.yml`, and not declared in `.env.example` — a finding for a follow-up row outside this row's owns, so the D-1165 suspended-account journey stays red until a session wires it and the owner sets the secrets.
 
-QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-16 — branch agent/queue/qa-final-safety. Built the manual-dispatch `safety` Live QA mode in `.github/workflows/live-qa.yml`, `scripts/live-qa-safety.mjs`, `scripts/liveQaSafety.mjs` and `scripts/liveQaSafety.test.ts` (20 focused tests): QA-marked demo seeker report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request, QA-named company suggestion (idempotent at 1280/390), redacted captures. Administrator dismiss/reject requires the optional `REVIEWER_ADMIN_PASSWORD` admin demo (`.env.example`, `server/configContract.test.ts`, `scripts/ciMarkerSkip.test.ts` 11→12) and fails closed without it; the missing production admin QA credential is the separate owner row `QA-admin-demo-access` registered with QA-final-privacy (D-534, PR #2721). D-535 registered `SAFETY-sandbox-admin-exclusion` (Tier 1, failing-test-first) for sandbox reports/suggestions in admin totals and demand votes; the mode reports `sandbox_suggestion_counted_in_demand` once an admin can read the row. Focused 98 tests and `pnpm check` pass; exact-head required CI, a live dispatch and canonical proof remain unverified.
+QA-device-cloud: live acceptance pending — GPT-6.1 Sol · 0c54 (2026-12-22), verification re-sync of [PR #2553](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2553) (merged `44027de6b`; final-head `917ece347` CI [49095101673](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49095101673) passed); 90/90 focused device-runner tests pass on integrated baseline `5d95622a6`. The real-device workflow has no runs at this check; Android/iOS request, native share/paste and per-role passkey-prompt proof remain unverified. Provider no-charge/privacy confirmation is still required before dispatch; no workflow dispatch, provider-settings change or spend by this session. Queue row remains `todo`.
+
+QA-device-cloud: verification re-sync — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — PR #4981 merged as `86b4b4baa` (in main `929e379fc` and live `2cd4eca1`). Latest real-device run 51440772283 (web `ddc46007c`, 21:20 UTC; build `skipwait-devices-51440772283`, [dashboard](https://automate.browserstack.com/dashboard/v2/builds/09a56fa7705c710eee70e0f95cd58134cfb00438)) failed on both devices: iOS (iPhone 16 Pro Max, Safari) signed in and reached `/plans` (“Welcome, Demo. You're signed in.”) but the `auth.me` `page.evaluate` failed with Selenium status 13 UnknownError; Android (Galaxy S23 Ultra, Chrome; session `70ae7b48e44985497be94c5b785d5d4dd877b451`) timed out clicking “Sign in to review” because page content intercepts pointer events. No real-device request, native share/paste or per-role passkey-prompt proof; provider no-charge/privacy confirmation still required before dispatch. Row stays `todo`.
+
+QA-device-cloud: verification re-sync — Claude Code · db76 — 2026-12-24.
+
+The row stays `todo` on the fresh carrier `agent/queue/qa-device-cloud-20261224`, with `dependsOn: ["QA-device-hit-checks"]` (D-1209, D-1238).
+
+The latest automatic run is [51667704590](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51667704590): `quick` tier, page build `d906cf400`, after the Deploy Web run for `af13f21b5`. It got further than 51440772283: sign-in now passes on both phones.
+
+- **iPhone (`ios-large`).** It signed in and reached `/explore`. It sent the request: `ask.send_control` is "Send referral request", the cost line reads "Uses 1 from your balance when a verified employee can see it", and the device was online. The request then appeared in `/requests`. The run failed at `referrer-queue` (#5465): `page.waitForURL` timed out after 45 s while the device itself showed the referrer's conversation ("Would you refer this person? … Waiting for your decision") with the page URL still `/inbox`. The BrowserStack iOS bridge does not report wouter's `pushState` navigation.
+- **Android (Galaxy S23 Ultra, Chrome; session `07a64630d460bb3a6079a68e4529e85c5287ea59`).** It signed in and reached the composer with the same Send control and cost line. The run failed at `send-ask` (#5395): Playwright's hit check named `<p>` elements inside the sheet's own `overflow-y: auto` body. With the keyboard open, the hit check ignores the visual viewport.
+
+Both failures are in the instrument (`e2e/devices/journeys.ts`), not the page. `QA-device-hit-checks` (D-1238) owns the fix:
+- an `elementFromPoint` centre gate at Send, then an honest tap;
+- a referrer step that waits for what the device shows and reads `location.pathname`.
+
+**Remaining legs.**
+
+1. **Requests journey — met 25 Dec 2026.** [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (`quick`, main `a1bb7c001`, page build `72f050400`, API `72f050400` → `80b579d9c`) passed the requests journey on both phones: iPhone 16 Pro Max Safari ✓ 5.0m; Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`, page build `80b579d9c`, API `80b579d9c` → `cdcfb8e90`) repeated it: iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the `suspended account notice` journey because repository secret `REVIEWER_SUSPENDED_PASSWORD` is not provisioned (D-1165); the lane now refuses before provider contact when a required demo password is missing, and its sessions summary reads builds then sessions. iOS session ids for these two runs were not recorded because the old sessions lookup answered HTTP 404.
+2. **Native and passkey checks.** The `native` (share sheet, paste, Android share target) and `passkeys` (per-role native prompt) evidence comes only from a manual dispatch of `live-qa-devices.yml` with `free_confirmed`. That dispatch follows the §4.1 provider check that sensitive inputs are masked, recordings and logs are off, and the plan cannot charge. Both the check and the dispatch are the owner's, on the provider account. This session does not dispatch device runs.
+
+When leg 1 passes and only leg 2 is left, the next session reports the row `blocked` on the owner's provider confirmation instead of rebuilding.
+
+QA-test-inbox: done — b28c48216 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox. Evidence — §4.2: red-first import failure before the module; 24/24 inbox contract tests pass, 126/126 across five workflow suites; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full vitest 18469 pass with 5–7 unrelated macOS /private/var path and parallel-load flakes (no failure in owned files). No TESTMAIL secrets locally: the live inbox run is unverified; the owner adds TESTMAIL_API_KEY/TESTMAIL_NAMESPACE and dispatches mode=inbox. No spend, no body or link in logs. Reopened `todo` by D-1342 (CEO review, 27 Dec 2026, D-373 (6)): the build merged and the live inbox run recorded here as unverified never happened; carrier `agent/queue/qa-test-inbox-2-20261227`, `dependsOn: QA-test-inbox-signin`, `needsAccess: testmail-inbox`.
+
+QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-16 — branch agent/queue/qa-final-safety. Built the manual-dispatch `safety` Live QA mode in `.github/workflows/live-qa.yml`, `scripts/live-qa-safety.mjs`, `scripts/liveQaSafety.mjs` and `scripts/liveQaSafety.test.ts` (20 focused tests): QA-marked demo seeker report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request, QA-named company suggestion (idempotent at 1280/390), redacted captures. Administrator dismiss/reject requires the optional `REVIEWER_ADMIN_PASSWORD` admin demo (`.env.example`, `server/configContract.test.ts`, `scripts/ciMarkerSkip.test.ts` 11→12) and fails closed without it; the historical privacy run lacked that credential, with privileged QA access tracked separately under `QA-admin-demo-access` (D-534, PR #2721), not proof of current provisioning. D-535 registered `SAFETY-sandbox-admin-exclusion` for sandbox reports/suggestions in admin totals and demand votes; that exclusion is now implemented ([completion evidence](SAFETY-sandbox-admin-exclusion.md#status), commit `d2d17da66`, merged into main). `sandbox_suggestion_counted_in_demand` identifies the original pre-fix failure gate, not an established current defect. Focused 98 tests and `pnpm check` pass; exact-head required CI, a live dispatch and canonical proof with 1280/390 captures remain unverified.
 
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
 | Feature | Code state | Switch | Row that finishes it |
 |---|---|---|---|
 | Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-540); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |
-| Agent access (seeker agents, MCP) | built (D-178 portal, D-048-p3-agents, AGENT-PUBLIC-mcp done) | `SKIPPIE_AGENT_ENABLED` unset | `AGENT-release`, then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
-| Employer tools (talent, intro, billing view, sponsorship) | built and live | on | `QA-final-employer` (never tested end to end) |
+| Agent access (seeker agents, MCP) | built and live | `SKIPPIE_AGENT_ENABLED=true`, `SKIPPIE_AGENT_USER_IDS=all`, `SKIPPIE_AGENT_AUTOSEND_ENABLED=true` (released; `wrangler.jsonc:111-113`, commit `8c1cfedc2`) | `AGENT-release` (merged, PR #2836), then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
+| Employer tools (talent, intro, billing view, sponsorship) | built and live | on | `QA-final-employer` (done) |
 | Publishing an opening (`/post-opportunity`) | built and live (D-048-p3-post, R4) | on | `QA-final-employer` |
 | Claim your company (D-107) | built and live | `COMPANY_CLAIM_ENABLED` / `VITE_COMPANY_CLAIM` true (released) | `COMPANY-claim-release` |
 | Suggesting a company (`/api/company-suggestions`) | built and live | on | `QA-final-safety` |
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
-| Data export (`data-export-sweep`) | built and live | on | `QA-final-privacy` |
-| Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `QA-final-privacy`, `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` → `PRIVACY-erasure-release` |
-| Passkeys | seeker released (DEVICE-SIGNIN-seeker-release); referrer helper only | `REFERRER_PASSKEY_SIGNIN_ENABLED` false | `DEVICE-SIGNIN-referrer-passkeys` → `-release` (proof includes the existing `live-qa.yml` `passkey` mode for both sides) |
+| Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
+| Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` true (`wrangler.jsonc:114`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026) | `PRIVACY-erasure-release` (owner; the switch is already on and the row keeps the acceptance and the legal disposition; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
+| Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
+| Free allowance verified card (D-079, D-219 (3)) | built: hosted card page, webhook, validation heal and the client entry point on main (PR #4822, `af678ec59`, `FREE-credits-card-build` done); the server lock is restored by `FREE-credits-card-gate` (D-1259, done: `freeCreditsLockedFor` at `server/creditCycles.ts:34`, `server/db.ts:6517`) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION=true` (`wrangler.jsonc:121`, set by `RELEASE-nine-switches` `2dee7b0a9`, 23 Dec 2026), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD=true` (`shared/planFamily.ts:102`) | `FREE-credits-card-gate` (D-1259, done), then `FREE-credits-card-release` (D-939/D-1126/D-1259, owner: Chargebee TEST-site QA, live readback and the recorded yes; the flip is already live) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -54,7 +84,7 @@ Add a `privacy` mode to Live QA (`.github/workflows/live-qa.yml`, `scripts/live-
 
 Each defect found is fixed in this row when it falls inside `owns`. Otherwise register a row under D-200 with a failing test. Captures go in the pull request.
 
-**Implementation and defects (D-534, Dec 16 2026).** The `privacy` mode is built in the three files above plus its workflow job (dispatch-only, ubuntu-24.04, 105-minute timeout, masked passwords, redacted artifacts). It never completes erasure. The deletion request is submitted only after a signed-in administrator preflight proves the admin role, an accessible admin queue and a decline-capable review route (probe with a nonexistent id: 404 supports decline, today's `409` does not); otherwise the run fails closed before any deletion mutation and still captures the read-only confirm dialog at 1280 and 390. Two defects outside this row's `owns` are registered under D-200 in `docs/plans/PRIVACY-erasure-decline.md`: `PRIVACY-erasure-decline` (Tier 1, todo) makes the admin decline real and audited, with the failing route test first; `QA-admin-demo-access` (Tier 1, owner) asks the owner for a scoped production admin QA credential or a manual admin decline. The optional workflow-only `REVIEWER_ADMIN_PASSWORD` is declared in `.env.example` and never forwarded. Live branch dispatch run 49829597134 (API `c09bccc92`, web `0ee5d673e`) verified the demo seeker export at 1280 and 390 (9924 bytes, exact account sections/counts, archive ownership checks and session-less download refusal) and captured the deletion confirm dialog at both widths; the unchanged admin blocker then stopped the run with `admin_credentials_missing` before any deletion request was submitted. Required CI, the canonical main dispatch and the full admin rejection journey remain unverified until those rows land.
+**Implementation and defects (D-534, Dec 16 2026).** The `privacy` mode is built in the three files above plus its workflow job (dispatch-only, ubuntu-24.04, 105-minute timeout, masked passwords, redacted artifacts). It never completes erasure. The deletion request is submitted only after a signed-in administrator preflight proves the admin role, an accessible admin queue and a decline-capable review route (probe with a nonexistent id: 404 supports decline; the historical pre-fix `409` did not); otherwise the run fails closed before any deletion mutation and still captures the read-only confirm dialog at 1280 and 390. Two defects outside this row's `owns` were registered under D-200 in [PRIVACY-erasure-decline.md](PRIVACY-erasure-decline.md): `PRIVACY-erasure-decline` (Tier 1, done) implements the audited admin decline ([completion evidence](PRIVACY-erasure-decline.md#status), commit `2bff99558`, merged into main); `QA-admin-demo-access` tracks the separate privileged QA access follow-up, without establishing current credential provisioning here. The optional workflow-only `REVIEWER_ADMIN_PASSWORD` is declared in `.env.example` and never forwarded. Historical live branch dispatch run 49829597134 (API `c09bccc92`, web `0ee5d673e`) verified the demo seeker export at 1280 and 390 (9924 bytes, exact account sections/counts, archive ownership checks and session-less download refusal) and captured the deletion confirm dialog at both widths; that run lacked the admin demo credential and stopped with `admin_credentials_missing` before any deletion request was submitted. Required CI, the canonical main dispatch and the full admin rejection journey with 1280/390 captures remain unverified; the decline implementation is no longer awaiting landing.
 
 ### 2.2 `QA-final-safety` (Tier 2)
 Add a `safety` mode to Live QA:
@@ -64,7 +94,7 @@ Add a `safety` mode to Live QA:
 
 Sandbox reports and suggestions must not count in admin totals or demand numbers (D-393). Exclude them where they do, with a test.
 
-**D-535 build checkpoint (Dec 16 2026):** the manual-dispatch `safety` mode runs as the fixed demo seeker and referrer (`scripts/live-qa-safety.mjs`, pure contracts/gates in `scripts/liveQaSafety.mjs`, 20 focused tests): the seeker files a QA-marked report at `/report`, both demo accounts block and unblock each other (API plus `/settings` captures at 1280/390), while blocked a real sandbox request makes no notice and appears in no inbox for the blocked referrer (P0-block-delivery), and the seeker suggests a QA-named company through `/suggest-company` (idempotent at both viewports). Administrator dismiss/reject runs only with the optional `REVIEWER_ADMIN_PASSWORD` admin demo and fails closed without it; `QA-admin-demo-access` owns the missing production admin QA credential. Because sandbox suggestions and reports currently count in suggestion demand votes and admin overview totals, D-535 registers `SAFETY-sandbox-admin-exclusion` with the failing-test-first contract in `docs/plans/SAFETY-sandbox-admin-exclusion.md`; the safety mode reports `sandbox_suggestion_counted_in_demand` once an administrator can read the row.
+**D-535 build checkpoint (Dec 16 2026):** the manual-dispatch `safety` mode runs as the fixed demo seeker and referrer (`scripts/live-qa-safety.mjs`, pure contracts/gates in `scripts/liveQaSafety.mjs`, 20 focused tests): the seeker files a QA-marked report at `/report`, both demo accounts block and unblock each other (API plus `/settings` captures at 1280/390), while blocked a real sandbox request makes no notice and appears in no inbox for the blocked referrer (P0-block-delivery), and the seeker suggests a QA-named company through `/suggest-company` (idempotent at both viewports). Administrator dismiss/reject runs only with the optional `REVIEWER_ADMIN_PASSWORD` admin demo and fails closed without it; `QA-admin-demo-access` tracks privileged QA access, whose current provisioning is not established here. D-535 recorded that sandbox suggestions and reports then counted in suggestion demand votes and admin overview totals. `SAFETY-sandbox-admin-exclusion` is now done ([completion evidence](SAFETY-sandbox-admin-exclusion.md#status), commit `d2d17da66`, merged into main): sandbox submitters are excluded from suggestion demand votes, sandbox reports/suggestions are excluded from overview totals, and review queues retain server-marked sandbox rows. `sandbox_suggestion_counted_in_demand` identifies the historical pre-fix failure gate. The subsequent canonical live administrator journey and 1280/390 captures remain unverified.
 
 ### 2.3 `QA-final-employer` (Tier 2)
 Add an `employer` mode to Live QA:
@@ -73,7 +103,7 @@ Add an `employer` mode to Live QA:
 
 Every number on those screens must come from the API (D-086).
 
-**Implementation and defects (D-536, Dec 16 2026).** The `employer` mode is built in `.github/workflows/live-qa.yml` (new `employer` job, ubuntu-24.04, 30-minute timeout, masked employer and referrer passwords, redacted artifacts, manual dispatch only and isolated from scheduled navigation), `scripts/live-qa-employer.mjs`, `scripts/liveQaEmployer.mjs` and `scripts/liveQaEmployer.test.ts` (40 focused tests). As the fixed D-393 employer demo at 1280 and 390 it reads `/api/employer/account`, `/api/employer/talent`, `/api/employer/spend-history` and `/api/employer/opportunities`, compares the dashboard/billing/talent/sponsorship numbers with those API values, never clicks a top-up or sponsorship confirm (the browser boundary aborts the purchase and sponsor mutations), probes the unlock endpoint only when the balance is under the 5-credit cost (expects 402, balance unchanged), and exercises an intro request only up to seeker consent: a locked profile is refused with 409 and offers no intro action, an already-unlocked consented profile receives the request and the UI shows `Intro sent`, then the run stops. As the fixed D-393 referrer demo it publishes a QA-marked two-hour walk-in opening on `/post-opportunity` (closing only earlier QA-marked stale walk-ins first), verifies it in My openings and on `/wall` at both widths, verifies the company page when the domain has one, closes it from My openings and proves the closed state in the UI and API, and closes it again in cleanup if a later check fails. One defect outside this row's `owns` is registered under D-200 in `docs/plans/EMPLOYER-opening-company-page.md`: `EMPLOYER-opening-company-page` (Tier 2, todo) — the demo referrer's `reviewer.skipwait.me` domain has no listed company page, so `GET /api/companies/reviewer/opportunities` and `/explore/reviewer` answer 404 and the post appears only on `/wall` while My openings promises a company page; the mode fails closed with `company_page_unlisted` until that row gives unlisted verified-domain openings a real company page. Required CI, the canonical main dispatch, the 1280/390 captures and the full live journey remain unverified.
+**Implementation and defects (D-536, Dec 16 2026).** The `employer` mode is built in `.github/workflows/live-qa.yml` (new `employer` job, ubuntu-24.04, 30-minute timeout, masked employer and referrer passwords, redacted artifacts, manual dispatch only and isolated from scheduled navigation), `scripts/live-qa-employer.mjs`, `scripts/liveQaEmployer.mjs` and `scripts/liveQaEmployer.test.ts` (40 focused tests). As the fixed D-393 employer demo at 1280 and 390 it reads `/api/employer/account`, `/api/employer/talent`, `/api/employer/spend-history` and `/api/employer/opportunities`, compares the dashboard/billing/talent/sponsorship numbers with those API values, never clicks a top-up or sponsorship confirm (the browser boundary aborts the purchase and sponsor mutations), probes the unlock endpoint only when the balance is under the 5-credit cost (expects 402, balance unchanged), and exercises an intro request only up to seeker consent: a locked profile is refused with 409 and offers no intro action, an already-unlocked consented profile receives the request and the UI shows `Intro sent`, then the run stops. As the fixed D-393 referrer demo it publishes a QA-marked two-hour walk-in opening on `/post-opportunity` (closing only earlier QA-marked stale walk-ins first), verifies it in My openings and on `/wall` at both widths, verifies the company page when the domain has one, closes it from My openings and proves the closed state in the UI and API, and closes it again in cleanup if a later check fails. One defect outside this row's `owns` was registered under D-200 in [EMPLOYER-opening-company-page.md](EMPLOYER-opening-company-page.md): historically the demo referrer's `reviewer.skipwait.me` domain had no listed company page, so `GET /api/companies/reviewer/opportunities` and `/explore/reviewer` answered 404 and the post appeared only on `/wall` while My openings promised a company page; the pre-fix mode failed closed with `company_page_unlisted`. `EMPLOYER-opening-company-page` (Tier 2, done) now provides the unlisted verified-domain opening fallback without listing a company or inventing company facts ([completion evidence](EMPLOYER-opening-company-page.md#status), commit `07ade1f6e`, merged into main). Required CI, the subsequent canonical main dispatch, the 1280/390 captures and the full live journey remain unverified.
 
 ### 2.4 `COMPANY-claim-release` (Tier 1)
 After `D-048-K-kit-company-claim-signin` lands:
@@ -91,6 +121,8 @@ After `D-048-K-kit-company-claim-signin` lands:
 
 ### 4.1 `QA-device-cloud` (Tier 2)
 **Before dispatch**, confirm in the selected provider that sensitive inputs and cookies are masked, recording and diagnostic logs are disabled, and the entitlement is free or hard-capped with no possible charge. The runner requests these privacy settings but does not verify provider artifacts. No spend, checkout or payment (D-065).
+
+**The two journeys that matter run by themselves** (`.github/workflows/live-qa-devices-live.yml`, owner instruction 23 Dec 2026: "after a deploy to production and nightly"): on every successful Deploy Web (Cloudflare Pages) run on `main` (the `quick` tier: one large iPhone and one large Android phone), nightly at 01:17 IST (the `full` tier: small and large iPhone, small and large Android, and a tablet), and by hand with either tier. Devices are resolved from the provider's own device list on every run (`scripts/browserstack-devices.mjs resolve`), and the sessions run one at a time, so a run needs one parallel slot and one wave per device. A seeker signs in at `/reviewer-sign-in`, searches Wipro, opens the company and sends a referral ask; the same device session then signs in as the demo referrer, opens `/inbox` and accepts that ask; the run releases the acceptance and withdraws the ask so the sandbox is left as it was found. Each step asserts the page rendered and the journey reached its end state, and the first break takes a screenshot, attaches it to the test and fails. The journeys are ordinary Playwright tests in `e2e/devices/` (`production-journeys.devices.ts`, config `playwright.devices.config.ts`) and BrowserStack Automate is only the browser (`deviceCloud.ts`), so there is no second driver to keep in step with the suite. Never on push or pull_request. `scripts/browserstack-devices.mjs` runs first and refuses the run before any session exists unless the plan reports a free parallel slot and enough minutes, so the leg cannot charge the account (D-065); the same script prints the build's sessions and dashboard links into the job summary. The manual modes below stay for what Playwright cannot do on a device: the share sheet, paste and the native passkey prompt.
 
 **Run manually** from Actions → Live QA (real devices) (`.github/workflows/live-qa-devices.yml`) on `main`. Choose `browserstack` (default) or `lambdatest` (explicit fallback), then `requests` (default), `native`, `passkeys` or `all`. Set `free_confirmed` only after the checks above. It defaults to false and blocks provider contact until confirmed. Node runs Android Chrome and iOS Safari sequentially.
 
@@ -136,9 +168,38 @@ The implementation is confined to the row's exact `owns` in `assignments.json`.
 - Test fake Testmail responses/failure/duplicate/stale/concurrent cases and the composed transport/code/account boundary on local MySQL with the source switch enabled only in the isolated test. The transport constant remains false in the build checkpoint. Only after these proofs, exact green required CI and verified owner-provisioned runtime namespace does this row prepare the separate constant flip, protected deployment and canonical real-inbox journey. False is the rollback; no date/watch-period wait (D-497). A failed/missing production binding never permits a guessed namespace or credential.
 - No API response bodies, emails, namespace, OTPs, magic/export links, cookies, tokens, keys, HAR, sensitive screenshots or browser traces enter public logs/artifacts. Read challenges in memory only, disable sensitive tracing, redact before saving 1280/390 captures, and emit only an allowlisted summary of role/path, release SHAs, UTC timestamps, elapsed milliseconds, counts and pass/fail. Test redaction on success and every failure. No email is forwarded to another person. This row does not mark the wider inbox journey done.
 
+**Live evidence (D-986, [D-1129 §3b](../decisions/D-1129.md#L15)).**
+
+- **16 Dec 2026:** [#2592](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2592) (DeepSeek V4.1 Flash · e54e after Buffy · d4fd) merged as `663d921eb` after 122 transport tests, 24 helper tests and typecheck passed. [API deploy 49688476079](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49688476079) verified the protected `TESTMAIL_NAMESPACE` binding. `SANDBOX_EMAIL_TRANSPORT_ENABLED = true` still requires that valid binding; `false` rolls back. [Run 49722682450](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49722682450) passed 8/8 sign-ins (API `663d921eb`, web `dbeb2599`).
+- **17 Dec:** [Run 50173862630](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50173862630) passed 8/8 seeker and referrer code/link sign-ins at 1280/390 on stable API and web `bb4cc39f6`, with 28 redacted PNGs.
+- **22 Dec:** [#4738](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4738) (new-provider-19/deepseekv4.1-flash-1214 · eaae) and [#4745](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4745) (Kimi k3.1 pro · 50ee): [51020997731](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51020997731) failed on `release_drift` despite 8/8 sign-ins. [51092594817](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51092594817) and [51094681616](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51094681616) each passed 4/4 seeker journeys and attempted 0 referrer journeys (`demo_account_unavailable`; API `16203a388`, web `6598c4b2f`). The 18:11 UTC [recovery workflow 51132678113](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51132678113) succeeded ([#4775](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4775)), superseding the reset request.
+- **23 Dec 2026:** [Recovery job 51298870659](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51298870659) confirmed the live reset succeeded: the binding accepted both fixed accounts. No further credential action is needed.
+
+**23 Dec, 15:48:35–16:01:00 UTC — [run 51372810778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372810778) failed on `release_drift`.** [Job 158722986012](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372810778/job/158722986012) matched 10/10 sends and passed 4/4 seeker and 4/4 referrer sign-ins at 1280/390 ([28 distinct redacted PNGs](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372810778/artifacts/17681365715)). It started on API `c8190194735d489ab728cc742f317fd9956a2996`, web `21e3717c39597fc2f2ab44c95c7e9f1b271e3372`. [API deploy 51372306778](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372306778) verified the canonical release at 15:58:01 UTC. The 16:01:51 UTC readback showed API `0c6b6f448d8473c79f90fb3c0ceb815f55fa5449` ready and the same web release.
+
+**Coverage and timing.** As in the [50173862630 summary](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50173862630), the [journey plan](../../scripts/liveQaInboxSignin.mjs#L66-L71) exercised [resend](../../scripts/live-qa-inbox-signin.mjs#L462-L498) and [replay](../../scripts/live-qa-inbox-signin.mjs#L528-L538) only in the two desktop code cases (0/4 link cases). Both resends overwrote the first send’s timestamps, leaving 8 timing records for 10 sends. On 23 Dec the median request-start-to-inbox time was 6,103.5 ms (range 4,641–29,512 ms, n=8). The run recorded zero provider timings.
+
+**Remaining [P0 checks](P0-email-code.md#1010-acceptance-checkpoint):** on a stable API/web release, prove older-code or older-link acceptance after resend and replay refusal for each role and path, and retain request start/end, arrival and completion times for each send.
+
+**23 Dec, 17:24–17:35 UTC — verification re-sync (Kimi k3.1 pro · 6381): the remaining leg is unbuilt in the runner, not only unproven.** No `inbox-signin` dispatch has run since `51372810778` ([0 focused runs](https://github.com/ayodhyamohanthy/skipwaitmanus/actions) after 16:01:00 UTC; the later Live QA runs at 16:18, 16:22 and 17:10 ran only the `live-qa` job with `inbox-signin` skipped). Code on main `45c596f6c` says why the gap cannot close by re-running: `JOURNEY_PLAN` sets `needsResend: true` on the desktop code cell alone (`scripts/liveQaInboxSignin.mjs:66-71`), the resend block is gated on that flag (`scripts/live-qa-inbox-signin.mjs:412,419,462`), and replay refusal is gated on `firstCell` (`:528-536`, one cell per role), so 2 of 8 cells prove resend, older-live-code acceptance and replay, and the 4 link cells (2 per role) prove none of them. The resend still overwrites the first send's clocks (`:471-472`), which is the 8-records-for-10-sends arithmetic above. The plan's own comment — "Every cell checks replay refusal" (`scripts/liveQaInboxSignin.mjs:63-65`) — is the opposite of the code it sits above, so a reader would believe 6 cells check what 0 do. The row therefore stays `todo` and is handed out for a build, not another re-sync: the build is to run resend in one link cell per role, capture per-send clocks in a list instead of overwriting them, and correct that comment. Live identities read at 17:33 UTC: API `e65530e26bcd7125b193cb5d1ebf7b68718a7a95` (`/api/health`, `schemaReconcileState: ready`, [24 commits behind](https://github.com/ayodhyamohanthy/skipwaitmanus/compare/e65530e26bcd7125b193cb5d1ebf7b68718a7a95...main) main `d2208a523`), web serving main's build; no run may claim a stable matrix while the API trails main by 24 commits, and none was dispatched here.
+
+**24 Dec 2026 — CEO review (D-1194): the row reopens on `agent/queue/qa-test-inbox-signin-2` for the build.** The blocked report `0d8b2f654` (23 Dec 17:47 UTC, DeepSeek V4.1 Flash · 91f3) held the row at the picker's block gate, and the merged branch pull requests (#2592, #5067) make the picker hand a verification re-sync, not a build (D-986). D-1194 moves the row to the fresh branch with `syncedTo: D-1194` and the build scope in its note: run resend in one link cell per role, capture per-send clocks in a list instead of overwriting the first send's clocks, and correct the `JOURNEY_PLAN` comment. The row's acceptance — the live proof on a stable release — is unchanged.
+
+**24 Dec 2026 — the runner build is on `agent/queue/qa-test-inbox-signin-2` (ZCode · da6d, D-1194).** `JOURNEY_PLAN` now runs the extra resend in the desktop code cell and the phone link cell, so 4 of 8 cells prove resend, older-live-code/link acceptance and replay refusal (`a4b5afdf3`). Each journey keeps one clock record per send — request start/end, actual inbox arrival, provider latency and the completed sign-in stamped on every send, not only the first — and the runner starts a send only while the server's fixed ten-minute send window has room, keeping room for a resend cell's immediate cooldown probe and waiting for the next window when full (`410629201`). Focused tests 30/30, `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass on the branch merged with main `8ef30e749` (`e7661d7f5`). **Still unverified:** a live `inbox-signin` dispatch on a stable API/web release; the row stays `todo` until that proof.
+
+**25 Dec 2026 — verification re-sync (Kimi k3.1 pro · 50ee): merged runner build verified; stable-release live proof still fails at the first Testmail inbox poll.** PR #5333 merged as `66c44a066` and is an ancestor of main and of both live releases (`2737201df` API and web). On the merged code `JOURNEY_PLAN` keeps four cells per role at 1280 and 390, runs resend in the desktop code and phone link cells (six sends per role), keeps one clock record per send with completion stamped on every send, and paces sends inside the five-per-ten-minute window (`scripts/liveQaInboxSignin.mjs:66-80`). Two fresh `workflow_dispatch` `inbox-signin` runs on the stable release API/web `2737201df7a861a2addfc9934a42c6d02a3ccc61` ([51806784518](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51806784518) and [51807590445](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51807590445), 15:25 and 15:31 UTC) both failed `inbox_timeout` on the first cell, seeker code 1280: the send returned 200 (`requestStartedAt` 15:26:30Z, `requestEndedAt` 15:26:31Z; `providerLatencyMs` null), the immediate cooldown probe answered 429 as expected, and no matching new message arrived before the bounded poll ended (captures 2 of 3; artifact 17857455709 for the retry). The earlier 24 Dec run [51606255168](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51606255168) on unstable API `d77799d` / web `348742f` showed the merged resend/replay/clocks path works for the seeker: 4/4 seeker cells passed, referrer code 1280 passed, and referrer link 390 stopped at `inbox_timeout` (5/8). The 25 Dec 10:56 run [51773962999](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51773962999) on unstable API/web `e351ea78` also stopped at seeker code 1280 `inbox_timeout`. What passed: merged runner build, live release identity stability, send acceptance and cooldown refusal. What remains unverified: an 8/8 live `inbox-signin` proof on a stable release (both roles, code and link, older-live acceptance and replay refusal for each role/path, per-send request/arrival/completion clocks). The row stays `todo`; no other row owns the remaining leg; its branch moves to the fresh carrier `agent/queue/qa-test-inbox-signin-2-20261225` (D-1209). Next session: re-dispatch `inbox-signin` on the fresh carrier; if Testmail arrival still times out on a stable release, report the live-provider block instead of rebuilding.
+
+**25 Dec 2026, 17:51–17:55 UTC — re-dispatch on the current stable release (new-provider-19/deepseekv4.1-flash-1214 · cae5): same `inbox_timeout`.** Run [51824779347](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51824779347) on main `7a505217b` against stable API/web `e6b826bc5673c8d8b6bda9dbf4a4671610e9265c` (`stable true`) failed `inbox_timeout` on the first cell, seeker code 1280: the send returned 200 (`requestStartedAt` 17:53:04.001Z, `requestEndedAt` 17:53:04.883Z; `providerLatencyMs` null), the immediate cooldown probe answered 429 as expected, and no matching new Testmail message arrived before the bounded poll ended (artifact 17863532967). The live-provider block stands on the current stable release; the row stays `todo` on the fresh carrier and the next session reports the live-provider block instead of rebuilding.
+
+**26 Dec 2026, 09:29–09:31 UTC — re-dispatch on main (new-provider-18/deepseekv4.1-flash-1214 · b234): same `inbox_timeout`.** Run [51925256538](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51925256538) on main `fd1d01270` against API `522b08f05c3ae60c6a2d50ae73da6035f4cbc5e2` and web `35bc36abfe61faade4edaff38e22a2250afbccb3` (`stable false`) failed `inbox_timeout` on the first cell, seeker code 1280: the send returned 200 (`requestStartedAt` 09:29:37.049Z, `requestEndedAt` 09:29:37.836Z; `providerLatencyMs` null), the immediate cooldown probe answered 429 as expected, and no matching new Testmail message arrived before the bounded poll ended (artifact 17904259059). The live-provider block stands; the row stays `todo` on the fresh carrier `agent/queue/qa-test-inbox-signin-2-20261226` and the next session reports the live-provider block instead of rebuilding.
+
+These are Chromium widths only. The [BrowserStack journeys](../../e2e/devices/production-journeys.devices.ts) have no inbox mode, so real-device inbox sign-in remains unverified.
+
 #### 4.2.3 Retained `QA-test-inbox` completion
 
 Reuse the focused sign-in reader/proof, then read the seeker data-export-ready email and the seeker-facing Referred email after `FIRSTVISIT-seeker-email-steps` lands. Each original expected message must arrive with the right link, at most once (D-060), and the same strict run correlation, namespace, fail-closed secrets and no-body/link artifact rules apply. Referrer review email remains suppressed under D-393; no real employee is notified. The full row stays open while any original export/Referred assertion is missing; the focused sign-in result alone is not completion.
+
+**Status — reopened `todo` by D-1342 (27 Dec 2026, CEO review, D-373 (6), D-481 final-version list).** The build merged in PR #2575 (`b28c48216`) and the board read `done` through the branch-merge effect, while the same status line records the live inbox run as unverified. `FIRSTVISIT_EMAIL_STEPS_ENABLED` is true (`wrangler.jsonc`), so the Referred and digest senders are live; `scripts/liveQaInbox.mjs` `INBOX_STEPS` (`signin`, `export`, `referred`, `digest`) and `live-qa.yml` `mode=inbox` (`LIVE_QA_INBOX_TAG: qa-seeker`) are the reader to run. After `QA-test-inbox-signin` proves sign-in on a stable release and the owner's Testmail delivery check (D-1294) clears, dispatch `mode=inbox` and record the redacted summary. Carrier `agent/queue/qa-test-inbox-2-20261227`, `dependsOn: QA-test-inbox-signin`, `needsAccess: testmail-inbox`.
 
 **Status — GPT-6.1 Sol · e6ac — 2026-12-12 — D-516 [PR #2543](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2543), checkpoint `b53d55e06`: 204 focused tests/typecheck/registry checks pass; exact CI pending and light 7 holds landing; transport, bindings, activation and real-inbox proof remain unverified.**
 
@@ -176,12 +237,12 @@ Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (
 ### 5.2 December 19 recount: built features with no release row (D-619)
 
 A recount on main `5c3641178` found four built features whose switch is off with no release row and no open pull request. Each now has a finishing row, with acceptance and rollback in `docs/plans/FINAL-dark-releases.md`:
-- `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` (after the D-516 real-inbox proof of the Referred email, daily DM digest and review summary)
+- `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` — released: `"FIRSTVISIT_EMAIL_STEPS_ENABLED": "true"` in `wrangler.jsonc` vars (`.env.example` stays false; false is the rollback), proof in `docs/plans/FINAL-dark-releases.md` Status; the live Testmail inbox dispatch stays unverified until the dispatched run
 - `REFERRER_PREFERENCE_ROUTING_ENABLED` → `FIRSTVISIT-preference-routing-release` — released by D-622: `wrangler.jsonc` vars `"true"` (`.env.example` stays false; false is the rollback), flag-on proof in `server/db.preferenceRouting.test.ts` and `docs/qa/firstvisit-preference-routing.md` (match order, everyone fallback, blocked pairs and the D-220 24 h first look unchanged); live verification and 24 h watch follow the deploy
 - `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404) — released: `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars, rollback false or removed; proof `docs/qa/unmatched-domains.md`
 - `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
 
-`COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is not given a release row: D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure. `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
+`COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is on: `COMPANY-response-release` (PR #3753, `2534c4856`) set `"COMPANY_RESPONSE_SIGNAL_ENABLED": "true"` in `wrangler.jsonc` vars and `VITE_COMPANY_RESPONSE_SIGNAL: "true"` in `.github/workflows/deploy-pages.yml`; D-176 and D-193 (5)-(6) had superseded its "verified referrers inside" figure, and the released signal is the reply-time band (D-556). `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
 
 
 ### 5.3 December 19 recount: an env switch with no release row (D-724)
@@ -211,9 +272,8 @@ only in the Pages build env were missed — the same blind spot D-724 found for 
 
 - `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` (D-766, Tier 1) — the seeker win card (D-105) is built and mounted on
   the accepted-ask conversation (`ShareWinCard.tsx:7` returns null while off); the Pages build env never sets it
-  (`.env.example:385` is empty). Release after the D-393 sandbox proof of the card's copy, privacy and copy buttons at
-  1280/390: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml` (remove the line or "false" is the
-  rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
+  (`.env.example:385` is empty). Released: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml`
+  (remove the line or "false" is the rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
 - `VITE_ONE_TAP_PAY_SIGNIN` → `AUTH-one-tap-pay-release` (D-766, Tier 1) — the one-tap pay sign-in return (D-095 item 1)
   is built (`seekerReturnTo.ts:15-21` honours `/premium` only with the flag on; `GoalPremium.tsx:71-72` sends a signed-out
   buyer on a pending payment to `/sign-in` with `returnTo: /premium…`) — released: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in
@@ -222,7 +282,565 @@ only in the Pages build env were missed — the same blind spot D-724 found for 
   `design/goal-ui/captures/one-tap-pay-signin-release/` (1280/390, code and Google, recovery states, other returns
   unchanged, off-mode fallback); packet `docs/plans/FINAL-dark-releases-client.md` §2.
 
-Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` deliberately not
-registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED`
-off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` → `GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild
-(D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and `REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
+Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` is `"true"` in
+`.github/workflows/deploy-pages.yml` (`COMPANY-response-release`, PR #3753), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay
+off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED` off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` →
+`GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild (D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and
+`REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
+
+### 5.5 December 20 recount: a built Mixpanel sink switched off with no finishing row (D-823)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against every `VITE_*` value the client reads
+found the consent-gated Mixpanel journey sink built and merged (`ANALYTICS-mixpanel-consent` done, D-715, PR #3542,
+`ab64abbc6`) but never loaded, with no row that turns it on. The D-766 recount checked only `VITE_*` flags whose on
+value is `"true"`; this switch is a project-token string that is off when blank:
+
+- `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823, Tier 2) — `mixpanelConfig.ts:9-16` returns null when the
+  build carries no token, `mixpanel.ts:100-115` then never appends `cdn.mxpnl.com/libs/mixpanel-2-latest.min.js`, and
+  `.github/workflows/deploy-pages.yml:88-112` sets every other live `VITE_*` switch and no `VITE_MIXPANEL_TOKEN` line
+  (`.env.example:275-277` keeps it blank). Live `https://skipwait.me/` bundle `assets/index-CR8QIiom.js` carries the
+  sink code with an empty embedded env object, so nothing loads. The row adds
+  `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
+  owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
+  after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
+  State 21 Dec 2026: the Pages build env line and the config-contract pin are on main (PR #3905, D-823; proof in
+  `docs/qa/mixpanel-release.md`); the owner added the public project token as the repository variable
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20 (`gh variable list` updated 2026-12-20T23:14:18Z), and the Mixpanel
+  snippet-stub defect found on the local proof is fixed in PR #4226 (`docs/qa/mixpanel-live.md`). Deploy Web shipped
+  `528555206` (bundle `assets/index-CI-dO5aH.js`) and incident #4166 closed; the live proof at 1280 and 390 shows the
+  bundle carries the token, the consent gate keeps the SDK silent before "Accept all", after "Essential only" and
+  after withdrawal, and `landing_view` and `signup_start` are sent with their labels after "Accept all";
+  `signup_complete` and `first_qualified_action` remain unverified live (signed-in journey needs the demo seeker
+  password from repository secrets). Proof: `docs/qa/mixpanel-live.md`.
+
+
+### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
+
+A full recount on main `5989e243c` against every `= false` code constant, every production env switch (`wrangler.jsonc`
+vars, `.github/workflows/deploy-pages.yml`, `.env.example`) and every config value finds each switched-off built feature now
+has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, D-766, D-823, D-824):
+
+- Code constants: `ERASURE_COMPLETION_ENABLED` → `PRIVACY-erasure-release`; `AGENT_PAYMENT_GRANTS_ENABLED` →
+  `AGENT-PAY-release`; `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` →
+  `D-057-referrer-continuity.release` and `.employment-release`; `WEB_PUSH_ENABLED` → `PUSH-notifications`;
+  `WHATSAPP_ALERTS_ENABLED` → `ALERTS-whatsapp-release`; `PAY_FORWARD_INSIDER_ENABLED` → `PAYFORWARD-ui-release`;
+  `REASONS_COACH_ENABLED` → `REASONS-coach-release`; `REACH_TELEMETRY_ENABLED` → `REACH-dashboard`.
+- Deliberate off by decision: `REFERRER_PURCHASES_ENABLED` (D-219 (7), unsold), `PASS_SALES_ENABLED`, `CREDIT_PACKS_ON_SALE`
+  (D-219), `REVERSE_TRIAL_ON_OFFER` (D-051), `REFERRER_ACCEPT_REWARDS_ENABLED` (D-055), `HSTS_PRELOAD`,
+  `SKIPPIE_PURCHASE_ENABLED` (D-540), `PROMO_GRANTS_ENABLED` (D-079), `ASK_LEVEL_COST` / `VITE_ASK_LEVEL_COST`
+  (D-132-audit), `REVIEWER_LOGIN_ENABLED` (QA-only sign-in). `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is not deliberate
+  off: D-939 corrected this list and registered its finishing row `FREE-credits-card-release` (owner, §5.9).
+- Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
+  `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
+  D-641).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
+  done; the live arrival proof row `ANALYTICS-mixpanel-live` (D-962) is done: the owner added the repository variable
+  `VITE_MIXPANEL_TOKEN` on 2026-12-20, Deploy Web shipped `528555206`, and the live proof at 1280 and 390 shows the
+  bundle token, the consent gate and `landing_view`/`signup_start` with their labels (`signup_complete` and
+  `first_qualified_action` unverified live; `docs/qa/mixpanel-live.md`).
+- Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
+  `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
+
+### 5.7 December 20 recount: the live data export still returns ten sections (D-917)
+
+A recount of the D-481 final-version list on main `3678e94d7` found the data export live but
+incomplete: `exportUserData(userId)` in `server/db.ts:1600-1626` returns only `account`, `profile`,
+`referralRequests` (seeker side only, `:1605`), `uploadedDocuments`, `acceptedConversations`,
+`publishedOpportunities`, `creditWallets`, `creditTransactions`, `privacyRequests` and `pushDevices`,
+while the Privacy Policy promises "a copy of the personal data held for your account"
+(`client/src/pages/TrustPrivacy.tsx:76`) and the ZIP README says "Each file is one section of the
+data we keep for you" (`server/dataExport.ts:32`). The person's job and company alerts, saved
+roles, preferences, notifications, alert-channel state, blocks, filed reports, company suggestions,
+feedback, verified past employers, login aliases, consents, private outcome reports, circles and
+drives, referrer saves/passes, drafts, agent-grant metadata and referrer-side request history are
+absent; most of those tables are already deleted by `server/privacyErasureSteps.ts`.
+
+- `PRIVACY-export-completeness` → (D-917, Tier 1) — extend `exportUserData` with own-rows-only,
+  explicit-allow-list sections for those records (never another person's private text, tokens,
+  hashes, ciphertext or screenshot bytes), keep the existing keys and format, and update the
+  privacy Live QA section list. Packet: `docs/plans/PRIVACY-export-completeness.md`.
+
+### 5.8 December 20 status-line fix (D-918)
+
+The §0 inventory and the Status lines above still said "in progress" or "in review" for rows the picker counts done via their merged pull requests: `QA-final-employer` (PR #2735), `QA-final-privacy` (PR #2721), `PROVIDER-recon-release`, `QA-test-inbox-signin` (PR #2592) and `QA-device-cloud`. Their status prefixes now read "done"; the evidence text is unchanged. The inventory's employer-tools line no longer says "(never tested end to end)" and the account-deletion line names `PRIVACY-erasure-release` (owner) as the remaining row, with the recovery chain done. No switch, row, code, price, money, login, identity, privacy or legal-text change.
+### 5.9 December 20 recount: the D-219 (3) verified-card rule built server-side with no finishing row (D-939)
+
+A recount of the off switches the earlier scans missed (D-619, D-641, D-724, D-766, D-823) found the D-219 (3)
+verified-card rule for the free allowance built server-side and switched off with no queue row or open pull request
+flipping it. The earlier scans looked for `*_ENABLED = false` constants, Worker/`.env.example` strings and `VITE_*`
+flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `.env.example:320`, unset in
+`wrangler.jsonc`) with a mirror constant `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false` (`shared/planFamily.ts:76`):
+
+- `FREE_CREDITS_REQUIRE_CARD_VALIDATION` / `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` → `FREE-credits-card-release`
+  (D-939, Tier 1, parked at `owner`) — D-219 (3) (owner freeze, Oct 25 2026) sets the free allowance as "3 referrals
+  a month for everyone at any level, Executive included, with a verified card (anti-spam), no carry-forward, on top
+  of paid bundles", and D-079 built the provider-owned card validation (`server/cardValidation.ts`, the
+  `POST /api/chargebee/card-validation` page, the card-validation webhook, the `server/creditCycles.ts:137,214` free
+  cycle gate, `server/db.ts:6321-6364`), but the switch is off, the live product grants free referrals with no card
+  and `/plans` says "no card needed" (`client/src/pages/PlansV2.tsx:62`), and the client entry point was removed in
+  D-127's goal-UI migration (`93003de21`). The row waits at `owner` for the owner's yes to the D-219 (3) rule (D-079:
+  production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client
+  entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile,
+  a declined card grants nothing, nothing settles, no real card, D-065), flip the env true in `wrangler.jsonc` vars
+  and the constant true, update the copy lines (`shared/moneyCopy.ts:28,30`, `shared/earlyBirdOffer.ts:13`,
+  `client/src/pages/PlansV2.tsx:62`) and the pins (`shared/planFamily.test.ts:163-171`,
+  `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Corrects D-865: the other recount listed `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` as deliberate-off by D-079; D-079 says production enablement only on the owner's yes after QA on the Chargebee test site and D-219 (3) freezes the verified card for the free allowance, so it is a built feature awaiting the owner's yes with no finishing row. Packet:
+  `docs/plans/FREE-credits-card-release.md`.
+
+### 5.10 December 20 recount: a built Clarity replay switched off with no finishing row (D-881)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against the repository secrets it reads found
+the consent-gated Microsoft Clarity session replay built and CSP-wired (`AUDIT-analytics-consent` done, D-490 A5,
+PR #2632, `d1342e53e`) but never loaded, with no row that turns it on. The D-619, D-724, D-766 and D-823 recounts
+scanned `*_ENABLED = false` constants, Worker/`.env.example` string switches, `"true"` `VITE_*` flags and the Mixpanel
+token; this switch is a `VITE_*` value read from a repository secret that was never added:
+
+- `VITE_CLARITY_PROJECT_ID` → `ANALYTICS-clarity-release` (D-881, Tier 2) — `clarityConfig.ts:10-21` returns null when
+  the build carries no project id, `clarity.ts:73-88` then returns false before `Clarity.init`, and
+  `CookieConsent.tsx:186` renders the essential-only notice ("Essential cookies only: they keep you signed in and the
+  site working.") with no "Accept all" choice. `.github/workflows/deploy-pages.yml:93` reads
+  `VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}` (`.env.example:274` keeps it blank), the CSP
+  already allows `https://*.clarity.ms` and `https://c.bing.com` (`functions/_middleware.ts:209,226-227`), and the
+  Privacy Policy already describes Clarity (`TrustPrivacy.tsx:58,68`); `gh secret list` has no
+  `VITE_CLARITY_PROJECT_ID`, and live `https://skipwait.me/` bundle `assets/index-EscqVnfy.js` carries the Clarity SDK
+  loader (`clarity.ms/tag/`) with no project id. The row keeps the Pages env line with a comment and rollback, adds a
+  config-contract pin, records the QA evidence, asks the owner (D-434 (3)) for the public project id as the repository
+  secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
+  loads only after "Accept all"; rollback removes the secret or the line. Packet:
+  `docs/plans/ANALYTICS-clarity-release.md`.
+  State 21 Dec 2026 (corrected by D-1034): `ANALYTICS-clarity-release` merged PR #4215 (`2cd97c00c`) and its row is
+  `done`, while `gh secret list` still has no `VITE_CLARITY_PROJECT_ID`; live web `7c7a3e437` (newer than the merge)
+  serves `assets/index-CVQ45jxe.js` whose Clarity project-id reader still inlines `""` beside the loader
+  `https://www.clarity.ms/tag/`, so Clarity never loads (the live "Accept all" banner comes from the configured Mixpanel
+  token, not Clarity). The open finishing row is `ANALYTICS-clarity-live` (D-1034, `owner`, packet
+  `docs/plans/ANALYTICS-clarity-live.md`): the owner adds the repository secret, then the live 1280/390 proof.
+
+### 5.11 December 21 recount: every off switch still has a finishing row or a recorded deliberate-off decision (D-481, D-865)
+
+A recount on main `a8ea85b03` of every switch that is off in production — the `= false` code constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the billing env flags (`server/billingSettings.ts`) and the client `VITE_*` flags —
+found no switched-off feature without a finishing row or a recorded deliberate-off decision. No new row is needed.
+The Mixpanel lines in §5.5 and §5.6 are corrected by `ANALYTICS-mixpanel-live` (D-962, done), and the Clarity state
+in §5.10 is corrected by D-1034 (PR #4215 merged and done, no `VITE_CLARITY_PROJECT_ID` secret, open finishing row
+`ANALYTICS-clarity-live` at `owner`).
+
+- Finishing rows still open: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner), `PAYFORWARD-ui-release`
+  (todo), `FREE-credits-card-release` (owner), `PRIVACY-erasure-release` (owner), `PUSH-notifications` (owner),
+  `REACH-dashboard` (owner), `REASONS-coach-release` (owner), `D-057-referrer-continuity.release` (owner) and
+  `.employment-release` (todo), `GROUP-release` (owner), `QA-demo-test-billing-release` (owner),
+  `ANALYTICS-clarity-live` (owner, D-1034; `ANALYTICS-clarity-release` and `ANALYTICS-mixpanel-live` are done).
+- Deliberate off, added to the D-865 list (it named only the code constants and the Worker/Pages switches): the
+  billing env flags `HUMAN_REVIEWERS_STAFFED` (`server/billingSettings.ts:32`, D-041, D-046, D-031: human review and
+  live sessions are not sold until someone can deliver them), `USD_RECURRING_CONFIRMED` (`:27`, D-005, D-046, D-219:
+  legacy USD passes stay one-time and passes are paused; banded sales use Razorpay through Chargebee for both
+  currencies) and `INDIA_GST_REGISTERED` (`:22`, D-007: not GST-registered), and the recorded-but-unsold plan
+  products `REFERRER_PLANS.chargeable: false` (`shared/planFamily.ts:151`, D-219 (7)) and `COMPANY_PLANS.built: false`
+  (`:168`, D-040, D-219 (7)).
+- Not a dark switch: `VITE_PLAN_FAMILY_V2` is absent from the Pages build env and `PLAN_FAMILY_V2_CLIENT` is
+  `import.meta.env.VITE_PLAN_FAMILY_V2 !== "false"` (`client/src/lib/planFamilyFlag.ts:11`), so the banded PlansV2
+  page is on in production; `.env.example`'s `false` is a local example only, and the server helper
+  `planFamilyV2Enabled` (`shared/planFamily.ts:195`) has no callers.
+
+### 5.12 December 22 recount: every off switch still has a finishing row, and one finishing row held its own build hostage (D-1126)
+
+A recount on main `e623838a9` of the same switch set §5.11 covered — the `= false` constants in `shared/`, `server/`
+and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
+string switches, the `server/billingSettings.ts` flags and the client `VITE_*` flags — again finds **no switched-off
+feature without a finishing row or a recorded deliberate-off decision**. The recount also crossed every `*_ENABLED`
+name read in code (97 of them) against the board and the register: the only three no row and no decision names are
+`BETA_NOTICE_ENABLED` (`client/src/lib/betaNotice.ts:8`, owner-ordered on), `COMPANY_DISCOVERY_ENABLED`
+(`server/companyDiscovery.ts:21`, on) and `PUSH_ROUTES_ENABLED` (`server/pushNotificationRoutes.ts:183`, which is
+`WEB_PUSH_ENABLED`, already covered by `PUSH-notifications`). Every `import.meta.env.VITE_*` the client reads is set
+by the Pages build except `VITE_ASK_LEVEL_COST` (deliberately off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's
+not-a-dark-switch note). So no new row is needed for a dark switch.
+
+**The defect this recount did find is in a finishing row, not a switch.** `FREE-credits-card-release` (D-939) parks
+the D-219 (3) verified-card rule at `owner` as one indivisible unit, and its own packet makes the owner's yes
+conditional — "after the client entry point is restored and the Chargebee TEST-site QA passes". Neither precondition
+is reachable while the row is the owner's alone: the entry point was removed in D-127's goal-UI migration
+(`93003de21`), the restored build sits green and `MERGEABLE` on PR #4111 as a **draft nobody may land**, and the
+TEST-site QA cannot run before the screen ships. D-1126 splits the row along the line the packet already draws:
+`FREE-credits-card-build` (Tier 2, todo) lands the entry point behind the off switch now, and the release row keeps
+`owner` for the flip alone. This is the same shape as §5.10's Clarity finding — a finishing row that is "open" for a
+reason the board cannot show — and it is worth checking for in the other `owner` rows: each one's packet should be
+read for a precondition that is itself a build.
+
+- Finishing rows still open after D-1126: `AGENT-PAY-release` (owner), `ALERTS-whatsapp-release` (owner),
+  `PAYFORWARD-ui-release` (todo), `FREE-credits-card-build` (todo) then `FREE-credits-card-release` (owner, the flip),
+  `PRIVACY-erasure-release` (owner, its two recovery children are landed — the picker counts both done through their
+  merged branch pull requests), `PUSH-notifications` (owner), `REACH-dashboard` (owner), `REASONS-coach-release`
+  (owner), `D-057-referrer-continuity.release` (owner), `.employment-release` (todo), `GROUP-release` (owner),
+  `QA-demo-test-billing-release` (owner), `ANALYTICS-clarity-live` (owner, D-1034).
+
+### 5.13 December 23 recount: no dark switch, and every owner-row precondition is owner-only (D-481, D-1126)
+
+A recount on main `c528fe8c7` of the same switch set §5.11 and §5.12 covered — the `= false` constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` string switches, the `server/billingSettings.ts` flags and the client `VITE_*` flags — again finds
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. The only `false` values in
+production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design) and `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN`
+(`GROUP-release`, owner). The off code constants are `AGENT_PAYMENT_GRANTS_ENABLED` (`AGENT-PAY-release`, owner),
+`WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+(`PAYFORWARD-ui-release`, todo), `CREDIT_PACKS_ON_SALE` and `PASS_SALES_ENABLED` (deliberate off, D-219),
+`REVERSE_TRIAL_ON_OFFER` (deliberate off, D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD`
+(`FREE-credits-card-build` todo then `FREE-credits-card-release` owner), `ERASURE_COMPLETION_ENABLED`
+(`PRIVACY-erasure-release`, owner), `WEB_PUSH_ENABLED` (`PUSH-notifications`, owner), `REACH_TELEMETRY_ENABLED`
+(`REACH-dashboard`, owner), `REASONS_COACH_ENABLED` (`REASONS-coach-release`, owner),
+`REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` (`D-057-referrer-continuity.release` owner and
+`.employment-release` todo), `REFERRER_PURCHASES_ENABLED` (deliberate off, D-219 (7)) and
+`REFERRER_ACCEPT_REWARDS_ENABLED` (deliberate off, D-055). The switches added since the Dec 22 recount
+(`TRUST_SCORING_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `COMPANY_SEO_ENABLED`, `COMPANY_DEMAND_PUBLIC_ENABLED`,
+`COMPANY_JOBS_ENABLED`) are all `true`.
+
+**The owner-row precondition check §5.12 asked for: every remaining precondition is owner-only.** Reading the packet
+of each of the 19 `owner` rows: `JOBS-index-seed-boards-5` (Firecrawl credits), `PRIVACY-erasure-release` (the
+founder's Clarity/Sentry/Chargebee disposition and the disposable test account), `ALERTS-whatsapp-release` (Meta
+WhatsApp Business Cloud API account, credentials, template, budget cap and Privacy wording),
+`AGENT-PAY-release` (`AGENT-release` is now live — `SKIPPIE_AGENT_ENABLED` and `SKIPPIE_AGENT_AUTOSEND_ENABLED` are
+`true` in `wrangler.jsonc`, and the live `/api/agent/v1/*` routes answer 401 — so the remaining condition is the
+owner's real-money authorization and the Chargebee TEST-site proof path), `PUSH-notifications` (the three
+VAPID/encryption keys, the Privacy review and real-device proof), `REACH-dashboard` (the one owner-reserved Privacy
+sentence in packet §6a), `REASONS-coach-release` (the dated sole-provider/funding/data terms, the five coach-only
+keys and the switch word), `GROUP-release` (activation authority and the exact sales/consent wording),
+`D-057-referrer-continuity.release` (real WorkOS password/inbox and Google attestations), `GROWTH-assistant-listings`
+(the founder submits in the company's name), `EXTENSION-store-publish` (the $5 Chrome Web Store fee),
+`BILLING-checkout-host` (a live checkout on `billing.skipwait.me` and Razorpay's written approval),
+`QA-verify-fixed-bug-issues` (the Google account picker on Android), `QA-demo-test-billing-release` (the TEST-site
+secrets and webhook endpoint; its build dependency `QA-demo-test-billing-parts` is done), `LEGAL-banded-plans-copy`
+(owner legal text), `AUTH-reset-two-emails` (the WorkOS Password reset URL and switching off the WorkOS reset email),
+`FREE-credits-card-release` (the flip alone; its build row `FREE-credits-card-build` is todo and in progress),
+`P1-job-source-create-bounded` (one admin session POST for a slow board; the bounded read, 422 timeout and 500 JSON
+are merged and unit-tested) and `ANALYTICS-clarity-live` (the public Clarity project id secret). No owner row has a
+build precondition left; no new row is needed.
+
+### 5.14 December 24 recount: still no dark switch; the coach's server-on, web-off split is deliberate (D-481)
+
+Recounted on main `d1a2bdb0f`, over the same switch set as §5.13. There is still **no switched-off feature without a finishing row or a recorded deliberate-off decision**.
+
+- **Production config.** The only `false` values are `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner).
+- **Off code constants.** These are §5.13's list less the nine that `RELEASE-nine-switches` (`2dee7b0a9`, 23 Dec) turned on.
+  - Still off: `GROUP_PLAN_PAGES_ENABLED`, `WHATSAPP_ALERTS_ENABLED`, `REACH_TELEMETRY_ENABLED` and `PAY_FORWARD_INSIDER_ENABLED`.
+  - Deliberately off: `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED`.
+- **One split that looks like a dark switch but is not.**
+  - `wrangler.jsonc` sets `REASONS_COACH_ENABLED: "true"`, while `deploy-pages.yml` builds the web with `VITE_REASONS_COACH_ENABLED: "false"`.
+  - `3be77af16` (23 Dec) hid the coaching control while the provider is unfunded, so a seeker is never offered a coach that answers "not available".
+  - Its finish is `REASONS-coach-release` (owner: the dated sole-provider and funding terms). No new row is needed.
+- **Open bug issues (30).** Every issue the picker can hand out has either a merged fix or a live `agent/bug/<n>` branch, so none is unowned.
+  - Nine stay open after their fix merged, waiting for the live proof D-409 asks of the filer: #4818, #4939, #4968 (#4997), #5089 (#5164), #5226, #5233, #5249, #5265 and #5415 (#5417). They hold no build.
+- **Client fixes and the web deploy.** The web deploys the commit the live API serves (REL-web-follows-api).
+  - While main was red (15:12–16:22 UTC), the two dispatched API deploys for `c1ab0fadf` and `cccb00bec` stopped after resolving their target. Client-only fixes from that hour (job-page CLS `c1ab0fadf`, Send focus #5417) therefore ride on the `bcff1ab31` API rollout that was running at this recount.
+  - The general case, a catch-up skipped and never raised again, is `DEPLOY-web-catch-up-no-retry` (done). No new row is needed.
+
+
+
+### 5.15 December 25 recount: no dark switch, and one turned-on switch whose rule was copy only (D-481, D-1259)
+
+Recounted on main `e351ea781`, over the same switch set as §5.11–§5.14 — the `= false` constants in `shared/`, `server/`
+and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example`
+switches, the `server/billingSettings.ts` flags, every `*_ENABLED` name read in code and every `VITE_*` flag the client
+reads. There is still **no switched-off feature without a finishing row or a recorded deliberate-off decision**.
+
+- **Off in production.** The only `false` values in production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design),
+  `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner) and `VITE_REASONS_COACH_ENABLED`
+  (`REASONS-coach-release`, owner; the server flag is on — the deliberate hide §5.14 records). The off code constants
+  are `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`), `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`),
+  `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`) and `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`), plus
+  the deliberately off `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`,
+  `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` and `REVIEWER_LOGIN_ENABLED`.
+  `GROUP_DELEGATED_SEND_ENABLED` stays under the off Group Plan (`GROUP-release`). No new dark switch.
+- **The nine-switch release stands.** `RELEASE-nine-switches` (`2dee7b0a9`, 23 Dec 2026, owner order: "all nine
+  built-but-off features go live") set nine switches `true` in `wrangler.jsonc` and the client build env. Their
+  owner rows (`ERASURE_COMPLETION_ENABLED` → `PRIVACY-erasure-release`, `AGENT_PAYMENT_GRANTS_ENABLED` →
+  `AGENT-PAY-release`, `WEB_PUSH_ENABLED` → `PUSH-notifications`, `REASONS_COACH_ENABLED` →
+  `REASONS-coach-release`, `REFERRER_CONTINUITY_ENABLED`/`REFERRER_EMPLOYMENT_CHANGE_ENABLED` →
+  `D-057-referrer-continuity.release`/`.employment-release`, `DEMO_TEST_BILLING_ENABLED` →
+  `QA-demo-test-billing-release`, `FREE_CREDITS_REQUIRE_CARD_VALIDATION` → below) stay open for their acceptance
+  proofs and owner yes, not for a flip that already happened.
+- **The defect this recount found: one turned-on switch whose rule is copy only.** `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+  is `true` in `wrangler.jsonc:121` and `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is `true` in
+  `shared/planFamily.ts:102` since `2dee7b0a9`, so live `/pricing` says "with a verified card" and live `/plans`
+  says "verified card required" (`16db0a40e`). But the server lock D-127 retired was never restored:
+  `openCycleTx` (`server/creditCycles.ts:64-80`) grants the three free referrals without a card,
+  `creditSummaryFromWallet` (`server/db.ts:6360`) hardcodes `freeCreditsLocked: false`, so `isFreeCardLocked`
+  (`SeekerCreditsCard.tsx:82`) is never true and the restored "Validate your card" action never shows. D-1259
+  registers Tier 2 `FREE-credits-card-gate` (todo) to restore the lock under the on switch, and keeps
+  `FREE-credits-card-release` at `owner` for the Chargebee TEST-site QA, live readback and the recorded yes. §0's
+  account-deletion and free-allowance switch cells are corrected.
+- **Open bug and incident issues (29).** Every open issue labelled bug or incident has a merged fix or a live
+  `agent/bug/<n>` branch (checked 25 Dec 2026), so none is unowned; the ones whose fix merged stay open only for the
+  live proof D-409 asks of the filer and hold no build. No new row is needed.
+
+### 5.16 December 27 recount: no new dark switch and every off switch has its finishing row (D-481)
+
+Recounted on main `b05c337c0d`, over the same switch set as §5.11–§5.15 — the `= false` constants in `shared/`,
+`server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the
+`.env.example` switches, `server/billingSettings.ts`, every `*_ENABLED`/`ENABLE`/`*_ON` env name read in code, and
+every `VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new row is needed.
+
+- **Off in production.** The only `false` values in production config are `ENABLE_ADMIN_BOOTSTRAP` (off by design),
+  `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` (`GROUP-release`, owner) and `VITE_REASONS_COACH_ENABLED`
+  (`REASONS-coach-release`, owner; the server flag is on — the deliberate hide §5.14 records). The off code constants
+  are `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`REACH-dashboard`, owner). The deliberately off constants are unchanged from §5.15: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Env switch names in code.** The 22 `ENABLED`/`ENABLE` env names read in `shared/`, `server/` and `client/src/`
+  are all declared in `wrangler.jsonc`; none is read without a value.
+- **Client flags.** Every `import.meta.env.VITE_*` the client reads is set by `deploy-pages.yml` except
+  `VITE_ASK_LEVEL_COST` (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows.** `FREE-credits-card-build` is now done (`FREE-credits-card-release` keeps `owner` for the flip);
+  the other finishing rows keep the status §5.15 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+
+### 5.17 December 27 recount (later): still no dark switch, 284 commits after §5.16 (D-481)
+
+Recounted on main `274e0b0b6`, 284 commits after §5.16's `b05c337c0d`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. No new row is needed.
+
+- **No dark switch was added in these 284 commits.** The only switch-file commit in the range is the PERF refactor
+  (`21d69bb3b`) that moved the four client route flags into `shared/clientRouteFlags.ts`; all four are still `true`
+  (`WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`).
+- **Off in production — the same set as §5.16.** `ENABLE_ADMIN_BOOTSTRAP` (off by design), `GROUP_PLAN_ENABLED` and
+  `VITE_GROUP_PLAN` (`GROUP-release`, owner), `VITE_REASONS_COACH_ENABLED` (`REASONS-coach-release`, owner; the
+  server flag is on — the deliberate hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`, owner). The
+  deliberately off constants are unchanged from §5.15: `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`,
+  `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD`
+  (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Finishing rows — unchanged from §5.16.** `FREE-credits-card-gate` is done, `FREE-credits-card-release` is
+  `owner`; the other finishing rows keep the status §5.16 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.18 December 27 recount (CEO review stand-in, later still): no dark switch, 402 commits after §5.17 (D-481)
+
+Recounted on main `38f570b71`, 402 commits after §5.17's `274e0b0b6`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. No new row is needed.
+
+- **No switch value changed in these 402 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for `*_ENABLED`/`ENABLE`/`VITE_`/
+  `*_FLAG` assignments adding or flipping `true`/`false` is empty; the four client route flags stay `true`.
+- **Off in production and deliberately off — the same sets as §5.17.** `ENABLE_ADMIN_BOOTSTRAP` is off by design;
+  `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` (`GROUP-release`, owner); `VITE_REASONS_COACH_ENABLED` (`REASONS-coach-release`,
+  owner). Off code constants: `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner)
+  and `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`, owner). The deliberate-off list is unchanged from §5.17:
+  `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`,
+  `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `38f570b71`.** `FREE-credits-card-gate` is done, `FREE-credits-card-release` is
+  `owner`; the other rows keep the status §5.16 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.19 December 27 recount (CEO review stand-in, D-481 focus): no dark switch, 345 commits after §5.18 (D-481)
+
+Recounted on main `10926aa89`, 345 commits after §5.18's `38f570b71`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**. No new row is needed.
+The same review registers a separate picker state defect (`PICKER-verify-merged-done`) and corrects §0's
+free-allowance row.
+
+- **No switch value changed in these 345 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for `*_ENABLED`/`ENABLE`/`VITE_`/
+  `*_FLAG` assignments adding or flipping `true`/`false` is empty; `COMPANY_RESPONSE_TIME_ENABLED = true`
+  (`shared/companyResponseTime.ts:5`) predates §5.18. The four client route flags stay `true`.
+- **Off in production and deliberately off — the same sets as §5.18.** `ENABLE_ADMIN_BOOTSTRAP` is off by design;
+  `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` (`GROUP-release`, owner); `VITE_REASONS_COACH_ENABLED` (`REASONS-coach-release`,
+  owner). Off code constants: `WHATSAPP_ALERTS_ENABLED` (`ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED` (`GROUP-release`, owner)
+  and `REACH_TELEMETRY_ENABLED` (`REACH-dashboard`, owner). The deliberate-off list is unchanged from §5.18:
+  `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`,
+  `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `10926aa89`.** `FREE-credits-card-gate` is done (`freeCreditsLockedFor` at
+  `server/creditCycles.ts:34`, `server/db.ts:6517`); `FREE-credits-card-release` is `owner`; the other rows keep the
+  status §5.18 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`,
+  `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **§0 correction.** The free-allowance row now reads that `FREE-credits-card-gate` is done and the server lock is
+  restored, matching the row and the code; it no longer says the lock is still retired.
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.20 December 28 recount (CEO review stand-in, D-481 focus): no dark switch, 734 commits after §5.19 (D-481)
+
+Recounted on main `3bf6b75e3`, 734 commits after §5.19's `10926aa89`, over the same switch set as §5.11–§5.19 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new row is needed.
+
+- **No switch value changed in these 734 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for `*_ENABLED`/`ENABLE`/`VITE_`/
+  `*_FLAG` assignments adding or flipping `true`/`false` changes no production switch; the four client route flags
+  (`shared/clientRouteFlags.ts:5,7,9,11`: `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`,
+  `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"`
+  (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.19.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED`
+  (`deploy-pages.yml:191`) is `REASONS-coach-release` (owner; the server flag is on), the deliberate hide §5.14
+  records. Off code constants: `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`,
+  owner), `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6301`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `3bf6b75e3`.** `FREE-credits-card-gate` is `done`, `FREE-credits-card-release`
+  is `owner`; the other rows keep the status §5.18 recorded (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc`), `REFERRAL_PACKET_ENABLED`,
+  `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.21 December 28 recount (CEO review stand-in, D-481 focus): no dark switch; seven row notes still called the nine-switch features dark (D-481, D-1505)
+
+Recounted on main `0e3a39628`, 161 commits after §5.20's `3bf6b75e3`, over the same switch set. There is still
+**no switched-off feature without a finishing row or a recorded deliberate-off decision**, and no switch value changed
+in these 161 commits (the diff of `wrangler.jsonc`, `.env.example`, `.github/workflows/deploy-pages.yml`, `shared/`,
+`server/` and `client/src/` for switch assignments is empty).
+
+- **The defect this recount found is in seven board-facing row notes, not in a switch.** `RELEASE-nine-switches`
+  (`2dee7b0a9`, 23 Dec 2026, owner order: "all nine built-but-off features go live") set nine switches `true` in
+  `wrangler.jsonc:114-121` and the client build env, and §5.15 recorded that their owner rows stay open for acceptance
+  proofs and the owner yes, not for a flip that already happened. Seven of those rows still told the queue the switch
+  was off and the flip pending: `PRIVACY-erasure-release` (`0151`: "ERASURE_COMPLETION_ENABLED stays false"),
+  `AGENT-PAY-release` (`0192`: "return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED"), `PUSH-notifications` (`0224`:
+  "WEB_PUSH_ENABLED stays false until …"), `REASONS-coach-release` (`0318`: "REASONS_COACH_ENABLED stays false"),
+  `D-057-referrer-continuity.release` (`0848`: "both creation switches stay false"),
+  `D-057-referrer-continuity.employment-release` (`0849`, `todo`: "switch off until then") and
+  `QA-demo-test-billing-release` (`1120`: "absent from wrangler.jsonc vars"). Every one of those switches is `"true"` in
+  `wrangler.jsonc:114-121` today. Each of the seven row notes now carries a D-1505 correction naming the switch that is
+  already on and what actually remains (the acceptance proof and, where recorded, the owner's conditions); the three
+  titles that named the flip as the action (`0151`, `0192`, `1120`) now state the remaining work. No row status,
+  dependency, ownership or switch changed.
+- **Off in production — unchanged from §5.20.** `ENABLE_ADMIN_BOOTSTRAP` is off by design (`wrangler.jsonc:87`);
+  `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`) are `GROUP-release`
+  (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is `REASONS-coach-release` (owner; the server flag is
+  on), the deliberate hide §5.14 records. Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE` (`shared/planCatalog.ts:99`),
+  `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`), `REFERRER_PURCHASES_ENABLED`
+  (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED` (`server/db.ts:6301`), `HSTS_PRELOAD`
+  (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **Finishing rows.** `FREE-credits-card-release` is `owner` with its D-1259 correction; the other rows keep §5.20's
+  status (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`,
+  `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`,
+  `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` todo).
+
+### 5.22 December 28 recount (CEO review stand-in, D-481 focus): no dark switch, 606 commits after §5.21 (D-481)
+
+Recounted on main `c9e581c35`, 606 commits after §5.21's `0e3a39628`, over the same switch set as §5.11–§5.21 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. There is still **no switched-off feature without a finishing row or a recorded
+deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch value changed in these 606 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for switch assignments adding or
+  flipping `true`/`false` is empty; the only `ENABLED` lines in the diff are test mocks and existing conditional
+  reads. The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`: `WARM_PATH_FINDER_ENABLED`,
+  `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay `true`, and
+  `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.21.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on), the deliberate hide §5.14 records. Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner) and `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6298`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `c9e581c35`.** `FREE-credits-card-gate` is `done`,
+  `FREE-credits-card-release` is `owner` with its D-1259 correction; the other rows keep the status §5.21 recorded
+  (`AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release`
+  todo). All seven D-1505 row-note corrections are still present in their row notes.
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
+  `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.23 December 28 recount (CEO review stand-in, D-481 focus): one dark switch found and registered — the join coverage notice (D-481, D-2700)
+
+Recounted on main `06d365647`, 203 commits after §5.22's `c9e581c35`, over the same switch set as §5.11–§5.22 — the
+`= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts` and every
+`VITE_*` flag the client reads. **One switched-off feature had no finishing row**: the join coverage notice built in
+PR #6451 (`e2f08b198`, commit `a2d792e38`) behind `JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag("JOIN_COVERAGE_NOTICE_ENABLED", false)`
+(`shared/joinCoverageNotice.ts:8`; send path `server/privateReferralRoutes.ts:395-408,1058,1067`; read
+`server/db.ts:820-830`; kind `server/notificationKinds.ts:2`). The key is absent from `wrangler.jsonc`, `.env.example`
+and `src/worker.ts:5-51` `CONTAINER_ENV_KEYS`, so the Worker does not forward a flip to the container; D-2700 registers
+Tier 2 row `JOIN-coverage-notice-release` at `owner` for the owner to read the two sentences, then the passthrough,
+the `wrangler.jsonc` flip, the sandbox proof and the live readback. Open PRs #6498 and #6503 declare the blank
+`.env.example` keys only (the red-main config-contract fix), not a finishing row.
+
+- **No other switch value changed in these 203 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for switch assignments adds only the
+  join-notice flag above (and its test mocks); the four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay
+  `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.22, plus the new switch.** `ENABLE_ADMIN_BOOTSTRAP`
+  is off by design (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and the new `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`,
+  `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note).
+- **Finishing rows — verified on main `06d365647`.** `FREE-credits-card-gate` is `done`,
+  `FREE-credits-card-release` is `owner`; the other finishing rows keep §5.22's status (`AGENT-PAY-release`,
+  `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live` at owner; `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release`
+  todo); the new `JOIN-coverage-notice-release` is `owner` (D-2700).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
+  `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).

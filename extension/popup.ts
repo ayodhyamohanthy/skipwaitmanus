@@ -1,26 +1,36 @@
 import { extensionJobUrlSchema } from "../shared/extensionHandoff";
 import { isProductHost } from "../shared/publicOrigin";
+import { canonicalJobUrl, jobShapedUrl, type JobPostingRead } from "./jobPosting";
 import { popupCopy, localeFor, type PopupCopy } from "./popupCopy";
 
 export const SKIPWAIT_START_URL = "https://skipwait.me/start";
 export const SKIPWAIT_EXPLORE_URL = "https://skipwait.me/explore";
 
-export type ActiveTabInfo = { url?: string };
+export type ActiveTabInfo = { id?: number; url?: string };
 
 export type PopupEnvironment = {
   queryActiveTab: () => Promise<ActiveTabInfo | undefined>;
   createTab: (url: string) => Promise<void>;
   language: () => string;
+  /** Reads the clicked tab's posting through chrome.scripting; absent or null means the page could not be read. */
+  readPage?: (tab: ActiveTabInfo) => Promise<JobPostingRead | null>;
 };
 
 type PopupElements = {
   app: HTMLElement;
   status: HTMLElement;
   job: HTMLElement;
+  jobTitle: HTMLElement;
+  jobMeta: HTMLElement;
   jobUrl: HTMLElement;
   jobNote: HTMLElement;
   fallback: HTMLElement;
   fallbackText: HTMLElement;
+  roles: HTMLElement;
+  rolesLabel: HTMLElement;
+  rolesList: HTMLElement;
+  rolesMore: HTMLElement;
+  anyway: HTMLButtonElement;
   error: HTMLElement;
   errorText: HTMLElement;
   retry: HTMLButtonElement;
@@ -49,10 +59,17 @@ function collectElements(doc: Document): PopupElements {
     app: requiredElement(doc, "app", HTMLElement),
     status: requiredElement(doc, "status", HTMLElement),
     job: requiredElement(doc, "job", HTMLElement),
+    jobTitle: requiredElement(doc, "job-title", HTMLElement),
+    jobMeta: requiredElement(doc, "job-meta", HTMLElement),
     jobUrl: requiredElement(doc, "job-url", HTMLElement),
     jobNote: requiredElement(doc, "job-note", HTMLElement),
     fallback: requiredElement(doc, "fallback", HTMLElement),
     fallbackText: requiredElement(doc, "fallback-text", HTMLElement),
+    roles: requiredElement(doc, "roles", HTMLElement),
+    rolesLabel: requiredElement(doc, "roles-label", HTMLElement),
+    rolesList: requiredElement(doc, "roles-list", HTMLElement),
+    rolesMore: requiredElement(doc, "roles-more", HTMLElement),
+    anyway: requiredElement(doc, "anyway", HTMLButtonElement),
     error: requiredElement(doc, "error", HTMLElement),
     errorText: requiredElement(doc, "error-text", HTMLElement),
     retry: requiredElement(doc, "retry", HTMLButtonElement),
@@ -88,10 +105,16 @@ export function readableJobUrl(rawTabUrl: string | undefined): string | null {
   return parsed.data;
 }
 
+/** The two readable lines the popup shows above the link: role, then company and place. */
+function postingLines(read: JobPostingRead | null): { title: string; meta: string } {
+  if (!read) return { title: "", meta: "" };
+  return { title: read.title, meta: [read.company, read.location].filter(Boolean).join(" · ") };
+}
+
 export function mountPopup(doc: Document, env: PopupEnvironment): PopupController {
   const copy: PopupCopy = popupCopy(env.language());
   const els = collectElements(doc);
-  let sanitizedJobUrl: string | null = null;
+  let handoffUrl: string | null = null;
   let opening = false;
   let opened = false;
   let retryAction: () => Promise<void> = load;
@@ -103,6 +126,7 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
   els.retry.textContent = copy.retry;
   els.privacy.textContent = copy.privacy;
   els.hint.textContent = copy.shortcutHint;
+  els.anyway.textContent = copy.openAnyway;
 
   function setBusy(busy: boolean): void {
     if (busy) els.app.setAttribute("aria-busy", "true");
@@ -112,8 +136,11 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
   function hidePanels(): void {
     els.job.hidden = true;
     els.fallback.hidden = true;
+    els.roles.hidden = true;
+    els.rolesMore.hidden = true;
     els.error.hidden = true;
     els.primary.hidden = true;
+    els.anyway.hidden = true;
     els.search.hidden = true;
     els.hint.hidden = true;
   }
@@ -125,13 +152,18 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
     els.status.textContent = copy.checkingTab;
   }
 
-  function showReady(jobUrl: string, focus: boolean): void {
-    sanitizedJobUrl = jobUrl;
+  function showReady(jobUrl: string, read: JobPostingRead | null, focus: boolean): void {
+    handoffUrl = jobUrl;
+    const { title, meta } = postingLines(read);
     els.app.dataset.state = "ready";
     setBusy(false);
     hidePanels();
     els.status.textContent = copy.jobReady;
     els.job.hidden = false;
+    els.jobTitle.textContent = title;
+    els.jobTitle.hidden = title === "";
+    els.jobMeta.textContent = meta;
+    els.jobMeta.hidden = meta === "";
     els.jobUrl.textContent = previewLabel(jobUrl);
     els.primary.hidden = false;
     els.primary.disabled = false;
@@ -140,8 +172,80 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
     if (focus) els.primary.focus();
   }
 
+  /**
+   * The page is reachable but is not one posting (a jobs list, a home page). Say so instead of opening SkipWait with a
+   * link that cannot resolve, and keep one explicit way forward so a false negative is never a dead end.
+   */
+  function showNotAJob(jobUrl: string, focus: boolean): void {
+    handoffUrl = jobUrl;
+    els.app.dataset.state = "notjob";
+    setBusy(false);
+    hidePanels();
+    els.status.textContent = copy.notAJobStatus;
+    els.fallback.hidden = false;
+    els.fallbackText.textContent = copy.notAJobText;
+    els.anyway.hidden = false;
+    els.anyway.disabled = false;
+    els.search.hidden = false;
+    els.search.textContent = copy.searchLink;
+    els.search.href = SKIPWAIT_EXPLORE_URL;
+    if (focus) els.anyway.focus();
+  }
+
+
+  /**
+   * EXTENSION-role-list (owner, Dec 24 2026): a page that holds many roles is not a dead end. The popup shows the roles
+   * it read off the page, in the page's own order, and sends the one that is picked. The list is capped at six, and the
+   * count in the header is what tells the person the popup read the page rather than the address bar.
+   */
+  function showRoles(read: JobPostingRead, pageUrl: string, focus: boolean): void {
+    handoffUrl = pageUrl;
+    els.app.dataset.state = "roles";
+    setBusy(false);
+    hidePanels();
+    els.status.textContent = `${read.roleCount} ${copy.rolesStatus}`;
+    els.roles.hidden = false;
+    els.rolesLabel.textContent = copy.rolesLabel;
+    els.rolesList.replaceChildren();
+    for (const role of read.roles) {
+      const item = doc.createElement("li");
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.className = "popup__role";
+      const title = doc.createElement("span");
+      title.className = "popup__role-title";
+      title.textContent = role.title;
+      const where = doc.createElement("span");
+      where.className = "popup__role-where";
+      where.textContent = previewLabel(role.url);
+      button.append(title, where);
+      button.addEventListener("click", () => { void openRole(role.url); });
+      item.append(button);
+      els.rolesList.append(item);
+    }
+    const rest = Math.max(0, read.roleCount - read.roles.length);
+    els.rolesMore.hidden = rest === 0;
+    els.rolesMore.textContent = rest === 0 ? "" : `${rest} ${copy.rolesMore}`;
+    // Only when the page holds more roles than the popup shows does the raw link become the way to reach the rest.
+    els.anyway.hidden = rest === 0;
+    els.anyway.disabled = false;
+    els.search.hidden = false;
+    els.search.textContent = copy.searchLink;
+    els.search.href = SKIPWAIT_EXPLORE_URL;
+    if (focus) els.rolesList.querySelector("button")?.focus();
+  }
+
+  async function openRole(url: string): Promise<void> {
+    const admitted = readableJobUrl(canonicalJobUrl(url));
+    if (admitted === null) return;
+    handoffUrl = admitted;
+    opening = false;
+    opened = false;
+    await openSkipWait();
+  }
+
   function showFallback(focus: boolean): void {
-    sanitizedJobUrl = null;
+    handoffUrl = null;
     els.app.dataset.state = "fallback";
     setBusy(false);
     hidePanels();
@@ -167,18 +271,17 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
   }
 
   async function openSkipWait(): Promise<void> {
-    if (opening || opened || sanitizedJobUrl === null) return;
+    if (opening || opened || handoffUrl === null) return;
     opening = true;
     els.app.dataset.state = "opening";
     els.error.hidden = true;
-    els.job.hidden = false;
     els.primary.hidden = false;
     els.primary.disabled = true;
     els.primaryLabel.textContent = copy.openingLabel;
     els.status.textContent = copy.openingLabel;
     setBusy(true);
     try {
-      await env.createTab(extensionHandoffUrl(sanitizedJobUrl));
+      await env.createTab(extensionHandoffUrl(handoffUrl));
       opened = true;
       els.app.dataset.state = "opened";
       els.error.hidden = true;
@@ -211,18 +314,43 @@ export function mountPopup(doc: Document, env: PopupEnvironment): PopupControlle
         showError(copy.tabError, load, true);
         return;
       }
-      const jobUrl = readableJobUrl(tab.url);
-      if (jobUrl === null) {
+      const admitted = readableJobUrl(tab.url);
+      if (admitted === null) {
         showFallback(true);
         return;
       }
-      showReady(jobUrl, true);
+      let read: JobPostingRead | null = null;
+      try {
+        read = (await env.readPage?.(tab)) ?? null;
+      } catch {
+        read = null;
+      }
+      // The page's own canonical address is only used when it stays on this tab's host; canonicalJobUrl checks that,
+      // and the receiver validates whatever comes out of it again.
+      const canonical = canonicalJobUrl(admitted, read?.canonical ?? "");
+      const usable = readableJobUrl(canonical) ?? admitted;
+      // A page that could not be read falls back to the address alone: a posting path or job-id still counts, a list
+      // or home page does not, so a refused script never hides a real posting and never invents one either.
+      const isPosting = read === null ? jobShapedUrl(usable) : read.isJobPosting;
+      if (!isPosting) {
+        if (read !== null && read.roles.length > 0) {
+          showRoles(read, usable, true);
+          return;
+        }
+        showNotAJob(usable, true);
+        return;
+      }
+      showReady(usable, read, true);
     } catch {
       showError(copy.tabError, load, true);
     }
   }
 
   els.primary.addEventListener("click", () => {
+    void openSkipWait();
+  });
+
+  els.anyway.addEventListener("click", () => {
     void openSkipWait();
   });
 

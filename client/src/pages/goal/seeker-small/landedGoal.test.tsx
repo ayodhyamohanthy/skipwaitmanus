@@ -55,7 +55,7 @@ describe("goal landed", () => {
     expect(await screen.findByRole("heading", { name: /Hold the door/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Yes, I will pay it forward/ }));
     expect(await screen.findByRole("heading", { name: /other side of the door/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Flanded");
     // The closing ghost action is referral-only too.
     expect(screen.getByRole("link", { name: "Close my other referral requests" }).getAttribute("href")).toBe("/requests");
     expect(document.body.textContent ?? "").not.toMatch(/\basks?\b/);
@@ -69,6 +69,15 @@ describe("goal landed", () => {
     expect(screen.getByText(/Nothing was lost - your referral requests and this thank-you wait for you/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(document.body.textContent ?? "").not.toMatch(/\basks?\b/);
+  });
+
+  // REQUEST-states-polish: a 503 whose message repeats the title showed "We could not load your referral
+  // requests." twice; the alert must show the title once.
+  it("shows the error title once when the failure message repeats it", async () => {
+    requestsState.fail = true;
+    renderPage();
+    await screen.findByRole("alert");
+    expect(screen.getAllByText("We could not load your referral requests.")).toHaveLength(1);
   });
 
   it("says when the thank-you could not be delivered", async () => {

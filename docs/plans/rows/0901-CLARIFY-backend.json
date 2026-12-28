@@ -1,0 +1,30 @@
+{
+  "id": "CLARIFY-backend",
+  "title": "Pre-accept anonymous 1-question clarification: claim-scoped ask/reply store & routes, zero identity leak, D-060 notification and erasure cleanup (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "clarify-backend",
+  "branch": "agent/queue/clarify-backend",
+  "status": "done",
+  "syncedTo": "D-475",
+  "dependsOn": [
+    "CLARIFY-contracts",
+    "CLARIFY-migration"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/preAcceptQuestionStore.ts",
+    "server/preAcceptQuestionRoutes.ts",
+    "server/preAcceptQuestion.test.ts",
+    "server/privacyErasureSteps.ts",
+    "server/privacyErasureSteps.test.ts",
+    "server/_core/index.ts",
+    "AGENTS.md",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (6)(a). Enforces active claim ownership, two-way blocks, zero credit movement, zero document/name unlock, and 404 while PRE_ACCEPT_QUESTION_ENABLED is false."
+}

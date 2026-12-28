@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-referrer",
+  "title": "W4 /referrer and /referrer/impact workspace",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 1,
+  "lane": "d048-workspace",
+  "branch": "agent/queue/d048-p3-referrer",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-referrer",
+    "ROW20-A",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Referrer.tsx",
+    "client/src/pages/ReferrerImpact.tsx",
+    "client/src/pages/goal/referrer/**",
+    "client/src/pages/referrerGoal.test.tsx",
+    "design/goal-ui/captures/referrer/**"
+  ],
+  "note": "Implementation row from the D-048 referrer packet; flag: goalSurfaceOn('referrer'); no credits pill; referrerSignInHref() only.",
+  "epic": "D-048-p3"
+}

@@ -14,20 +14,32 @@
  * not silently pass a real breach, but it also must not block a branch for a broken tool.
  */
 import { pathToFileURL } from "node:url";
-import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { runQueueGate } from "./queue-gate.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 // D-370 switch; a standalone copy without scripts/sessionPolicy.mjs reads the same test-only variable.
 let MODEL_ROUTES_ENFORCED = globalThis.process?.env?.SKIPWAIT_LEGACY_REVIEW_RULES === "on";
 try { ({ MODEL_ROUTES_ENFORCED } = await import("./sessionPolicy.mjs")); }
 catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
+const ROWS = "docs/plans/rows/";
 const SWITCH_ONLY_LINE_LIMIT = 12;
 const TEST_FILE = /\.test\.tsx?$/;
 const SERVER_OR_SHARED = /^(shared|server)\//;
 
 const git = args => readGitOutput(args);
+
+/** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
+function headTasks() {
+  try {
+    const head = git(["rev-parse", "HEAD"]);
+    return readRowRegisterAt(head)?.tasks ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // D-356 named GPT-6.1 Sol, D-357 added GPT-6 Sol, and D-359 (owner, Nov 18 2026) widened it to every model name that
 // contains GPT or Claude, in any case. A session name is "<model>" or "<model> · <tag>"; the model part never holds "·".
@@ -62,7 +74,7 @@ export const solHoldsTask = (taskId, subjects) => solSessionOf(taskId, subjects)
  */
 export function scopeViolations({ owns = [], changed = [], packet = null, lineCounts = new Map() }) {
   const violations = [];
-  const allowed = path => path === ASSIGNMENTS || (packet !== null && path === packet) || owns.some(entry => ownsMatches(entry, path));
+  const allowed = path => path.startsWith(ROWS) || (packet !== null && path === packet) || owns.some(entry => ownsMatches(entry, path));
   const ownsSharedOrServer = owns.some(entry => SERVER_OR_SHARED.test(ownsEntry(entry).pattern));
 
   for (const path of changed) {
@@ -83,8 +95,11 @@ export function scopeViolations({ owns = [], changed = [], packet = null, lineCo
 
 /** Collect what the branch changed, then judge it. Throws only on its own failure. */
 export function checkBranch(taskId) {
-  const doc = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
-  const tasks = doc.tasks ?? [];
+  const mainSha = git(["rev-parse", "origin/main"]);
+  const doc = readRowRegisterAt(mainSha);
+  if (!doc) throw new Error(`no readable row register at origin/main (${ROWS})`);
+  // QUEUE-row-on-branch: judge a row that arrived on this branch, exactly as if it had landed first.
+  const tasks = tasksWithHeadRows(doc.tasks ?? [], headTasks());
   // CI has no task id in hand, only the branch: match it by the slug the picker already uses.
   const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
   const task = taskId === "--branch"
@@ -127,14 +142,21 @@ async function testIntegrity() {
 }
 
 async function main() {
+  // GATE-test-integrity (D-212, PROCESS-test-integrity-dead): the required typecheck job runs this CLI, so the
+  // test-integrity check must run before the ownership pass-through below returns 0. It passes at once unless
+  // the event is a pull_request. The ownership, review and ten-gate removals of 20 Dec stay removed.
+  const testIntegrityExit = await testIntegrity();
+  if (testIntegrityExit !== 0) return testIntegrityExit;
+  // Founder instruction, 20 Dec 2026: speed, not gates. Ownership enforcement is removed from the merge
+  // path; the judging functions are kept for anything that imports them.
+  console.log("scope-check: ownership enforcement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.");
+  return 0;
   const queueGateExit = runQueueGate();
   if (queueGateExit !== 0) return queueGateExit;
   const reviewGateExit = await reviewGate();
   if (reviewGateExit !== 0) return reviewGateExit;
   const idCheckExit = await idCheck();
   if (idCheckExit !== 0) return idCheckExit;
-  const testIntegrityExit = await testIntegrity();
-  if (testIntegrityExit !== 0) return testIntegrityExit;
 
   const taskId = process.argv[2];
   if (!taskId) {

@@ -6,11 +6,14 @@
 // in an h2 and keeps one commit in the next-step block (section 4 rule 14).
 import { CircleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
+import { apiFetch } from "@/lib/apiFetch";
+import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { seekerPasswordReturnTo, seekerSignInHref } from "@/lib/seekerPasswordReturn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -21,6 +24,11 @@ const OFFLINE_REASON = "You are offline. Your email is kept; send the link when 
 
 export default function GoalForgotPassword() {
   useGoalPageTitle("forgotPassword");
+  const params = new URLSearchParams(useSearch());
+  const referrerIntent = params.get("intent") === "referrer";
+  const returnTo = safeReturnTo(params.get("returnTo"));
+  const seekerReturnTo = seekerPasswordReturnTo(params.get("returnTo"));
+  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : seekerSignInHref(params.get("returnTo"));
   const online = useOnlineStatus();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -35,11 +43,11 @@ export default function GoalForgotPassword() {
     if (!valid || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/forgot", {
+      const response = await apiFetch("/api/auth/password/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify(referrerIntent ? { email: email.trim(), returnTo } : seekerReturnTo ? { email: email.trim(), returnTo: seekerReturnTo } : { email: email.trim() }),
       });
       const payload: unknown = await response.json().catch(() => ({}));
       if (!response.ok) { setError(serverWords(payload, "We could not send the link. Try again.")); return; }
@@ -52,7 +60,7 @@ export default function GoalForgotPassword() {
   }
 
   return (
-    <GoalAuthFrame screen="forgot-password" page="forgot-password" goalLine={GOAL_PAGE.goalLine} back={{ href: "/sign-in", label: "Back to sign in" }}
+    <GoalAuthFrame screen="forgot-password" page="forgot-password" goalLine={GOAL_PAGE.goalLine} back={{ href: signInHref, label: "Back to sign in" }}
       lead={<p>We email a link that lets you set a new password. It works for 1 hour, once.</p>}>
       <div className="mt-8">
         {sent ? (
@@ -60,14 +68,14 @@ export default function GoalForgotPassword() {
             <h2 className="mt-3 text-g-label text-g-ink">Check your email</h2>
             <p className="mt-1 text-g-meta text-g-ink-2">If an account exists for <span className="break-all text-g-ink">{email.trim()}</span>, a reset link is on its way. It works for 1 hour, once.</p>
             <div className="mt-4 grid gap-2">
-              <GoalButton variant="primary" asChild className="w-full"><Link href="/sign-in">Back to sign in</Link></GoalButton>
+              <GoalButton variant="primary" asChild className="w-full"><Link href={signInHref}>Back to sign in</Link></GoalButton>
               <GoalButton variant="ghost" className="w-full" onClick={() => { setSent(false); setError(""); }}>Use a different email</GoalButton>
             </div>
           </GoalNextStep>
         ) : (
-          <GoalNextStep reason="Enter the email you use for SkipWait.">
+          <GoalNextStep reason={referrerIntent ? "Enter the work email you use for SkipWait." : "Enter the email you use for SkipWait."}>
             <form className="mt-4 grid gap-3" onSubmit={send} noValidate>
-              <GoalField label="Account email" htmlFor="forgot-email">
+              <GoalField label={referrerIntent ? "Work email" : "Account email"} htmlFor="forgot-email">
                 <GoalTextInput id="forgot-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" value={email}
                   onChange={event => { setEmail(event.target.value); setError(""); }} />
               </GoalField>

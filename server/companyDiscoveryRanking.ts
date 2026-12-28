@@ -6,7 +6,8 @@ import { discoveredCompanySchema, type DiscoveredCompany } from "../shared/compa
 import { workDomainFor } from "./companyWorkDomain";
 import { normalizeCompanyName, type DiscoveryEntity } from "./companyDiscoverySources";
 
-const COMMONS_FILE_PATH = "https://commons.wikimedia.org/wiki/Special:FilePath/";
+/** PERF-explore-company-logos (D-1220, #4992): logos are served by our own Pages middleware, never hotlinked. */
+const COMPANY_LOGO_PATH = "/company-logo/";
 
 /** Wikidata instance-of (P31) classes that make an entity a company/business in its own right. */
 const COMPANY_TYPE_QIDS = new Set([
@@ -160,10 +161,10 @@ export function operatorDomainOf(entityId: string, entities: Record<string, Disc
   return undefined;
 }
 
-/** The logo URL from the first current P154 statement, if any. */
+/** The same-origin logo path from the first current P154 statement, if any (served by functions/_middleware.ts). */
 export function logoUrlOf(entity: DiscoveryEntity): string | undefined {
   const logo = currentTexts(entity, "P154")[0];
-  return logo ? `${COMMONS_FILE_PATH}${encodeURIComponent(logo)}?width=64` : undefined;
+  return logo ? `${COMPANY_LOGO_PATH}${encodeURIComponent(logo)}` : undefined;
 }
 
 /** Current parent-organisation (P749) item IDs: the parent may be a candidate in the same answer. */

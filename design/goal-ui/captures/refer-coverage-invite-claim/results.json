@@ -1,0 +1,43 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; every external request is blocked.",
+  "sourceCommit": "e4a2094751e5afff40e3ea751212921d5b7e2e7b",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "referrer-company-google",
+      "width": 1280,
+      "path": "/referrer?company=google.com",
+      "bannerText": "Strengthen private coverageA colleague at google.com invited you to verify your work email and choose whether to help. Your name and work email stay private.WhatsAppTelegramEmailLinkedInXMore",
+      "emailHref": "mailto:?subject=Strengthen%20private%20coverage%20at%20google.com&body=If%20you%20work%20at%20google.com%2C%20verify%20a%20work%20email%20and%20choose%20whether%20to%20help%3A%0A%0Ahttp%3A%2F%2F127.0.0.1%3A55559%2Freferrer%3Fcompany%3Dgoogle.com",
+      "demandReads": [],
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "referrer-company-google",
+      "width": 390,
+      "path": "/referrer?company=google.com",
+      "bannerText": "Strengthen private coverageA colleague at google.com invited you to verify your work email and choose whether to help. Your name and work email stay private.WhatsAppTelegramEmailLinkedInXMore",
+      "emailHref": "mailto:?subject=Strengthen%20private%20coverage%20at%20google.com&body=If%20you%20work%20at%20google.com%2C%20verify%20a%20work%20email%20and%20choose%20whether%20to%20help%3A%0A%0Ahttp%3A%2F%2F127.0.0.1%3A55559%2Freferrer%3Fcompany%3Dgoogle.com",
+      "demandReads": [],
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "referrer-google-1280.png",
+      "width": 1280,
+      "height": 900,
+      "horizontalOverflow": 0,
+      "sha256": "86fe6171076ce3bcb7c7cdb1d8fc82d22fc12463fc7498ea6f899f427754332d"
+    },
+    {
+      "name": "referrer-google-390.png",
+      "width": 390,
+      "height": 1042,
+      "horizontalOverflow": 0,
+      "sha256": "10a67361b5ea3c66b6312b8287536f609ad6aba7f6c0d7ef57420b4856851b58"
+    }
+  ]
+}

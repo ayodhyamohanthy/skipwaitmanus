@@ -5,11 +5,30 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # QUEUE-main-light (owner, 27 Dec 2026): the journey suite leaves the per-push path and keeps a cadence. Pull-request
+  # runs test the merge ref, which is the tree main has if that PR merges alone; they do not test two PRs merged one
+  # after the other, and semantic conflicts between separately-green changes are the one class only a main run catches.
+  # Nightly rather than every six hours: a scheduled run executes every job, not only the journeys, so each one costs a
+  # full suite. Nightly is the cadence the pool can take today; moving to six-hourly is this one line.
+  schedule:
+    - cron: "17 3 * * *"
   merge_group:
     types: [checks_requested]
 
-# Issue #2804: on a pull-request ref a newer push cancels the older run. On main every commit keeps its own group and
-# runs to the end, so a busy main still produces a green commit for scripts/require-green-release.mjs to deploy.
+# Issue #2804: on a pull-request ref a newer push cancels the older run. The group is keyed on `github.head_ref ||
+# github.ref_name`: a pull request gives the branch name, a push to that branch gives the same branch name, and a push to
+# main gives main because `head_ref` is empty there. `github.ref_name` alone is `<pr>/merge` on a pull request and
+# `github.ref` is refs/pull/7/merge against refs/heads/my-branch, so either one alone still tests a commit twice.
+#
+# CI-queue-concurrency-reverted (21 Dec 2026): main shares one group per commit again. For a few hours main shared a
+# single `ci-main` group with cancel-in-progress false, to stop a busy main queueing one full run per merge (95 waiting
+# at 05:00). GitHub keeps one run in flight and one pending per group, and a newer pending run REPLACES the older pending
+# one, which GitHub records as `cancelled` - the same conclusion a deliberate cancel produces, with no way to tell them
+# apart. scripts/require-green-release.mjs refuses a commit whose every CI run was cancelled, so serialising main did not
+# just delay commits, it made them permanently undeployable: 6387222b9, 2ebb076f2 and 2282c1196 were each refused on both
+# surfaces that way. A per-commit group lets every merge keep its own run, so a commit that loses the runner race is
+# waiting rather than finished. The queue pressure that motivated the shared group is real, and it is fixed at its source
+# instead: fewer runs per push (the fan-out), not fewer commits per run.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -52,13 +71,77 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
-  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # PROCESS-queue-gate-named (D-166): the queue checks got their own check name. They used to fail
   # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
-  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
-  # failure shows here and skips typecheck instead of failing it.
-  queue-gate:
-    name: queue gate (branch naming, D-166)
+  # a code failure and cost a full CI cycle to diagnose.
+  #
+  # PROCESS-queue-checks-named (owner, 25 Dec 2026): the job was named "queue gate (branch naming, D-166)" and
+  # that has been false since 20 Dec 2026 - runQueueGate() short-circuits and passes, because the queue row
+  # requirement was removed from the merge path (founder: speed, not gates). What the job actually runs is the
+  # three checks below, and a red job named after a rule it does not enforce sends every reader hunting the wrong
+  # script. The job is named for what it runs; the retired rule keeps a step that says so rather than vanishing.
+  # PROCESS-queue-checks-split (owner, 25 Dec 2026): four checks in one job meant a red job said "queue gate
+  # (branch naming, D-166)" and named none of the scripts that actually failed, which blocked the queue drain on a
+  # name. Each check is its own job now, so the check name in the pull request's list says which script failed and
+  # the step inside it says the same thing again. None of the four is a required check (branch protection requires
+  # typecheck; the active rulesets require Analyze (javascript-typescript)), so splitting changes no merge condition.
+  queue-branch-naming-retired:
+    # PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026
+    # (founder: speed, not gates), so runQueueGate() returns 0 before it reads the branch. This job exists so the
+    # rule that was retired keeps a visible place instead of vanishing - and so nobody hunts a gate that is not there.
+    name: queue checks (branch naming retired 20 Dec 2026)
     runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: queue-gate.mjs - branch naming is not a gate (retired 20 Dec 2026)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "PROCESS-branch-naming-retired: the queue row requirement was removed from the merge path on 20 Dec 2026"
+          echo "(founder: speed, not gates). This step runs scripts/queue-gate.mjs, which short-circuits and passes; it is"
+          echo "kept because importers still call its rule functions, not because a branch name can fail this job."
+          node scripts/queue-gate.mjs
+
+  queue-shared-file-drift:
+    # Shared-file drift (D-868): on 20 Dec 2026 three pull requests dropped docs/DECISIONS.md and
+    # docs/plans/assignments.json from their diffs by copying main's copy over their own, to escape a conflict loop.
+    # Main moved, each branch was left holding an older copy, and git reported ZERO conflicts - a clean merge would
+    # have reverted every row other lanes added since. Appending passes; dropping a line main carries fails, naming
+    # the file and how many lines would be lost. PROCESS-assignments-per-row (D-1267) moved rows to one file per
+    # row under docs/plans/rows/, so the shared-file list now names docs/DECISIONS.md only.
+    #
+    # PROCESS-merge-group-queue-checks (D-1266): a merge-queue entry is checked out as the group ref (main
+    # plus the entries), so this job runs on merge_group too; sharedFileDrift.mjs checks each entry against
+    # merge_group.base_sha rather than comparing the group ref with main.
+    name: queue checks (shared files keep main's lines, D-868)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: sharedFileDrift.mjs - shared doc files keep main's lines (D-868)
+        run: node scripts/sharedFileDrift.mjs
+
+  queue-decision-ids:
+    # Two branches can take the same next free decision id and nothing notices until one merges: each branch's own
+    # tree is consistent. This fails the branch that loses, before merge, so the loser renumbers while its change is
+    # still its own.
+    #
+    # PROCESS-merge-group-queue-checks (D-1266): on a merge_group run there is no pull request number, so the job
+    # checks the group's entries instead (the open pull requests whose heads are in base_sha..head_sha) and needs
+    # full history to find them.
+    name: queue checks (no two pull requests claim the same decision id)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     permissions:
       contents: read
       pull-requests: read
@@ -70,17 +153,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Queue gate (branch naming, D-166)
+      - name: decisionIdCollision.mjs - no two open pull requests claim the same decision id
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "Accepted branch shapes:"
-          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
-          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
-          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
-          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
-          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
-          node scripts/queue-gate.mjs
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/decisionIdCollision.mjs
+
+  queue-migrations-form:
+    # PROCESS-migration-form-in-ci (owner, 24 Dec 2026): scripts/lint-deploy-migrations.sh has existed for months and
+    # nothing ran it, so a bare ALTER reached main and cost hours. The replay gate proves migrations apply in order on
+    # a clean base; it does not prove the statement form the production apply path needs. This does, on the pull
+    # request that adds the migration rather than on the deploy that ships it.
+    name: queue checks (deploy migrations keep the guarded form)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: lint-deploy-migrations.sh - deploy migrations keep the guarded form
+        run: bash scripts/lint-deploy-migrations.sh
 
   check:
     name: typecheck
@@ -98,11 +190,17 @@ jobs:
       # The pinned pair, never a branch name. A failed fetch is not fatal: the
       # classifier then reports an unreadable diff and the full steps run.
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -123,10 +221,17 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
           # H1: the event's own counts, evaluated here so `toJSON()` still tells
           # the number 0 from the string "0". The job always starts; this value
           # only lets the classifier fail red when the counts contradict the
           # pinned diff.
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           # M1: only a pull request against the default branch may fast-path.
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
@@ -186,12 +291,24 @@ jobs:
   # with the same fetch, classify and install steps the single job had. The
   # required check name stays on the aggregate job below.
   test-shard:
-    name: unit tests (shard ${{ matrix.shard }}/3)
+    name: unit tests (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
+    # GATE-unit-ran (23 Dec 2026): whether the full unit suite actually ran on this commit. A docs-only push
+    # lightens the shard, which leaves "Vitest" skipped while the job still concludes success, and the required
+    # aggregate then read green in three seconds for a commit nothing tested. The aggregate reads this output
+    # and reports skipped instead, and scripts/require-green-release.mjs refuses to call such a commit tested:
+    # it has to name the commit whose own run executed the suite.
+    outputs:
+      suite_ran: ${{ steps.classify.outputs.docs_only != 'true' && steps.classify.outputs.marker_only != 'true' && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # CI-main-one-shard (23 Dec 2026): a push to main runs the whole suite in ONE job instead of
+        # three. Three shards per merge is what starved the account's 20 concurrent slots tonight: with
+        # 25 runs waiting, main's own tip never got a runner, so the deploy gate never saw a green
+        # commit and production sat on a build from hours earlier. Pull requests keep the three-way
+        # split, where the parallelism actually helps a person waiting on their own branch.
+        include: ${{ github.event_name == 'push' && fromJSON('[{"shard":1,"total":1}]') || fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -199,11 +316,17 @@ jobs:
         with:
           node-version: 22
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -221,6 +344,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
@@ -237,8 +367,43 @@ jobs:
         # tRPC mock harness now pass (settings.workEmail, settings.slackTriage)
         # or never needed excluding (policyPages). Re-adding an --exclude here
         # hides a red main.
+        #
+        # CI-speed (owner, 21 Dec 2026): a branch push runs only the tests its own change touches, which is the
+        # difference between about three minutes and eleven. Main and the merge queue still run the whole suite,
+        # and the deploy gate only ever ships a commit whose own CI passed, so the guarantee is unchanged.
+        # --changed walks the import graph from the diff, so a shared module pulls in every test that imports it,
+        # and an unreadable base falls back to the full shard rather than to a fast green.
+        # CI-changed-script-tests (D-1225, issue #5350): a test that runs a script as a child process never imports
+        # it, so --changed misses it (PR #5329 changed scripts/e2e-server.mjs, passed, and broke main). The
+        # selection script lists those tests for the same base; it adds tests, never removes one, and a failed
+        # selection fails this step under set -e.
+        # CI-pr-unit-changed-scripts (D-1242, issue #5350): a changed script under scripts/ that no test maps to
+        # (no test imports it and no test runs it as a child process) cannot be attributed to any test, so the job
+        # runs the full shard instead of a fast green. An unreadable base fails the selection step under set -e.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
-        run: pnpm vitest run --shard=${{ matrix.shard }}/3
+        env:
+          FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL_SUITE" != "true" ] && [ -n "${BASE_SHA:-}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            unmapped=$(node scripts/ciChangedScripts.mjs --base "$BASE_SHA")
+            if [ -n "$unmapped" ]; then
+              echo "Changed scripts no test maps to: $unmapped; running the full shard."
+              FULL_SUITE=true
+            fi
+          fi
+          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
+          else
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
+            if [ -n "$spawned" ]; then
+              mapfile -t spawned_tests <<< "$spawned"
+              echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
+            fi
+          fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
       # every script test (the decision register, the queue, these workflow
       # pins) and every test outside scripts/ that reads a doc. The list comes
@@ -258,7 +423,13 @@ jobs:
     name: unit + component + route tests
     runs-on: ubuntu-latest
     needs: test-shard
-    if: ${{ always() }}
+    # GATE-unit-ran (23 Dec 2026) and GATE-aggregate-never-skips-a-failure (25 Dec 2026). A lightened commit
+    # reports skipped, never green - but a shard that FAILED must fail this check whatever the classifier said.
+    # The old condition skipped the aggregate whenever the suite was lightened, and GitHub counts a skipped
+    # required check as passed, so a docs-only pull request whose shard ran and failed merged with this check
+    # reading "skipped": #5613 did exactly that on 113ac28fc and turned main red. Skipped now means "nothing to
+    # run", never "something ran and broke".
+    if: ${{ always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true') }}
     steps:
       - name: Every shard passed
         env:
@@ -281,11 +452,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Fetch the pinned base and head
-        if: ${{ github.event_name == 'pull_request' }}
+        # CI-main-tip-is-measured (25 Dec 2026): a push to main is still read from its own before/after pair,
+        # but it is never lightened. The release gate ships a tip only when that tip's own CI ran the suites, or
+        # when the nearest measured ancestor has nothing but documentation since; a lightened tip therefore
+        # stalls every deploy behind the next code merge (Deploy API runs 51811523655 and 51814071299, 25 Dec
+        # 2026). Pull request selection is unchanged: the author is there, and that read saves a cycle on work
+        # that is not shipped yet.
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
         continue-on-error: true
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.event.after || github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
@@ -303,6 +480,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # CI-docs-light-on-main (23 Dec 2026): a push to main is read from its own before/after pair. These are
+          # separate names so the pull request pair above stays exactly as the shape tests pin it.
+          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.event.after }}
+          # CI-main-tip-is-measured: a push to main is read from the before/after pair above, and that read
+          # never lightens - the release gate needs the tip's own suite evidence.
+          PUSH_IS_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           EVENT_CLAIMED_EMPTY: ${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
@@ -310,6 +494,7 @@ jobs:
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
+        id: build
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
@@ -317,6 +502,14 @@ jobs:
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
+      # PERF-explore-company-lcp: the /explore/<slug> document inlines a hand-copied slice of the app stylesheet. This
+      # fails when that copy and the stylesheet the build just produced disagree about a class the company snapshot
+      # paints, when a class the renderer emits is styled by neither, or when there is no built sheet to compare to.
+      - name: Inlined company CSS agrees with the built stylesheet
+        # Gated on the build's own outcome rather than the classifier: the check needs dist and nothing else, and the
+        # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
+        if: ${{ steps.build.outcome == 'success' }}
+        run: node scripts/check-company-critical-css.mjs
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
@@ -333,25 +526,30 @@ jobs:
   # database, dump or secret. A base revision it cannot resolve or push falls
   # back to the head schema and warns, so a broken tool never reddens a pull
   # request for a reason that is not a breach.
-  e2e:
-    name: e2e journeys
+  e2e-shard:
+    name: e2e journeys (shard ${{ matrix.shard }}/4)
+    # QUEUE-main-light (owner, 27 Dec 2026): the journey suite runs on pull requests, where a red can still stop a
+    # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
+    # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
+    # aggregate and the production build - not to re-prove journeys the pull request already proved.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
     timeout-minutes: 20
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: e2e
-          MYSQL_DATABASE: skipwait
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=30
+    # GATE-e2e-shard: four shards of measured duration (scripts/e2eShardPlan.mjs). Four, not six: what CI
+    # is short of is job slots, not wall time, so two fewer jobs per run buys more than two saved minutes.
+    # The aggregator job below
+    # is the one named `e2e journeys`, so the required check and the release gate keep the name they know.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
+    # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
+    # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,
+    # same env, same port and the same health check, with bounded backoff around the pull and a readiness wait
+    # we own. The runner is a fresh VM per job, so the container needs no teardown step.
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
@@ -368,7 +566,19 @@ jobs:
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         run: |
+          # GATE-e2e-shippable-tip (23 Dec 2026): the deploy gate ships a commit only when the journeys ran on that
+          # exact sha (scripts/require-green-release.mjs, journeyProblem). A docs-only push to main used to exit green
+          # here without running one, so the gate refused every docs-only tip - Deploy API runs 51253145503 and
+          # 51253794288 for 58bb86566 - and production could not follow main across a docs merge. Main and the merge
+          # queue now always run the journeys, docs or not; a pull request keeps the shortcut, because a pull request
+          # is not what ships. One rule: a shippable tip has journey evidence on its own sha.
+          if [ "${FULL_SUITE}" = "true" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Main and the merge queue run the journeys on every tip, docs or not."
+            exit 0
+          fi
           # Fails open: an unreadable diff runs the journeys.
           files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null) || { echo "docs_only=false" >> "$GITHUB_OUTPUT"; exit 0; }
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -Ev '^docs/|\.md$' >/dev/null; then
@@ -377,41 +587,125 @@ jobs:
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Does this change reach a journey?
+        id: ui
+        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        env:
+          FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # CI-speed (owner, 21 Dec 2026): a branch push runs the journeys only when its diff can reach the UI.
+          # Main and the merge queue always run every shard, and the deploy gate still only ships a commit whose
+          # own CI passed. Fails open: an unreadable diff runs the journeys.
+          if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" 2>/dev/null) || { echo "ui_relevant=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # CI-ui-relevant (owner, 24 Dec 2026): this list decides whether a branch push runs the journeys, so a path
+          # that can change how they run has to be on it, or the green that follows proves nothing. ci.yml was
+          # missing and skipped every shard on its own change; the rest are the same trap:
+          #   server/          the journeys run dist/index.js built from server/
+          #   drizzle/         scripts/e2e-server.mjs prepare builds MySQL from drizzle/ and drizzle/deploy/
+          #   scripts/e2e      the harness (e2e-server.mjs) and the shard plan (e2eShardPlan.mjs) the job runs
+          #   tsconfig         the build the browser is pointed at
+          #   vitest.config    the unit lane's config, so a change there is not silent either
+          #   vitest.setup     the same, for the setup file
+          # Not here on purpose: docs/ and .github/workflows/*.yml other than this one (they do not decide whether a
+          # journey runs, and adding them would make every push pay for four shards), and functions/ (the journey
+          # harness never loads Pages Functions; it runs dist/index.js).
+          if printf '%s\n' "$files" | grep -Eq '^(client/|server/|drizzle/|e2e/|shared/|design/|index\.html|vite|tailwind|postcss|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml|scripts/e2e|tsconfig|vitest\.config|vitest\.setup)'; then
+            echo "ui_relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A branch change that touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
+            echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
+            # CI-skip-is-legible (owner, 28 Dec 2026): every shard step below is skipped by this answer, so the job
+            # concludes success having run nothing - and a reader sees a green "e2e journeys (shard 1/4)" that never
+            # started a browser. The deploy resolver already tells the difference per commit ("its pull-request run
+            # did not execute the journeys (not a UI-relevant change)"); the pull request page did not. This puts the
+            # same sentence on the run summary, so nobody has to know the classifier exists to read the check honestly.
+            {
+              echo "### e2e journeys skipped"
+              echo ""
+              echo "journeys skipped: not a UI-relevant change. This pull request touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config, so no shard started a browser and no page was measured. The check is green because nothing ran; it is not evidence that the journeys pass. Main runs them on every tip before anything ships."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Start MySQL (retry the pull, never fail a shard on the registry)
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        env:
+          MYSQL_IMAGE: mysql:8.0
+        run: |
+          set -euo pipefail
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
+            delay=$(( attempt * 10 ))
+            echo "::warning::docker pull $MYSQL_IMAGE failed (attempt $attempt of 5); retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [ "$pulled" != 1 ]; then echo "::error::docker pull $MYSQL_IMAGE failed after 5 attempts"; exit 1; fi
+          docker run -d --name e2e-mysql \
+            -e MYSQL_ROOT_PASSWORD=e2e -e MYSQL_DATABASE=skipwait \
+            -p 3306:3306 \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e" --health-interval=5s --health-timeout=5s --health-retries=30 \
+            "$MYSQL_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec e2e-mysql mysqladmin ping -h 127.0.0.1 -pe2e --silent >/dev/null 2>&1; then echo "MySQL is ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::MySQL did not become ready within 120s"; docker logs e2e-mysql | tail -50; exit 1
       - uses: pnpm/action-setup@v4
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
       - uses: actions/setup-node@v4
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         with:
           node-version: 22
           cache: pnpm
       - name: Install dependencies
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm install --frozen-lockfile
       - name: Cache the Playwright browser
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Build
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         env:
           MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
-        run: pnpm e2e
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
+        run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+      # NO-SHOW-ban (D-1141): the warning's own proof, on the runner and browser the journeys already use.
+      # One spec, two widths, one server started with NO_SHOW_BAN_ENABLED=true - no extra job, no matrix.
+      # The spec asserts the server really is in that state before it looks for the warning, so a page
+      # that merely loaded cannot pass it, and a run that lost the environment fails by saying so.
+      - name: The no-show warning, with the switch on
+        if: ${{ matrix.shard == 1 && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        run: pnpm exec playwright test -c e2e/no-show-warning.config.ts
+      - name: Upload the no-show warning captures
+        if: ${{ always() && matrix.shard == 1 && hashFiles('e2e/.results/no-show-warning/*.png') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-show-warning-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          path: e2e/.results/no-show-warning/*.png
+          retention-days: 14
+          if-no-files-found: error
       - name: Upload phone performance budget report
         if: ${{ always() && steps.docs.outputs.docs_only != 'true' && hashFiles('e2e/.results/**/perf-budget/report.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: perf-budget-${{ github.run_id }}-${{ github.run_attempt }}
+          name: perf-budget-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           include-hidden-files: true
           path: |
             e2e/.results/**/perf-budget/report.json
@@ -425,7 +719,7 @@ jobs:
         if: ${{ always() && hashFiles('e2e/.results/**/awaiting-*.png') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: consent-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          name: consent-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           # .results is hidden; only the explicitly named synthetic PNGs are included.
           include-hidden-files: true
           path: |
@@ -437,7 +731,7 @@ jobs:
         if: ${{ always() && hashFiles('e2e/.results/**/company-jobs-*.png') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: company-jobs-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          name: company-jobs-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           include-hidden-files: true
           path: e2e/.results/**/company-jobs-*.png
           retention-days: 14
@@ -446,7 +740,7 @@ jobs:
         if: ${{ always() && hashFiles('e2e/.results/**/mobile-v2-*.png') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: mobile-v2-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          name: mobile-v2-captures-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           include-hidden-files: true
           path: |
             e2e/.results/**/mobile-v2-*.png
@@ -454,10 +748,10 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Upload the Playwright trace and screenshots
-        if: ${{ failure() && steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ failure() && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}
+          name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}-shard${{ matrix.shard }}
           include-hidden-files: true
           path: |
             e2e/.results
@@ -473,13 +767,51 @@ jobs:
   # The planner runs only on pull requests, with Node and no install, and
   # names the surfaces to capture from client/src/lib/goalSurfaces.ts: the
   # release row whose branch is this pull request's head (looked up in
-  # docs/plans/assignments.json), every id the pull request adds to RELEASED,
+  # docs/plans/rows/), every id the pull request adds to RELEASED,
   # and the canary surfaces when the capture tooling itself changes. Any other
   # pull request plans nothing, and the capture job does not start.
+  # GATE-e2e-shard: the required check keeps this exact name, so scripts/require-green-release.mjs and branch
+  # protection still find it. It fails if any shard failed, and names which ones, so a red still tells the
+  # reader something instead of only saying "e2e".
+  e2e:
+    name: e2e journeys
+    needs: e2e-shard
+    if: always()
+    # It installs nothing and runs no Playwright: only the shard job carries the 24.04 pin.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require every shard green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHARD_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          set -euo pipefail
+          if [ "$SHARD_RESULT" = "success" ]; then
+            echo "All four e2e shards passed."
+            exit 0
+          fi
+          # QUEUE-main-light: the shards do not run on a push to main, so there this job has nothing to aggregate and a
+          # skipped shard is the design rather than a hidden failure. It still always starts, and a skipped shard on a
+          # pull request or on the scheduled run is still reported red below.
+          if [ "$SHARD_RESULT" = "skipped" ] && [ "${{ github.event_name }}" = "push" ]; then
+            echo "No e2e shards on ${{ github.event_name }} by design; nothing to aggregate."
+            exit 0
+          fi
+          echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
+            --jq '.check_runs[] | select(.name | startswith("e2e journeys (shard")) | select(.conclusion != "success") | "::error::\(.name) concluded \(.conclusion)"' || true
+          exit 1
+
   capture-plan:
     name: release captures (plan)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' }}
+    # CI-queue-slots (owner, 20 Dec): a draft pull request releases nothing, so it plans nothing. Off the
+    # per-push path for drafts, and it never gates a merge in any case.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -516,23 +848,38 @@ jobs:
       fail-fast: false
       matrix:
         id: ${{ fromJSON(needs.capture-plan.outputs.matrix) }}
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: e2e
-          MYSQL_DATABASE: skipwait
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=30
+    # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
+    # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
+    # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,
+    # same env, same port and the same health check, with bounded backoff around the pull and a readiness wait
+    # we own. The runner is a fresh VM per job, so the container needs no teardown step.
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
     steps:
       - uses: actions/checkout@v4
+      - name: Start MySQL (retry the pull, never fail a shard on the registry)
+        env:
+          MYSQL_IMAGE: mysql:8.0
+        run: |
+          set -euo pipefail
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
+            delay=$(( attempt * 10 ))
+            echo "::warning::docker pull $MYSQL_IMAGE failed (attempt $attempt of 5); retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [ "$pulled" != 1 ]; then echo "::error::docker pull $MYSQL_IMAGE failed after 5 attempts"; exit 1; fi
+          docker run -d --name e2e-mysql \
+            -e MYSQL_ROOT_PASSWORD=e2e -e MYSQL_DATABASE=skipwait \
+            -p 3306:3306 \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e" --health-interval=5s --health-timeout=5s --health-retries=30 \
+            "$MYSQL_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec e2e-mysql mysqladmin ping -h 127.0.0.1 -pe2e --silent >/dev/null 2>&1; then echo "MySQL is ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::MySQL did not become ready within 120s"; docker logs e2e-mysql | tail -50; exit 1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

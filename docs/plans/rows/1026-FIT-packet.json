@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/DESK-strategy.md",
+  "syncedTo": "D-553",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "priority": "P1",
+  "priorityBy": "D-553",
+  "id": "FIT-packet",
+  "tier": 2,
+  "title": "Fit packet: the referrer's review card shows verified versus claimed facts and an honest role match, for a 30-second decision (D-553)",
+  "lane": "fit-packet",
+  "branch": "agent/queue/fit-packet",
+  "owns": [
+    "client/src/components/referrer-review/",
+    "shared/fitPacket.ts",
+    "shared/fitPacket.test.ts",
+    "server/fitPacket.ts",
+    "server/fitPacket.test.ts",
+    "docs/plans/DESK-strategy.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-553, packet docs/plans/DESK-strategy.md. Deterministic role match that says only what it measures (with FIRSTVISIT-fit-honest); verified vs claimed; honest vouch (REFER-honest-vouch) unchanged; no invented score, no ranking (D-006, D-040, D-176). Add the review page mount path to owns in the same change if needed. 1280/390 captures and live check (D-547)."
+}

@@ -1,0 +1,28 @@
+{
+  "id": "D-093.runtime",
+  "title": "i18n runtime (D-093): content.json as the English catalogue, partial locale files with English fallback, Intl.PluralRules plurals, the language store and account sync, CI fallback-share report",
+  "row": "D-093",
+  "packet": "docs/plans/D-093-language.md",
+  "tier": 2,
+  "lane": "i18n-runtime",
+  "branch": "agent/queue/d093-runtime",
+  "status": "done",
+  "syncedTo": "D-275",
+  "epic": "D-093-language",
+  "dependsOn": [
+    "D-093.capture"
+  ],
+  "owns": [
+    "shared/i18n/catalog.ts",
+    "shared/i18n/catalog.test.ts",
+    "shared/i18n/locales/**",
+    "client/src/lib/i18n.ts",
+    "client/src/lib/i18n.test.ts",
+    "client/src/lib/useLanguageSync.ts",
+    "client/src/lib/useLanguageSync.test.ts",
+    "scripts/i18n-coverage.mjs",
+    "scripts/i18nCoverage.test.ts",
+    "client/src/App.tsx (switch only)"
+  ],
+  "note": "D-093 packet §5.3. No new dependency. Formatting stays on the device locale (device.ts unchanged). Signed-out choice wins until the account has one; never from country, company, email domain or billing region."
+}

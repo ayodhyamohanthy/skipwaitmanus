@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { inboxUnreadCount, updateAppBadge } from "./appBadge";
+import { INSTALL_SUCCESS_EVENT, inboxUnreadCount, notifyInstallSuccess, takePendingInstallSuccess, updateAppBadge } from "./appBadge";
 
 describe("installed app unread badge", () => {
   it("sets the actual count and preserves the native receiver", async () => {
@@ -26,5 +26,20 @@ describe("installed app unread badge", () => {
   it("counts message unread values, deduplicating a thread across lists", () => {
     expect(inboxUnreadCount([{ id: 1, unreadMessageCount: 3 }, { id: 2, unreadMessageCount: 1 }], [{ id: 1, unreadMessageCount: 3 }])).toBe(4);
     expect(inboxUnreadCount([], [])).toBe(0);
+  });
+});
+
+describe("a referral success waiting for the install prompt (#5167, D-1179)", () => {
+  it("is kept until the prompt takes it, and taken only once", () => {
+    const page = new EventTarget(); vi.stubGlobal("window", page);
+    try {
+      takePendingInstallSuccess();
+      expect(takePendingInstallSuccess()).toBe(false);
+      const listener = vi.fn(); page.addEventListener(INSTALL_SUCCESS_EVENT, listener);
+      notifyInstallSuccess();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(takePendingInstallSuccess()).toBe(true);
+      expect(takePendingInstallSuccess()).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

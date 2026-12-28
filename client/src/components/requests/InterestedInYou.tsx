@@ -174,7 +174,7 @@ export function InterestedInYou({ getToken, enabled = OPEN_TO_REFERRALS_ENABLED,
         <fieldset className="grid gap-2">
           <legend className="text-g-label text-g-ink">Choose a resume</legend>
           {(inbox?.resumes ?? []).length === 0 ? (
-            <p className="text-g-meta text-g-ink-2">Add a resume before accepting this interest. <a href="/onboarding" className="text-g-ink underline underline-offset-2">Finish setup</a></p>
+            <p className="text-g-meta text-g-ink-2">Add a resume before accepting this interest. <a href="/onboarding" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-2">Finish setup</a></p>
           ) : (
             <div className="grid gap-2">
               {(inbox?.resumes ?? []).map(resume => (
@@ -210,7 +210,7 @@ export function InterestedInYou({ getToken, enabled = OPEN_TO_REFERRALS_ENABLED,
             quote.cost === 1 ? (
               <span>
                 This request uses <strong className="font-semibold text-g-ink">1 referral</strong>. You have {quote.totalAvailable} available.
-                {quote.shortfall > 0 ? <> You don’t have one available right now. <a href="/plans" className="text-g-ink underline underline-offset-2">See plans</a></> : null}
+                {quote.shortfall > 0 ? <> You don’t have one available right now. <a href="/plans" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-2">See plans</a></> : null}
               </span>
             ) : (
               <span>No referral charge is shown for this request right now. If the price changes, we ask before sending.</span>

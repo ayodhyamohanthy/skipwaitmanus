@@ -1,0 +1,438 @@
+{
+  "synthetic": true,
+  "phase": "after",
+  "samples": [
+    {
+      "scenario": "matched",
+      "width": 1280,
+      "height": 900,
+      "cohort": "1 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "50%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "summaryMs": 879,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "recheck": {
+        "newGets": 1,
+        "cohort": "0 of 2 observed signed-in accounts sent a request",
+        "rates": [
+          "0%"
+        ]
+      },
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 390,
+      "height": 844,
+      "cohort": "1 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "50%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "summaryMs": 825,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "recheck": {
+        "newGets": 1,
+        "cohort": "0 of 2 observed signed-in accounts sent a request",
+        "rates": [
+          "0%"
+        ]
+      },
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 360,
+      "height": 780,
+      "cohort": "1 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "50%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "summaryMs": 838,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "recheck": {
+        "newGets": 1,
+        "cohort": "0 of 2 observed signed-in accounts sent a request",
+        "rates": [
+          "0%"
+        ]
+      },
+      "errors": 0
+    },
+    {
+      "scenario": "matched",
+      "width": 320,
+      "height": 700,
+      "cohort": "1 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "50%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "summaryMs": 826,
+      "axe": {
+        "fails": [],
+        "findings": []
+      },
+      "recheck": {
+        "newGets": 1,
+        "cohort": "0 of 2 observed signed-in accounts sent a request",
+        "rates": [
+          "0%"
+        ]
+      },
+      "errors": 0
+    },
+    {
+      "scenario": "legacy",
+      "width": 1280,
+      "height": 900,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "legacy",
+      "width": 390,
+      "height": 844,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "legacy",
+      "width": 360,
+      "height": 780,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "legacy",
+      "width": 320,
+      "height": 700,
+      "cohort": null,
+      "rates": [],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "empty",
+      "width": 1280,
+      "height": 900,
+      "cohort": null,
+      "rates": [],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "empty",
+      "width": 390,
+      "height": 844,
+      "cohort": null,
+      "rates": [],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "empty",
+      "width": 360,
+      "height": 780,
+      "cohort": null,
+      "rates": [],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "empty",
+      "width": 320,
+      "height": 700,
+      "cohort": null,
+      "rates": [],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "zero",
+      "width": 1280,
+      "height": 900,
+      "cohort": "0 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "0%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "zero",
+      "width": 390,
+      "height": 844,
+      "cohort": "0 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "0%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "zero",
+      "width": 360,
+      "height": 780,
+      "cohort": "0 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "0%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    },
+    {
+      "scenario": "zero",
+      "width": 320,
+      "height": 700,
+      "cohort": "0 of 2 observed signed-in accounts sent a request",
+      "rates": [
+        "0%"
+      ],
+      "signedIn": [
+        "2",
+        "—"
+      ],
+      "requestSent": [
+        "2",
+        "—"
+      ],
+      "documentOverflow": 0,
+      "panelOverflow": 0,
+      "tablePan": 0,
+      "tableOverflowPx": [
+        0,
+        0,
+        0
+      ],
+      "primaryActions": 1,
+      "clippedText": 0,
+      "errors": 0
+    }
+  ]
+}

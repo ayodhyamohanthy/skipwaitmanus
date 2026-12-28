@@ -1,0 +1,23 @@
+{
+  "id": "ADMIN-instrumentation-health-window",
+  "title": "The admin flow-health Instrumentation health counts (uploadedDocuments, recordedFailures, moneyRequestsDetected) come from a sample of the newest 1,000 operationalActivityLogs rows of any action with no time window, so as the log grows each count silently shrinks and can read zero while uploads or chat money-request flags continue (D-018, D-054, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-instrumentation-health-window.md",
+  "tier": 2,
+  "lane": "admin-instrumentation-health-window",
+  "branch": "agent/queue/admin-instrumentation-health-window",
+  "status": "done",
+  "syncedTo": "D-1406",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/db.ts",
+    "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "server/flowHealthInstrumentation.test.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-instrumentation-health-window.md",
+    "docs/plans/rows/1651-ADMIN-instrumentation-health-window.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 60491d1c9. Defect: getReferralFlowHealth loads activities with db.select({action, outcome}).from(operationalActivityLogs).orderBy(desc(operationalActivityLogs.createdAt)).limit(1000) at server/db.ts:4911 with no where clause (every action counts toward the cap) and computes instrumentation.uploadedDocuments (action document.uploaded && outcome success), recordedFailures (outcome failure or denied) and moneyRequestsDetected (action chat.money_request_detected) as .filter().length over that sample (server/db.ts:4951-4955). The panel (GoalAdminFlowHealth.tsx:263-267, title Instrumentation health, subtitle Signal quality behind the numbers above.) renders the three numbers with no period, and the contract adminOpsApi.ts:139 has three plain numbers (EMPTY_FLOW_HEALTH :159; no-database zeros server/db.ts:4897). operationalActivityLogs is written by auth, billing, admin, scheduled-job and chat-guard paths (298 non-test references); sign-in rows are kept 90 days (server/authActivityRetention.ts:1). Past 1,000 rows of any action an older matching row drops out of the sample and the count shrinks or reaches zero while the events continue. Not covered: board rows (docs/plans/rows/ on main 60491d1c9, highest 1645) and open PRs checked 28 Dec 2026 (ADMIN-funnel-ask-drafted D-1325, ADMIN-funnel-drawer-counters #6161, ADMIN-funnel-seen-referrer #6198, ADMIN-baseline-*, MONEY-check-*) name no instrumentation window; flowHealth.goal.test.tsx:52 pins the three numbers without a window. Fix per packet docs/plans/ADMIN-instrumentation-health-window.md: replace the sample with three aggregate COUNT(*) queries over operationalActivityLogs using each metric's existing predicate plus createdAt >= since (since = nowMs - 30 * 86_400_000, DEFAULT_ACTIVATION_FUNNEL_DAYS as in the same read), add windowDays: 30 to instrumentation (additive; client schema windowDays?: number; EMPTY_FLOW_HEALTH and no-database fallback keep zeros), state the window in the Instrumentation health panel subtitle using windowDays when present, keep domainIntegrityAffected and every other flow-health field unchanged; red-first tests with the in-memory drizzle store seed >1,000 newer non-matching rows plus matching in-window and out-of-window rows and assert exact in-window counts (not truncated), no-database zeros, and the panel pins the stated window in flowHealth.goal.test.tsx. No schema, migration, route, API shape beyond the additive windowDays, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; aggregate counts only. Packet docs/plans/ADMIN-instrumentation-health-window.md."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "D-344-shell-referral-words",
+  "title": "The goal shell's count says 'N referrals left' (a unit on phones), never 'credits' (D-222 wording slice, D-344)",
+  "row": "D-048",
+  "packet": "docs/plans/D-344-unblock.md",
+  "tier": 2,
+  "lane": "design-shell-words",
+  "branch": "agent/queue/d344-shell-referral-words",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/goalComposites.test.tsx",
+    "client/src/components/appShell.test.tsx",
+    "client/src/pages/myRequests.goal.test.tsx",
+    "client/src/test/goalShellHarness.test.tsx",
+    "e2e/fixtures.ts",
+    "design/goal-ui/captures/shell/**"
+  ],
+  "note": "Delivered by PR #1222 on November 16: source 630c15356, final head e42057cf0, merge 857289ac2; exact-head CI 43895389256 and web deployment 43895979459 passed. November 21 reconciliation verified ancestry, existing 1280/390 captures and 69/69 current shell/request/harness tests. See docs/plans/D-344-unblock.md Status. Wording only; D-222 retains its separate count/ledger semantics. No runtime change in this status correction.",
+  "epic": "D-048-p3"
+}

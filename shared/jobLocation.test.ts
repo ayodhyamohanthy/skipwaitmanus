@@ -1,6 +1,6 @@
 // D-441: one location matcher for the server's ranking and the client's labels.
 import { describe, expect, it } from "vitest";
-import { foldLocation, jobMatchesLocation, locationTerms, preferredLocationSchema, splitTrailingLocation } from "./jobLocation";
+import { foldLocation, isPlaceholderLocation, jobMatchesLocation, locationTerms, preferredLocationSchema, splitTrailingLocation } from "./jobLocation";
 
 describe("jobMatchesLocation", () => {
   it("matches whole words after folding case, accents and punctuation", () => {
@@ -34,6 +34,16 @@ describe("jobMatchesLocation", () => {
     expect(preferredLocationSchema.safeParse("").success).toBe(false);
     expect(preferredLocationSchema.safeParse("　 ").success).toBe(false);
     expect(preferredLocationSchema.safeParse("x".repeat(201)).success).toBe(false);
+  });
+});
+
+describe("isPlaceholderLocation (D-842)", () => {
+  it.each(["N/A", "na", "LOCATION", "TBD", "not specified", "unknown", ""])("treats %s as a placeholder", value => {
+    expect(isPlaceholderLocation(value)).toBe(true);
+  });
+
+  it.each(["Remote", "Bengaluru", "US - National", "US - Premium", "AMER"])("keeps %s as a real location", value => {
+    expect(isPlaceholderLocation(value)).toBe(false);
   });
 });
 
@@ -89,5 +99,20 @@ describe("splitTrailingLocation (D-441 one-box search)", () => {
     expect(splitTrailingLocation("Bengaluru")).toBeNull();
     expect(splitTrailingLocation("in London")).toBeNull();
     expect(splitTrailingLocation("")).toBeNull();
+  });
+});
+
+describe("short country names (LOC-typeahead-country-short-names, D-854)", () => {
+  it("knows America as the United States and Britain as the United Kingdom", () => {
+    expect(locationTerms("America")).toEqual(["america", "united states", "usa", "us"]);
+    expect(locationTerms("Britain")).toEqual(["britain", "united kingdom", "uk"]);
+    expect(jobMatchesLocation(["Austin, Texas, United States"], "America")).toBe(true);
+    expect(jobMatchesLocation(["London, UK"], "Britain")).toBe(true);
+    expect(jobMatchesLocation(["London, UK"], "America")).toBe(false);
+  });
+
+  it("splits America and Britain as a trailing place in the one-box search", () => {
+    expect(splitTrailingLocation("software engineer america")).toEqual({ query: "software engineer", location: "america" });
+    expect(splitTrailingLocation("engineer in britain")).toEqual({ query: "engineer", location: "britain" });
   });
 });

@@ -20,17 +20,17 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ userId: "fixture-referrer", g
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Review({ request, onDecide, handoffEnabled }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void; handoffEnabled?: boolean }) {
+function Review({ request, onDecide, handoffEnabled, error = "" }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void; handoffEnabled?: boolean; error?: string }) {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
-  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} handoffEnabled={handoffEnabled} />;
+  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error={error} vouch={vouch} setVouch={setVouch} onDecide={onDecide} handoffEnabled={handoffEnabled} />;
 }
 
-function renderReview(request: ClaimedCompanyRequest, options: { handoffEnabled?: boolean } = {}) {
+function renderReview(request: ClaimedCompanyRequest, options: { handoffEnabled?: boolean; error?: string } = {}) {
   const onDecide = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = (value: ClaimedCompanyRequest) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} handoffEnabled={options.handoffEnabled} /></QueryClientProvider>;
+  const view = (value: ClaimedCompanyRequest, error = options.error) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} handoffEnabled={options.handoffEnabled} error={error} /></QueryClientProvider>;
   const mounted = render(view(request));
-  return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)) };
+  return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)), changeError: (error: string) => mounted.rerender(view(request, error)) };
 }
 
 const base = { id: 901, targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: null };
@@ -58,6 +58,9 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
   });
@@ -147,10 +150,19 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(await screen.findByRole("img", { name: "Preview of Resume.png" })).toBeTruthy();
   });
 
-  it("no files keeps the required-document state", () => {
-    renderReview({ ...base, attachments: [] });
+  it("a pending request whose resumes were removed shows a truthful zero-file line and still lets the referrer approve", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [] });
     expect(screen.getByText("0 attached")).toBeTruthy();
-    expect(screen.getByText("A document is required before this request can be submitted.")).toBeTruthy();
+    expect(screen.getByText("No resume attached.")).toBeTruthy();
+    expect(screen.queryByText("A document is required before this request can be submitted.")).toBeNull();
+    expect(screen.queryByText("A document is needed before approving this request.")).toBeNull();
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).toHaveBeenCalledWith(true);
   });
 
   // D-332 / D-048-K-kit-claimed-review: the privacy-pinned claimed review is goal UI now, so its
@@ -166,6 +178,8 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect((approve as HTMLButtonElement).disabled).toBe(false);
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -173,7 +187,17 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     render(<ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox"><p>Body</p></ReviewFrame>);
     expect(screen.getByRole("link", { name: /Back/ }).getAttribute("href")).toBe("/inbox");
     expect(screen.getAllByRole("heading", { level: 1 }).map(node => node.textContent)).toEqual(["Private request"]);
-    expect(document.querySelector("main.g-scope")).toBeTruthy();
+    // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 2): the frame no longer draws its own <main>.
+    // /referrer is wrapped in the app shell, which already renders <main id="main-content">, and the frame's
+    // own main gave the page two landmarks. Rendered bare, the frame contributes none.
+    expect(document.querySelectorAll("main")).toHaveLength(0);
+  });
+
+  it("adds no second main when it renders inside the app shell", () => {
+    render(<main id="main-content"><ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox"><p>Body</p></ReviewFrame></main>);
+    const mains = document.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0].id).toBe("main-content");
   });
 
   it("records the approval on goal controls with one primary handoff", () => {
@@ -192,8 +216,44 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   it("records a private pass on goal controls without a second black action", () => {
     render(<DecisionRecorded decision="passed" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
     expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
+  });
+
+  // D-1820 (REFER-claimed-review-note): the claimed review shows the seeker's own note before acceptance, as the
+  // queue (Why me), the conversation (Referral request) and the email review (Note) do; the API already sends it.
+  it("shows the seeker's multi-line note before acceptance, above the fit packet, with the files still locked", () => {
+    const fetchDocument = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchDocument);
+    const note = "I led the billing migration at Northwind.\nCut checkout time by 40 percent in two quarters.";
+    renderReview({ ...base, candidateMessage: note, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const section = screen.getByRole("region", { name: "Note from the seeker" });
+    const text = section.querySelector("p");
+    expect(text?.textContent).toBe(note);
+    expect(text?.className).toContain("whitespace-pre-line");
+    expect(text?.className).toContain("break-words");
+    // Above the fit packet, and the decision still waits for the referrer's own answer.
+    const fit = screen.getByLabelText("Fit packet");
+    expect(section.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    // The note is the seeker's own words; their name and the resume stay locked before acceptance.
+    expect(screen.getByText("1 attached")).toBeTruthy();
+    expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("Asha");
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["whitespace", "  \n\t  "],
+  ])("renders no note section when the seeker sent no note (%s)", (_label, candidateMessage) => {
+    renderReview({ ...base, ...(candidateMessage === undefined ? {} : { candidateMessage }), attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(screen.queryByRole("region", { name: "Note from the seeker" })).toBeNull();
+    expect(screen.queryByText("Note from the seeker")).toBeNull();
   });
 });
 
@@ -277,7 +337,53 @@ describe("goal next step for the claimed decision", () => {
     fireEvent.click(approve);
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
+  });
+});
+
+// D-970 (D-480, D-511, D-019(e)): the claimed review accepts only after the same official-process confirmation
+// every other accept path asks for; approving waits for both the vouch answer and the tick, and the tick never
+// carries over to another request or a failed decision. Declining stays one step and needs no tick.
+describe("official process confirmation on the claimed review", () => {
+  const copy = /I’ll refer only through acme\.com’s official process and won’t accept anything in return\./;
+
+  it("requires the tick as well as the vouch choice, and starts unchecked", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    expect(tick.checked).toBe(false);
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(tick);
+    expect(tick.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).toHaveBeenCalledWith(true);
+  });
+
+  it("resets the tick when the request changes", () => {
+    const { onDecide, changeRequest } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = () => screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(tick());
+    expect(tick().checked).toBe(true);
+    changeRequest({ ...base, id: 902, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(tick().checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  it("resets the tick when the decision fails", () => {
+    const { changeError } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const tick = () => screen.getByRole("checkbox", { name: copy }) as HTMLInputElement;
+    fireEvent.click(tick());
+    expect(tick().checked).toBe(true);
+    changeError("We could not record this referral decision");
+    expect(tick().checked).toBe(false);
   });
 });

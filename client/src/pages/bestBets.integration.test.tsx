@@ -55,7 +55,8 @@ describe("best bets mounts on the seeker pages (D-456, D-475)", () => {
 
   it("mounts the same component on the seeker home (/explore) inside its screen", () => {
     const source = readFileSync("client/src/pages/Explore.tsx", "utf8");
-    expect(source).toContain('import BestBets from "@/components/home/BestBets";');
+    // PERF-phone-budget-2500-next: BestBets loads on demand below the fold.
+    expect(source).toContain('const BestBets = lazy(() => import("@/components/home/BestBets"));');
     expect(source.match(/<BestBets \/>/g)).toHaveLength(1);
     const screenIndex = source.indexOf('data-skipwait-screen="find-a-referral"');
     expect(screenIndex).toBeGreaterThan(-1);

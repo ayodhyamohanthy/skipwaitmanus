@@ -1,0 +1,23 @@
+{
+  "id": "OPS-tick-heartbeat",
+  "title": "Scheduled tick checks in with Sentry Crons so a missed or failed run alerts the founder and administrator",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "ops-tick-heartbeat",
+  "branch": "agent/queue/ops-tick-heartbeat",
+  "status": "done",
+  "syncedTo": "D-482",
+  "dependsOn": [],
+  "owns": [
+    "src/worker.ts",
+    "server/scheduledJobsRoutes.ts",
+    "server/scheduledJobRunner.ts",
+    "server/sentry.ts",
+    "server/scheduledJobHeartbeat.ts",
+    "server/scheduledJobHeartbeat.test.ts",
+    "docs/plans/FINAL-open-all.md"
+  ],
+  "note": "D-482 (3)(c), packet §4.3. Skipped when no DSN. Owner turns on the alert in the Sentry dashboard.",
+  "epic": "FINAL-open-all"
+}

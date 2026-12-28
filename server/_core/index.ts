@@ -1,12 +1,16 @@
 import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
+import { enqueueBillingReview, listBillingReviewOutboxRows } from "../billingReviewOutbox";
+import { reconcileParkedInvoices } from "../billingReviewReconcile";
+import { createDrizzleReconcileStore } from "../billingReviewReconcileStore";
 import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
-import { createJobLinkCatalogLookup } from "../jobLinkCatalogLookup";
+import { createJobLinkCatalogLookup, createJobLinkCatalogPreviewByUrlLookup } from "../jobLinkCatalogLookup";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { createReasonsCoachService } from "../reasonsCoachProvider";
 import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
+import { registerCompanyCoverageRoutes } from "../companyCoverageRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
 import { createFeedbackStore } from "../feedbackStore";
@@ -32,8 +36,8 @@ import { appRouter } from "../routers";
 import { dataUrlToBuffer, sanitizeDocumentName } from "../documentUpload";
 import { getDataExportFile, getLatestDataExport, requestDataExport } from "../dataExport";
 import { dbStorageGetBytes } from "../storageDb";
-import { storageGetBytes as forgeStorageGetBytes, storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "../storage";
-import { r2Configured, storageGetBytes as r2StorageGetBytes, storagePut as r2StoragePut, storageGetSignedUrl as r2StorageGetSignedUrl } from "../storageCloudflare";
+import { storageDelete as forgeStorageDelete, storageGetBytes as forgeStorageGetBytes, storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "../storage";
+import { r2Configured, storageDelete as r2StorageDelete, storageGetBytes as r2StorageGetBytes, storagePut as r2StoragePut, storageGetSignedUrl as r2StorageGetSignedUrl } from "../storageCloudflare";
 
 // Document storage: Cloudflare R2 when configured (production), legacy Forge
 // proxy otherwise (managed dev). Same storagePut/storageGetSignedUrl contract.
@@ -50,9 +54,14 @@ const storagePut = r2Configured() ? r2StoragePut : process.env.BUILT_IN_FORGE_AP
 // Server-side byte reads for upload reassembly (never redirects): R2 direct,
 // Forge presigned GET, or DB blobs — matching the storagePut selection above.
 const storageGetBytes = r2Configured() ? r2StorageGetBytes : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStorageGetBytes : dbStorageGetBytes;
+// ASK-resume-remove (D-1263): object delete for the same three backends. The Forge proxy has no
+// delete call and throws; the route logs that failure and still removes the attachment row.
+const storageDelete = r2Configured() ? r2StorageDelete : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStorageDelete : db.deleteDocumentBlob;
 import * as db from "../db";
+import { applyAgentRequestReviewState } from "../agentRequestReviewState";
 import { publicCatalogJobs } from "../testCatalogJobs";
 import { getReferralFlowBaseline } from "../flowBaseline";
+import { getSignupAttributionSplit } from "../signupAttribution";
 import { sql } from "drizzle-orm";
 import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
@@ -65,6 +74,7 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
+import { createLazyCompanyReferralDemandStore, registerCompanyReferralDemandRoutes } from "../companyReferralDemandRoutes";
 import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
 import { companyResponseTimeFeatureGateMiddleware, registerCompanyResponseTimeRoutes } from "../companyResponseTimeRoutes";
 import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
@@ -104,9 +114,10 @@ import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
+import { startCompanySeoWarmup } from "../companySeoWarm";
+import { COMPANY_SEO_ENABLED } from "../../shared/companySeo";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
-import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
 import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
@@ -130,7 +141,12 @@ import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
+import { registerFunnelStepRoutes } from "../funnelStepRoutes";
 import { registerSafetyRoutes } from "../safetyRoutes";
+import { registerNoShowRoutes } from "../noShowRoutes";
+import { noShowBanEnabled } from "../noShowGate";
+import { decideNoShowReport as runNoShowDecision, formatNoShowFiledNotice, type NoShowFiledNotice } from "../noShowService";
+import { createNoShowStore, listReferralCalls } from "../noShowStore";
 import { issueModerationDecisionAndNotify, listModerationAppealQueue, mergeApprovalQueue, registerAppealRoutes, resolveModerationAppeal } from "../appeals";
 import { registerBlocksRoutes } from "../blocksRoutes";
 import { createCardValidationPageForUser, reconcileCardValidationFromProvider } from "../cardValidation";
@@ -140,11 +156,14 @@ import { registerAdminBillingCatalogRoutes } from "../adminBillingCatalog";
 import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
+import { registerAdminBillingReviewOutboxRoutes } from "../adminBillingReviewOutbox";
+import { registerAdminOtpSendRoutes } from "../adminOtpSends";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
 import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
+import { pendingHostedPageIdsForPayment } from "../chargebeePendingHostedPages";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
-import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
+import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware, sendAdminAlertEmail } from "../errorAlerting";
 import { httpErrorCaptureMiddleware, markErrorReported, isClientTrpcCode } from "../httpErrorCapture";
 import { globalSecurityHeaders } from "../securityHeaders";
 import { draftSmartReferralPitch } from "../ai";
@@ -154,7 +173,7 @@ import { sendTransactionalEmail } from "../emailDelivery";
 import { workEmailOtpService } from "../workEmailOtp";
 import { createWorkosAuthRoutesRegistrar, currentWorkosSessionId, configuredWorkosClientId, registerGoogleOneTapRoutes, resolveWorkosIdentity, workosConfigured } from "./workosAuth";
 import { WorkOS } from "@workos-inc/node";
-import { registerAccountSessionRoutes } from "../accountSessions";
+import { createAccountSessionService, registerAccountSessionRoutes, type AccountSessionDeps } from "../accountSessions";
 import { registerAccountPreferenceRoutes } from "../accountPreferences";
 import { registerBothRolesPromptRoutes } from "../bothRolesPrompt";
 import { registerPushNotificationRoutes } from "../pushNotificationRoutes";
@@ -181,8 +200,10 @@ import { registerPaymentWebhookRoutes } from "../paymentWebhooks";
 import { registerWorkosWebhookRoutes } from "../workosWebhooks";
 import { registerPasswordAuthRoutes } from "./passwordAuthRoutes";
 import { apiTiming } from "./apiTiming";
-import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, startSchemaReconcileRecovery } from "../schemaReconcile";
+import { getLastReconcileAttempt, getLastReconcileError, getLastReconcileResults, isSchemaReconciled, startSchemaReconcileRecovery } from "../schemaReconcile";
 import { registerHealthRoutes } from "../healthRoutes";
+import { schemaValidatingGate } from "../schemaValidatingGate";
+import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { AssistantPlanRequiredError } from "../planGates";
 
 
@@ -231,6 +252,8 @@ async function startServer() {
   app.use(globalSecurityHeaders);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
   registerInviteUnfurlRoutes(app);
+  // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
+  registerCompanyCoverageRoutes(app);
   // Every API 5xx must reach Sentry and the owner, sign-in and webhooks included.
   app.use(httpErrorCaptureMiddleware);
   app.use(materialErrorAlertMiddleware);
@@ -258,7 +281,11 @@ async function startServer() {
     if (!identity) return undefined;
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
-  registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl, lookupCatalogJob: createJobLinkCatalogLookup() });
+  registerJobLinkPreviewRoutes(app, {
+    resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl,
+    lookupCatalogJob: createJobLinkCatalogLookup(),
+    lookupCatalogJobByUrl: createJobLinkCatalogPreviewByUrlLookup(),
+  });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
   registerReasonsCoachRoutes(app, {
     resolveIdentity,
@@ -309,16 +336,23 @@ async function startServer() {
 
 // Liveness is process-only; readiness gates on schema reconciliation. The
 // legacy endpoint stays 200-compatible for existing SHA verification clients.
-registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isSchemaReconciled,lastError:getLastReconcileError,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined}});
+registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isSchemaReconciled,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+
+  // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes
+  // answer a retryable 503 instead of throwing on tables the validation has not confirmed yet. Registered after the
+  // health doors, which it also exempts by path, so /api/health and /api/health/ready keep reporting the real state.
+  app.use("/api", schemaValidatingGate());
 
   registerAdminSmokeFixture(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   let sessionsApi: WorkOS | undefined;
+  const sessionsApiFactory = () => { if (!workosConfigured()) return undefined; sessionsApi ??= new WorkOS(process.env.WORKOS_API_KEY!, { clientId: configuredWorkosClientId() }); return sessionsApi.userManagement as never; };
+  const recordSessionActivity: NonNullable<AccountSessionDeps["record"]> = input => { void db.recordOperationalActivity(input as never)?.catch?.(() => undefined); };
   registerAccountSessionRoutes(app, {
     resolveIdentity,
     listWorkosSubjects: db.listWorkosSubjectsForUser,
-    api: () => { if (!workosConfigured()) return undefined; sessionsApi ??= new WorkOS(process.env.WORKOS_API_KEY!, { clientId: configuredWorkosClientId() }); return sessionsApi.userManagement as never; },
+    api: sessionsApiFactory,
     currentSessionId: currentWorkosSessionId,
-    record: input => { void db.recordOperationalActivity(input as never)?.catch?.(() => undefined); },
+    record: recordSessionActivity,
   });
 
   registerAccountPreferenceRoutes(app, { resolveIdentity, getPreferences: db.getAccountPreferences, savePreferences: db.saveAccountPreferences });
@@ -388,6 +422,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // KEYWORD-demand (owner, 23 Dec 2026): "refer me here" at a company with no referrer yet, and the
+  // admin ranking that turns it into where to recruit the first referrer.
+  registerCompanyReferralDemandRoutes(app, { resolveIdentity, store: createLazyCompanyReferralDemandStore() });
   // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
   registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
@@ -416,7 +453,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
   // Registered before registerPrivateReferralRoutes so /api/admin/approval-queue/moderation_appeal/:id/decision wins.
   registerAppealRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, originOf: publicOutboundOrigin, getUserEmailById: db.getUserEmailById, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
-  registerPrivateReferralRoutes(app, { resolveIdentity, dataUrlToBuffer, sanitizeDocumentName, storagePut, storageGetSignedUrl, storageGetBytes, createReferralAttachment: db.createReferralAttachment, getAccessibleReferralAttachment: db.getAccessibleReferralAttachment, createResumeUploadSession: db.createResumeUploadSession, getResumeUploadSession: db.getResumeUploadSession, appendResumeUploadChunk: db.appendResumeUploadChunk, claimResumeUploadFinalization: db.claimResumeUploadFinalization, clearUnattachedResumeUploads: db.clearUnattachedResumeUploads, completeResumeUploadSession: db.completeResumeUploadSession, saveVerifiedWorkEmail: db.saveVerifiedWorkEmail, getVerifiedWorkEmailAccess: db.getVerifiedWorkEmailAccess, fulfillCompanyCoverageInvitation: db.fulfillCompanyCoverageInvitation, createCompanyReferralRequest: db.createCompanyReferralRequest, prepareReferrerReviewEmailNotifications: db.prepareReferrerReviewEmailNotifications, claimReferralReviewDelivery: db.claimReferralReviewDelivery, completeReferralReviewDelivery: db.completeReferralReviewDelivery, resolveReferrerReviewEmailLink: db.resolveReferrerReviewEmailLink, consumeReferrerReviewEmailLink: db.consumeReferrerReviewEmailLink, oneClickReviewReferralRequest: db.oneClickReviewReferralRequest, sendReferrerReviewEmail, saveReferrerSlackWebhook: db.saveReferrerSlackWebhook, getReferrerSlackWebhookStatus: db.getReferrerSlackWebhookStatus, deactivateReferrerSlackWebhook: db.deactivateReferrerSlackWebhook, getActiveReferrerSlackWebhooks: db.getActiveReferrerSlackWebhooks, sendWorkEmailOtp: ({ email, ip }) => workEmailOtpService.sendCode(email, { ip, plane: "w" }), verifyWorkEmailOtp: ({ email, code, ip }) => workEmailOtpService.checkCode(email, code, { ip }), registerWorkEmailOtpFailure: ({ email, code }) => workEmailOtpService.registerFailedAttempt(email, code), issueWorkEmailEnrollmentReceipt: ({ email, userId }) => workEmailOtpService.issueEnrollmentReceipt(email, userId), completeWorkEmailOtpEnrollment: db.completeWorkEmailOtpEnrollment, getSlotOpenedAlertRecipients: db.getSlotOpenedAlertRecipients, sendSlotOpenedAlertEmail, getPublicReferralImpact: db.getPublicReferralImpact, getReferrerImpactSummary: db.getReferrerImpactSummary, getOwnedResumeAttachmentForPitch: db.getOwnedResumeAttachmentForPitch, draftSmartReferralPitch, getOrCreateReferralShareCard: db.getOrCreateReferralShareCard, revokeReferralShareCard: db.revokeReferralShareCard, getPublicReferralShareCard: db.getPublicReferralShareCard, getOrCreateReferrerFastTrackLink: db.getOrCreateReferrerFastTrackLink, getPublicReferrerFastTrackLink: db.getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink: db.getPublicReferrerFastTrackVanityLink, deactivateReferrerFastTrackLink: db.deactivateReferrerFastTrackLink, setReferrerScreenName: (userId, input) => setReferrerScreenName(userId, input), resumeReferrerFastTrackLink: db.resumeReferrerFastTrackLink, openCompanyReferralAvailability: db.openCompanyReferralAvailability, listCompanyReferralInbox: db.listCompanyReferralInbox, listCompanyReferralInboxByState: db.listCompanyReferralInboxByState, getUnclaimedCompanyReferralPreview: db.getUnclaimedCompanyReferralPreview, listJobSeekerCompanyReferrals: db.listJobSeekerCompanyReferrals, hasEverCreatedReferralRequest: db.hasEverCreatedReferralRequest, hasEverReviewedReferral: db.hasEverReviewedReferral, reconcileExpiredPendingReferrals: db.reconcileExpiredPendingReferrals, getOpenAskSlots: db.getOpenAskSlots, saveCompanyReferralRequest: db.saveCompanyReferralRequest, withdrawCompanyReferralRequest: db.withdrawCompanyReferralRequest, listRequiresReviewPayments: db.listRequiresReviewPayments, resolveRequiresReviewPayment: db.resolveRequiresReviewPayment, listRecentPayments: db.listRecentPayments, revokeCreditedPaymentCredits: db.revokeCreditedPaymentCredits, getRevenueSummary: db.getRevenueSummary, claimCompanyReferralRequest: db.claimCompanyReferralRequest, getClaimedCompanyReferralDetail: db.getClaimedCompanyReferralDetail, reviewReferralRequest: db.reviewReferralRequest, updateReferralProgress: db.updateReferralProgress, getApprovedReferralProgressStatus: db.getApprovedReferralProgressStatus, extendReferredDeadlineTx: db.extendReferredDeadlineForUser, stepBackFromReferral: db.stepBackFromReferralForUser, confirmReferredBySeeker: db.confirmReferredBySeekerForUser, lapseReferredTx: db.lapseReferredTx, listReferralConversation: db.listReferralConversation, sendReferralConversationMessage: db.sendReferralConversationMessage, recordLandedJourney: db.recordLandedJourney, listReferrerThankYous: db.listReferrerThankYous, listPublicCompanyOpportunities: db.listPublicCompanyOpportunitiesWithSponsorship, publishCompanyOpportunity: db.publishCompanyOpportunity, listMyCompanyOpportunities: db.listMyCompanyOpportunities, renewCompanyOpportunity: db.renewCompanyOpportunity, closeCompanyOpportunity: db.closeCompanyOpportunity, recordActivity: db.recordOperationalActivity, listOperationalActivity: db.listOperationalActivity, resolveActivityPerson: db.resolveActivityPerson, listPersonRequestTransitions: db.listPersonRequestTransitions, listMyUploadStarts: db.listMyUploadStarts, getReferralFlowHealth: db.getReferralFlowHealth, getReferralFlowBaseline, getCreditLedgerAudit: db.getCreditLedgerAudit, getDomainIntegrity: db.getDomainIntegrity, findUsersForTokenRecovery: db.findUsersForTokenRecovery, listAdminTokenAdjustments: db.listAdminTokenAdjustments, grantAdminTokenAdjustment: db.grantAdminTokenAdjustment, getCreditSummary: db.getTokenWallet, reconcileCardValidation: async (userId: number) => { try { await reconcileCardValidationFromProvider({ userId }); } catch (error) { console.error("[Chargebee] card-validation reconcile failed", error); void createCardValidationAlerter()({ reason: "provider_reconcile_failed" }).catch(() => undefined); } }, getOrCreatePersonalReferralInvite: db.getOrCreatePersonalReferralInvite, claimPersonalReferralInvite: db.claimPersonalReferralInvite, exportUserData: db.exportUserData, requestDataExport: userId => requestDataExport(userId), getLatestDataExport, getDataExportFile: (userId, id) => getDataExportFile(userId, id), listMyPrivacyRequests: db.listMyPrivacyRequests, createPrivacyErasureRequest: db.createPrivacyErasureRequest, listAdminPrivacyRequests: db.listAdminPrivacyRequests, reviewPrivacyRequest: db.reviewPrivacyRequest, listNotifications: db.listNotifications, markNotificationRead: db.markNotificationRead, countRecentMessagesBySender: db.countRecentMessagesBySender, listReferralLedger: db.listReferralLedger, getUserEmailById: db.getUserEmailById, createNotification: db.createNotification, listJobs: publicCatalogJobs(db.listJobs), listSavedRoles: db.listSavedRoles, setSavedRole: db.setSavedRole, listUsersAdmin: db.listUsersAdmin, setUserSuspended: async (userId: number, suspended: boolean, options?: { reason?: string }) => { const result = await db.setUserSuspended(userId, suspended); if (suspended) { try { const issued = await issueModerationDecisionAndNotify({ userId, kind: "suspension", reason: options?.reason?.trim() || "Account suspended by an administrator. Contact support@skipwait.me with questions." }, { createNotification: (uid, title, body) => db.createNotification(uid, "system", title, body) }); void db.recordOperationalActivity({ action: "moderation.decision_issued", outcome: issued.noticeSent ? "success" : "failure", resourceType: "moderation_decision", resourceId: issued.decisionId, metadata: { kind: "suspension", noticeSent: issued.noticeSent } }).catch(() => undefined); } catch { void db.recordOperationalActivity({ action: "moderation.decision_issue_failed", outcome: "failure", resourceType: "user", resourceId: userId, metadata: { kind: "suspension" } }).catch(() => undefined); } } return result; }, listAdminApprovalQueue: async (limit?: number) => mergeApprovalQueue(await db.listAdminApprovalQueue(limit ?? 100), await listModerationAppealQueue(limit ?? 100), limit ?? 100), resolveAdminApproval: async (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => itemKind === "moderation_appeal" ? resolveModerationAppeal(adminUserId, itemId, decision, note) : db.resolveAdminApproval(adminUserId, itemKind as Parameters<typeof db.resolveAdminApproval>[1], itemId, decision, note), sendEmail: async ({ to, subject, html }) => sendTransactionalEmail({ to, subject, html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }) });
+  registerPrivateReferralRoutes(app, { resolveIdentity, dataUrlToBuffer, sanitizeDocumentName, storagePut, storageGetSignedUrl, storageGetBytes, createReferralAttachment: db.createReferralAttachment, getAccessibleReferralAttachment: db.getAccessibleReferralAttachment, createResumeUploadSession: db.createResumeUploadSession, getResumeUploadSession: db.getResumeUploadSession, appendResumeUploadChunk: db.appendResumeUploadChunk, claimResumeUploadFinalization: db.claimResumeUploadFinalization, clearUnattachedResumeUploads: db.clearUnattachedResumeUploads, removeOwnedReferralAttachment: db.removeOwnedReferralAttachment, storageDelete, completeResumeUploadSession: db.completeResumeUploadSession, saveVerifiedWorkEmail: db.saveVerifiedWorkEmail, getVerifiedWorkEmailAccess: db.getVerifiedWorkEmailAccess, fulfillCompanyCoverageInvitation: db.fulfillCompanyCoverageInvitation, createCompanyReferralRequest: db.createCompanyReferralRequest, prepareReferrerReviewEmailNotifications: db.prepareReferrerReviewEmailNotifications, claimReferralReviewDelivery: db.claimReferralReviewDelivery, completeReferralReviewDelivery: db.completeReferralReviewDelivery, resolveReferrerReviewEmailLink: db.resolveReferrerReviewEmailLink, consumeReferrerReviewEmailLink: db.consumeReferrerReviewEmailLink, oneClickReviewReferralRequest: db.oneClickReviewReferralRequest, sendReferrerReviewEmail, saveReferrerSlackWebhook: db.saveReferrerSlackWebhook, getReferrerSlackWebhookStatus: db.getReferrerSlackWebhookStatus, deactivateReferrerSlackWebhook: db.deactivateReferrerSlackWebhook, getActiveReferrerSlackWebhooks: db.getActiveReferrerSlackWebhooks, sendWorkEmailOtp: ({ email, ip }) => workEmailOtpService.sendCode(email, { ip, plane: "w" }), verifyWorkEmailOtp: ({ email, code, ip }) => workEmailOtpService.checkCode(email, code, { ip }), registerWorkEmailOtpFailure: ({ email, code }) => workEmailOtpService.registerFailedAttempt(email, code), issueWorkEmailEnrollmentReceipt: ({ email, userId }) => workEmailOtpService.issueEnrollmentReceipt(email, userId), completeWorkEmailOtpEnrollment: db.completeWorkEmailOtpEnrollment, getSlotOpenedAlertRecipients: db.getSlotOpenedAlertRecipients, sendSlotOpenedAlertEmail, getPublicReferralImpact: db.getPublicReferralImpact, getReferrerImpactSummary: db.getReferrerImpactSummary, getOwnedResumeAttachmentForPitch: db.getOwnedResumeAttachmentForPitch, draftSmartReferralPitch, getOrCreateReferralShareCard: db.getOrCreateReferralShareCard, revokeReferralShareCard: db.revokeReferralShareCard, getPublicReferralShareCard: db.getPublicReferralShareCard, getOrCreateReferrerFastTrackLink: db.getOrCreateReferrerFastTrackLink, getPublicReferrerFastTrackLink: db.getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink: db.getPublicReferrerFastTrackVanityLink, deactivateReferrerFastTrackLink: db.deactivateReferrerFastTrackLink, setReferrerScreenName: (userId, input) => setReferrerScreenName(userId, input), resumeReferrerFastTrackLink: db.resumeReferrerFastTrackLink, openCompanyReferralAvailability: db.openCompanyReferralAvailability, listCompanyReferralInbox: db.listCompanyReferralInbox, listCompanyReferralInboxByState: db.listCompanyReferralInboxByState, getUnclaimedCompanyReferralPreview: db.getUnclaimedCompanyReferralPreview, listJobSeekerCompanyReferrals: db.listJobSeekerCompanyReferrals, listCoverageInviteCodesForRequests: db.listActiveCoverageInviteCodesForRequests, hasEverCreatedReferralRequest: db.hasEverCreatedReferralRequest, hasEverReviewedReferral: db.hasEverReviewedReferral, reconcileExpiredPendingReferrals: db.reconcileExpiredPendingReferrals, getOpenAskSlots: db.getOpenAskSlots, saveCompanyReferralRequest: db.saveCompanyReferralRequest, withdrawCompanyReferralRequest: db.withdrawCompanyReferralRequest, listRequiresReviewPayments: db.listRequiresReviewPayments, resolveRequiresReviewPayment: db.resolveRequiresReviewPayment, listRecentPayments: db.listRecentPayments, revokeCreditedPaymentCredits: db.revokeCreditedPaymentCredits, getRevenueSummary: db.getRevenueSummary, claimCompanyReferralRequest: db.claimCompanyReferralRequest, getClaimedCompanyReferralDetail: db.getClaimedCompanyReferralDetail, reviewReferralRequest: db.reviewReferralRequest, updateReferralProgress: db.updateReferralProgress, getApprovedReferralProgressStatus: db.getApprovedReferralProgressStatus, extendReferredDeadlineTx: db.extendReferredDeadlineForUser, stepBackFromReferral: db.stepBackFromReferralForUser, confirmReferredBySeeker: db.confirmReferredBySeekerForUser, lapseReferredTx: db.lapseReferredTx, listReferralConversation: db.listReferralConversation, sendReferralConversationMessage: db.sendReferralConversationMessage, recordLandedJourney: db.recordLandedJourney, listReferrerThankYous: db.listReferrerThankYous, listPublicCompanyOpportunities: db.listPublicCompanyOpportunitiesWithSponsorship, publishCompanyOpportunity: db.publishCompanyOpportunity, listMyCompanyOpportunities: db.listMyCompanyOpportunities, renewCompanyOpportunity: db.renewCompanyOpportunity, closeCompanyOpportunity: db.closeCompanyOpportunity, recordActivity: db.recordOperationalActivity, listOperationalActivity: db.listOperationalActivity, resolveActivityPerson: db.resolveActivityPerson, listPersonRequestTransitions: db.listPersonRequestTransitions, listMyUploadStarts: db.listMyUploadStarts, getReferralFlowHealth: db.getReferralFlowHealth, getReferralFlowBaseline, getSignupAttributionSplit, getCreditLedgerAudit: db.getCreditLedgerAudit, getDomainIntegrity: db.getDomainIntegrity, findUsersForTokenRecovery: db.findUsersForTokenRecovery, listAdminTokenAdjustments: db.listAdminTokenAdjustments, grantAdminTokenAdjustment: db.grantAdminTokenAdjustment, getCreditSummary: db.getTokenWallet, reconcileCardValidation: async (userId: number) => { try { await reconcileCardValidationFromProvider({ userId }); } catch (error) { console.error("[Chargebee] card-validation reconcile failed", error); void createCardValidationAlerter()({ reason: "provider_reconcile_failed" }).catch(() => undefined); } }, getOrCreatePersonalReferralInvite: db.getOrCreatePersonalReferralInvite, claimPersonalReferralInvite: db.claimPersonalReferralInvite, exportUserData: db.exportUserData, requestDataExport: userId => requestDataExport(userId), getLatestDataExport, getDataExportFile: (userId, id) => getDataExportFile(userId, id), listMyPrivacyRequests: db.listMyPrivacyRequests, createPrivacyErasureRequest: db.createPrivacyErasureRequest, listAdminPrivacyRequests: db.listAdminPrivacyRequests, reviewPrivacyRequest: db.reviewPrivacyRequest, listNotifications: db.listNotifications, markNotificationRead: db.markNotificationRead, countRecentMessagesBySender: db.countRecentMessagesBySender, listReferralLedger: db.listReferralLedger, getUserEmailById: db.getUserEmailById, createNotification: db.createNotification, listJobs: publicCatalogJobs(db.listJobs), listSavedRoles: db.listSavedRoles, setSavedRole: db.setSavedRole, listUsersAdmin: db.listUsersAdmin, setUserSuspended: async (userId: number, suspended: boolean, options?: { reason?: string }) => { const result = await db.setUserSuspended(userId, suspended); if (suspended) { try { const issued = await issueModerationDecisionAndNotify({ userId, kind: "suspension", reason: options?.reason?.trim() || "Account suspended by an administrator. Contact support@skipwait.me with questions." }, { createNotification: (uid, title, body) => db.createNotification(uid, "system", title, body) }); void db.recordOperationalActivity({ action: "moderation.decision_issued", outcome: issued.noticeSent ? "success" : "failure", resourceType: "moderation_decision", resourceId: issued.decisionId, metadata: { kind: "suspension", noticeSent: issued.noticeSent } }).catch(() => undefined); } catch { void db.recordOperationalActivity({ action: "moderation.decision_issue_failed", outcome: "failure", resourceType: "user", resourceId: userId, metadata: { kind: "suspension" } }).catch(() => undefined); } } return result; }, listAdminApprovalQueue: async (limit?: number) => mergeApprovalQueue(await db.listAdminApprovalQueue(limit ?? 100), await listModerationAppealQueue(limit ?? 100), limit ?? 100), resolveAdminApproval: async (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => itemKind === "moderation_appeal" ? resolveModerationAppeal(adminUserId, itemId, decision, note) : db.resolveAdminApproval(adminUserId, itemKind as Parameters<typeof db.resolveAdminApproval>[1], itemId, decision, note), sendEmail: async ({ to, subject, html }) => sendTransactionalEmail({ to, subject, html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }) });
   // D-174-job-catalog: the route answers "unavailable" while JOB_CATALOG_ENABLED
   // (shared/jobCatalog.ts) is false, and the sync job does nothing.
   registerJobCatalogRoutesWithDrizzle(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
@@ -456,6 +493,31 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerCareersSiteRoutes(app);
   // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
   registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
+  // SEO-company-warm (owner, 26 Dec 2026): the same lookup a page open makes, run on the process's own time, so a
+  // fresh instance has the document before a crawler asks for it. One slug every few seconds in a cycle, so the
+  // six-hour refresh is a stagger rather than a burst across the published pages.
+  if (COMPANY_SEO_ENABLED) {
+    startCompanySeoWarmup({
+      slugs: async () => {
+        const slugs: string[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < 20; page += 1) {
+          const published = await defaultCompanySeoService().publications(cursor);
+          for (const publication of published.publications) {
+            // A published document is ready or empty and carries its identity; the union also covers the not-found
+            // shape, which has none, so the guard is what makes the slug safe to read.
+            const document = publication.document;
+            if ("identity" in document && document.identity.kind === "directory") slugs.push(document.identity.slug);
+          }
+          cursor = published.nextCursor ?? null;
+          if (!cursor) break;
+        }
+        return slugs;
+      },
+      warm: async (slug) => { await defaultCompanySeoService().lookup({ version: 1, kind: "directory", slug }); },
+      log: (message, detail) => console.log(message, detail ?? {}),
+    });
+  }
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
@@ -525,7 +587,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // B2B monetization surface: employer accounts, unlock credits, anonymized
   // talent discovery, sponsored roles, and contextual partner modules.
-  registerEmployerRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, isEmployer: db.isEmployer, ensureEmployerAccount: db.ensureEmployerAccount, getEmployerAccount: db.getEmployerAccount, listAnonymizedSeekerProfiles: db.listAnonymizedSeekerProfiles, resolveEmployerTalentRef: db.resolveEmployerTalentRef, spendEmployerUnlockCredit: db.spendEmployerUnlockCredit, getUnlockedProfile: db.getUnlockedProfile, requestEmployerTalentIntro: db.requestEmployerTalentIntro, createNotification: db.createNotification, sponsorCompanyOpportunity: db.sponsorCompanyOpportunity, employerSponsorshipEnabled: () => employerSponsorshipEnabled(), endCompanyOpportunitySponsorship: db.endCompanyOpportunitySponsorship, listSponsoredCompanyOpportunities: db.listSponsoredCompanyOpportunities, listEmployerOpportunities: db.listEmployerOpportunities, listPartnerModules: db.listPartnerModules, recordPartnerImpression: db.recordPartnerImpression, recordPartnerClick: db.recordPartnerClick, createPartnerModule: db.createPartnerModule, updatePartnerModule: db.updatePartnerModule, listAllPartnerModules: db.listAllPartnerModules, listEmployerSpendHistory: db.listEmployerSpendHistory, prepareUnlockCreditCheckout: db.prepareUnlockCreditCheckout, bindUnlockCreditProviderOrder: db.bindUnlockCreditProviderOrder, markUnlockCheckoutRequiresReview: db.markUnlockCheckoutRequiresReview, findRazorpayOrdersByReceipt, createRazorpayUnlockOrder: razorpayConfigured() ? razorpayOrderInPaise : undefined });
+  registerEmployerRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, isEmployer: db.isEmployer, ensureEmployerAccount: db.ensureEmployerAccount, getEmployerAccount: db.getEmployerAccount, listAnonymizedSeekerProfiles: db.listAnonymizedSeekerProfiles, resolveEmployerTalentRef: db.resolveEmployerTalentRef, spendEmployerUnlockCredit: db.spendEmployerUnlockCredit, getUnlockedProfile: db.getUnlockedProfile, requestEmployerTalentIntro: db.requestEmployerTalentIntro, createNotification: db.createNotification, sponsorCompanyOpportunity: db.sponsorCompanyOpportunity, employerSponsorshipEnabled: () => employerSponsorshipEnabled(), endCompanyOpportunitySponsorship: db.endCompanyOpportunitySponsorship, listSponsoredCompanyOpportunities: db.listSponsoredCompanyOpportunities, listEmployerOpportunities: db.listEmployerOpportunities, publishEmployerOpportunity: db.publishEmployerOpportunity, listPartnerModules: db.listPartnerModules, recordPartnerImpression: db.recordPartnerImpression, recordPartnerClick: db.recordPartnerClick, createPartnerModule: db.createPartnerModule, updatePartnerModule: db.updatePartnerModule, listAllPartnerModules: db.listAllPartnerModules, listEmployerSpendHistory: db.listEmployerSpendHistory, prepareUnlockCreditCheckout: db.prepareUnlockCreditCheckout, bindUnlockCreditProviderOrder: db.bindUnlockCreditProviderOrder, markUnlockCheckoutRequiresReview: db.markUnlockCheckoutRequiresReview, findRazorpayOrdersByReceipt, createRazorpayUnlockOrder: razorpayConfigured() ? razorpayOrderInPaise : undefined });
   // Direct messages. With a verified referrer on either side, sending opens only
   // after that referrer accepted a request linking the two (D-012 item 3,
   // server/dmReferrerGate.ts); other members keep thread / mutual follow / plan.
@@ -542,7 +604,13 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     allowedUser: userId => agentPortalAllowed(userId),
     resolveIdentity,
     store: createSeekerAgentStore(),
-    ...createSeekerAgentSourceDeps(),
+    ...createSeekerAgentSourceDeps({
+      accountSessions: createAccountSessionService({
+        listWorkosSubjects: db.listWorkosSubjectsForUser,
+        api: sessionsApiFactory,
+        record: recordSessionActivity,
+      }),
+    }),
   });
   // MCP endpoint for connected assistants (read tools plus propose_ask, which only creates a pending approval) (bearer-token auth, skipwait.me/api/mcp).
   // D-178.gate (D-290 R2): the Skippy agent switch and the account allow-list gate both transports, never a plan.
@@ -554,7 +622,13 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveBearer: token => resolveAgentBearer(token, { store: { findGrantByKeyHash: agentGrantStore.findGrantByKeyHash, isPaused: agentGrantStore.isPaused, touchGrantLastUsed: agentGrantStore.touchLastUsed, verifyLegacyBearer: db.verifyAssistantBearer }, allowed: db.hasAssistantAccess }),
     recordActivity: db.recordOperationalActivity,
     searchJobs: publicCatalogJobs(db.listJobs),
-    listRequests: async userId => (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId),
+    // D-1157: only the grant-backed list_my_requests branch attaches reviewState and filters
+    // foreign/blocked rows before the MCP 25-row cap; legacy sw_ tokens keep the old output.
+    listRequests: async (userId, options) => {
+      const rows = (await db.listReferralRequests(userId)).filter(row => row.jobSeekerId === userId);
+      if (!options?.grant) return rows;
+      return applyAgentRequestReviewState({ ownerUserId: userId, rows, nowMs: Date.now() });
+    },
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
@@ -591,9 +665,30 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // Seeker/referrer profiles, work showcases, and shareable public profiles.
   registerAskDraftRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // FUNNEL-drawer-open: the aggregate counter the drawer reports through. Public on purpose -
+  // the cohort it exists to count is the one with no session yet (server/funnelStepRoutes.ts).
+  registerFunnelStepRoutes(app);
   registerProfileRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, getMyProfile: db.getMyProfile, updateMyProfile: db.updateMyProfile, listMyWorkItems: db.listMyWorkItems, createWorkItem: db.createWorkItem, updateWorkItem: db.updateWorkItem, deleteWorkItem: db.deleteWorkItem, getPublicProfileByHandle: db.getPublicProfileByHandle });
   // Safety reports and company suggestions intake.
-  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  // NO-SHOW-ban (D-1141): the switch is read once, here, from server/noShowGate.ts, and both the
+  // admin decision and the routes below take their answer from it - neither reads the variable itself.
+  // With it off the admin Resolve/Dismiss buttons keep their existing behaviour (no ladder to run) and
+  // registerNoShowRoutes registers nothing at all.
+  const noShowBanOn = noShowBanEnabled();
+  registerSafetyRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, createSafetyReport: db.createSafetyReport, listMySafetyReports: db.listMySafetyReports, createCompanySuggestion: db.createCompanySuggestion, listMyCompanySuggestions: db.listMyCompanySuggestions, listSafetyReportsAdmin: db.listSafetyReportsAdmin, reviewSafetyReport: db.reviewSafetyReport,
+    getSafetyReportForDecision: noShowBanOn ? db.getSafetyReportForDecision : undefined,
+    decideNoShowReport: noShowBanOn ? async input => {
+      const result = await runNoShowDecision({ store: await createNoShowStore() }, input.reviewerUserId, {
+        reportId: input.reportId, reportedUserId: input.reportedUserId, reporterUserId: input.reporterUserId, outcome: input.outcome, note: input.note,
+      });
+      if (!result.ok) throw new Error(result.error);
+      return result.value;
+    } : undefined, listCompanySuggestionsAdmin: db.listCompanySuggestionsAdmin, reviewCompanySuggestion: db.reviewCompanySuggestion, createNotification: (userId, title, body) => db.createNotification(userId, "system", title, body) });
+  // NO-SHOW-notify: a filed report used to land in a queue nobody was told about. The notice goes to the
+  // same operational mailbox every other admin alert uses (server/errorAlerting.ts), carries both
+  // attendance statements, and is best effort: filing succeeds whether or not the mail does.
+  registerNoShowRoutes(app, { resolveIdentity, store: createNoShowStore, recordActivity: db.recordOperationalActivity, listCalls: listReferralCalls,
+    notifyOperator: async (notice: NoShowFiledNotice) => { await sendAdminAlertEmail(undefined, formatNoShowFiledNotice(notice)); } });
   // Self-serve user blocks: block by member or by referral conversation.
   registerBlocksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
 
@@ -617,6 +712,11 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   registerPlansCatalogRoutes(app);
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
+  // PAY-billing-review-outbox-read (D-1090): admin-gated, read-only view of the billing-review outbox.
+  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity, loadRows: limit => listBillingReviewOutboxRows(limit) });
+  // P0-email-code-server: the sign-in send record is written to a table, so it needs a surface a report can read
+  // it back from. Admin-gated, read-only, no address or code in the row itself.
+  registerAdminOtpSendRoutes(app, { resolveIdentity });
   // D-093.metrics: admin-only language funnel (aggregate only; 404 while capture is off).
   registerLanguageFunnelRoutes(app, { resolveIdentity });
   // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.
@@ -647,14 +747,22 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     applyPaymentRefund: db.applyChargebeePaymentRefund,
     alertPaymentRefund: createPaymentRefundAlerter(),
     alertUnmatchedPayment: createUnmatchedPaymentAlerter(),
+    // PAY-invoice-queued: the same durable queue the subscription parks use, so an unmatched invoice can be resolved later.
+    enqueueBillingReview: input => enqueueBillingReview(input),
+    reconcileBillingReview: () => reconcileParkedInvoices(createDrizzleReconcileStore()),
     alertRetiredPlanEvent: createRetiredPlanAlerter(),
     applyCardValidationEvent: db.applyCardValidationEvent,
     alertCardValidationEvent: createCardValidationAlerter(),
     createCardValidationPage: createCardValidationPageForUser,
     alertCardValidationPageError: async () => createCardValidationAlerter()({ reason: "hosted_page_creation_failed" }),
     resolveHostedPage: async input => {
-      const pending = await db.listPendingChargebeePaymentIntents();
-      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds: pending.flatMap(row => row.hostedPageId ? [row.hostedPageId] : []) });
+      // A plan checkout and a credit-pack checkout live in different intent tables. Search both,
+      // or a paid plan invoice can never find the hosted page that started it.
+      const pendingHostedPageIds = await pendingHostedPageIdsForPayment({
+        paymentIntents: () => db.listPendingChargebeePaymentIntents(),
+        subscriptionIntents: () => db.listPendingChargebeeSubscriptionIntents(),
+      });
+      return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds });
     },
     // GROUP-payments (D-413, §6.5): a durably bound group event is owned here and never falls
     // through to legacy buyer crediting; unbound events keep the existing consumer obligations.

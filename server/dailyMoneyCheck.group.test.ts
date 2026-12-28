@@ -132,6 +132,27 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toHaveLength(2);
   });
 
+  it("never flags a draft for missing allocations, because a draft cannot have any", async () => {
+    // insertAllocations only accepts a "quoted" order, so a draft with recipients and no allocation rows is
+    // the normal state of an abandoned checkout, not a money finding. The order row is carried through
+    // the reset explicitly: dropping it empties the table and the case would pass for the wrong reason.
+    seed({ orderState: "draft" });
+    const draft = store.rows(groupPlanOrders)[0]!;
+    store.reset([[groupPlanOrders, [draft]], [groupPlanAllocations, []]]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(store.rows(groupPlanOrders)).toHaveLength(1);
+    expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toEqual([]);
+  });
+
+  it("still flags a quoted order whose allocations do not match its recipients", async () => {
+    seed({ orderState: "quoted" });
+    const quoted = store.rows(groupPlanOrders)[0]!;
+    store.reset([[groupPlanOrders, [quoted]], [groupPlanAllocations, []]]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(store.rows(groupPlanOrders)).toHaveLength(1);
+    expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toHaveLength(1);
+  });
+
   it("flags a paid order with an unpaid allocation or component", async () => {
     seed({ orderState: "paid", allocationState: "awaiting_payment", componentState: "pending_payment" });
     const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
@@ -154,6 +175,41 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     ]);
     const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
     expect(findings).toContainEqual(expect.stringContaining("group_plan_grant_receipt_mismatch: purchased receipt #2"));
+  });
+
+  // D-1358 (GROUP-purchased-spend-reversal): a healthy group-plan purchased spend keeps the
+  // receipt's remainingUnits in step, and a withdrawal/expiry return nets the spend instead
+  // of being counted as spent.
+  it("does not flag a healthy purchased spend or a spend returned by a withdrawal", async () => {
+    const rows = store.rows(groupPlanGrantReceipts);
+    rows[1]!.remainingUnits = 1n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, rows],
+      [tokenTransactions, [
+        ...store.rows(tokenTransactions),
+        full(tokenTransactions, { id: 501, userId: 10, role: "job_seeker", tokenCount: -1, kind: "credit_spend", creditGrantId: 500, referenceType: "ask", referenceId: "1", idempotencyKey: "spend" }),
+      ]],
+    ]);
+    const spent = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(spent.filter(line => line.includes("group_plan_grant_receipt_mismatch"))).toEqual([]);
+
+    const restored = store.rows(groupPlanGrantReceipts);
+    restored[1]!.remainingUnits = 2n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, restored],
+      [tokenTransactions, [
+        ...store.rows(tokenTransactions),
+        full(tokenTransactions, { id: 502, userId: 10, role: "job_seeker", tokenCount: 1, kind: "withdrawal_refund", reversesTransactionId: 501, creditGrantId: 500, referenceType: "referral_request", referenceId: "1#refund1", idempotencyKey: "return" }),
+      ]],
+    ]);
+    const returned = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(returned.filter(line => line.includes("group_plan_grant_receipt_mismatch"))).toEqual([]);
   });
 
   it("flags revoked units with no matching ledger reversal row", async () => {
@@ -211,6 +267,76 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
     expect(findings).toContainEqual(expect.stringContaining(`group_plan_review_required: allocation ${ALLOCATION_A}`));
     expect(findings).toContainEqual(expect.stringContaining("group_plan_email_review: activation email outbox #77"));
+  });
+
+  const orderId = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
+
+  it("reports a group-plan order mismatch past the first page of orders (D-1255)", async () => {
+    const cleanOrder = (n: number) => full(groupPlanOrders, {
+      id: orderId(n), groupId: GROUP, buyerCanonicalPersonId: 1, kind: "initial", state: "complete",
+      site: "test", environment: "test", currency: "INR", billingRoute: "chargebee_hosted", policyVersion: "v1",
+      catalogVersion: "v1", quoteFingerprint: "f".repeat(64), idempotencyKey: "e".repeat(64), recipientCount: 0,
+      subtotal: BigInt(0), discount: BigInt(0), total: BigInt(0), normalizedRecipients: [],
+      createdAt: new Date(NOW), updatedAt: new Date(NOW),
+    });
+    const orders = Array.from({ length: 400 }, (_, i) => cleanOrder(i + 1));
+    orders.push(full(groupPlanOrders, {
+      ...cleanOrder(401),
+      recipientCount: 1,
+      normalizedRecipients: [{ email: "late@example.test", plan: "mid_to_senior", extras: [] }],
+    }));
+    store.reset([[groupPlanOrders, orders]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(`group_plan_seat_count_mismatch: order ${orderId(401)} has recipientCount 1 but 0 allocation row(s)`);
+  });
+
+  it("reports a group-plan grant receipt mismatch past the first page of receipts (D-1255)", async () => {
+    const receipt = (id: number, revoked: number) => full(groupPlanGrantReceipts, {
+      id, allocationId: ALLOCATION_A, componentId: PLAN_COMPONENT, providerTermKey: `term:${id}`, level: "mid",
+      grantKind: "included", ledgerTransactionId: null, grantedUnits: BigInt(1), remainingUnits: BigInt(1),
+      revokedUnits: BigInt(revoked), candidateProofAt: new Date(NOW), createdAt: new Date(NOW),
+    });
+    const receipts = Array.from({ length: 400 }, (_, i) => receipt(i + 1, 0));
+    receipts.push(receipt(401, 2));
+    store.reset([[groupPlanGrantReceipts, receipts]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual("group_plan_grant_receipt_mismatch: receipt #401 has 2 revoked + 1 remaining above 1 granted");
+  });
+
+  it("reports a requires_review allocation past the first 50 candidates (MONEY-check-banded-group-review-scans)", async () => {
+    const older = new Date(NOW - 5 * DAY_MS);
+    const newer = new Date(NOW - 2 * DAY_MS);
+    const allocationId = (n: number) => `${String(n).padStart(8, "0")}-1111-4111-8111-000000000000`;
+    const allocation = (n: number, updatedAt: Date) => full(groupPlanAllocations, {
+      id: allocationId(n), groupId: GROUP, orderId: ORDER, recipientIndex: n, normalizedEmail: `alloc${n}@example.test`,
+      buyerCanonicalPersonId: 1, plan: "mid_to_senior", extras: [], currency: "INR",
+      subtotal: BigInt(40000), discount: BigInt(0), total: BigInt(40000), state: "requires_review",
+      createdAt: older, updatedAt,
+    });
+    const allocations = Array.from({ length: 50 }, (_, i) => allocation(i + 1, older));
+    allocations.push(allocation(51, newer));
+    store.reset([[groupPlanAllocations, allocations]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(`group_plan_review_required: allocation ${allocationId(51)} (order ${ORDER}) has been in requires_review since ${newer.toISOString()}`);
+  });
+
+  it("reports a review-state activation email past the first 50 candidates (MONEY-check-banded-group-review-scans)", async () => {
+    const older = new Date(NOW - 5 * DAY_MS);
+    const newer = new Date(NOW - 2 * DAY_MS);
+    const email = (id: number, updatedAt: Date) => full(groupPlanEmailOutbox, {
+      id, allocationId: ALLOCATION_A, purpose: "activation", destination: "a@example.test",
+      attempts: 5, nextAttemptAt: updatedAt, providerState: "review", failureCode: "delivery_failed",
+      createdAt: older, updatedAt,
+    });
+    const emails = Array.from({ length: 50 }, (_, i) => email(i + 1, older));
+    emails.push(email(51, newer));
+    store.reset([[groupPlanEmailOutbox, emails]]);
+
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(`group_plan_email_review: activation email outbox #51 (allocation ${ALLOCATION_A}) is in review (delivery_failed) since ${newer.toISOString()}`);
   });
 });
 

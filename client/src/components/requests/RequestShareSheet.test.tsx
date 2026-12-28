@@ -135,4 +135,16 @@ describe("RequestShareSheet", () => {
     expect(screen.queryByRole("button", { name: "Share this request" })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("announces the share sheet dialog state on its trigger (D-153, D-437)", async () => {
+    stub();
+    renderSheet();
+    const trigger = screen.getByRole("button", { name: "Share this request" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await openSheet();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Close share sheet" }));
+    await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
+  });
 });

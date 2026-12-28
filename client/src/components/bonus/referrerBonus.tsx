@@ -6,8 +6,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNum, useOnlineStatus } from "@/components/goal";
-import { getJson } from "@/components/referrer-home/referrerData";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
+import { getJson } from "@/components/referrer-home/referrerApi";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BONUS_PAGES } from "@/lib/flags";
 import { formatDay } from "@/lib/displayPrefs";

@@ -1,0 +1,23 @@
+{
+  "id": "FREE-credits-card-build",
+  "title": "Land the D-219 (3) card-validation entry point on main behind the off switch, because the owner's yes is conditional on it existing and on Chargebee TEST-site QA that cannot run until it ships (D-1126, D-939, D-428)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FREE-credits-card-build.md",
+  "tier": 2,
+  "lane": "free-credits-card-build",
+  "branch": "agent/queue/free-credits-card-build",
+  "status": "todo",
+  "syncedTo": "D-1126",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/SeekerCreditsCard.tsx",
+    "client/src/components/seekerCreditsCardValidation.test.tsx",
+    "client/src/pages/PlansV2.tsx",
+    "client/src/pages/plansV2CardValidation.test.tsx",
+    "docs/plans/FREE-credits-card-build.md",
+    "docs/plans/tasks/1382-FREE-credits-card-build.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, D-481 final-version list; D-1126, D-939, D-428, D-399, D-520, D-219 (3), D-079, D-127, D-434 (3), D-065, D-082, D-085): read on main e623838a9, the D-219 (3) verified-card row FREE-credits-card-release is parked at owner as one indivisible unit, while its own packet makes the owner's yes conditional: 'confirm the D-219 (3) verified-card rule is to be enabled, after the client entry point is restored and the Chargebee TEST-site QA passes'. Neither precondition is reachable: the entry point is not on main (D-127 goal-UI migration 93003de21 removed it, so no client source calls POST /api/chargebee/card-validation), and the finished build that restores it sits on PR #4111 (agent/queue/free-credits-card-release), SUCCESS status rollup on 50304cc9f, mergeable MERGEABLE, a DRAFT since 20 Dec 2026 20:19Z and 3201 commits behind main, because its row is the owner's and no session may land any part of it; the TEST-site QA cannot run before the screen ships. D-428 separates the halves: build first, pay at push; landing a card entry point that renders nothing while FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD is false (shared/planFamily.ts:76) spends and charges nothing. This row lands that entry point on main behind the off switch, carrying PR #4111's content forward (merge its branch or rebuild from it; its commits are the accepted build): SeekerCreditsCard.tsx and PlansV2.tsx restored behind the constant, with the 88 added test lines of seekerCreditsCardValidation.test.tsx and plansV2CardValidation.test.tsx green and 1280/390 captures. It must not flip any switch (wrangler.jsonc keeps no FREE_CREDITS_REQUIRE_CARD_VALIDATION, .env.example stays false), must not change the live copy lines (moneyCopy.ts, earlyBirdOffer.ts, the /plans 'no card needed' line stay true until the flip), and takes no card or charge (D-065). FREE-credits-card-release keeps owner for the flip alone. No schema, migration, new switch, dependency, price, money rule, legal text, login, identity, privacy or ranking-order change. Packet docs/plans/FREE-credits-card-build.md."
+}

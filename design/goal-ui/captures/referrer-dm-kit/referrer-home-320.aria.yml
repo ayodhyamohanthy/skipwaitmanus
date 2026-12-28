@@ -1,0 +1,173 @@
+- link "Skip to main content":
+  - /url: "#main-content"
+- banner:
+  - button "Account menu"
+- main:
+  - main:
+    - heading "Getting referral requests in your DMs? Send them your SkipWait link." [level=1]
+    - paragraph: Review referral requests from people looking to join your company, when you are ready.
+    - paragraph: Verified at reviewer.skipwait.me
+    - paragraph: Referrers are never paid and never ask you for money.
+    - region "Your next step":
+      - heading "Your next step" [level=2]
+      - paragraph: Review the referral requests waiting for you.
+      - link "Open referral queue":
+        - /url: /queue
+    - status: New referral requests are paused. Open conversations remain available.
+    - button "Resume"
+    - region "Your referral record":
+      - paragraph: Offer 1 offer from referrals you made.
+    - paragraph: "9"
+    - paragraph: Referral requests waiting
+    - paragraph: "0"
+    - paragraph: Expiring soon
+    - paragraph: 3 / 3
+    - paragraph: Referral capacity remaining
+    - progressbar "3 of 3 referral capacity remaining"
+    - region "Roles you refer for":
+      - heading "Roles you refer for" [level=2]
+      - paragraph: Tick the open roles at reviewer.skipwait.me you will refer for. Each tick puts a live post on the wall with the job’s posting link.
+      - paragraph: 0 of 25 open posts
+      - paragraph: No open jobs are listed for reviewer.skipwait.me yet.
+    - paragraph:
+      - link "Verified work history":
+        - /url: /verified-history
+      - link "Share a referral drive":
+        - /url: /drives/new
+      - link "Public referrals link":
+        - /url: /referrer/wall-link
+    - region "Referral requests waiting for your review":
+      - heading "Referral requests waiting for your review" [level=2]
+      - link "Full referral queue":
+        - /url: /queue
+      - list:
+        - listitem:
+          - link "Role from shared job link R-AQWDD · Engineering · 1 attached file":
+            - /url: /queue?request=236
+            - strong: Role from shared job link
+            - text: R-AQWDD · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-W6AR3 · Engineering · 1 attached file":
+            - /url: /queue?request=235
+            - strong: Role from shared job link
+            - text: R-W6AR3 · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-F50BV · Engineering · 1 attached file":
+            - /url: /queue?request=231
+            - strong: Role from shared job link
+            - text: R-F50BV · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-HXZRH · Engineering · 1 attached file":
+            - /url: /queue?request=230
+            - strong: Role from shared job link
+            - text: R-HXZRH · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-610P0 · Engineering · 1 attached file":
+            - /url: /queue?request=227
+            - strong: Role from shared job link
+            - text: R-610P0 · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-J6YDZ · Engineering · 1 attached file":
+            - /url: /queue?request=226
+            - strong: Role from shared job link
+            - text: R-J6YDZ · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-VDH3X · Engineering · 1 attached file":
+            - /url: /queue?request=224
+            - strong: Role from shared job link
+            - text: R-VDH3X · Engineering · 1 attached file
+        - listitem:
+          - link "Role from shared job link R-ZTT0Z · Engineering · 1 attached file":
+            - /url: /queue?request=218
+            - strong: Role from shared job link
+            - text: R-ZTT0Z · Engineering · 1 attached file
+        - listitem:
+          - link "Job Details | Wipro Limited R-5WZZE · Engineering · 1 attached file":
+            - /url: /queue?request=160
+            - strong: Job Details | Wipro Limited
+            - text: R-5WZZE · Engineering · 1 attached file
+    - complementary:
+      - region "Your private thank-you notes":
+        - heading "Thank-you notes" [level=2]
+        - paragraph: Private to you
+        - paragraph: 1 thank-you is in its conversation.
+        - link "Open your inbox":
+          - /url: /inbox
+      - region "Bring a colleague at reviewer.skipwait.me":
+        - heading "Bring a colleague at reviewer.skipwait.me" [level=2]
+        - paragraph: Share the review load with colleagues who choose to help.
+        - paragraph: Your colleague verifies their own work email and chooses whether to help.
+        - button "Copy colleague invite link"
+        - status
+        - paragraph: https://skipwait.me/referrer?company=reviewer.skipwait.me
+        - link "Open company sign-in":
+          - /url: https://skipwait.me/referrer?company=reviewer.skipwait.me
+      - region "Your referral link":
+        - heading "Your referral link" [level=2]
+        - paragraph: Share it where people look for referrals, like your LinkedIn bio. Referral requests through it come only to you.
+        - text: Link on
+        - paragraph: skipwait.me/refer/reviewer/ref-f644bf7013
+        - button "Copy link"
+        - text: Screen name
+        - paragraph: "Seekers see it before you accept, instead of your real name. Not your real name or email: 3 to 30 letters, numbers or dashes. You choose it once."
+        - textbox "Screen name"
+        - button "Save screen name"
+        - button "Pause link"
+      - region "Referrer DM reply and bio kit":
+        - paragraph: REFERRAL DESK · DM KIT
+        - text: Free · Never paid
+        - heading "Getting referral requests in your DMs? Send them your SkipWait link." [level=2]
+        - text: Polite LinkedIn / WhatsApp DM Auto-Reply Structured referral requests
+        - paragraph: "Happy to take a look! So nothing gets buried in messages, share the reviewer.skipwait.me job link and two lines on your fit here (always free to review, identity stays private until I accept): https://skipwait.me/refer/reviewer/ref-f644bf7013"
+        - button "Copy snippet"
+        - text: LinkedIn Bio / Featured One-Liner Zero cold-DM overload
+        - paragraph: "Referring peers at reviewer.skipwait.me through my company's process — send a job link and brief fit summary here: https://skipwait.me/refer/reviewer/ref-f644bf7013"
+        - button "Copy snippet"
+        - text: Email Signature & Community Status Direct insider door
+        - paragraph: "Open to reviewing referral requests at reviewer.skipwait.me via SkipWait: https://skipwait.me/refer/reviewer/ref-f644bf7013"
+        - button "Copy snippet"
+        - paragraph: QR code for meetups and slides
+        - paragraph: A phone camera opens your referral link.
+        - img "QR code for https://skipwait.me/refer/reviewer/ref-f644bf7013"
+        - paragraph: https://skipwait.me/refer/reviewer/ref-f644bf7013
+        - button "Save QR image"
+      - region "Your private referral record":
+        - heading "Your private record" [level=2]
+        - term: Introductions
+        - definition: "1"
+        - term: People helped
+        - definition: "1"
+        - term: Replied within 3 days
+        - definition: 100%
+        - term: Thank-yous
+        - definition: "1"
+        - paragraph: Never ranked. Never public.
+      - region "Your referral tracker":
+        - heading "Your referral tracker" [level=2]
+        - paragraph: Only you can see your tracker. Never ranked, never public.
+        - term: Referred
+        - definition: "1"
+        - term: Interview
+        - definition: "1"
+        - term: Hired
+        - definition: "1"
+        - term: Bonus due
+        - definition: Ask your employer
+        - paragraph: Most companies pay their own referral bonus when a referral they make is hired. That programme is your employer's and they pay it - skipwait.me never pays referrers.
+      - region "Your private referral score":
+        - heading "Your private referral score" [level=2]
+        - paragraph: Private to you. Never ranked, never public.
+        - paragraph: 1 landed interview / 1 referral
+        - paragraph: "Score: Building record"
+      - button "Resume referral requests"
+- navigation "Primary":
+  - link "Find":
+    - /url: /explore
+  - link "My referrals":
+    - /url: /requests
+  - link "Alerts":
+    - /url: /alerts
+  - link "Queue":
+    - /url: /queue
+  - button "More"
+- region "Notifications alt+T"

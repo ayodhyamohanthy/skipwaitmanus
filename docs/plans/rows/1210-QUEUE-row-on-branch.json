@@ -1,0 +1,21 @@
+{
+  "id": "QUEUE-row-on-branch",
+  "title": "Let a queue row travel on the same branch as its code, so an agent stops spending a whole CI cycle landing paperwork before its code can be judged",
+  "row": "PROCESS",
+  "packet": "docs/plans/QUEUE-row-on-branch.md",
+  "tier": 1,
+  "syncedTo": "D-766",
+  "lane": "queue-row-on-branch",
+  "branch": "agent/queue/queue-row-on-branch",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/queue-gate.mjs",
+    "scripts/scope-check.mjs",
+    "scripts/tasksWithHeadRows.test.ts",
+    "docs/plans/QUEUE-row-on-branch.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+}

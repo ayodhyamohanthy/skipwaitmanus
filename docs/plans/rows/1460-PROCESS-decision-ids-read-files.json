@@ -1,0 +1,27 @@
+{
+  "id": "PROCESS-decision-ids-read-files",
+  "title": "The decision id assigner and the id check read docs/decisions/*.md as well as the table, so a batch moving rows into files cannot take or reuse an id a file already holds (D-1056)",
+  "row": "D-324",
+  "packet": "docs/plans/PROCESS-decision-ids-read-files.md",
+  "tier": 2,
+  "lane": "decision-ids-read-files",
+  "branch": "agent/queue/process-decision-ids-read-files",
+  "status": "done",
+  "syncedTo": "D-1056",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/decision-id-assign.mjs",
+    "scripts/decision-id-check.mjs",
+    "scripts/decisionIdFiles.test.ts",
+    "docs/plans/PROCESS-decision-ids-read-files.md",
+    "docs/plans/assignments.json"
+  ],
+  "verification": {
+    "kind": "test",
+    "proof": "scripts/decisionIdFiles.test.ts (4) passes; on main the next free id reads D-1093 without the files and D-1094 with them.",
+    "at": "2026-12-22"
+  },
+  "note": "Follows the register reader on main; the id scripts were the two paths still reading the table alone."
+}

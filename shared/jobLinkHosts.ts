@@ -51,6 +51,18 @@ export function isForbiddenJobLinkHost(hostname: string): boolean {
   return HOSTED_JOB_PLATFORMS.some(domain => under(host, domain)) || under(host, "workday.com");
 }
 
+const SUCCESSFACTORS_VENDOR_HOSTS = ["successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu"];
+
+/**
+ * START-successfactors-catalog-preview (D-1328): a SuccessFactors vendor-host career link
+ * (`*.successfactors.com`, `*.successfactors.eu`, `*.sapsf.com`, `*.sapsf.eu`). Such a host stays
+ * forbidden and is never fetched; the preview may only answer it from a verified catalog row.
+ */
+export function isSuccessFactorsVendorHost(hostname: string): boolean {
+  const host = normalizedHost(hostname);
+  return Boolean(host) && SUCCESSFACTORS_VENDOR_HOSTS.some(domain => under(host, domain));
+}
+
 export function classifyJobLinkHost(hostname: string): JobLinkHostKind {
   if (isPermittedJobBoardHost(hostname)) return "permitted-board";
   return isForbiddenJobLinkHost(hostname) ? "forbidden" : "company";
@@ -176,6 +188,40 @@ export function forbiddenJobHostEmployerToken(value: string): string | null {
       return usableToken(labels[0]);
     }
     return null;
+  } catch {
+    return null;
+  }
+}
+
+/** A SmartRecruiters job page's board token and numeric posting id, for the read-only catalog lookup. */
+export type SmartRecruitersJobLink = {
+  provider: "smartrecruiters";
+  boardToken: string;
+  externalId: string;
+};
+
+const SMARTRECRUITERS_HOSTS = new Set(["jobs.smartrecruiters.com", "careers.smartrecruiters.com"]);
+const SMARTRECRUITERS_ID = /^(\d+)(?:-[a-z0-9][a-z0-9._-]*)?$/i;
+const SMARTRECRUITERS_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
+
+/**
+ * START-smartrecruiters-preview (D-1296): reads the board token and numeric posting id from a
+ * SmartRecruiters job page (`/<company>/<numeric id>`, optional trailing slug ignored). The host
+ * stays forbidden and is never fetched; anything else returns null.
+ */
+export function smartRecruitersJobLinkFromUrl(value: string): SmartRecruitersJobLink | null {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password || url.port) return null;
+    const host = normalizedHost(url.hostname);
+    if (!SMARTRECRUITERS_HOSTS.has(host)) return null;
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts.length < 2 || parts.length > 3) return null;
+    const boardToken = usableToken(parts[0], TOKEN);
+    const externalId = parts[1].match(SMARTRECRUITERS_ID)?.[1];
+    if (!boardToken || !externalId) return null;
+    if (parts.length === 3 && !SMARTRECRUITERS_SLUG.test(parts[2])) return null;
+    return { provider: "smartrecruiters", boardToken, externalId };
   } catch {
     return null;
   }

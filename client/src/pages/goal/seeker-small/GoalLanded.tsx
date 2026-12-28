@@ -52,18 +52,18 @@ export default function GoalLanded() {
   };
 
   const shell = (children: React.ReactNode) => (
-    <main data-skipwait-screen="landed" data-testid="goal-landed" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="landed" data-testid="goal-landed" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">Close the loop on your new role.</h1>
       </header>
       {children}
-    </main>
+    </div>
   );
 
   if (!isLoaded) return shell(<div className="mx-4 my-5 gdesk:mx-5"><RequestsLoading slow={false} /></div>);
 
   if (!isSignedIn) {
-    return <main data-skipwait-screen="landed-sign-in" data-testid="goal-landed" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
+    return <div data-skipwait-screen="landed-sign-in" data-testid="goal-landed" className="g-scope page-content mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">Close the loop on your new role.</h1>
         <p className="mt-2 text-g-meta text-g-ink-2">Someone helped you land it. Sign in to find the referral request and send your thank-you.</p>
@@ -72,7 +72,7 @@ export default function GoalLanded() {
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Secure sign in</button></GoalButton></SignInButton></div>
       </section>
-    </main>;
+    </div>;
   }
 
   if (showSkeleton) return shell(<div className="mx-4 my-5 gdesk:mx-5"><RequestsLoading slow={isSlow} /></div>);
@@ -135,7 +135,7 @@ export default function GoalLanded() {
         <span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-g-ink" />
         <span>{payForward === "later" ? "No reminders from us. Verify whenever you are ready." : "Verify your new work email whenever you are ready."}</span></p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <GoalButton variant="primary" asChild><Link href="/verify">Verify work email</Link></GoalButton>
+        <GoalButton variant="primary" asChild><Link href="/verify?returnTo=%2Flanded">Verify work email</Link></GoalButton>
         <GoalButton variant="ghost" asChild><Link href="/requests">Close my other referral requests</Link></GoalButton>
       </div>
     </section> : null}

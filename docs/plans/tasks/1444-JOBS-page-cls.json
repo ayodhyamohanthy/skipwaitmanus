@@ -1,0 +1,23 @@
+{
+  "id": "JOBS-page-cls",
+  "title": "P0 Job page mobile CLS 0.147 vs best in class 0.0000 (Naukri) at f9ef2e5e: the For-employees aside shifts the page (#5275)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-page-cls.md",
+  "tier": 2,
+  "syncedTo": "D-1213",
+  "lane": "jobs-page-cls",
+  "branch": "agent/queue/jobs-page-cls",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/JobDescription.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "functions/jobs/[id].ts",
+    "scripts/jobPageFunction.test.ts",
+    "docs/plans/JOBS-page-cls.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1213 CEO review: #5275 — Lighthouse 12.8.2 mobile Slow 4G, three cache-busted runs of /jobs/709616-senior-software-development-lead-r01575404 on web f9ef2e5e3: CLS 0.142, 0.142, 0.147 (worst 0.147 vs 0.1 bar and best in class 0.0000 Naukri). One shift: aside[aria-label=\"For employees\"] (JobsResultsDetail.tsx:40-45; SSR functions/jobs/[id].ts:88,103), top 2967 height 105, shift score 0.142. Reproduce first; fix the layout reservation or snapshot/hydration mismatch, not a test wait (D-1169)."
+}

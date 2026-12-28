@@ -63,9 +63,130 @@ describe("company SEO source evidence", () => {
     expect(boardUrlsFor("recruitee", "Acme")).toEqual(["https://acme.recruitee.com"]);
   });
 
+  it("links a JobTech source to the public Platsbanken annonser board, not the API", () => {
+    expect(boardUrlsFor("jobtech", "Arbetsförmedlingen")).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser"]);
+    expect(boardUrlsFor("jobtech", "Region Stockholm")).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser"]);
+  });
+
+  it("keeps JobTech jobs whose apply link is on the public Platsbanken board path", () => {
+    const evidence = evidenceFromBoard({
+      domain: "arbetsformedlingen.se", name: "Arbetsförmedlingen", provider: "jobtech",
+      boardUrls: boardUrlsFor("jobtech", "Arbetsförmedlingen"), checkedAtMs: T0,
+      jobs: [raw(1, { applyUrl: "https://arbetsformedlingen.se/platsbanken/annonser/1" })],
+    });
+    expect(evidence?.jobs.map(job => job.applyUrl)).toEqual(["https://arbetsformedlingen.se/platsbanken/annonser/1"]);
+  });
+
   it("asks discovery the registrable domain's first label", () => {
     expect(discoveryQueryOf("northwind.com")).toBe("northwind");
     expect(discoveryQueryOf("acme-widgets.co.uk")).toBe("acme widgets");
+  });
+});
+
+// COMPANY-phenom-jobs-empty: a phenom board is the employer's own careers host (careers.cisco.com), and its own
+// postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company domain nor
+// the board path. The employer's apply host is the host the board's own payload carries; any other host is dropped.
+describe("company SEO source evidence for a phenom board (COMPANY-phenom-jobs-empty)", () => {
+  const phenomRaw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+    raw(index, { applyUrl: `https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_${index}/apply`, ...over });
+  const phenomInput = (jobs: ReturnType<typeof raw>[], over: Partial<Parameters<typeof evidenceFromBoard>[0]> = {}) => ({
+    domain: "cisco.com", name: "Cisco", provider: "phenom" as const,
+    boardUrls: boardUrlsFor("phenom", "careers.cisco.com"), checkedAtMs: T0, jobs, ...over,
+  });
+
+  it("lists a phenom board's own postings that apply on the employer's Workday host", () => {
+    const evidence = evidenceFromBoard(phenomInput(Array.from({ length: 60 }, (_, index) => phenomRaw(index + 1))))!;
+    expect(evidence).toMatchObject({ state: "ready", total: 60, truncated: true });
+    expect(evidence.jobs).toHaveLength(COMPANY_SEO_JOB_LIMIT);
+    expect(evidence.jobs.every(job => job.applyUrl.startsWith("https://cisco.wd5.myworkdayjobs.com/"))).toBe(true);
+    expect(evidence.sources).toEqual([{ key: "phenom-1", provider: "phenom", boardUrl: "https://careers.cisco.com/", checkedAt: new Date(T0).toISOString() }]);
+  });
+
+  it("still drops a phenom job whose applyUrl is on an unrelated host", () => {
+    const evidence = evidenceFromBoard(phenomInput([
+      phenomRaw(1),
+      phenomRaw(2),
+      phenomRaw(3, { applyUrl: "https://evil.example.com/job/3" }),
+      phenomRaw(4, { applyUrl: "https://othercorp.wd5.myworkdayjobs.com/job/4" }),
+    ]))!;
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([phenomRaw(1).applyUrl, phenomRaw(2).applyUrl]);
+  });
+
+  it("keeps today's domain/board-path rule for every other provider", () => {
+    const evidence = evidenceFromBoard(input([
+      raw(1, { applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_1/apply" }),
+    ]))!;
+    expect(evidence).toMatchObject({ state: "empty", jobs: [], total: 0 });
+  });
+});
+
+// COMPANY-workday-seo-source (D-1291): a real Workday token is `host/site` (salesforce.wd12.myworkdayjobs.com/
+// External_Career_Site) and every posting applies on the site's locale-prefixed path (/en-US/<site>/job/...).
+// The locale allowance is Workday-only and same-site: another career site on the same host or another host is dropped.
+describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-source)", () => {
+  const workdayToken = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+  const workdayBoardUrl = "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site";
+  const workdayRaw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+    raw(index, { applyUrl: `https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Role_${index}`, ...over });
+  const workdayInput = (jobs: ReturnType<typeof raw>[], over: Partial<Parameters<typeof evidenceFromBoard>[0]> = {}) => ({
+    domain: "salesforce.com", name: "Salesforce", provider: "workday" as const,
+    boardUrls: boardUrlsFor("workday", workdayToken), checkedAtMs: T0, jobs, ...over,
+  });
+
+  it("builds the board URL from a host/site token and refuses host-only, extra-segment and bad-character tokens", () => {
+    expect(boardUrlsFor("workday", workdayToken)).toEqual([workdayBoardUrl]);
+    expect(boardUrlsFor("workday", "Salesforce.WD12.MyWorkdayJobs.com/External_Career_Site")).toEqual([workdayBoardUrl]);
+    for (const token of [
+      "salesforce.wd12.myworkdayjobs.com",
+      "salesforce.wd12.myworkdayjobs.com/",
+      "salesforce.wd12.myworkdayjobs.com/External_Career_Site/extra",
+      "salesforce.wd12.myworkdayjobs.com/External Career Site",
+      "salesforce.wd12.myworkdayjobs.com/../Other_Site",
+      "not a host/External_Career_Site",
+    ]) expect(boardUrlsFor("workday", token)).toEqual([]);
+  });
+
+  it("lists a verified Workday source's locale-prefixed jobs as ready with the true total", async () => {
+    const fetchedAt = new Date(T0 - 60 * 60_000);
+    const applyUrl = "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1";
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ provider: "workday", boardToken: workdayToken, lastFetchedAt: fetchedAt }),
+      storedJobs: [{
+        id: 1, companyId: directoryCompany.id, sourceId: 7, externalId: "JR371573",
+        title: "Manager, Tableau", rawLocation: "Taiwan - Remote", locations: ["Taiwan - Remote"], workMode: "remote",
+        department: "Engineering", jobFunction: "Engineering", level: 4, applyUrl, snippet: "",
+        publishedAt: new Date(T0 - 2 * 60 * 60_000).toISOString(), closedAt: null,
+      }],
+    });
+    const outcome = await sources.readDirectory({ id: 3, name: "Salesforce", primaryDomain: "salesforce.com" }, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({
+      state: "ready", total: 1, checkedAtMs: fetchedAt.getTime(),
+      sources: [{ key: "workday-1", provider: "workday", boardUrl: workdayBoardUrl, checkedAt: fetchedAt.toISOString() }],
+    });
+    expect(outcome.status === "healthy" && outcome.evidence.jobs.map(item => item.applyUrl)).toEqual([applyUrl]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+  });
+
+  it("drops a Workday job from another site on the same host or from another host", () => {
+    const otherLocale = "https://salesforce.wd12.myworkdayjobs.com/en-GB/External_Career_Site/job/Role_5";
+    const evidence = evidenceFromBoard(workdayInput([
+      workdayRaw(1),
+      workdayRaw(2, { applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/Other_Site/job/Taiwan---Remote/Role_2" }),
+      workdayRaw(3, { applyUrl: "https://othercorp.wd5.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Role_3" }),
+      workdayRaw(4, { applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site-evil/job/Taiwan---Remote/Role_4" }),
+      workdayRaw(5, { applyUrl: otherLocale }),
+    ]))!;
+    expect(evidence.jobs.map(item => item.applyUrl)).toEqual([workdayRaw(1).applyUrl, otherLocale]);
+    expect(evidence.sources).toEqual([{ key: "workday-1", provider: "workday", boardUrl: workdayBoardUrl, checkedAt: new Date(T0).toISOString() }]);
+  });
+
+  it("keeps today's containment rule for non-Workday providers with a locale-looking path", () => {
+    const evidence = evidenceFromBoard(input([
+      raw(1, { applyUrl: "https://job-boards.greenhouse.io/en-US/cedarlabs/jobs/1" }),
+      raw(2, { applyUrl: "https://job-boards.greenhouse.io/cedarlabs/jobs/2" }),
+    ]))!;
+    expect(evidence.jobs.map(item => item.applyUrl)).toEqual(["https://job-boards.greenhouse.io/cedarlabs/jobs/2"]);
   });
 });
 
@@ -98,6 +219,35 @@ function sourcesWith(over: {
   return { sources, calls };
 }
 
+// JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the company page states its jobs in plain HTML, so a refusal
+// applied only to the catalog route would leave the same postings readable here - by a person and by a crawler.
+describe("company SEO never publishes a board whose host is refused", () => {
+  it("answers no-board and reads nothing when the stored board's host is refused", async () => {
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", lastFetchedAt: null }),
+      readFresh: async () => [NORMALIZED(1)],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    // noBoard: the page answers "nothing to list here" rather than a list, and no read is attempted.
+    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("empty");
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toEqual([]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+
+  it("still publishes an admitted board that no refusal covers", async () => {
+    const { sources } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml", lastFetchedAt: new Date(T0 - 60 * 60_000) }),
+      storedJobs: [{
+        id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Role", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://careers.capgemini.com/job/1",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+  });
+});
+
 describe("company SEO directory read when the stored copy is too old to publish", () => {
   it("re-reads that one board on the page open and answers with the fresh list (D-452 (8))", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });
@@ -117,13 +267,13 @@ describe("company SEO directory read when the stored copy is too old to publish"
 
   it("still fails closed with stale_source when that one read returns null", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => null });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
   it("still fails closed with stale_source when that one read throws", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => { throw new Error("provider timeout"); } });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
@@ -140,12 +290,12 @@ describe("company SEO directory read when the stored copy is too old to publish"
     expect(await ok.sources.readDirectory(directoryCompany, T0)).toMatchObject({ status: "healthy", evidence: { state: "ready", total: 1, checkedAtMs: T0 } });
     expect(ok.calls).toEqual({ readFresh: 1, listJobs: 0 });
     const failed = sourcesWith({ source: storedSource({ provider: "ashby", boardToken: "cedarlabs" }), readFresh: async () => null });
-    expect(await failed.sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "read_failed" });
+    expect(await failed.sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "read_failed", provider: "ashby" });
   });
 
   it("keeps an unsupported provider unsupported without a re-read", async () => {
     const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday" }) });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });
@@ -170,13 +320,13 @@ describe("company SEO directory read when the selected source is failing (issue 
 
   it("keeps source_failing when that one read returns null", async () => {
     const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => null });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
   it("keeps source_failing when that one read throws", async () => {
     const { sources, calls } = sourcesWith({ source: failing(), readFresh: async () => { throw new Error("provider timeout"); } });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing", provider: "greenhouse" });
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
@@ -197,7 +347,51 @@ describe("company SEO directory read when the selected source is failing (issue 
 
   it("keeps an unsupported failing provider unsupported without a re-read", async () => {
     const { sources, calls } = sourcesWith({ source: failing({ provider: "workday" }) });
-    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source" });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+});
+
+// COMPANY-seo-workday-token (owner, 27 Dec 2026): a Workday token is "host/site" and carries a "/", which the
+// single-segment gate rejected before any I/O. Four directory companies answered "unavailable"/"unsupported_source"
+// - Salesforce, Expedia, Genpact, Postman - while /api/companies/<slug>/jobs read 50 jobs each, provider workday,
+// sourceStatus verified. These are their real tokens, and the traversal shapes the gate existed to stop.
+describe("company SEO workday tokens", () => {
+  const REAL: [string, string][] = [
+    ["salesforce.wd12.myworkdayjobs.com/External_Career_Site", "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"],
+    ["expedia.wd108.myworkdayjobs.com/search", "https://expedia.wd108.myworkdayjobs.com/search"],
+    ["genpact.wd108.myworkdayjobs.com/External_Careers", "https://genpact.wd108.myworkdayjobs.com/External_Careers"],
+    ["postman.wd108.myworkdayjobs.com/careers", "https://postman.wd108.myworkdayjobs.com/careers"],
+    ["sec.wd3.myworkdayjobs.com/Samsung_Careers", "https://sec.wd3.myworkdayjobs.com/Samsung_Careers"],
+  ];
+
+  it("builds the site's own search page for every real token", () => {
+    for (const [token, url] of REAL) expect(boardUrlsFor("workday", token)).toEqual([url]);
+  });
+
+  it("refuses a token that is not exactly two safe segments, so no path segment can be smuggled", () => {
+    const refused = [
+      "../etc/passwd", "host.com/../etc", "host.com/..", "salesforce.wd12.myworkdayjobs.com/../../admin",
+      "salesforce.wd12.myworkdayjobs.com/", "/External_Career_Site", "salesforce.wd12.myworkdayjobs.com",
+      "salesforce.wd12.myworkdayjobs.com/a/b", "salesforce.wd12.myworkdayjobs.com//site", "host.com/si te",
+      "host.com/site?x=1", "host.com/site#frag", "nodots/site", ".host.com/site", "host.com/-site",
+    ];
+    for (const token of refused) expect(boardUrlsFor("workday", token)).toEqual([]);
+  });
+
+  it("reads a workday directory company as healthy instead of unsupported_source", async () => {
+    const source = storedSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com/External_Career_Site", lastFetchedAt: new Date(T0 - 60_000) });
+    const { sources, calls } = sourcesWith({ source });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
+    expect(outcome.status === "healthy" && outcome.evidence.sources.map(entry => entry.boardUrl))
+      .toEqual(["https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+  });
+
+  it("still fails closed when a workday token has no site", async () => {
+    const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com" }) });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });

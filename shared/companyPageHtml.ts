@@ -5,6 +5,8 @@
 import { z } from "zod";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
 import { companyDetailResponseSchema, type CompanyDetailResponse } from "./companies";
+import { REFERRAL_BONUS_HONESTY } from "./moneyCopy";
+import { formatBonus, publicBonusSchema, type PublicBonus } from "./referralBonus";
 
 export const COMPANY_PAGE_SLUG = /^[a-z0-9-]{1,48}$/;
 /** At most this many job links in the HTML; the page itself loads the rest. */
@@ -81,7 +83,32 @@ function openingRulesHtml(opening: CompanyPageOpening): string {
   return `<p>${escapeHtml(count)}</p><ol>${rules.map(rule => `<li>${escapeHtml(rule.text)} (${rule.kind === "check" ? "confirm" : "answer"})</li>`).join("")}</ol>`;
 }
 
-export function companyPageMarkup(company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null, openings: readonly CompanyPageOpening[] | null = null): string {
+/** The checked date as the client line prints it: "1 Dec 2026" in UTC (dmy with year). */
+function bonusCheckedDay(checkedAt: string): string | null {
+  const date = new Date(checkedAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).formatToParts(date);
+  const get = (type: string) => parts.find(part => part.type === type)?.value ?? "";
+  return `${get("day")} ${get("month")} ${get("year")}`;
+}
+
+/**
+ * AGENT-READ-company-bonus (D-443, D-374): the employer's published referral-programme fact, the same facts the
+ * client line shows. The caller decides freshness and source-domain validity; a malformed shape prints nothing.
+ */
+function bonusHtml(company: CompanyPageCompany, bonus: PublicBonus | null): string {
+  const parsed = publicBonusSchema.safeParse(bonus);
+  if (!parsed.success) return "";
+  const value = parsed.data;
+  if (!/^https:\/\//.test(value.sourceUrl)) return "";
+  const day = bonusCheckedDay(value.checkedAt);
+  const scope = value.scopeNote ? ` (${escapeHtml(value.scopeNote)})` : "";
+  const source = `<a href="${escapeHtml(value.sourceUrl)}" rel="nofollow noopener">${escapeHtml(value.sourceHost)}</a>`;
+  const checked = day ? ` · checked ${escapeHtml(day)}` : "";
+  return `<p>${escapeHtml(company.name)}&#39;s own referral programme: ${escapeHtml(formatBonus(value))}${scope} · source ${source}${checked}. ${escapeHtml(REFERRAL_BONUS_HONESTY)}</p>`;
+}
+
+export function companyPageMarkup(company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null, openings: readonly CompanyPageOpening[] | null = null, bonus: PublicBonus | null = null): string {
   const name = escapeHtml(company.name);
   const slug = encodeURIComponent(company.slug);
   const facts = [company.industry, company.location].filter(Boolean).map(escapeHtml).join(" · ");
@@ -104,7 +131,7 @@ export function companyPageMarkup(company: CompanyPageCompany, jobs: readonly Co
     ? ""
     : `<h2>Roles shared by verified employees</h2><ul>${openings.map(opening => `<li><p>${escapeHtml(opening.roleTitle)}</p>${openingRulesHtml(opening)}</li>`).join("")}</ul>`;
   return `<main data-skipwait-snapshot="company"><nav aria-label="Breadcrumb"><a href="/">skipwait.me</a> › <a href="/explore">Companies</a> › ${name}</nav>`
-    + `<h1>How to get a referral at ${name}.</h1>${company.blurb ? `<p>${escapeHtml(company.blurb)}</p>` : ""}${facts ? `<p>${facts}</p>` : ""}${presence}`
+    + `<h1>How to get a referral at ${name}.</h1>${company.blurb ? `<p>${escapeHtml(company.blurb)}</p>` : ""}${facts ? `<p>${facts}</p>` : ""}${presence}${bonusHtml(company, bonus)}`
     + `<p><a href="/explore?company=${slug}">Request a referral at ${name}</a></p>`
     + `<h2>Open jobs at ${name}</h2>${jobsHtml}`
     + openingsHtml
@@ -135,7 +162,7 @@ export function companyPageJsonLd(company: CompanyPageCompany, jobs: readonly Co
  * readable body. Replacements use functions so a `$` in a company name is never a substitution pattern.
  * Returns null when the shell is not the expected template, so the caller serves the page unchanged.
  */
-export function renderCompanyPage(shell: string, company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null, detail?: CompanyDetailResponse, openings: readonly CompanyPageOpening[] | null = null): string | null {
+export function renderCompanyPage(shell: string, company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null, detail?: CompanyDetailResponse, openings: readonly CompanyPageOpening[] | null = null, bonus: PublicBonus | null = null): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
   const parsed = companyDetailResponseSchema.safeParse(detail);
   const snapshot = parsed.success && parsed.data.company.slug === company.slug
@@ -152,6 +179,6 @@ export function renderCompanyPage(shell: string, company: CompanyPageCompany, jo
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${url}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${companyPageMarkup(company, jobs, openings)}</div>`)
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${companyPageMarkup(company, jobs, openings, bonus)}</div>`)
     .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="prerender">${safeJson(companyPageJsonLd(company, jobs))}</script>${snapshot}</head>`);
 }

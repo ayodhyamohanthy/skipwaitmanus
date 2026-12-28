@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildTitleFulltext, INNODB_FULLTEXT_MIN_TOKEN_SIZE, INNODB_FULLTEXT_STOPWORDS,
+  buildTitleFallbackTerms, buildTitleFulltext, INNODB_FULLTEXT_MIN_TOKEN_SIZE, INNODB_FULLTEXT_STOPWORDS,
   isFulltextIndexedToken, titleQueryFallsBackToLike,
 } from "./jobTitleFulltext";
 
@@ -128,5 +128,20 @@ describe("SEARCH-tech-skill-queries (D-775): technical skill terms use the bound
       phraseQuery: '"react developer"',
     });
     expect(buildTitleFulltext("node engineer").mode).toBe("fulltext");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role queries keep the whole-word title fallback plan", () => {
+  it.each(["hr", "it", "ai", "ui", "ux", "qa", "ml", "pm", "bi", "pr"])("%s falls back to LIKE with its reviewed term groups", query => {
+    expect(buildTitleFulltext(query)).toEqual({ mode: "like" });
+    const plans = buildTitleFallbackTerms(query);
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.map(group => group.typed)).toEqual([[query]]);
+  });
+
+  it("reads it as information technology in the fallback plan and leaves full-text queries with no fallback plan", () => {
+    expect(buildTitleFallbackTerms("it")[0]?.[0]?.alternatives).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(buildTitleFallbackTerms("quality assurance engineer")).toEqual([]);
+    expect(buildTitleFulltext("quality assurance engineer").mode).toBe("fulltext");
   });
 });

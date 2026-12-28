@@ -1,0 +1,32 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/WARM-sources.md",
+  "syncedTo": "D-566",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "WARM-sources",
+  "title": "Who you already know: college and past-employer matches beside LinkedIn connections, on-device",
+  "tier": 1,
+  "lane": "warm-sources",
+  "branch": "agent/queue/warm-sources",
+  "dependsOn": [
+    "WARM-ui"
+  ],
+  "owns": [
+    "shared/warmSources.ts",
+    "shared/warmSources.test.ts",
+    "shared/warmPathFinder.ts",
+    "shared/warmPathFinder.test.ts",
+    "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
+    "client/src/pages/goal/warm-paths/warmPathsData.ts",
+    "client/src/pages/goal/warm-paths/warmPaths.test.tsx",
+    "client/src/pages/goal/warm-paths/warmSources.test.tsx",
+    "docs/plans/WARM-sources.md",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/GOAL_UI_MIGRATION.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-566, packet docs/plans/WARM-sources.md. Tier 1: on /warm-paths add optional on-device College list and Past-employer list CSV sources beside LinkedIn Connections.csv, browser memory only, honest source labels, behind WARM_SOURCES_ENABLED = false; red-first parser/merge/privacy/UI tests; release by WARM-sources-release.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

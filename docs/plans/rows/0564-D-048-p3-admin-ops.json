@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-admin-ops",
+  "title": "W6 /admin/activity, /admin/flow-health, /admin/schema, /admin/smoke, /admin/partners",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-admin.md",
+  "tier": 2,
+  "lane": "d048-admin-ops",
+  "branch": "agent/queue/d048-p3-admin-ops",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-p3-admin",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/AdminActivity.tsx",
+    "client/src/pages/AdminFlowHealth.tsx",
+    "client/src/pages/AdminSchema.tsx",
+    "client/src/pages/AdminSmoke.tsx",
+    "client/src/pages/AdminPartners.tsx",
+    "client/src/pages/goal/admin-ops/**",
+    "design/goal-ui/captures/admin-ops/**"
+  ],
+  "note": "Implementation row from the D-048-admin.md packet (AYO-11 design lane). flag: goalSurfaceOn('admin-ops'); also covers /admin/skippie styling (packet §10).",
+  "epic": "D-048-p3"
+}

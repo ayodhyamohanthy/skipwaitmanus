@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, utcWeekStartMs, weekKeyFor } from "../shared/flowBaseline";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
 import type { FlowBaselineSource } from "./flowBaselineSource";
@@ -17,16 +17,16 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
 const request = (id: number, companyDomain: string, status: string, createdAt: number, referrerId: number | null = null) => ({ id, companyDomain, status, referrerId, createdAt: new Date(createdAt) });
-const referrer = (userId: number, domain: string | null, overrides: Partial<{ paused: boolean; referralCapacity: number | null; verified: boolean; userSuspended: boolean; personSuspended: boolean | null }> = {}) => ({
+const referrer = (userId: number, domain: string | null, overrides: Partial<{ paused: boolean; referralCapacity: number | null; verified: boolean; userSuspended: boolean; personSuspended: boolean | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt: Date | null }> = {}) => ({
   userId,
   accountType: "referrer",
   workEmailDomain: domain,
-  workEmailVerifiedAt: overrides.verified === false ? null : new Date(NOW - 30 * DAY),
+  workEmailVerifiedAt: overrides.workEmailVerifiedAt !== undefined ? overrides.workEmailVerifiedAt : overrides.verified === false ? null : new Date(NOW - 30 * DAY),
+  workEmailBouncedAt: overrides.workEmailBouncedAt ?? null,
   paused: overrides.paused ?? false,
   referralCapacity: overrides.referralCapacity ?? 3,
   userSuspended: overrides.userSuspended ?? false,
@@ -184,11 +184,73 @@ describe("D-018 baseline aggregation", () => {
     // so counting only those rows reads 0 while the D-037 supply bar is met by 3 companies.
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
     expect(baseline.coverage.filter(row => row.availableReferrers >= 3)).toHaveLength(0);
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
 
     // An empty baseline reports zeros, never a missing count.
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
-    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 });
+    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 });
+  });
+
+  it("returns the full sorted coverage list as coverageAll beside the unchanged top-12 coverage (D-1480)", async () => {
+    // Same 15-company fixture as D-729: 12 companies with one waiting ask and one available
+    // referrer, plus 3 companies with three available referrers and no waiting ask.
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    const floorDomains = ["floor1.example", "floor2.example", "floor3.example"];
+    const waitingReferrers = waitingDomains.map((domain, index) => referrer(100 + index, domain));
+    const floorReferrers = floorDomains.flatMap((domain, company) => [1, 2, 3].map(slot => referrer(200 + company * 10 + slot, domain)));
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => waitingDomains.map((domain, index) => request(index + 1, domain, "pending", Date.UTC(2026, 9, 12, 9))),
+      loadReferrerProfiles: async () => [...waitingReferrers, ...floorReferrers],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    // The top-12 slice and its summary are unchanged; coverageAll lists all 15 verified
+    // companies in the same sort order (the 12 waiting companies, then the three floor companies).
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
+    expect(baseline.coverageAll?.map(row => row.companyDomain)).toEqual([...waitingDomains, ...floorDomains]);
+    expect(baseline.coverageAll).toHaveLength(15);
+    expect(baseline.coverageAll?.find(row => row.companyDomain === "floor1.example")).toEqual({
+      companyDomain: "floor1.example", verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: 0,
+    });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
+
+    // The zero baseline carries the additive field as an empty list.
+    expect(emptyFlowBaseline(NOW, []).coverageAll).toEqual([]);
+  });
+
+  it("reports the D-064 1+ and 2+ available counts beside the 3+ bar across the full list before the top-12 slice (D-805)", async () => {
+    // 18 external companies: 12 with one available referrer and one waiting ask each, 3 with one
+    // available referrer and no waiting ask, 2 with two available and 1 with three available.
+    // The waiting-ask sort puts the 12 waiting companies first, so every 2+ company falls below
+    // MAX_COMPANY_ROWS = 12 and only the full-list counts can report the pipeline.
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    const oneDomains = ["one1.example", "one2.example", "one3.example"];
+    const twoDomains = ["two1.example", "two2.example"];
+    const threeDomains = ["three1.example"];
+    const referrers = [
+      ...waitingDomains.map((domain, index) => referrer(100 + index, domain)),
+      ...oneDomains.map((domain, index) => referrer(200 + index, domain)),
+      ...twoDomains.flatMap((domain, company) => [1, 2].map(slot => referrer(300 + company * 10 + slot, domain))),
+      ...threeDomains.flatMap((domain, company) => [1, 2, 3].map(slot => referrer(400 + company * 10 + slot, domain))),
+    ];
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => waitingDomains.map((domain, index) => request(index + 1, domain, "pending", Date.UTC(2026, 9, 12, 9))),
+      loadReferrerProfiles: async () => referrers,
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    // The table stays the same top 12 waiting companies, all at one available referrer; the
+    // 2+ and 3+ companies are below the slice and appear only in the full-list summary.
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
+    expect(baseline.coverage.every(row => row.availableReferrers === 1)).toBe(true);
+    expect(baseline.coverageSummary).toEqual({
+      totalCompanies: 18,
+      shownCompanies: 12,
+      atOrAboveOneAvailable: 18,
+      atOrAboveTwoAvailable: 3,
+      atOrAboveThreeAvailable: 1,
+      totalVerifiedReferrers: 22,
+      totalAvailableReferrers: 22,
+      totalPausedOrFull: 0,
+    });
   });
 
   it("counts a company at three available referrers the same inside and outside the top-12 slice (D-729)", async () => {
@@ -206,7 +268,7 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.coverage[0]).toMatchObject({ companyDomain: "waiting01.example", availableReferrers: 3 });
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 4 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 4, atOrAboveThreeAvailable: 4, totalVerifiedReferrers: 23, totalAvailableReferrers: 23, totalPausedOrFull: 0 });
   });
 
   it("reports waiting demand with the age of the oldest ask", async () => {
@@ -220,8 +282,52 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(11, "acme.com")],
     }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
 
-    expect(baseline.demand[0]).toEqual({ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 5, verifiedReferrers: 1 });
-    expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0 });
+    expect(baseline.demand[0]).toEqual({ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 5, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 });
+    expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 });
+  });
+
+  it("shows available and paused-or-full referrers in the waiting demand row (D-1092)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "beta.com", "pending", NOW - 2 * DAY),
+        request(2, "acme.com", "pending", NOW - 2 * DAY),
+      ],
+      loadReferrerProfiles: async () => [
+        referrer(11, "acme.com"),
+        referrer(15, "beta.com", { referralCapacity: 1 }),
+        referrer(16, "beta.com", { paused: true }),
+      ],
+      loadAllocatedSlotCounts: async () => new Map([[15, 1]]),
+    }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
+
+    // beta.com's two verified referrers are paused or at capacity: it is not covered.
+    expect(baseline.demand.find(row => row.companyDomain === "beta.com")).toEqual({
+      companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 2, availableReferrers: 0, pausedOrFull: 2,
+    });
+    expect(baseline.demand.find(row => row.companyDomain === "acme.com")).toEqual({
+      companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0,
+    });
+  });
+
+  it("reports the full waiting-demand company count before the top-12 slice (D-799)", async () => {
+    const domains = Array.from({ length: 15 }, (_, index) => `demand${String(index + 1).padStart(2, "0")}.example`);
+    // One pending ask each, oldest first: demand15 (15 days) down to demand01 (1 day).
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => domains.map((domain, index) => request(index + 1, domain, "pending", NOW - (index + 1) * DAY)),
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.demand).toHaveLength(12);
+    expect(baseline.demand.map(row => row.companyDomain)).toEqual(domains.slice(3).reverse());
+    expect(baseline.demandSummary).toEqual({ totalCompanies: 15, shownCompanies: 12 });
+    expect(baseline.demandAll).toHaveLength(15);
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(domains.slice().reverse());
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(expect.arrayContaining(["demand01.example", "demand02.example", "demand03.example"]));
+
+    const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
+    expect(none.demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(none.demandAll).toEqual([]);
+    expect(emptyFlowBaseline(NOW).demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(emptyFlowBaseline(NOW).demandAll).toEqual([]);
   });
 
   it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {
@@ -235,12 +341,12 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(99, "skipwait.me"), referrer(20, "acme.com")],
     }), { nowMs: NOW, operatorDomains: operator });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
-    // Weekly history still counts operator asks as asks and uncovered.
+    // D-800: weekly history counts only real asks; operator-domain asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(3);
-    expect(current.uncovered).toBe(2);
+    expect(current.asks).toBe(1);
+    expect(current.uncovered).toBe(0);
   });
 
   it("excludes admin and suspended seekers' waiting asks from demand and coverage waitingAsks (D-710)", async () => {
@@ -254,13 +360,91 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(20, "admin.example"), referrer(21, "acme.com")],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "admin.example")).toMatchObject({ waitingAsks: 0 });
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
-    // Weekly history still counts every ask, including an admin or suspended seeker's.
+    // D-800: weekly history counts only real asks; admin and suspended seekers' asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(4);
-    expect(current.uncovered).toBe(2);
+    expect(current.asks).toBe(1);
+    expect(current.uncovered).toBe(0);
+  });
+
+  it("counts only real asks in the weekly table and the north-star share (D-800)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: false },
+        { ...request(2, "skipwait.me", "pending", created), role: "user", userSuspended: false, personSuspended: false },
+        { ...request(3, "acme.com", "pending", created), role: "admin", userSuspended: false, personSuspended: false },
+        { ...request(4, "acme.com", "approved", created), role: "user", userSuspended: true, personSuspended: false },
+        { ...request(5, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: true },
+      ],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 5, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current).toMatchObject({ weekStart: "2026-12-14", asks: 1, accepted: 0, waiting: 1, uncovered: 0 });
+  });
+
+  it("computes the referred-within-7-days share over real asks only (D-800)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const operator = operatorDomains("ops@skipwait.me");
+    const mark = (requestId: number) => ({ requestId, actorUserId: 11, action: "progress", resultingStatus: "intro_made", createdAt: new Date(created + 2 * DAY) });
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "approved", created, 11), role: "user", userSuspended: false, personSuspended: false }, // real, referred
+        { ...request(2, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: false }, // real, not referred
+        { ...request(3, "skipwait.me", "approved", created, 11), role: "user", userSuspended: false, personSuspended: false }, // operator, referred
+        { ...request(4, "acme.com", "approved", created, 11), role: "admin", userSuspended: false, personSuspended: false }, // admin, referred
+      ],
+      loadTransitionsSince: async () => [mark(1), mark(3), mark(4)],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.referredWithin7DaysPct).toBe(50); // 1 referred real ask / 2 real asks, not 3 / 4 = 75
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 2, referredWithin7Days: 1 });
+  });
+
+  it("counts an expire transition only for a real ask, not operator, admin, suspended or sandbox asks (D-907)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const expired = Date.UTC(2026, 11, 18, 9, 0, 0);
+    const expire = (requestId: number) => ({ requestId, actorUserId: 11, action: "expire", createdAt: new Date(expired) });
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: false }, // real ask
+        { ...request(2, "skipwait.me", "closed", created), role: "user", userSuspended: false, personSuspended: false }, // operator domain
+        { ...request(3, "acme.com", "closed", created), role: "admin", userSuspended: false, personSuspended: false }, // admin account
+        { ...request(4, "acme.com", "closed", created), role: "user", userSuspended: true, personSuspended: false }, // suspended user
+        { ...request(5, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: true }, // suspended person
+      ],
+      // Request 99 is a sandbox request absent from loadRequests: its expire event must not count either.
+      loadTransitionsSince: async () => [expire(1), expire(2), expire(3), expire(4), expire(5), expire(99)],
+    }), { nowMs: DEC20, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 1, expired: 1 });
+  });
+
+  it("counts a real ask created before the window when its expire transition is inside the window (D-907)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 10, 1, 9, 0, 0); // before the 28-day window
+    const expired = Date.UTC(2026, 11, 18, 9, 0, 0); // inside the last 7 days
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "closed", created), role: "user", userSuspended: false, personSuspended: false },
+      ],
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "expire", createdAt: new Date(expired) },
+      ],
+    }), { nowMs: DEC20, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+    expect(baseline.weeks.every(week => week.asks === 0)).toBe(true);
   });
 
   it("counts a pending unassigned ask older than the 28-day window in demand and coverage", async () => {
@@ -273,8 +457,8 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.demand).toEqual([
-      { companyDomain: "old.example", waitingAsks: 1, oldestWaitingDays: 40, verifiedReferrers: 1 },
-      { companyDomain: "new.example", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0 },
+      { companyDomain: "old.example", waitingAsks: 1, oldestWaitingDays: 40, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 },
+      { companyDomain: "new.example", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 },
     ]);
     // Coverage's waitingAsks reads the same all-time waiting map.
     expect(baseline.coverage.find(row => row.companyDomain === "old.example")).toMatchObject({ waitingAsks: 1 });
@@ -289,7 +473,7 @@ describe("D-018 baseline aggregation", () => {
       loadReferrerProfiles: async () => [referrer(11, "acme.com")],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 40, verifiedReferrers: 1 }]);
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 40, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toEqual({
       companyDomain: "acme.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 2,
     });
@@ -326,43 +510,88 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 2, excludedOperatorDomains: ["skipwait.me"] });
   });
 
+  it("counts a rules-post decline as external referrer activity beside approve and pass (D-859)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 2, actorUserId: 12, action: "approve", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 3, actorUserId: 13, action: "pass", createdAt: new Date(NOW - 9 * DAY) },
+      ],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com"), referrer(12, "beta.com"), referrer(13, "gamma.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.externalReferrers).toEqual({ activeLast7Days: 2, activeInWindow: 3, excludedOperatorDomains: [] });
+  });
+
   it("reports paying subscribers by plan and Free wallets inside the reverse trial", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadSubscriberWallets: async () => [
-        { plan: "momentum", trialEndsAt: null, subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
-        { plan: "start", trialEndsAt: null, subscriptionCurrentTermEnd: null },
-        { plan: "keep_warm", trialEndsAt: null, subscriptionCurrentTermEnd: new Date(NOW + 200 * DAY) },
-        { plan: "free", trialEndsAt: new Date(NOW + 5 * DAY), subscriptionCurrentTermEnd: null },
-        { plan: "free", trialEndsAt: new Date(NOW - DAY), subscriptionCurrentTermEnd: null },
-        { plan: "free", trialEndsAt: null, subscriptionCurrentTermEnd: null },
+        { plan: "momentum", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        { plan: "start", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: null },
+        { plan: "keep_warm", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 200 * DAY) },
+        { plan: "free", trialEndsAt: new Date(NOW + 5 * DAY), subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+        { plan: "free", trialEndsAt: new Date(NOW - DAY), subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+        { plan: "free", trialEndsAt: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null },
+      ],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.subscribers.paid).toBe(2); // start has no term end, so it is not in force and is flagged below
+    expect(baseline.subscribers.trialing).toBe(1); // the expired trial and the plain Free wallet are not trialing
+    expect(baseline.subscribers.byPlan).toEqual([{ plan: "keep_warm", count: 1 }, { plan: "momentum", count: 1 }]);
+    expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
+  });
+
+  it("counts a paying subscriber only while the paid plan is in force (D-018, D-153)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadSubscriberWallets: async () => [
+        // Active banded inside its term: counted.
+        { plan: "mid_to_senior", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 20 * DAY) },
+        // Cancelled banded inside its term (PAY-cancel-keeps-term): counted.
+        { plan: "early_to_mid", trialEndsAt: null, subscriptionStatus: "cancelled", subscriptionCurrentTermStart: new Date(NOW - 20 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Active catalog plan inside its term: counted.
+        { plan: "keep_warm", trialEndsAt: null, subscriptionStatus: "non_renewing", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Cancelled banded past its term end: not counted.
+        { plan: "early_to_mid", trialEndsAt: null, subscriptionStatus: "cancelled", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // Active banded past its term end (lapsed): not counted.
+        { plan: "senior_to_executive", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // Banded wallet missing its term start: not counted.
+        { plan: "mid_to_senior", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // Lapsed catalog wallet: not counted.
+        { plan: "momentum", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 40 * DAY), subscriptionCurrentTermEnd: new Date(NOW - 5 * DAY) },
+        // A stored plan outside the catalog and bands: not counted.
+        { plan: "pro", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: new Date(NOW + 10 * DAY) },
+        // A stored non-free plan with no term end: flagged by data quality and not counted.
+        { plan: "start", trialEndsAt: null, subscriptionStatus: "active", subscriptionCurrentTermStart: new Date(NOW - 10 * DAY), subscriptionCurrentTermEnd: null },
       ],
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.subscribers.paid).toBe(3);
-    expect(baseline.subscribers.trialing).toBe(1); // the expired trial and the plain Free wallet are not trialing
-    expect(baseline.subscribers.byPlan).toEqual([{ plan: "keep_warm", count: 1 }, { plan: "momentum", count: 1 }, { plan: "start", count: 1 }]);
+    expect(baseline.subscribers.byPlan).toEqual([{ plan: "early_to_mid", count: 1 }, { plan: "keep_warm", count: 1 }, { plan: "mid_to_senior", count: 1 }]);
     expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
   });
 
   it("counts unrecorded asks for the baseline window and says so in the hint", async () => {
-    let sinceMs: number | undefined;
     const baseline = await buildFlowBaseline(fixture({
-      countRequestsWithoutTransitions: async (since: number) => { sinceMs = since; return 1; },
+      loadRequests: async () => [
+        request(1, "acme.com", "pending", Date.UTC(2026, 9, 12, 9)), // real, in window, no transition
+        request(2, "acme.com", "pending", Date.UTC(2026, 8, 1, 9)), // outside the window
+      ],
     }), { nowMs: NOW, operatorDomains: [] });
 
-    expect(sinceMs).toBe(NOW - baseline.windowDays * DAY);
     expect(baseline.windowDays).toBe(BASELINE_WINDOW_DAYS);
     const row = baseline.dataQuality.find(item => item.id === "asks_without_transition");
     expect(row?.count).toBe(1);
     expect(row?.hint).toContain("in this window");
-    expect(row?.hint).toContain("sandbox excluded");
+    expect(row?.hint).toContain("operator, admin, suspended and sandbox asks excluded");
   });
 
   it("surfaces data-quality rows and stays empty when every check passes", async () => {
     const baseline = await buildFlowBaseline(fixture({
-      loadRequests: async () => [request(1, "gone.example", "pending", Date.UTC(2026, 9, 12, 9))],
+      loadRequests: async () => [
+        request(1, "gone.example", "pending", Date.UTC(2026, 9, 12, 9)),
+        request(2, "gone.example", "pending", Date.UTC(2026, 9, 12, 9)),
+      ],
       loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
-      countRequestsWithoutTransitions: async () => 2,
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.dataQuality.map(row => [row.id, row.count])).toEqual([["asks_without_transition", 2], ["companies_off_directory", 1]]);
@@ -371,6 +600,27 @@ describe("D-018 baseline aggregation", () => {
     expect(clean.dataQuality).toEqual([]);
     expect(clean.weeks).toHaveLength(4);
     expect(clean.decisionLatency).toEqual({ sampleSize: 0, medianHours: null, p90Hours: null });
+  });
+
+  it("counts company domains off the directory only for real asks inside the window (D-910)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "acme.com", "pending", Date.UTC(2026, 9, 12, 9)),                        // real ask, listed
+        request(2, "unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)),               // real ask, unlisted
+        { ...request(3, "admin-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), role: "admin" },
+        { ...request(4, "suspended-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), userSuspended: true },
+        { ...request(5, "person-unlisted.example", "pending", Date.UTC(2026, 9, 12, 9)), personSuspended: true },
+        request(6, "old-unlisted.example", "pending", Date.UTC(2026, 7, 1, 9)),            // real ask, outside the window
+      ],
+      // Both real in-window asks already have a transition event, so only the D-910 row is under test here.
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "claim", createdAt: new Date(Date.UTC(2026, 9, 12, 10)), resultingStatus: "pending" },
+        { requestId: 2, actorUserId: 11, action: "claim", createdAt: new Date(Date.UTC(2026, 9, 12, 10)), resultingStatus: "pending" },
+      ],
+      loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
+    }), { nowMs: NOW, operatorDomains: ["skipwait.me"] });
+
+    expect(baseline.dataQuality.map(row => [row.id, row.count])).toEqual([["companies_off_directory", 1]]);
   });
 
   it("carries counts only: the payload has no identity, address or request text", async () => {
@@ -427,6 +677,56 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.com"]);
     expect(baseline.externalReferrers.activeLast7Days).toBe(1);
     expect(baseline.externalReferrers.activeInWindow).toBe(1);
+  });
+
+  describe("D-494 freshness on active external supply (D-794)", () => {
+    // After the 2026-10-16 grandfather epoch plus 30 days, so the 30-day rule is live.
+    const LATE = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const stale = () => referrer(11, "acme.com", { workEmailVerifiedAt: new Date(LATE - 40 * DAY) });
+    const bounced = () => referrer(12, "beta.com", { workEmailVerifiedAt: new Date(LATE - 2 * DAY), workEmailBouncedAt: new Date(LATE - DAY) });
+    const fresh = () => referrer(13, "gamma.com", { workEmailVerifiedAt: new Date(LATE - 2 * DAY) });
+    const transitions = async () => [
+      { requestId: 1, actorUserId: 11, action: "claim", createdAt: new Date(LATE - HOUR) },
+      { requestId: 2, actorUserId: 12, action: "approve", createdAt: new Date(LATE - HOUR) },
+      { requestId: 3, actorUserId: 13, action: "claim", createdAt: new Date(LATE - HOUR) },
+    ];
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("excludes stale and bounced referrers from active external supply under REVERIFY_ENFORCE=true", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "true");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: transitions,
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh()],
+      }), { nowMs: LATE, operatorDomains: [] });
+
+      expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["gamma.com"]);
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 1, excludedOperatorDomains: [] });
+    });
+
+    it("keeps counting every verified external referrer when REVERIFY_ENFORCE is off", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: transitions,
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh()],
+      }), { nowMs: LATE, operatorDomains: [] });
+
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 3, activeInWindow: 3, excludedOperatorDomains: [] });
+    });
+
+    it("keeps a rules-post decline from stale, bounced and operator referrers out of active external supply (D-859)", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "true");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: async () => [
+          { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 2, actorUserId: 12, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 3, actorUserId: 13, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 4, actorUserId: 14, action: "decline", createdAt: new Date(LATE - HOUR) },
+        ],
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh(), referrer(14, "skipwait.me")],
+      }), { nowMs: LATE, operatorDomains: ["skipwait.me"] });
+
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 1, excludedOperatorDomains: ["skipwait.me"] });
+    });
   });
 
   describe("referred within 7 days share (D-038-B north star)", () => {
@@ -503,6 +803,70 @@ describe("D-018 baseline aggregation", () => {
       const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
       expect(none.referredWithin7DaysPct).toBe(0);
     });
+  });
+});
+
+describe("D-828 listed company domain family", () => {
+  const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const created = Date.UTC(2026, 11, 18, 9, 0, 0); // 2 days before, inside the 2026-12-14 week
+  const ask = (id: number, domain: string) => ({ ...request(id, domain, "pending", created), role: "user", userSuspended: false, personSuspended: false });
+  const fresh = (userId: number, domain: string) => referrer(userId, domain, { workEmailVerifiedAt: new Date(DEC20 - 2 * DAY) });
+  const neutrinosDomains = [
+    { companyId: 3, domain: "neutrinos.com", isPrimary: true },
+    { companyId: 3, domain: "goneutrinos.com", isPrimary: false },
+  ];
+
+  it("groups a listed company's domains into one demand row, one coverage row, one uncovered test and one company count", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com"), ask(2, "goneutrinos.com"), ask(3, "neutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => neutrinosDomains,
+    }), { nowMs: DEC20, operatorDomains: [] });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverage).toEqual([{ companyDomain: "neutrinos.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 3 }]);
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 1, totalAvailableReferrers: 1, totalPausedOrFull: 0 });
+    expect(baseline.demandSummary).toEqual({ totalCompanies: 1, shownCompanies: 1 });
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 3, waiting: 3, uncovered: 0 });
+  });
+
+  it("keeps an unlisted or hidden company's domains as exact singletons", async () => {
+    // No listed family row: the same fixture keeps two demand rows and the alias's false zero-coverage gap.
+    const exact = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com"), ask(2, "goneutrinos.com"), ask(3, "neutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => [],
+    }), { nowMs: DEC20, operatorDomains: [] });
+    expect(exact.demand.map(row => row.companyDomain)).toEqual(["goneutrinos.com", "neutrinos.com"]);
+    expect(exact.demand[0]).toMatchObject({ companyDomain: "goneutrinos.com", waitingAsks: 2, verifiedReferrers: 0 });
+    expect(exact.weeks[exact.weeks.length - 1]).toMatchObject({ uncovered: 2 });
+    expect(exact.coverageSummary?.totalCompanies).toBe(1);
+
+    // A row for an unrelated listed company never pulls an unregistered domain into its family.
+    const unrelated = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => [{ companyId: 9, domain: "acme.example", isPrimary: true }, { companyId: 9, domain: "acme-old.example", isPrimary: false }],
+    }), { nowMs: DEC20, operatorDomains: [] });
+    expect(unrelated.demand).toEqual([{ companyDomain: "goneutrinos.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0, availableReferrers: 0, pausedOrFull: 0 }]);
+    expect(unrelated.weeks[unrelated.weeks.length - 1]).toMatchObject({ uncovered: 1 });
+  });
+
+  it("keeps operator-domain waiting asks and referrers excluded when a listed family exists", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "skipwait.me"), ask(2, "acme.example"), ask(3, "acme-old.example")],
+      loadReferrerProfiles: async () => [fresh(99, "skipwait.me"), fresh(20, "acme.example")],
+      loadCompanyDomains: async () => [
+        { companyId: 1, domain: "skipwait.me", isPrimary: true },
+        { companyId: 2, domain: "acme.example", isPrimary: true },
+        { companyId: 2, domain: "acme-old.example", isPrimary: false },
+      ],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.example", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.example"]);
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ asks: 2, uncovered: 0 });
   });
 });
 

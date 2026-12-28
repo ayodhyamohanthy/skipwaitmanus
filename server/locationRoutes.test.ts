@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { LocationSearchResponse } from "../shared/locationSearch";
+import { findLocationSuggestions } from "./locationSearch";
 import { registerLocationRoutes } from "./locationRoutes";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -37,5 +38,10 @@ describe("public location route", () => {
     expect(failed.headers["cache-control"]).toBe("no-store");
     const empty = await get(makeApp(vi.fn(async () => ({ suggestions: [] }))));
     expect(empty.status).toBe(200); expect(empty.body).toEqual({ suggestions: [] });
+  });
+  it("SEARCH-place-typo-query (D-960): /api/locations?q=banglore suggests Bengaluru", async () => {
+    const response = await request(makeApp(findLocationSuggestions)).get("/api/locations?q=banglore");
+    expect(response.status).toBe(200);
+    expect(response.body.suggestions[0]).toEqual({ id: "city:1277333", kind: "city", label: "Bengaluru, Karnataka, India" });
   });
 });

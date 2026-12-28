@@ -6,7 +6,8 @@
 // the raw resume and work email addresses never reach this component.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalErrorState, GoalNum, GoalSkeletonRows } from "@/components/goal";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { readApiJson } from "@/lib/apiResponse";
 import { workKindLabel } from "@/components/profile/workItems";
 import { ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
@@ -98,7 +99,7 @@ function VouchEvidencePanel({ requestId, className }: { requestId: number; class
                 <li key={`${pieceIndex}-${piece.title}`} className="flex items-start gap-3">
                   <span aria-hidden="true" className="text-g-meta text-g-ink-3"><GoalNum>{String(pieceIndex + 1).padStart(2, "0")}</GoalNum></span>
                   <span className="min-w-0">
-                    {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="block truncate text-g-label text-g-ink underline underline-offset-2">{piece.title}</a> : <span className="block truncate text-g-label text-g-ink">{piece.title}</span>}
+                    {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="block truncate text-g-label text-g-ink underline underline-offset-2 max-gdesk:py-3">{piece.title}</a> : <span className="block truncate text-g-label text-g-ink">{piece.title}</span>}
                     <span className="text-g-meta text-g-ink-3">{workKindLabel(piece.kind)}{piece.source ? ` · ${piece.source}` : ""}</span>
                   </span>
                 </li>

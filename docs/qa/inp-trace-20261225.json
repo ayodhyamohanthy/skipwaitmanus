@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "kind": "lab-inp-trace",
+  "source": "https://skipwait.me",
+  "date": "2026-12-25",
+  "runs": 3,
+  "barMs": 200,
+  "method": "Playwright Chromium, 390x844, 4x CPU throttle, Slow 4G, PerformanceObserver event timing (durationThreshold 16 ms); interaction latency is the longest event per interactionId; INP is the worst interaction below 50 samples, else the 98th percentile. Lab proxy, not field data.",
+  "interactions": [
+    {
+      "name": "tap",
+      "path": "/",
+      "runs": 3,
+      "inpMs": 72,
+      "sample": 3,
+      "verdict": "good"
+    },
+    {
+      "name": "search-submit",
+      "path": "/jobs",
+      "runs": 3,
+      "inpMs": 56,
+      "sample": 3,
+      "verdict": "good"
+    },
+    {
+      "name": "ask-submit",
+      "path": "/ask",
+      "runs": 3,
+      "inpMs": 96,
+      "sample": 3,
+      "verdict": "good"
+    },
+    {
+      "name": "checkout-tap",
+      "path": "/plans",
+      "runs": 3,
+      "inpMs": 24,
+      "sample": 3,
+      "verdict": "good"
+    }
+  ],
+  "worstInpMs": 96,
+  "verdict": "good"
+}

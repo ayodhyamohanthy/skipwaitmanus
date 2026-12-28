@@ -11,7 +11,7 @@ import { browserPaymentRoute } from "@/lib/paymentRoute";
 import { Link } from "wouter";
 import { InlineError, InlineLink, Section } from "./settingsParts";
 import { GoalLanguagePicker, regionFootnote } from "@/components/goal/GoalLanguagePicker";
-import { selectableLanguages } from "@/lib/i18n";
+import { selectableLanguages } from "@/lib/i18nStore";
 
 const DATE_FORMAT_LABELS: Record<DateFormat, string> = { dmy: "8 Oct 2026", mdy: "Oct 8, 2026", iso: "2026-10-08" };
 

@@ -48,7 +48,7 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     const { container } = render(<GoalVerifiedHistory />);
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your verified work history.");
-    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverified-history");
+    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe("/refer?returnTo=%2Fverified-history");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -57,7 +57,7 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     const { container } = render(<GoalVerifiedHistory />);
     await screen.findByText("No verified work history yet.");
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fverified-history");
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/verified-history/me");
   });
 

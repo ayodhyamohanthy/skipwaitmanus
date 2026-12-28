@@ -1,0 +1,17 @@
+{
+  "id": "D-100.authz-admin-money",
+  "title": "Read-only audit: authorization on the admin, payment, webhook, job and health routes",
+  "row": "D-100",
+  "packet": "docs/plans/D-100-security-audit.md",
+  "tier": 3,
+  "lane": "security-audit-admin",
+  "branch": "agent/queue/d100-authz-admin-money",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [],
+  "note": "D-223 audit of D-100. Exploitable findings stay private (packet rule 1).",
+  "epic": "D-100",
+  "owns": [
+    "docs/reviews/D-100-authz-admin-money.md"
+  ]
+}

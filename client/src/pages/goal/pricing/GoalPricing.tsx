@@ -21,6 +21,7 @@ import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { money } from "@/components/plans/format";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
@@ -31,7 +32,7 @@ import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ALLOWANCE_LINE, ON_SALE_SENTENCE, 
 export const GOAL_PAGE = { goalLine: "Know what a referral request costs." } as const;
 
 const PATH = "/pricing";
-const LINK = "font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+const LINK = "g-hit font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 function Plans() {
   return (
@@ -78,7 +79,8 @@ export default function GoalPricing() {
   }, [route]);
   return (
     <div data-goal-page="pricing" data-skipwait-screen="pricing">
-      <GoalStaticFrame>
+      {/* /pricing is the documented sign-in-return exclusion (NO_SIGN_IN_LANDING_PATHS): staticSignInHref leaves its header Sign in bare. */}
+      <GoalStaticFrame signInHref={staticSignInHref("/pricing")}>
         <div className="grid gap-6">
           <GoalBreadcrumbs path={PATH} />
           <section>

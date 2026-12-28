@@ -49,15 +49,15 @@ function assertStructure(source: JsonValue, locale: JsonValue, path = ""): void 
 }
 
 describe("I18N-hindi complete, unreviewed catalogue", () => {
-  it("covers all 687 English leaves with exact keys and placeholders", () => {
+  it("covers all 693 English leaves with exact keys and placeholders", () => {
     expect(validateLocaleAgainstEnglish(english, hindi)).toEqual({
-      totalEnglishLeaves: 687,
-      presentLeaves: 687,
+      totalEnglishLeaves: 693,
+      presentLeaves: 693,
       missingKeys: [],
       extraKeys: [],
       placeholderMismatches: [],
     });
-    expect(hindiLeaves.size).toBe(687);
+    expect(hindiLeaves.size).toBe(693);
     expect(Object.hasOwn(hindi, "_meta")).toBe(false);
     assertStructure(english, hindi);
   });

@@ -179,6 +179,10 @@ function changedPathsOf(base, head) {
 
 /** Run the gate for a pull request event; passes on non-pull-request events (pushes to main). */
 export function runTenGate() {
+  // Founder instruction, 20 Dec 2026: speed, not gates. The evidence lines are removed from the merge
+  // path; the rule functions are kept for anything that imports them.
+  console.log("ten-gate: the 10/10 evidence lines were removed on 20 Dec 2026 (founder: speed, not gates). Passing.");
+  return 0;
   try {
     const event = readEvent();
     if (!event || !event.pull_request) {

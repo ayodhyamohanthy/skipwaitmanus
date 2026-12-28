@@ -15,12 +15,20 @@
     <p id="status" class="popup__status" role="status" aria-live="polite" aria-atomic="true">Checking this tab…</p>
     <section id="job" class="popup__card" aria-labelledby="job-label" hidden>
       <p id="job-label" class="popup__label">Job posting on this tab</p>
+      <p id="job-title" class="popup__title" hidden></p>
+      <p id="job-meta" class="popup__meta" hidden></p>
       <p id="job-url" class="popup__url"></p>
       <p id="job-note" class="popup__note"></p>
+    </section>
+    <section id="roles" class="popup__card" aria-labelledby="roles-label" hidden>
+      <p id="roles-label" class="popup__label">Roles on this page</p>
+      <ul id="roles-list" class="popup__roles"></ul>
+      <p id="roles-more" class="popup__note" hidden></p>
     </section>
     <section id="fallback" class="popup__card popup__card--quiet" hidden>
       <p id="fallback-text" class="popup__text"></p>
     </section>
+    <button id="anyway" class="popup__secondary" type="button" hidden></button>
     <section id="error" class="popup__card popup__card--error" role="alert" hidden>
       <p id="error-text" class="popup__text"></p>
       <button id="retry" class="popup__retry" type="button">Try again</button>

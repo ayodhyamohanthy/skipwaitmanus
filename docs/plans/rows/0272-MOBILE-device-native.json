@@ -1,0 +1,29 @@
+{
+  "id": "MOBILE-device-native",
+  "title": "Use the phone's own features: native share, one-tap job-link paste, resume from Files/Drive, one-time-code autofill, near-me filter on tap, haptic tick, Android share target (Base, D-435 (3))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "tier": 2,
+  "lane": "mobile-device-native",
+  "branch": "agent/queue/mobile-device-native",
+  "status": "done",
+  "syncedTo": "D-435",
+  "dependsOn": [],
+  "owns": [
+    "client/src/lib/deviceNative.ts",
+    "client/src/lib/deviceNative.test.ts",
+    "client/src/components/goal/GoalShareButton.tsx",
+    "client/src/components/goal/goalShareButton.test.tsx",
+    "client/src/pages/ShareTarget.tsx",
+    "client/src/pages/shareTarget.test.tsx",
+    "client/src/App.tsx",
+    "client/public/manifest.webmanifest",
+    "client/src/components/goal/GoalSeekerSignIn.tsx",
+    "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+    "design/goal-ui/captures/mobile-device-native/**",
+    "docs/plans/MOBILE-app-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "MOBILE_DEVICE_NATIVE off. Every feature has a fallback; location only on tap and never stored; no Contacts API. loginRule/signIn pins must stay green (seeker code autofill is D-406's code).",
+  "epic": "ROADMAP"
+}

@@ -59,6 +59,7 @@ describe("My Company Inbox auth and composition", () => {
     const fetchMock = stubFetch((url) => {
       if (url.includes("/inbox")) return { requests: [] };
       if (url.includes("/availability/open")) return { availability: { allocatedCount: 0 } };
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
       return {};
     });
     render(<Queue />);

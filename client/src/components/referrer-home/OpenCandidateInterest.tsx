@@ -6,7 +6,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalErrorState, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalErrorState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import {
   OPEN_REFERRAL_INTEREST_PATH, OPEN_REFERRAL_ROLES_PATH, openReferralInterestReceiptSchema,

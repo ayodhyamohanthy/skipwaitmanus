@@ -10,6 +10,7 @@
 // as a regular expression for the database, so the rows it returns are the rows the ranking keeps. A
 // term the title does not say may be the company's own name ("stripe frontend engineer").
 import type { DiscoveredCompany } from "./companies";
+import { buildCompanyTypoIndex, companyTypoBudget } from "./companyTypos";
 
 export const MAX_JOB_TITLE_GROUPS = 8;
 
@@ -59,6 +60,7 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["qa", "quality assurance", "test"],
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
+  ["it", "information technology"],
   ["ux", "ui", "product designer"],
   ["design", "designer"],
   ["ba", "business analyst"],
@@ -149,6 +151,42 @@ export function queryHasTechnicalSkill(rawQuery: string): boolean {
   return tokenizeJobTitleWords(rawQuery).some(isTechnicalSkillTerm);
 }
 
+/**
+ * SEARCH-role-at-company (D-790): "engineer at stripe", "software engineer at google" — a standalone
+ * connector "at" between a role word and a company name is a separator, not a required term. Only a
+ * whitespace-separated "at" token is removed, only when a role word sits before it and a word after it;
+ * "AT&T" stays one token, "jobs at stripe"/"careers at stripe" (no role word) and every query without
+ * "at" are unchanged.
+ * SEARCH-for-connector-query (D-964): the connector "for" is read the same way, including a leading
+ * "for" ("for software engineer", "for stripe"); whole words such as "Forbes" and a bare "for" stay.
+ */
+export function stripRoleAtConnector(rawQuery: string): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return rawQuery;
+  const isConnector = (token: string) => token.toLowerCase() === "at" || token.toLowerCase() === "for";
+  if (!tokens.some(isConnector)) return rawQuery;
+  let connectorTokens = tokens;
+  let removed = false;
+  while (connectorTokens.length > 1 && connectorTokens[0]?.toLowerCase() === "for") {
+    connectorTokens = connectorTokens.slice(1);
+    removed = true;
+  }
+  const kept: string[] = [];
+  for (let index = 0; index < connectorTokens.length; index += 1) {
+    const token = connectorTokens[index]!;
+    if (isConnector(token) && index > 0 && index < connectorTokens.length - 1) {
+      const before = connectorTokens.slice(0, index).filter(word => !isConnector(word));
+      const after = connectorTokens.slice(index + 1).filter(word => !isConnector(word));
+      if (before.length > 0 && after.length > 0 && queryHasJobTitleWords(before.join(" "))) {
+        removed = true;
+        continue;
+      }
+    }
+    kept.push(token);
+  }
+  return removed ? kept.join(" ") : rawQuery;
+}
+
 /** The query with its reviewed technical-skill spellings removed, leaving any company words typed beside them. */
 export function stripTechnicalSkillTerms(rawQuery: string): string {
   return foldTitleLetters(rawQuery).replace(TECHNICAL_SKILL_RAW_PATTERN, " ").replace(/\s+/g, " ").trim();
@@ -170,6 +208,41 @@ export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "customer", "success", "consultant", "consulting", "research", "researcher",
   "cplusplus", "csharp", "dotnet", "nodejs", "nextjs", "reactjs", "vuejs",
 ]);
+
+/** SEARCH-role-typos: the reviewed role words indexed by the D-498 typo matcher (one edit for 4-6 characters, two for 7+). */
+const ROLE_TYPO_INDEX = buildCompanyTypoIndex(Array.from(JOB_TITLE_VOCABULARY, word => ({ value: word, names: [word] })));
+
+/**
+ * SEARCH-role-typos: the reviewed role word a typed token clearly misspells, or null. Only a whole
+ * token within the D-498 edit budget (none under 4 characters, 1 for 4-6, 2 for 7+) that is a clear
+ * unique match to JOB_TITLE_VOCABULARY is corrected; an exact vocabulary word, a technical skill
+ * term, a short token or an ambiguous typo is left alone. Never invents a role.
+ */
+export function correctedRoleWord(token: string): string | null {
+  const folded = foldTitleLetters(token).replace(/[^a-z0-9]+/g, "");
+  if (!folded || JOB_TITLE_VOCABULARY.has(folded) || isTechnicalSkillTerm(folded)) return null;
+  if (companyTypoBudget(folded.length) < 0) return null;
+  return ROLE_TYPO_INDEX.lookup(folded).corrected;
+}
+
+/**
+ * SEARCH-role-typos: the query with each clearly misspelled role word replaced by its reviewed
+ * vocabulary word, preserving every other word and the typed order; null when nothing is corrected.
+ * A token that is already an exact vocabulary word or a technical skill term is never changed, and
+ * the caller (which has the directory) decides whether the query names a real company.
+ */
+export function correctedRoleTypoQuery(rawQuery: string): string | null {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let changed = false;
+  const corrected = tokens.map(token => {
+    const word = correctedRoleWord(token);
+    if (!word) return token;
+    changed = true;
+    return word;
+  });
+  return changed ? corrected.join(" ") : null;
+}
 
 /** Fold accents, case and whitespace; turn hyphens/slashes into spaces while keeping alphanumeric words. */
 export function normalizeTitleText(value: string): string {
@@ -276,7 +349,7 @@ export type JobTitleTermGroup = { typed: string[]; alternatives: string[] };
  * - "sde 2" -> [["sde", "software development engineer", "software engineer"], ["2", "ii"]]
  */
 export function buildJobTitleTermGroups(rawQuery: string): string[][] {
-  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(stripRoleAtConnector(rawQuery)));
   if (words.length === 0) return [];
 
   const groups: string[][] = [];
@@ -314,7 +387,7 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
 
 /** buildPhraseCollapsedGroups with the typed words of each group kept beside its alternatives. */
 function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
-  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(stripRoleAtConnector(rawQuery)));
   if (words.length < 2) return null;
 
   const allPhrases: Array<{ tokens: string[]; group: readonly string[] }> = [];
@@ -371,9 +444,10 @@ function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
  * listed multi-word term ("product manager"), that term as one group. A title matches when any reading does.
  */
 export function buildJobTitleTermPlans(rawQuery: string): JobTitleTermGroup[][] {
-  const words = canonicalTokensOf(rawQuery);
-  const byWord = buildJobTitleTermGroups(rawQuery).map((alternatives, index) => ({ typed: [words[index] ?? ""], alternatives }));
-  const collapsed = collapsedPlan(rawQuery);
+  const query = stripRoleAtConnector(rawQuery);
+  const words = canonicalTokensOf(query);
+  const byWord = buildJobTitleTermGroups(query).map((alternatives, index) => ({ typed: [words[index] ?? ""], alternatives }));
+  const collapsed = collapsedPlan(query);
   return [...(byWord.length > 0 ? [byWord] : []), ...(collapsed ? [collapsed] : [])];
 }
 
@@ -456,11 +530,15 @@ export function rankJobTitleWithSynonyms(
   const titleCompact = title.trim().toLowerCase().replace(/\s+/g, " ");
   if (titleCompact === rawCompact) return 0;
   // The phrase counts where it starts a word, never inside one: "pm" is not in "Development".
-  const typedWords = tokenizeJobTitleWords(rawQuery);
-  const phraseEndsAtWordEnd = typedWords.length > 0 && endsAtWordEnd([typedWords[typedWords.length - 1]!]);
+  const rawTypedWords = tokenizeJobTitleWords(rawQuery);
+  const phraseEndsAtWordEnd = rawTypedWords.length > 0 && endsAtWordEnd([rawTypedWords[rawTypedWords.length - 1]!]);
   const phraseAt = phraseIndex(titleCompact, rawCompact, phraseEndsAtWordEnd);
   if (phraseAt === 0) return 1;
   if (phraseAt > 0) return 2;
+  // SEARCH-role-at-company (D-790): the connector "at" between a role and a company is a separator for
+  // the term reading; the whole-query phrase above still ranks first when a title literally says it.
+  const termQuery = stripRoleAtConnector(rawQuery);
+  const typedWords = tokenizeJobTitleWords(termQuery);
   // A stem word's longer reviewed synonym reads as the same phrase ("dev" → "Developer" / "DevOps",
   // "product design" → "Product Designer"), while "dev" no longer matches "Development" or "Device".
   for (const variant of phraseAliasVariants(typedWords)) {
@@ -469,7 +547,7 @@ export function rankJobTitleWithSynonyms(
     if (aliasAt > 0) return 2;
   }
 
-  const normQueryWords = canonicalTokensOf(rawQuery);
+  const normQueryWords = canonicalTokensOf(termQuery);
   const normTitleWords = canonicalTokensOf(title);
   const canonicalQuery = normQueryWords.join(" ");
   const canonicalTitle = normTitleWords.join(" ");
@@ -504,7 +582,7 @@ export function rankJobTitleWithSynonyms(
   };
 
   if (canonicalTitle) {
-    for (const plan of buildJobTitleTermPlans(rawQuery)) {
+    for (const plan of buildJobTitleTermPlans(termQuery)) {
       const rank = matchGroups(plan);
       if (rank !== undefined) return rank;
     }
@@ -529,22 +607,27 @@ export function queryHasJobTitleWords(rawQuery: string): boolean {
 
 /**
  * P0-title-search (D-500): decides whether text search is `"company-name"` or `"job-title"`.
- * - Directory company matches always count as `"company-name"`.
+ * - A directory company match counts as `"company-name"` only when the query has no job-title
+ *   words, or when the directory match is an exact name/alias match (D-802).
  * - A worldwide (discovered) name counts as `"company-name"` ONLY when its normalized name
  *   equals the query, OR starts with the query AND the query has no job-title words.
  *   So `"software engineer"` (Wikidata `"SOFEL"`) and `"sales"` (`"Salesforce"`) stay `"job-title"`,
  *   while `"Stripe"`, `"Razorpay"` or `"Zeta"` remain `"company-name"`.
+ * `exactDirectoryMatchesCount` is the number of directory matches whose name or alias equals the
+ * query. A prefix/contains directory suggestion ("Salesloft" for "sales") is not exact and leaves
+ * a job-title-word query as `"job-title"`.
  */
 export function classifyTextSearchKind(
   query: string,
   directoryMatchesCount: number,
   discovered: readonly Pick<DiscoveredCompany, "name">[],
+  exactDirectoryMatchesCount = 0,
 ): "company-name" | "job-title" {
-  if (directoryMatchesCount > 0) return "company-name";
+  const hasTitleWords = queryHasJobTitleWords(query);
+  if (directoryMatchesCount > 0 && (!hasTitleWords || exactDirectoryMatchesCount > 0)) return "company-name";
   const qNorm = normalizeComparableCompanyName(query);
   if (!qNorm) return "job-title";
 
-  const hasTitleWords = queryHasJobTitleWords(query);
   const countsAsCompany = discovered.some(candidate => {
     const cNorm = normalizeComparableCompanyName(candidate.name);
     if (!cNorm) return false;

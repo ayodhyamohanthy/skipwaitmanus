@@ -18,7 +18,7 @@ const output = path.resolve(process.argv[3] ?? "artifacts/bug-1948-explore-compo
 const label = /^[a-z0-9-]+$/.test(process.argv[4] ?? "") ? process.argv[4] : "after";
 await mkdir(output, { recursive: true });
 
-const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
+const SEARCH = 'input[role="combobox"][aria-label="Job title, company or job link"]';
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 const SEND = `${COMPOSER} button[data-g-primary="true"]`;
 // D-490 A5: "Cookie choices" with an analytics id built in, "Cookie notice" without one.

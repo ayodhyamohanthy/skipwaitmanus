@@ -14,7 +14,22 @@ const OUT = import.meta.dirname;
 const API_ORIGIN = process.env.PERF_API_ORIGIN || "https://skipwait.me";
 const PORT = Number(process.env.PERF_PORT || 4179);
 const SAMPLES = Number(process.env.PERF_SAMPLES || 3);
+// D-925: emulate the cold /api/jobs/results read (the live container's first answer takes 5-8 s) so the
+// streamed response's wait on the API is deterministic in the local A/B.
+const API_DELAY_MS = Number(process.env.PERF_API_DELAY_MS || 0);
+const LABEL = `${API_DELAY_MS > 0 ? `-cold${API_DELAY_MS}` : ""}${process.env.PERF_LABEL ? `-${process.env.PERF_LABEL}` : ""}`;
 const WIDTHS = [{ width: 390, height: 844 }, { width: 1280, height: 900 }];
+
+/** Resolve after API_DELAY_MS for the /api/jobs/results read only; honour the read's abort signal. */
+function delayJobsResults(input, signal) {
+  if (!(API_DELAY_MS > 0) || new URL(String(input), `http://127.0.0.1:${PORT}`).pathname !== "/api/jobs/results") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new DOMException("Aborted", "AbortError")); return; }
+    const onAbort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+    const timer = setTimeout(() => { signal?.removeEventListener?.("abort", onAbort); resolve(); }, API_DELAY_MS);
+    signal?.addEventListener?.("abort", onAbort, { once: true });
+  });
+}
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8" };
 const compressed = new Map();
@@ -36,6 +51,7 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
     if (url.pathname.startsWith("/api/")) {
       if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); res.end(); return; }
+      await delayJobsResults(url.pathname);
       const upstream = await fetch(`${API_ORIGIN}${url.pathname}${url.search}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15000) });
       const body = Buffer.from(await upstream.arrayBuffer());
       res.writeHead(upstream.status, { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" });
@@ -53,6 +69,7 @@ const server = createServer(async (req, res) => {
           ASSETS: { fetch: async () => new Response(shellHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }) },
           API: { fetch: async (input, init) => {
             const target = new URL(String(input));
+            await delayJobsResults(target.pathname + target.search, init?.signal ?? undefined);
             return fetch(`${API_ORIGIN}${target.pathname}${target.search}`, {
               ...init,
               headers: { ...(init?.headers ?? {}), accept: "application/json" },
@@ -144,7 +161,7 @@ for (const viewport of WIDTHS) {
     const lcp = await page.evaluate(() => window.__networkLcp === null ? null : Math.round(window.__networkLcp));
     const lcpElement = await page.evaluate(() => window.__networkLcpElement);
     const text = await page.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 500));
-    const shot = join(OUT, `jobs-${viewport.width}-sample${sample}.png`);
+    const shot = join(OUT, `jobs-${viewport.width}${LABEL}-sample${sample}.png`);
     await page.screenshot({ path: shot, fullPage: false });
     results.push({ width: viewport.width, sample, status: response?.status() ?? null, ttfbMs: docTiming?.ttfbMs ?? null, responseEndMs: docTiming?.responseEndMs ?? null, lcpMs: lcp, lcpElement, commitMs: commit, failed: failed.slice(0, 6), elapsedMs: Date.now() - started, text });
     console.log(JSON.stringify(results[results.length - 1]));
@@ -158,4 +175,4 @@ for (const viewport of WIDTHS) {
 await browser.close();
 server.close();
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "results.json"), JSON.stringify({ origin: ORIGIN, api: API_ORIGIN, results }, null, 2));
+writeFileSync(join(OUT, `results${LABEL}.json`), JSON.stringify({ origin: ORIGIN, api: API_ORIGIN, apiDelayMs: API_DELAY_MS, results }, null, 2));

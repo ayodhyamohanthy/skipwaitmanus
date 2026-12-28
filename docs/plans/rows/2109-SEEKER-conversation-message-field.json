@@ -1,0 +1,20 @@
+{
+  "id": "SEEKER-conversation-message-field",
+  "title": "On /conversation/:id the seeker's message field is 40 px tall on a phone (SeekerConversation.tsx:288 h-10, no max-gdesk:h-12), below the 44x44 phone target rule, while the referrer conversation's identical field already carries max-gdesk:h-12 (48 px) from D-1311 and GoalTextInput is max-gdesk:h-12 — add max-gdesk:h-12 and a red-first pin (D-1902, D-1311, D-1422, D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-conversation-message-field.md",
+  "tier": 2,
+  "lane": "seeker-conversation-message-field",
+  "branch": "agent/queue/seeker-conversation-message-field",
+  "status": "done",
+  "syncedTo": "D-1902",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "client/src/pages/conversation/seekerConversation.touchTargets.test.tsx",
+    "docs/plans/SEEKER-conversation-message-field.md",
+    "docs/plans/rows/2109-SEEKER-conversation-message-field.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1311, D-1422, D-1350, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main f5f3891cd; local dist/public build probe at 390x844 and 1280x900 with mocked API and synthetic signed-in seeker. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px. client/src/pages/conversation/SeekerConversation.tsx:277-296 renders the composer when props.canMessage is true (threadModel.ts:46-49 canMessage = isAccepted(request)); the input at :282-289 has aria-label Message, placeholder Write a reply…, maxLength 3000 and className h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem] — h-10 is 40 px and there is no max-gdesk:h-12. The referrer twin ReferrerConversation.tsx:461 carries the same classes plus max-gdesk:h-12 (48 px on a phone) from REFER-conversation-touch-targets (D-1311), pinned in ReferrerConversation.rules.test.tsx:215-234; GoalTextInput (GoalField.tsx:56) is max-gdesk:h-12; GoalButton (GoalButton.tsx:54) is max-gdesk:h-11. Measured on the probe (auth.me signed-in seeker; /api/company-referrals/mine one request id 601 status approved referrerId 55 referrerName Maya Rao; /api/company-referrals/601/conversation { messages: [], referenceId: null }): 390x844 the Message input measures 263.3x40 (getComputedStyle height 40px) while the Send button beside it measures 60.7x44; 1280x900 the input measures 537.3x40 (desktop unchanged). Not covered (28 Dec 2026, origin/main f5f3891cd, docs/plans/rows and open PR files checked): REFER-conversation-touch-targets (D-1311, done) named ReferrerConversation.tsx only; SEEKER-request-inline-touch-targets (D-1422, done) named SeekerConversation.tsx:212,213,307 (Thank, Share proof, Report or block) only and its packet lists no message field; SEEKER-touch-targets (D-1193), REFER-journey-touch-targets (D-1350), ASK-touch-targets and SEEKER-interest-inline-touch-targets (D-1560) are other surfaces; no row, packet, decision or open PR names the seeker conversation message field and no open PR touches SeekerConversation.tsx. Fix per packet docs/plans/SEEKER-conversation-message-field.md: add max-gdesk:h-12 to the message input className in SeekerConversation.tsx:288 keeping h-10 for desktop and every other class, placeholder, aria-label, maxLength and handler unchanged; red-first test in client/src/pages/conversation/seekerConversation.touchTargets.test.tsx rendering an accepted request (status approved, referrerId 77) with canMessage true and asserting the Message input className contains max-gdesk:h-12 (fails before), keeping the existing Share proof, Report or block and Thank cases green; no change to ReferrerConversation.tsx, ReferralConversation.tsx, copy, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/SEEKER-conversation-message-field.md."
+}

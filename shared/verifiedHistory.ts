@@ -4,7 +4,7 @@
 // names and verified date ranges: no email, domain, person, colleagues, requests or outcomes.
 import { z } from "zod";
 import { companyDomainSchema } from "./companies";
-import { SITE_ORIGIN } from "./publicRoutes";
+import { SITE_ORIGIN } from "./siteOrigin";
 
 export const VERIFIED_HISTORY_TOKEN_RE = /^[a-f0-9]{32}$/;
 export const VERIFIED_HISTORY_MAX_ENTRIES = 50;

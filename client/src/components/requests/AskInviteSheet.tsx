@@ -110,11 +110,11 @@ export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForIn
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
         {active ? (
           <>
-            <GoalButton size="sm" variant="ghost" onClick={() => { setError(""); setOpen(true); }}>{issuedLink ? "Link active · copy" : "Link active"}</GoalButton>
+            <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setOpen(true); }}>{issuedLink ? "Link active · copy" : "Link active"}</GoalButton>
             <GoalButton size="sm" variant="ghost" onClick={openForRevoke}>Revoke</GoalButton>
           </>
         ) : canCreate ? (
-          <GoalButton size="sm" variant="ghost" onClick={() => { setError(""); setOpen(true); }}>Invite someone you know</GoalButton>
+          <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setOpen(true); }}>Invite someone you know</GoalButton>
         ) : null}
       </div>
 

@@ -24,7 +24,7 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobSourceSchema.parse({ ...base, unexpected: true })).toThrow();
   });
 
-  it("companyJobSourceSchema accepts the seven catalog providers and refuses others", () => {
+  it("companyJobSourceSchema accepts every catalog provider and refuses others", () => {
     const base = {
       companyId: 1,
       boardToken: "test",
@@ -34,10 +34,13 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "greenhouse" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "ashby" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "lever" }).success).toBe(true);
-    for (const provider of ["workable", "personio", "teamtailor", "recruitee"]) {
+    for (const provider of ["workable", "personio", "teamtailor", "recruitee", "jobtech"]) {
       expect(companyJobSourceSchema.safeParse({ ...base, provider }).success).toBe(true);
     }
-    expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(false);
+    // SEARCH-jobs-workday: workday is a catalog provider now. Admission is per host+site in sourceAdmission, so the
+    // schema accepting the name grants no permission; the refused name here is one no adapter reads.
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(true);
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "icims" }).success).toBe(false);
   });
 
   it("catalogJobSchema rejects unknown fields and out-of-range levels", () => {
@@ -116,5 +119,21 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: -1 } })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: 0, extra: true } })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "", others: 0 } })).toThrow();
+  });
+
+  it("D-872: companyJobsResponseSchema accepts an opt-in total on a paged answer and rejects malformed totals", () => {
+    const page = {
+      jobs: [],
+      facets: { locations: {}, levels: {}, functions: {} },
+      source: null,
+      syncedAt: null,
+      completeness: "unavailable",
+    };
+    expect(companyJobsResponseSchema.parse(page)).not.toHaveProperty("total");
+    expect(companyJobsResponseSchema.parse({ ...page, nextCursor: "50", total: 725 }).total).toBe(725);
+    expect(companyJobsResponseSchema.parse({ ...page, nextCursor: null, total: 0 }).total).toBe(0);
+    for (const total of [-1, 1.5, "725", null, Number.NaN]) {
+      expect(() => companyJobsResponseSchema.parse({ ...page, total })).toThrow();
+    }
   });
 });

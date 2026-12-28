@@ -9,6 +9,8 @@
  * - Responses are whitelisted field by field. Nothing about referrers (names, emails, ids) or
  *   other people leaves this file.
  */
+import { agentMcpRequestsResponseSchema } from "../shared/seekerAgents";
+
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
 /**
@@ -19,7 +21,8 @@ export type McpContext = { userId: number; grant?: { grantId: number; canDraft: 
 
 export type McpDeps = {
   searchJobs: (input: { query?: string; company?: string }) => Promise<Array<Record<string, unknown>>>;
-  listRequests: (userId: number) => Promise<Array<Record<string, unknown>>>;
+  /** D-1157: a grant-backed call passes its grant so the adapter can attach reviewState and filter hidden rows. */
+  listRequests: (userId: number, options?: { grant?: { grantId: number; canDraft: boolean } }) => Promise<Array<Record<string, unknown>>>;
   listAlerts: (userId: number) => Promise<Array<Record<string, unknown>>>;
   listResumes: (userId: number) => Promise<Array<Record<string, unknown>>>;
   proposeAsk: (userId: number, input: { targetRoleUrl?: unknown; attachmentIds?: unknown; message?: unknown }, grant?: { grantId: number }) => Promise<{ id: number; status: "pending"; creditCost: number; expiresAt: string }>;
@@ -82,6 +85,7 @@ export const shapeRequest = (row: Record<string, unknown>) => ({
   id: typeof row.id === "number" ? row.id : null,
   jobTitle: str(row.jobTitle, 200), company: str(row.company, 200), status: str(row.status, 40),
   createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt),
+  ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
 });
 export const shapeAlert = (row: Record<string, unknown>) => ({
   id: typeof row.id === "number" ? row.id : null,
@@ -104,8 +108,13 @@ export async function callMcpTool(name: unknown, args: unknown, ctx: McpContext,
     return textResult({ jobs: rows.slice(0, MAX_RESULTS).map(shapeJob), truncated: rows.length > MAX_RESULTS });
   }
   if (name === "list_my_requests") {
-    const rows = await deps.listRequests(ctx.userId);
-    return textResult({ requests: rows.slice(0, MAX_RESULTS).map(shapeRequest), truncated: rows.length > MAX_RESULTS });
+    // D-1157: only a grant-backed call carries reviewState and the filtered visible rows;
+    // a legacy sw_ token keeps its old output. The adapter filters hidden rows before the cap.
+    const rows = ctx.grant ? await deps.listRequests(ctx.userId, { grant: ctx.grant }) : await deps.listRequests(ctx.userId);
+    return textResult(agentMcpRequestsResponseSchema.parse({
+      requests: rows.slice(0, MAX_RESULTS).map(shapeRequest),
+      truncated: rows.length > MAX_RESULTS,
+    }));
   }
   if (name === "list_my_alerts") {
     const rows = await deps.listAlerts(ctx.userId);

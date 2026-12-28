@@ -13,7 +13,10 @@ vi.mock("@shared/jobDescription", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/jobDescription")>();
   return { ...actual, get JOB_FULL_DESCRIPTION_ENABLED() { return fullDescription.on; } };
 });
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
@@ -141,6 +144,9 @@ describe("jobs-results viewport layout regressions", () => {
     expect(dock.contains(request)).toBe(true);
     expect(dock.className).toContain("shrink-0");
     expect(dock.className).toContain("safe-area-inset-bottom");
+    // CONSENT-dock-offset: this dialog is fixed to the viewport, so the body's reserve cannot move this dock out from
+    // under the consent sheet. It pays the sheet's measured height back as bottom padding, which lifts the CTA clear.
+    expect(dialog.className).toContain("pb-[var(--sw-consent-height,0px)]");
     expect(dialog.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(scroll).getByRole("heading", { name: longTitle })).toBeTruthy();
     // D-562 (#3031): the title is the posting link; no separate careers-site link.
@@ -180,6 +186,20 @@ describe("jobs-results viewport layout regressions", () => {
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/jobs");
     expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toMatch(/jobs|roles/);
     expect(Array.from(document.head.querySelectorAll('script[type="application/ld+json"]')).some(script => script.textContent?.includes('"JobPosting"'))).toBe(false);
+  });
+
+  it("keeps the server-sent role title and og:title on a phone job path instead of the shell Roles fallback", async () => {
+    // JOBS-phone-job-title (D-1394): the worker has already written the role's head for /jobs/<id>-<slug>.
+    const roleTitle = "Platform Engineer 1 at Synthetic Co — skipwait.me";
+    document.title = roleTitle;
+    document.head.querySelectorAll('meta[property="og:title"]').forEach(node => node.remove());
+    const og = document.createElement("meta"); og.setAttribute("property", "og:title"); og.setAttribute("content", roleTitle); document.head.appendChild(og);
+    window.history.replaceState(null, "", "/jobs/1-platform-engineer-1");
+    mount();
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    await waitFor(() => expect(document.title).toBe(roleTitle));
+    expect(document.head.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(roleTitle);
+    og.remove();
   });
 });
 
@@ -227,7 +247,8 @@ describe("full description on the job detail panel (SEARCH-full-description, swi
     window.history.replaceState(null, "", "/jobs?job=1");
     mountWithDescription(() => jsonResponse({ error: "down" }, 503));
     const dialog = await screen.findByRole("dialog");
-    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
+    const region = await within(dialog).findByRole("region", { name: "Full description" });
+    expect((await within(region).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
     expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();

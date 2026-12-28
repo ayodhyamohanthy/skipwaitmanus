@@ -1,0 +1,27 @@
+{
+  "id": "AGENT-ACT-push-notifications",
+  "title": "An agent acting for a signed-in person cannot read or change the person's device push notification settings: /api/push/preferences and /api/push/preview are session-only and the grant API has no push route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-push-notifications.md",
+  "tier": 2,
+  "lane": "agent-act-push-notifications",
+  "branch": "agent/queue/agent-act-push-notifications",
+  "status": "done",
+  "syncedTo": "D-1379",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/pushNotificationRoutes.ts",
+    "server/pushNotificationStore.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentPushNotifications.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-push-notifications.md",
+    "docs/plans/tasks/1498-AGENT-ACT-push-notifications.json",
+    "docs/plans/rows/1628-AGENT-ACT-push-notifications.json"
+  ],
+  "note": "CEO review (agent readiness, D-443; D-427, D-435, D-489, D-141, D-178, D-153, D-437, D-434, D-200, D-085), 27 Dec 2026, main a2d64397d, live API d0864f95f. Web push is live: wrangler.jsonc:116 WEB_PUSH_ENABLED=true; live GET /api/push/state answers 200 {version:1,state:'available',publicKey,vapidKeyId}; WebPushSettings (client/src/components/push/WebPushControls.tsx:103) renders Settings > Notifications 'Updates on this device' (NotificationsSection.tsx:8,56: Turn on/off notifications, quiet start/end) and WebPushOffer (:293; main.tsx:39,223) offers opt-in after sign-in. The person routes in server/pushNotificationRoutes.ts are session-chain only: requireActor :71-93 resolves the browser session and resolvePushActor (pushNotificationStore.ts:65-77; sessionChainIdFromSessionKey :58-63) needs the stable session chain; :104 POST /api/push/subscriptions, :121 DELETE /api/push/subscriptions/:subscriptionId, :139 POST /api/push/preferences (pushPreferencesInputSchema shared/pushNotifications.ts:130-142: expectedGeneration, subscriptionId, timeZone, quietStartMinute, quietEndMinute), :156 POST /api/push/preview (safe preview :149-153), :95 GET /api/push/state (public config). Live probes 27 Dec 2026 with an unknown swa key and same-origin Origin: POST /api/push/preferences 401 Sign in to manage notifications on this device; POST /api/push/preview 401 Sign in to open notifications; GET /api/agent/v1/push 404 Not found; POST /api/agent/v1/push/preferences 404 Not found; GET /api/agent/v1/me 401 This agent key is not valid. server/seekerAgentRoutes.ts has 138 /api/agent/v1/* registrations and no push route (grep -ci push 0/0/0/0 over seekerAgentRoutes/seekerAgentDeps/shared seekerAgents/llms.txt). No row or open PR covers it (PUSH-* done, PUSH-notifications owner release; no AGENT-ACT row names push; PR #4203 docs only). Fix per packet docs/plans/AGENT-ACT-push-notifications.md: factor the person's push settings read, quiet-hour update and safe preview behind helpers; add a grant-bound actor path for the grant owner without weakening the session-chain rule; add GET /api/agent/v1/push, POST /api/agent/v1/push/preferences and POST /api/agent/v1/push/preview behind agentGuard, limiter and flag with strict contracts/AGENT_ERROR in shared/seekerAgents.ts and deps in server/seekerAgentDeps.ts; never return endpoint or keys; red-first server/seekerAgentPushNotifications.test.ts; llms.txt + llmsTxt.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change."
+}

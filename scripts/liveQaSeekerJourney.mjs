@@ -2,7 +2,7 @@ import { z } from "zod";
 import { bandedAskQuoteSchema, sameAcceptedAskCost } from "../shared/acceptedAskCost.ts";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "../shared/referrerAccess.ts";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests.ts";
-import { ORIGIN } from "./live-qa-signed-in.mjs";
+import { ACCOUNTS, ORIGIN } from "./live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, identityProblem, ledgerFor, moneyProblems, seekerRequests } from "./liveQaJourneyContracts.mjs";
 
 export const VIEWPORTS = Object.freeze([{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 900 }]);
@@ -55,6 +55,9 @@ const bodySchema = z.strictObject({
   expectedCost: bandedAskQuoteSchema.shape.acceptedCost,
   confirmedCompanyDomain: z.literal(SANDBOX_COMPANY.domain).optional(), workItemIds: z.array(id).max(0).optional(),
   fastTrackCode: z.string().min(1).optional(), fastTrackCompanySlug: z.literal(SANDBOX_COMPANY.slug).optional(), fastTrackAlias: z.string().min(1).optional(),
+  // FIRSTVISIT-packet-contact (§2.8): the composer prefills the demo seeker's own sign-in email; only that email is admitted.
+  contactEmail: z.literal(ACCOUNTS.seeker.email).optional(),
+  contactPhone: z.string().trim().min(1).max(40).optional(), contactLinkedIn: z.string().trim().min(1).max(500).optional(),
 });
 const mutable = new Set(["pending", "approved"]);
 export function freeQuote(value) {

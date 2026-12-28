@@ -1,0 +1,21 @@
+{
+  "id": "D-048-F-credits",
+  "title": "Shell meta and the one credit balance: no credits pill on a referrer route, a failed load says so (D-055, D-134)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-foundation.md",
+  "tier": 1,
+  "lane": "design-core",
+  "branch": "agent/instinct/d048-f-credits",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness"
+  ],
+  "owns": [
+    "client/src/components/AppShell.tsx",
+    "client/src/components/goal/useGoalShellMeta.ts",
+    "client/src/hooks/useCreditBalance.ts",
+    "client/src/hooks/useCreditBalance.test.ts",
+    "client/src/components/appShell.test.tsx"
+  ],
+  "note": "D-217: unparked from `in-review` (no review lock, so the picker could never hand it out). PR #568 is green at `601a2368`: merge current `main`, keep the matcher for `/referrer-home`, `/referrer-setup`, `/verify` and `/post-opportunity` plus its six-route `appShell.test.tsx` test, then land through the Tier 1 path (D-151). Blocks D-048-p3-referrer-home. Branch field corrected to the PR's actual branch (D-217 named PR #568 the vehicle; scope-check matches rows by branch)."
+}

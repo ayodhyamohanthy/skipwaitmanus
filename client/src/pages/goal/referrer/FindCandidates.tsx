@@ -5,10 +5,16 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
 import {
@@ -207,6 +213,8 @@ function SignedInFindCandidates() {
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const signedIn = isLoaded && isSignedIn === true;
+  const access = useReferrerAccess();
+  const verified = access.status === "verified";
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const token = await fetchToken();
@@ -214,7 +222,7 @@ function SignedInFindCandidates() {
   }, [fetchToken]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     void (async () => {
       try {
@@ -227,10 +235,10 @@ function SignedInFindCandidates() {
       } catch { /* the count is supplementary; the search shows its own error */ }
     })();
     return () => { active = false; };
-  }, [signedIn, authHeaders, reloadKey]);
+  }, [signedIn, verified, authHeaders, reloadKey]);
 
   const loadInterests = useCallback(async () => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
@@ -239,12 +247,12 @@ function SignedInFindCandidates() {
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
       setInterestsError("");
     } catch { setInterestsError(UNAVAILABLE); }
-  }, [signedIn, authHeaders]);
+  }, [signedIn, verified, authHeaders]);
 
   useEffect(() => { void loadInterests(); }, [loadInterests, reloadKey]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || !verified) return;
     let active = true;
     setLoading(true); setError(""); setCards([]); setNextCursor(null);
     void (async () => {
@@ -263,7 +271,7 @@ function SignedInFindCandidates() {
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [signedIn, applied, authHeaders, reloadKey, online]);
+  }, [signedIn, verified, applied, authHeaders, reloadKey, online]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -299,18 +307,50 @@ function SignedInFindCandidates() {
   const aggregateText = useMemo(() => aggregateLine(aggregate), [aggregate]);
   const filterId = useId();
 
-  if (!isLoaded) return <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></main>;
+  if (!isLoaded) return <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>;
   if (!signedIn) {
     return (
-      <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
-        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/find-candidates")}>Sign in</Link></GoalButton></GoalNextStep></div>
-      </main>
+        <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={referDoorHref("/referrer/find-candidates")}>Sign in</Link></GoalButton></GoalNextStep></div>
+      </div>
+    );
+  }
+  if (access.status === "checking") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalSkeletonRows density="queue" count={3} className="px-0" /></div>
+      </div>
+    );
+  }
+  if (access.status === "error") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalErrorState title="We couldn’t check your work-email verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>
+      </div>
+    );
+  }
+  if (access.status === "code_required") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalWorkEmailStepUp access={access.access} /></div>
+      </div>
+    );
+  }
+  if (access.status !== "verified") {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <div className="mt-6"><GoalNextStep reason="Verify your work email to find opted-in candidates at your company."><GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/referrer/find-candidates")}`}>Verify your work email</Link></GoalButton></GoalNextStep></div>
+      </div>
     );
   }
 
   return (
-    <main data-skipwait-screen="find-candidates" data-testid="goal-find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6 gdesk:px-5">
+    <div data-skipwait-screen="find-candidates" data-testid="goal-find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6 gdesk:px-5">
       <header>
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p>
@@ -322,13 +362,13 @@ function SignedInFindCandidates() {
         <div className="grid gap-3 gdesk:grid-cols-2">
           <GoalField label="Role or title" htmlFor={`${filterId}-role`}><GoalTextInput id={`${filterId}-role`} type="search" value={draft.role} onChange={event => setDraft({ ...draft, role: event.target.value })} /></GoalField>
           <GoalField label="Job function" htmlFor={`${filterId}-function`}>
-            <select id={`${filterId}-function`} value={draft.jobFunction} onChange={event => setDraft({ ...draft, jobFunction: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-function`} value={draft.jobFunction} onChange={event => setDraft({ ...draft, jobFunction: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any function</option>
               {JOB_FUNCTIONS.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </GoalField>
           <GoalField label="Level" htmlFor={`${filterId}-level`}>
-            <select id={`${filterId}-level`} value={draft.levelBand} onChange={event => setDraft({ ...draft, levelBand: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-level`} value={draft.levelBand} onChange={event => setDraft({ ...draft, levelBand: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any level</option>
               {REFERRAL_LEVELS.map(value => <option key={value} value={value}>{LEVEL_LABELS[value]}</option>)}
             </select>
@@ -337,7 +377,7 @@ function SignedInFindCandidates() {
           <GoalField label="Minimum years" htmlFor={`${filterId}-min`}><GoalTextInput id={`${filterId}-min`} type="number" min={0} max={80} value={draft.minYears} onChange={event => setDraft({ ...draft, minYears: event.target.value })} /></GoalField>
           <GoalField label="Maximum years" htmlFor={`${filterId}-max`}><GoalTextInput id={`${filterId}-max`} type="number" min={0} max={80} value={draft.maxYears} onChange={event => setDraft({ ...draft, maxYears: event.target.value })} /></GoalField>
           <GoalField label="Location" htmlFor={`${filterId}-loc`}>
-            <select id={`${filterId}-loc`} value={draft.locationKind} onChange={event => setDraft({ ...draft, locationKind: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink">
+            <select id={`${filterId}-loc`} value={draft.locationKind} onChange={event => setDraft({ ...draft, locationKind: event.target.value })} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12">
               <option value="">Any location</option>
               <option value="remote">Remote</option>
               <option value="place">A place</option>
@@ -376,7 +416,7 @@ function SignedInFindCandidates() {
               <li key={interest.interestRef} className="flex flex-wrap items-center justify-between gap-2 border-b border-g-hairline py-3">
                 <span className="text-g-label text-g-ink">{STATE_LABELS[interest.state]}</span>
                 <span className="flex items-center gap-3">
-                  {interest.state === "accepted" && interest.referralRequestId ? <Link href={`/conversation/${interest.referralRequestId}`} className="text-g-meta text-g-ink underline underline-offset-[3px]">Open the referral request</Link> : null}
+                  {interest.state === "accepted" && interest.referralRequestId ? <Link href={`/conversation/${interest.referralRequestId}`} className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink underline underline-offset-[3px]">Open the referral request</Link> : null}
                   {interest.state === "sent" ? <GoalButton size="sm" variant="ghost" busy={withdrawing === interest.interestRef} busyLabel="Withdrawing…" disabledReason={!online ? "Go online to withdraw" : undefined} onClick={() => { void withdraw(interest.interestRef); }}>Withdraw interest</GoalButton> : null}
                 </span>
               </li>
@@ -385,7 +425,7 @@ function SignedInFindCandidates() {
         )}
         <p className="mt-3 text-g-meta text-g-ink-3">At most {REFERRER_SEARCH_LIMITS.interestsPerDay} interests a day, one live interest per candidate, and an unanswered interest expires after {REFERRER_SEARCH_LIMITS.interestDays} days.</p>
       </section>
-    </main>
+    </div>
   );
 }
 

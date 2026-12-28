@@ -1,0 +1,23 @@
+{
+  "id": "REASONS-coach-migration",
+  "title": "Add and verify disabled coach budget storage before runtime landing (v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REASONS-coach-release.md",
+  "tier": 1,
+  "lane": "reasons-coach-migration",
+  "branch": "agent/queue/reasons-coach-migration",
+  "status": "done",
+  "syncedTo": "D-477",
+  "dependsOn": [
+    "REASONS-coach-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/*_reasons_coach_budget.sql",
+    "e2e/reasons-coach-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/REASONS-coach-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "0138 reasons_coach_budget reserved from published a3f3 recovery; MySQL 8.0.46 passes 32 exact-schema, apply/replay, preservation, partial-install and drift cases. Only a fresh table gets the disabled singleton; no funds, provider or spending. Exact required CI and guarded production migration/checksum/schema acceptance remain unverified and precede schema-dependent runtime landing; keep this row open until those pass.",
+  "epic": "REASONS-coach-release"
+}

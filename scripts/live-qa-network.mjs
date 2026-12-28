@@ -4,16 +4,16 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { ACCOUNTS, ORIGIN, redactor, signInMessage } from "./live-qa-signed-in.mjs";
-import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerEntries, moneyProblems, trpcJson } from "./liveQaJourneyContracts.mjs";
+import { EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerEntries, moneyProblems, trpcJson } from "./liveQaJourneyContracts.mjs";
 import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { PHONE, evaluateBudget, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 
 const TIMEOUT = 30000;
 const ROOT = "live-qa/network";
-const PAGES = [
+export const PAGES = [
   ["/", '[data-g-primary="true"], input[role="combobox"], input[type="search"]'],
-  ["/explore", '[data-g-primary="true"], input[aria-label="Search companies"]'],
+  ["/explore", EXPLORE_SEARCH_INPUT],
   ["/explore/wipro", '[data-g-primary="true"]'],
   ["/jobs", 'form[role="search"] button[type="submit"], [data-g-primary="true"]'],
   ["/sign-in", '[data-testid="seeker-sign-in"] button[type="submit"][data-g-primary="true"]'],
@@ -148,14 +148,22 @@ async function offline(context) {
   await installNetworkGuard(context, state);
   const result = await runOfflineJourney({
     prepare: async () => {
+      // D-393: the demo seeker is the sandbox seeker and has no monthly limit; the create transaction tops up
+      // its free bucket (D-458). Leftover pending demo requests can leave the reported remaining at zero, and
+      // that must not refuse this proof: the wallet shape is still required to be free-only, nothing purchased.
       const wallet = freeWallet(await get(context, "/api/credits/summary"));
-      if (!wallet || wallet.free < 1 || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
+      if (!wallet || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
       before = await mine(context);
       await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
       // The composer now also carries the optional LinkedIn contact field (type=url); target the job link by its label (BUG-3158).
       const jobLink = page.getByLabel(/^Job link/);
       await jobLink.fill(SANDBOX_COMPANY.jobUrl);
       await jobLink.blur();
+      // BUG-5672 (Refs #5672): Send enables before the directory read answers; the composer resolves the
+      // pasted link's company from /api/companies (~2 s live), and the armed guard only allows the POST
+      // with companySlug "wipro". Wait for the page to resolve the sandbox company before going offline,
+      // so the retry cannot send while the form still has no company (companySlug null was aborted).
+      await page.getByRole("heading", { name: /^Get referred at Wipro\b/ }).waitFor({ state: "visible", timeout: TIMEOUT });
       for (let index = 0; index < reasons.length; index += 1) await page.getByRole("textbox", { name: `Reason ${index + 1}`, exact: true }).fill(reasons[index]);
       await page.locator('input[type="file"]').setInputFiles({ name: RESUME.fileName, mimeType: RESUME.mimeType, buffer: Buffer.from(RESUME.dataUrl.split(",")[1], "base64") });
       await page.waitForFunction(() => [...document.querySelectorAll('button[data-g-primary="true"]')].some(button => button.textContent.includes("Send referral request") && button.getAttribute("aria-disabled") !== "true"), null, { timeout: TIMEOUT });

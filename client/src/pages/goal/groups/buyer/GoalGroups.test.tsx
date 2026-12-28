@@ -145,7 +145,10 @@ beforeEach(() => {
     }),
     [`GET /api/group-plans/orders/${ORDER_ID}`]: () => ok({ order: confirmedOrder() }),
     [`GET /api/group-plans/orders/${ORDER_ID}/recovery`]: () => ok(recovery()),
-    [`POST /api/group-plans/orders/${ORDER_ID}/recovery`]: () => ok({ ok: true, order: recovery().order, results: [] }),
+    // As server/groupPlanReviewRoutes.ts parseJson: anything but a JSON body is refused before recovery runs.
+    [`POST /api/group-plans/orders/${ORDER_ID}/recovery`]: init => (new Headers(init?.headers).get("Content-Type") === "application/json" && init?.body !== undefined
+      ? ok({ ok: true, order: recovery().order, results: [] })
+      : ok({ error: "Send a JSON body." }, 400)),
   };
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
@@ -273,7 +276,9 @@ describe("GoalGroups checkout and progress", () => {
     mount();
     await screen.findByText("Order progress");
     expect(screen.getByText(/Partially paid/)).toBeTruthy();
-    expect(screen.getByText(/Paid\. We email the candidate to claim their seat; our team retries a failed activation email\./)).toBeTruthy();
+    // A paid seat names what is true now; it never claims an email was sent (the view carries no send record).
+    expect(screen.getByText("Paid — waiting for the candidate to claim. We email the candidate to claim their seat; our team retries a failed activation email.")).toBeTruthy();
+    expect(screen.queryByText(/activation email sent/)).toBeNull();
     expect(screen.getByText(/Waiting for payment\. We update this seat when the payment provider confirms the payment\./)).toBeTruthy();
     expect(screen.getByText(/Monthly plan · Recurring monthly/)).toBeTruthy();
     expect(screen.getByText(/Extra referrals · One-time/)).toBeTruthy();

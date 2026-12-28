@@ -1,0 +1,25 @@
+{
+  "id": "D-057-referrer-continuity.qa",
+  "title": "Prove composed continuity with real MySQL races, privacy and browser journeys",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-qa.md",
+  "tier": 1,
+  "lane": "d057-continuity-qa",
+  "branch": "agent/queue/d057-continuity-qa",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.find"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "e2e/referrer-continuity.e2e.ts",
+    "e2e/fixtures/referrerContinuity.ts",
+    "design/goal-ui/captures/d057-continuity/qa/**",
+    "docs/plans/D-057-referrer-continuity-qa.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Parent section 4, qa packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

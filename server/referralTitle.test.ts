@@ -67,6 +67,14 @@ describe("resolveReferralRoleTitle", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("keeps the shared-link fallback when the preview has no role title from a careers page (D-1005)", async () => {
+    const preview = vi.fn(async () => snapshot({ roleTitle: undefined, fetched: true }));
+    const reportFailure = vi.fn();
+    expect(await resolveReferralRoleTitle(input, async () => input.companyDomain, { preview, reportFailure })).toBeNull();
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("title_missing");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("treats preview rejection as optional failure without exposing error contents", async () => {
     const reportFailure = vi.fn();
     const preview = vi.fn(async () => { throw new Error("https://secret.test/?email=person@example.test private title"); });

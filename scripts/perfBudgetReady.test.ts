@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
+import { landingIsland } from "./prerender-public-pages";
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { PERF_ROUTES, newPerfEvidence, perfDataReady, perfDomReady, recordPerfResponse, type PerfRouteId } from "../e2e/perfBudgetReady";
 
@@ -47,6 +48,26 @@ describe("performance readiness is resolved content, not the shell", () => {
     expect(domReady(id)).toBe(false);
     mount(id);
     expect(domReady(id)).toBe(true);
+  });
+  // PERF-hero-static-island: this is the shape production actually serves - the hero in the static island
+  // outside #root, and the phone landing without its own header and hero. The fixture above mounts the phone
+  // landing alone, which is the shape the harness used to assume; that assumption is what let the probe time
+  // out on the island branch in CI while these unit tests stayed green.
+  it("accepts the shipped landing, whose hero paints from the static island outside #root", () => {
+    document.body.innerHTML = `<div id="sw-hero-island" data-sw-island="hero" data-sw-island-canonical="/">${landingIsland()}</div>`
+      + renderToStaticMarkup(createElement(GoalMobileLanding, { heroIsland: true }));
+    expect(document.querySelector('[data-testid="goal-mobile-landing"] h1')).toBeNull();
+    expect(domReady("home")).toBe(true);
+  });
+  it("still rejects a landing whose hero is in neither the island nor the app root", () => {
+    document.body.innerHTML = renderToStaticMarkup(createElement(GoalMobileLanding, { heroIsland: true }));
+    expect(domReady("home")).toBe(false);
+  });
+  it("rejects a shipped landing whose island hero is disabled at the commit point", () => {
+    document.body.innerHTML = `<div id="sw-hero-island" data-sw-island="hero">${landingIsland()}</div>`
+      + renderToStaticMarkup(createElement(GoalMobileLanding, { heroIsland: true }));
+    document.querySelector("#sw-hero-island button[type=\"submit\"]")?.setAttribute("disabled", "");
+    expect(domReady("home")).toBe(false);
   });
   it("rejects the retired home heading even with ready referral controls", () => {
     mount("home");
@@ -181,6 +202,20 @@ describe("navigation-scoped successful API evidence", () => {
       observe(evidence, "/api/referrer/home-bundle?parts=inbox", { access: verdict, inboxNew: list, inboxCompleted: list });
       expect(perfDataReady("inbox", evidence)).toBe(verdict === access);
     }
+  });
+  it("accepts one verdict-and-lists call for inbox, and refuses it without the lists or the verification", () => {
+    const ready = (verdict: object, inboxNew: unknown, inboxCompleted: unknown, path = "/api/company-referrals/access?inbox=1") => {
+      const evidence = newPerfEvidence();
+      observe(evidence, "/api/trpc/auth.me?batch=1", [{ result: { data: { json: { id: 123 } } } }]);
+      observe(evidence, "/api/company-referrals/mine", list);
+      observe(evidence, path, { ...verdict, inboxNew, inboxCompleted });
+      return perfDataReady("inbox", evidence);
+    };
+    expect(ready(access, list, list)).toBe(true);
+    expect(ready(access, null, list)).toBe(false);
+    expect(ready({ ...access, verifiedCompanyAccess: false }, list, list)).toBe(false);
+    expect(ready({ ...access, codeRequired: true }, list, list)).toBe(false);
+    expect(ready(access, list, list, "/api/company-referrals/access")).toBe(false);
   });
   it("checks exact auth identity, malformed lists, and navigation-only queue data", () => {
     const evidence = newPerfEvidence();

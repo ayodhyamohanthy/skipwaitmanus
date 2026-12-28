@@ -39,7 +39,7 @@ function SeekerOrReferrerRow({ role, verifiedCompany }: { role: ProfileRole; ver
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-g-hairline pt-4">
       <span className="min-w-0"><strong className="block text-g-label text-g-ink">Company</strong><small className="block text-g-meta text-g-ink-2">{verifiedCompany ? `${verifiedCompany} · verified by work email` : "No verified company yet."}</small></span>
-      {verifiedCompany ? null : <Link href="/verify" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
+      {verifiedCompany ? null : <Link href="/verify?returnTo=%2Fprofile" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
     </div>
   );
 }
@@ -106,10 +106,10 @@ export default function GoalProfile() {
   };
 
   const shell = (children: React.ReactNode, screen = "profile") => (
-    <main data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalHeader line={LINE} />
       {children}
-    </main>
+    </div>
   );
 
   if (!isSignedIn) {
@@ -167,7 +167,7 @@ export default function GoalProfile() {
 
     {loaded ? (
       <nav aria-label="More for your profile" className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-g-meta text-g-ink-2">
-        <Link href="/verify" className="underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
+        <Link href="/verify?returnTo=%2Fprofile" className="underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
         <Link href="/work" className="underline underline-offset-[3px] hover:text-g-ink">Your work</Link>
         <Link href="/onboarding" className="underline underline-offset-[3px] hover:text-g-ink">Setup guide</Link>
         <Link href="/settings" className="underline underline-offset-[3px] hover:text-g-ink">Settings</Link>

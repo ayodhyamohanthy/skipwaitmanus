@@ -132,7 +132,9 @@ describe("Alerts center", () => {
     expect(screen.getByRole("link", { name: "Explore companies" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/read"))).toEqual([]);
-    expect(screen.getByText("When a referrer replies or a new one opens at your alert companies, it lands here.")).toBeTruthy();
+    // The shipped empty-state body: this centre is only for things that need the person, and it never
+    // invents activity to bring them back. The old pin described the pre-DAILY-RETURN copy.
+    expect(screen.getByText("This is only for things that need you: a referrer replying to one of your requests, a request changing state, or a message. Nothing is sent to bring you back on a quiet day.")).toBeTruthy();
   });
 
   it("shows a loading status while the first fetch is in flight", async () => {

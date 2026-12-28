@@ -89,6 +89,14 @@ describe("goal /developers", () => {
     expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
+  it("keeps /developers in the header Sign in destination", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const header = document.querySelector("header");
+    const signIn = Array.from(header?.querySelectorAll("a") ?? []).find(anchor => anchor.textContent?.trim() === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Fdevelopers");
+  });
+
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
     render(<Router><Developers /></Router>);
     const table = await screen.findByRole("table", { name: "Tools" });
@@ -105,6 +113,23 @@ describe("goal /developers", () => {
     expect(document.body.textContent).not.toContain("sent only after you approve it");
     expect(document.body.textContent).not.toContain("Same tools, same limits");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
+  });
+
+  // COPY-credit-words-pages (D-173, D-180, D-153, D-787): the public page speaks in referral words,
+  // never SkipWait's old "credit(s)" unit or the noun "ask".
+  it("speaks in referral words, never credits or the noun ask", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    expect(text).not.toMatch(/\ban ask\b|every ask|draft ask|spray asks/i);
+    expect(text).toContain("A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.");
+    expect(text).toContain("Same open-request slots and costs");
+    expect(text).toContain("Quality checks on every referral request");
+    expect(text).toContain("Bulk or spray requests");
+    expect(text).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(text).toContain(MCP_ENDPOINT);
+    for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
   });
 
   // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and

@@ -1,0 +1,23 @@
+{
+  "id": "DEPLOY-web-api-target-chase",
+  "title": "Deploy Web waits 12 minutes for the live API to run the web's newest journey-tested target or a descendant, but Deploy API resolves its own (older) target at its start, so the wait fails (API WAIT DID NOT CONVERGE / REL-rollback-skew), the web catch-up re-dispatches a newer target, and the live web sits hours behind the live API under sustained merges (28 Dec 2026: web 2af99eadf vs API 2c68f324f; Deploy Web runs 52160911438, 52169262534, 52170834837 failed; incident #6189 open) (D-1461, D-1312, D-212, #5774, #6189)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-web-api-target-chase.md",
+  "tier": 2,
+  "lane": "deploy-web-api-target-chase",
+  "branch": "agent/queue/deploy-web-api-target-chase",
+  "status": "done",
+  "syncedTo": "D-1461",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "scripts/rollbackTarget.mjs",
+    "scripts/rollbackTarget.test.ts",
+    "scripts/deployWebCatchUp.mjs",
+    "scripts/deployWebCatchUp.test.ts",
+    "docs/plans/DEPLOY-web-api-target-chase.md",
+    "docs/plans/rows/1672-DEPLOY-web-api-target-chase.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in), 28 Dec 2026, origin/main 7b3bc14c3. Live read ~21:40Z: /api/health commitSha 2c68f324f, home meta git-commit 2af99eadf (web ~3h behind API). deploy-pages.yml:199-224 resolves the web target to its own newest journey-tested main commit (rollbackTarget.mjs web-target) and, when commits since the live API touch an API runtime path, waits 12 min (RELEASE_API_WAIT_MINUTES) for a ready live API at the target or a descendant; runs 52160911438 (target cfb292e05), 52169262534 (target ee5ae3425) and 52170834837 (target 2c68f324f) failed with API WAIT DID NOT CONVERGE. deploy-api.yml:112-134 resolves scripts/releaseTarget.mjs --deployed <live> --cap 25 at its own start (run 52169253603 resolved ee5ae3425 under main tip 60491d1c9; 52171667363 later deployed 2c68f324f), so the web target is routinely newer than the API's deployed/pending target and the wait expires before the API's next deploy plus CI can converge; deploy-web-catch-up re-dispatches into the same chase and the live web stays stale. Incident #6189 open with comments naming bd8a68d2e, ee5ae3425 and 2c68f324f; #6171 and #6195 (closed) showed ten routes' 404 console errors on the stale web. Not covered: PROCESS-deploy-lag-structural (owner structural lag choice), DEPLOY-web-own-target (D-1312 done, own-target rule), DEPLOY-web-catch-up-no-retry (catch-up re-arm), DEPLOY-gate-target-sha, DEPLOY-api-wait-bound, DEPLOY-incident-4166. Fix per packet docs/plans/DEPLOY-web-api-target-chase.md: make the API convergence wait able to converge under merges — align the web wait with the API's resolved/pending target or have the web deploy trigger/await the API deploy for the web target / requeue instead of expiring — keeping fail-closed, D-1312's client-only fast path, D-212 skew rule and REL-web-follows-api, and not reopening row 1599's owner choice; red-first tests in scripts/rollbackTarget.test.ts and scripts/deployWebCatchUp.test.ts; acceptance is the live web converging to a commit at or ahead of the live API with no human dispatch."
+}

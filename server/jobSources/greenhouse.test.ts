@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeApplyUrl } from "./greenhouse";
 import { catalogJobSchema } from "../../shared/jobCatalog";
 import {
   GREENHOUSE_API_HOST,
@@ -927,6 +928,13 @@ describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftove
     ["Dublin, London, Paris, Berlin, Sweden (Remote)", ["Dublin", "London", "Paris", "Berlin"], "remote"],
     ["San Francisco, CA; Chicago, IL & New York, NY", ["San Francisco", "Chicago", "New York"], "onsite"],
     ["New York Privy HQ", ["New York"], "onsite"],
+    // Okta and SoFi live raw strings: a work-mode word leaves extra spaces, and dash-coded labels sit in a comma list.
+    ["US Remote East Coast", ["United States"], "remote"],
+    [
+      "NY-New York, SF-San Francisco. TX-Frisco, FL-Jacksonville, DE-Greenville, UT-Cottonwood Heights, NC-Charlotte",
+      ["New York", "San Francisco", "Frisco", "Jacksonville", "DE-Greenville", "Cottonwood Heights", "NC-Charlotte"],
+      "onsite",
+    ],
   ] as const)("normalizes the live raw shape %s to its whole places", (raw, locations, workMode) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
   });
@@ -950,5 +958,89 @@ describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftove
         expect(label, raw).not.toMatch(/^[A-Za-z]{2,3}-/);
       }
     }
+  });
+});
+
+// JOBS-1930-location-street-numeric (D-883): the last 16 non-place labels from the live Location
+// filter are bare numbers, street addresses, a test label and region phrases; real places that
+// contain "Central" or "West Coast" stay whole.
+describe("street, numeric and region labels (JOBS-1930-location-street-numeric, D-883)", () => {
+  it.each([
+    ["King Abdullah Economic City, 02", ["King Abdullah Economic City"], "onsite"],
+    ["01, Saudi Arabia", ["Saudi Arabia"], "onsite"],
+    ["Paris, 75", ["Paris"], "onsite"],
+    ["Toulouse, 31", ["Toulouse"], "onsite"],
+    ["248 Tubeway Drive, Carol Stream, IL", ["Carol Stream, IL"], "onsite"],
+    ["815 W Pershing St, Chicago, IL", ["Chicago"], "onsite"],
+    ["5041 W 2400 S, West Valley City, UT", ["West Valley City, UT"], "onsite"],
+    ["1021 W Adams St, Chicago, IL", ["Chicago"], "onsite"],
+    ["z-Test & Templates Only", [], "unknown"],
+    ["US Central", [], "onsite"],
+    ["Remote - US Central", [], "remote"],
+    ["USCA", [], "onsite"],
+    ["US West Coast", [], "onsite"],
+    ["West Coast - United States", [], "onsite"],
+    ["Central - United States", [], "onsite"],
+    ["Northeast - United States", [], "onsite"],
+    ["Central & Texas Region", [], "onsite"],
+    ["Alexandra Road", [], "onsite"],
+    ["Tel Aviv 1", ["Tel Aviv"], "onsite"],
+  ] as const)("drops the non-place label from %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it.each([
+    ["Central, Singapore", ["Central, Singapore"]],
+    ["West Coast, New Zealand", ["West Coast, New Zealand"]],
+    ["Belgrade, Central Serbia", ["Belgrade", "Central Serbia"]],
+    ["Central Visayas, Philippines", ["Central Visayas, Philippines"]],
+    ["Central", ["Central"]],
+    ["King Abdullah Economic City", ["King Abdullah Economic City"]],
+    ["Carol Stream, IL", ["Carol Stream, IL"]],
+    ["Chicago", ["Chicago"]],
+    ["Tel Aviv", ["Tel Aviv"]],
+    ["Fictional Harbor 1", ["Fictional Harbor 1"]],
+    ["Fictional Harbor 18", ["Fictional Harbor 18"]],
+    ["US East Coast", ["United States"]],
+    ["East Coast", ["United States"]],
+  ] as const)("keeps the real place label %s unchanged", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("leaves no bare number, street address, test label or region phrase on the live strings", () => {
+    const live = [
+      "King Abdullah Economic City, 02", "01, Saudi Arabia", "Paris, 75", "Toulouse, 31",
+      "248 Tubeway Drive, Carol Stream, IL", "815 W Pershing St, Chicago, IL",
+      "5041 W 2400 S, West Valley City, UT", "1021 W Adams St, Chicago, IL",
+      "z-Test & Templates Only", "US Central", "Remote - US Central", "USCA", "US West Coast",
+      "West Coast - United States", "Central - United States", "Northeast - United States",
+      "Central & Texas Region", "Alexandra Road", "Tel Aviv 1",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^\d+$/);
+        expect(label, raw).not.toMatch(/\b(?:St|Street|Drive|Road|Ave|Avenue|Blvd|Lane|Way|Court|Place)\.?$/i);
+        expect(label, raw).not.toMatch(/^(?:US Central|USCA|US West Coast|West Coast - United States|Central - United States|Northeast - United States|Central & Texas Region)$/i);
+        expect(label, raw).not.toBe("z-Test & Templates Only");
+        expect(label, raw).not.toBe("Tel Aviv 1");
+      }
+    }
+  });
+});
+
+describe("the apply link a seeker is handed", () => {
+  it("substitutes a title placeholder with a slug of the posting's own title", () => {
+    expect(normalizeApplyUrl("https://www.wiz.io/careers/job/4737076006/:title?gh_jid=4737076006", "Strategic Events Manager"))
+      .toBe("https://www.wiz.io/careers/job/4737076006/strategic-events-manager?gh_jid=4737076006");
+  });
+
+  it("drops the segment rather than printing a placeholder when there is no title", () => {
+    expect(normalizeApplyUrl("https://example.com/jobs/1/:title?x=2", "   "))
+      .toBe("https://example.com/jobs/1?x=2");
+  });
+
+  it("leaves an ordinary link untouched", () => {
+    const url = "https://boards.greenhouse.io/wizinc/jobs/4737076006";
+    expect(normalizeApplyUrl(url, "Strategic Events Manager")).toBe(url);
   });
 });

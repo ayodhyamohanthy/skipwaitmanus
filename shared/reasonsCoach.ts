@@ -7,7 +7,10 @@ import {
 
 // D-264: dark build only. Enabling needs confirmed data terms, sole-provider
 // proof, a durable budget guard and the owner's word; these local caps are not it.
-export const REASONS_COACH_ENABLED = false;
+import { runtimeFlag } from "./runtimeFlag";
+
+// The default stays off; the deployed Worker overrides it from REASONS_COACH_ENABLED.
+export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);
 export const REASONS_COACH_USER_DAILY = 5;
 export const REASONS_COACH_GLOBAL_DAILY = 200;
 export const REASONS_COACH_LIMIT_MESSAGE = "You've used today's coaching. Your reasons are fine to send as they are.";

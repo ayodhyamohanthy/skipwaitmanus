@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "@shared/companies";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, visibleDirectoryChunk } from "./findModel";
+import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, UNLISTED_COMPANY_HINT, UNREADABLE_JOB_LINK_HINT, visibleDirectoryChunk } from "./findModel";
 
 const company = (name: string, over: Partial<Pick<PublicCompany, "openToReferrals" | "functions" | "domains" | "industry">> = {}): PublicCompany => ({
   slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -76,8 +76,37 @@ describe("job-link hint", () => {
   it("asks for the employer instead of promising a sendable match when none is selected", () => {
     expect(linkHint("https://jobs.ashbyhq.com/openai/1", null, false)).toEqual({
       tone: "muted",
-      text: "Select the company listed on the job. The link must match it before you can send.",
+      text: UNLISTED_COMPANY_HINT,
     });
+  });
+
+  // D-781: a host we never fetch cannot be matched to a company by selecting one,
+  // so the field says so and offers the two things that do work.
+  it.each([
+    "https://www.linkedin.com/jobs/view/1234567890/",
+    "https://www.indeed.com/viewjob?jk=abc123",
+    "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/R-123",
+  ])("says honestly that an unreadable link cannot be matched to a company: %s", url => {
+    const hint = linkHint(url, null, false);
+    expect(hint).toEqual({ tone: "error", text: UNREADABLE_JOB_LINK_HINT });
+    expect(hint?.text).toContain("We don’t read links from this job board");
+    expect(hint?.text).toContain("careers-page link");
+    // SCORECARD-ask-unlisted: the door it names has to be one that exists for a company we do not hold.
+    expect(hint?.text).toContain("search the company’s name on Find");
+    expect(hint?.text).not.toContain("Select the company listed on the job");
+  });
+
+  it("keeps the muted company selection for a company-domain or permitted-board link with no company", () => {
+    for (const url of [
+      "https://careers.acme.com/jobs/1",
+      "https://boards.greenhouse.io/wipro/jobs/42",
+      "https://jobs.lever.co/wipro/abc",
+    ]) {
+      expect(linkHint(url, null, false)).toEqual({
+        tone: "muted",
+        text: UNLISTED_COMPANY_HINT,
+      });
+    }
   });
 
   it.each([

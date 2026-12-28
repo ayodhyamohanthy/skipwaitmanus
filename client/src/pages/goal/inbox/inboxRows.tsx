@@ -3,7 +3,9 @@
 // the shared inboxThreads model. Nothing here decides identity or access - the
 // model does (pre-acceptance privacy), and this file only renders what it gets.
 import { Link } from "wouter";
-import { GoalCompanyMark, GoalNum, GoalStatus, type GoalStatusValue } from "@/components/goal";
+import { GoalCompanyMark } from "@/components/goal/GoalListRow";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalStatus, type GoalStatusValue } from "@/components/goal/GoalStatus";
 import { timeAgo, type InboxThread } from "@/components/inbox/inboxThreads";
 
 /** The dot + text vocabulary of My asks and the conversation, keyed off the model's kit status. */

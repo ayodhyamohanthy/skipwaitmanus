@@ -2,6 +2,7 @@
 // A throwaway clone with a bare origin, a mocked GitHub that can hold a run inside its reads (`delayMs`)
 // so two runs provably overlap, and helpers for linked worktrees, symlinks and independent clones.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,9 +12,9 @@ export const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
 const dirs: string[] = [];
 export const cleanupFixtures = () => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true }));
 
-export interface FixtureOptions { delayMs?: number; throwOnCi?: boolean }
+export interface FixtureOptions { delayMs?: number; throwOnCi?: boolean; tasks?: number }
 
-export function fixture({ delayMs = 0, throwOnCi = false }: FixtureOptions = {}) {
+export function fixture({ delayMs = 0, throwOnCi = false, tasks = 1 }: FixtureOptions = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "single-flight-"));
   dirs.push(dir);
   const work = path.join(dir, "work"), remote = path.join(dir, "origin.git"), mock = path.join(dir, "mock.mjs");
@@ -27,11 +28,14 @@ export function fixture({ delayMs = 0, throwOnCi = false }: FixtureOptions = {})
   git("config", "user.email", "fixture@example.test");
   git("remote", "add", "origin", remote);
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+  // `tasks` lets a test start several sessions at once: each row gets its own lane and branch, so a session that
+  // loses the claim race for one row has another eligible row to take.
+  const ids = Array.from({ length: Math.max(1, tasks) }, (_, i) => String.fromCharCode(65 + i));
+  writeSplit({
     version: 1, repo: "o/r",
-    tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "a",
-      branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
-  }));
+    tasks: ids.map(id => ({ id, title: `Fixture task ${id}`, row: id, packet: "docs/plans/test.md", tier: 2, lane: id.toLowerCase(),
+      branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [], syncedTo: "D-001" })),
+  }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
@@ -48,6 +52,9 @@ globalThis.fetch = async input => {
   if (url.includes('/actions/workflows/ci.yml/runs')) return response({ workflow_runs: [
     { status: 'completed', conclusion: 'success', head_sha: '${git("rev-parse", "HEAD")}', head_branch: 'main', updated_at: '2026-11-24T00:00:00Z', html_url: 'https://example.test/ci' },
   ] });
+  // GitHub answers a list here, so the fixture must too: an object made the picker's own completeness guard fire
+  // ("the first issue page is not a list") and put that line at the head of every captured run output.
+  if (url.includes('/issues?')) return response([]);
   if (url.includes('/pulls?state=open')) return response([]);
   if (url.includes('/pulls?state=closed')) return response([]);
   return response({});

@@ -146,7 +146,7 @@ describe("the poster alone keeps a rules request (D-517 (4))", () => {
   it("shows the preview, inbox and save only to the poster after the first look lapses", async () => {
     await send();
     await applyRowDefaults();
-    // Lapse the poster's normal 48-hour look: a plain request would now open to colleagues.
+    // Lapse the poster's normal 24-hour look: a plain request would now open to colleagues.
     vi.setSystemTime(NOW + 3 * DAY);
     const lapsedRow = store.rows(referralRequests)[0];
     lapsedRow.firstLookUntil = new Date(NOW + HOUR);

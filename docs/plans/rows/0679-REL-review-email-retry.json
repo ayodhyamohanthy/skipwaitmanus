@@ -1,0 +1,37 @@
+{
+  "id": "REL-review-email-retry",
+  "title": "A referrer's review email that failed or never went out is sent again, up to 5 attempts, then the owner is told (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 1,
+  "lane": "notifications",
+  "branch": "agent/queue/rel-review-email-retry",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "D-174-job-catalog",
+    "REL-review-email-retry-schema"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "server/reviewDeliveryRetry.ts",
+    "server/reviewDeliveryRetry.test.ts",
+    "server/reviewDeliveryAlerts.ts",
+    "server/db.ts",
+    "drizzle/schema.ts",
+    "drizzle/deploy/0122_review_delivery_owner_alerts.sql",
+    "server/schemaReconcile.ts",
+    "e2e/review-email-retry.e2e.ts",
+    "AGENTS.md",
+    "docs/BRIEF.md",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/PRD.md",
+    "server/scheduledJobRegistry.ts (switch only)",
+    "shared/scheduledJobs.ts (switch only)",
+    "server/scheduledJobsContract.test.ts (switch only)",
+    "server/emailDelivery.ts",
+    "server/emailDelivery*.test.ts"
+  ],
+  "note": "D-350 resumed this row. The schema prerequisite applied and verified migration 0122 in production. The Nov 21 ruling records the local test failures and their baseline evidence. Continue PR #874 with a current-main merge, fresh required CI including MySQL retry coverage, and protected auto-merge under D-370. Keep the exact applied SQL. Confirm canonical release identity and the first successful review-delivery-retry run after deployment."
+}

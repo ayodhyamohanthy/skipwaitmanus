@@ -314,6 +314,59 @@ describe("sandbox journeys", () => {
     expect((await run(h)).code).toBe(1);
   });
 
+  // D-557 GIVING-card: beside the referrer's name the seeker's accepted conversation reads the public giving card.
+  // A referrer who has not opted in answers 404 by design and the card renders nothing. Only this run's own request,
+  // on the seeker's accepted conversation, and its one browser console line are expected.
+  const withGivingCardOff = (id: number, extra: { client?: string[]; console?: string[] } = {}) => harness({ capture: (call, capture) =>
+    call.role === "seeker" && call.path === `/conversation/${id}` ? { ...capture, clientErrors: [`404 GET /api/giving-card/request/${id}`, ...(extra.client ?? [])], consoleErrors: [PROBE_CONSOLE, ...(extra.console ?? [])] } : capture });
+
+  it("accepts only the by-design giving-card 404 on the seeker's own accepted conversation, and says so", async () => {
+    const h = withGivingCardOff(9001);
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    for (const width of [1280, 390]) {
+      const step = summary.steps.find((entry: { name: string }) => entry.name === `seeker-accepted-${width}`);
+      expect(step.ok).toBe(true);
+      expect(step.detail).toContain("expected giving-card 404");
+    }
+    expect(h.remaining()).toEqual([]);
+  });
+
+  it.each([
+    ["another 4xx", { client: ["403 GET /api/giving-card/me"] }],
+    ["a second console error", { console: ["Uncaught render failure"] }],
+  ])("still fails the seeker accepted capture with the giving-card 404 plus %s, and names it", async (_label, extra) => {
+    const h = withGivingCardOff(9001, extra);
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const step = summary.steps.find((entry: { name: string }) => entry.name === "seeker-accepted-1280");
+    expect(step.ok).toBe(false);
+    if (extra.client) expect(step.detail).toContain("403 GET /api/giving-card/me");
+    else expect(step.detail).toContain("1 console error");
+    expect(h.remaining()).toEqual([]);
+  });
+
+  it("does not accept the giving-card 404 for a different request or on the referrer conversation", async () => {
+    for (const h of [
+      harness({ capture: (call, capture) => call.role === "seeker" && call.path === "/conversation/9001" ? {
+        ...capture, clientErrors: ["404 GET /api/giving-card/request/9002"], consoleErrors: [PROBE_CONSOLE],
+      } : capture }),
+      harness({ capture: (call, capture) => call.role === "referrer" && call.path === "/conversation/9001" ? {
+        ...capture, clientErrors: ["404 GET /api/giving-card/request/9001"], consoleErrors: [PROBE_CONSOLE],
+      } : capture }),
+    ]) {
+      expect((await run(h)).code).toBe(1);
+      expect(h.remaining()).toEqual([]);
+    }
+  });
+
+  it("never accepts a bare console 404 line in place of the giving-card request", async () => {
+    const h = harness({ capture: (call, capture) => call.role === "seeker" && call.path === "/conversation/9001" ? {
+      ...capture, consoleErrors: [PROBE_CONSOLE],
+    } : capture });
+    expect((await run(h)).code).toBe(1);
+  });
+
   it.each([`/explore/${SANDBOX_COMPANY.slug}`, "/conversation/9001", "/landed"])("never excuses the referrer preview probe on seeker %s", async target => {
     const h = harness({ capture: (call, capture) => call.role === "seeker" && call.path === target ? {
       ...capture, clientErrors: ["404 GET /api/company-referrals/9001/preview"], consoleErrors: [PROBE_CONSOLE],

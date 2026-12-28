@@ -15,9 +15,82 @@
  * `CLOUD_ROUTES`), always with a merge commit. While the live release is red, only a registered release fix and a
  * documentation-only pull request land (D-376, D-520 (5)).
  */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { documentationLanding, releaseFixTasks, releaseLandingHold } from "./nextTaskCore.mjs";
 
 const PR_NUMBER = /\/pull\/([1-9][0-9]*)$/;
+// PROCESS-decision-id-assign-at-land (D-1289): the assigner that runs on a branch before auto-merge arms.
+const DECISION_ASSIGN = fileURLToPath(new URL("./decision-id-assign.mjs", import.meta.url));
+const PENDING_DECISION_FILE = /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/;
+
+/** The pending decision placeholders among changed file paths (D-1275, D-1289). */
+export function pendingDecisionFilesIn(paths) {
+  const list = Array.isArray(paths) ? paths : String(paths ?? "").split(/\r?\n/);
+  return list.map(path => String(path).trim()).filter(path => PENDING_DECISION_FILE.test(path));
+}
+
+function gitOutput(cwd) {
+  return args => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
+}
+
+/**
+ * PROCESS-decision-id-assign-at-land (D-1289): if the candidate adds a docs/decisions/D-PENDING-*.md file, give it the
+ * next free id above origin/main's register on the candidate branch, commit the rename and id rewrite, push, and return
+ * { needed: true, ids, sha }. A candidate with no pending file is untouched ({ needed: false }). The branch is edited
+ * in a temporary detached worktree, so the picker's checkout, other worktrees and main are never touched.
+ */
+export function assignPendingDecisionIdAtLand(candidate, { cwd = process.cwd(), git = gitOutput(cwd) } = {}) {
+  const branch = candidate?.branch;
+  if (!branch) return { needed: false };
+  // Only a branch this clone tracks is a real candidate; a synthetic candidate in a unit test has no remote ref.
+  try { git(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`]); }
+  catch { return { needed: false }; }
+  const pendingFiles = (base, sha) => pendingDecisionFilesIn(git(["diff", "--diff-filter=A", "--name-only", base, sha, "--", "docs/decisions"]));
+  let base = null;
+  let pending = [];
+  try {
+    git(["cat-file", "-e", `${candidate.sha}^{commit}`]);
+    base = git(["merge-base", "origin/main", candidate.sha]);
+    pending = pendingFiles(base, candidate.sha);
+  } catch { pending = []; }
+  if (base !== null && !pending.length) return { needed: false };
+  // A pending file (or a head not fetched yet): refresh main's register and the branch, then verify the head.
+  try {
+    git(["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+  } catch (error) {
+    throw new Error(`could not fetch origin/main and ${branch}: ${error?.message ?? String(error)}`);
+  }
+  const tip = git(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`]);
+  if (tip !== candidate.sha) throw new Error("head moved since CI went green");
+  base = git(["merge-base", "origin/main", tip]);
+  pending = pendingFiles(base, tip);
+  if (!pending.length) return { needed: false };
+  const tempRoot = mkdtempSync(join(tmpdir(), "skipwait-land-"));
+  const temp = join(tempRoot, "wt");
+  try {
+    git(["worktree", "add", "--detach", temp, tip]);
+    const output = execFileSync(process.execPath, [DECISION_ASSIGN, "--base", "origin/main"], {
+      cwd: temp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 64 * 1024 * 1024,
+    });
+    const ids = [...new Set(String(output).match(/D-\d{3,}/g) ?? [])];
+    if (!ids.length) throw new Error(`decision-id-assign assigned no id: ${String(output).trim()}`);
+    const tempGit = gitOutput(temp);
+    tempGit(["add", "--", "docs/decisions", "docs/DECISIONS.md"]);
+    if (!tempGit(["status", "--porcelain"])) throw new Error("decision-id-assign changed no file");
+    tempGit(["-c", "core.hooksPath=/dev/null", "commit", "-m", `Assign decision id ${ids.join(", ")} at landing`]);
+    const sha = tempGit(["rev-parse", "HEAD"]);
+    tempGit(["push", "origin", `HEAD:refs/heads/${branch}`]);
+    return { needed: true, ids, sha, files: pending };
+  } finally {
+    try { git(["worktree", "remove", "--force", temp]); }
+    catch { try { git(["worktree", "prune"]); } catch { /* best effort */ } }
+    try { rmSync(tempRoot, { recursive: true, force: true }); } catch { /* best effort */ }
+  }
+}
 /** PICKER-priority (D-509): a board row's level as a place in the landing order; a row without one comes after. */
 const LEVELS = ["P0", "P1", "P2", "P3"];
 const levelRank = level => (LEVELS.includes(level) ? LEVELS.indexOf(level) : LEVELS.length);
@@ -143,6 +216,7 @@ export function graphqlOrRest(graphql, rest) {
  * Land each candidate. `io` supplies:
  *   readPull(number) -> { state, draft, merged, head: { ref, sha }, node_id, mergeable_state, auto_merge }
  *   markReady(nodeId, number), updateBranch(number, expectedSha), enableAutoMerge(nodeId, number), log(line)
+ *   preparePendingDecision(candidate, pull) (optional; defaults to `assignPendingDecisionIdAtLand`)
  * Returns one result per candidate: { id, number, outcome, detail? }. A failure never stops the next candidate.
  * `updateBehind` (default UPDATE_BEHIND_BRANCHES) updates a branch that is behind main before queueing it.
  */
@@ -165,8 +239,18 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
         results.push({ ...result, outcome: "skipped", detail: `draft and its holder was active under ${DRAFT_QUIET_HOURS} h ago` }); continue;
       }
       const steps = [];
+      // PROCESS-decision-id-assign-at-land (D-1289): assign a pending decision file's id on the branch and push
+      // before auto-merge arms; a candidate with no pending file is untouched.
+      const prepared = typeof io.preparePendingDecision === "function" ? await io.preparePendingDecision(c, pr) : assignPendingDecisionIdAtLand(c);
+      const assigned = prepared?.needed === true;
+      if (assigned) {
+        const ids = Array.isArray(prepared.ids) ? prepared.ids.filter(id => typeof id === "string" && id) : [];
+        if (!ids.length) throw new Error("pending decision assignment returned no decision id");
+        steps.push(`decision id ${ids.join(", ")} assigned`);
+      }
+      const headChanged = assigned && Boolean(prepared.sha) && prepared.sha !== c.sha;
       if (pr.draft) { await io.markReady(pr.node_id, c.number); steps.push("ready"); }
-      if (updateBehind && pr.mergeable_state === "behind") { await io.updateBranch(c.number, c.sha); steps.push("updated with main"); }
+      if (updateBehind && pr.mergeable_state === "behind" && !headChanged) { await io.updateBranch(c.number, c.sha); steps.push("updated with main"); }
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
@@ -180,7 +264,8 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
             } catch { /* keep the first read's "unknown": the original error below stands */ }
           }
           // Where GraphQL is unavailable, a non-draft PR already clean against main merges now over REST, same checks.
-          if (current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
+          // After a pending-decision commit was pushed, the new head has no CI yet: let auto-merge wait for it.
+          if (headChanged || current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
           await io.mergeNow(c.number, c.sha); steps.push("merged");
         }
       }

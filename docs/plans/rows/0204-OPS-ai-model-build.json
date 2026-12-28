@@ -1,0 +1,26 @@
+{
+  "id": "OPS-ai-model-build",
+  "title": "Build the AI switch-on against a local stand-in OpenAI-compatible provider with dummy keys: every server/ai.ts feature, fallbacks, caps and captures proven; production AI_MODEL stays empty",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-ai-model-on.md",
+  "tier": 2,
+  "lane": "ops-ai-model-build",
+  "branch": "agent/queue/ops-ai-model-build",
+  "status": "done",
+  "syncedTo": "D-485",
+  "dependsOn": [
+    "OPS-ai-durable-caps"
+  ],
+  "owns": [
+    "scripts/mock-ai-provider.mjs",
+    "server/aiStandIn.test.ts",
+    ".env.example",
+    "docs/plans/OPS-ai-model-on.md",
+    "server/_core/modelRouter.ts",
+    "server/_core/modelRouter.test.ts",
+    "server/_core/llm.ts",
+    "server/_core/llm.test.ts"
+  ],
+  "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'. D-485: the stand-in also refuses max_tokens and a non-default temperature (400) and can return empty content, like the real gpt-5.4-mini. D-485 (3) GPT-5 request shape landed here in modelRouter.ts/llm.ts and their tests: max_completion_tokens, no temperature, lowest reasoning_effort (none for gpt-5.1+/gpt-5.4-mini, minimal for original gpt-5); empty reply = fallback. OPS-ai-model-on still verifies it with Microsoft's docs and one real call, then sets AI_MODEL.",
+  "epic": "FINAL-open-all"
+}

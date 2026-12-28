@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, jobsResultsAskHref, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
 import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 
-afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("jobs-results client boundary", () => {
   it("carries legacy query/location, multi-select company slugs, sort and every job filter, then serializes canonical validated filter names", () => {
@@ -45,6 +45,16 @@ describe("jobs-results client boundary", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&sort=relevant&loc=India&offset=0");
   });
 
+  it("D-1029: reads loc from a /jobs link and sends it as the ranked place", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    const state = readJobsResultsUrl("?q=dev&loc=Bengaluru");
+    expect(state.error).toBeNull();
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=dev&loc=Bengaluru");
+    await fetchJobsResultsPage({ ...state.filters, offset: 0 }, new AbortController().signal);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&loc=Bengaluru&offset=0");
+  });
+
   it.each([
     { ...resultPage(), total: "2" },
     { ...resultPage(), invented: true },
@@ -71,6 +81,16 @@ describe("jobs-results client boundary", () => {
     expect(localStorage.getItem("bridge-target-compensation")).toBeNull();
     expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
     expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("builds the direct ask composer target for the selected job with no /jobs query", () => {
+    expect(jobsResultsAskHref("https://careers.synthetic.example/jobs/2")).toBe(`/ask?jobUrl=${encodeURIComponent("https://careers.synthetic.example/jobs/2")}`);
+  });
+
+  it("replaces an older tab prefill so the picked job, not an earlier company door, fills the composer", () => {
+    sessionStorage.setItem("skipwait-ask-prefill", JSON.stringify({ companySlug: null, targetRoleUrl: "https://old.example/jobs/9", note: "old", savedAt: Date.now() }));
+    prepareJobsResultsReferral("https://careers.synthetic.example/jobs/2");
+    expect(JSON.parse(sessionStorage.getItem("skipwait-ask-prefill") ?? "{}")).toMatchObject({ companySlug: null, targetRoleUrl: "https://careers.synthetic.example/jobs/2", note: "" });
   });
 
   it("preserves same-target compensation and confirmation", () => {

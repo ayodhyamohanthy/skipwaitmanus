@@ -1,0 +1,31 @@
+{
+  "id": "START-smartrecruiters-preview",
+  "title": "The /start and /ask job-link preview cannot confirm a SmartRecruiters job SkipWait's own catalog holds (only 'Company identified: bosch.com', no 'From the posting' line): answer it from the verified catalog row by board token and posting id, never fetching the board",
+  "row": "ROADMAP",
+  "packet": "docs/plans/START-smartrecruiters-preview.md",
+  "tier": 2,
+  "lane": "start-smartrecruiters-preview",
+  "branch": "agent/queue/start-smartrecruiters-preview",
+  "status": "todo",
+  "syncedTo": "D-1295",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/jobLinkHosts.ts",
+    "shared/jobLinkHosts.test.ts",
+    "server/jobLinkPreviewRoutes.ts",
+    "server/jobLinkCatalogLookup.ts",
+    "server/jobLinkCatalogLookup.test.ts",
+    "server/jobLinkPreview.test.ts",
+    "server/jobLinkPreviewSuggestion.test.ts",
+    "server/jobLinkUrlAny.test.ts",
+    "client/src/pages/explore/jobLinkPrefill.test.tsx",
+    "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/START-smartrecruiters-preview.md",
+    "docs/plans/tasks/1490-START-smartrecruiters-preview.json",
+    "docs/plans/assignments.json",
+    "design/goal-ui/captures/start-catalog-preview-smartrecruiters/**"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-754, D-763, D-866, D-1095, D-469, D-1099, D-153, D-437, D-434, D-200), 27 Dec 2026, main 6667aec93. Live API/web b05c337c0d8c39d2d1516da14f3f086185b02011: /api/jobs/779916 is 仓库主管（济南）_VM at Bosch with applyUrl https://jobs.smartrecruiters.com/BoschGroup/744000169037209; /jobs/779916-vm sends Request a referral to /ask?jobUrl=<that link>; /start says only 'Company identified: bosch.com' and /ask has no 'From the posting' line while POST /api/job-link/preview returns companyDomain bosch.com, fetched:false, no companyName/roleTitle/catalogListed, and /api/search?q=<same link> answers the job (kind job-link, id 779916). Cause: server/jobLinkPreviewRoutes.ts:155-162 gates the D-754 catalog lookup behind !forbidden and shared/jobLinkHosts.ts:48-52 marks jobs.smartrecruiters.com forbidden; previewForbiddenHost returns only companyDomain; client isUsablePreview hides the line when fetched:false without catalogListed (GoalStart.tsx:238 prints domain only). Greenhouse Ramp contrast shows 'From the posting: Copy of Chief Legal Officer at Ramp' and 'Company identified: Ramp · Copy of Chief Legal Officer'; Workday keeps its refusal. 36 of latest 200 jobs in /api/jobs/results are jobs.smartrecruiters.com (13 of first 50). Row: add a read-only SmartRecruiters job URL parser (jobs/careers host, <company>/<numeric id>, optional slug ignored) without changing isForbiddenJobLinkHost or permittedJobBoardFromUrl; in the route, for a forbidden host that the parser recognises, call the existing bounded lookupCatalogJob and on a match answer via catalogPreview (catalogListed:true, fetched:false, companyName, roleTitle), else fall through to today's answer; Workday and every other forbidden host never call the lookup; no outbound fetch; client unchanged, pin tests; update docs/SYSTEM_MAP.md; 1280/390 captures in design/goal-ui/captures/start-catalog-preview-smartrecruiters/. Shares shared/jobLinkHosts.ts and server/jobLinkPreviewRoutes.ts with START-catalog-preview (todo; built on main in PR #3652), merge current main if second."
+}

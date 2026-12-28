@@ -63,4 +63,24 @@ describe("Chargebee webhook secret refusal (D-212)", () => {
     expect(unauthorizedRows(recordActivity)).toEqual([]);
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   });
+
+  // PAY-probe-signature (owner, 22 Dec 2026): our own unauthenticated probe must not land in the daily money check as a
+  // security finding. It identifies itself with the exact header, its refusal is recorded under the probe action, and the
+  // delivery is still refused - the probe proves the same thing it always did.
+  it("records our own probe under the probe action, not the alarm the money check counts", async () => {
+    const { app, recordActivity } = buildApp();
+    const response = await request(app).post("/api/chargebee/webhook").set("x-skipwait-probe", "chargebee-webhook-auth").send(EVENT);
+    expect(response.status).toBe(401);
+    expect(unauthorizedRows(recordActivity)).toHaveLength(0);
+    expect(recordActivity.mock.calls.map(call => call[0]).filter(row => row.action === "chargebee.webhook.probe_refused")).toHaveLength(1);
+  });
+
+  it("still counts a delivery that only looks like a probe, so the header cannot silence the alarm", async () => {
+    const { app, recordActivity } = buildApp();
+    const nearMiss = await request(app).post("/api/chargebee/webhook").set("x-skipwait-probe", "chargebee-webhook").send(EVENT);
+    const noHeader = await request(app).post("/api/chargebee/webhook").send(EVENT);
+    expect(nearMiss.status).toBe(401);
+    expect(noHeader.status).toBe(401);
+    expect(unauthorizedRows(recordActivity)).toHaveLength(2);
+  });
 });

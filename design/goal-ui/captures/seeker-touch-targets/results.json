@@ -1,0 +1,622 @@
+{
+  "base": "http://127.0.0.1:58893",
+  "generatedAt": "2026-12-24T12:28:24.527Z",
+  "results": [
+    {
+      "route": "explore",
+      "path": "/explore",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "explore-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "A few people are asking for a referral at Sigmoid.",
+          "href": "/explore/sigmoid",
+          "box": {
+            "width": 282,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 282,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request a referral with a job link from its careers site.",
+          "href": "/ask",
+          "box": {
+            "width": 271.6,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 271.6,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore",
+      "path": "/explore",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "explore-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "A few people are asking for a referral at Sigmoid.",
+          "href": "/explore/sigmoid",
+          "box": {
+            "width": 350.2,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 350.2,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request a referral with a job link from its careers site.",
+          "href": "/ask",
+          "box": {
+            "width": 357.6,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 357.6,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "explore",
+      "path": "/explore",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "explore-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "A few people are asking for a referral at Sigmoid.",
+          "href": "/explore/sigmoid",
+          "box": {
+            "width": 350.2,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 350.2,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Request a referral with a job link from its careers site.",
+          "href": "/ask",
+          "box": {
+            "width": 321.4,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 321.4,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "jobs",
+      "path": "/jobs",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "jobs-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Roles",
+          "href": "/jobs",
+          "box": {
+            "width": 33.5,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "jobs",
+      "path": "/jobs",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "jobs-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Roles",
+          "href": "/jobs",
+          "box": {
+            "width": 33.5,
+            "height": 44
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "jobs",
+      "path": "/jobs",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "jobs-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Roles",
+          "href": "/jobs",
+          "box": {
+            "width": 33.9,
+            "height": 20
+          },
+          "gHit": false,
+          "effective": {
+            "width": 33.9,
+            "height": 20
+          },
+          "pass": false
+        }
+      ],
+      "failures": [
+        {
+          "tag": "a",
+          "label": "Roles",
+          "href": "/jobs",
+          "box": {
+            "width": 33.9,
+            "height": 20
+          },
+          "gHit": false,
+          "effective": {
+            "width": 33.9,
+            "height": 20
+          },
+          "pass": false
+        }
+      ],
+      "overflow": 0
+    },
+    {
+      "route": "home",
+      "path": "/",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "home-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Privacy",
+          "href": "/privacy",
+          "box": {
+            "width": 40,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "home",
+      "path": "/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "home-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Privacy",
+          "href": "/privacy",
+          "box": {
+            "width": 40,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "home",
+      "path": "/",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "home-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Privacy",
+          "href": "/privacy",
+          "box": {
+            "width": 53.4,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 53.4,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "pricing",
+      "path": "/pricing",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "pricing-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Shipping & delivery",
+          "href": "/shipping",
+          "box": {
+            "width": 117,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 117,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Hire on skipwait.me",
+          "href": "/employer",
+          "box": {
+            "width": 118,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 118,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "pricing",
+      "path": "/pricing",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "pricing-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Shipping & delivery",
+          "href": "/shipping",
+          "box": {
+            "width": 349.6,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 349.6,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Hire on skipwait.me",
+          "href": "/employer",
+          "box": {
+            "width": 118,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 118,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "pricing",
+      "path": "/pricing",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "pricing-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Shipping & delivery",
+          "href": "/shipping",
+          "box": {
+            "width": 117,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 117,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Hire on skipwait.me",
+          "href": "/employer",
+          "box": {
+            "width": 118,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 118,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "sign-in",
+      "path": "/sign-in",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "sign-in-320.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Terms",
+          "href": "/terms",
+          "box": {
+            "width": 36.1,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Privacy Policy",
+          "href": "/privacy",
+          "box": {
+            "width": 79.8,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 79.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "sign-in",
+      "path": "/sign-in",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "sign-in-390.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Terms",
+          "href": "/terms",
+          "box": {
+            "width": 36.1,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Privacy Policy",
+          "href": "/privacy",
+          "box": {
+            "width": 79.8,
+            "height": 15
+          },
+          "gHit": true,
+          "effective": {
+            "width": 79.8,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    },
+    {
+      "route": "sign-in",
+      "path": "/sign-in",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "screenshot": "sign-in-1280.png",
+      "unmocked": [],
+      "pageErrors": [],
+      "targets": [
+        {
+          "tag": "a",
+          "label": "Terms",
+          "href": "/terms",
+          "box": {
+            "width": 38.5,
+            "height": 16
+          },
+          "gHit": true,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "a",
+          "label": "Privacy Policy",
+          "href": "/privacy",
+          "box": {
+            "width": 413.5,
+            "height": 36
+          },
+          "gHit": true,
+          "effective": {
+            "width": 413.5,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "failures": [],
+      "overflow": 0
+    }
+  ]
+}

@@ -19,11 +19,10 @@ export const SUPPORT_SIGNAL_WINDOW_HOURS: Readonly<Record<SupportSignalWindow, n
 
 /**
  * "Try this in the sandbox" (packet item 4) opens the same company and job link for the demo seeker.
- * The sandbox itself is `QA-sandbox-requests` (D-393 (3)(a)): until that row lands, a demo-seeker send
- * would reach a real company's real employees, so the control stays off rather than sending one.
- * Turning it on is that row's release, not this page's.
+ * The sandbox boundary is `QA-sandbox-requests` (D-393 (3)(a), done): every sandbox request reaches only
+ * the demo referrer and stays out of every real count, so the handoff is on (ADMIN-sandbox-ask-release, D-801).
  */
-export const SANDBOX_ASKS_AVAILABLE = false;
+export const SANDBOX_ASKS_AVAILABLE = true;
 
 const stamp = z.union([z.string(), z.date()]);
 const text = z.string().nullable();

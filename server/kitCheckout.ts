@@ -20,12 +20,16 @@ import { CREDIT_PACKS, type CatalogCurrency } from "../shared/planCatalog";
 import { LEGACY_PACK_SALES_PAUSED, LEGACY_PACK_SALES_PAUSED_CODE, LEGACY_PACK_SALES_PAUSED_ERROR, PASS_SALES_ENABLED, catalogPlanById } from "../shared/planCatalog";
 import { NOT_AVAILABLE_CODE, type KitPlanCheckoutRequest, type PackCheckoutRequest } from "../shared/subscriptionManagement";
 import { itemPriceAvailability, type AvailabilityDeps, type PriceAvailability } from "./billingAvailability";
+import type { ChargebeeCredentials } from "./chargebeeApi";
 import { createPackCheckout, createPlanCheckout, type CheckoutCustomer, type HostedPageResult } from "./chargebeeSubscriptionApi";
-import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
+import { resolveBillingEnvironment, resolveChargebeeRuntime } from "./chargebeeEnvironment";
+
+/** The credentials that create a hosted page, plus the environment of the runtime that produced them. */
+export type KitCheckoutCredentials = ChargebeeCredentials & { environment?: "test" | "live" };
 
 export type KitCheckoutDeps = {
   /** Chargebee credentials for this request, or null when billing is not configured. */
-  credentials?: (req: Request) => AvailabilityDeps["credentials"];
+  credentials?: (req: Request) => KitCheckoutCredentials | null;
   /** Tests: the availability answer for one item price. */
   isAvailable?: (req: Request, price: CatalogPrice) => boolean | Promise<boolean>;
   /** Tests: how the provider is asked about one item price, and the budget for one probe. */
@@ -42,13 +46,14 @@ export type KitCheckoutDeps = {
 
 export type KitCheckoutRefusal = { ok: false; status: number; error: string; code?: string };
 export type KitPlanCheckout = { ok: true; price: PlanPrice; checkoutIntentId: string; checkout: HostedPageResult };
-export type KitPackCheckout = { ok: true; price: PackPrice; checkoutIntentId: string; checkout: HostedPageResult };
+/** `billingSite` is the environment of the runtime that created this page (MONEY-check-billing-site-stamp, D-1307). */
+export type KitPackCheckout = { ok: true; price: PackPrice; checkoutIntentId: string; checkout: HostedPageResult; billingSite: "test" | "live" };
 
 /** The four fields the caller answers from the session; billing never reads a client price. */
 export type KitCustomer = CheckoutCustomer;
 export type KitReturnUrls = { redirectUrl: string; cancelUrl: string };
 
-function credentialsFor(req: Request, deps: KitCheckoutDeps): AvailabilityDeps["credentials"] {
+function credentialsFor(req: Request, deps: KitCheckoutDeps): KitCheckoutCredentials | null {
   if (deps.credentials) return deps.credentials(req);
   try {
     return resolveChargebeeRuntime(req.hostname);
@@ -113,6 +118,8 @@ export async function startKitPackCheckout(input: { req: Request; request: PackC
   if (verdict === "unknown") return notConfigured;
   if (verdict !== "available") return { ok: false, status: 409, code: NOT_AVAILABLE_CODE, error: packPriceError(price) };
   const checkoutIntentId = (deps.newCheckoutIntentId ?? randomUUID)();
+  // D-1307: the stamp is the environment of the runtime bound to this checkout, resolved once, never re-derived.
+  const billingSite = credentials?.environment ?? resolveBillingEnvironment();
   const checkout = await (deps.createPackCheckout ?? createPackCheckout)(credentials!, {
     ...input.customer,
     itemPriceId: price.itemPriceId,
@@ -121,7 +128,7 @@ export async function startKitPackCheckout(input: { req: Request; request: PackC
     redirectUrl: input.urls.redirectUrl,
     cancelUrl: input.urls.cancelUrl,
   });
-  return { ok: true, price, checkoutIntentId, checkout };
+  return { ok: true, price, checkoutIntentId, checkout, billingSite };
 }
 
 /**

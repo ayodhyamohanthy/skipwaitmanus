@@ -3,6 +3,7 @@
 // a disposable local origin (a bare repository in a temp folder); GitHub reads are answered by an
 // injected fetch, so nothing reaches a real remote.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -35,9 +36,9 @@ function setup(slot: Slot, { raceOnRead = false } = {}) {
     "| D-001 | 2026-10-19 | **One** | e | — | adopted |", "",
   ].join("\n"));
   const row = (id: string, branch: string) => ({ id, title: `Fixture task ${id}`, row: id, packet: "docs/plans/test.md", tier: 2, lane: id === "B" ? "process" : "picker", branch, status: "todo", dependsOn: [], syncedTo: "D-001" });
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+  writeSplit({
     version: 1, repo: "o/r", tasks: [row("X", "agent/queue/x"), row("B", "agent/queue/b")],
-  }, null, 2) + "\n");
+  }, path.join(work, "docs/plans/rows"));
   run(["add", "."]);
   run(["commit", "-m", "root"]);
   run(["push", "-q", "-u", "origin", "main"]);

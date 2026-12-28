@@ -169,6 +169,8 @@ describe("the candidate's decision", () => {
     expect(view.status).toBe(200);
     expect(view.headers["cache-control"]).toBe("private, no-store");
     expect(view.body).toMatchObject({ role: "candidate", sendable: true, quote: { quoteFingerprint: APPROVE.quoteFingerprint } });
+    expect(view.body.proposal).not.toHaveProperty("buyerId");
+    expect(view.body.proposal).not.toHaveProperty("idempotencyKey");
     const sent = await decide(app);
     expect(sent.status).toBe(201);
     expect(sent.body).toEqual({ ok: true, state: "sent", requestId: 901, replayed: false, coverageStatus: "covered" });
@@ -244,7 +246,10 @@ describe("the candidate's decision", () => {
     const { app, as } = setup();
     await propose(app);
     as(CANDIDATE);
-    expect((await request(app).get(GROUP_PLAN_CANDIDATE_PROPOSALS_PATH)).body).toEqual({ proposals: [expect.objectContaining({ id: APPROVAL_ID, documentIds: [] })] });
+    const listed = (await request(app).get(GROUP_PLAN_CANDIDATE_PROPOSALS_PATH)).body;
+    expect(listed).toEqual({ proposals: [expect.objectContaining({ id: APPROVAL_ID, documentIds: [] })] });
+    expect(listed.proposals[0]).not.toHaveProperty("buyerId");
+    expect(listed.proposals[0]).not.toHaveProperty("idempotencyKey");
     as(OTHER);
     expect((await request(app).get(GROUP_PLAN_CANDIDATE_PROPOSALS_PATH)).body).toEqual({ proposals: [] });
   });

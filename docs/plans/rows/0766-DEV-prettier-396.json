@@ -1,0 +1,17 @@
+{
+  "id": "DEV-prettier-396",
+  "title": "Qualify existing Prettier 3.9.6 dev-only update without unrelated lock changes",
+  "row": "DEV",
+  "packet": "docs/plans/DEV-prettier-396.md",
+  "tier": 2,
+  "lane": "dev-prettier",
+  "branch": "agent/queue/dev-prettier-396",
+  "status": "done",
+  "syncedTo": "D-309",
+  "dependsOn": [],
+  "owns": [
+    "package.json",
+    "pnpm-lock.yaml"
+  ],
+  "note": "Bounded existing PR8 dev formatter update. Pin exactly prettier3.9.6; regenerate only its importer/package/snapshot entries, no other version or integrity changes. Preserve original Dependabot branch/PR, no repo formatting or source edits, no runtime/production behavior claims. Full current-main checks, separate final-version review and required CI before normal protected landing. Existing observed peer warning is not fixed by this slice."
+}

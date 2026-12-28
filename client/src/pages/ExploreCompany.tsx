@@ -7,7 +7,7 @@
 // request (D-176), so the door shows every company the same pre-send state.
 // Then the honest facts - responsiveness from the shared companySignalCopy
 // (never an invented figure), open roles as rows with mono dates, the three
-// ask-quality points, the privacy preview and the "Claim this company" link
+// ask-quality points, the privacy preview and the "Company dashboard" link
 // while VITE_COMPANY_CLAIM is on. Every number from /api/companies/:slug,
 // /api/companies/:slug/opportunities and the live send.
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole } from "lucide-react";
@@ -28,26 +28,31 @@ import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
 import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCopy";
 // ASK_COST_SENTENCE stays for the SEO description below; the block states the
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
-import { CompanyJobs } from "./explore/CompanyJobs";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 import { CompanyReplySignal } from "./explore/CompanyReplySignal";
 import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
 import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
-import { BONUS_PAGES } from "@/lib/flags";
+import { BONUS_PAGES, COMPANY_RESPONSE_SIGNAL } from "@/lib/flags";
 import type { CompanyAskRequest, CompanyAskRequestInput } from "./explore/CompanyAskDrawer";
 
 const loadCompanyAskDrawer = () => import("./explore/CompanyAskDrawer");
 const CompanyAskDrawer = lazy(loadCompanyAskDrawer);
+// Refs #5796 (network-public /explore/wipro slow-4G LCP): the jobs catalogue and its warm-path/meanwhile
+// modules load after the door's first paint (and not at all on an empty careers-source state). The hero's
+// LCP and Ask stay first; the built company shell drops from 72 to 58 modulepreloads.
+const CompanyJobs = lazy(() => import("./explore/CompanyJobs").then(module => ({ default: module.CompanyJobs })));
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -211,15 +216,18 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         </header>
 
         <div className="mt-6">
-          <GoalNextStep reason="One request to a verified employee of this company.">
+          {/* P0 (owner, 22 Dec 2026): a company with no verified referrer is never told it has one. The ask
+              stays, and the reason says where the request actually goes and that nothing is spent until
+              somebody can see it - the same words the rest of the product uses (D-439, D-034/D-047). */}
+          <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : oneRequestSentence(company.name)}>
             <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">Company dashboard</Link>.</span><span aria-hidden="true">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
+        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
         {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
         {/* COMPANY-reply-signal (D-556): banded, dated, shown only at 3 or more decisions. */}
@@ -240,13 +248,25 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         />
         {openingOnly ? null : (
           <>
-            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
-              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
+            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <>
+              <CompanySeoSourceState document={seoDocument} retry={retrySeo} showPresence={seoDocument.state !== "unavailable"} />
+              {/* COMPANY-seo-catalogue-fallback (owner, 26 Dec 2026): an unavailable careers-source check used to end the
+                  page. /explore/salesforce said the sources could not be checked and offered only a Retry that failed, while
+                  /api/companies/salesforce/jobs answered 200 with 50 jobs and the board coverage published 1,160. The
+                  sources line stays honest about what it could not check; the catalogue read is what the visitor came for,
+                  so it renders below it. Only for unavailable: an empty check found nothing, and a not_found has no page. */}
+              {COMPANY_JOBS_ENABLED && seoDocument.state === "unavailable"
+                ? <Suspense fallback={null}><CompanyJobs company={company} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
+                : null}
+            </>
+              : COMPANY_JOBS_ENABLED ? <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>
         )}
-        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref() : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
+        <div className="mt-4 text-g-meta text-g-ink-3">{seoDocument
+          ? <ReferrerVerifyLink companyDomain={company.domains[0]} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink>
+          : <Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link>}</div>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
@@ -286,13 +306,33 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
 // (content.json-synced) supplies every word, including its disclaimer. Nothing
 // renders while the flag is off or the read fails. With too little data, the
 // honest line; never an invented figure. Shown numbers are mono, averages only.
+//
+// CLS-explore-responsiveness (28 Dec 2026): this section sits above the jobs list, and it used to render
+// nothing until its read answered. On a phone the 213px section then arrived and pushed the jobs list
+// down 253px - measured on /explore/wipro at 390x844: jobs section top 570 -> 823, document height
+// 1832 -> 2085, the jobs section itself 345px both times. It now holds its own box from the first
+// paint: the intro and the disclaimer are static copy and render for real, and only the one line the
+// read supplies is a bar. What this reserves is the `insufficient` shape, which is what every company
+// returns today; the `shown` shape is taller, so the first company with real averages grows the
+// section rather than shifting it, and that growth is not covered by this reservation.
 function Responsiveness({ slug }: { slug: string }) {
-  const { data } = useCompanyResponseSignal(slug);
-  if (!data) return null;
+  // PERF-below-fold-reads (owner, 28 Dec 2026): the box above is reserved from the first paint, so what waits for the
+  // reader to approach is the read, not the element. This section sits above the jobs list and costs nothing on the
+  // critical path now, and it still cannot move the list when the answer lands.
+  const [section, inView] = useInViewOnce<HTMLElement>();
+  const { data, isPending } = useCompanyResponseSignal(slug, inView);
+  if (!COMPANY_RESPONSE_SIGNAL) return null;
+  const waiting = !data && isPending;
+  if (!data && !waiting) return null;
   return (
-    <section className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness">
+    <section ref={section} className="mt-10 border-t border-g-hairline pt-6" data-testid="company-response-signal" aria-label="Company responsiveness" aria-busy={waiting || undefined}>
       <h2 className={EYEBROW}>{COMPANY_SIGNAL_COPY.intro}</h2>
-      {data.state === "shown" ? (
+      {!data ? (
+        <>
+          <p className="mt-3 flex items-center"><span aria-hidden="true" className="block h-5 w-40 rounded bg-g-surface-hover" /><span className="sr-only">Loading company averages</span></p>
+          <p className="mt-1 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
+        </>
+      ) : data.state === "shown" ? (
         <>
           <ShownSignal data={data} />
           <p className="mt-3 text-g-meta text-g-ink-3">{COMPANY_SIGNAL_COPY.disclaimer}</p>
@@ -353,7 +393,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
     body = (
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
-        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
+        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" onClick={() => setFilter("")}>Clear filter</button>
       </p>
     );
   } else {
@@ -373,7 +413,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
             value={filter}
             onChange={event => setFilter(event.target.value)}
             placeholder="Filter by role or location"
-            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3"
+            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3 max-gdesk:min-h-11"
           />
         </div>
       ) : null}
@@ -408,7 +448,7 @@ function OpenRoleRow({ post, onAsk }: { post: PublicOpportunityPost; onAsk: (pos
           <p className="mt-0.5 flex items-center gap-1 font-g-mono uppercase tracking-wide text-g-meta text-g-ink-3"><CalendarDays aria-hidden="true" className="size-3.5" /> Walk-in · {walkIn}</p>
         ) : null}
       </div>
-      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" onClick={() => onAsk(post)}>
+      <GoalButton variant="outline" className="shrink-0 max-gdesk:w-full" aria-label={`Ask for a referral for ${post.roleTitle}`} onClick={() => onAsk(post)}>
         Ask for a referral <ArrowRight aria-hidden="true" className="size-4" />
       </GoalButton>
     </li>

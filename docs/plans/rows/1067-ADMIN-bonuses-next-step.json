@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "ADMIN-bonuses-next-step",
+  "title": "/admin/bonuses: add the missing 'Your next step' block and one black commit to the goal page (D-150)",
+  "tier": 3,
+  "lane": "admin-bonuses-next-step",
+  "branch": "agent/queue/admin-bonuses-next-step",
+  "owns": [
+    "client/src/pages/goal/admin/GoalAdminBonuses.tsx",
+    "client/src/pages/goal/admin/adminBonuses.goal.test.tsx",
+    "client/src/pages/goal/admin/adminSwitch.goal.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-admin/**"
+  ],
+  "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/bonuses at 1280 and 390 has the goal line, AdminGoalFrame, 42 company rows with Edit controls, axe 0, overflow 0 and 8 passing adminBonuses tests, but primaryCount 0 and nextStepCount 0 (no GoalNextStep and no [data-g-primary] on client/src/pages/goal/admin/GoalAdminBonuses.tsx). D-150 requires one Your next step block with exactly one black commit. Fix: add that block with one black commit that opens the first concrete action (for example edit the first listed company or focus its Edit form), preserving bonus source/withdraw/report behavior, the no-payout copy and every existing state. Acceptance: red-first client/src/pages/goal/admin/adminBonuses.goal.test.tsx using assertGoalPage with one next-step block and one data-g-primary commit; existing client/src/pages/adminBonuses.test.tsx stays green; captures at 1280 and 390 in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No price, money, bonus-rule, login, privacy or legal-text change."
+}

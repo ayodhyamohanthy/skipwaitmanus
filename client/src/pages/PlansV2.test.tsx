@@ -85,11 +85,11 @@ describe("PlansV2 frozen banded render", () => {
     expect(document.body.textContent).toMatch(/never promise or guarantee an accepted/i);
   });
 
-  it("reads the free-card condition from shared/planFamily.ts: no card needed while the card switch is off (D-079)", () => {
+  it("reads the free-card condition from shared/planFamily.ts: a verified card is required while the card switch is on (D-079)", () => {
     render(<PlansV2 book="INR" />);
     const free = screen.getByRole("region", { name: "Free" });
-    expect(free.textContent).toContain("₹0 / month · no card needed");
-    expect(document.body.textContent).not.toMatch(/verified card/i);
+    expect(free.textContent).toContain("₹0 / month · verified card required");
+    expect(document.body.textContent).toMatch(/verified card/i);
   });
 });
 
@@ -123,10 +123,10 @@ describe("PlansV2 on a phone: every price in one glimpse (owner, Dec 19 2026)", 
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe(lines.id);
     expect(lines.className).toContain("max-gdesk:hidden");
-    for (const line of ["Every account starts with 3 free referrals every month at any level. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
+    for (const line of ["Every account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
       expect(lines.textContent).toContain(line);
     }
-    expect(lines.textContent).not.toMatch(/verified card/i);
+    expect(lines.textContent).toMatch(/verified card/i);
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(lines.className).not.toContain("max-gdesk:hidden");
