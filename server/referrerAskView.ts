@@ -47,6 +47,8 @@ const detailRowSchema = z.object({
   candidateContact: referralContactSchema.nullish(),
   /** ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so. */
   resumeRemoved: z.boolean().optional(),
+  /** D-038-A / D-4700: the server's 48-hour decision deadline for this referrer's own pending claim or allocation. */
+  decisionDueAt: z.string().nullish(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -70,6 +72,8 @@ export type ClaimedAskDetailView = {
   candidateContact?: ReferralContact | null;
   /** Present and true only once accepted when the seeker removed a resume from this ask (ASK-resume-remove). */
   resumeRemoved?: boolean;
+  /** D-038-A / D-4700: present only for a pending request this referrer holds, when the store computed a deadline. */
+  decisionDueAt?: string | null;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -95,6 +99,9 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
     attachments: data.attachments.map(attachment => (accepted ? toOpenAskAttachment(attachment, linked) : toLockedAskAttachment(attachment))),
   };
   if (accepted) view.candidateName = data.candidateName ?? null;
+  // D-038-A / D-4700: the 48-hour decision deadline belongs to the referrer's own pending claim or allocation only;
+  // an accepted request carries no decision deadline, and an absent value is omitted rather than invented.
+  if (!accepted && data.status === "pending" && data.decisionDueAt) view.decisionDueAt = data.decisionDueAt;
   // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
   // only for this account's own acceptance, and nothing before acceptance reads it.
   if (accepted) view.vouchBasis = data.vouchBasis ?? null;
