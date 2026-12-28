@@ -68,9 +68,16 @@ jobs:
   devices:
     # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
     # can be freed for work that is actually queued while the trigger is being changed. Unset means on.
+    #
+    # The gate is the served build, not the deploy run's conclusion (owner, 28 Dec 2026). Requiring the triggering
+    # deploy to have concluded success meant a merge burst skipped the device lane altogether: six merges in ten
+    # minutes produced four cancelled deploys and one pending, and the run that finally landed was not the one this
+    # workflow was woken by. What matters is whether the build production serves has been read on a device, and the
+    # "Decide whether this served build needs a device run" step below answers exactly that from the
+    # device/served-build commit status. So a cancelled or failed deploy run still starts this job, and the step
+    # decides; it cannot fire twice for the same build because a completed run records the status it tested.
     if: |
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
-      && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
+      github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off'
     runs-on: ubuntu-24.04
     # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
     # version did not.

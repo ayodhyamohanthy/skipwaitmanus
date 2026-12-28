@@ -771,7 +771,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read
+      actions: write
       contents: read
     steps:
       - name: Require every shard green
@@ -790,6 +790,24 @@ jobs:
           if [ "$SHARD_RESULT" = "skipped" ] && [ "${{ github.event_name }}" = "push" ]; then
             echo "No e2e shards on ${{ github.event_name }} by design; nothing to aggregate."
             exit 0
+          fi
+          # GATE-e2e-cancelled (owner, 28 Dec 2026): a cancelled shard was never run, so it is not a failed journey and
+          # must not be reported as one - it hit #6451 tonight as "aggregate: cancelled", a red that said nothing about
+          # the code. The cancelled shard jobs are re-run once and the aggregate says cancelled, not failed. It stays red
+          # because a check that could not run is not a passed check.
+          if [ "$SHARD_RESULT" = "cancelled" ]; then
+            cancelled=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name | startswith("e2e journeys (shard")) | select(.conclusion == "cancelled") | .id' || true)
+            count=$(printf '%s' "$cancelled" | grep -c . || true)
+            for job in $cancelled; do
+              if gh api -X POST "repos/${{ github.repository }}/actions/jobs/$job/rerun" >/dev/null 2>&1; then
+                echo "Re-ran cancelled e2e shard job $job"
+              else
+                echo "::warning::could not re-run cancelled e2e shard job $job; run it again by hand"
+              fi
+            done
+            echo "::error::e2e shards were cancelled, not failed (${count} cancelled, re-run started). Read the re-run's result; this aggregate is not a journey failure."
+            exit 1
           fi
           echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
           gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" \
