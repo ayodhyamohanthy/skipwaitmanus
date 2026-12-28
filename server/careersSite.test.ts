@@ -386,6 +386,10 @@ describe("JOBS-careers-probe-terms-refusal (D-1211, D-1224): a host whose terms 
     ["Wipro", "wipro.com", "wipro.com is not read (its own terms forbid it"],
     ["Wipro", "careers.wipro.com", "wipro.com is not read (its own terms forbid it"],
     ["SAP", "jobs.sap.com", "jobs.sap.com is not read (its pages challenge our client"],
+    // Ambiguous is its own sentence: we do not read it, and we do not claim the terms forbid it.
+    ["Adobe", "careers.adobe.com", "careers.adobe.com is not read (its terms do not clearly permit automated reading, so we do not read it"],
+    ["Cisco", "careers.cisco.com", "careers.cisco.com is not read (its terms do not clearly permit automated reading, so we do not read it"],
+    ["Mastercard", "careers.mastercard.com", "careers.mastercard.com is not read (its terms do not clearly permit automated reading, so we do not read it"],
   ])("%s at %s: not one request, robots.txt included, and none with the refusal named", async (name, domain, refusal) => {
     const { io, calls } = world(wholeSite(domain));
     const site = await detectCareersSite({ name, domain }, { io, now: () => T0 });

@@ -136,9 +136,19 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   return Array.from(merged.values()).sort((a, b) => b.count - a.count);
 }
 
+/**
+ * The sentence per refusal basis. `ambiguous` is its own line because "the terms forbid it" is not true of it: those
+ * clauses do not clearly reach a careers host, so the only claim we can support is that we do not read it.
+ */
+const REFUSAL_BASIS = {
+  terms: "its own terms forbid it",
+  ambiguous: "its terms do not clearly permit automated reading, so we do not read it",
+  bot_challenge: "its pages challenge our client",
+} as const;
+
 /** D-1211: the sentence that names why a refused host is not read, with its evidence, for administrators. */
 const refusalSentence = (entry: RefusedCareerHost) =>
-  `${entry.host} is not read (${entry.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${entry.measured}, ${entry.evidenceUrl}, D-1211)`;
+  `${entry.host} is not read (${REFUSAL_BASIS[entry.kind]}, measured ${entry.measured}, ${entry.evidenceUrl}, D-1211)`;
 
 /**
  * JOBS-careers-probe-terms-refusal (D-1211, D-1224): every read of the probe asks this first, so a host whose own terms

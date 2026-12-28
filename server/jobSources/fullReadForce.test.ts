@@ -1,17 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Response } from "undici";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { createDrizzleCatalogSyncStore, createJobCatalogSync, readOneSource, syncOneSource, type CatalogSourceRow, type CatalogSyncStore } from "./sync";
-import { resetWorkdayThrottleForTests } from "./workday";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
-beforeEach(() => resetWorkdayThrottleForTests());
 afterEach(() => {
   database.getDb.mockReset();
   vi.restoreAllMocks();
-  resetWorkdayThrottleForTests();
 });
 
 const BEFORE = new Date("2026-12-25T21:00:25Z");
@@ -108,62 +105,29 @@ describe("a board with no full-read stamp is read in full wherever it is read", 
 });
 
 /**
- * JOBS-full-read-pass-cursor (D-1801): on Workday the stored etag is our own pass state, not an HTTP validator, so a
- * forced full read that drops it restarts the pass at offset 0 every refresh and a board bigger than one sweep never
- * walks to its cap. A forced read keeps a cursor in flight and still drops every real validator.
+ * JOBS-full-read-pass-cursor (D-1801): a stored tag that carries a pass cursor is our own pass state, not an HTTP
+ * validator, so a forced full read keeps it in flight rather than restarting the pass at 0 - and still drops every real
+ * validator.
+ * JOBS-terms-withdrawal (owner, 28 Dec 2026): the pass cursor was only ever written by the Workday reader, and every
+ * Workday host is refused now (ADMITTED_WORKDAY_TARGETS is empty), so the case that walked a Workday pass - offsets 120
+ * to 220 through the CXS search endpoint - went with the path it tested, and so did the case that a cursor tag is kept:
+ * that tag never travels as a header (the Workday reader sends the offset in its POST body), so the only place it shows
+ * is a Workday read. What survives here is the generic half, which is real for a board we still read: a forced read
+ * must not send our own pass state as a validator. The tags below are synthetic on purpose - no admitted provider writes
+ * one today - so nobody reads them as a live board.
  */
-const PASS_STARTED = "2026-12-25T20:00:00.000Z";
-const workdaySource: CatalogSourceRow = {
-  id: 7, companyId: 3, provider: "workday", boardToken: "genpact.wd108.myworkdayjobs.com/External_Careers",
-  status: "verified", etag: `cursor:120@pass:${PASS_STARTED}`, lastCount: 2023, lastFetchedAt: BEFORE,
-};
-
-/** 20 postings for the page starting at `offset`, the shape Workday's search endpoint answers with. */
-function workdayPage(offset: number, count = 20) {
-  return {
-    total: 2000,
-    jobPostings: Array.from({ length: count }, (_, index) => {
-      const n = offset + index;
-      return { title: `Role ${n}`, externalPath: `/job/Role_${n}`, bulletFields: [`R${n}`] };
-    }),
-  };
-}
-
-/** Records the POST body's offset for each page read. */
-function recordingWorkdayFetch(offsets: number[], page: (offset: number) => unknown = workdayPage) {
-  return (async (_url: unknown, init?: { body?: string }) => {
-    const body = JSON.parse(String(init?.body ?? "{}")) as { offset?: number };
-    const offset = Number(body.offset ?? 0);
-    offsets.push(offset);
-    return new Response(JSON.stringify(page(offset)), { status: 200, headers: { "content-type": "application/json" } });
-  }) as never;
-}
-
-describe("a forced full read keeps a Workday pass cursor instead of restarting the pass at 0", () => {
-  it("resumes from the stored cursor and stores the advanced one", async () => {
-    const rows = fixture([storedJob(1)], workdaySource);
-    database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
-    // The reader spaces requests to one host by 3 s; the clock moves past that gap so the test does not sleep.
-    let clock = NOW.getTime();
-    vi.spyOn(Date, "now").mockImplementation(() => { clock += 3_000; return clock; });
-    const offsets: number[] = [];
-    const outcome = await syncOneSource(workdaySource, store, NOW, recordingWorkdayFetch(offsets));
-    expect(outcome.ok).toBe(true);
-    expect(offsets).toEqual([120, 140, 160, 180, 200, 220]);
-    expect(rows.rows(companyJobSources)[0].etag).toBe(`cursor:240@pass:${PASS_STARTED}`);
-  });
-
+describe("a forced full read keeps a pass cursor in flight and drops a tag that has none", () => {
   it.each(["cap:1766551200000", "done:1766551200000"])(
     "a pass-state tag with no cursor in flight (%s) still starts from the top",
     async (etag) => {
-      const rows = fixture([storedJob(1)], { ...workdaySource, etag });
+      const rows = fixture([storedJob(1)], { ...source, etag });
       database.getDb.mockResolvedValue(rows.db);
       const store = await createDrizzleCatalogSyncStore();
-      const offsets: number[] = [];
-      const outcome = await syncOneSource({ ...workdaySource, etag }, store, NOW, recordingWorkdayFetch(offsets, offset => workdayPage(offset, 1)));
+      const seen: Array<string | null> = [];
+      const outcome = await syncOneSource({ ...source, etag }, store, NOW, recordingFetch(seen) as never);
       expect(outcome.ok).toBe(true);
-      expect(offsets).toEqual([0]);
+      expect(seen).toEqual([null]);
     },
   );
+
 });

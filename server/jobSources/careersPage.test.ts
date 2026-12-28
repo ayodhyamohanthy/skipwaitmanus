@@ -150,6 +150,12 @@ describe("hosts whose own terms or bot protection rule out reading them", () => 
     ["careers.wipro.com", "wipro.com", "terms"],
     ["wipro.com", "wipro.com", "terms"],
     ["jobs.sap.com", "jobs.sap.com", "bot_challenge"],
+    // A host named by a list and a host covered by a suffix are different code paths in refusedCareerHost, so both
+    // are in the table: the three ambiguous Phenom hosts are named entries, the Workday tenant is matched by suffix.
+    ["careers.adobe.com", "careers.adobe.com", "ambiguous"],
+    ["careers.cisco.com", "careers.cisco.com", "ambiguous"],
+    ["careers.mastercard.com", "careers.mastercard.com", "ambiguous"],
+    ["genpact.wd108.myworkdayjobs.com/External_Careers", "myworkdayjobs.com", "terms"],
   ] as const)("refuses %s without a single request (%s, %s)", async (token, entry, kind) => {
     const { io, calls } = world({
       "https://careers.hcltech.com/robots.txt": "User-agent: *\nDisallow: /services/",
@@ -174,6 +180,12 @@ describe("hosts whose own terms or bot protection rule out reading them", () => 
       expect(entry.measured).toMatch(/^2026-\d{2}-\d{2}$/);
       expect(entry.reason.length).toBeGreaterThan(40);
     }
-    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["hcltech.com", "jobs.sap.com", "wipro.com"]);
+    // JOBS-terms-withdrawal (28 Dec 2026): the set grew by the Workday class and three ambiguous Phenom hosts, and lost
+    // the seven seeds. An exact set assertion is the right shape - it is what makes an accidental re-admission visible -
+    // so it moves whenever the list does.
+    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual([
+      "careers.adobe.com", "careers.cisco.com", "careers.mastercard.com",
+      "hcltech.com", "jobs.sap.com", "myworkdayjobs.com", "wipro.com",
+    ]);
   });
 });

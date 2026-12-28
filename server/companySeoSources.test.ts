@@ -146,7 +146,7 @@ describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-s
     ]) expect(boardUrlsFor("workday", token)).toEqual([]);
   });
 
-  it("lists a verified Workday source's locale-prefixed jobs as ready with the true total", async () => {
+  it("does not list a refused Workday source's stored jobs, and says refused rather than healthy", async () => {
     const fetchedAt = new Date(T0 - 60 * 60_000);
     const applyUrl = "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1";
     const { sources, calls } = sourcesWith({
@@ -159,13 +159,10 @@ describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-s
       }],
     });
     const outcome = await sources.readDirectory({ id: 3, name: "Salesforce", primaryDomain: "salesforce.com" }, T0);
-    expect(outcome.status).toBe("healthy");
-    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({
-      state: "ready", total: 1, checkedAtMs: fetchedAt.getTime(),
-      sources: [{ key: "workday-1", provider: "workday", boardUrl: workdayBoardUrl, checkedAt: fetchedAt.toISOString() }],
-    });
-    expect(outcome.status === "healthy" && outcome.evidence.jobs.map(item => item.applyUrl)).toEqual([applyUrl]);
-    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+    // The withdrawal: the board is refused on Workday's terms, so nothing it holds is published here - not the stored
+    // rows, and not an empty page that would read as "this company has no jobs".
+    expect(outcome).toEqual({ status: "unavailable", reason: "refused_source", provider: "workday" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 
   it("drops a Workday job from another site on the same host or from another host", () => {
@@ -222,15 +219,16 @@ function sourcesWith(over: {
 // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the company page states its jobs in plain HTML, so a refusal
 // applied only to the catalog route would leave the same postings readable here - by a person and by a crawler.
 describe("company SEO never publishes a board whose host is refused", () => {
-  it("answers no-board and reads nothing when the stored board's host is refused", async () => {
+  it("answers refused and reads nothing when the stored board's host is refused", async () => {
     const { sources, calls } = sourcesWith({
       source: storedSource({ provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", lastFetchedAt: null }),
       readFresh: async () => [NORMALIZED(1)],
     });
     const outcome = await sources.readDirectory(directoryCompany, T0);
-    // noBoard: the page answers "nothing to list here" rather than a list, and no read is attempted.
-    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("empty");
-    expect(outcome.status === "healthy" && outcome.evidence.jobs).toEqual([]);
+    // JOBS-terms-withdrawal (owner, 28 Dec 2026): refused_source, not healthy-with-nothing. The same claim that was
+    // wrong for a Workday board is wrong for a sitemap host: a board we may not read is not a company with no jobs, and
+    // no read is attempted either way.
+    expect(outcome).toEqual({ status: "unavailable", reason: "refused_source", provider: "sitemap" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 
@@ -379,14 +377,14 @@ describe("company SEO workday tokens", () => {
     for (const token of refused) expect(boardUrlsFor("workday", token)).toEqual([]);
   });
 
-  it("reads a workday directory company as healthy instead of unsupported_source", async () => {
+  it("reads a refused workday directory company as refused, not healthy and not unsupported_source", async () => {
     const source = storedSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com/External_Career_Site", lastFetchedAt: new Date(T0 - 60_000) });
     const { sources, calls } = sourcesWith({ source });
     const outcome = await sources.readDirectory(directoryCompany, T0);
-    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
-    expect(outcome.status === "healthy" && outcome.evidence.sources.map(entry => entry.boardUrl))
-      .toEqual(["https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"]);
-    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
+    // refused_source is distinct from unsupported_source: the board is well formed and we may not read it, which is a
+    // different answer from a token we cannot use at all.
+    expect(outcome).toEqual({ status: "unavailable", reason: "refused_source", provider: "workday" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 
   it("still fails closed when a workday token has no site", async () => {

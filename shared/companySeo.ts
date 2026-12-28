@@ -181,7 +181,10 @@ const envelope = {
  * these from a hunt into a lookup - existed only inside the process. The vocabulary is the server's own
  * (`server/companySeoSources.ts` re-exports this list, so the two cannot drift).
  */
-export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
+// JOBS-terms-withdrawal (owner, 28 Dec 2026): "refused_source" is its own answer. A board we may not read is not a
+// board that failed, and it is certainly not a healthy page with nothing on it - the three states send a reader to three
+// different places, and collapsing them is how a refused source came to render as "healthy".
+export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name", "refused_source"] as const;
 export const companySeoSourceFailureSchema = z.enum(COMPANY_SEO_SOURCE_FAILURES);
 export type CompanySeoSourceFailure = z.infer<typeof companySeoSourceFailureSchema>;
 const identifiedSchema = z.strictObject({

@@ -338,14 +338,21 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const source = await deps.catalog.getSource(company.id);
       // No proven board for this company: the check succeeded and there is nothing to list.
       if (!source || source.status === "unverified") return noBoard(company.primaryDomain, company.name, nowMs);
+      const provider = jobCatalogProviderSchema.safeParse(source.provider);
+      if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
+      // JOBS-terms-withdrawal (owner, 28 Dec 2026): the token's shape is settled first, and the refusal comes after it.
+      // The other order answered "healthy, nothing to list" for a malformed token whose host is refused - a token with
+      // no site short-circuited on the refusal and never reached the shape check that is supposed to fail it closed.
+      // A malformed token is not a permission question, so it must answer unsupported_source whether or not its host is
+      // refused.
+      const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
+      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a board whose host is refused on its own terms is not
       // published here either. The company page states its jobs in plain HTML, so a refusal that only stopped the
       // catalog route would leave the same rows readable to anyone who opened the company page or a crawler.
-      if (refusedSourceHost(source.boardToken)) return noBoard(company.primaryDomain, company.name, nowMs);
-      const provider = jobCatalogProviderSchema.safeParse(source.provider);
-      if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
-      const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
-      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source", provider: provider.data };
+      // JOBS-terms-withdrawal (owner, 28 Dec 2026): and it answers refused_source, not healthy-with-nothing. A refused
+      // board is not a company with no jobs, and a page that says so is making a claim we cannot support.
+      if (refusedSourceHost(source.boardToken)) return { status: "unavailable", reason: "refused_source", provider: provider.data };
       // One guarded on-open read with no conditional validator; a failed read still fails closed.
       const readFreshOnce = async (): Promise<NormalizedCatalogJob[] | null> => {
         try {

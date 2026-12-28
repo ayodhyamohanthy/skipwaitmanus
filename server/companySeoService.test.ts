@@ -47,7 +47,7 @@ function memoryStore() {
           if (!local) throw new Error("missing row");
           local = { ...local, ...update,
             refreshGeneration: "refreshGeneration" in update ? update.refreshGeneration.toString() : local.refreshGeneration,
-            generation: "generation" in update ? update.generation.toString() : local.generation };
+            generation: "generation" in update ? update.generation === null ? null : update.generation.toString() : local.generation };
           rows.set(key, local);
         }).then(result => { if (local) rows.set(key, local); return result; });
       } finally { release(); }
@@ -682,15 +682,20 @@ describe("a refused host is never published from a stored copy", () => {
     applyUrl: "https://careers.wipro.com/job/Bengaluru-LEAD-ADMINISTRATOR-L1/171360",
   });
 
-  it("serves the empty noindex shape instead of the stored rows, and overwrites the stored copy", async () => {
+  it("serves the empty noindex shape instead of the stored rows, and withdraws the stored copy", async () => {
     const memory = memoryStore();
     await refusedCopy(memory);
     const h = harness({ memory, view: wiproView, source: wiproSource(), jobs: [wiproJob()] });
     const doc = documentOf(await h.service.lookup(dir("wipro")));
-    expect(doc).toMatchObject({ state: "empty", indexable: false, jobs: [], sources: [], total: 0, name: "Wipro" });
+    // JOBS-terms-withdrawal (28 Dec 2026): a refused board is not an empty board. "empty" is a claim about a board we
+    // are not allowed to read, so the document says unavailable and carries no total - still noindex, still no rows.
+    expect(doc).toMatchObject({ state: "unavailable", indexable: false, jobs: [], sources: [], total: null, name: "Wipro" });
     expect(JSON.stringify(doc)).not.toContain("careers.wipro.com");
     await settle();
-    expect(memory.rows.get("wipro.com")?.payload).toMatchObject({ state: "empty", total: 0, jobs: [] });
+    // JOBS-refused-snapshot (28 Dec 2026): refusing the copy at the door left the rows in the row any other reader
+    // could pick up, so the copy is withdrawn rather than re-served. Nothing is stored for this company afterwards:
+    // no payload, no digest and no publication clock, which is the only shape that cannot publish the rows again.
+    expect(memory.rows.get("wipro.com")).toMatchObject({ payload: null, digest: null, generation: null, companyId: null, checkedAt: null });
   });
 
   it("keeps the refused copy out of the sitemap feed", async () => {
