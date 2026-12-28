@@ -1,5 +1,5 @@
 // Notification kinds (task 21 part A). Metadata only: no copy, delivery or preference logic lives here.
-export const NOTIFICATION_KINDS = ["ask_new", "ask_accepted", "ask_passed", "ask_claimed", "ask_expired", "ask_update", "message_new", "credits_added", "coverage_credit", "slot_open", "ask_expiring", "safety_notice", "system"] as const;
+export const NOTIFICATION_KINDS = ["ask_new", "ask_accepted", "ask_passed", "ask_claimed", "ask_expired", "ask_update", "message_new", "credits_added", "coverage_credit", "slot_open", "join_coverage", "ask_expiring", "safety_notice", "system"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Kind of the in-app row written by a referral transition. Unknown combinations stay null-safe as ask_update. */

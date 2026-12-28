@@ -167,6 +167,7 @@ import { employerPostingDomain, readEmployerPosting } from "./employerPosting";
 import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
+import { seekersWithOpenRequests } from "../shared/joinCoverageNotice";
 import { decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
@@ -811,6 +812,23 @@ export async function deleteSeekerAlert(userId: number, alertId: number) {
  * the watch to every domain of the company that owns `companyDomain` and
  * names it in the copy; without it only that domain's watchers are notified.
  */
+/**
+ * JOIN-coverage-notice: the seekers who have an open request waiting at this company, one entry per person no matter how
+ * many requests they have there, with their email when there is one. The caller sends the notice; this only answers who
+ * it is for. Excludes the employee who just joined, so nobody is told about themselves.
+ */
+export async function seekersWithOpenRequestsAtCompany(companyDomain: string, excludeUserId?: number): Promise<Array<{ userId: number; email: string | null }>> {
+  const domain = companyDomain.trim().toLowerCase();
+  const db = await getDb(); if (!db || !domain) return [];
+  const { domains } = await resolveListedCompanyDomainFamily(db, domain);
+  const rows = await db.select({ userId: referralRequests.jobSeekerId, email: users.email, status: referralRequests.status, companyDomain: jobs.company })
+    .from(referralRequests)
+    .innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
+    .leftJoin(users, eq(users.id, referralRequests.jobSeekerId))
+    .where(inArray(jobs.company, domains));
+  return seekersWithOpenRequests(rows, { domains, excludeUserId });
+}
+
 export async function notifySeekerAlertsForCompany(companyDomain: string, now: Date = new Date(), company?: { name: string; domains: readonly string[] }) {
   const domain = normalizeAlertDomain(companyDomain);
   const db = await getDb(); if (!db || !domain) return { notified: 0 };
