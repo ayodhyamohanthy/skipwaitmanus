@@ -55,7 +55,7 @@ describe("goal landed", () => {
     expect(await screen.findByRole("heading", { name: /Hold the door/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Yes, I will pay it forward/ }));
     expect(await screen.findByRole("heading", { name: /other side of the door/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Flanded");
     // The closing ghost action is referral-only too.
     expect(screen.getByRole("link", { name: "Close my other referral requests" }).getAttribute("href")).toBe("/requests");
     expect(document.body.textContent ?? "").not.toMatch(/\basks?\b/);
