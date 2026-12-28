@@ -44,4 +44,4 @@
 
 ## Status
 
-- RADAR-inline-link-targets: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/radar-inline-link-targets
+- RADAR-inline-link-targets: done — 012935a1b — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/radar-inline-link-targets — `GoalRadar.tsx`: the company-name heading link gains `max-gdesk:min-h-11 max-gdesk:min-w-11`; each new-role link, `Open <company>`, `Request a referral` and the Warm Path Finder link gain `g-hit` (44px phone hit area via `::after`, desktop boxes unchanged); red-first pin in `radar.test.tsx` failed before (`expected … to contain 'max-gdesk:min-h-11'`) and passes after (5/5); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local 390x844/1280x900 fixture probe and live readback pending deploy (unverified).
