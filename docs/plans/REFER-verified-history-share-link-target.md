@@ -41,4 +41,4 @@
 
 ## Status
 
-- REFER-verified-history-share-link-target: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-verified-history-share-link-target-20261228
+- REFER-verified-history-share-link-target: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-28 — branch agent/queue/refer-verified-history-share-link-target
