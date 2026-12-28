@@ -149,15 +149,15 @@ export default function GoalShareHub() {
         </div>
       </GoalField></div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("x")}>X</GoalButton>
+        <GoalButton variant="ghost" className="max-gdesk:min-w-11" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("x")}>X</GoalButton>
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("facebook")}>Facebook</GoalButton>
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("linkedin")}>LinkedIn</GoalButton>
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("telegram")}>Telegram</GoalButton>
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("medium")}>Medium</GoalButton>
       </div>
       <p className="mt-4 text-g-meta text-g-ink-3">Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.</p>
-      {WARM_PATH_FINDER_ENABLED ? <p className="mt-4"><Link href="/warm-paths" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link></p> : null}
-      <p className="mt-4"><Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Back to my requests</Link></p>
+      {WARM_PATH_FINDER_ENABLED ? <p className="mt-4"><Link href="/warm-paths" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link></p> : null}
+      <p className="mt-4"><Link href="/requests" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Back to my requests</Link></p>
     </section>
     {SUPPLY_REWARD_V2_ENABLED && userId ? <SupplyRewardSummary key={userId} userId={userId} /> : null}
   </main>;
