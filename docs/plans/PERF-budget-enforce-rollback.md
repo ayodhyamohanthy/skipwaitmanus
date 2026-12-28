@@ -51,3 +51,4 @@
 ## Status
 
 - PERF-budget-enforce-rollback: registered — DeepSeek V4.1 Flash · 96d3 — 2026-12-28 — branch docs/ceo-review-perf-budget-enforce-rollback-20261228
+- PERF-budget-enforce-rollback: in progress — DeepSeek V4.1 Flash · 7238 — 2026-12-28 — branch agent/queue/perf-budget-enforce-rollback

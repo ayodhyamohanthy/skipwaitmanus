@@ -533,6 +533,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByRole("alert").textContent).toContain("We could not load referral flow health");
   });
 
+  // ADMIN-flow-health-malformed-zero (D-2210): a 200 answer that fails schema validation is a failed read, not zeros.
+  it("shows the failed load state for a 200 flow-health answer that fails schema validation, never a zero funnel", async () => {
+    stub({ health: reply({ health: { ...HEALTH, instrumentation: {} }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load referral flow health");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("Requests created")).toBeNull();
+    expect(screen.queryByText("No request waiting for coverage")).toBeNull();
+  });
+
+  it("shows the revenue error state for a 200 revenue answer that fails schema validation, never 'No revenue recorded yet'", async () => {
+    stub({ revenue: reply({ revenue: { ...REVENUE, totalsByCurrency: "bad" } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load revenue");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("No revenue recorded yet")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeNull();
+  });
+
+  it("still renders a valid earlier-generation answer without the optional sections", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.getByText("128")).toBeTruthy();
+  });
+
   it("shows the denied wording without any metrics", async () => {
     stub({ health: reply({ error: "Administrator access is required" }, 403), revenue: reply({ error: "Administrator access is required" }, 403) });
     renderPage(<GoalAdminFlowHealth />);

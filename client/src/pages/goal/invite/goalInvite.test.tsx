@@ -195,18 +195,48 @@ describe("Goal /invite request panel", () => {
 
 describe("Goal /invite invite panel", () => {
   it("issues the real personal invite link with copy and email", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
-    renderWithQuery(<Invite />);
-    fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
-    expect(await screen.findByText("Send your personal link.")).toBeTruthy();
-    expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Copy invitation link" }));
-    expect(await screen.findByText("Copied")).toBeTruthy();
-    const panel = within(screen.getByRole("region", { name: "Personal invite link" }));
-    expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toMatch(/^mailto:/);
-    expect(panel.queryByRole("button", { name: /^Share$/ })).toBeNull();
-    expect(panel.queryByText(/One link per person/)).toBeNull();
-    expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+      renderWithQuery(<Invite />);
+      fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
+      expect(await screen.findByText("Send your personal link.")).toBeTruthy();
+      expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Copy invitation link" }));
+      expect(await screen.findByText("Copied")).toBeTruthy();
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/verify?invite=r11-abcdef01`);
+      const panel = within(screen.getByRole("region", { name: "Personal invite link" }));
+      expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toMatch(/^mailto:/);
+      expect(panel.queryByRole("button", { name: /^Share$/ })).toBeNull();
+      expect(panel.queryByText(/One link per person/)).toBeNull();
+      expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("does not say Copied when the clipboard write fails and clears the failure on a later successful copy", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("Clipboard write refused")).mockResolvedValueOnce(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+      renderWithQuery(<Invite />);
+      fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
+      const copy = await screen.findByRole("button", { name: "Copy invitation link" });
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copy isn’t available here. Select the link above and copy it.")).toBeTruthy();
+      expect(screen.queryByText("Copied")).toBeNull();
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+      expect(screen.queryByText("Copy isn’t available here. Select the link above and copy it.")).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("opens directly from referrer home and shares the same link through the native share button", async () => {
