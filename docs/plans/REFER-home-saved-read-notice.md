@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-home-saved-read-notice: todo — registration only (D-2300); no build yet.
+- REFER-home-saved-read-notice: in progress — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/refer-home-saved-read-notice
