@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-home-expiring-soon-truth: todo — registration only (D-1987); no build yet.
+- REFER-home-expiring-soon-truth: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · c8c2 — 2026-12-28 — branch agent/queue/refer-home-expiring-soon-truth
