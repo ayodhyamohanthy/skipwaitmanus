@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-follow",
   "branch": "agent/queue/agent-act-follow",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6501",
   "dependsOn": [],
   "epic": "ROADMAP",
