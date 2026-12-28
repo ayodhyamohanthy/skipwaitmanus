@@ -84,7 +84,7 @@ export function LandingHeader() {
           <summary>{copy.menuLabel}</summary>
           <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
-        <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
+        <Link href="/sign-in" className="sw-sign-in">{copy.signIn}</Link>
       </div>
     </header>
   );

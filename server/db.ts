@@ -7474,13 +7474,24 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     // 05:14; the 03:06 redelivery found that receipt, returned "duplicate" before any of the park returns below it, and
     // the app kept reporting a dead subscription as active. Every receipt now records what happened to the event
     // (applied, parked or dropped), and a redelivery is only redundant when the effect is visible in the account.
-    const duplicate = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    const duplicateByEvent = await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId))).limit(1);
+    // CHECKOUT-anchored-identity (28 Dec 2026): the webhook and recovery describe one checkout with different event
+    // ids, so a receipt is also a duplicate when another receipt for the SAME hosted page exists. Without this the
+    // unique index below would reject the second receipt and fail its transaction instead of answering "duplicate",
+    // and the buyer's pass would never activate on the path that lost the race.
+    const duplicateByPage = input.hostedPageId
+      ? await tx.select().from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerHostedPageId, input.hostedPageId))).limit(1)
+      : [];
+    const duplicate = duplicateByEvent[0] ? duplicateByEvent : duplicateByPage;
     const recordReceipt = async (outcome: "applied" | "parked" | "dropped") => {
-      if (duplicate[0]) {
+      if (duplicateByEvent[0]) {
         await tx.update(subscriptionEvents).set({ outcome }).where(and(eq(subscriptionEvents.provider, "chargebee"), eq(subscriptionEvents.providerEventId, input.eventId)));
         return;
       }
-      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
+      // The page already has its receipt (this path lost the race to the other one): writing a second row would break
+      // the page index and, worse, record two receipts for one checkout.
+      if (duplicateByPage[0]) return;
+      await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, providerHostedPageId: input.hostedPageId ?? null, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType, outcome });
     };
     const isCancellationEvent = input.status === "cancelled" || input.eventType === "subscription_cancelled";
     // Is this event's effect already true in the account? A cancellation is visible once nothing live still names the
@@ -7506,6 +7517,13 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
+      // A redelivery older than the receipt we already hold for this checkout is the provider retrying something old,
+      // not a second delivery of the same work: it keeps the `stale` answer the banded branch would have given. Nothing
+      // is recorded for it - a second row for this page would break the page index, and overwriting the applied
+      // receipt's outcome would erase what actually happened.
+      if (duplicate[0].resourceVersion && input.resourceVersion && input.resourceVersion < duplicate[0].resourceVersion) {
+        return { status: "stale" as const };
+      }
       if (isRetiredPlanItemPrice(input.itemPriceId)) {
         await enqueueBillingReviewTx(tx, { eventId: input.eventId, eventType: input.eventType, subscriptionId: input.subscriptionId, itemPriceId: input.itemPriceId, reason: "plan_retired" });
         return { status: "duplicate" as const };
@@ -7590,6 +7608,16 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     if (intent && input.plan && input.plan !== intent.plan) {
       await park("unapplied_event", "plan_mismatch");
       return { status: "ignored" as const, reason: "plan_mismatch" };
+    }
+    // CHECKOUT-anchored-identity (28 Dec 2026): a grant is once per checkout, not once per receipt. The webhook and
+    // recovery describe one checkout with different event ids, so a receipt-keyed check alone cannot see the second
+    // path. This runs AFTER walletBySubscription was read FOR UPDATE (the same lock the grant below writes under), so
+    // two applies for one checkout cannot both pass it. It is deliberately narrow: the wallet must already carry this
+    // subscription AND the intent must already be activated with that same subscription - a wallet carrying the
+    // subscription from a different intent is a real second purchase and is granted normally.
+    if (intent && sameSubscription && intent.status === "activated" && (!intent.subscriptionId || intent.subscriptionId === input.subscriptionId)) {
+      await recordReceipt("dropped");
+      return { status: "duplicate" as const };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {
       const site = input.site ?? resolveBillingEnvironment();
