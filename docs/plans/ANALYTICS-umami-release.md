@@ -57,3 +57,4 @@
 
 - ANALYTICS-umami-consent: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-analytics-umami-20261228
 - ANALYTICS-umami-release: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-analytics-umami-20261228 — row at `owner` for the owner's provision-or-remove decision
+- ANALYTICS-umami-release: takeover review — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-28 — nothing buildable without the owner's decision (D-399 build-ahead): the row is at `owner` for the provision-or-remove call and depends on `ANALYTICS-umami-consent` (`todo`, unbuilt, separate row); no code, Privacy wording, repository variable or live proof is in scope before the owner decides, and no draft PR is open from this takeover. Owner question: provision Umami (approve the Privacy wording naming it and set `VITE_ANALYTICS_ENDPOINT` and `VITE_ANALYTICS_WEBSITE_ID`) or decline and remove the dead loader?
