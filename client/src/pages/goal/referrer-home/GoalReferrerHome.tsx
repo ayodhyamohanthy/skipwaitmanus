@@ -259,6 +259,12 @@ export default function GoalReferrerHome() {
   const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
+  // HOME-unconfirmed-zero: a bundle already in hand when this page mounted was not read on this visit, whatever route it
+  // arrived by, so its zero is unconfirmed. Anything the query updates after mount is a read this page can stand behind.
+  const mountedAt = useRef(Date.now());
+  // A prefetched bundle is unconfirmed however late it lands: it was assembled before the page mounted, so D-1440's one
+  // confirming read still has to happen for it. Anything else counts once the query has updated after mount.
+  const readConfirmed = home.dataUpdatedAt > mountedAt.current && home.data?.fromPrefetch !== true;
   // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
@@ -270,13 +276,13 @@ export default function GoalReferrerHome() {
   const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
   useEffect(() => {
     const data = home.data;
-    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (!data || readConfirmed || home.isFetching || data.access.codeRequired) return;
     if (prefetchConfirmAttempted.current === data) return;
-    const view = deriveReferrerHome(data, Date.now());
+    const view = deriveReferrerHome(data, Date.now(), { confirmed: readConfirmed });
     if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
     prefetchConfirmAttempted.current = data;
     void home.refetch();
-  }, [home.data, home.isFetching, home.refetch]);
+  }, [home.data, home.isFetching, home.refetch, readConfirmed]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -296,7 +302,7 @@ export default function GoalReferrerHome() {
   }
 
   const nowMs = Date.now();
-  const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
+  const view = home.data ? deriveReferrerHome(home.data, nowMs, { confirmed: readConfirmed }) : null;
   const company = view?.company ?? null;
   // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
   // load error and its retry that can never pass the session gate.
