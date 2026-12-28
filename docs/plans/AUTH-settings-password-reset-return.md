@@ -40,4 +40,4 @@
 
 ## Status
 
-- AUTH-settings-password-reset-return: registered — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — branch docs/ceo-review-settings-password-reset-return-20261228
+- AUTH-settings-password-reset-return: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/auth-settings-password-reset-return
