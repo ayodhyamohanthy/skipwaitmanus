@@ -15,7 +15,7 @@ import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, Go
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
@@ -131,6 +131,10 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
 function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = "" }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; inviteOutcome?: "rewarded" | "pending" | null; returnTo?: string }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
+  // REFER-verify-candidates-entry-verdict (D-3701): the done panel asks the server whether this account can use
+  // candidate search, as the referrer home already does (BUG-3347); while the verdict is loading or failed the
+  // entry stays hidden, so an ineligible account never sees it or fires the aggregate route that answers 403.
+  const searchVerdict = useQuery({ queryKey: ["goal-verify", "referrer-search-verdict"], queryFn: () => fetchCompanyAccess(fetchToken, { referrerSearch: true }), retry: false, staleTime: 60_000 });
   const primaryFunction = preferences.data?.preferAreas[0];
   const hasPreferences = hasReferrerPreferences(preferences.data);
   const checkingPreferences = preferences.isPending || preferences.isFetching;
@@ -168,8 +172,9 @@ function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = 
         </div>
       </div>
       <p className="mt-3 text-g-meta text-g-ink-3">Your badge stays on your account. Verify again here if your work email changes.</p>
-      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off. */}
-      <FindCandidatesEntry className="mt-4" getToken={fetchToken} />
+      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off.
+          REFER-verify-candidates-entry-verdict (D-3701): mounted only when the server's verdict allows it. */}
+      <FindCandidatesEntry className="mt-4" getToken={fetchToken} available={searchVerdict.data?.referrerSearchAvailable === true} />
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>
