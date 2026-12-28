@@ -84,4 +84,4 @@ privacy or legal-text change. Docs-only; required CI.
 
 ## Status
 
-- QA-verify-open-bug-issues: in progress — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/qa-verify-open-bug-issues
+- QA-verify-open-bug-issues: done — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/qa-verify-open-bug-issues: verified 17 of 18 issues on live web/API `ec9e09781a` (live curl + Playwright 1280/390; shipped 38 test files 1980 passed / 1 skipped on the live release tree) and closed them with evidence comments, recorded in `docs/qa/fixed-bug-issues-verification-6.md`; #5774 left open and reported blocked — live-tree `rollbackTarget.mjs web-target` targets the live API commit (PR #6240 reversed #6002) and live web/API `ec9e09781a` is 244 commits behind main with client-only #6260 `c75d14f4f` not live, and `/sw.js` + `/sw-prefetch.js` still answer `max-age=14400`; #2935, #2914 and #2239 untouched.
