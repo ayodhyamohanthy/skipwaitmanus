@@ -98,6 +98,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/proof/:token",
   "/pricing",
   "/privacy",
+  "/account-deletion",
   "/profile",
   "/queue",
   "/appeal/:token",
