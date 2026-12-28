@@ -6,7 +6,7 @@ import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import type { BrowserContext, Page, Response } from "playwright/test";
 import { test, expect, devSignIn, SEEDED_REFERRER_EMAIL, REFERRER_COMPANY } from "./fixtures";
 import { PHONE, throttleSlow4G } from "../scripts/liveQaNetwork.mjs";
-import { CONTROL_BUDGET_MS, REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport, judgeControl } from "../scripts/perf-budget.mjs";
+import { CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, CONTROL_CPU_WORKLOAD, REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport, judgeControl } from "../scripts/perf-budget.mjs";
 import { PERF_ROUTES, newPerfEvidence, perfAccessMatches, perfDataReady, perfDomReady, readPerfIdentity, recordPerfResponse, type PerfRoute } from "./perfBudgetReady";
 
 const phone = { viewport: PHONE, screen: PHONE, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" as const };
@@ -82,13 +82,22 @@ async function measureControl(newContext: () => Promise<BrowserContext>, baseURL
     await throttleSlow4G(cdp);
     const asset = await page.goto(new URL("/manifest.webmanifest", origin).href, { waitUntil: "load", timeout: 45_000 });
     const assetMs = await page.evaluate(() => performance.now());
+    // The CPU reading: the same fixed workload every run, timed in the page. A runner can be quick at /api/health and
+    // slow at every page, and this is the control that can tell the difference.
+    const cpuMs = await page.evaluate((iterations: number) => {
+      const started = performance.now();
+      let accumulator = 0;
+      for (let index = 0; index < iterations; index += 1) accumulator = (accumulator + index) % 1_000_003;
+      // The accumulator is read so the loop cannot be optimised away; the time is what this returns.
+      return performance.now() - started + (accumulator === Number.MIN_SAFE_INTEGER ? 1 : 0);
+    }, CONTROL_CPU_WORKLOAD);
     const health = await page.evaluate(async () => {
       const started = performance.now();
       const response = await fetch("/api/health", { cache: "no-store" });
       await response.text();
       return { ms: performance.now() - started, status: response.status };
     });
-    return { healthMs: health.ms, healthStatus: health.status, assetMs, assetStatus: asset?.status() ?? 0 };
+    return { cpuMs, healthMs: health.ms, healthStatus: health.status, assetMs, assetStatus: asset?.status() ?? 0 };
   } finally {
     await context.close();
   }
@@ -182,10 +191,14 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
   controls.push(await measureControl(newContext, baseURL));
   const verdict = judgeControl(controls);
   await writeFile(`${directory}/control.json`, `${JSON.stringify({ budgetMs: CONTROL_BUDGET_MS, controls, verdict }, null, 2)}\n`);
-  const controlLine = `control: /api/health ${controls.map(sample => Math.round(sample.healthMs)).join("/")}ms, `
-    + `/manifest.webmanifest ${controls.map(sample => Math.round(sample.assetMs)).join("/")}ms, budget ${CONTROL_BUDGET_MS}ms`;
+  const controlLine = `control: /api/health ${controls.map(sample => Math.round(sample.healthMs)).join("/")}ms `
+    + `(budget ${CONTROL_BUDGET_MS}ms), /manifest.webmanifest ${controls.map(sample => Math.round(sample.assetMs)).join("/")}ms `
+    + `(budget ${CONTROL_BUDGET_MS}ms), cpu ${controls.map(sample => Math.round(sample.cpuMs)).join("/")}ms (budget ${CONTROL_CPU_BUDGET_MS}ms)`;
   await writeFile(`${directory}/summary.md`, `${report.markdown}\n${controlLine}\n`);
   await info.attach("perf-budget-summary", { path: info.outputPath("perf-budget", "summary.md"), contentType: "text/markdown" });
+  // The numbers go to the console and the artifact whether this run judges or not, so a later bisect has a green side
+  // with numbers instead of "all six inside the budget".
+  console.log(report.markdown);
   console.log(controlLine);
   if (!verdict.conclusive) {
     // A run whose own control is slow measures the runner, not the page: it says so, prints the numbers, and does not

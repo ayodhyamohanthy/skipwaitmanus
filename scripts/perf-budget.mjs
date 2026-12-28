@@ -8,8 +8,15 @@ export const REAL_PAGE_BUDGET_MS = 2500;
 // control is slow. When the control is clean the absolute budget stands exactly as it is: no ratio, no retry, no
 // raised number, because a ratio would let a slow control hide a slow page.
 export const CONTROL_BUDGET_MS = 1500;
+// The control the I/O readings cannot give: a fixed workload timed inside the page. Page timings here are
+// performance.now() under a CDP throttle, dominated by parse, execute, style and layout - CPU, on a machine shared with
+// other jobs - so a runner can be fast at /api/health and slow at every page. This loop is the same work every run: a
+// few milliseconds on a free machine, tens when the machine is starved.
+export const CONTROL_CPU_BUDGET_MS = 150;
+export const CONTROL_CPU_WORKLOAD = 3_000_000;
 
 const controlSampleSchema = z.strictObject({
+  cpuMs: z.number().finite().nonnegative(),
   healthMs: z.number().finite().nonnegative(),
   healthStatus: z.number().int().min(0).max(599),
   assetMs: z.number().finite().nonnegative(),
@@ -23,12 +30,14 @@ const controlSampleSchema = z.strictObject({
 export function judgeControl(samples) {
   const parsed = z.array(controlSampleSchema).min(1).parse(samples);
   const worst = parsed.reduce((slowest, sample) => ({
+    cpuMs: Math.max(slowest.cpuMs, sample.cpuMs),
     healthMs: Math.max(slowest.healthMs, sample.healthMs),
     healthStatus: sample.healthStatus === 200 ? slowest.healthStatus : sample.healthStatus,
     assetMs: Math.max(slowest.assetMs, sample.assetMs),
     assetStatus: sample.assetStatus === 200 ? slowest.assetStatus : sample.assetStatus,
-  }), { healthMs: 0, healthStatus: 200, assetMs: 0, assetStatus: 200 });
+  }), { cpuMs: 0, healthMs: 0, healthStatus: 200, assetMs: 0, assetStatus: 200 });
   const slow = [];
+  if (worst.cpuMs > CONTROL_CPU_BUDGET_MS) slow.push(`cpu workload ${Math.round(worst.cpuMs)}ms`);
   if (worst.healthMs > CONTROL_BUDGET_MS) slow.push(`/api/health ${Math.round(worst.healthMs)}ms`);
   if (worst.assetMs > CONTROL_BUDGET_MS) slow.push(`/manifest.webmanifest ${Math.round(worst.assetMs)}ms`);
   if (worst.healthStatus !== 200) slow.push(`/api/health answered ${worst.healthStatus}`);
