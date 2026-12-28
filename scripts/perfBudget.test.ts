@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, judgeControl } from "./perf-budget.mjs";
+import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, PERF_RUNS, judgeControl, medianOfTimes } from "./perf-budget.mjs";
 
 const HOME = { id: "public-home", audience: "public", path: "/", readiness: "home-content" };
 const REQUESTS = { id: "seeker-requests", audience: "seeker", path: "/requests", readiness: "requests-content" };
@@ -221,5 +221,23 @@ describe("perf budget control", () => {
     expect(REAL_PAGE_BUDGET_MS).toBe(2500);
     expect(CONTROL_BUDGET_MS).toBe(1500);
     expect(CONTROL_CPU_BUDGET_MS).toBe(150);
+  });
+});
+
+describe("median of three", () => {
+  it("takes the middle sample, so one slow run does not fail a page and one fast run does not save it", () => {
+    expect(medianOfTimes([2400, 2600, 2500])).toBe(2500);
+    expect(medianOfTimes([2600, 2700, 2650])).toBe(2650);
+    expect(medianOfTimes([2400, 2450, 2400])).toBe(2400);
+  });
+
+  it("takes the upper of an even count, so a missing sample cannot make a page look faster", () => {
+    expect(medianOfTimes([2400, null, 2600])).toBe(2600);
+    expect(medianOfTimes([2600, 2400])).toBe(2600);
+    expect(medianOfTimes([null, null, null])).toBeNull();
+  });
+
+  it("measures each route three times", () => {
+    expect(PERF_RUNS).toBe(3);
   });
 });

@@ -7,6 +7,20 @@ export const REAL_PAGE_BUDGET_MS = 2500;
 // the health endpoint and one small static asset, under the same network throttle - and refuses to judge when the
 // control is slow. When the control is clean the absolute budget stands exactly as it is: no ratio, no retry, no
 // raised number, because a ratio would let a slow control hide a slow page.
+// PERF-budget-median (owner, 28 Dec 2026): one run against a 2500ms line with +/-150ms of variance is a coin flip, and
+// a coin flip is not a bar. Two shard-1 runs minutes apart on commits that touch no shared code swung 56ms on home,
+// 154ms on referrer-home and 167ms on queue - larger than every overrun they produced. Each route is measured three
+// times and judged on the median: a page genuinely at 2600 fails it, and a real regression shifts all three.
+// Best-of-three would be too lenient - it would hide a regression that appears in one run out of three.
+export const PERF_RUNS = 3;
+
+/** The middle of the samples, or null when there is no usable number. */
+export function medianOfTimes(times) {
+  const usable = times.filter(time => typeof time === "number" && Number.isFinite(time)).sort((left, right) => left - right);
+  if (usable.length === 0) return null;
+  return usable[Math.floor(usable.length / 2)];
+}
+
 export const CONTROL_BUDGET_MS = 1500;
 // The control the I/O readings cannot give: a fixed workload timed inside the page. Page timings here are
 // performance.now() under a CDP throttle, dominated by parse, execute, style and layout - CPU, on a machine shared with
