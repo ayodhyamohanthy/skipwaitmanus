@@ -38,3 +38,4 @@
 ## Status
 
 - DEPLOY-gate-limit-status: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 99c0 — 2026-12-28 — CEO review (board's red, blocked and re-sync rows), D-5200; branch `agent/queue/deploy-gate-limit-status`
+- DEPLOY-gate-limit-status: in progress — ZCode DeepSeek · ac1b — 2026-12-28 — branch agent/queue/deploy-gate-limit-status
