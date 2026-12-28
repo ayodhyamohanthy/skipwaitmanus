@@ -40,4 +40,4 @@
 
 ## Status
 
-- ADMIN-funnel-conversion-coverage-copy: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main `3deef9155`; no implementation yet.
+- ADMIN-funnel-conversion-coverage-copy: in progress — DeepSeek V4.1 Flash · ede6 — 2026-12-28 — branch agent/queue/admin-funnel-conversion-coverage-copy
