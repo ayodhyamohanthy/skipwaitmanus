@@ -143,6 +143,21 @@ For completeness, the partial isolation from outside the device: unauthenticated
 0.14-0.22 s over five reads (401, edge and routing only) against `/api/health` at 0.14-0.23 s over three. That figure is
 the edge, not the work, and the isolated in-page read above is the one that measures the work.
 
+**The after number, against the #6556 fix.** Run 52305099967 (S23 Ultra session `1bd59b1e6fca9e4250be405c8c1618d381305955`),
+API `5e9b158b` throughout the run (all 165 sampler samples on that sha, `ready`), page build `1b0c31f1`:
+
+| | before, `1b0c31f1` | after, `5e9b158b` |
+| --- | --- | --- |
+| isolated, cold | 2,293 ms | 2,343 ms |
+| isolated, warm | 2,295 ms | 2,194 ms |
+| body | 200, 117 bytes | 200, 117 bytes |
+| in-page | 2,784, 2,286, 2,290 ms | 2,764, 2,335, 2,187 ms |
+
+Cold +50 ms and warm -101 ms is noise against 2.2-2.3 s: **the endpoint's measured cost did not change on the build that
+carries the joined select.** That is the reading, not a verdict on the change - whether the select sits on the path this
+route takes, and what else inside the route spends the 2.2 s, are questions for whoever owns it, and the instrument can be
+pointed at any endpoint the same way. iOS is unverified for this read, as recorded above.
+
 ### A harness gap, not two separate gaps: iOS cannot do an async page evaluate
 
 This is the second iOS measurement lost to the same limitation, so it is recorded once, here, as a property of the
