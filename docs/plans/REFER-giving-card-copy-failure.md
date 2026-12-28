@@ -43,3 +43,4 @@
 ## Status
 
 - REFER-giving-card-copy-failure: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0af4 — 2026-12-28 — branch agent/queue/refer-giving-card-copy-failure
+- REFER-giving-card-copy-failure: done — 5e68cae51 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2da5 — 2026-12-28 — D-986 verification re-sync of PR #6574 (merged, 18 checks pass, 2 skipped): GivingCardShareLine.tsx:9-30 shows `<p role="alert">Copy is unavailable in this browser. Select the line above and copy it.</p>` on a missing or rejected clipboard, keeps the button "Copy LinkedIn line" and clears on later success; givingCard.test.tsx 17/17 passes; local readback on the merged tree (Vite 5199, mocked fixture, navigator.clipboard.writeText rejecting) at 390x844 and 1280x900 shows the alert sentence, button "Copy LinkedIn line", no "Copied", 0 horizontal overflow; owned files only, no server/API/switch/money/privacy/legal change.
