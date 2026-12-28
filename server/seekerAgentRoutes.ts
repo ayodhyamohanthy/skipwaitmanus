@@ -191,6 +191,11 @@ import {
   agentCompanyAlertDeleteResponseSchema,
   type AgentCompanyAlertView,
   agentPushSettingsResponseSchema,
+  agentAssistantConnectionsResponseSchema,
+  agentAssistantTokensResponseSchema,
+  agentAssistantActivityResponseSchema,
+  agentAssistantRevokedResponseSchema,
+  type AgentAssistantActivityEvent,
 } from "../shared/seekerAgents";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import {
@@ -258,7 +263,7 @@ import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
 import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPaymentReceipts, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
-import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
+import { getApprovalExpiresAtMs, type AssistantConnection, type AssistantToken, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
@@ -1105,6 +1110,21 @@ export type SeekerAgentRouteDeps = {
     requestWithdrawn?: boolean;
   }>>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
+  /**
+   * D-443 (2), D-1954 (AGENT-ACT-connected-assistants): the person's own connected assistants,
+   * personal API tokens and assistant activity (`listAssistantConnections`, `disconnectAssistant`,
+   * `listAssistantTokens`, `revokeAssistantToken`, `listAssistantActivity` in server/db.ts), always
+   * on the grant owner's user id; the same owner-scoped 404 sentences and response shapes the
+   * person's /assistants routes use stay single-sourced. Optional so an older caller answers 503
+   * until wired.
+   */
+  assistants?: {
+    listConnections: (userId: number) => Promise<AssistantConnection[]>;
+    disconnect: (userId: number, connectionId: number) => Promise<{ revoked: true; id: number }>;
+    listTokens: (userId: number) => Promise<AssistantToken[]>;
+    revokeToken: (userId: number, tokenId: number) => Promise<{ revoked: true; id: number }>;
+    listActivity: (userId: number) => Promise<AgentAssistantActivityEvent[]>;
+  };
   now?: () => number;
 };
 
@@ -6985,6 +7005,148 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       // A preview failure never invents a request or status, matching the person's own preview route.
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).json(pushPreviewSchema.parse({ version: 1, kind: "generic" }));
+    }
+  });
+
+  // ---- AGENT-ACT-connected-assistants (D-443 (2), D-1954): the grant owner's own connected assistants ----
+  // Same assistant store, owner-scoped 404 sentences and response shapes the person's /assistants
+  // routes use. Any live grant lists the grant owner's own connections, personal API tokens (prefix
+  // only, never the plaintext) and assistant activity; disconnecting a connection or revoking a
+  // token needs the existing `send` scope. The audit detail names only the connection or token id.
+  const assistantsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const assistantIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/assistants/connections", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_connections_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const connections = await deps.assistants.listConnections(grant.userId);
+      const view = agentAssistantConnectionsResponseSchema.parse({ connections });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/assistants/connections/:connectionId", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_disconnected";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+    }
+    const connectionId = assistantIdOf(req.params.connectionId);
+    if (connectionId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid connection id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+    }
+    const detail = `connection ${connectionId}`;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const result = await deps.assistants.disconnect(grant.userId, connectionId);
+      const view = agentAssistantRevokedResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not connected to your account/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/assistants/tokens", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_tokens_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const tokens = await deps.assistants.listTokens(grant.userId);
+      const view = agentAssistantTokensResponseSchema.parse({ tokens });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/assistants/tokens/:tokenId", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_token_revoked";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+    }
+    const tokenId = assistantIdOf(req.params.tokenId);
+    if (tokenId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid token id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+    }
+    const detail = `token ${tokenId}`;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const result = await deps.assistants.revokeToken(grant.userId, tokenId);
+      const view = agentAssistantRevokedResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not in your account/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/assistants/activity", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_activity_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistants) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+    try {
+      const activity = await deps.assistants.listActivity(grant.userId);
+      const view = agentAssistantActivityResponseSchema.parse({ activity });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
     }
   });
 

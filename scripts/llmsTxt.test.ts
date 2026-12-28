@@ -1044,6 +1044,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never a client secret");
   });
 
+  it("documents the agent connected-assistants routes and the truthful acting sentence (D-443, D-1954)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and disconnecting that person's own connected assistants, listing and revoking their personal API tokens and reading their assistant activity through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/assistants/connections/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/assistants/connections`");
+    expect(line).toContain("`/assistants/connections/<id>`");
+    expect(line).toContain("`/assistants/tokens`");
+    expect(line).toContain("`/assistants/tokens/<id>`");
+    expect(line).toContain("`/assistants/activity`");
+    expect(line).toContain("`GET /api/agent/v1/assistants/connections` returns the grant owner's own connected assistants");
+    expect(line).toContain("`DELETE /api/agent/v1/assistants/connections/<id>` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/assistants/tokens` returns the grant owner's own personal API tokens");
+    expect(line).toContain("never the plaintext token");
+    expect(line).toContain("`DELETE /api/agent/v1/assistants/tokens/<id>` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/assistants/activity` returns the grant owner's own assistant activity");
+    expect(line).toContain("Connecting an assistant, creating a personal API token and the approvals queue stay in the person's own signed-in session");
+    expect(line).toContain("the audit log records only the operation and the connection or token id, never a token prefix or plaintext");
+  });
+
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
