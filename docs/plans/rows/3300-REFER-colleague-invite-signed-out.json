@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-colleague-invite-signed-out.md",
   "tier": 2,
   "lane": "refer-colleague-invite-signed-out",
-  "branch": "agent/queue/refer-colleague-invite-signed-out",
+  "branch": "agent/queue/refer-colleague-invite-signed-out-20261228",
   "status": "todo",
   "syncedTo": "D-2901",
   "dependsOn": [],
