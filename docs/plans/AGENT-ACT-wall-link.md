@@ -67,3 +67,4 @@
 ## Status
 
 - AGENT-ACT-wall-link: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 28 Dec 2026, main `5b94bd3bf`.
+- AGENT-ACT-wall-link: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/agent-act-wall-link.
