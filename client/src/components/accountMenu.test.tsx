@@ -103,6 +103,13 @@ describe("AccountMenu", () => {
     expect(window.location.pathname).toBe("/requests");
   });
 
+  it("shows Billing beside Settings and routes to /billing", async () => {
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Billing" }));
+    expect(window.location.pathname).toBe("/billing");
+  });
+
   it("shows Referral proofs and Verified work history for a signed-in person and routes to their pages", async () => {
     renderMenu();
     openMenu();
