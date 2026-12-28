@@ -255,6 +255,14 @@ const JOB_PAGE_CRITICAL_CSS = [
   '.text-g-ink-2{color:var(--g-ink-2)}',
   '.list-decimal{list-style-type:decimal}',
   '.list-disc{list-style-type:disc}',
+  // STYLE-job-failure-page (owner, 29 Dec 2026): the shell-less not-found document has no shell to inherit a
+  // stylesheet from, so it needs the layout the snapshot paints with. Copied verbatim from the app stylesheet,
+  // like every rule above.
+  '.mx-auto{margin-inline:auto}',
+  '.max-w-\\[696px\\]{max-width:696px}',
+  '.px-4{padding-inline:calc(var(--spacing)*4)}',
+  '.py-6{padding-block:calc(var(--spacing)*6)}',
+  '.underline{text-decoration-line:underline}',
 ].join("");
 
 /** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
@@ -293,7 +301,10 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
 }
 
 function notFoundDocument(shell: string | null): string {
-  const body = `<main data-skipwait-snapshot="job-not-found"><h1>Job not found</h1><p>This role is closed or no longer listed. Search open roles or browse companies.</p><p><a href="/jobs">Browse jobs</a> · <a href="/explore">Browse companies</a></p></main>`;
+  // STYLE-job-failure-page (owner, 29 Dec 2026): the same failure that painted /explore/<slug> as bare browser HTML
+  // on 28 Dec - black serif text, blue underlined links - lived here too, in the branch that answers when the shell
+  // could not be read. The markup carries the product's own classes and the document carries the snapshot's rules.
+  const body = `<main data-skipwait-snapshot="job-not-found" class="mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink"><h1>Job not found</h1><p class="mt-3">This role is closed or no longer listed. Search open roles or browse companies.</p><p class="mt-3"><a href="/jobs" class="underline text-g-ink-2">Browse jobs</a> · <a href="/explore" class="underline text-g-ink-2">Browse companies</a></p></main>`;
   const title = "Job not found — skipwait.me";
   const description = "This role is closed or no longer listed on skipwait.me.";
   if (shell && /<div id="root">\s*<\/div>/.test(shell) && /<title>[^<]*<\/title>/.test(shell)) {
@@ -304,7 +315,7 @@ function notFoundDocument(shell: string | null): string {
       .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => "")
       .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${body}</div>`);
   }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"></head><body>${body}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"><style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style></head><body>${body}</body></html>`;
 }
 
 async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPageRead<{ job: JobsResultsJob }>> {

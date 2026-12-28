@@ -317,6 +317,27 @@ describe("functions/jobs/[id]", () => {
     expect(await response.text()).toContain("Job not found");
   });
 
+  // STYLE-job-failure-page (owner, 29 Dec 2026): the branch that answers a 404 when the shell could not be read
+  // used to be a bare document - no stylesheet, no classes - so it painted as black serif text with blue
+  // underlined links, the same defect reported on /explore/<slug> on 28 Dec.
+  it("paints the shell-less not-found page with the product's own rules", async () => {
+    const missing = context("404-role", { shell: "throw", api: [new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 })] });
+    const response = await run(missing.ctx);
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    const style = /<style data-skipwait-job-critical>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
+    expect(style).toContain("--g-font-sans");
+    expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
+    const classes = /class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(classes).toContain("mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink");
+    // Every class the document paints with has its rule in the inlined copy, so nothing is left to the browser.
+    const tokens = [...html.matchAll(/class="([^"]*)"/g)].flatMap(match => match[1].split(/\s+/)).filter(Boolean);
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    expect([...new Set(tokens)].filter(token => !style.includes(selectorFor(token)))).toEqual([]);
+    expect(html).toContain('href="/jobs"');
+    expect(html).toContain('href="/explore"');
+  });
+
   // SEO-tolerant-boundary (#5580): the API adding a field must never take the page down. On 25 Dec 2026
   // `lastSeenAt` reached the payload while this function was still built without it, .strict() rejected
   // the answer and every job URL served the fallback until the web caught up.
