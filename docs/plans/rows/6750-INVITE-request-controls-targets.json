@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "invite-request-controls-targets",
   "branch": "agent/queue/invite-request-controls-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6750",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -41,4 +41,4 @@
 
 ## Status
 
-- REFER-verified-history-share-link-target: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-verified-history-share-link-target-20261228
+- REFER-verified-history-share-link-target: done — 2cc071919 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-28 — branch agent/queue/refer-verified-history-share-link-target: added `g-hit` to the `/verified-history` "Open the shared page" link (effective phone hit area 134.4x44 at 390 and 320; visible box unchanged, desktop 1280 unchanged); red-first pin in `verifiedHistory.test.tsx` (fails before on missing `g-hit`, 10/10 after); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; fixture probe 390x844/320x700/1280x900; required CI pending.

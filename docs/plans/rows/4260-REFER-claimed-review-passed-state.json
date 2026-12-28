@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-claimed-review-passed-state",
   "branch": "agent/queue/refer-claimed-review-passed-state-20261228",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4250",
   "dependsOn": [],
   "epic": "ROADMAP",
