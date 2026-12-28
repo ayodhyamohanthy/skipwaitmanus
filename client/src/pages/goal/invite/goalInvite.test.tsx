@@ -109,6 +109,21 @@ describe("Goal /invite request panel", () => {
     expect(suggestionPosts(fetchMock)).toHaveLength(0);
   });
 
+  it("answers a listed-company tap with the listed sentence instead of a silent dead tap (D-1506)", async () => {
+    const fetchMock = vi.fn(async (url: string) => (url === "/api/companies" ? ok(DIRECTORY) : fail(500, {})));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Invite />);
+    const options = () => Array.from(document.querySelectorAll("#goal-launch-companies option"), option => option.getAttribute("value"));
+    await waitFor(() => expect(options()).toEqual(["skipwait.me", "Wipro", "Neutrinos", "TCS", "Merkle"]));
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "wipro" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send company request" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Wipro already has a door on skipwait.me. Use “Open it” above to go to its page.");
+    expect(suggestionPosts(fetchMock)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Acme Labs" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("still files a request when the company list cannot load", async () => {
     const fetchMock = vi.fn(async (url: string) => (url === "/api/companies"
       ? fail(503, { error: "The company directory is unavailable right now" })
