@@ -6,8 +6,10 @@
   "tier": 2,
   "lane": "deploy-sw-cache-header-middleware",
   "branch": "agent/queue/deploy-sw-cache-header-middleware-20261228",
-  "status": "todo",
-  "syncedTo": "D-2000",
+  "status": "owner",
+  "syncedTo": "D-6400",
+  "needsAccess": "owner-cloudflare-zone-cache",
+  "needsAccessReason": "Closure needs the owner's Cloudflare dashboard setting on the skipwait.me zone: the middleware fix is merged and deployed (functions/_middleware.ts:481, PR #6445) and every Pages deployment answers cache-control: public, max-age=0, must-revalidate, but the canonical domain answers public, max-age=14400, must-revalidate (Cloudflare Browser Cache TTL 4 h override). Set Browser Cache TTL to Respect Existing Headers on the skipwait.me zone, then live readback closes the row; no rebuild.",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
