@@ -28,6 +28,13 @@ export const FUNNEL_COUNTER_STEPS = [
  * total and its source/device breakdown keep reading only these two labels.
  */
 export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+/**
+ * ADMIN-funnel-drawer-counters (D-1365): the three self-reported counter steps the app writes on
+ * its own path. They are rows in the same `funnelDaily` read as the visit counters but are not
+ * visits, so their counts live in `drawerCounts` and never change the visit total.
+ */
+export const DRAWER_COUNTER_STEPS = ["search_executed", "ask_drawer_opened", "ask_drafted_from_search"] as const;
+export type DrawerCounterStep = (typeof DRAWER_COUNTER_STEPS)[number];
 export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
 export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
 export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
@@ -97,6 +104,21 @@ export const activationFunnelVisitCountsSchema = z.object({
 });
 export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
 
+/** D-1365: one drawer counter step with its closed source/device breakdown. Counts only. */
+export const activationFunnelDrawerStepSchema = z.object({
+  key: z.enum(DRAWER_COUNTER_STEPS),
+  count: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: journeySourceSchema, count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: journeyDeviceSchema, count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelDrawerStep = z.infer<typeof activationFunnelDrawerStepSchema>;
+/** D-1365: the three drawer counter steps; `measured: true` means the `funnelDaily` read succeeded. */
+export const activationFunnelDrawerCountsSchema = z.object({
+  measured: z.literal(true),
+  steps: z.array(activationFunnelDrawerStepSchema),
+});
+export type ActivationFunnelDrawerCounts = z.infer<typeof activationFunnelDrawerCountsSchema>;
+
 function requestConversionPct(signedInAccounts: number, sendingAccounts: number): number | null {
   return signedInAccounts === 0 ? null : Math.round(100 * sendingAccounts / signedInAccounts);
 }
@@ -107,6 +129,8 @@ export const activationFunnelSchema = z.object({
   steps: z.array(activationFunnelStepSchema),
   /** D-937: additive visit counts; absent or null on an older API answer keeps visit not measured. */
   visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
+  /** D-1365: additive drawer counter counts; absent or null on an older answer means not measured. */
+  drawerCounts: activationFunnelDrawerCountsSchema.nullable().optional(),
   /** D-1154: observed accounts only. Older replies have no matched cohort. */
   requestConversion: z.strictObject({
     signedInAccounts: z.number().int().nonnegative(),
@@ -325,20 +349,34 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const todayDay = new Date(nowMs).toISOString().slice(0, 10);
   const sourceTotals = new Map<JourneySource, number>();
   const deviceTotals = new Map<JourneyDevice, number>();
+  const drawerTotals = new Map<DrawerCounterStep, { total: number; sourceTotals: Map<JourneySource, number>; deviceTotals: Map<JourneyDevice, number> }>();
   let visitTotal = 0;
   if (visitRows) {
-    const stepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+    const visitStepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+    const drawerStepSet: ReadonlySet<string> = new Set(DRAWER_COUNTER_STEPS);
     const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
     const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
     for (const row of visitRows) {
-      if (!stepSet.has(row.step) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
+      const isVisit = visitStepSet.has(row.step);
+      const isDrawer = drawerStepSet.has(row.step);
+      if ((!isVisit && !isDrawer) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
       const day = dayKeyOf(row.day);
       if (day === null || day < sinceDay || day > todayDay) continue;
       const count = Number.isFinite(row.count) && row.count > 0 ? Math.floor(row.count) : 0;
       if (count === 0) continue;
-      visitTotal += count;
       const source = row.source as JourneySource;
       const device = row.device as JourneyDevice;
+      if (isDrawer) {
+        // D-1365: same closed validation and UTC-day window, kept separate from the visit total.
+        const step = row.step as DrawerCounterStep;
+        const entry = drawerTotals.get(step) ?? { total: 0, sourceTotals: new Map<JourneySource, number>(), deviceTotals: new Map<JourneyDevice, number>() };
+        entry.total += count;
+        entry.sourceTotals.set(source, (entry.sourceTotals.get(source) ?? 0) + count);
+        entry.deviceTotals.set(device, (entry.deviceTotals.get(device) ?? 0) + count);
+        drawerTotals.set(step, entry);
+        continue;
+      }
+      visitTotal += count;
       sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + count);
       deviceTotals.set(device, (deviceTotals.get(device) ?? 0) + count);
     }
@@ -348,6 +386,23 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
         total: visitTotal,
         bySource: JOURNEY_SOURCES.filter(source => sourceTotals.has(source)).map(source => ({ source, count: sourceTotals.get(source) ?? 0 })),
         byDevice: JOURNEY_DEVICES.filter(device => deviceTotals.has(device)).map(device => ({ device, count: deviceTotals.get(device) ?? 0 })),
+      }
+    : null;
+  // D-1365: the same funnelDaily read, same failure rule: absent rows mean not measured, never zero.
+  const drawerCounts: ActivationFunnelDrawerCounts | null = visitMeasured
+    ? {
+        measured: true,
+        steps: DRAWER_COUNTER_STEPS.map(key => {
+          const entry = drawerTotals.get(key);
+          const drawerSources = entry?.sourceTotals ?? new Map<JourneySource, number>();
+          const drawerDevices = entry?.deviceTotals ?? new Map<JourneyDevice, number>();
+          return {
+            key,
+            count: entry?.total ?? 0,
+            bySource: JOURNEY_SOURCES.filter(source => drawerSources.has(source)).map(source => ({ source, count: drawerSources.get(source) ?? 0 })),
+            byDevice: JOURNEY_DEVICES.filter(device => drawerDevices.has(device)).map(device => ({ device, count: drawerDevices.get(device) ?? 0 })),
+          };
+        }),
       }
     : null;
 
@@ -393,7 +448,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const signedInAccounts = firstSignInByAccount.size;
   const sendingAccounts = senders.size;
   return {
-    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts,
+    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts, drawerCounts,
     requestConversion: { signedInAccounts, sendingAccounts, conversionPct: requestConversionPct(signedInAccounts, sendingAccounts) },
   };
 }

@@ -52,4 +52,5 @@
 
 ## Status
 
-- ADMIN-funnel-drawer-counters: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 27 Dec 2026, main `a620b21f6`; no implementation yet.
+- ADMIN-funnel-drawer-counters: in progress — DeepSeek V4.1 Flash · aa44 — 2026-12-27 — branch agent/queue/admin-funnel-drawer-counters
+- ADMIN-funnel-drawer-counters: done — 0fb062011 — DeepSeek V4.1 Flash · aa44 — 2026-12-28 — closed `DRAWER_COUNTER_STEPS` and additive `drawerCounts` (`measured: true`, per-step `count`/`bySource`/`byDevice`, same closed validation and UTC-day window as `visitCounts`; null on absent/failed read) in `shared/activationFunnel.ts`; `GoalAdminFlowHealth` renders Searches run, Ask drawer opened, Drafts saved from search with their honest limits and Not measured when absent/null; red-first 7 shared + 2 component tests failed before, 61/61 activationFunnel + 56/56 flowHealth.goal after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; live readback pending release.
