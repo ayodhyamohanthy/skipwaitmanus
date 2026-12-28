@@ -44,3 +44,4 @@
 ## Status
 
 - SEEKER-interest-inline-touch-targets: todo — registered by CEO review (D-085, D-515 stand-in, seeker journey: requests, settings), 28 Dec 2026, origin/main `3deef9155`; no implementation yet.
+- SEEKER-interest-inline-touch-targets: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · db6d — 2026-12-28 — branch agent/queue/seeker-interest-inline-touch-targets
