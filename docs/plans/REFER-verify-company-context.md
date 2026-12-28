@@ -95,3 +95,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 - REFER-verify-company-context: todo — registered by CEO review (D-1012) — 2026-12-21.
 - REFER-verify-company-context: in progress — GPT-6 Astra · ffd4 — 2026-12-28 — branch agent/queue/refer-verify-company-context
+- REFER-verify-company-context: review — GPT-6 Astra · ffd4 — 2026-12-28 — PR #6417 (head 17af366ae, branch merged with main 94e397917): unverified ReferrerVerifyLink renders `/verify?company=<domain>` (plain `/verify` without one); GoalVerify preselects a listed company by domain or slug from `?company=`, no selection when absent/unmatched (D-997 kept); red-first tests 2 failed then 55/55; affected suites 367 passed plus 76/76 on the three verify/demand suites; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass. Landing waits on main CI green (D-324); live 390/1280 readback on `/explore/<company>` after deploy.
