@@ -1639,6 +1639,29 @@ describe("ANALYTICS-search-executed-route: /api/jobs/results counts only a searc
     expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
   });
 
+  it("counts a first-page Employment-type-only filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("does not count an employmentType continuation page (offset=50)", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time&offset=50").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a modifier-only request (sort, locDefault, exact)", async () => {
+    for (const path of ["/api/jobs/results?sort=relevant", "/api/jobs/results?locDefault=1", "/api/jobs/results?exact=1"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
   it.each([50, 100])("does not count a continuation page (offset=%i)", async offset => {
     const { app, countSearch } = counting();
     const response = await request(app).get(`/api/jobs/results?q=engineer&offset=${offset}`).set("User-Agent", MOBILE_UA);
