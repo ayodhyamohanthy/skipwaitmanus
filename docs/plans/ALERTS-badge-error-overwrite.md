@@ -47,3 +47,4 @@
 ## Status
 
 - ALERTS-badge-error-overwrite: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-alerts-badge-error-overwrite-20261228
+- ALERTS-badge-error-overwrite: in progress — ZCode · 2f73 — 2026-12-28 — branch agent/queue/alerts-badge-error-overwrite; red-first `client/src/components/alerts/alertsBadgeError.test.tsx` (3 tests: failed 500, malformed payload and a healthy load with the badge mounted on the shared key); fix in `AlertsTabBadge.tsx` only (PR #6426 has not landed, so no `useNotifications.ts` exists on this base): the shared queryFn throws `serverFailureMessage(payload, "We could not load your alerts")` on `!response.ok` and `LOAD_ERROR` on a malformed payload instead of returning `[]`. Focused vitest: `alertsBadgeError` 3/3, `alertsGoal` 11/11, `alerts` 15/15. Full gate on the branch merged with origin/main still to run; PR #6426 touches the same file, so whoever lands second carries the throw into the shared hook.
