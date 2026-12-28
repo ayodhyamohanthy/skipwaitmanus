@@ -16,6 +16,7 @@ import { isWebhookProbe, recordWebhookProbeRefused, recordWebhookUnauthorized, W
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
+import { recoverCallerPendingCheckout, type PendingRecoveryOutcome } from "./pendingRecovery";
 
 export type ChargebeeIdentity = { account: { id: number; email?: string | null; name?: string | null }; primaryEmail?: { emailAddress?: string | null } | null };
 
@@ -45,6 +46,8 @@ type Deps = {
   markPaymentForReview?: (paymentId: number, reason: "provider_page_mismatch" | "provider_page_incomplete" | "reconciliation_rejected", evidence?: { invoiceId?: string; paidAmount?: number; paidCurrency?: string }) => Promise<unknown>;
   retrieveHostedPage?: typeof retrieveChargebeeHostedPage;
   getCreditSummary?: (userId: number, role: TokenRole) => Promise<unknown>;
+  /** PENDING-recovery: injected in tests; the route defaults to the real module. */
+  recoverPendingCheckout?: (input: { userId: number; role: TokenRole }) => Promise<PendingRecoveryOutcome>;
   alertPaymentReview?: (input: { paymentId: number; reason: string; expectedAmount: number; expectedCurrency: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
   applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
@@ -415,6 +418,31 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       return res.json({ status: "requires_review", summary: await summary() });
     } catch (error) {
       console.error("[Chargebee] subscription recovery error", error);
+      if (isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
+      return res.status(502).json({ error: "We are still securely confirming your pass. No action is needed from you." });
+    }
+  });
+
+  // PENDING-recovery (28 Dec 2026): the caller asks "is my newest checkout paid?" with nothing but their session.
+  // The return page used to be the only thing that recovered a paid checkout and it needed a sessionStorage marker,
+  // so a closed tab or a cleared browser left the money at the provider and the pass pending. This route needs no
+  // page id: it looks at the caller's OWN open intents from the last day, newest first, and hands that one row to
+  // the same per-intent reconcile body the hourly job uses. It never creates a checkout and never charges.
+  app.post("/api/chargebee/pending-recovery", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to confirm your pass" });
+      const role = roleFromBody(req.body?.role);
+      if (recoveryThrottled(identity.account.id, role)) return res.status(429).json({ error: "Too many confirmation tries. Give it a minute and try again." });
+      const recover = deps.recoverPendingCheckout ?? recoverCallerPendingCheckout;
+      const outcome = await recover({ userId: identity.account.id, role });
+      const summary = deps.getCreditSummary ? await deps.getCreditSummary(identity.account.id, role) : undefined;
+      if (outcome.status === "activated") {
+        record({ action: "billing.pending_recovery_activated", outcome: "success", resourceType: "chargebee_subscription", resourceId: outcome.hostedPageId, metadata: { site: outcome.site ?? null } });
+      }
+      return res.json({ ...outcome, summary });
+    } catch (error) {
+      console.error("[Chargebee] pending recovery error", error);
       if (isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
       return res.status(502).json({ error: "We are still securely confirming your pass. No action is needed from you." });
     }
