@@ -1,6 +1,6 @@
 # ADMIN-unmatched-domains-freshness: the flow-health "Unmatched work domains" panel counts stale, bounced, suspended and sandbox profiles as verified referrers
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4800.md) · `agent/queue/admin-unmatched-domains-freshness` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-5100.md) · `agent/queue/admin-unmatched-domains-freshness` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On `/admin/flow-health` the "Unmatched work domains" panel lists work-email domains no company owns, ranked by "verified referrers", with a hint to attach a domain to a suggested company. It reads every referrer profile that has a work-email verification on record, so a work email verified over 30 days ago (stale), a bounced work email, a suspended account or person, and the fixed sandbox domain `reviewer.skipwait.me` all appear as verified referrers — while the coverage panels on the same page exclude those same profiles. One definition of "verified referrer" must hold across the page.
 
