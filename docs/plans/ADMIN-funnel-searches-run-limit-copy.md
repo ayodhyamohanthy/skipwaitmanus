@@ -48,3 +48,4 @@ No change to the counts, `shared/activationFunnel.ts`, `server/searchRoutes.ts`,
 ## Status
 
 - ADMIN-funnel-searches-run-limit-copy: todo — registered by CEO review (D-085, D-515 stand-in), 28 Dec 2026, origin/main `381cc2796`; waits for `ADMIN-funnel-drawer-counters`.
+- ADMIN-funnel-searches-run-limit-copy: in progress — DeepSeek V4.1 Flash 1214 · f665 — 2026-12-28 — branch agent/queue/admin-funnel-searches-run-limit-copy
