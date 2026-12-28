@@ -313,7 +313,11 @@ export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 2
  * (acquire); the gap between those two events is the wait itself, measured apart from any query's own time.
  * Warn-only: nothing here changes a connection, a query or an answer.
  */
-export function watchPoolAcquire(pool: { on(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+export function watchPoolAcquire(pool: { on?(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+  // Warn-only means it cannot change a connection, a query or an answer - including in a test that mocks the pool.
+  // Calling `on` on a pool that has none threw inside getDb's try/catch, which set _db to null and made every test
+  // touching the database fail with "Database unavailable". A pool that cannot be watched is simply not watched.
+  if (typeof pool?.on !== "function") return;
   const queuedAt: number[] = [];
   pool.on("enqueue", () => { if (queuedAt.length < 1000) queuedAt.push(performance.now()); });
   pool.on("acquire", () => {
