@@ -1,6 +1,6 @@
 # EXPLORE-sr-only-overflow: `GoalButton`'s `disabledReason` sr-only span puts `/explore` 1 px wider than the phone viewport
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6000.md) · `agent/queue/explore-sr-only-overflow` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6100.md) · `agent/queue/explore-sr-only-overflow` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on a phone opens `/explore`. The page scrolls sideways by 1 px at 390 and 320 (Live QA issue #6605), because the hidden description text of the Search button sits 1 px past the right edge of the screen. Anchoring the hidden span at the top-left of its box removes the sideways scroll on every page that uses a `GoalButton` with a disabled reason.
 
@@ -39,7 +39,7 @@
 - Issue #6605 (bug, automated; Live QA run 52311324475; release API/web `5e9b158b`).
 - Live probe 28 Dec 2026 on `https://skipwait.me/explore` at 390x844, 320x568, 1280x900 (headless Chromium; `scrollWidth` 391/321/1280; sr-only span left 390/320; `.sr-only{left:0;top:0}` → 390/320).
 - Code on origin/main `04c05b5cb`: `client/src/components/goal/GoalButton.tsx:40-100` (span at :81); `client/src/pages/Explore.tsx:520-575`; `client/src/components/goal/goalAtoms.test.tsx:16-78`.
-- D-6000, D-437, D-153, D-434, D-200, D-085, D-515.
+- D-6100, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
