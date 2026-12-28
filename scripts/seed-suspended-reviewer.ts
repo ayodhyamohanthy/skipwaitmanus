@@ -53,8 +53,6 @@ import { provisionReviewerAccount } from "../server/_core/reviewerLogin";
 import { NO_SHOW_REASON } from "../shared/noShowPolicy";
 
 export const SUSPENDED_REVIEWER_EMAIL = "suspended@reviewer.skipwait.me";
-/** `--provision` creates the demo identity when it does not exist yet, through the same path the sign-in route uses. */
-const PROVISION = process.argv.includes("--provision");
 export const SUSPENDED_REVIEWER_OPEN_ID = "reviewer_suspended";
 export const DEMO_SEEKER_EMAIL = "seeker@reviewer.skipwait.me";
 export const DEMO_REFERRER_EMAIL = "referrer@reviewer.skipwait.me";
