@@ -284,6 +284,15 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     return { presence, demand };
   }
 
+  /**
+   * JOBS-refused-snapshot (owner, 28 Dec 2026): a refused copy leaves storage, not just the served answer. Best effort:
+   * a store that cannot withdraw must not fail the page, and the next read retries it, because the copy is refused on
+   * every read until it is gone.
+   */
+  async function withdrawStoredCopy(target: CompanySeoTarget): Promise<void> {
+    try { await deps.store.withdraw(target.identity.domain, now()); } catch { /* the answer below is still the honest one */ }
+  }
+
   async function answerFor(target: CompanySeoTarget, clientKey: string | undefined): Promise<CompanySeoAnswer> {
     let snapshot: CompanySeoStoredSnapshot | null = null;
     let stale = false;
@@ -296,9 +305,12 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     }
     // JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy that names a refused host is not served, even while
     // it is still inside its fresh window. The writer guard stops the next copy; this stops the one already written,
-    // which is the copy a person and a crawler actually read. Dropping it also sends the request through the refresh
-    // below, which republishes the empty shape over the stored row instead of leaving the old rows in place.
+    // which is the copy a person and a crawler actually read. Refusing it at the door is not enough on its own: the
+    // rows would still sit in the row any other reader can pick up, so the copy is withdrawn from storage on this same
+    // read. The answer below is then the one document this request derives, and there is no second stored shape to
+    // drift from it.
     if (snapshot && refusedSnapshotSource(snapshot.payload)) {
+      await withdrawStoredCopy(target);
       snapshot = null;
       stale = false;
     }

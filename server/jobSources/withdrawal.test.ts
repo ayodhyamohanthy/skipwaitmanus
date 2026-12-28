@@ -54,11 +54,13 @@ describe("the withdrawn readers are refused, not merely unlisted", () => {
     }
   });
 
-  it("answers false for every withdrawn Phenom host, and refuses it on terms", () => {
+  it("answers false for every withdrawn Phenom host, and refuses it as ambiguous", () => {
     for (const host of PHENOM_HOSTS) {
       expect(phenomHostAdmitted(host), host).toBe(false);
       expect(isSourceAdmitted("phenom", host), host).toBe(false);
-      expect(refusedCareerHost(host)?.kind, host).toBe("terms");
+      // Ambiguous, not prohibited: Adobe's clause is tied to "the Services and Software", Cisco's is an abuse clause
+      // and Mastercard's covers mastercard.us. We refuse all three; only Workday's terms support "forbid it".
+      expect(refusedCareerHost(host)?.kind, host).toBe("ambiguous");
     }
   });
 

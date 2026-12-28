@@ -18,7 +18,11 @@ import {
 } from "./sourceAdmission";
 import { fetchSitemapJobBoard } from "./sitemapJobs";
 
-const REFUSED_ON_TERMS = ["careers.hcltech.com", "careers.wipro.com"] as const;
+// A host named by a list and a host covered by a suffix take different paths through refusedCareerHost, so the
+// precedence rule is proved on both: two named hosts, one ambiguous named host, and a Workday tenant.
+const REFUSED_ON_TERMS = [
+  "careers.hcltech.com", "careers.wipro.com", "careers.adobe.com", "genpact.wd108.myworkdayjobs.com",
+] as const;
 
 describe("a refusal outranks every allowlist", () => {
   it("does not admit a refused host through the sitemap allowlist", () => {

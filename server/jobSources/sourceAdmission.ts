@@ -318,7 +318,14 @@ export function workdayTargetAdmitted(target: { host: string; site: string | nul
  */
 export type RefusedCareerHost = {
   host: string;
-  kind: "terms" | "bot_challenge";
+  /**
+   * JOBS-terms-ambiguous (28 Dec 2026): "terms" is a prohibition we can quote; "ambiguous" is a clause that does not
+   * clearly reach a careers host (Adobe ties it to "the Services and Software", Cisco's is an abuse clause, Mastercard's
+   * covers mastercard.us). Both are refused - we do not read either - but only one of them supports a public sentence
+   * saying the terms forbid it, and claiming the stronger thing on the weaker evidence is how a correct decision gets
+   * overturned later by someone who reads the clause.
+   */
+  kind: "terms" | "ambiguous" | "bot_challenge";
   reason: string;
   evidenceUrl: string;
   measured: string;
@@ -337,21 +344,21 @@ export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
   // The three Phenom hosts, named one by one: Phenom serves from the employer's own domain, so there is no shared host.
   {
     host: "careers.adobe.com",
-    kind: "terms",
+    kind: "ambiguous",
     reason: "Phenom /widgets is undocumented, and Adobe's prohibition on data mining and scraping is tied to 'the Services and Software', which a careers site is not clearly part of - ambiguous, so the read stops without a yes",
     evidenceUrl: "https://www.adobe.com/legal/terms.html",
     measured: "2026-12-28",
   },
   {
     host: "careers.cisco.com",
-    kind: "terms",
+    kind: "ambiguous",
     reason: "Phenom /widgets is undocumented, and Cisco's clause is an abuse clause rather than a prohibition on reading a careers board - ambiguous, so the read stops without a yes",
     evidenceUrl: "https://www.cisco.com/c/en/us/about/legal/terms-conditions.html",
     measured: "2026-12-28",
   },
   {
     host: "careers.mastercard.com",
-    kind: "terms",
+    kind: "ambiguous",
     reason: "Phenom /widgets is undocumented, and Mastercard's clause bans automated access to mastercard.us without clearly reaching the careers host - ambiguous, so the read stops without a yes",
     evidenceUrl: "https://www.mastercard.us/en-us/vision/corp-responsibility/terms.html",
     measured: "2026-12-28",

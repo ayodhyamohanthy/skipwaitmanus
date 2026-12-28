@@ -24,7 +24,16 @@ type PublicationWrite = {
   companyId: number | null; schemaVersion: 1; generation: bigint; payload: CompanySeoSnapshotPayload; digest: string;
   checkedAt: Date; expiresAt: Date; generatedAt: Date; contentLastmod: Date | null; updatedAt: Date;
 };
-type RowWrite = { refreshGeneration: bigint; updatedAt: Date } | PublicationWrite;
+/**
+ * JOBS-refused-snapshot (owner, 28 Dec 2026): a copy a refusal has overtaken keeps no publication at all. The row goes
+ * back to the shape it had before anything was gathered, so no reader, feed or later publisher can pick up the rows the
+ * refusal exists to stop - the withdrawal is the row losing its copy, not the copy being annotated.
+ */
+type WithdrawalWrite = {
+  companyId: null; generation: null; payload: null; digest: null; checkedAt: null; expiresAt: null; generatedAt: null;
+  contentLastmod: null; refreshGeneration: bigint; updatedAt: Date;
+};
+type RowWrite = { refreshGeneration: bigint; updatedAt: Date } | PublicationWrite | WithdrawalWrite;
 export interface CompanySeoRowAdapter {
   /** createAt != null inserts an all-publication-null row if absent. The row
    * lock, callback writes and commit/rollback MUST be one database transaction. */
@@ -49,6 +58,14 @@ export interface CompanySeoStore {
   reserveRefresh(domain: string, nowMs: number): Promise<string>;
   readByDomain(domain: string, nowMs: number): Promise<CompanySeoRead>;
   upsertSuccessful(input: { domain: string; generation: string; companyId: number | null; payload: CompanySeoSnapshotInput; nowMs: number }): Promise<"published" | "replay" | "stale" | "conflict">;
+  /**
+   * JOBS-refused-snapshot (owner, 28 Dec 2026): remove a stored copy a refusal has overtaken. The payload, its digest and
+   * the whole publication clock are cleared and the refresh generation advances, so a publish already in flight cannot
+   * put the rows back. What is left is the shell of a row that has gathered nothing, which is the truth: we hold no
+   * publishable evidence for this company. The payload format stays healthy-evidence-only - an unavailable document is
+   * derived on every read from the refusal itself, never stored. "absent" means there was no copy to withdraw.
+   */
+  withdraw(domain: string, nowMs: number): Promise<"withdrawn" | "absent">;
   listCurrent(afterDomain: string | null, limit: number, nowMs: number): Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }>;
   /** One query for a whole current set up to maxRows; null means the caller pages with listCurrent. */
   listCurrentBatch?(maxRows: number, nowMs: number): Promise<CompanySeoStoredSnapshot[] | null>;
@@ -149,6 +166,21 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
           checkedAt: new Date(payload.checkedAt), expiresAt: new Date(payload.validUntil), generatedAt: new Date(payload.generatedAt),
           contentLastmod: lastmod === null ? null : new Date(lastmod), updatedAt: new Date(nowMs) });
         return "published";
+      }));
+    },
+    async withdraw(domain, nowMs) {
+      validate(domain, nowMs);
+      return available(() => adapter.withLockedRow(domain, null, async (row, write) => {
+        if (!row) return "absent";
+        const result = inspect(row, domain, nowMs);
+        if (result.status === "corrupt") throw new CompanySeoStoreUnavailableError();
+        // Already a shell: nothing is published, so there is nothing to withdraw. Idempotent by design.
+        if (row.generation === null) return "absent";
+        const previous = BigInt(row.refreshGeneration);
+        await write({ companyId: null, generation: null, payload: null, digest: null, checkedAt: null, expiresAt: null,
+          generatedAt: null, contentLastmod: null, refreshGeneration: previous === MAX ? previous : previous + BigInt(1),
+          updatedAt: new Date(nowMs) });
+        return "withdrawn";
       }));
     },
     async listRefreshDue(limit, nowMs) {
