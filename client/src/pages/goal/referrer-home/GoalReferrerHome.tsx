@@ -298,6 +298,9 @@ export default function GoalReferrerHome() {
   const nowMs = Date.now();
   const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
   const company = view?.company ?? null;
+  // REFER-home-expiring-soon-truth: one shared truth state for both head-count cards, so a failed or unconfirmed
+  // waiting read never leaves "Expiring soon" printing a number beside the waiting card's dash or "Checking…".
+  const waitingCountState = view === null ? undefined : view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking";
   // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
   // load error and its retry that can never pass the session gate.
   const stepUpAccess = referrerAccess.status === "code_required"
@@ -371,10 +374,10 @@ export default function GoalReferrerHome() {
               <CountCard
                 label="Referral requests waiting"
                 value={view.waiting.length}
-                state={view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking"}
+                state={waitingCountState}
                 icon={<Inbox className="size-4" aria-hidden="true" />}
               />
-              <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
+              <CountCard label="Expiring soon" value={view.expiringSoon} state={waitingCountState} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
                   <GoalErrorState
