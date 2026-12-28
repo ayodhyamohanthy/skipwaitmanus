@@ -43,4 +43,4 @@
 
 ## Status
 
-- EXPLORE-sr-only-overflow: todo — registered by CEO review, ZCode DeepSeek · d243, 28 Dec 2026 — GoalButton sr-only anchor only.
+- EXPLORE-sr-only-overflow: in progress — DeepSeek V4.1 Flash 1214 · ea14 — 2026-12-28 — branch agent/queue/explore-sr-only-overflow
