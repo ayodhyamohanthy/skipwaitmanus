@@ -1,6 +1,6 @@
 # REFER-referral-proof-referrer-view: the shared /referral-proof page is seeker-only for a referrer
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6500.md) · `agent/queue/refer-referral-proof-referrer-view` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6600.md) · `agent/queue/refer-referral-proof-referrer-view` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer opens `/referral-proof` from the accepted conversation's "Share proof" link. The list shows their own "You referred" item, but the header says "A proof link shows a verified employee at the company referred you for a role", the empty state says "When a verified employee accepts your referral request, the referral appears here", and the page's one black commit "My referrals" goes to `/requests` — the seeker's "Get your referral requests answered." page, which is empty for a referrer.
 
@@ -46,4 +46,4 @@
 
 ## Status
 
-- REFER-referral-proof-referrer-view: todo — registered by CEO review (D-6500) — 2026-12-28.
+- REFER-referral-proof-referrer-view: todo — registered by CEO review (D-6600) — 2026-12-28.
