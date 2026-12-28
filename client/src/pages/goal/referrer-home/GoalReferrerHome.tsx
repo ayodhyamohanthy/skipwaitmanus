@@ -262,7 +262,9 @@ export default function GoalReferrerHome() {
   // HOME-unconfirmed-zero: a bundle already in hand when this page mounted was not read on this visit, whatever route it
   // arrived by, so its zero is unconfirmed. Anything the query updates after mount is a read this page can stand behind.
   const mountedAt = useRef(Date.now());
-  const readConfirmed = home.dataUpdatedAt > mountedAt.current;
+  // A prefetched bundle is unconfirmed however late it lands: it was assembled before the page mounted, so D-1440's one
+  // confirming read still has to happen for it. Anything else counts once the query has updated after mount.
+  const readConfirmed = home.dataUpdatedAt > mountedAt.current && home.data?.fromPrefetch !== true;
   // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
