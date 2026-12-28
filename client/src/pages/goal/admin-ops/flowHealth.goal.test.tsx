@@ -167,6 +167,16 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // D-1409 (ADMIN-decision-wording): the Decisions recorded count includes approve,
+  // review, pass and decline, so its detail names every action it counts.
+  it("names every action the Decisions recorded count includes (D-1409)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByText("Accepted, passed or declined, factually recorded.")).toBeTruthy();
+    expect(screen.queryByText("Approved or declined, factually recorded.")).toBeNull();
+  });
+
   // D-1406 (ADMIN-instrumentation-health-window): the panel says what period the three
   // instrumentation counts measured; an older answer without windowDays keeps today's sentence.
   it("states the instrumentation window when the answer carries windowDays (D-1406)", async () => {
@@ -807,7 +817,7 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
     // The 28-day baseline is still there with its own median, untouched.
     const baseline = screen.getByRole("heading", { level: 2, name: "Baseline" });
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
-    expect(screen.getByText("18 asks with an accept or pass.")).toBeTruthy();
+    expect(screen.getByText("18 asks with an accept, pass or decline.")).toBeTruthy();
     expect(baseline.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(calls(fetchMock, "company-response-time").map(call => call[0])).toEqual(["/api/admin/company-response-time"]);
     expect(new Headers((calls(fetchMock, "company-response-time")[0][1] as RequestInit).headers).get("authorization")).toBe("Bearer test-token");
