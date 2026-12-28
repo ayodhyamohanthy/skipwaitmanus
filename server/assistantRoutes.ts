@@ -20,7 +20,17 @@ import {
 import { AssistantPlanRequiredError, OpenAskSlotCapError } from "./planGates";
 import { readApprovalCosts } from "./assistantApprovalCost";
 import { approvalCostChangedMessage, approvalCostSchema, sameApprovalCost } from "../shared/assistantApprovalCost";
+import type { AssistantConnection, AssistantToken } from "../shared/assistant";
+import type { AgentAssistantActivityEvent } from "../shared/seekerAgents";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend } from "./agentSendApproval";
+
+/**
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person's own connected-assistants, token
+ * and activity response views, shared with the agent routes so both answer the same shapes.
+ */
+export const assistantConnectionsView = (connections: AssistantConnection[]) => ({ connections });
+export const assistantTokensView = (tokens: AssistantToken[]) => ({ tokens });
+export const assistantActivityView = (activity: AgentAssistantActivityEvent[]) => ({ activity });
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
 type EmailAddress = { emailAddress: string; verification?: { status?: string } | null };
@@ -113,7 +123,7 @@ export function registerAssistantRoutes(app: Express, deps: AssistantRouteDeps) 
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to see your assistants" });
       res.set("Cache-Control", "private, no-store");
-      res.json({ connections: await listConnections(identity.account.id) });
+      res.json(assistantConnectionsView(await listConnections(identity.account.id)));
     } catch { res.status(500).json({ error: "We could not load your assistants" }); }
   });
 
@@ -150,7 +160,7 @@ export function registerAssistantRoutes(app: Express, deps: AssistantRouteDeps) 
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to see your tokens" });
       res.set("Cache-Control", "private, no-store");
-      res.json({ tokens: await listTokens(identity.account.id) });
+      res.json(assistantTokensView(await listTokens(identity.account.id)));
     } catch { res.status(500).json({ error: "We could not load your tokens" }); }
   });
 
@@ -275,7 +285,7 @@ export function registerAssistantRoutes(app: Express, deps: AssistantRouteDeps) 
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to see assistant activity" });
       res.set("Cache-Control", "private, no-store");
-      res.json({ activity: await listActivity(identity.account.id) });
+      res.json(assistantActivityView(await listActivity(identity.account.id)));
     } catch { res.status(500).json({ error: "We could not load assistant activity" }); }
   });
 

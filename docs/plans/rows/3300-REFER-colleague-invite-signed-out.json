@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-colleague-invite-signed-out",
   "branch": "agent/queue/refer-colleague-invite-signed-out-20261228",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2901",
   "dependsOn": [],
   "epic": "ROADMAP",

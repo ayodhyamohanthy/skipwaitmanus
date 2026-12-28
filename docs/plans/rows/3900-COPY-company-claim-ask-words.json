@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-company-claim-ask-words",
   "branch": "agent/queue/copy-company-claim-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3700",
   "dependsOn": [],
   "epic": "ROADMAP",

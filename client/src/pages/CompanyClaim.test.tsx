@@ -97,6 +97,29 @@ describe("company access UI", () => {
     render(<CompanyClaim />); await screen.findAllByText("Not enough data yet");
     expect(screen.queryByText("Asks answered")).toBeNull(); expect(screen.queryByText("Employees verified")).toBeNull();
   });
+  // D-180 (COPY-company-claim-ask-words, D-3700): the claim page uses the public "referral request" noun,
+  // never the internal "ask" unit in its visible copy.
+  it("uses referral wording on the claim page and none of the old ask nouns", () => {
+    state.signed = false;
+    render(<CompanyClaim />);
+    expect(screen.getByText("See how referral requests for your company actually move - and give your employees a warmer way to help people in.")).toBeTruthy();
+    expect(screen.getByText("Referral requests answered, usual first-reply time, referrers inside - company totals only, this month.")).toBeTruthy();
+    const text = document.body.textContent ?? "";
+    for (const old of [/asks answered/i, /referral asks/i, /answered asks/i, /asks and chats/i]) expect(text).not.toMatch(old);
+    expect(text).toMatch(/referral requests? answered/i);
+  });
+
+  it("labels the dashboard answered figure Referral requests answered and uses referral wording for the signal and people notes", async () => {
+    state.dashboard = true;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "shown", answeredThisMonth: 4, usualFirstReplyDays: 2, referrersInside: 3 } }) })));
+    render(<CompanyClaim />);
+    expect((await screen.findAllByText("Referral requests answered")).length).toBeGreaterThan(0);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Referral requests answered");
+    expect(text).toMatch(/answered referral requests/);
+    for (const old of [/asks answered/i, /referral asks/i, /answered asks/i, /asks and chats/i]) expect(text).not.toMatch(old);
+  });
+
   it("gives /company/claim its own tab title, description and canonical after hydration", () => {
     render(<CompanyClaim />);
     expect(document.title).toBe("Claim your company · skipwait.me");
