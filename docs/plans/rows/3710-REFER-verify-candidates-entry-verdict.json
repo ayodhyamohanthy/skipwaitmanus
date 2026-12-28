@@ -1,13 +1,13 @@
 {
   "id": "REFER-verify-candidates-entry-verdict",
-  "title": "The /verify done panel renders the candidate-search entry for every verified account — VerifiedResult mounts <FindCandidatesEntry className=\"mt-4\" getToken={fetchToken} /> (GoalVerify.tsx:172) with the default available = true (FindCandidates.tsx:168-170), so an ineligible verified account (operator/sandbox/unlisted/hidden company, suspended, or a failed availability read) sees 'Find people who want a referral at your company.' and 'Find candidates', fires GET /api/referrer-search/aggregate which answers 403 'Verify your work email to see candidates.' (referrerSearchRoutes.ts:62,207), and lands on /referrer/find-candidates where the search answers the same 403 and the page shows 'We couldn’t load candidates' / 'Verify your work email to see candidates.' right after verifying — while /referrer-home already gates the same entry on the server's referrerSearchAvailable verdict (GoalReferrerHome.tsx:486-489, BUG-3347); read the verdict on the done panel and pass available to FindCandidatesEntry, and show a truthful unavailable state on /referrer/find-candidates instead of the 403 verify message, with red-first tests (D-3501, D-064, D-460, D-526, D-153, D-437)",
+  "title": "The /verify done panel renders the candidate-search entry for every verified account — VerifiedResult mounts <FindCandidatesEntry className=\"mt-4\" getToken={fetchToken} /> (GoalVerify.tsx:172) with the default available = true (FindCandidates.tsx:168-170), so an ineligible verified account (operator/sandbox/unlisted/hidden company, suspended, or a failed availability read) sees 'Find people who want a referral at your company.' and 'Find candidates', fires GET /api/referrer-search/aggregate which answers 403 'Verify your work email to see candidates.' (referrerSearchRoutes.ts:62,207), and lands on /referrer/find-candidates where the search answers the same 403 and the page shows 'We couldn’t load candidates' / 'Verify your work email to see candidates.' right after verifying — while /referrer-home already gates the same entry on the server's referrerSearchAvailable verdict (GoalReferrerHome.tsx:486-489, BUG-3347); read the verdict on the done panel and pass available to FindCandidatesEntry, and show a truthful unavailable state on /referrer/find-candidates instead of the 403 verify message, with red-first tests (D-3701, D-064, D-460, D-526, D-153, D-437)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-verify-candidates-entry-verdict.md",
   "tier": 2,
   "lane": "refer-verify-candidates-entry-verdict",
   "branch": "agent/queue/refer-verify-candidates-entry-verdict",
   "status": "todo",
-  "syncedTo": "D-3501",
+  "syncedTo": "D-3701",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

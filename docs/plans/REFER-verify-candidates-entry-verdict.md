@@ -1,6 +1,6 @@
 # REFER-verify-candidates-entry-verdict: the /verify done panel offers candidate search to accounts the server says cannot use it
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-3501.md) · `agent/queue/refer-verify-candidates-entry-verdict` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-3701.md) · `agent/queue/refer-verify-candidates-entry-verdict` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A person verifies their work email at their company and lands on the done panel. It offers "Find people who want a referral at your company." and a "Find candidates" button. They tap it and the page says "We couldn’t load candidates" / "Verify your work email to see candidates." — right after they verified. The home page already hides this entry for accounts the server says cannot use candidate search; the done panel and the search page do not.
 
