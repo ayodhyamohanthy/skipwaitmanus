@@ -19,8 +19,9 @@ import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView
 import { captureServerError } from "./sentry";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
 import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
-import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, SELF_SERVE_DELETE_CONFIRMATION, privacyDeclineRequestSchema, privacyReviewResponseSchema, selfServeDeletionRequestSchema, selfServeErasureResultSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
+import { selfServeDeleteAccountWithDb, type SelfServeDeletionOutcome } from "./selfServeErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -28,6 +29,7 @@ import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "./otpPolicy";
 import { isPassReasonCode, passReasonSeekerLabel } from "../shared/passReasons";
 import { randomUUID } from "node:crypto";
 import { resolveTrustedClientIp } from "./_core/trustedClientIp";
+import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { requestIp } from "./_core/passwordLimits";
 import { answerCodeLimit } from "./_core/otpCheckAnswer";
 import type { OtpVerifyResult } from "./workEmailOtp";
@@ -70,7 +72,7 @@ import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
 import { creditLedgerQuerySchema, creditLedgerResponseSchema, type CreditLedgerEntry } from "../shared/creditLedger";
 import type { ReferrerAccessResponse } from "../shared/referrerAccess";
-import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
@@ -204,6 +206,8 @@ export type PrivateReferralRouteDeps = {
   referredDeadlineEnabled?: boolean;
   lapseReferredTx: (tx: any, requestId: number, nowMs: number) => Promise<{ lapsed: boolean; reason?: string }>;
   getClaimedCompanyReferralDetail: (userId: number, requestId: number) => Promise<({ attachments: Attachment[] } & Record<string, unknown>) | undefined>;
+  /** REFER-claimed-review-passed-state (D-4250): this account's own pass row on a request; only whether it is still open. */
+  getReferrerPassedRequestState?: (userId: number, requestId: number) => Promise<{ stillOpen: boolean } | undefined>;
   reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string }>;
   oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; declineMessage?: string; revision?: number; replayed?: boolean; reopened?: boolean; vouchBasis?: VouchBasis | null }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
@@ -290,6 +294,8 @@ export type PrivateReferralRouteDeps = {
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
+  /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
+  selfServeDeleteAccount?: (input: { userId: number }) => Promise<SelfServeDeletionOutcome>;
   listNotifications?: (userId: number) => Promise<PrivateNotification[]>;
   markNotificationRead?: (userId: number, notificationId: number) => Promise<{ success: boolean }>;
   listRequiresReviewPayments?: (limit?: number) => Promise<unknown[]>;
@@ -477,7 +483,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   app.use(async (req, res, next) => {
     if (!workflowPrefixes.some(prefix => req.path === prefix || req.path.startsWith(`${prefix}/`))) return next();
     const startedAt = Date.now();
-    const identity = await deps.resolveIdentity(req).catch(() => undefined);
+    // The session gate runs before this router and already resolved the identity for a route it guards; reuse it.
+    const gated = res.locals[REFERRER_GATE_IDENTITY_LOCAL] as Awaited<ReturnType<typeof deps.resolveIdentity>> | undefined;
+    const identity = gated ?? await deps.resolveIdentity(req).catch(() => undefined);
     if (!identity) return next();
     const route = normalizedWorkflowRoute(req.path);
     res.once("finish", () => {
@@ -977,6 +985,35 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(privacyRequest.alreadyRequested ? 200 : 201).json({ request: privacyRequest });
     } catch { res.status(500).json({ error: "We could not create your account deletion request" }); }
   });
+  app.post("/api/privacy/account/delete", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to delete your account" });
+      const parsed = selfServeDeletionRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: `Type ${SELF_SERVE_DELETE_CONFIRMATION} to confirm account deletion.` });
+      const outcome = deps.selfServeDeleteAccount
+        ? await deps.selfServeDeleteAccount({ userId: identity.account.id })
+        : await selfServeDeleteAccountWithDb({ userId: identity.account.id }, { sendEmail: deps.sendEmail, record: entry => record(entry) });
+      if (outcome.outcome === "deleted") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_completed", outcome: "success", resourceType: "privacy_request", metadata: {} });
+        return res.set("Cache-Control", "private, no-store").json(selfServeErasureResultSchema.parse({ deleted: true }));
+      }
+      if (outcome.outcome === "blocked") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_paused", outcome: "failure", resourceType: "privacy_request", metadata: { block: outcome.block } });
+        return res.status(409).json({ code: "deletion_paused", error: outcome.message });
+      }
+      if (outcome.outcome === "founder_refused") {
+        record({ actorUserId: identity.account.id, action: "privacy.self_erasure_refused", outcome: "failure", resourceType: "privacy_request", metadata: { reason: "founder" } });
+        return res.status(403).json({ error: "This account cannot be deleted here. Contact support@skipwait.me." });
+      }
+      record({ actorUserId: identity.account.id, action: "privacy.self_erasure_incomplete", outcome: "failure", resourceType: "privacy_request", metadata: { failedStep: outcome.failedStep ?? "none", reason: outcome.reason ?? "none" } });
+      captureServerError(new Error("Self-serve account deletion incomplete"), { route: "POST /api/privacy/account/delete", failedStep: outcome.failedStep, reason: outcome.reason });
+      return res.status(500).json({ code: "deletion_incomplete", error: "We could not finish deleting your account. Your request is saved for our team to complete. Contact support@skipwait.me." });
+    } catch (error) {
+      captureServerError(error, { route: "POST /api/privacy/account/delete" });
+      return res.status(500).json({ error: "We could not delete your account. Try again, or contact support@skipwait.me." });
+    }
+  });
   app.post("/api/work-email/otp/send", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
@@ -1437,9 +1474,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(/not in your account/i.test(message) ? 404 : 500).json({ error: message });
     }
   });
-  const loadAccess = async (userId: number): Promise<ReferrerAccessResponse> => {
+  const loadAccess = async (userId: number, mark?: TimingMark): Promise<ReferrerAccessResponse> => {
+    const profileStarted = performance.now();
     const access = await deps.getVerifiedWorkEmailAccess?.(userId);
+    mark?.("profile", performance.now() - profileStarted);
+    const directoryStarted = performance.now();
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
+    if (access) mark?.("directory", performance.now() - directoryStarted);
     return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
@@ -1456,14 +1497,23 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
-      const identity = await deps.resolveIdentity(req);
+      // The session gate resolved this identity for the same request; resolving it again cost a second session and
+      // user read per access check (Sentry names both). Fall back to resolving only when no gate ran.
+      const gated = res.locals[REFERRER_GATE_IDENTITY_LOCAL] as Awaited<ReturnType<typeof deps.resolveIdentity>> | undefined;
+      const identity = gated ?? await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
-      const body = await loadAccess(identity.account.id);
+      // PERF-company-access-2s: the steps below answer on the Server-Timing header (app;dur + one entry each) so a
+      // device run says which one holds the 2.2 s. Timing only: the reads and their order are unchanged.
+      const accessStarted = performance.now();
+      const body = await loadAccess(identity.account.id, timingMarksFor(res));
+      markTiming(res, "access-total", performance.now() - accessStarted);
       // BUG-3154/BUG-3347: only the home's separate-endpoint fallback asks for the availability verdicts.
+      const availabilityStarted = performance.now();
       const [openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         req.query.openReferrals === "1" && body.verifiedCompanyAccess ? openReferralsAvailableFor(body) : Promise.resolve(undefined),
         req.query.referrerSearch === "1" && body.verifiedCompanyAccess ? referrerSearchAvailableFor(identity.account.id, body) : Promise.resolve(undefined),
       ]);
+      if (req.query.openReferrals === "1" || req.query.referrerSearch === "1") markTiming(res, "availability", performance.now() - availabilityStarted);
       // D-057 §0b.5: the session gate (installed before this router) leaves its answer for this request.
       const sessionPasses: unknown = res.locals[REFERRER_SESSION_LOCAL];
       const extras = {
@@ -1479,9 +1529,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const readInboxList = async (scope: "new" | "completed") => {
         try { return await loadInbox(identity.account.id, scope); } catch { return null; }
       };
+      const inboxStarted = performance.now();
       const [inboxNew, inboxCompleted] = inboxWanted && body.verifiedCompanyAccess && sessionPasses === true
         ? await Promise.all([readInboxList("new"), readInboxList("completed")])
         : [null, null];
+      if (inboxWanted) markTiming(res, "inbox", performance.now() - inboxStarted);
       res.set("Cache-Control", "private, no-store");
       res.json({
         ...body, ...extras,
@@ -2219,7 +2271,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!Number.isInteger(requestId) || requestId <= 0) return res.status(400).json({ error: "Invalid referral request" });
       if (await isRequestBlocked(identity.account.id, requestId)) return blockedThreadDeny(identity.account.id, requestId, res);
       const request = await deps.getClaimedCompanyReferralDetail(identity.account.id, requestId);
-      if (!request) return res.status(404).json({ error: "This private request is not assigned to your verified employee account" });
+      if (!request) {
+        // REFER-claimed-review-passed-state (D-4250): only the account whose own pass row names this request
+        // gets its passed state back; every other missing, other-account, blocked or unverified case stays 404.
+        const passed = await deps.getReferrerPassedRequestState?.(identity.account.id, requestId);
+        if (passed) { res.set("Cache-Control", "private, no-store"); return res.json({ request: null, passedByYou: true, stillOpen: passed.stillOpen }); }
+        return res.status(404).json({ error: "This private request is not assigned to your verified employee account" });
+      }
       // D-019(e): an explicit allow-list; before acceptance no seeker name and no file names, ids or links.
       const built = buildClaimedAskDetailView(request);
       if (!built.ok) { captureServerError(built.error, { route: "GET /api/company-referrals/:requestId", requestId }); return res.status(500).json({ error: "We could not load this private referral request" }); }

@@ -150,7 +150,7 @@ describe("Landed journey (live data)", () => {
     await waitFor(() => expect(sent[0]).toMatchObject({ referralRequestId: 12, payForward: "yes" }));
     expect(await screen.findByRole("heading", { name: "Welcome to the other side of the door." })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Close my other referral requests" }).getAttribute("href")).toBe("/requests");
-    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Flanded");
   });
 
   it("offers an honest done state for the later choice", async () => {

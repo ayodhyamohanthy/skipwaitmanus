@@ -1212,6 +1212,14 @@ export const AGENT_ERROR = {
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
   shareCardScope: "This agent cannot manage your win share link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): changing the person's public referrals link needs the `send` scope. */
+  wallLinkScope: "This agent cannot change your public link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the body is not the strict public-link settings shape. */
+  wallLinkInvalid: "Check your public link settings and try again",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the person has no verified work email, so there is no public link to manage. */
+  wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
+  /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
+  wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
@@ -1368,6 +1376,14 @@ export const AGENT_ERROR = {
   pushStaleGeneration: "These notification settings changed. Read them again and retry.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the same operationId was already used for different settings. */
   pushOperationConflict: "This operation was already used for different settings",
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the connection is not one of the grant owner's own connected assistants (the person route's own 404 sentence). */
+  assistantConnectionNotFound: "This assistant is not connected to your account",
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the token is not one of the grant owner's own personal API tokens (the person route's own 404 sentence). */
+  assistantTokenNotFound: "This token is not in your account",
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): disconnecting an assistant or revoking a personal API token needs the `send` scope. */
+  assistantScope: "This agent cannot manage your connected assistants",
+  /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
+  assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
   pushSubscriptionOffInvalid: "Check the notification settings and try again",
 } as const;
@@ -1392,3 +1408,66 @@ export const agentPushSettingsResponseSchema = z.strictObject({
   subscriptions: z.array(agentPushSubscriptionSummarySchema),
 });
 export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;
+
+/**
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as
+ * the agent route answers them — the same fields the person's /assistants page shows (id, provider,
+ * appName, scopes, status, lastUsedAt, connectedAt). Never another account's row.
+ */
+export const agentAssistantConnectionSchema = z.strictObject({
+  id: z.number().int().positive(),
+  provider: z.enum(["chatgpt", "claude", "custom"]),
+  appName: z.string(),
+  scopes: z.array(z.string()),
+  status: z.enum(["connected", "declined", "expired", "revoked"]),
+  lastUsedAt: z.string().nullable(),
+  connectedAt: z.string(),
+});
+export type AgentAssistantConnection = z.infer<typeof agentAssistantConnectionSchema>;
+export const agentAssistantConnectionsResponseSchema = z.strictObject({
+  connections: z.array(agentAssistantConnectionSchema),
+});
+export type AgentAssistantConnectionsResponse = z.infer<typeof agentAssistantConnectionsResponseSchema>;
+
+/**
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own personal API tokens as
+ * the agent route answers them — id, name, prefix, lastUsedAt and createdAt only. The plaintext
+ * token is shown once when created in the person's own session and never appears in a read.
+ */
+export const agentAssistantTokenSchema = z.strictObject({
+  id: z.number().int().positive(),
+  name: z.string(),
+  prefix: z.string(),
+  lastUsedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AgentAssistantToken = z.infer<typeof agentAssistantTokenSchema>;
+export const agentAssistantTokensResponseSchema = z.strictObject({
+  tokens: z.array(agentAssistantTokenSchema),
+});
+export type AgentAssistantTokensResponse = z.infer<typeof agentAssistantTokensResponseSchema>;
+
+/**
+ * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own assistant activity as
+ * the agent route answers it — the same whitelist the person's /api/assistants/activity route
+ * returns (action, outcome, resourceType, metadata, createdAt), newest first, own rows only.
+ */
+export const agentAssistantActivityEventSchema = z.strictObject({
+  action: z.string(),
+  outcome: z.enum(["success", "failure", "denied"]),
+  resourceType: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+export type AgentAssistantActivityEvent = z.infer<typeof agentAssistantActivityEventSchema>;
+export const agentAssistantActivityResponseSchema = z.strictObject({
+  activity: z.array(agentAssistantActivityEventSchema),
+});
+export type AgentAssistantActivityResponse = z.infer<typeof agentAssistantActivityResponseSchema>;
+
+/** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the person route's own disconnect/revoke result. */
+export const agentAssistantRevokedResponseSchema = z.strictObject({
+  revoked: z.literal(true),
+  id: z.number().int().positive(),
+});
+export type AgentAssistantRevokedResponse = z.infer<typeof agentAssistantRevokedResponseSchema>;

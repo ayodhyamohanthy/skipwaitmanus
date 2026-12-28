@@ -216,6 +216,8 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   it("records a private pass on goal controls without a second black action", () => {
     render(<DecisionRecorded decision="passed" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
     expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
@@ -255,6 +257,41 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   });
 });
 
+
+// D-4700 (D-038-A): the claimed review page shows the same 48-hour decision deadline the queue shows for the
+// viewer's own claim or allocation, and renders nothing when the server sends no valid deadline.
+describe("decision deadline on the claimed review (D-4700)", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+  it("a pending request with a deadline 30 hours ahead shows the queue's line", () => {
+    renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(30), attachments: [] });
+    expect(screen.getByText("Decide within 30 hours")).toBeTruthy();
+  });
+
+  it("uses the queue's singular and due-now wording", () => {
+    const { changeRequest } = renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(1), attachments: [] });
+    expect(screen.getByText("Decide within 1 hour")).toBeTruthy();
+    changeRequest({ ...base, status: "pending", decisionDueAt: hoursFromNow(-1), attachments: [] });
+    expect(screen.getByText("Decision due now")).toBeTruthy();
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["invalid", "not-a-date"],
+  ])("renders no deadline when decisionDueAt is %s", (_label, decisionDueAt) => {
+    renderReview({ ...base, status: "pending", ...(decisionDueAt === undefined ? {} : { decisionDueAt }), attachments: [] });
+    expect(screen.queryByText(/Decide within/)).toBeNull();
+    expect(screen.queryByText(/Decision due/)).toBeNull();
+  });
+
+  it("renders no deadline once the request is accepted", () => {
+    renderReview({ ...base, status: "approved", candidateName: "Asha R.", decisionDueAt: hoursFromNow(30), attachments: [] });
+    expect(screen.queryByText(/Decide within/)).toBeNull();
+    expect(screen.queryByText(/Decision due/)).toBeNull();
+  });
+});
 
 // REFER-handoff (D-556, D-577): the claimed review surface mounts the one-line hand-off panel
 // only while the switch is on; handing off needs the colleague's exact work email and one line

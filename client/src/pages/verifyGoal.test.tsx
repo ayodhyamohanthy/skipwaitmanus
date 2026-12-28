@@ -46,6 +46,8 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.
+    if (path === "/api/company-referrals/access?referrerSearch=1") return asResponse(ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", referrerSearchAvailable: true }));
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));

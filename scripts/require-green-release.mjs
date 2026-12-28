@@ -41,6 +41,9 @@
 // --once never waits for CI: anything but green refuses at once. A GitHub API error (including a
 // malformed response) is the one thing it retries, like the waiting gate does: at most 5 attempts in a
 // row, RELEASE_GATE_INTERVAL_SECONDS apart (about 10 minutes at the default), then it refuses.
+// A spent GitHub rate limit is an answer, not a hiccup (D-5200): the client carries the HTTP status and the
+// reset time on its error, the gate stops in one evaluation when the reset is beyond its remaining budget,
+// and waits to the reset once (through the same clock) when the reset is inside it.
 //
 // --recovery (#751) is the one deliberate exception to the last rule, for rollback.yml run from
 // main: production may move back to an older commit, chosen on purpose. Everything else holds:
@@ -1169,6 +1172,7 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
   if (problem) return { ok: false, reason: problem };
   const start = now();
   let errors = 0;
+  let waitedForReset = false;
   for (;;) {
     let verdict;
     try {
@@ -1181,7 +1185,24 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
       // refuses to re-send a 403, but this loop then re-ran the whole evaluation up to five times - which is how one
       // exhausted installation budget turned into "5 attempts in a row" and cost four more evaluations per gate.
       const status = error?.status;
-      if (status === 403 || status === 429) return { ok: false, reason: `${verdict.reason} (rate limited: not retried)` };
+      if (status === 403 || status === 429) {
+        const resetAt = typeof error?.resetAt === "number" && Number.isFinite(error.resetAt) ? error.resetAt : null;
+        const resetsAt = resetAt === null ? null : new Date(resetAt).toISOString();
+        const rateLimited = `${verdict.reason} (rate limited: not retried)`;
+        if (resetsAt === null) return { ok: false, reason: rateLimited };
+        // DEPLOY-gate-limit-status (28 Dec 2026, D-5200): a reset inside the gate's remaining wait budget is worth
+        // waiting for - sleep straight to it (through the same clock the gate waits on) and evaluate once more. A
+        // reset beyond the budget, or a spent limit still there after that one wait, refuses at once and names it.
+        const waitMs = Math.max(0, resetAt - now());
+        const budgetLeft = timeoutMs - (now() - start);
+        if (!waitedForReset && waitMs <= budgetLeft) {
+          waitedForReset = true;
+          log(`waiting: ${verdict.reason}; the limit resets at ${resetsAt}`);
+          await sleep(waitMs);
+          continue;
+        }
+        return { ok: false, reason: `${rateLimited}${verdict.reason.includes(resetsAt) ? "" : `; the limit resets at ${resetsAt}`}` };
+      }
       if (errors >= MAX_API_ERRORS) return { ok: false, reason: `${verdict.reason} (${errors} attempts in a row)` };
     }
     if (verdict.state === "green") return { ok: true, reason: verdict.reason };
@@ -1225,7 +1246,51 @@ const READ_BACKOFF_MS = [250, 1_000];
 // a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
 const retryable = status => status === undefined || status === 429 || status >= 500;
 
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+/**
+ * RELEASE-403-two-things (owner, 28 Dec 2026): a 403 is either a spent installation limit or a missing permission, and
+ * only the first clears on a reset. Tonight we had two 403s on /compare in the same hour from two different identities -
+ * a token with 4,171 reads left and the gate with none - and the refusal line could not tell them apart, so the reader
+ * is named and the body's own message decides which of the two it is.
+ */
+export function describeGitHubFailure({ status, message, headers, reader, path }) {
+  const header = name => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+  const remaining = header("x-ratelimit-remaining");
+  const reset = header("x-ratelimit-reset");
+  const body = typeof message === "string" ? message.trim() : "";
+  const exhausted = /rate limit/i.test(body) || remaining === "0";
+  if (status !== 403 && status !== 429) return `HTTP ${status} for ${path} as ${reader}${body ? ` (${body.slice(0, 160)})` : ""}`;
+  if (exhausted) {
+    const resetsAt = reset && /^\d+$/.test(reset) ? new Date(Number(reset) * 1000).toISOString() : null;
+    return `HTTP ${status} for ${path} as ${reader}: the limit is exhausted${resetsAt ? `, it resets at ${resetsAt}` : ""}${remaining !== null ? ` (x-ratelimit-remaining ${remaining})` : ""}`;
+  }
+  return `HTTP ${status} for ${path} as ${reader}: permission denied, not a limit${body ? ` (${body.slice(0, 160)})` : ""}`;
+}
+
+/**
+ * DEPLOY-gate-limit-status (28 Dec 2026, D-5200): the reset a spent GitHub limit names, in epoch milliseconds,
+ * or null. A rate-limit answer names it in x-ratelimit-reset (epoch seconds) or occasionally in its body; a
+ * permission 403 names none. The gate needs this time to decide between waiting for the reset and refusing.
+ */
+export function limitResetTime({ status, message, headers } = {}) {
+  if (status !== 403 && status !== 429) return null;
+  const header = name => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+  const body = typeof message === "string" ? message : "";
+  const exhausted = status === 429 || /rate limit/i.test(body) || header("x-ratelimit-remaining") === "0";
+  if (!exhausted) return null;
+  const reset = header("x-ratelimit-reset");
+  if (typeof reset === "string" && /^\d+$/.test(reset.trim())) {
+    const ms = Number(reset.trim()) * 1000;
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  const named = /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\b/.exec(body);
+  if (named) {
+    const ms = Date.parse(named[1]);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return null;
+}
+
+export function gitHubClient({ apiUrl, repo, token, reader = "the Actions installation token", fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const url = path => `${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`;
   const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) };
   // RELEASE-gate-api-budget (28 Dec 2026): the gate asks the same compare question more than once in one process -
@@ -1239,7 +1304,17 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
   const once = async (path, missingOk) => {
     const res = await fetchImpl(url(path), { headers, signal: AbortSignal.timeout(20_000) });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
+    if (!res.ok) {
+      // The body and the headers are what separate a spent limit from a missing permission; both are read before the
+      // response is thrown away, and the reader is named because two identities can 403 the same endpoint in one hour.
+      let message = "";
+      try { message = (await res.text()).slice(0, 400); } catch { message = ""; }
+      const described = describeGitHubFailure({ status: res.status, message, headers: res.headers, reader, path: path.split("?")[0] });
+      // DEPLOY-gate-limit-status (D-5200): the reset time rides on the error with the HTTP status, so the gate can
+      // wait for it once when it is close instead of refusing the deploy minutes before the limit clears.
+      const resetAt = limitResetTime({ status: res.status, message, headers: res.headers });
+      throw Object.assign(new Error(described), { status: res.status, ...(resetAt === null ? {} : { resetAt }) });
+    }
     return res.json();
   };
   const get = async (path, { missingOk = false } = {}) => {
@@ -1258,7 +1333,14 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
       }
     }
     const why = last instanceof Error ? last.message : String(last);
-    throw new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`);
+    // DEPLOY-gate-limit-status (D-5200): the status and reset time must survive the bounded-attempt wrapper, or the
+    // gate cannot tell a spent limit from a transient error and re-evaluates the whole release up to five times.
+    const status = last?.status;
+    const resetAt = last?.resetAt;
+    throw Object.assign(new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`), {
+      ...(typeof status === "number" ? { status } : {}),
+      ...(typeof resetAt === "number" && Number.isFinite(resetAt) ? { resetAt } : {}),
+    });
   };
   return {
     async compare(base, head) {

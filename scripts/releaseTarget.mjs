@@ -107,11 +107,45 @@ export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES, ex
 }
 
 /**
+ * RELEASE-head-first (28 Dec 2026): main's head is the target almost every time, and reading it first costs one list
+ * read plus the head's own runs instead of building a 25-candidate list and walking it. On 28 Dec the walk hit its
+ * 90-second budget after 17 of 25 candidates because the API pool was exhausted, and production stayed pinned at
+ * 66e0c00c5 with nothing wrong with the code. This is the fast path only: when head does not qualify, the walk below
+ * runs exactly as it did, with the same cap and the same budget, because head-only would turn "the newest commit has
+ * a red check" into "nothing deploys until someone fixes it".
+ */
+async function headTarget({ gh, deployed, isAncestor }) {
+  const newest = (await gh.recentMainRuns(1)).filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)[0];
+  if (!newest) return null;
+  const sha = newest.head_sha;
+  if (sha === deployed) return { target: sha, gap: [], nothingOwed: true };
+  if (!isAncestor(deployed, sha)) return null;
+  const own = (await gh.ciRunsOf(sha)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request");
+  if (!own.some(r => r.status === "completed" && r.conclusion === "success")) return null;
+  const evidence = await journeyEvidence({ gh, sha });
+  if (!evidence.qualified) return null;
+  return { target: sha, gap: [], run: runLabel(evidence.run) };
+}
+
+/**
  * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
  * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
  */
 export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP, budgetMs = WALK_BUDGET_MS, now = Date.now }) {
   if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
+  // Count what this costs. A walk that runs out of time should say how much it spent, not only what it never reached:
+  // on 28 Dec the message named the symptom and left the cause to be inferred from a separate rate-limit measurement.
+  let reads = 0;
+  const counted = new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function") return value;
+      return (...args) => { reads += 1; return value.apply(target, args); };
+    },
+  });
+  gh = counted;
+  const head = await headTarget({ gh, deployed, isAncestor });
+  if (head) return head;
   const green = (await gh.greenMainRuns(cap))
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
     .sort((a, b) => b.id - a.id)
@@ -149,7 +183,16 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     }
     if (candidate.green) {
       const evidence = await journeyEvidence({ gh, sha });
-      if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+      // RELEASE-walk-cost-is-visible (owner, 28 Dec 2026): the truncation message already counts its reads, so a
+      // walk that stops inside its budget says nothing about how close it was - and 65 s of a 90 s budget on a
+      // quiet pool is the warning, not the truncation that comes after it. The successful walk reports the same
+      // numbers the truncation would.
+      if (evidence.qualified) {
+        return {
+          target: sha, gap, run: runLabel(evidence.run),
+          walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+        };
+      }
       gap.push({ sha, why: evidence.why });
       continue;
     }
@@ -161,7 +204,12 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       continue;
     }
     const evidence = await sameTreePrEvidence({ gh, sha, expired });
-    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run), sameTree: true };
+    if (evidence.qualified) {
+      return {
+        target: sha, gap, run: runLabel(evidence.run), sameTree: true,
+        walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+      };
+    }
     gap.push({ sha, why: evidence.why });
   }
   // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
@@ -170,7 +218,7 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     return {
       target: null,
       gap: [...gap, ...unreached.map(c => ({ sha: c.sha, why: `not reached: the walk stopped at its ${Math.round(budgetMs / 1000)}s budget` }))],
-      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"}; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
+      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"} and ${reads} GitHub reads; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
       budgetExhausted: true,
     };
   }
@@ -218,6 +266,10 @@ async function main() {
   // The human lines go to stderr, where they still land in the run log.
   const lines = targetLines(result);
   console.log(lines.stdout);
+  if (result.walk) {
+    const { examined, candidates, reads, elapsedMs, budgetMs: budget } = result.walk;
+    console.error(`deploy walk: examined ${examined} of ${candidates} candidate${candidates === 1 ? "" : "s"} in ${reads} GitHub reads and ${(elapsedMs / 1000).toFixed(1)}s of its ${Math.round(budget / 1000)}s budget`);
+  }
   for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");

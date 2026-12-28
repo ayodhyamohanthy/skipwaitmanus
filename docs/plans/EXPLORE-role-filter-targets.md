@@ -46,4 +46,6 @@
 
 ## Status
 
+- EXPLORE-role-filter-targets: in progress — ZCode DeepSeek · bb50 — 2026-12-28 — branch agent/queue/explore-role-filter-targets
+- EXPLORE-role-filter-targets: done — 203423be5 — ZCode DeepSeek · bb50 — 2026-12-28 — branch agent/queue/explore-role-filter-targets; `ExploreCompany.tsx` gives the `Filter roles` input `max-gdesk:min-h-11` and `Clear filter` `max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center` (labels, roles, handlers, sentence and desktop boxes unchanged); red-first `explore.test.tsx` 1 failed / 90 before (missing `max-gdesk:min-h-11`) then 90/90 pass; `pnpm check`, `design-token-audit`, `lint-deploy-migrations`, `check-deploy-triggers` and `pnpm build` pass; full local vitest 34,747 passed / 71 skipped / 8 failed in unrelated pre-existing or load-dependent files (the 4 failing in isolation are byte-identical to origin/main: branchHygiene, requireGreenRelease drift from #6506, syncClone, syncTidy; the other 4 pass in isolation); Vite fixture probe at 390x844: `Filter roles` 358x44, `Clear filter` 66.5x44, 0 interactive targets under 44x44 on the page (was 2); 1280x900 unchanged (896x38, 66.5x20); live readback after deploy unverified.
 - EXPLORE-role-filter-targets: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d02a — 2026-12-28 — branch docs/ceo-review-explore-role-filter-targets-20261228

@@ -361,7 +361,8 @@ export default function GoalEmailReviewAction() {
   if (state === "error") {
     return (
       <GoalFrame>
-        <h1 className="text-g-display">Review link unavailable</h1>
+        {/* REFER-email-review-decision-error-title (D-3101): a failed decision names itself; the link itself loaded. */}
+        <h1 className="text-g-display">{decisionFailed ? "We could not record your decision" : "Review link unavailable"}</h1>
         <p role="alert" className="mt-2 flex items-center gap-2 text-g-small text-g-ink">
           <X className="h-4 w-4 shrink-0" aria-hidden="true" />
           {error}

@@ -24,7 +24,16 @@ type ViewableAttachment = ClaimedAttachment & { id: string | number; fileName: s
 const isViewable = (attachment: ClaimedAttachment): attachment is ViewableAttachment => attachment.id !== undefined && Boolean(attachment.fileName && attachment.url);
 /** Named (accepted) but unlinked: access has ended, which is not the same as "ready after acceptance". */
 const isAccessEnded = (attachment: ClaimedAttachment) => Boolean(attachment.fileName) && !attachment.url;
-export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; candidateMessage?: string | null; attachments: ClaimedAttachment[] };
+export type ClaimedCompanyRequest = { id: number; status?: string; targetRoleUrl: string; companyDomain: string; candidateName: string | null; candidateMessage?: string | null; decisionDueAt?: string | null; attachments: ClaimedAttachment[] };
+
+/** D-038-A / D-4700: the queue's own 48-hour deadline line for the viewer's pending claim or allocation. */
+function decisionDueLine(request: Pick<ClaimedCompanyRequest, "status" | "decisionDueAt">, nowMs: number): string | null {
+  if (request.status !== "pending" || !request.decisionDueAt) return null;
+  const ms = Date.parse(request.decisionDueAt);
+  if (Number.isNaN(ms)) return null;
+  const hours = Math.ceil((ms - nowMs) / 3_600_000);
+  return hours <= 0 ? "Decision due now" : `Decide within ${hours} hour${hours === 1 ? "" : "s"}`;
+}
 
 export function companyInitial(domain: string) {
   return (domain.trim().charAt(0) || "?").toUpperCase();
@@ -65,6 +74,7 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   const candidate = request.candidateName || "Candidate";
   const note = request.candidateMessage ?? "";
   const attachments = request.attachments;
+  const decisionDue = decisionDueLine(request, Date.now());
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handedOff, setHandedOff] = useState(false);
   // D-970 (D-480, D-511): accepting shares names both ways and the resume; it needs the same
@@ -89,6 +99,7 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               <Kicker>YOUR DECISION</Kicker>
               <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
               <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
+              {decisionDue ? <p className="mt-2 text-g-meta text-g-ink-2">{decisionDue}</p> : null}
               <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
               <label className="mt-4 flex min-h-11 items-start gap-3 py-2 text-g-meta text-g-ink">
                 <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
@@ -266,7 +277,7 @@ export function DecisionRecorded({ decision, request, onMessage }: { decision: "
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
         <h1 className="mt-2.5 text-balance text-g-display text-g-ink">{approved ? "Referral approved." : "You passed privately."}</h1>
-        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their ask is open again to other verified employees."}</p>
+        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
         {approved && request ? <div className="mt-7 w-full"><ReferralCoverageInviteBanner companyDomain={request.companyDomain} /></div> : null}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {approved && request ? <GoalButton variant="primary" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} /></GoalButton> : null}
