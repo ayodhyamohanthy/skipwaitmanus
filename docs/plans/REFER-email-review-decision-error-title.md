@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-email-review-decision-error-title: todo — registered by CEO review (D-3101) — 2026-12-28.
+- REFER-email-review-decision-error-title: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · f0a0 — 2026-12-28 — branch agent/queue/refer-email-review-decision-error-title.
