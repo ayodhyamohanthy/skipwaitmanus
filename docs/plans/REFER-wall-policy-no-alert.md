@@ -42,4 +42,4 @@
 
 ## Status
 
-- REFER-wall-policy-no-alert: in progress — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-28 — branch agent/queue/refer-wall-policy-no-alert
+- REFER-wall-policy-no-alert: done — ecf7bf72c — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-28 — branch agent/queue/refer-wall-policy-no-alert. Built: `client/src/components/wall-picks/WallCareersPicksPanel.tsx` renders the `alert` line (`data-testid="wall-picks-alert"`, `role="alert"`) right after `WallPolicyGate` instead of inside the `canTick` branch, so a tick refused with `employer_policy_no` shows "Your employer’s policy comes first. Nothing was posted." while `policyAnswer` is "no"; gate, its "no" guidance and the other alert paths unchanged. Evidence: red-first `wallCareersPicksPanel.test.tsx` (new test failed on missing `wall-picks-alert`, then 12/12 pass); `pnpm check`, `design-token-audit`, `lint-deploy-migrations.sh`, `check-deploy-triggers.mjs` and `pnpm build` pass; 390x844 and 1280x900 `/referrer-home` fixture readback shows `data-answer="no"` with the alert `role="alert"` text and 0 horizontal overflow. Live readback after release unverified.
