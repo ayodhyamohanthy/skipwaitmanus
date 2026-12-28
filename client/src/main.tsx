@@ -293,3 +293,5 @@ function mountHeroIslandWidgetsWhenPresent() {
     .catch(() => {});
 }
 void bootstrapSmoke(nativeFetch).finally(()=>{globalThis.fetch=smokeFetch as typeof fetch;mount();revealAfterFirstCommit();setTimeout(drainUnusedPrefetch, 4000);mountHeroIslandWidgetsWhenPresent()});
+
+// PERF-PAIR measurement marker: this comment exists only so CI runs the journey shards on this exact tree.
