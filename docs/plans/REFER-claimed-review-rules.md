@@ -46,4 +46,5 @@
 
 ## Status
 
+- REFER-claimed-review-rules: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · b001 — 2026-12-28 — branch agent/queue/refer-claimed-review-rules.
 - REFER-claimed-review-rules: todo — registered by CEO review (D-7100) — 2026-12-28.
