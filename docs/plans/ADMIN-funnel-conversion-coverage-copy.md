@@ -40,4 +40,4 @@
 
 ## Status
 
-- ADMIN-funnel-conversion-coverage-copy: in progress — DeepSeek V4.1 Flash · ede6 — 2026-12-28 — branch agent/queue/admin-funnel-conversion-coverage-copy
+- ADMIN-funnel-conversion-coverage-copy: done — a443014c4 — DeepSeek V4.1 Flash · ede6 — 2026-12-28 — branch agent/queue/admin-funnel-conversion-coverage-copy. Built: the Request conversion note in `GoalAdminFlowHealth.tsx` now names the real limits — only sign-ins inside the last 30 days are observed, and a sign-in event without an account id (email-only or anonymous) counts in Signed in but cannot be matched to a request; the removed newest-5,000 cap is gone, and the first two sentences plus the rest of `RequestConversion` are unchanged. Evidence: red-first `flowHealth.goal.test.tsx` 3 failed before / 59 pass after; `adminFlowHealth.test.tsx` 6/6; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass. Live readback after release unverified.
