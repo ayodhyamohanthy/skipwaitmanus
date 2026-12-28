@@ -33,6 +33,8 @@ const MAX_ATTEMPTS = 5;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
+/** REFER-verify-company-context (D-1012): a listed company slug carried by ?company=. */
+const COMPANY_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** Same key WorkEmailSignIn exports as coverageInviteSessionKey; kept local so this goal page reaches no unaudited module (D-241). */
 const COVERAGE_INVITE_SESSION_KEY = "skipwait:company-coverage-invite";
 
@@ -47,9 +49,13 @@ function readCoverageInviteCode(): string {
 }
 
 /** D-064: the invite link's company domain, only when it is a real domain. */
-function readCoverageCompany(): string {
-  if (typeof window === "undefined") return "";
-  return normalizeAlertDomain(new URLSearchParams(window.location.search).get("company") ?? "") ?? "";
+function readCoverageCompany(): { domain: string; slug: string } {
+  if (typeof window === "undefined") return { domain: "", slug: "" };
+  const raw = (new URLSearchParams(window.location.search).get("company") ?? "").trim().toLowerCase();
+  const domain = normalizeAlertDomain(raw) ?? "";
+  if (domain) return { domain, slug: "" };
+  // REFER-verify-company-context (D-1012): a listed company may also arrive by its slug.
+  return { domain: "", slug: COMPANY_SLUG.test(raw) ? raw : "" };
 }
 
 /** REFER-request-verify-return (D-1281): the safe same-origin return target carried by the verify link. */
@@ -215,7 +221,11 @@ export default function GoalVerify() {
   const visibleCompanies = companyFilter
     ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
     : companies;
-  const matchedCompany = companyParam ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam)) : undefined;
+  const matchedCompany = companyParam.domain
+    ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam.domain))
+    : companyParam.slug
+      ? companies.find(item => item.slug === companyParam.slug)
+      : undefined;
   const selected = companies.find(item => item.slug === company) ?? matchedCompany;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
