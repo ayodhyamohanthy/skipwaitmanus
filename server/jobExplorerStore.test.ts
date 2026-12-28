@@ -3079,6 +3079,56 @@ describe("SEARCH-leading-place-query (D-815): a leading place plus role words ap
     expect(result.splitLocation).toBe("bengaluru");
   });
 
+  it.each([
+    ["london engineer", "engineer", "london"],
+    ["bengaluru software engineer", "software engineer", "bengaluru"],
+  ] as const)("a connection-default ranked place does not block the leading place in %j", async (q, splitQuery, splitLocation) => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const test = fixture({ total: 485, vocabulary: [{ locations: JSON.stringify([splitLocation]), workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q, ...place }));
+    expect(result.splitQuery).toBe(splitQuery);
+    expect(result.splitLocation).toBe(splitLocation);
+    expect(result.locationTotal).toBeUndefined();
+  });
+
+  it("a connection-default ranked place searches the same plan as the explicit Location filter", async () => {
+    const splitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(jobsResultsQuerySchema.parse({ q: "london engineer", loc: "India", locDefault: "1" }));
+    const explicitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    const explicit = await explicitTest.store.results(jobsResultsQuerySchema.parse({ q: "engineer", location: "london" }));
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement));
+    expect(split.splitQuery).toBe("engineer");
+    expect(split.splitLocation).toBe("london");
+    expect(split.locationTotal).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+
+  it("lets a connection-default ranked place not block the trailing and place-only splits", async () => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const trailing = fixture({ total: 485, vocabulary: [{ locations: '["London"]', workMode: "hybrid" }] });
+    trailing.execute.mockResolvedValueOnce([[], []]);
+    const trailingResult = await trailing.store.results(jobsResultsQuerySchema.parse({ q: "engineer in london", ...place }));
+    expect(trailingResult.splitQuery).toBe("engineer");
+    expect(trailingResult.splitLocation).toBe("london");
+    const placeOnly = fixture({ total: 908, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    placeOnly.execute.mockResolvedValueOnce([[], []]);
+    const placeOnlyResult = await placeOnly.store.results(jobsResultsQuerySchema.parse({ q: "jobs in bengaluru", ...place }));
+    expect(placeOnlyResult.splitPlaceOnly).toBe(true);
+    expect(placeOnlyResult.splitQuery).toBeUndefined();
+    expect(placeOnlyResult.splitLocation).toBe("bengaluru");
+  });
+
+  it("keeps an explicit chosen ranked place (loc without locDefault) over a leading place", async () => {
+    const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q: "bengaluru engineer", loc: "India" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+
   it("keeps an explicit location the seeker chose over a leading place", async () => {
     const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
     const result = await test.store.results(query({ q: "bengaluru engineer", location: "India" }));
