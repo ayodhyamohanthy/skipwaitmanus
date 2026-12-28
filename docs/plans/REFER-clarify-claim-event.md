@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-clarify-claim-event: todo — registered by CEO review (D-4600), 28 Dec 2026.
+- REFER-clarify-claim-event: in progress — DeepSeek V4.1 Flash · 74a9 — 2026-12-28 — branch agent/queue/refer-clarify-claim-event
