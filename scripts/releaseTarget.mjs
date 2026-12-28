@@ -27,6 +27,14 @@ import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProble
 export const TARGET_CAP = 25;
 /** How many green pull-request runs the same-tree search reads before giving up (QUEUE-pr-same-tree-target). */
 export const PR_TREE_CANDIDATES = 20;
+/**
+ * RELEASE-walk-has-a-budget (28 Dec 2026): the walk costs several API reads per candidate, so a cap of 25 does not
+ * fit in the step that runs it - measured 28 Dec, cap 8 took 37 s, cap 10 took 45 s, and cap 25 never finished: the
+ * step was killed at 2m02s with a bare exit 1 and no output at all, which reads like a decision and is not one. The
+ * walk now stops itself inside its budget and says which candidates it never reached, so a slow walk is a message
+ * rather than a silence.
+ */
+export const WALK_BUDGET_MS = 90_000;
 // A cancelled or skipped run reached no verdict: it neither qualifies a commit nor refuses one.
 const NO_VERDICT = new Set(["cancelled", "skipped"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -76,7 +84,7 @@ export async function journeyEvidence({ gh, sha }) {
  * step skipped by the ui_relevant filter, and a green that ran nothing is not evidence that a UI change works, so
  * journeyProblem applies here unchanged and a skipped-journey run is stepped over, never borrowed.
  */
-export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES }) {
+export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES, expired = () => false }) {
   const tree = await gh.commitTree(sha);
   if (!tree) return { qualified: false, why: "its tree sha could not be read, so no identical tree could be matched" };
   const runs = (await gh.prRuns(cap))
@@ -84,6 +92,7 @@ export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES }) 
     .sort((a, b) => b.id - a.id)
     .slice(0, cap);
   for (const r of runs) {
+    if (expired()) return { qualified: false, why: "the same-tree search stopped at the walk's time budget before it finished" };
     if ((await gh.commitTree(r.head_sha)) !== tree) continue;
     const jobs = await gh.ciJobs(r.id);
     const tested = REQUIRED_JOBS.every(name => {
@@ -101,7 +110,7 @@ export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES }) 
  * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
  * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
  */
-export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP }) {
+export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP, budgetMs = WALK_BUDGET_MS, now = Date.now }) {
   if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
   const green = (await gh.greenMainRuns(cap))
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
@@ -123,7 +132,13 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
   }
   candidates.splice(cap);
   const gap = [];
-  for (const candidate of candidates) {
+  const startedAt = now();
+  const expired = () => now() - startedAt >= budgetMs;
+  let reached = 0;
+  let stoppedAt = null;
+  for (const [index, candidate] of candidates.entries()) {
+    if (expired()) { stoppedAt = index; break; }
+    reached += 1;
     const sha = candidate.sha;
     // Production already runs this commit: nothing is owed, and the caller decides what that means.
     if (sha === deployed) return { target: sha, gap, nothingOwed: true };
@@ -145,9 +160,19 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       gap.push({ sha, why: "its own CI concluded without success, so it is not a target" });
       continue;
     }
-    const evidence = await sameTreePrEvidence({ gh, sha });
+    const evidence = await sameTreePrEvidence({ gh, sha, expired });
     if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run), sameTree: true };
     gap.push({ sha, why: evidence.why });
+  }
+  // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
+  if (stoppedAt !== null) {
+    const unreached = candidates.slice(stoppedAt);
+    return {
+      target: null,
+      gap: [...gap, ...unreached.map(c => ({ sha: c.sha, why: `not reached: the walk stopped at its ${Math.round(budgetMs / 1000)}s budget` }))],
+      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"}; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
+      budgetExhausted: true,
+    };
   }
   // Guard 2: the cap refuses rather than reaching further back.
   return { target: null, gap, refused: candidates.length >= cap ? `no commit among main's newest ${cap} has journey evidence` : "no commit on main has journey evidence" };
@@ -171,11 +196,12 @@ async function main() {
   const arg = name => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] ?? "" : ""; };
   const deployed = arg("--deployed");
   const cap = Number(arg("--cap")) > 0 ? Number(arg("--cap")) : TARGET_CAP;
+  const budgetMs = Number(arg("--budget-ms")) > 0 ? Number(arg("--budget-ms")) : WALK_BUDGET_MS;
   const env = process.env;
   const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN });
   const { execFileSync } = await import("node:child_process");
   const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
-  const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap });
+  const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap, budgetMs });
   if (!result.target) {
     console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
     process.exit(1);
