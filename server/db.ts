@@ -16,7 +16,7 @@ import { normalizeVerifiedEmail } from "../shared/loginIdentity";
 import { continuityEmailSchema } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
-import { isDuplicateKeyError } from "./dbErrors";
+import { BlockCheckUnavailableError, isDuplicateKeyError } from "./dbErrors";
 import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
 import { banIdentityKeys } from "./banIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
@@ -3844,9 +3844,16 @@ export async function countWaitingPoolRequestsForReferrer(userId: number): Promi
 export type CompanyReferralInboxState = "new" | "saved" | "completed";
 
 export async function listCompanyReferralInboxByState(userId: number, state: CompanyReferralInboxState) {
+  // HOME-inbox-established-empty: a successful empty list has to mean this read established that there is nothing. A
+  // profile that cannot be read, or a missing database handle (a cold instance), establishes nothing - answering [] there
+  // let the referrer home print a confirmed 0. Both throw the error the home-bundle's section() turns into `unavailable`,
+  // which the card renders as a dash. A profile that exists without a company domain is a real "not an employee" and
+  // still answers [].
   const profile = await getProfileByUserId(userId);
-  if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return [];
-  const db = await getDb(); if (!db) return [];
+  if (!profile) throw new BlockCheckUnavailableError("We could not read your company access");
+  if (!profile.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return [];
+  const db = await getDb();
+  if (!db) throw new BlockCheckUnavailableError("The company inbox is temporarily unavailable");
   // D-393 (a): the demo referrer acts as a verified employee of whatever company a sandbox request names, so its
   // inbox also shows sandbox requests at any company. A real referrer sees its own company only, and never a
   // sandbox request there: a sandbox request is never shown to a real person.
