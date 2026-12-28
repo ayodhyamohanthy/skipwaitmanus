@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-public-proof-what-link-target: in progress — DeepSeek V4.1 Flash 1214 · 59e2 — 2026-12-28 — branch agent/queue/refer-public-proof-what-link-target
+- REFER-public-proof-what-link-target: done — 21ad14b4b — DeepSeek V4.1 Flash 1214 · 59e2 — 2026-12-28 — branch agent/queue/refer-public-proof-what-link-target: added `g-hit` to the three "What is SkipWait?" links on `/history/:token` (loaded and unavailable) and `/proof/:token` (loaded); the 44px `::after` hit area measures 44px and hit-tests above/below the text at 390x844 and 1280x900 while the visible box and desktop layout stay unchanged; red-first pins in `verifiedHistory.test.tsx` (loaded and unavailable) and `referralProof.test.tsx` (loaded) fail before (missing `g-hit`), 21/21 pass after; `pnpm check`, design-token audit, migration lint, deploy-trigger check, focused vitest and `pnpm build` pass; required CI, landing and live check follow.
