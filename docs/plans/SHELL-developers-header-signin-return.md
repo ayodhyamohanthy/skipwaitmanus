@@ -40,4 +40,4 @@ Not in scope: `GoalStaticFrame`'s bare default, `/pricing`'s bare link, the call
 
 ## Status
 
-- SHELL-developers-header-signin-return: registered by CEO review (D-085, D-515 stand-in) on `docs/ceo-review-developers-header-signin-return-20261228`; `todo`, no implementation yet.
+- SHELL-developers-header-signin-return: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · f97b — 2026-12-28 — branch agent/queue/shell-developers-header-signin-return
