@@ -69,11 +69,19 @@ async function firstFailure(items, limit, check) {
   return failure;
 }
 
+/** BUG-6372: Cloudflare Pages answers a missing hashed asset with its SPA fallback (index.html, 200, text/html). */
+function isHtmlFallback(response) {
+  const type = String(response.headers?.get?.("content-type") ?? "").toLowerCase();
+  return type.includes("text/html") || type.includes("application/xhtml+xml");
+}
+
 /**
  * After a Deploy Web workflow finishes, Cloudflare Pages can serve the new HTML while one of its lazily imported
  * chunks still answers 404 for a short propagation window (BUG-3365: GoalVerifiedMark-CcON_A1a.js on /ask and
- * /settings). Returns the first asset not answering 200 as "<path> answered <status>", or null when the release is
- * ready. An unreadable origin or an HTML page naming no assets is treated like a GitHub read failure: proceed.
+ * /settings), or answers its SPA HTML fallback with a 200 (BUG-6372: a hashed stylesheet served as text/html left
+ * the page unstyled and the Account menu unclickable). Returns the first asset not answering 200 with its own asset
+ * type (not HTML) as "<path> answered ...", or null when the release is ready. An unreadable origin or an HTML
+ * page naming no assets is treated like a GitHub read failure: proceed.
  */
 export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, options = {}) {
   const timeout = () => AbortSignal.timeout(options.timeoutMs ?? ASSET_TIMEOUT_MS);
@@ -92,6 +100,7 @@ export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, 
     try {
       const response = await fetchImpl(`${origin}${path}`, { signal: timeout() });
       if (!response.ok) return `${path} answered ${response.status}`;
+      if (isHtmlFallback(response)) return `${path} answered HTML instead of its asset type`;
       if (path.endsWith(".js")) entryTexts.push(await response.text());
       return null;
     } catch {
@@ -107,7 +116,7 @@ export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, 
     for (const method of ["HEAD", "GET"]) {
       try {
         const response = await fetchImpl(`${origin}${path}`, { method, signal: timeout() });
-        if (response.ok) return null;
+        if (response.ok) return isHtmlFallback(response) ? `${path} answered HTML instead of its asset type` : null;
         if (method === "HEAD" && (response.status === 405 || response.status === 501)) continue;
         return `${path} answered ${response.status}`;
       } catch {
@@ -121,8 +130,9 @@ export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, 
 /**
  * D-848 (QA-scheduled-capture-starvation): the ready live release, read from its own identity and assets, so a
  * scheduled run can capture while main keeps deploying. "ready" needs /api/health/ready answering ok + state ready
- * with a commit SHA, the web page carrying a git-commit meta, and every referenced asset answering 200. "waiting"
- * means a rollout is mid-flip; "unreadable" means the live origin could not be read.
+ * with a commit SHA, the web page carrying a git-commit meta, and every referenced asset answering 200 with its own
+ * type (not the SPA HTML fallback). "waiting" means a rollout is mid-flip; "unreadable" means the live origin could
+ * not be read.
  */
 export async function liveReleaseReady(origin = LIVE_ORIGIN, fetchImpl = fetch, options = {}) {
   const timeout = () => AbortSignal.timeout(options.timeoutMs ?? ASSET_TIMEOUT_MS);

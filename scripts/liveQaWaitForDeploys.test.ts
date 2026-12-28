@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { activeDeployRuns, PROPAGATION_GRACE_MS, settleDecision, settleOutput, waitForDeploys, WAIT_MAX_MS } from "./liveQaWaitForDeploys.mjs";
+import { activeDeployRuns, pendingLiveAsset, PROPAGATION_GRACE_MS, settleDecision, settleOutput, waitForDeploys, WAIT_MAX_MS } from "./liveQaWaitForDeploys.mjs";
 
 const root = path.resolve(__dirname, "..");
 const WORKFLOW = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
@@ -279,6 +279,57 @@ describe("live QA deploy settle after the deploy finishes (BUG-3365)", () => {
       fetchImpl: fetchImpl as unknown as typeof fetch, sleep: vi.fn(), now: () => 0, log: () => undefined,
     });
     expect(result).toEqual({ waited: false, reason: "no active deploy run on main" });
+  });
+});
+
+// BUG-6372: Cloudflare Pages answers a missing hashed asset with its SPA fallback — 200, text/html (index.html).
+// pendingLiveAsset took any 200 as ready, so a QA run started while the stylesheet index-DEGXeoWS.css was still
+// propagating saw an unstyled page (both the sidebar and topbar Account menu buttons visible, so the strict
+// getByRole click failed) and filed "account menu: button Account menu could not be opened".
+describe("BUG-6372: a 200 HTML fallback for a pending asset is not ready", () => {
+  const ORIGIN = "https://skipwait.me";
+  const HTML = '<!doctype html><html><head><meta name="git-commit" content="ee796253"><link rel="stylesheet" href="/assets/index-DEGXeoWS.css"><script type="module" src="/assets/index-Entry.js"></script></head><body></body></html>';
+  const htmlType = { "Content-Type": "text/html; charset=utf-8" };
+  const SPA_FALLBACK = () => new Response("<!doctype html><html><body></body></html>", { status: 200, headers: htmlType });
+
+  it("keeps waiting while a hashed stylesheet answers 200 text/html, then proceeds on text/css", async () => {
+    let cssPolls = 0;
+    const fetchImpl = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url === `${ORIGIN}/`) return new Response(HTML, { status: 200, headers: htmlType });
+      if (url.endsWith("/assets/index-Entry.js")) return new Response("const chunks = [];", { status: 200, headers: { "Content-Type": "text/javascript" } });
+      if (url.endsWith("/assets/index-DEGXeoWS.css")) {
+        cssPolls += 1;
+        return cssPolls === 1 ? SPA_FALLBACK() : new Response("body{}", { status: 200, headers: { "Content-Type": "text/css; charset=utf-8" } });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    const pending = await pendingLiveAsset(ORIGIN, fetchImpl);
+    expect(pending).toContain("index-DEGXeoWS.css");
+    expect(pending).toMatch(/HTML/i);
+    expect(await pendingLiveAsset(ORIGIN, fetchImpl)).toBeNull();
+    expect(cssPolls).toBe(2);
+  });
+
+  it("keeps waiting when a lazy chunk answers the 200 HTML fallback, then proceeds on its JavaScript type", async () => {
+    let chunkPolls = 0;
+    const fetchImpl = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === `${ORIGIN}/`) return new Response(HTML, { status: 200, headers: htmlType });
+      if (url.endsWith("/assets/index-Entry.js")) return new Response('const chunks = ["assets/Ask-D3XtMAH9.js"];', { status: 200, headers: { "Content-Type": "text/javascript" } });
+      if (url.endsWith("/assets/index-DEGXeoWS.css")) return new Response("body{}", { status: 200, headers: { "Content-Type": "text/css" } });
+      if (url.endsWith("/assets/Ask-D3XtMAH9.js")) {
+        chunkPolls += 1;
+        return chunkPolls === 1
+          ? SPA_FALLBACK()
+          : new Response(init?.method === "HEAD" ? null : "export {};", { status: 200, headers: { "Content-Type": "text/javascript" } });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    const pending = await pendingLiveAsset(ORIGIN, fetchImpl);
+    expect(pending).toContain("Ask-D3XtMAH9.js");
+    expect(pending).toMatch(/HTML/i);
+    expect(await pendingLiveAsset(ORIGIN, fetchImpl)).toBeNull();
   });
 });
 
