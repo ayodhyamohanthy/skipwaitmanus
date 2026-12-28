@@ -304,6 +304,30 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
   await Promise.all(warmups);
 }
 
+/** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
+export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
+
+/**
+ * PERF-company-access-2s: a request that waits for a pooled connection costs the wait, not the query, so it takes the
+ * same time however much the query reads. mysql2 queues a request (enqueue) before it hands over a connection
+ * (acquire); the gap between those two events is the wait itself, measured apart from any query's own time.
+ * Warn-only: nothing here changes a connection, a query or an answer.
+ */
+export function watchPoolAcquire(pool: { on?(event: string, listener: () => void): unknown }, warnAtMs: number = SLOW_POOL_ACQUIRE_MS): void {
+  // Warn-only means it cannot change a connection, a query or an answer - including in a test that mocks the pool.
+  // Calling `on` on a pool that has none threw inside getDb's try/catch, which set _db to null and made every test
+  // touching the database fail with "Database unavailable". A pool that cannot be watched is simply not watched.
+  if (typeof pool?.on !== "function") return;
+  const queuedAt: number[] = [];
+  pool.on("enqueue", () => { if (queuedAt.length < 1000) queuedAt.push(performance.now()); });
+  pool.on("acquire", () => {
+    const started = queuedAt.shift();
+    if (started === undefined) return;
+    const waited = performance.now() - started;
+    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms`);
+  });
+}
+
 type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
 const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
 
@@ -345,6 +369,7 @@ export async function getDb() {
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
+      watchPoolAcquire(connection);
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
       void warmPool(connection, 10);
@@ -5621,6 +5646,22 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
   return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}) };
+}
+
+/**
+ * REFER-claimed-review-passed-state (D-4250): the caller's own private pass on a request, so the
+ * claimed-review page shows its passed state after a reload or a reopened request email link.
+ * Scoped to this account's own pass row (requestId, referrerId = userId); returns only whether the
+ * request is still open, never request detail, seeker identity, note or file data.
+ */
+export async function getReferrerPassedRequestState(userId: number, requestId: number): Promise<{ stillOpen: boolean } | undefined> {
+  const db = await getDb(); if (!db) return undefined;
+  const rows = await db.select({ status: referralRequests.status })
+    .from(referralRequestPasses)
+    .innerJoin(referralRequests, eq(referralRequests.id, referralRequestPasses.referralRequestId))
+    .where(and(eq(referralRequestPasses.referralRequestId, requestId), eq(referralRequestPasses.referrerId, userId)))
+    .limit(1);
+  return rows[0] ? { stillOpen: rows[0].status === "pending" } : undefined;
 }
 
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
