@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-public-proof-what-link-target: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-public-proof-what-link-target-20261228
+- REFER-public-proof-what-link-target: in progress — DeepSeek V4.1 Flash 1214 · 59e2 — 2026-12-28 — branch agent/queue/refer-public-proof-what-link-target
