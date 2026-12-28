@@ -49,7 +49,10 @@ describe("testsReadingWorkflows", () => {
     expect(real.get(".github/workflows/deploy-pages.yml")).toContain("scripts/requireGreenRelease.test.ts");
   });
 
-  it("finds a changed workflow from git, and none when the change touched no workflow", () => {
-    expect(changedWorkflowFiles({ base: "HEAD~1", git: args => execFileSync("git", args, { encoding: "utf8" }) })).toEqual([]);
+  it("keeps only workflow files out of the changed paths", () => {
+    const fake = (out: string) => () => out;
+    expect(changedWorkflowFiles({ base: "x", git: fake("scripts/a.mjs\n.github/workflows/ci.yml\n.github/workflows/deploy-pages.yml\n") }))
+      .toEqual([".github/workflows/ci.yml", ".github/workflows/deploy-pages.yml"]);
+    expect(changedWorkflowFiles({ base: "x", git: fake("") })).toEqual([]);
   });
 });

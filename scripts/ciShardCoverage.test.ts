@@ -13,8 +13,8 @@ const patterns = [...includeBlock.matchAll(/"([^"]+)"/g)].map(m => m[1]);
 const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
 
 /**
- * GitHub-style glob: `**/` crosses folders and may match none of them (so `scripts/**\/*.test.ts` matches
- * `scripts/x.test.ts`), `*` stays inside one folder.
+ * GitHub-style glob. A double star followed by a slash crosses folders and may match none of them, so the
+ * scripts pattern also matches a test file sitting directly in scripts/. A single star stays inside one folder.
  */
 export const globToRegExp = (glob: string): RegExp => {
   let out = "^";
