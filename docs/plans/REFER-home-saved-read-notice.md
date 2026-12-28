@@ -47,4 +47,5 @@
 
 ## Status
 
+- REFER-home-saved-read-notice: done — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/refer-home-saved-read-notice — `Waiting` (`GoalReferrerHome.tsx`) now renders a `role="alert"` notice ("Some referral requests could not load." / "Check your connection and try again." with `Try again` calling `onRetry`) above the kept `<ul>` rows when `view.waitingUnavailable && view.waiting.length > 0`; the notice clears when the retry succeeds; the empty-list error, `Checking…`, empty, at-capacity branches, rows and both CountCard states are unchanged. Red-first `client/src/pages/referrerHome.test.tsx`: the partial-failure + retry test failed before (no notice) and passes after; `referrerHome`, `referrerHomeGoal`, `referrerHomeUnconfirmedZero` 92/92; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass. Live `/referrer-home` readback with `scope=saved` 500 and a fresh row is unverified (no authenticated session here).
 - REFER-home-saved-read-notice: in progress — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch agent/queue/refer-home-saved-read-notice
