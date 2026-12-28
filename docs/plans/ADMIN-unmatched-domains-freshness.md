@@ -45,3 +45,5 @@
 ## Status
 
 - ADMIN-unmatched-domains-freshness: todo — registered by CEO review, DeepSeek V4.1 Flash 1214 · 7aa1, 28 Dec 2026 — apply the page's verified-referrer rule (freshness, bounce, suspension, operator/sandbox exclusion) to the unmatched-domains report.
+- ADMIN-unmatched-domains-freshness: in progress — ZCode DeepSeek · 3ce7 — 2026-12-28 — branch agent/queue/admin-unmatched-domains-freshness
+- ADMIN-unmatched-domains-freshness: done — f8dd647bf — ZCode DeepSeek · 3ce7 — 2026-12-28 — branch agent/queue/admin-unmatched-domains-freshness; `server/companyDirectoryAdmin.ts` now applies the page's verified-referrer rule (`isReferrerReverifyCurrent` + `isVerifiedReferrerProfile` + `isExternalReferrerDomain(operatorDomains())`) to `domains`, `verifiedReferrers`, `firstVerifiedAt`, the sort and `secondaryDomainReferrers`; red-first `server/companyDirectoryAdmin.test.ts` 2 failed then 23/23 (with `server/unmatchedWorkDomains.test.ts` 5/5); scoped tsc pass; no schema, route, switch or panel-copy change.

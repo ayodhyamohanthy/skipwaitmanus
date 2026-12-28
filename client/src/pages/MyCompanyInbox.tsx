@@ -151,6 +151,12 @@ export default function MyCompanyInbox() {
   // REFER-queue-stale-request (D-1390): a linked request id the person has already moved on from.
   const [clearedStaleId, setClearedStaleId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // REFER-clarify-claim-event (D-4600): whether opening this request for review claimed it, so the released
+  // pre-accept question panel remounts and reads can_ask once a current claim event exists.
+  const [claimStates, setClaimStates] = useState<Record<number, "claimed" | "refused">>({});
+  const claimAttempted = useRef<Set<number>>(new Set());
+  const selectedIdRef = useRef<number | null>(null);
+  selectedIdRef.current = selectedId;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -229,6 +235,24 @@ export default function MyCompanyInbox() {
   useEffect(() => { if (verified) void loadInbox(); }, [isSignedIn, verified]);
 
   const selected = useMemo(() => requests.find(row => row.id === selectedId) ?? null, [requests, selectedId]);
+
+  // REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while the
+  // viewer holds a current claim event, and no live surface wrote one. Opening a pending request claims it
+  // once (the server's idempotent claim:<userId> operation) and remounts the panel after the claim resolves
+  // so it reads can_ask instead of the earlier unavailable. A refusal (for example the 5-claim cap) shows in
+  // the queue's error area and never blocks reading the request or deciding.
+  useEffect(() => {
+    if (!verified || !isSignedIn || !selected || selected.status !== "pending" || selected.isClaimedByYou) return;
+    const requestId = selected.id;
+    if (claimAttempted.current.has(requestId)) return;
+    claimAttempted.current.add(requestId);
+    void companyFetch<{ claimed?: boolean }>(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
+      .then(() => { setClaimStates(states => ({ ...states, [requestId]: "claimed" })); })
+      .catch((reason: unknown) => {
+        setClaimStates(states => ({ ...states, [requestId]: "refused" }));
+        if (selectedIdRef.current === requestId) setError(reason instanceof Error ? reason.message : "We could not claim this request for review");
+      });
+  }, [verified, isSignedIn, selected?.id, selected?.status, selected?.isClaimedByYou]);
 
   // REFER-queue-stale-request (D-1390): once the inbox has loaded, a valid linked id that is not in
   // this account's queue is stated plainly instead of being silently ignored. It clears when the
@@ -504,6 +528,7 @@ export default function MyCompanyInbox() {
             item={selected}
             index={openIndex}
             count={requests.length}
+            claimState={claimStates[selected.id]}
             preview={preview}
             previewLoading={previewLoading}
             previewError={previewError}
@@ -552,8 +577,8 @@ function DirectMarker() {
   );
 }
 
-function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onDeclineRule, onBack }: {
-  item: QueueItem; index: number; count: number; preview: Preview | null; previewLoading: boolean; nowMs: number;
+function QueueDetail({ item, index, count, claimState, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onDeclineRule, onBack }: {
+  item: QueueItem; index: number; count: number; claimState?: "claimed" | "refused"; preview: Preview | null; previewLoading: boolean; nowMs: number;
   previewError: string; onRetryPreview(): void;
   working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; vouch: VouchBasis | null; onVouch(next: VouchBasis): void; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onDeclineRule(index: number | null): void; onBack(): void;
 }) {
@@ -635,8 +660,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               Accept &amp; connect
             </GoalButton>
           </div>
-          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
-          <Suspense fallback={null}><PreAcceptQuestionPanel requestId={item.id} viewer="referrer" /></Suspense>
+          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch.
+              REFER-clarify-claim-event (D-4600): remounts after the review claim resolves so it reads can_ask. */}
+          <Suspense fallback={null}><PreAcceptQuestionPanel key={`${item.id}:${claimState ?? "idle"}`} requestId={item.id} viewer="referrer" /></Suspense>
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.

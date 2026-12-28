@@ -32,14 +32,16 @@ const DIRECTORY: CompanyDirectoryResponse = {
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; referrerSearch?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
+    calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     if (path === "/api/companies") return asResponse(ok(DIRECTORY));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
-    calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.
+    if (path === "/api/company-referrals/access?referrerSearch=1") return asResponse(next(routes.referrerSearch ?? [ok({ verifiedCompanyAccess: true, workEmailDomain: "tcs.com", companyName: "TCS", companyInitials: "T", referrerSearchAvailable: true })]));
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
@@ -59,13 +61,14 @@ const JOINED_PENDING = "You joined from an invite. Your first decision on a refe
 const INVITE_KEY = "skipwait:company-coverage-invite";
 
 /** Walks /verify with the stored coverage invite to the done panel for the given enroll reply. */
-async function completeInviteVerify(enroll: Reply) {
+async function completeInviteVerify(enroll: Reply, options: { referrerSearch?: Reply[] } = {}) {
   sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
   window.history.replaceState({}, "", "/verify?company=tcs.com");
-  stubApi({
+  const calls = stubApi({
     send: [ok({ sent: true })],
     check: [ok({ verified: true, receipt: "receipt-invite" })],
     enroll: [enroll],
+    ...options,
   });
   renderVerify();
   await screen.findAllByRole("radio");
@@ -76,6 +79,7 @@ async function completeInviteVerify(enroll: Reply) {
   enterCode("123456");
   fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
   expect(await screen.findByText("You're verified at TCS.")).toBeTruthy();
+  return calls;
 }
 
 beforeEach(() => {
@@ -205,5 +209,24 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     const link = screen.getByRole("link", { name: "Suggest it" });
     expect(link.getAttribute("href")).toBe("/suggest-company");
     expect(link.className).toContain("max-gdesk:min-h-11");
+  });
+
+  // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict
+  // before offering the entry, and an ineligible verified account never sees the entry or its 403 aggregate call.
+  it("hides the candidate-search entry and makes no aggregate request when the server says the viewer cannot search", async () => {
+    const calls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), {
+      referrerSearch: [ok({ verifiedCompanyAccess: true, workEmailDomain: "tcs.com", companyName: "TCS", companyInitials: "T", referrerSearchAvailable: false })],
+    });
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access?referrerSearch=1")).toBe(true));
+    expect(screen.queryByTestId("find-candidates-entry")).toBeNull();
+    expect(calls.some(call => call.path === "/api/referrer-search/aggregate")).toBe(false);
+  });
+
+  it("shows the candidate-search entry and reads the aggregate when the server says the viewer can search", async () => {
+    const calls = await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), {
+      referrerSearch: [ok({ verifiedCompanyAccess: true, workEmailDomain: "tcs.com", companyName: "TCS", companyInitials: "T", referrerSearchAvailable: true })],
+    });
+    expect(await screen.findByTestId("find-candidates-entry")).toBeTruthy();
+    await waitFor(() => expect(calls.some(call => call.path === "/api/referrer-search/aggregate")).toBe(true));
   });
 });

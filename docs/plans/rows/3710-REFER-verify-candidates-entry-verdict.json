@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-verify-candidates-entry-verdict",
   "branch": "agent/queue/refer-verify-candidates-entry-verdict",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3701",
   "dependsOn": [],
   "epic": "ROADMAP",
