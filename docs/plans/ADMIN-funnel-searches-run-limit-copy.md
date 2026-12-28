@@ -48,3 +48,4 @@ No change to the counts, `shared/activationFunnel.ts`, `server/searchRoutes.ts`,
 ## Status
 
 - ADMIN-funnel-searches-run-limit-copy: todo — registered by CEO review (D-085, D-515 stand-in), 28 Dec 2026, origin/main `381cc2796`; waits for `ADMIN-funnel-drawer-counters`.
+- ADMIN-funnel-searches-run-limit-copy: done — DeepSeek V4.1 Flash 1214 · f665 — 2026-12-28 — branch agent/queue/admin-funnel-searches-run-limit-copy: `GoalAdminFlowHealth.tsx` drawer-counter limit sentence now reads "Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted)." with the rest of the paragraph unchanged; red-first assertion in `flowHealth.goal.test.tsx` failed on the old sentence then 61/61; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI and live readback pending.
