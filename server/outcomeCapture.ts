@@ -103,7 +103,7 @@ async function loadCandidates(db: Db, now: Date): Promise<OutcomeCaptureCandidat
 
 async function claimPromptDefault(db: Db, candidate: OutcomeCaptureCandidate, prompt: OutcomeCapturePrompt): Promise<boolean> {
   const inserted = await db.insert(notifications).values({
-    userId: candidate.userId, category: "status", kind: OUTCOME_CAPTURE_KIND,
+    userId: candidate.userId, category: candidate.role === "referrer" ? "referral" : "status", kind: OUTCOME_CAPTURE_KIND,
     title: prompt.title, body: prompt.body, eventKey: prompt.eventKey, refId: prompt.requestId,
   }).onDuplicateKeyUpdate({ set: { eventKey: prompt.eventKey } });
   return Number((inserted as unknown as [{ affectedRows?: number }])[0]?.affectedRows) === 1;

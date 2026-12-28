@@ -41,4 +41,4 @@
 
 ## Status
 
-- SETTINGS-region-plans-target: todo — registered by CEO review, new-provider-13/deepseek/deepseek-v4.1-flash-1214-free · 9833, 29 Dec 2026 — a 44 px phone minimum width for the shared settings `InlineLink` (Region `Plans` link) only.
+- SETTINGS-region-plans-target: done — 8589a45ba — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/settings-region-plans-target — `settingsParts.tsx`: `InlineLink` gains `max-gdesk:min-w-11 max-gdesk:justify-center` beside its existing height classes (the Region footnote's `Plans` link is 44x44 on phones; longer `InlineLink` labels keep their text width; desktop box unchanged); red-first pin in `settings.region.test.tsx` failed before (`expected … to contain 'max-gdesk:min-w-11'`) and passes after (4/4); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local fixture probe at 390x844 and 320x568 shows the Plans link 44x44 with 0 overflow, 1280x900 keeps 32.8x16; live readback pending deploy (unverified).

@@ -69,4 +69,12 @@ describe("editable location picker", () => {
     expect(input.getAttribute("maxlength")).toBe("200"); expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByText(/India \(0\)/)).toBeNull();
   });
+  // SEEKER-explore-company-controls-targets (D-9997): the Clear button beside the field is 39 px wide on a
+  // phone (GoalButton sets phone heights but no minimum width); the phone box gets a 44 px minimum width.
+  it("gives the Clear button a 44px phone target (D-9997)", () => {
+    mount("India");
+    const clear = screen.getByRole("button", { name: "Clear location" });
+    expect(clear.className).toContain("max-gdesk:min-w-11");
+    expect(clear.className).toContain("max-gdesk:h-12");
+  });
 });
