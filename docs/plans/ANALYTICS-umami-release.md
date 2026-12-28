@@ -55,5 +55,5 @@
 
 ## Status
 
-- ANALYTICS-umami-consent: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-analytics-umami-20261228
+- ANALYTICS-umami-consent: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f397 — 2026-12-28 — branch agent/queue/analytics-umami-consent
 - ANALYTICS-umami-release: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-analytics-umami-20261228 — row at `owner` for the owner's provision-or-remove decision
