@@ -46,4 +46,4 @@
 
 ## Status
 
-- SEEKER-messages-share-targets: todo — registered by CEO review, new-provider-13/deepseek/deepseek-v4.1-flash-1214-free · 9833, 29 Dec 2026 — phone targets for the /messages `My requests` link and the /share X button and two bottom links only.
+- SEEKER-messages-share-targets: done — 5679205c1 — DeepSeek V4.1 Flash 1214 · f14a — 2026-12-29 — branch agent/queue/seeker-messages-share-targets; `GoalMessages.tsx:283` "My requests" link and `GoalShareHub.tsx:159-160` both bottom links now carry `g-hit`; `GoalShareHub.tsx:152` X `GoalButton` carries `max-gdesk:min-w-11`; red-first pins in `messagesGoal.test.tsx` and `shareHubGoal.test.tsx` (48 tests pass); local readback 390x844/320x568/1280x900: `My requests` eff 44 px high (320 77.7x44, 390 319.7x44), X 44x44 at 390/320 and 40x40 at 1280, warm-paths link 274.2x44/182.9x44/332.5x44 and Back link 128.5x44 at all widths, document scrollWidth equals viewport (overflow 0); `tsc --noEmit`, `design-token-audit.mjs`, `lint-deploy-migrations.sh`, `check-deploy-triggers.mjs` pass; full gate in exact-head CI.
