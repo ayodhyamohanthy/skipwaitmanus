@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-colleague-invite-signed-out: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-colleague-invite-signed-out-20261228
+- REFER-colleague-invite-signed-out: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0af4 — 2026-12-28 — branch agent/queue/refer-colleague-invite-signed-out
