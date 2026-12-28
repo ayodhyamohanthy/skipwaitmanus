@@ -9,9 +9,11 @@ import {
   activationFunnelSchema,
   buildActivationFunnel,
   emptyActivationFunnel,
+  DRAWER_COUNTER_STEPS,
   FUNNEL_COUNTER_STEPS,
   funnelVisitWindowStartDay,
   SEEN_REFERRER_ACTIONS,
+  VISIT_COUNTER_STEPS,
   type ActivationFunnelAuthEventRow,
   type ActivationFunnelDraftSaveRow,
   type ActivationFunnelRequestRow,
@@ -709,5 +711,127 @@ describe("activation funnel seen-by-referrer from views and referrer actions (AD
     const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
     expect(seenStep({ requests, viewedRequestIds: [] })).toMatchObject({ count: 0 });
     expect(seenStep({ requests })).toMatchObject({ count: 0 });
+  });
+});
+
+// ADMIN-funnel-drawer-counters (D-1365): the three self-reported drawer steps are rows in the
+// same `funnelDaily` read as the visit counters. They get their own closed contract field so the
+// visit total keeps counting previews only, and ask_drafted keeps reading ask_draft.saved rows.
+describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, D-1365)", () => {
+  const day = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString().slice(0, 10);
+  const row = (overrides: Partial<ActivationFunnelVisitRow> = {}): ActivationFunnelVisitRow => ({
+    day: day(1), step: "search_executed", source: "search", device: "mobile", count: 1, ...overrides,
+  });
+  const build = (
+    visitCounts: readonly ActivationFunnelVisitRow[] | null | undefined,
+    extra: Partial<Parameters<typeof buildActivationFunnel>[0]> = {},
+  ) => buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], visitCounts, ...extra });
+
+  it("keeps the drawer counter step list closed and outside the visit counter labels", () => {
+    expect([...DRAWER_COUNTER_STEPS]).toEqual(["search_executed", "ask_drawer_opened", "ask_drafted_from_search"]);
+    for (const step of DRAWER_COUNTER_STEPS) expect(FUNNEL_COUNTER_STEPS).toContain(step);
+    for (const step of VISIT_COUNTER_STEPS) expect(DRAWER_COUNTER_STEPS as readonly string[]).not.toContain(step);
+  });
+
+  it("keeps the visit total on previews only and reports the three drawer counts with their source/device breakdown", () => {
+    const funnel = build([
+      row({ step: "landing_link_valid", source: "search", device: "mobile", count: 2 }),
+      row({ step: "landing_link_valid", source: "direct", device: "desktop", count: 1 }),
+      row({ step: "search_executed", source: "search", device: "desktop", count: 6 }),
+      row({ step: "search_executed", source: "direct", device: "mobile", count: 3 }),
+      row({ step: "ask_drawer_opened", source: "search", device: "mobile", count: 4 }),
+      row({ step: "ask_drawer_opened", source: "direct", device: "desktop", count: 1 }),
+      row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 2 }),
+    ]);
+    expect(funnel.visitCounts).toEqual({
+      total: 3,
+      bySource: [{ source: "direct", count: 1 }, { source: "search", count: 2 }],
+      byDevice: [{ device: "desktop", count: 1 }, { device: "mobile", count: 2 }],
+    });
+    expect(funnel.steps.find(step => step.key === "visit")).toMatchObject({ measured: true, count: 3 });
+    expect(funnel.drawerCounts).toEqual({
+      measured: true,
+      steps: [
+        {
+          key: "search_executed", count: 9,
+          bySource: [{ source: "direct", count: 3 }, { source: "search", count: 6 }],
+          byDevice: [{ device: "desktop", count: 6 }, { device: "mobile", count: 3 }],
+        },
+        {
+          key: "ask_drawer_opened", count: 5,
+          bySource: [{ source: "direct", count: 1 }, { source: "search", count: 4 }],
+          byDevice: [{ device: "desktop", count: 1 }, { device: "mobile", count: 4 }],
+        },
+        {
+          key: "ask_drafted_from_search", count: 2,
+          bySource: [{ source: "search", count: 2 }],
+          byDevice: [{ device: "mobile", count: 2 }],
+        },
+      ],
+    });
+  });
+
+  it("keeps drawer counts not measured when the funnelDaily read is absent or null", () => {
+    for (const visitCounts of [undefined, null]) {
+      expect(build(visitCounts).drawerCounts).toBeNull();
+    }
+  });
+
+  it("counts an empty funnelDaily read as measured zero drawer steps, distinct from not measured", () => {
+    expect(build([]).drawerCounts).toEqual({
+      measured: true,
+      steps: [
+        { key: "search_executed", count: 0, bySource: [], byDevice: [] },
+        { key: "ask_drawer_opened", count: 0, bySource: [], byDevice: [] },
+        { key: "ask_drafted_from_search", count: 0, bySource: [], byDevice: [] },
+      ],
+    });
+  });
+
+  it("ignores invalid labels, non-positive counts and days outside the window for the drawer steps", () => {
+    const funnel = build([
+      row({ step: "search_executed", source: "search", device: "mobile", count: 4 }),
+      row({ step: "not_a_step", source: "search", device: "mobile", count: 50 }),
+      row({ step: "search_executed", source: "carrier_pigeon", device: "mobile", count: 50 }),
+      row({ step: "ask_drawer_opened", source: "search", device: "toaster", count: 50 }),
+      row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 0 }),
+      row({ step: "ask_drawer_opened", source: "search", device: "mobile", count: 50, day: day(40) }),
+      row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 2, day: day(-2) }),
+    ]);
+    expect(funnel.drawerCounts?.steps).toEqual([
+      { key: "search_executed", count: 4, bySource: [{ source: "search", count: 4 }], byDevice: [{ device: "mobile", count: 4 }] },
+      { key: "ask_drawer_opened", count: 0, bySource: [], byDevice: [] },
+      { key: "ask_drafted_from_search", count: 0, bySource: [], byDevice: [] },
+    ]);
+  });
+
+  it("keeps ask drafted measured from draftSaves only, never from ask_drafted_from_search counter rows", () => {
+    const counterRows = [row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 7 })];
+    const withoutSaves = build(counterRows);
+    expect(withoutSaves.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: false, count: null, conversionPct: null });
+    expect(withoutSaves.drawerCounts?.steps.find(step => step.key === "ask_drafted_from_search")?.count).toBe(7);
+    const withSaves = build(counterRows, {
+      draftSaves: [{ actorUserId: 1, createdAt: at(1), role: "user", userSuspended: false, personSuspended: false }],
+    });
+    expect(withSaves.steps.find(step => step.key === "ask_drafted")).toMatchObject({ measured: true, count: 1 });
+  });
+
+  it("parses an older API payload without drawerCounts, and rejects an unknown drawer label", () => {
+    const older = {
+      windowDays: 30,
+      generatedAt: new Date(NOW).toISOString(),
+      steps: emptyActivationFunnel(30, NOW).steps.map(step => ({ ...step })),
+    };
+    expect(activationFunnelSchema.parse(older).drawerCounts).toBeUndefined();
+    const measured = build([
+      row({ step: "search_executed", count: 9 }),
+      row({ step: "ask_drawer_opened", count: 5 }),
+      row({ step: "ask_drafted_from_search", count: 2 }),
+    ]);
+    expect(activationFunnelSchema.parse(measured).drawerCounts).toEqual(measured.drawerCounts);
+    expect(activationFunnelSchema.safeParse({
+      ...measured,
+      drawerCounts: { measured: true, steps: [{ key: "landing_link_valid", count: 1, bySource: [], byDevice: [] }] },
+    }).success).toBe(false);
   });
 });
