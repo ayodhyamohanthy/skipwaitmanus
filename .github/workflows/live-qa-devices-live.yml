@@ -258,7 +258,6 @@ jobs:
           DEVICE_HOME_STALE: ${{ inputs.stale }}
           DEVICE_HOME_TRACE: ${{ inputs.trace }}
           DEVICE_SERIAL: ${{ inputs.serial }}
-          DEVICE_HOME_STALE: ${{ inputs.stale }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
