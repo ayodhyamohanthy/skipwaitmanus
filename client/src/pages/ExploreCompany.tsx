@@ -393,7 +393,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
     body = (
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
-        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
+        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" onClick={() => setFilter("")}>Clear filter</button>
       </p>
     );
   } else {
@@ -413,7 +413,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
             value={filter}
             onChange={event => setFilter(event.target.value)}
             placeholder="Filter by role or location"
-            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3"
+            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3 max-gdesk:min-h-11"
           />
         </div>
       ) : null}

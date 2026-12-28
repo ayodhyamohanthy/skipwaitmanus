@@ -619,6 +619,16 @@ jobs:
           else
             echo "A branch change that touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config does not run the journeys here; main runs them before anything ships."
             echo "ui_relevant=false" >> "$GITHUB_OUTPUT"
+            # CI-skip-is-legible (owner, 28 Dec 2026): every shard step below is skipped by this answer, so the job
+            # concludes success having run nothing - and a reader sees a green "e2e journeys (shard 1/4)" that never
+            # started a browser. The deploy resolver already tells the difference per commit ("its pull-request run
+            # did not execute the journeys (not a UI-relevant change)"); the pull request page did not. This puts the
+            # same sentence on the run summary, so nobody has to know the classifier exists to read the check honestly.
+            {
+              echo "### e2e journeys skipped"
+              echo ""
+              echo "journeys skipped: not a UI-relevant change. This pull request touches none of client/, server/, drizzle/, e2e/, shared/, design/ or the build config, so no shard started a browser and no page was measured. The check is green because nothing ran; it is not evidence that the journeys pass. Main runs them on every tip before anything ships."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Start MySQL (retry the pull, never fail a shard on the registry)
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}

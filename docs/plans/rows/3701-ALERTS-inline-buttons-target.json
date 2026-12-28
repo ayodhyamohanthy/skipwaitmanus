@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "alerts-inline-buttons-target",
   "branch": "agent/queue/alerts-inline-buttons-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3501",
   "dependsOn": [],
   "epic": "ROADMAP",

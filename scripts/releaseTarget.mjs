@@ -183,7 +183,16 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     }
     if (candidate.green) {
       const evidence = await journeyEvidence({ gh, sha });
-      if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+      // RELEASE-walk-cost-is-visible (owner, 28 Dec 2026): the truncation message already counts its reads, so a
+      // walk that stops inside its budget says nothing about how close it was - and 65 s of a 90 s budget on a
+      // quiet pool is the warning, not the truncation that comes after it. The successful walk reports the same
+      // numbers the truncation would.
+      if (evidence.qualified) {
+        return {
+          target: sha, gap, run: runLabel(evidence.run),
+          walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+        };
+      }
       gap.push({ sha, why: evidence.why });
       continue;
     }
@@ -195,7 +204,12 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       continue;
     }
     const evidence = await sameTreePrEvidence({ gh, sha, expired });
-    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run), sameTree: true };
+    if (evidence.qualified) {
+      return {
+        target: sha, gap, run: runLabel(evidence.run), sameTree: true,
+        walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+      };
+    }
     gap.push({ sha, why: evidence.why });
   }
   // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
@@ -252,6 +266,10 @@ async function main() {
   // The human lines go to stderr, where they still land in the run log.
   const lines = targetLines(result);
   console.log(lines.stdout);
+  if (result.walk) {
+    const { examined, candidates, reads, elapsedMs, budgetMs: budget } = result.walk;
+    console.error(`deploy walk: examined ${examined} of ${candidates} candidate${candidates === 1 ? "" : "s"} in ${reads} GitHub reads and ${(elapsedMs / 1000).toFixed(1)}s of its ${Math.round(budget / 1000)}s budget`);
+  }
   for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");

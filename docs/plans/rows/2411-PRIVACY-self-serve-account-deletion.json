@@ -5,7 +5,7 @@
   "packet": "docs/plans/PRIVACY-self-serve-account-deletion.md",
   "tier": 1,
   "lane": "privacy-self-serve-account-deletion",
-  "branch": "agent/queue/privacy-self-serve-account-deletion",
+  "branch": "agent/queue/privacy-self-serve-account-deletion-20261228",
   "status": "todo",
   "syncedTo": "D-2023",
   "dependsOn": [],
