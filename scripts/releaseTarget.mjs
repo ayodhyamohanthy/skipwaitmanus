@@ -18,13 +18,18 @@
 //   2. a bounded walk; nothing qualifying inside the cap refuses the deploy rather than reaching further back;
 //   3. every skipped commit is reported with its reason, so a production behind main is visible, not discovered.
 //
-//   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
+//   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 80]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 
 /** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
-export const TARGET_CAP = 25;
+// DEPLOY-target-cap (28 Dec 2026): the walk reads main's newest runs until it finds one whose own tree executed the
+// journeys. At tonight's merge rate and runner speed no commit's CI concludes before it is 25 commits old, so a cap of
+// 25 refused outright and production sat still (Deploy API run 52192327660: "resolve-target: failure", nothing else).
+// Raising the cap cannot make a target older - the walk still returns the NEWEST qualifying commit, it just searches
+// far enough to find one. It is the difference between a stalled deploy and a stale-but-moving one.
+export const TARGET_CAP = 80;
 /** How many green pull-request runs the same-tree search reads before giving up (QUEUE-pr-same-tree-target). */
 export const PR_TREE_CANDIDATES = 20;
 // A cancelled or skipped run reached no verdict: it neither qualifies a commit nor refuses one.
@@ -177,7 +182,11 @@ async function main() {
   const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
   const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap });
   if (!result.target) {
-    console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
+    // DEPLOY-refusal-visible (28 Dec 2026): this line used to go to stdout, and the workflow runs this script as
+    // `target=$(node scripts/releaseTarget.mjs ...)`, so the command substitution swallowed the reason and the step
+    // died with nothing but "Process completed with exit code 1" (run 52192327660). A refusal nobody can read is
+    // worse than a wrong answer: stdout stays the sha only, and everything a person needs goes to stderr.
+    console.error(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
     process.exit(1);
   }
   // The caller captures this script's stdout into a shell variable, so stdout is the sha and nothing else. A
@@ -196,7 +205,8 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   main().catch(error => {
-    console.log(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
+    // Same reason as the refusal above: stderr, so a capture of stdout cannot hide why the resolver died.
+    console.error(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   });
 }

@@ -40,7 +40,7 @@ describe("resolve-target anchors on the live tip", () => {
 
   it("takes the newest commit CI reports as passed instead of walking back a fixed depth", () => {
     const job = resolveTargetJob();
-    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)');
+    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 80)');
     expect(resolver).toContain("gh.greenMainRuns(cap)");
     expect(greenRelease).toContain("/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}");
     expect(greenRelease).toContain("workflow_runs");
