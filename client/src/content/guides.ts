@@ -464,7 +464,7 @@ const FOR_EMPLOYEES: Guide = {
   faq: [
     { question: "How do I refer people at my company on skipwait.me?", answer: "Verify your company email with a one-time code, then review the private referral requests for your company and accept the ones you want to help with." },
     { question: "Do referrers get paid?", answer: "No. Referring is always free and referrers are never paid, and nobody can buy a referral." },
-    { question: "Will a seeker see my name?", answer: "A seeker's name stays hidden from you until you accept, and you decide whether to accept." },
+    { question: "Will a seeker see my name?", answer: "Not before you accept. Until then your name and work email stay hidden from the seeker. After you accept, the seeker sees your name and title so they know who is referring them." },
     { question: "Do I have to accept requests?", answer: "No. You can pass on any request." },
   ],
 };
