@@ -42,4 +42,4 @@
 
 ## Status
 
-- ADMIN-baseline-referred-zero-week: in progress — DeepSeek v4.1 Flash · 34cb — 2026-12-29 — branch agent/queue/admin-baseline-referred-zero-week
+- ADMIN-baseline-referred-zero-week: done — b9cf7c464 — DeepSeek v4.1 Flash · 34cb — 2026-12-29 — branch agent/queue/admin-baseline-referred-zero-week. Built: `server/flowBaseline.ts:107` initialises every weekly bucket with `referredWithin7Days: 0` (increment at `:187` unchanged); red-first `server/flowBaseline.test.ts` test failed 1 (zero week reported undefined) before and passes 51/51 after; the two exact weekly-equality pins (`:62`, `:64`) updated; `flowHealth.goal.test.tsx` 69/69; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; live `/admin/flow-health` readback unverified.
