@@ -231,6 +231,32 @@ async function hasFreshPasswordSession(req: Request, identity: GateIdentity, dep
 }
 
 /**
+ * PERF-referrer-gate-roundtrips: one verdict must read each row once. Every session branch verifies the same cookie
+ * (each verification reads the account and the revocation chain), and the passkey and password branches read the same
+ * account and profile row. Against a remote database each of those is a full round trip, so the four branches together
+ * paid for the same rows several times over. The reads are memoised for the duration of one verdict only: same
+ * functions, same arguments, same answers, same checks in the same order - just not repeated.
+ */
+export function memoiseGateReads(deps: ReferrerSessionGateDeps): ReferrerSessionGateDeps {
+  const once = <K, V>(read: (key: K) => Promise<V>): ((key: K) => Promise<V>) => {
+    const seen = new Map<K, Promise<V>>();
+    return key => {
+      const hit = seen.get(key);
+      if (hit) return hit;
+      const answer = read(key);
+      seen.set(key, answer);
+      return answer;
+    };
+  };
+  return {
+    ...deps,
+    verifySessionCookie: once(token => deps.verifySessionCookie(token)),
+    getAccountByOpenId: once(openId => deps.getAccountByOpenId(openId)),
+    getProfile: once(userId => deps.getProfile(userId)),
+  };
+}
+
+/**
  * PERF-company-access-2s: `mark` names where the verdict's time went (the employment read opens a transaction, so it
  * is the step that would hold a connection). It is timing only: the checks and their order are unchanged.
  */
@@ -238,15 +264,16 @@ export async function referrerSessionPasses(req: Request, identity: GateIdentity
   // Timing only, and generic so a step can return the employment lookup as well as a verdict: the helper records how
   // long a step took and hands back exactly what the step returned. Typing it to boolean made the employment step
   // (which returns EmploymentLookup) unassignable once the gate started resolving the identity once, per #6556.
+  const gate = memoiseGateReads(deps);
   const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     try { return await run(); } finally { mark?.(name, performance.now() - started); }
   };
-  const employment = await timed("employment", async () => employmentFor(identity, deps));
-  return (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)))
-    || (await timed("session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)))
-    || (await timed("session-password", () => hasFreshPasswordSession(req, identity, deps, employment)))
-    || (await timed("session-stepup", () => hasFreshStepUp(identity, deps, employment)));
+  const employment = await timed("employment", async () => employmentFor(identity, gate));
+  return (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, gate, employment)))
+    || (await timed("session-passkey", () => hasFreshPasskeySession(req, identity, gate, employment)))
+    || (await timed("session-password", () => hasFreshPasswordSession(req, identity, gate, employment)))
+    || (await timed("session-stepup", () => hasFreshStepUp(identity, gate, employment)));
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */

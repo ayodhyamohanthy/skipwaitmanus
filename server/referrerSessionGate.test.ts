@@ -349,6 +349,25 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     expect(await referrerSessionPasses(req, identity(currentEmail), deps(snapshot()))).toBe(true);
     expect(await referrerSessionPasses(req, identity(oldEmail), deps(snapshot()))).toBe(false);
   });
+  // PERF-referrer-gate-roundtrips: three session branches verify the same cookie and two of them read the same
+  // account and profile row. Against a remote database each read is a round trip, so one verdict must not repeat
+  // them - the checks and their order stay exactly as they are.
+  it("reads the session cookie and the account rows once per verdict", async () => {
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
+    const { passwordSessionCredentialOpenId } = await import("./_core/referrerPassword");
+    const verifySessionCookie = vi.fn(async () => ({ openId: `workemail_${currentEmail}`, credentialOpenId: passwordSessionCredentialOpenId(currentEmail) }));
+    const getAccountByOpenId = vi.fn(async () => ({ id: 7, openId: `workemail_${currentEmail}`, suspended: false }));
+    const getProfile = vi.fn(async () => ({ userId: 7, accountType: "referrer", workEmailDomain: "newco.com", workEmailVerifiedAt: new Date(nowMs - 60_000) }));
+    const deps = gateDeps(async () => managed(snapshot()), { verifySessionCookie: verifySessionCookie as never, getAccountByOpenId, getProfile });
+    const identity: GateIdentity = { account: { id: 7, openId: `workemail_${currentEmail}` } };
+    expect(await referrerSessionPasses(cookieReq, identity, deps)).toBe(true);
+    expect(verifySessionCookie).toHaveBeenCalledTimes(1);
+    expect(getProfile).toHaveBeenCalledTimes(1);
+    // The cookie's credential openId and the account's own openId are different keys: at most one read each.
+    expect(getAccountByOpenId).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps legacy no-event accounts on their existing profile checks", async () => {
     expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => ({ managed: false })))).toBe(true);
     const identity: GateIdentity = { account: { id: 7, openId: "user_personal" }, sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae9" };
