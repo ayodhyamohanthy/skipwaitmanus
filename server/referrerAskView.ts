@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
 import { referralContactSchema, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, toOpenAskAttachment, type ReferralContact, type ReferrerAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 /*
@@ -49,6 +51,10 @@ const detailRowSchema = z.object({
   resumeRemoved: z.boolean().optional(),
   /** D-038-A / D-4700: the server's 48-hour decision deadline for this referrer's own pending claim or allocation. */
   decisionDueAt: z.string().nullish(),
+  /** REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request's poster rules and seeker answers. */
+  rules: opportunityAskRulesSchema.nullish(),
+  ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+  rulesStillMatch: z.boolean().optional(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -74,6 +80,10 @@ export type ClaimedAskDetailView = {
   resumeRemoved?: boolean;
   /** D-038-A / D-4700: present only for a pending request this referrer holds, when the store computed a deadline. */
   decisionDueAt?: string | null;
+  /** REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request's rules, seeker answers and whether they still match; a plain request carries none. */
+  rules?: OpportunityAskRules | null;
+  ruleAnswers?: OpportunityAskRuleAnswers | null;
+  rulesStillMatch?: boolean;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -105,6 +115,16 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
   // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
   // only for this account's own acceptance, and nothing before acceptance reads it.
   if (accepted) view.vouchBasis = data.vouchBasis ?? null;
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules beside the
+  // seeker's answers, as the queue, conversation and email review show them; a plain request carries none, and
+  // an accepted view never carries them. Strict parse so nothing beyond the three allow-listed fields rides along.
+  if (!accepted && data.status === "pending" && data.rulesStillMatch !== undefined) {
+    const rules = referrerReviewRulesSchema.safeParse({ rules: data.rules ?? null, ruleAnswers: data.ruleAnswers ?? null, rulesStillMatch: data.rulesStillMatch });
+    if (!rules.success) return { ok: false, error: rules.error };
+    view.rules = rules.data.rules;
+    view.ruleAnswers = rules.data.ruleAnswers;
+    view.rulesStillMatch = rules.data.rulesStillMatch;
+  }
   // ASK-resume-remove (D-1263): only the accepted view says the seeker removed a resume.
   if (accepted && data.resumeRemoved === true) view.resumeRemoved = true;
   if (accepted && REFERRAL_PACKET_ENABLED && data.candidateContact) view.candidateContact = data.candidateContact;
@@ -119,13 +139,14 @@ const reviewSummaryRowSchema = z.object({
   title: z.string().nullish(),
   companyDomain: z.string().nullish(),
   candidateMessage: z.string().nullish(),
+  targetRoleUrl: z.string().nullish(),
   attachments: z.array(z.object({ id: z.number().int().positive().optional(), fileName: z.string().optional(), mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish() }).passthrough()),
 });
 
 /**
  * FIRSTVISIT-seeker-email-steps (packet §2.4): the pre-acceptance review page summary. Only the
- * allow-listed role, company, note and locked file count leave the store; name, file names and ids
- * are never read into the view (D-019(e)).
+ * allow-listed role, company, note, locked file count and safe job posting URL leave the store;
+ * name, file names and ids are never read into the view (D-019(e); REFER-email-review-job-link D-5700).
  */
 export function buildReferrerReviewAskSummary(row: object): AskViewResult<ReferrerReviewAskSummary> {
   const parsed = reviewSummaryRowSchema.safeParse(row);
@@ -135,7 +156,11 @@ export function buildReferrerReviewAskSummary(row: object): AskViewResult<Referr
   const companyDomain = typeof data.companyDomain === "string" && data.companyDomain.trim() ? data.companyDomain.trim() : null;
   const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
   const note = rawNote ? rawNote : null;
-  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  // REFER-email-review-job-link (D-5700): only a safe http(s) URL leaves the store; anything else is null.
+  const rawTargetRoleUrl = typeof data.targetRoleUrl === "string" ? data.targetRoleUrl.trim() : "";
+  const normalizedTargetRoleUrl = rawTargetRoleUrl && isValidTargetRoleUrl(rawTargetRoleUrl) ? normalizeTargetRoleUrl(rawTargetRoleUrl) : "";
+  const targetRoleUrl = normalizedTargetRoleUrl && normalizedTargetRoleUrl.length <= 2048 ? normalizedTargetRoleUrl : null;
+  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length, targetRoleUrl });
   return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
 }
 
