@@ -388,13 +388,23 @@ function withoutHomeCanonical(html: string): string {
   return html.replace(CANONICAL_TAG, tag => (HOME_CANONICAL.test(tag) ? "" : tag));
 }
 
-/** Serves today's page, says it is a fallback and keeps a hiccup from being cached as the home page. */
+/**
+ * Serves today's page, says it is a fallback and keeps a hiccup from being cached as the home page.
+ *
+ * SEO-fallback-noindex (28 Dec 2026): the body served here is the generic shell, not the job, so a 200 under a job
+ * URL publishes a page that is neither the job nor the home page, with no canonical and nothing telling a crawler what
+ * it is. Measured on production: HTTP 200, `x-skipwait-snapshot-fallback: 1`, zero `<link rel="canonical">`, zero
+ * `<meta name="robots">`. `x-robots-tag: noindex` keeps the URL out of the index until a render that deserves it, which
+ * is what the 404 branch below already does for its own case. The status stays 200 and the person still gets the shell:
+ * a 503, or a different status for a crawler than for a reader, would be worse than the defect.
+ */
 async function fallback(context: Parameters<PagesFunction<Env>>[0], message: string): Promise<Response> {
   console.error(message);
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("cache-control", "no-store");
   headers.set("x-skipwait-snapshot-fallback", "1");
+  headers.set("x-robots-tag", "noindex");
   if (context.request.method === "HEAD") return new Response(null, { status: response.status, statusText: response.statusText, headers });
   const html = await response.text().catch(() => null);
   headers.delete("content-length");
