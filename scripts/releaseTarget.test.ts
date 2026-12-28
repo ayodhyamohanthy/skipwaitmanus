@@ -46,6 +46,19 @@ function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {}, mergeBa
 
 const descendant = (a: string, b: string) => a === b || b !== DEPLOYED; // everything in these tests descends from DEPLOYED
 
+describe("the walk stops inside its own budget", () => {
+  it("names the candidates it never reached instead of being killed", async () => {
+    const gh = fake({ green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, DEPLOYED)], recentRuns: [mainRun(30, TIP), mainRun(20, ANCESTOR)] });
+    let clock = 0;
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant, budgetMs: 1_000, now: () => (clock += 600) });
+    expect(got.target).toBeNull();
+    expect(got.budgetExhausted).toBe(true);
+    expect(got.refused).toMatch(/stopped at its 1s budget after 1 of 3 candidates/);
+    expect(got.refused).toContain(ANCESTOR.slice(0, 9));
+    expect(got.gap.some(g => /not reached: the walk stopped at its 1s budget/.test(g.why))).toBe(true);
+  });
+});
+
 describe("the deploy target has journey evidence", () => {
   it("skips a scripts-only tip in favour of the newest journey-tested ancestor, and says why", async () => {
     const gh = fake({

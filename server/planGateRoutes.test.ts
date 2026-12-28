@@ -46,7 +46,7 @@ describe("open-ask slot routes", () => {
     const response = await send(app);
     expect(response.status).toBe(409);
     const body = slotCapReachedSchema.parse(response.body);
-    expect(body).toEqual({ error: "All 3 slots are in use. Wait for an answer or withdraw an ask.", code: "slot_cap_reached", slots: full });
+    expect(body).toEqual({ error: "All 3 slots are in use. Wait for an answer or withdraw a request.", code: "slot_cap_reached", slots: full });
     expect(activity).toContainEqual(expect.objectContaining({ actorUserId: 11, action: "company_referral.slot_cap_reached", outcome: "denied", metadata: { open: 3, cap: 3, plan: "free" } }));
   });
 
@@ -55,7 +55,7 @@ describe("open-ask slot routes", () => {
     const response = await send(app);
     expect(response.status).toBe(409);
     const body = companyCapReachedSchema.parse(response.body);
-    expect(body).toEqual({ error: "You already have 2 open asks at wipro.com. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.", code: "company_cap_reached", companyDomain: "wipro.com", open: 2, cap: 2 });
+    expect(body).toEqual({ error: "You already have 2 open referral requests at wipro.com. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.", code: "company_cap_reached", companyDomain: "wipro.com", open: 2, cap: 2 });
     expect(activity).toContainEqual(expect.objectContaining({ actorUserId: 11, action: "company_referral.company_cap_reached", outcome: "denied", companyDomain: "wipro.com", metadata: { open: 2, cap: 2 } }));
   });
 

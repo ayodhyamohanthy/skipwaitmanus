@@ -119,7 +119,7 @@ describe("assistant access routes", () => {
     const response = await authed(app).post("/api/assistants/approvals/1/decision").send({ decision: "approved" });
     expect(response.status).toBe(409);
     expect(slotCapReachedSchema.parse(response.body)).toMatchObject({ code: "slot_cap_reached", slots: { open: 3, cap: 3, full: true, planLabel: "Free", nextPlan: null } });
-    expect(response.body.error).toBe("All 3 slots are in use. Wait for an answer or withdraw an ask.");
+    expect(response.body.error).toBe("All 3 slots are in use. Wait for an answer or withdraw a request.");
   });
 
   it("creates tokens and shows the plaintext once", async () => {
