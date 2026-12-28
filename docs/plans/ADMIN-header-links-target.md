@@ -46,4 +46,4 @@
 
 ## Status
 
-- ADMIN-header-links-target: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-28 — branch docs/ceo-review-admin-header-links-target-20261228
+- ADMIN-header-links-target: in progress — DeepSeek V4.1 Flash 1214 · 5b73 — 2026-12-28 — branch agent/queue/admin-header-links-target
