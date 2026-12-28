@@ -41,4 +41,4 @@
 
 ## Status
 
-- ADMIN-waiting-coverage-copy: registered — ZCode · 7c39 — 2026-12-28 — branch docs/ceo-review-admin-waiting-coverage-copy-20261228
+- ADMIN-waiting-coverage-copy: in progress — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch agent/queue/admin-waiting-coverage-copy
