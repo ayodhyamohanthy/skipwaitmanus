@@ -31,17 +31,6 @@ describe("GoalButton", () => {
     expect(reason?.textContent).toMatch(/offline/i);
   });
 
-  // Issue #6605: the hidden reason span must not take the row's right edge as its static position.
-  it("anchors the disabled reason's sr-only span at the top-left so it cannot overflow the row edge", () => {
-    render(<GoalButton variant="primary" disabledReason="Waiting for input">Continue</GoalButton>);
-    const button = screen.getByTestId("goal-button");
-    const reason = document.getElementById(button.getAttribute("aria-describedby")!);
-    expect(reason?.textContent).toBe("Waiting for input");
-    expect(reason?.className).toContain("sr-only");
-    expect(reason?.className).toContain("left-0");
-    expect(reason?.className).toContain("top-0");
-  });
-
   // P0 (Nov 24): a swallowed press tells the screen, so it can show why in the seeker's view.
   it("reports a press it swallowed for its disabled reason, but not while busy", async () => {
     const onClick = vi.fn();
@@ -88,6 +77,19 @@ describe("GoalButton", () => {
     expect(button.className).not.toContain("bg-g-primary");
     expect(button.className).toContain("bg-transparent");
     expect(button.className).toContain("hover:bg-transparent");
+  });
+
+  // BUG-6605: on /explore the disabledReason span followed a full-width Search button. With no
+  // left/top anchor, its static position sat at the viewport's right edge (x 390..391 at a 390px
+  // phone) and documentElement.scrollWidth became 391, scrolling /explore sideways. Anchored to
+  // the containing block's start (x -1..0) it can no longer widen the page.
+  it("anchors the disabled reason at the containing block's start so it cannot widen a phone page (BUG-6605)", () => {
+    render(<GoalButton variant="primary" disabledReason="Enter a job title, company or job link.">Search</GoalButton>);
+    const button = screen.getByTestId("goal-button");
+    const reason = document.getElementById(button.getAttribute("aria-describedby")!);
+    expect(reason?.textContent).toBe("Enter a job title, company or job link.");
+    const classes = (reason?.className ?? "").split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["sr-only", "left-0", "top-0"]));
   });
 });
 
