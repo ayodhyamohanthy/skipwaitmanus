@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "perf-phone-budget-2500-next",
   "branch": "agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227-20261228-20261228-20261228-20261228",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1395",
   "dependsOn": [],
   "epic": "ROADMAP",

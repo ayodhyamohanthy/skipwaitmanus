@@ -436,9 +436,10 @@ describe("Referrer compat OTP session (no legacy sessionStorage enrollment key)"
 // key and shows the join-from-invite line. No invite in the link means no invite code and no reward line.
 describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries the coverage invite", () => {
   const JOINED = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+  const JOINED_PENDING = "You joined from an invite. Your first decision on a referral request unlocks 3 extra referral requests for the person who invited you. skipwait.me never pays referrers.";
 
   function stubGoalSignInEnrollment({ reward, failFirst = false, failFirstInbox = false }: {
-    reward?: { rewarded: boolean; tokenCount?: number };
+    reward?: { rewarded: boolean; tokenCount?: number; reason?: string };
     failFirst?: boolean;
     failFirstInbox?: boolean;
   } = {}) {
@@ -498,6 +499,45 @@ describe("REFER-coverage-invite-goal-otp: the goal work-email sign-in carries th
     expect(await screen.findByText(JOINED)).toBeTruthy();
     expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
     expect(enrollBodies).toHaveLength(1);
+  });
+
+  it("shows the v2 pending-first-decision line for a pending supply reward and not the v1 line", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: false, reason: "pending_first_decision" } });
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText(JOINED_PENDING)).toBeTruthy();
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]);
+    expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull();
+  });
+
+  it("keeps the v1 rewarded line and shows no pending line for a rewarded supply reward", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: true, tokenCount: 1 } });
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText(JOINED)).toBeTruthy();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+    expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]);
+  });
+
+  it("shows no join-from-invite line for an ineligible supply reward", async () => {
+    resetReferrerState();
+    window.history.pushState({}, "", "/referrer?company=acme.com&invite=cov-acme-1");
+    sessionStorage.setItem("skipwait:employee-sign-in-email", "employee@acme.com");
+    sessionStorage.setItem("skipwait:company-coverage-invite", "cov-acme-1");
+    const { enrollBodies } = stubGoalSignInEnrollment({ reward: { rewarded: false, reason: "ineligible" } });
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(enrollBodies).toEqual([{ email: "employee@acme.com", inviteCode: "cov-acme-1" }]));
+    await waitFor(() => expect(sessionStorage.getItem("skipwait:company-coverage-invite")).toBeNull());
+    expect(screen.queryByText(JOINED)).toBeNull();
+    expect(screen.queryByText(JOINED_PENDING)).toBeNull();
+    expect(screen.queryByText(/You joined from an invite/)).toBeNull();
   });
 
   it("stores no invite code and posts no reward when the goal work-email code sign-in has no invite", async () => {

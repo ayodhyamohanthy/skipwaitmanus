@@ -30,13 +30,13 @@ import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/refe
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
+import { JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
-type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
+type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
 const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
@@ -429,6 +429,7 @@ export default function GoalReferrer() {
       markWorkEmailHandoff(WORK_EMAIL_PENDING_LANDING);
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
       if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
+      else if (payload.reward?.reason === "pending_first_decision") setCoverageRewardMessage(JOINED_FROM_INVITE_PENDING_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
