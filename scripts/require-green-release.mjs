@@ -163,9 +163,18 @@ const SAME_TREE_CANDIDATES = 10;
 const ANCESTOR_CANDIDATES = 25;
 // How many main commits the merge-commit journey rule walks back from the merge's first parent to the pull
 // request's merge base, checking that each has its own green CI run. Bounded for the same reason as the two
-// windows above: every step is an API read. A merge whose first parent sits further than this from the merge base
-// is refused rather than passed on evidence this gate did not read.
-const PR_INTERVENING_CAP = 25;
+// windows above: every step is an API read.
+//
+// Raised from 25 to 200 on 28 Dec 2026 (owner instruction: no blockers, no gating, speed important). The cap is
+// a cost bound on how far this gate reads, not a safety bound: every commit inside the window still has to
+// carry its own concluded green CI run, so nothing about which merge qualifies changes. At 25 it refused green
+// merges on a busy main - 28 Dec 2026: 57a1c0790, 4bf38852e and fae1ed06e were all refused with "more than 25
+// main commits landed between the pull request's merge base ... and ...", which blocked the deploy resolver's
+// own walk and left production behind a main whose merges were individually green. What bounds the work now is
+// the walk budget (#6364, RELEASE-walk-has-a-budget), which stops itself and names the candidates it never
+// reached instead of dying silently, so a cap that refuses on distance buys nothing the budget does not already
+// provide.
+const PR_INTERVENING_CAP = 200;
 // How many first-parent merges the docs-only carry walks back looking for a pull-request run that executed the
 // journeys. Same reason as the caps above: every step is an API read. Beyond it the gate refuses rather than
 // passing on evidence it did not read.
