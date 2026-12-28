@@ -1047,6 +1047,14 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
+      // SUSPENDED-fixture (owner, 28 Dec 2026): if the sign-in for this address SUCCEEDS, the row is not suspended in
+      // this database - the route denies at provision() when the flag is set - and the notice can never be reached.
+      // Say that in the failure instead of failing on a missing notice as though the product were broken. Not a skip:
+      // a skip reads as a pass in every summary.
+      const signedInAs = await sessionIdentity();
+      if (/email=suspended@reviewer\.skipwait\.me/.test(signedInAs)) {
+        throw new Error(`fixture not applied: suspended@reviewer.skipwait.me is not suspended in this database, so the notice cannot be reached (sign-in returned a session: ${signedInAs}). The route denies at provision() when users.suspended is true, so the flag is false on that row here.`);
+      }
       const refusal = page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/);
       // QA-device-hit-checks (24 Dec 2026): on a real Android device the open soft keyboard shrinks the visual viewport
       // after the password is filled and the click's hit test lands on the paragraph behind the button (run 52049318795
