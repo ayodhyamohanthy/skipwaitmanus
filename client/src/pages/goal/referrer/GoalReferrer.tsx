@@ -218,6 +218,11 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
                 <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
                 {settings.isPending ? (
                   <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
+                ) : settings.isError ? (
+                  <div className="mt-4">
+                    <p role="alert" className={alertClass}>{settings.error.message || "We could not load your referrer settings."}</p>
+                    <div className="mt-3"><GoalButton variant="outline" busy={settings.isFetching} busyLabel="Trying again…" onClick={() => { void settings.refetch(); }}>Try again</GoalButton></div>
+                  </div>
                 ) : domain ? (
                   <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
                 ) : (
