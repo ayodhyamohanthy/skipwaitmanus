@@ -437,6 +437,20 @@ async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expec
   if (!verdict.ok) throw new Error(`${role} no-show warning: ${verdict.reason}`);
 }
 
+/**
+ * Issue #5446 (SEARCH-universal, D-1217): the /explore search field. Production builds with
+ * VITE_COMPANY_TYPEAHEAD=true render a role="combobox" input whose accessible name is "Job title, company or job
+ * link" (type="text", no searchbox role), while the non-typeahead build keeps the searchbox and type="search"
+ * input. Ask for the combobox by its accessible name first and keep the other two as fallbacks; the old
+ * placeholder-only regex (/job title, a company/i) matched neither build, so every real-device run read
+ * search.field=absent and the search step never ran.
+ */
+export function exploreSearchField(page: Page) {
+  return page.getByRole("combobox", { name: /job title, company or job link/i })
+    .or(page.getByRole("searchbox"))
+    .or(page.locator('input[type="search"]')).first();
+}
+
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
 
 /**
@@ -555,8 +569,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
       // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
       // So the search is typed the way a person types it, and the field is read back before the result is expected.
-      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
-        .or(page.locator('input[type="search"]')).first();
+      const searchField = exploreSearchField(page);
       const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
       measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
       for (const attempt of fieldUp ? [1, 2] : []) {
