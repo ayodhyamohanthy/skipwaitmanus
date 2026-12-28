@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-decision-wording",
   "branch": "agent/queue/admin-decision-wording",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1409",
   "dependsOn": [],
   "epic": "ROADMAP",
