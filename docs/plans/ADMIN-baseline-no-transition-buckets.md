@@ -1,6 +1,6 @@
 # ADMIN-baseline-no-transition-buckets: the no-transition row counts asks outside the weekly table's UTC-week buckets
 
-**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6300.md) · `agent/queue/admin-baseline-no-transition-buckets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 27 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9000.md) · `agent/queue/admin-baseline-no-transition-buckets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The owner opens `/admin/flow-health` and reads the weekly baseline table, then the Data quality row "Asks with no state-machine record". The row's hint says it counts a request in this window, and D-1313 made it count the same real-ask cohort as the table — but the row's filter starts 28 rolling days before now while the table only counts whole UTC week buckets ending in the current week. On a Monday morning the row can add almost a week of older asks the table does not show; late on Sunday the gap is minutes.
 
@@ -16,7 +16,7 @@
 
 - **`server/flowBaseline.ts`** — in `asksWithoutTransition` (`:266-269`), replace `toMs(request.createdAt) >= windowStartMs` with `weekKeyFor(toMs(request.createdAt), weeks) !== null`, keeping `isRealAsk(request, domain)` and `!transitionedIds.has(request.id)` unchanged. Leave `loadTransitionsSince(windowStartMs)` unchanged (earliest bucket start ≥ `windowStartMs`), and leave the row's label, hint and count definition unchanged; update the comment to name the bucket rule.
 - **`server/flowBaselineNoTransition.test.ts`** — red-first tests: with `nowMs = 2026-12-27T12:00Z`, a real ask at `2026-11-29T15:00Z` adds 0 to `asks_without_transition` while an in-bucket real ask at `2026-12-25T12:00Z` counts 1 (before the change the pair counts 2); with `nowMs = 2026-12-28T00:30Z`, asks dated 1–6 Dec are excluded while an ask at `2026-12-07T00:00Z` counts; an earliest-bucket ask with a transition is still excluded; the seven-ask fixture stays 1.
-- **`docs/plans/ADMIN-baseline-no-transition-buckets.md`** and **`docs/plans/rows/6300-ADMIN-baseline-no-transition-buckets.json`** — row state only.
+- **`docs/plans/ADMIN-baseline-no-transition-buckets.md`** and **`docs/plans/rows/9000-ADMIN-baseline-no-transition-buckets.json`** — row state only.
 
 **Not in scope:** no panel copy, API contract, schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal-text or ranking-order change. No shared file with another open lane.
 
@@ -40,4 +40,4 @@
 
 ## Status
 
-- ADMIN-baseline-no-transition-buckets: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) on `docs/ceo-review-baseline-no-transition-buckets-20261227`; renumbered to D-6300 / row 6300 on 28 Dec 2026 after main took D-1346 and row 1621 (ZCode · 1740); `todo`, no implementation yet.
+- ADMIN-baseline-no-transition-buckets: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) on `docs/ceo-review-baseline-no-transition-buckets-20261227`; renumbered to D-9000 / row 9000 on 28 Dec 2026 after main took D-1346 and D-6300 (ZCode · 1740); `todo`, no implementation yet.
