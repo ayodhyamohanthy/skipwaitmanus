@@ -44,4 +44,4 @@
 
 ## Status
 
-- SEEKER-conversation-message-field: registered — DeepSeek V4.1 Flash 1214 · aebe — 2026-12-28 — branch docs/ceo-review-seeker-conversation-message-field-20261228
+- SEEKER-conversation-message-field: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 1d6b — 2026-12-28 — branch agent/queue/seeker-conversation-message-field
