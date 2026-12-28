@@ -1,6 +1,6 @@
 # ADMIN-header-links-target: the admin goal frames' header links are below 44px on a phone and the money-ops door labels break mid-label
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6600.md) · `agent/queue/admin-header-links-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-7000.md) · `agent/queue/admin-header-links-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** An administrator on a phone opens `/admin/flow-health` or `/admin/money-check` and taps a header door link (or the skipwait.me brand link). The brand link is a 26px box, the flow-health doors are 20px, and the four money-ops door labels wrap mid-label into 40px two-line boxes.
 
