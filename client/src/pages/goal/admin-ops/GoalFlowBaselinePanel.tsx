@@ -23,6 +23,8 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
   const demandSummary = baseline.demandSummary;
   // D-1351: the full waiting-demand list when the answer carries it; older answers fall back to the top-12 slice.
   const fullDemand = baseline.demandAll ?? baseline.demand;
+  // D-1480: the full verified-coverage list when the answer carries it; older answers fall back to the top-12 slice.
+  const fullCoverage = baseline.coverageAll ?? baseline.coverage;
   const domainFamilyNote = <p className="mt-2 text-g-meta text-g-ink-2">A listed company&rsquo;s email domains count as one company.</p>;
   const corridorReady = coverageSummary?.atOrAboveThreeAvailable ?? baseline.coverage.filter(row => row.availableReferrers >= 3).length;
   // D-805: the D-064 weekly reading's 1+ and 2+ pipeline counts, shown only when the API answer carries them.
@@ -64,15 +66,15 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-5 gdesk:grid-cols-[1.25fr_.75fr]">
         <OpsPanel icon={UsersRound} title="Verified coverage by company" subtitle="Verified referrers, how many of them can take an ask now (unpaused, below capacity), and how much demand is waiting.">
-          {baseline.coverage.length === 0 ? (
+          {fullCoverage.length === 0 ? (
             <OpsNote>No company has a verified referrer yet. That is the supply gap, not a measurement error.</OpsNote>
           ) : (
             <>
-              <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={baseline.coverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
+              <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={fullCoverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
               <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
               <p className="mt-2 text-g-meta text-g-ink-2">{referrerTotals}</p>
-              {coverageSummary && coverageSummary.totalCompanies > baseline.coverage.length ? (
-                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(baseline.coverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
+              {coverageSummary && coverageSummary.totalCompanies > fullCoverage.length ? (
+                <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(fullCoverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
               ) : null}
               {domainFamilyNote}
             </>

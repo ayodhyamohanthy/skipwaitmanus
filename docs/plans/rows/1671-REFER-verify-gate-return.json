@@ -25,6 +25,8 @@
     "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
     "client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx",
     "client/src/pages/goal/verified-history/verifiedHistory.test.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "client/src/pages/referrerImpact.test.tsx",
     "docs/plans/REFER-verify-gate-return.md",
     "docs/plans/rows/1671-REFER-verify-gate-return.json"
   ],

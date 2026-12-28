@@ -188,9 +188,10 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
-    // Wait for the link quote to settle in the cache instead of a fixed 20 ms sleep: under CI load
-    // the response can land later, and a Send before then carries no expectedCost (red main run
-    // 52183667328, d7aa315a).
+    // JOBS-ask-cost-race (owner, 28 Dec 2026): wait for the accepted quote to be applied rather than sleeping 20 ms.
+    // A fixed sleep raced under CI load and sent the request without expectedCost, which is how main d7aa315af went
+    // red (run 52183667328). The ask-cost line reads "Uses 1 from your balance" both before and after the link quote
+    // settles, so the settled ask-quote cache entry itself is the condition to wait on, not the clock.
     const linkQuote = ["ask-quote", "user-7", null, null, "https://careers.wipro.com/jobs/custom-role"] as const;
     await waitFor(() => expect(doorClient().getQueryData(linkQuote)).toMatchObject({ acceptedCost }));
     await sendFrom(heroDrawer);

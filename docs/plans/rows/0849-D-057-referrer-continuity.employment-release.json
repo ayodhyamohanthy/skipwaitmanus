@@ -7,7 +7,7 @@
   "lane": "d057-continuity-employment-release",
   "branch": "agent/queue/d057-continuity-employment-release",
   "status": "todo",
-  "syncedTo": "D-553",
+  "syncedTo": "D-1505",
   "dependsOn": [
     "D-057-referrer-continuity.release"
   ],
@@ -27,7 +27,7 @@
     "docs/plans/D-057-referrer-continuity-employment-release.md",
     "docs/plans/assignments.json"
   ],
-  "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then.",
+  "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then. D-1505: REFERRER_EMPLOYMENT_CHANGE_ENABLED is already true in wrangler.jsonc:119 since RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order); the switch is not pending — what remains is the release proof after its dependency.",
   "priority": "P0",
   "priorityBy": "D-614"
 }
