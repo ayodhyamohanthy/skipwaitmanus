@@ -45,3 +45,4 @@
 ## Status
 
 - PROFILE-inline-controls-target: registered — DeepSeek V4.1 Flash · d834 — 2026-12-28 — branch docs/ceo-review-profile-inline-targets-20261228
+- PROFILE-inline-controls-target: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5d09 — 2026-12-28 — branch agent/queue/profile-inline-controls-target
