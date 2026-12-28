@@ -43,4 +43,4 @@
 
 ## Status
 
-- REFER-stepup-remaining-fetches: todo — registered by CEO review (D-9500), 28 Dec 2026.
+- REFER-stepup-remaining-fetches: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · c6fa — 2026-12-28 — branch agent/queue/refer-stepup-remaining-fetches
