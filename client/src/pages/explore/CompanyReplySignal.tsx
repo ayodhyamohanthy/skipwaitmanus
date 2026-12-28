@@ -4,6 +4,7 @@
 // (D-086 floor). Loading, insufficient, malformed, failing and offline reads render
 // nothing, and the page's next step never waits on it (D-086, D-087: no filler).
 import { useQuery } from "@tanstack/react-query";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { formatDay } from "@/lib/displayPrefs";
 import {
   COMPANY_REPLY_SIGNAL_COPY as copy,
@@ -27,13 +28,17 @@ export async function fetchCompanyReplySignal(slug: string, signal?: AbortSignal
 }
 
 export function CompanyReplySignal({ slug }: { slug: string }) {
+  // PERF-below-fold-reads (owner, 28 Dec 2026): this line sits below the jobs list, so its read waits until the reader
+  // is near it. The sentinel is an empty div: it renders nothing, so it cannot move the page either way.
+  const [sentinel, inView] = useInViewOnce<HTMLDivElement>();
   const query = useQuery({
     queryKey: ["company-reply-signal", slug] as const,
     queryFn: ({ signal }) => fetchCompanyReplySignal(slug, signal),
-    enabled: COMPANY_REPLY_SIGNAL_ENABLED && Boolean(slug),
+    enabled: inView && COMPANY_REPLY_SIGNAL_ENABLED && Boolean(slug),
     staleTime: 60_000,
     retry: false,
   });
+  if (!inView) return <div ref={sentinel} aria-hidden="true" />;
   return <CompanyReplySignalView data={query.data} />;
 }
 
