@@ -277,6 +277,8 @@ describe("functions/jobs/[id]", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    // A page that really is the job is indexable: no noindex leaks onto the happy path.
+    expect(response.headers.get("x-robots-tag")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     expect(next).not.toHaveBeenCalled();
     expect(jobCalls).toHaveLength(2);
@@ -343,6 +345,9 @@ describe("functions/jobs/[id]", () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+    // SEO-fallback-noindex: the body is the generic shell, not the job, so the URL is kept out of the index while the
+    // person still gets a 200. The 404 branch already sets noindex for its own case.
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(html).not.toContain('rel="canonical" href="https://skipwait.me/"');
   });

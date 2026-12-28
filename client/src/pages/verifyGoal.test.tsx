@@ -590,3 +590,41 @@ describe("Goal /verify company search", () => {
     expect(screen.getByText("Your Neutrinos email")).toBeTruthy();
   });
 });
+
+describe("Goal /verify company context (REFER-verify-company-context)", () => {
+  it("preselects the listed company whose domain the verify link carried and enables Continue", async () => {
+    window.history.replaceState({}, "", "/verify?company=wipro.com");
+    stubApi();
+    renderVerify();
+    const radio = await screen.findByRole("radio", { name: /Wipro/ });
+    expect(radio.getAttribute("aria-checked")).toBe("true");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(continueButton);
+    expect(screen.getByText("Your Wipro email")).toBeTruthy();
+  });
+
+  it("preselects a listed company by its slug", async () => {
+    window.history.replaceState({}, "", "/verify?company=tcs");
+    stubApi();
+    renderVerify();
+    expect((await screen.findByRole("radio", { name: /TCS/ })).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("keeps no company selected and Continue disabled for an unmatched or absent company param", async () => {
+    window.history.replaceState({}, "", "/verify?company=google.com");
+    stubApi();
+    renderVerify();
+    const unmatched = await screen.findAllByRole("radio");
+    for (const radio of unmatched) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    cleanup();
+    window.history.replaceState({}, "", "/verify");
+    stubApi();
+    renderVerify();
+    const absent = await screen.findAllByRole("radio");
+    for (const radio of absent) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+});
