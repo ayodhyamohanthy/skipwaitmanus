@@ -328,6 +328,9 @@ describe("Referrer work-email OTP verification", () => {
     await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
     const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/902/review"));
     expect(JSON.parse(String(review?.[1]?.body))).toEqual({ decision: "declined", declineRuleIndex: 1 });
+    // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
     window.history.pushState({}, "", "/");
   });
 
@@ -349,6 +352,8 @@ describe("Referrer work-email OTP verification", () => {
     await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
     const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/903/review"));
     expect(JSON.parse(String(review?.[1]?.body))).toEqual({ decision: "declined", declineRuleIndex: null });
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
     window.history.pushState({}, "", "/");
   });
 
