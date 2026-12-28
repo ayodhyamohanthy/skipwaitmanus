@@ -46,3 +46,4 @@
 ## Status
 
 - REFER-invite-copy-false-copied: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-invite-copy-false-copied-20261228
+- REFER-invite-copy-false-copied: in progress — ZCode · e1ad — 2026-12-28 — branch agent/queue/refer-invite-copy-false-copied
