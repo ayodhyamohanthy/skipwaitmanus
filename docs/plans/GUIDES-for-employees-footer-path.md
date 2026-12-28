@@ -44,3 +44,4 @@
 ## Status
 
 - GUIDES-for-employees-footer-path: registered — DeepSeek V4.1 Flash · b322 — 2026-12-28 — branch docs/ceo-review-guides-for-employees-footer-path-20261228
+- GUIDES-for-employees-footer-path: in progress — DeepSeek V4.1 Flash · b322 — 2026-12-28 — branch agent/queue/guides-for-employees-footer-path
