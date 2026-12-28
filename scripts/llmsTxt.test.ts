@@ -985,6 +985,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never an employer name, verified date, share URL or token");
   });
 
+  it("documents the agent impact-card route and the truthful acting sentence (D-443, D-9400)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own aggregate impact card through the grant surface");
+    expect(acting).toContain("any live grant");
+    expect(acting).toContain("impactCardPayloadSchema");
+    expect(acting).toContain("{ state: \"insufficient\" }");
+    expect(acting).toContain("SHARE_IMPACT_CARD_ENABLED");
+    expect(acting).toContain("read-only, no share action");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/impact-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/impact-card`");
+    expect(line).toContain("`GET /api/agent/v1/impact-card` returns the grant owner's own impact card");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("impactCardPayloadSchema");
+    expect(line).toContain("SHARE_IMPACT_CARD_ENABLED");
+    expect(line).toContain("404 when the agent switch or the card switch is off");
+    expect(line).toContain("503 `impactCardUnavailable`");
+    expect(line).toContain("never the screen name, company, link path, counts or stats");
+  });
+
   it("documents the agent wall-link routes and the truthful acting sentence (D-443, D-5000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

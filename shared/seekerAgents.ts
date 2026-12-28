@@ -1334,6 +1334,8 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
+  impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): filing a report needs the `send` scope. */
   safetyReportsScope: "This agent cannot file safety reports",
   /** D-443 (2), D-1058 (AGENT-ACT-safety-reports): the safety-report store is unavailable right now. */
