@@ -83,7 +83,7 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     // Durations with their sample size, and no invented number when unsampled.
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
     expect(screen.getByText("40 h")).toBeTruthy();
-    expect(screen.getByText("2 asks with an accept or pass.")).toBeTruthy();
+    expect(screen.getByText("2 asks with an accept, pass or decline.")).toBeTruthy();
     // Coverage, including the paused-or-full column and the D-037 supply caption.
     expect(screen.getByText("Verified coverage by company")).toBeTruthy();
     // acme.com appears in coverage, demand and the funnel's own coverage gaps — assert presence, not uniqueness.
