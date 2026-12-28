@@ -136,7 +136,8 @@ describe("My asks pending states", () => {
     stubRequests(asks, { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: null });
     renderPage();
     const lead = await screen.findByText(/All 3 slots are in use\./);
-    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw an ask.");
+    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw a request.");
+    expect(lead.closest('[role="status"]')?.textContent).not.toContain("withdraw an ask");
     expect(screen.queryByRole("link", { name: "See plans" })).toBeNull();
   });
 

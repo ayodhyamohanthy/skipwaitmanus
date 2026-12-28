@@ -1,0 +1,50 @@
+# COPY-ask-words-request-path: four live seeker-request surfaces still say the internal "ask" noun
+
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1750.md) · `agent/queue/copy-ask-words-request-path` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** A seeker moves from search to a referral request. On `/skippy` the page's only heading says "Get your ask ready."; the `/request` handoff page's description says "Open the ask form with the job link you shared."; at the slot cap `/requests` says "Wait for an answer or withdraw an ask."; and when the second open request at one company is refused, `/ask` says "You already have 2 open asks at <domain>." D-180 (owner, Oct 24 2026) retired the noun "ask" from user-facing copy: the unit is a referral request. The fix is copy and its pinned tests only.
+
+## Evidence (28 Dec 2026; main `185b6d0d5`; live https://skipwait.me)
+
+- **D-180/D-173 rule.** `docs/BRIEF.md:18`: "Referral-only words (D-173, D-180): no page says 'credit(s)' or the noun 'ask'". Verbs such as "Ask for a referral" and internal identifiers stay.
+- **`/skippy` H1.** `client/src/pages/goal/skippy/GoalSkippy.tsx:5,19` (`GOAL_PAGE = { goalLine: "Get your ask ready." }`), `:241` (signed-out H1) and `:273` (signed-in H1); snapshot `scripts/prerender-public-pages.tsx:516` (`<main data-skipwait-snapshot="skippy"><h1>Get your ask ready.</h1>…`). Live: `curl -sL https://skipwait.me/skippy` → HTTP 200, 24,288 bytes, snapshot H1 "Get your ask ready."; `shared/publicRoutes.ts:129` declares `/skippy` (title "Skippy"); `SkippyEntry` links to `/skippy` from `/ask`, `/explore` and `/requests` when the account can use Skippy. Pins: `client/src/pages/Skippy.test.tsx:112,114,120,132`.
+- **`/request` description and snapshot.** `shared/publicRoutes.ts:147`: description "Open the ask form with the job link you shared. We keep only the hand-off fields and take you to the request form."; `scripts/prerender-public-pages.tsx:585`: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Open the ask form with the job link you shared. <a href="/ask">Continue to the request form</a>.</p></main>`. Live: `GET https://skipwait.me/request` returns that `<meta name="description">` and snapshot sentence.
+- **`/requests` slots-full notice.** `shared/openAskSlots.ts:100-104` `slotsFullCopy` includes `"withdraw an ask"` when `canWithdraw`; rendered by `client/src/pages/MyRequests.tsx:324,334-339` at the slot cap. Probe on the real `shared/openAskSlots.ts` (28 Dec 2026): `slotsFullCopy({plan:"free",planLabel:"Free",open:3,cap:3,full:true,nextPlan:null}, true)` → `{"lead":"All 3 slots are in use.","next":"Wait for an answer or withdraw an ask."}`. Deployed `https://skipwait.me/assets/openAskSlots-Dv5HOCqB.js` contains `withdraw an ask`.
+- **`/ask` company-cap refusal.** `shared/openAskSlots.ts:142-144` `companyCapCopy`: `You already have ${MAX_OPEN_ASKS_PER_COMPANY} open asks at ${companyDomain}. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.`; set as the send error at `client/src/pages/explore/useAskComposer.tsx:1000-1003` on HTTP 409 `company_cap_reached`, and used by `server/planGates.ts:73` for the server body. Probe: `companyCapCopy("stripe.com")` → the sentence above. The deployed chunk contains `You already have ${i} open asks at ${e}. …`.
+- **Pinned tests to move with the copy.** `client/src/pages/Skippy.test.tsx:112,114,120,132`; `client/src/components/requests/requestModel.test.ts:96-99`; `client/src/pages/myRequests.withdraw.test.tsx:72-73`; `client/src/pages/myRequests.pendingStates.test.tsx:138-139`; `server/planGateRoutes.test.ts:49,58`; `server/assistantRoutes.test.ts:122`; `server/db.openAskSlots.test.ts:245`. `client/src/components/ask/askApi.test.ts:44` uses the sentence as a fixture body only.
+- **Not covered** (28 Dec 2026, main `185b6d0d5`; rows and open PRs checked): no row, packet, decision or open PR names these strings. `COPY-referral-words` (row 1063) fixed the two Skippy chat lines only; `COPY-ask-words-public` (row 1221) owns `/sign-in`, `/guidelines` and `/ask`; open PR #6305 / D-1520 owns only the company responsiveness block (`shared/companySignalCopy.ts`, `design/goal-ui/content.json`). `/company/claim` meta (`shared/publicRoutes.ts:118`) and snapshot (`scripts/prerender-public-pages.tsx:482`) also say "asks answered"/"referral asks" but that is the employer surface and its design source `claimCompany` is in D-1520's `design/goal-ui/content.json` owns; out of scope here.
+
+## What to build (`owns`)
+
+- **`client/src/pages/goal/skippy/GoalSkippy.tsx`** — set `GOAL_PAGE.goalLine` and both H1s (and the header comment) to "Get your referral request ready." (or another D-180-conformant phrase). Keep everything else on the page unchanged.
+- **`scripts/prerender-public-pages.tsx`** — the `skippy` snapshot H1 (`:516`) uses the exact same new wording; the `request` snapshot paragraph (`:585`) uses the new `/request` wording below and keeps its `/ask` link.
+- **`shared/publicRoutes.ts`** — `/request` description becomes "Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form." (length ≤160; the public-route tests check route descriptions).
+- **`shared/openAskSlots.ts`** — `slotsFullCopy`: replace `"withdraw an ask"` with `"withdraw a request"` (or `"withdraw your request"`); `companyCapCopy`: rewrite the fixed template in referral words, e.g. `You already have ${MAX_OPEN_ASKS_PER_COMPANY} open referral requests at ${companyDomain}. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.` Keep the count, domain, fairness line, signatures and return types unchanged.
+- **Tests (red-first pins)** — `client/src/pages/Skippy.test.tsx`, `client/src/components/requests/requestModel.test.ts`, `client/src/pages/myRequests.withdraw.test.tsx`, `client/src/pages/myRequests.pendingStates.test.tsx`, `server/planGateRoutes.test.ts`, `server/assistantRoutes.test.ts`, `server/db.openAskSlots.test.ts`, and the snapshot/description pin in `scripts/prerenderPublicPages.test.ts`: assert the new referral wording and that the old noun strings are absent; keep every other test green.
+- **`docs/plans/COPY-ask-words-request-path.md`** and **`docs/plans/rows/1900-COPY-ask-words-request-path.json`** — row state only.
+
+**Not in scope:** `design/goal-ui/content.json` (D-1520's owns), `/company/claim` meta/snapshot, verbs such as "Ask for a referral", internal identifiers (`ask`, `/ask`, `active="asks"`, `asks:*` scopes), and every route, API shape, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal-text and ranking-order rule.
+
+## 10/10 precheck (D-437)
+
+- **Any seeker, any device:** `/skippy`, `/requests` and `/request` read in referral words at 390, 320 and 1280; no layout, size or route change; `/request` meta stays within the description length check.
+- **Keyboard and screen reader:** the H1, `<p>`, `<dt>`/`<dd>` and alert structure is unchanged; only the text changes.
+- **Truth (D-153, D-180):** the seeker's unit is a referral request on every one of these surfaces; no user-facing noun "ask" remains there; verbs such as "Ask for a referral" are kept.
+- **Empty, error, offline:** the slot-cap notice, the 409 company-cap refusal and the `/skippy` signed-out/signed-in states keep today's behaviour and layout; only the copy is reworded.
+
+## Acceptance
+
+- Red-first tests fail on the old strings and pass after the copy change; focused pins (`Skippy.test.tsx`, `requestModel.test.ts`, `myRequests.withdraw.test.tsx`, `myRequests.pendingStates.test.tsx`, `planGateRoutes.test.ts`, `assistantRoutes.test.ts`, `db.openAskSlots.test.ts`, `prerenderPublicPages.test.ts`) pass.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm vitest run` and `pnpm build` pass on the branch merged with latest main; required CI on the exact head passes (D-082).
+- Live readback after release: `GET https://skipwait.me/skippy` snapshot and rendered page H1 contain the referral wording and no "Get your ask ready."; `GET https://skipwait.me/request` meta description and snapshot contain the referral wording and no "ask form"; the deployed `openAskSlots` chunk contains no "withdraw an ask" and no "open asks at"; `/requests` at the slot cap and the company-cap 409 show the new sentences.
+- No change to money, login, privacy, identity, routes, prices, switches or dependencies.
+
+## Sources
+
+- Main `185b6d0d5`: `client/src/pages/goal/skippy/GoalSkippy.tsx:5,19,241,273`; `client/src/pages/Skippy.test.tsx:112-120,132`; `shared/publicRoutes.ts:118,129,147`; `scripts/prerender-public-pages.tsx:482,516,585`; `shared/openAskSlots.ts:100-104,142-144`; `client/src/pages/MyRequests.tsx:324,334-339`; `client/src/pages/explore/useAskComposer.tsx:1000-1003`; `server/planGates.ts:73`; `server/planGateRoutes.test.ts:49,58`; `server/assistantRoutes.test.ts:122`; `server/db.openAskSlots.test.ts:245`; `client/src/components/requests/requestModel.test.ts:96-99`; `client/src/pages/myRequests.withdraw.test.tsx:72-73`; `client/src/pages/myRequests.pendingStates.test.tsx:138-139`.
+- Live probes 28 Dec 2026: `curl -sL https://skipwait.me/skippy` (snapshot H1), `curl -sL https://skipwait.me/request` (meta description and snapshot), `https://skipwait.me/assets/openAskSlots-Dv5HOCqB.js` (both templates), `GET https://skipwait.me/api/health/ready` → `200 {"ok":true,"state":"ready","service":"skipwait-api","commitSha":"ec9e09781acb4f5981090faf7d53c9fff3fce324"}`.
+- Decisions: D-180, D-173, D-153, D-437, D-434, D-200, D-085, D-515. Rows: `1063-COPY-referral-words` (done), `1221-COPY-ask-words-public` (done).
+
+## Status
+
+- COPY-ask-words-request-path: in progress — DeepSeek V4.1 Flash · bacd — 2026-12-28 — branch agent/queue/copy-ask-words-request-path

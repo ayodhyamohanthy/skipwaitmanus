@@ -146,10 +146,10 @@ export function FindMeInterests({ getToken, online, navigate }: FindMeInterestsP
         <legend className="text-g-label text-g-ink">Choose a resume</legend>
         {resumesQuery.isPending ? <p role="status" className="text-g-meta text-g-ink-3">Loading your resumes…</p> : null}
         {resumesQuery.isError ? (
-          <p role="alert" className="text-g-meta text-g-ink">{RESUMES_LOAD_ERROR} <button type="button" className="underline underline-offset-2" onClick={() => { void resumesQuery.refetch(); }}>Try again</button></p>
+          <p role="alert" className="text-g-meta text-g-ink">{RESUMES_LOAD_ERROR} <button type="button" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center underline underline-offset-2" onClick={() => { void resumesQuery.refetch(); }}>Try again</button></p>
         ) : null}
         {resumesQuery.data && resumesQuery.data.length === 0 ? (
-          <p className="text-g-meta text-g-ink-2">Add a resume before accepting this interest. <Link href="/onboarding" className="underline underline-offset-2">Finish setup</Link></p>
+          <p className="text-g-meta text-g-ink-2">Add a resume before accepting this interest. <Link href="/onboarding" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center underline underline-offset-2">Finish setup</Link></p>
         ) : null}
         {resumesQuery.data && resumesQuery.data.length > 0 ? (
           <div className="grid gap-2">
@@ -168,12 +168,12 @@ export function FindMeInterests({ getToken, online, navigate }: FindMeInterestsP
       <div className="rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2" aria-live="polite">
         {quoteQuery.isPending ? "Checking the cost…" : null}
         {quoteQuery.isError && !quoteQuery.isFetching ? (
-          <span role="alert">{messageOf(quoteQuery.error, QUOTE_LOAD_ERROR)} <button type="button" className="underline underline-offset-2" onClick={() => { void quoteQuery.refetch(); }}>Try again</button></span>
+          <span role="alert">{messageOf(quoteQuery.error, QUOTE_LOAD_ERROR)} <button type="button" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center underline underline-offset-2" onClick={() => { void quoteQuery.refetch(); }}>Try again</button></span>
         ) : null}
         {quoteQuery.data ? (
           <span>
             {quoteCopy(quoteQuery.data)}
-            {quoteQuery.data.shortfall > 0 ? <> <Link href="/plans" className="text-g-ink underline underline-offset-2">See plans</Link></> : null}
+            {quoteQuery.data.shortfall > 0 ? <> <Link href="/plans" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-2">See plans</Link></> : null}
           </span>
         ) : null}
       </div>
@@ -237,7 +237,7 @@ export function FindMeInterests({ getToken, online, navigate }: FindMeInterestsP
             {accepted.map(interest => (
               <li key={interest.interestRef} className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-g-hairline py-2 last:border-0">
                 <span className="min-w-0 text-g-meta text-g-ink">{`${interest.companyName} · ${interest.role}`}</span>
-                <Link href={`/conversation/${interest.referralRequestId}`} className="text-g-label font-semibold text-g-ink underline underline-offset-2">Open request</Link>
+                <Link href={`/conversation/${interest.referralRequestId}`} className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-label font-semibold text-g-ink underline underline-offset-2">Open request</Link>
               </li>
             ))}
           </ul>

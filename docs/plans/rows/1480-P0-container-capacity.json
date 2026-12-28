@@ -5,7 +5,7 @@
   "packet": "docs/plans/P0-container-capacity.md",
   "tier": 2,
   "lane": "p0-container-capacity",
-  "branch": "agent/queue/p0-container-capacity",
+  "branch": "agent/queue/p0-container-capacity-20261228",
   "status": "todo",
   "syncedTo": "D-1128",
   "dependsOn": [],
