@@ -47,4 +47,4 @@
 
 ## Status
 
-- DEPLOY-sw-cache-header-middleware: todo — registered by CEO review (D-2000, open bug issues focus, 28 Dec 2026); no implementation yet.
+- DEPLOY-sw-cache-header-middleware: in progress — DeepSeek V4.1 Flash 1214 · b996 — 2026-12-28 — branch agent/queue/deploy-sw-cache-header-middleware
