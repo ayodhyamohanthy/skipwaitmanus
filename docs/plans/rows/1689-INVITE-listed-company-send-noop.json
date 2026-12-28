@@ -5,7 +5,7 @@
   "packet": "docs/plans/INVITE-listed-company-send-noop.md",
   "tier": 2,
   "lane": "invite-listed-company-send-noop",
-  "branch": "agent/queue/invite-listed-company-send-noop",
+  "branch": "agent/queue/invite-listed-company-send-noop-20261228",
   "status": "todo",
   "syncedTo": "D-1506",
   "dependsOn": [],

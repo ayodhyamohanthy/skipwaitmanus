@@ -9,6 +9,7 @@ export type CookieCopy = {
   cookieEssential: string;
   cookieEssentialOnly: string;
   cookieDismiss: string;
+  cookiePrivacy: string;
 };
 
 export const COOKIE_COPY_EN: CookieCopy = {
@@ -18,6 +19,7 @@ export const COOKIE_COPY_EN: CookieCopy = {
   cookieEssential: "Essential only",
   cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
   cookieDismiss: "Got it",
+  cookiePrivacy: "Privacy",
 };
 
 export const COOKIE_COPY_ES: CookieCopy = {
@@ -27,6 +29,7 @@ export const COOKIE_COPY_ES: CookieCopy = {
   cookieEssential: "Solo esenciales",
   cookieEssentialOnly: "Solo cookies esenciales: mantienen tu sesión iniciada y el sitio funcionando.",
   cookieDismiss: "Entendido",
+  cookiePrivacy: "Privacidad",
 };
 
 export const COOKIE_COPY_PT_BR: CookieCopy = {
@@ -36,6 +39,7 @@ export const COOKIE_COPY_PT_BR: CookieCopy = {
   cookieEssential: "Só essenciais",
   cookieEssentialOnly: "Apenas cookies essenciais: mantêm você conectado e o site funcionando.",
   cookieDismiss: "Entendi",
+  cookiePrivacy: "Privacidade",
 };
 
 export type CookieLocale = "en" | "es" | "pt-BR";
