@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-email-review-job-link: todo — registered by CEO review (D-5700) — 2026-12-28.
+- REFER-email-review-job-link: in progress — DeepSeek V4.1 Flash 1214 · aa66 — 2026-12-28 — branch agent/queue/refer-email-review-job-link
