@@ -1,6 +1,6 @@
 # COPY-company-claim-ask-words: the released /company/claim page still says "referral asks" and "Asks answered"
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-3400.md) · `agent/queue/copy-company-claim-ask-words` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-3700.md) · `agent/queue/copy-company-claim-ask-words` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A company owner opens `/company/claim` (released: `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` are true in production) to claim their company page. The intro calls the unit "referral asks", a benefit says "Asks answered", and the privacy line says "Their names, asks and chats stay private". The search-result description and the static snapshot say the same. D-180 (owner, Oct 24 2026) fixed public terminology: use referral vocabulary; "ask" is SkipWait's internal word. The same page's responsiveness block was already corrected by D-1520; its own copy, meta description and snapshot were left behind.
 
