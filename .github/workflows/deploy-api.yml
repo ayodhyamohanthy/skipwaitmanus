@@ -228,7 +228,11 @@ jobs:
     # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
     # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
     # the same question as any other and obeys the same answer.
-    if: needs.resolve-target.outputs.is_tip == 'true'
+    # DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): run 52268458836 built and shipped 66e0c00c5, the commit
+    # production was already serving, because the walk had fallen back to it past ten red commits. The resolver already
+    # says nothing is owed in that case; this makes the workflow act on it, before a build, a gate, or the reads either
+    # of them costs.
+    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

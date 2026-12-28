@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-search-job-link",
   "branch": "agent/queue/jobs-search-job-link",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2310",
   "dependsOn": [],
   "epic": "ROADMAP",

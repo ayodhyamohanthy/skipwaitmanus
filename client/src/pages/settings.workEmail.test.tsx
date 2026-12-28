@@ -39,7 +39,7 @@ describe("Settings work email", () => {
   it("offers Add work email, linking the verify flow, when no verified work email exists", async () => {
     renderAt("?section=account");
     expect(await screen.findByText("No verified work email yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Add work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fsettings%3Fsection%3Daccount");
     expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/company-referrals/access", expect.objectContaining({ credentials: "include" }));
   });
 
