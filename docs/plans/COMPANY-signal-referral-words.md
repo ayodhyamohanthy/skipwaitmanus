@@ -44,4 +44,4 @@
 
 ## Status
 
-- COMPANY-signal-referral-words: registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay) on `docs/ceo-review-company-signal-referral-words-20261228`; `todo`, no implementation yet.
+- COMPANY-signal-referral-words: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 7c3d — 2026-12-28 — branch agent/queue/company-signal-referral-words
