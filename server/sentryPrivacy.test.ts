@@ -75,14 +75,19 @@ function withBrowserHeaders(test: request.Test): request.Test {
 
 /**
  * The Sentry wire text with only known-random noise blanked, so the payment-leak check reads app values and not the
- * test runner's state: the ephemeral port, hex event/trace/span ids, ISO timestamps and epoch numbers.
+ * test runner's state: the ephemeral port, hex event/trace/span ids, ISO timestamps, epoch numbers, the sample random
+ * and the machine/transport numbers (memory bytes, ports, content length).
  */
 function paymentWireNoise(lines: string[]): string {
   return lines.join("\n")
     .replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:<port>")
     .replace(/\b[0-9a-f]{16,}\b/g, "<id>")
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "<iso>")
-    .replace(/\b\d{10}(?:\.\d+)?\b/g, "<epoch>");
+    .replace(/\b\d{10}(?:\.\d+)?\b/g, "<epoch>")
+    // Red main e02e3b93 (28 Dec 2026): the runner's free_memory 14242209792 contains "4242" by chance. Blank these
+    // named machine and transport fields and the sample random; a payment value anywhere else on the wire still fails.
+    .replace(/("(?:app_memory|free_memory|memory_size|processor_count|processor_frequency|net\.host\.port|net\.peer\.port|http\.request_content_length_uncompressed)":)\d+/g, "$1<machine>")
+    .replace(/("sample_rand":")[^"]*(")/g, "$1<rand>$2");
 }
 
 beforeAll(async () => {
