@@ -278,15 +278,16 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
 
 // A decline is a private pass, not a terminal decision (D-021): the ask returns
 // to the company's queue, so the recorded state says what actually happened.
-export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
+export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed" | "declined"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
   const approved = decision === "approved";
+  const declined = decision === "declined";
   return (
     <div data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <section className="mx-auto grid max-w-xl justify-items-center py-10 text-center gdesk:py-14">
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
         <h1 className="mt-2.5 text-balance text-g-display text-g-ink">{approved ? "Referral approved." : "You passed privately."}</h1>
-        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
+        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : declined ? "Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
         {approved && request ? <div className="mt-7 w-full"><ReferralCoverageInviteBanner companyDomain={request.companyDomain} /></div> : null}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {approved && request ? <GoalButton variant="primary" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} /></GoalButton> : null}

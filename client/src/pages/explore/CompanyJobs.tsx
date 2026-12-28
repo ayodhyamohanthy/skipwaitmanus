@@ -227,7 +227,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </> : null}
     <MeanwhileCompanies company={company} title={keyword} location={filters.location || preferred} ready={!query.isPending && !query.isPlaceholderData} />
     {showFilters ? <div className="mt-3">
-      <GoalButton variant="outline" className="gdesk:hidden" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
+      <GoalButton variant="outline" className="gdesk:hidden max-gdesk:min-w-11" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
       <div id={`${id}-filters`} className={`${filtersOpen ? "grid" : "hidden gdesk:grid"} min-w-0 grid-cols-1 gap-2 gdesk:grid-cols-4 max-gdesk:mt-2`}>
         <label className="min-w-0"><span className="sr-only">Title or team</span><input type="search" aria-label="Title or team" placeholder="Title or team" value={keyword} className={SELECT_CLASS} onChange={event => { setKeyword(event.target.value); trackClarityEvent("journey_jobs_filtered"); }} /></label>
         <label className="min-w-0"><span className="sr-only">Location</span><select aria-label="Location" className={SELECT_CLASS} value={filters.location || (preferLocation && located?.preferred === preferLocation ? located.place ?? "" : "")} onChange={event => changeFilter("location", event.target.value)}><option value="">All locations</option>{Object.entries(facets?.locations ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => <option key={value} value={value}>{value} ({count})</option>)}</select></label>

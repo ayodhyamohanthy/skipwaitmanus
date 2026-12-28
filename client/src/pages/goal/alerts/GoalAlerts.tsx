@@ -81,10 +81,14 @@ export default function GoalAlerts() {
   }, [userId, notifications.data]);
 
   // Same routing rule as the kit: the server's verified-referrer verdict decides
-  // whether referral/message alerts open /inbox or the seeker's /requests.
+  // whether referral/message alerts open /inbox or the seeker's /requests. The weekly
+  // Find-candidates note opens its own page; status stays the seeker's /requests.
   const access = useReferrerAccess();
   const destinationFor = (item: NotificationItem) =>
-    item.category === "status" ? "/requests" : item.category === "system" ? "/settings" : access.status === "unverified" ? "/requests" : "/inbox";
+    item.kind === "referrer_search_weekly_note" ? "/referrer/find-candidates"
+      : item.category === "status" ? "/requests"
+        : item.category === "system" ? "/settings"
+          : access.status === "unverified" ? "/requests" : "/inbox";
 
   const stampRead = (ids: readonly number[]) => {
     if (!ids.length) return;

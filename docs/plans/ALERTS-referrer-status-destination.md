@@ -54,3 +54,8 @@
 
 - D-6000, D-153, D-437, D-038, D-019(e), D-200, D-085, D-515.
 - `docs/decisions/D-6000.md`; the code paths and line numbers named above on origin/main `0df35cc52`.
+
+## Status
+
+- ALERTS-referrer-status-destination: in progress — ZCode DeepSeek · 4ed4 — 2026-12-29 — took over the branch (no code commits before this); implementing the packet.
+- ALERTS-referrer-status-destination: done — 81efc8a65 — ZCode DeepSeek · 4ed4 — 2026-12-29 — branch agent/queue/alerts-referrer-status-destination; referrer-addressed notifications now write category `referral` (referralTimers reminders, transition recipient in db.ts, invite expiry in db.ts and askInviteSweep, outcomeCapture by role, referrerSearch weekly note, referrerEmploymentHandBack) while seeker notices stay `status`; GoalAlerts routes kind `referrer_search_weekly_note` to `/referrer/find-candidates`; red-first 13 failed then focused 92/92 and related 217/217; pnpm check, design-token-audit, migration lint and deploy-triggers pass; live readback pending.

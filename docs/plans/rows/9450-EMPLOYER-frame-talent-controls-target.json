@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "employer-frame-talent-controls-target",
   "branch": "agent/queue/employer-frame-talent-controls-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9450",
   "dependsOn": [],
   "epic": "ROADMAP",
