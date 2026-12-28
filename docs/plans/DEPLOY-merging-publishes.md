@@ -46,3 +46,4 @@
 ## Status
 
 - DEPLOY-merging-publishes: todo — registered by CEO review, ZCode DeepSeek · d243, 28 Dec 2026 — docs/DEPLOY.md "What a merge publishes" section only.
+- DEPLOY-merging-publishes: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/deploy-merging-publishes.
