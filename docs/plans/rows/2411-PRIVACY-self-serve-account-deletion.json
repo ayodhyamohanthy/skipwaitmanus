@@ -34,6 +34,8 @@
     "client/src/pages/goal/support/supportGoal.test.tsx",
     "client/src/pages/Support.tsx",
     "client/src/pages/support.promises.test.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "server/sitemapRoutes.test.ts",
     "docs/plans/PRIVACY-self-serve-account-deletion.md",
     "docs/plans/rows/2411-PRIVACY-self-serve-account-deletion.json"
   ],
