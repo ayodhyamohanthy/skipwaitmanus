@@ -6,14 +6,17 @@
  * field are never touched, so exactly one h1 and one search input stay on the page, and the hero works
  * with JavaScript off through the island's own GET form.
  */
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Router } from "wouter";
-import { LANDING_GLOBE_COMPANIES, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "@shared/landingContent";
+import { LANDING_GLOBE_COMPANIES, LANDING_WORDMARKS_PATH, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL, landingWordmarksResponseSchema } from "@shared/landingContent";
 import { landingContentFor } from "@shared/landingLocales";
-import { LandingContentProvider } from "@/lib/landingLocale";
+import { LandingContentProvider, useLandingContent } from "@/lib/landingLocale";
+import { readJobLink } from "@/lib/jobLink/readJobLink";
 import type { LandingLocaleCode } from "@shared/landingContent";
 import { LandingMotionToggle } from "./GlobalLandingHero";
 import { applyGlobePresence, linkGlobeCards } from "./LandingGlobe";
+import { modeOfText } from "./useLandingBar";
 
 const HOLD_MS = 2500;
 const TRANSITION_MS = 220;
@@ -87,6 +90,44 @@ function rotateWordmarks(slot: HTMLElement, present: readonly string[]): void {
   }, HOLD_MS + TRANSITION_MS);
 }
 
+/** The search words the island bar holds, or "" when the field is empty or holds a job link. */
+function islandSearchQuery(input: HTMLInputElement): string {
+  const value = input.value;
+  return modeOfText(value, readJobLink(value)) === "search" ? value.trim() : "";
+}
+
+/**
+ * SEARCH-try-chips (D-758): the prerendered island's bar is a plain GET form, so the Try: presets are
+ * attached to it here from the same SEARCH_TRY_CHIPS list the mounted landing uses. They appear only
+ * while the field holds search words (never a job link) and open each preset's destination.
+ */
+export function IslandTryChips({ input }: { input: HTMLInputElement }) {
+  const { global: copy } = useLandingContent();
+  const [query, setQuery] = useState(() => islandSearchQuery(input));
+  useEffect(() => {
+    const sync = () => setQuery(islandSearchQuery(input));
+    input.addEventListener("input", sync);
+    input.addEventListener("change", sync);
+    sync();
+    return () => {
+      input.removeEventListener("input", sync);
+      input.removeEventListener("change", sync);
+    };
+  }, [input]);
+  if (!query || !copy.tryChips) return null;
+  return (
+    <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
+      <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
+      {copy.tryChips.map((label, index) => {
+        const chip = SEARCH_TRY_CHIPS.find(item => item.label === label) ?? SEARCH_TRY_CHIPS[index];
+        return chip ? (
+          <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => navigate(chip.href)}>{label}</button>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
 export function mountHeroIslandWidgets(): void {
   if (typeof document === "undefined") return;
   const island = document.getElementById("sw-hero-island");
@@ -103,6 +144,15 @@ export function mountHeroIslandWidgets(): void {
           <LandingMotionToggle />
         </LandingContentProvider>
       </Router>,
+    );
+  }
+  const chips = document.getElementById("sw-island-try-chips");
+  const input = island.querySelector<HTMLInputElement>("[data-sw-bar-input]");
+  if (chips && input) {
+    createRoot(chips).render(
+      <LandingContentProvider value={content}>
+        <IslandTryChips input={input} />
+      </LandingContentProvider>,
     );
   }
   const art = document.getElementById("sw-island-globe-art");

@@ -1,9 +1,9 @@
 {
   "kind": "synthetic-search-try-chips-fixture",
   "status": "passed",
-  "startedAt": "2026-12-19T15:33:23.028Z",
-  "sourceCommit": "b4ff58571a0e1b597b603ea5db84db967c71eb47",
-  "component": "client/src/pages/Explore.tsx, client/src/pages/goal/home/GlobalLandingHero.tsx",
+  "startedAt": "2026-12-28T05:59:05.004Z",
+  "sourceCommit": "5b8204967ff8ceb0bf7287e8d3d02fdc7e75e9e8",
+  "component": "client/src/pages/Explore.tsx, client/src/pages/goal/home/GlobalLandingHero.tsx, client/src/pages/goal/home/heroIslandWidgets.tsx",
   "safety": {
     "configFile": false,
     "envDir": false,
@@ -179,5 +179,5 @@
     "Non-English and real-device/installed-app journeys"
   ],
   "browser": "151.0.7922.34",
-  "finishedAt": "2026-12-19T15:33:33.014Z"
+  "finishedAt": "2026-12-28T05:59:23.536Z"
 }
