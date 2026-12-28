@@ -71,6 +71,31 @@ describe("claimed detail view (the ask assigned to this referrer)", () => {
   });
 });
 
+describe("decision deadline (D-4700, D-038-A)", () => {
+  const DUE = "2026-12-30T12:00:00.000Z";
+
+  it("a pending row keeps the server-computed decisionDueAt", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2, decisionDueAt: DUE });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.decisionDueAt).toBe(DUE);
+  });
+
+  it("a pending row without a deadline carries no decisionDueAt", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2 });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view).not.toHaveProperty("decisionDueAt");
+  });
+
+  it.each(["approved", "intro_made", "interview", "offer", "closed"] as const)("an accepted row (%s) never carries a decision deadline", status => {
+    const built = buildClaimedAskDetailView({ ...ROW, status, referrerId: 2, candidateName: "Avery Lee", decisionDueAt: DUE });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view).not.toHaveProperty("decisionDueAt");
+  });
+});
+
 describe("claim response", () => {
   it("never carries the seeker's account id", () => {
     expect(claimResponseView({ requestId: 501, claimed: true, jobSeekerId: 7, companyDomain: "acme.com", revision: 2, replayed: false })).toEqual({ requestId: 501, claimed: true, companyDomain: "acme.com", revision: 2, replayed: false });
