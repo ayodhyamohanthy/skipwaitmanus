@@ -42,4 +42,4 @@
 
 ## Status
 
-- ADMIN-baseline-referred-zero-week: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-28 — branch docs/ceo-review-admin-baseline-referred-zero-20261228
+- ADMIN-baseline-referred-zero-week: in progress — DeepSeek v4.1 Flash · 34cb — 2026-12-29 — branch agent/queue/admin-baseline-referred-zero-week
