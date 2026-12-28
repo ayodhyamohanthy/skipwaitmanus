@@ -106,7 +106,15 @@ const REVENUE = {
   recordedAt: "2026-09-02T06:00:00.000Z",
 };
 
-type Key = "health" | "revenue";
+// D-4000: the Signup attribution split is a real read on this page; stub it with a valid
+// split so the panel renders its ready state (total 5 by default, changed per test).
+const signupSplit = (total: number) => ({
+  from: "2026-11-28", to: "2026-12-28", total,
+  experiments: [{ label: "none", signups: total }],
+  channels: [{ label: "none", signups: total }],
+});
+
+type Key = "health" | "revenue" | "signup" | "domains";
 function stub(overrides: Partial<Record<Key, Reply | (() => Promise<Reply>)>> = {}) {
   const pick = (key: Key, fallback: Reply): Promise<Reply> | Reply => {
     const value = overrides[key];
@@ -116,6 +124,8 @@ function stub(overrides: Partial<Record<Key, Reply | (() => Promise<Reply>)>> = 
     void init;
     if (url.includes("flow-health")) return pick("health", reply({ health: HEALTH, baseline: BASELINE })) as Promise<Reply> | Reply;
     if (url.includes("revenue")) return pick("revenue", reply({ revenue: REVENUE })) as Promise<Reply> | Reply;
+    if (url.includes("signup-attribution")) return pick("signup", reply({ split: signupSplit(5) })) as Promise<Reply> | Reply;
+    if (url.includes("unmatched-domains")) return pick("domains", reply({ domains: [], secondaryDomainReferrers: 0 })) as Promise<Reply> | Reply;
     return reply({ error: "unexpected" }, 404) as Reply;
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -502,15 +512,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText(/The baseline is unavailable in this session/)).toBeTruthy();
   });
 
-  it("re-checks with the same two requests", async () => {
+  it("re-checks the page's four aggregate reads", async () => {
     const fetchMock = stub();
     renderPage(<GoalAdminFlowHealth />);
     await screen.findByText("Requests created");
+    await waitFor(() => expect(calls(fetchMock, "signup-attribution")).toHaveLength(1));
+    await waitFor(() => expect(calls(fetchMock, "unmatched-domains")).toHaveLength(1));
     const before = fetchMock.mock.calls.length;
     fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 2));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 4));
     expect(calls(fetchMock, "flow-health")).toHaveLength(2);
     expect(calls(fetchMock, "revenue")).toHaveLength(2);
+    expect(calls(fetchMock, "signup-attribution")).toHaveLength(2);
+    expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
   });
 
   it("shows a loading state without claiming zero figures", async () => {
@@ -1052,5 +1066,44 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       expect(table.queryByRole("cell", { name: "0" })).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("goal /admin/flow-health Signup attribution re-check (D-4000)", () => {
+  const signupRegions = () => screen.queryAllByRole("region", { name: "Signup attribution" });
+
+  it("keeps one Signup attribution region and shows the refreshed total after each Re-check", async () => {
+    let total = 5;
+    const fetchMock = stub({ signup: () => reply({ split: signupSplit(total) }) });
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    await waitFor(() => expect(signupRegions()).toHaveLength(1));
+    expect(await within(signupRegions()[0]).findByText(/both equal the 5 signups in this range/)).toBeTruthy();
+
+    total = 9;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByText(/both equal the 9 signups in this range/)).toBeTruthy());
+    expect(signupRegions()).toHaveLength(1);
+    expect(within(signupRegions()[0]).queryByText(/both equal the 5 signups in this range/)).toBeNull();
+
+    total = 13;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByText(/both equal the 13 signups in this range/)).toBeTruthy());
+    expect(signupRegions()).toHaveLength(1);
+    expect(within(signupRegions()[0]).queryByText(/both equal the 9 signups in this range/)).toBeNull();
+    expect(calls(fetchMock, "signup-attribution")).toHaveLength(3);
+  });
+
+  it("refreshes the Unmatched work domains read on Re-check and keeps one region", async () => {
+    let referrers = 0;
+    const fetchMock = stub({ domains: () => reply({ domains: [], secondaryDomainReferrers: referrers }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Unmatched work domains" });
+    await waitFor(() => expect(region.textContent).toContain("0 verified referrers"));
+    referrers = 4;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Unmatched work domains" }).textContent).toContain("4 verified referrers"));
+    expect(screen.queryAllByRole("region", { name: "Unmatched work domains" })).toHaveLength(1);
+    expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
   });
 });
