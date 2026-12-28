@@ -45,3 +45,4 @@
 ## Status
 
 - ADMIN-unmatched-domains-freshness: todo — registered by CEO review, DeepSeek V4.1 Flash 1214 · 7aa1, 28 Dec 2026 — apply the page's verified-referrer rule (freshness, bounce, suspension, operator/sandbox exclusion) to the unmatched-domains report.
+- ADMIN-unmatched-domains-freshness: in progress — ZCode DeepSeek · 3ce7 — 2026-12-28 — branch agent/queue/admin-unmatched-domains-freshness
