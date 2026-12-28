@@ -1,6 +1,6 @@
 # ADMIN-baseline-referred-zero-week: the D-018 weekly "Referred ≤7d" column shows "—" for a measured zero on the live path
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-12000.md) · `agent/queue/admin-baseline-referred-zero-week` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9930.md) · `agent/queue/admin-baseline-referred-zero-week` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** An administrator reads the D-018 baseline weekly table on `/admin/flow-health`. A week with real asks and no timely referral shows `—` (not reported) in "Referred ≤7d" instead of `0`, while every other count column for the same week reads `0`.
 
