@@ -57,4 +57,4 @@
 
 ## Status
 
-- INVITE-request-mode-signin-return: todo — registered by CEO review (D-085, D-515 stand-in, the seeker demand panel on /invite), 28 Dec 2026, main `eb96c6f10`; no implementation yet.
+- INVITE-request-mode-signin-return: in progress — ZCode DeepSeek V4.1 Flash · d64d — 2026-12-28 — branch agent/queue/invite-request-mode-signin-return
