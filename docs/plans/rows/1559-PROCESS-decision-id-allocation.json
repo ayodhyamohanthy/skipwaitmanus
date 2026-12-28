@@ -5,10 +5,12 @@
   "packet": "docs/plans/PROCESS-decision-id-allocation.md",
   "tier": 2,
   "lane": "process-decision-id-allocation",
-  "branch": "agent/queue/process-decision-id-allocation",
+  "branch": "agent/queue/process-decision-id-allocation-20261228",
   "status": "todo",
   "syncedTo": "D-1275",
-  "dependsOn": [],
+  "dependsOn": [
+    "PROCESS-decision-id-assign-push-blocked"
+  ],
   "owns": [
     "docs/decisions/README.md",
     "scripts/decision-id-assign.mjs",
