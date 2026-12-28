@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-coverage-invite-signed-out: registered — DeepSeek V4.1 Flash · 9a1b — 2026-12-28 — branch docs/ceo-review-refer-coverage-invite-signed-out-20261228
+- REFER-coverage-invite-signed-out: in progress — DeepSeek V4.1 Flash 1214 · 4cb9 — 2026-12-28 — branch agent/queue/refer-coverage-invite-signed-out
