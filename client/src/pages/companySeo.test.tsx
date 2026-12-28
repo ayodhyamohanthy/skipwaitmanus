@@ -108,6 +108,41 @@ describe("directory company SEO navigation", () => {
     expect(jobs).toBeTruthy();
   });
 
+  it("keeps the section's box while the place default is still settling, then shows one live list", async () => {
+    // The settling window is the branch this whole guard hangs on: the snapshot is withheld AND the live read has not
+    // been asked for yet (useCompanyJobs is disabled while awaitingDefault), so what holds the section is the skeleton.
+    bootstrap(documentFor());
+    const defaultRead = Promise.withResolvers<Response>();
+    const live = {
+      jobs: [{ id: 9001, companyId: 7, sourceId: 3, externalId: "live-1", title: "Live Platform Engineer", rawLocation: "India", locations: ["India"], workMode: "onsite", department: "Platform", jobFunction: "Engineering", level: 5, applyUrl: "https://example.com/careers/live-1", snippet: "Live row.", publishedAt: null }],
+      nextCursor: null,
+      facets: { locations: { India: 1 }, levels: { "5": 1 }, functions: { Engineering: 1 } },
+      source: { companyId: 7, provider: "greenhouse", boardToken: "example", evidenceUrl: "https://example.com/careers", status: "verified" },
+      syncedAt: "2026-12-20T12:00:00.000Z", completeness: "complete",
+    };
+    const jobsReads: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/locations/default") return defaultRead.promise;
+      if (url.includes("/jobs")) { jobsReads.push(url); return Promise.resolve(response(live)); }
+      return new Promise<Response>(() => {});
+    }));
+    mount();
+    const region = await screen.findByRole("region", { name: "Jobs from the company careers site" });
+    // While the default is out: the box is held, nothing from the document is painted, nothing errors, and the live
+    // read has not been asked for yet.
+    expect(within(region).getByTestId("goal-skeleton-rows")).toBeTruthy();
+    expect(within(region).queryByRole("heading", { name: job.title })).toBeNull();
+    expect(within(region).queryByRole("alert")).toBeNull();
+    expect(jobsReads).toEqual([]);
+    // The default resolves to India; the list then appears once, from the live, place-filtered answer.
+    await act(async () => { defaultRead.resolve(response({ place: { label: "India", countryCode: "IN" } })); });
+    expect(await within(region).findByRole("heading", { name: "Live Platform Engineer" })).toBeTruthy();
+    expect(jobsReads).toHaveLength(1);
+    expect(jobsReads[0]).toContain("preferLocation=India");
+    expect(within(region).queryByRole("heading", { name: job.title })).toBeNull();
+  });
+
   it("passes an initial public job's exact URL to the existing drawer without inventing a catalog ID", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", pendingExceptLocationDefault());
