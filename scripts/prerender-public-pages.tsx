@@ -513,7 +513,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/skippy",
-      markup: `<main data-skipwait-snapshot="skippy"><h1>Get your ask ready.</h1><p>Compare your resume with the job, draft your note and confirm every skill before saving. The final words are always yours.</p></main>`,
+      markup: `<main data-skipwait-snapshot="skippy"><h1>Get your referral request ready.</h1><p>Compare your resume with the job, draft your note and confirm every skill before saving. The final words are always yours.</p></main>`,
     },
     {
       route: "/verified-history",
@@ -582,7 +582,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/request",
-      markup: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Open the ask form with the job link you shared. <a href="/ask">Continue to the request form</a>.</p></main>`,
+      markup: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Start a referral request with the job link you shared. We keep only the hand-off fields and take you to <a href="/ask">the request form</a>.</p></main>`,
     },
     {
       route: "/thread",

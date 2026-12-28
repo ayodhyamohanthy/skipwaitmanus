@@ -95,12 +95,12 @@ function joinOptions(options: readonly string[]): string {
 
 /**
  * Kit /requests sentence: "All 3 slots are in use. Wait for an answer, withdraw
- * an ask, or get more slots with Momentum (15)." Only options that exist are named.
+ * a request, or get more slots with Momentum (15)." Only options that exist are named.
  */
 export function slotsFullCopy(slots: OpenAskSlots, canWithdraw: boolean): { lead: string; next: string } {
   const lead = `All ${slots.cap} slots are in use.`;
   const more = slots.nextPlan ? `get more slots with ${slots.nextPlan.label} (${slots.nextPlan.openRequests})` : null;
-  const options = ["Wait for an answer", ...(canWithdraw ? ["withdraw an ask"] : []), ...(more ? [more] : [])];
+  const options = ["Wait for an answer", ...(canWithdraw ? ["withdraw a request"] : []), ...(more ? [more] : [])];
   return { lead, next: `${joinOptions(options)}.` };
 }
 
@@ -140,5 +140,5 @@ export type CompanyCapReached = z.infer<typeof companyCapReachedSchema>;
 
 /** The same on every plan, and the copy says so: paying never buys more asks at one company. */
 export function companyCapCopy(companyDomain: string): string {
-  return `You already have ${MAX_OPEN_ASKS_PER_COMPANY} open asks at ${companyDomain}. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.`;
+  return `You already have ${MAX_OPEN_ASKS_PER_COMPANY} open referral requests at ${companyDomain}. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.`;
 }
