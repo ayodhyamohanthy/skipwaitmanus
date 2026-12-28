@@ -234,11 +234,17 @@ export default function Explore() {
   // Whether the company exists is a question about the query alone: the active
   // function chip only narrows what the directory shows, so it never makes a company unlisted.
   const queryMatches = useMemo(() => {
+    // PERF-explore-warm-budget: with no function chip active, this is the same question `shown`
+    // already answered - same query, same null function filter, and both fall back to the same
+    // single website row - so reuse it instead of filtering and sorting the directory a second
+    // time on mount. A chip narrows what the directory shows without changing whether the company
+    // exists, which is why only that case needs its own pass.
+    if (fn === null) return shown;
     const filtered = filterCompanies(companies ?? [], { query, fn: null });
     if (filtered.length > 0 || !websiteCompany) return filtered;
     const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
     return row ? [row] : [];
-  }, [companies, query, websiteCompany]);
+  }, [companies, query, websiteCompany, fn, shown]);
   const queryMatched = queryMatches.length > 0;
   const noMatch = typeahead && Boolean(companies) && companySearch.status === "ready" && companySearch.noMatch && !queryMatched;
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
