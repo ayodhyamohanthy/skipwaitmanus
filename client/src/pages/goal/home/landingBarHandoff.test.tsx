@@ -5,7 +5,7 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
@@ -63,6 +63,14 @@ function mountLanding(path = "/") {
   const submit = () => act(() => { fireEvent.submit(view.getByTestId("goal-next-step")); });
   return { ...view, memory, input, submit };
 }
+
+// PERF-explore-lcp: Explore warms the Ask drawer with a dynamic import from a mount effect (requestIdleCallback, or
+// rAF plus a timer where idle is missing). In a full shard the file can finish before that import resolves, and the
+// module graph behind it then loads into an environment vitest has already torn down, which the shard reports as an
+// unhandled EnvironmentTeardownError and fails the job (main went red on 2ee39cc0). Importing the drawer once here,
+// before any test renders Explore, means the warm-up finds it in the module cache and settles inside this file
+// instead of after it. Nothing is mocked or skipped, and production still loads the drawer lazily.
+beforeAll(async () => { await import("../../explore/ExploreAskDrawer"); });
 
 const prefillAt = (link: string) => readAskPrefill(window.localStorage, Date.now(), `?jobUrl=${encodeURIComponent(link)}`);
 
