@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-verify-recent-fixed-bug-issues",
   "branch": "agent/queue/qa-verify-recent-fixed-bug-issues",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1373",
   "dependsOn": [],
   "epic": "ROADMAP",

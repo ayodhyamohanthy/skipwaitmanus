@@ -12,6 +12,7 @@ import {
   type DevicePromptSurface,
 } from "@shared/deviceAutoPrompt";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
+import { signInPagePath } from "@shared/authReturnTo";
 import { createDevicePromptStorage, type DevicePromptStorage } from "./devicePromptStorage";
 
 /** D-510: browser-owned saved-account prompt on seeker surfaces; the switch stays off until release. */
@@ -260,8 +261,8 @@ export const ONE_TAP_NETWORK_FAILED = "We couldn't reach SkipWait to finish Goog
 export const ONE_TAP_UNAVAILABLE_FALLBACK = "Google sign-in isn't available right now. Try again or use another way to sign in.";
 export const ONE_TAP_LOAD_FAILED = "Google sign-in couldn't load. Check your connection and try again, or use another way to sign in.";
 
-function notifyOneTapFailure(message: string, navigate: (url: string) => void): void {
-  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate("/sign-in") } });
+function notifyOneTapFailure(message: string, navigate: (url: string) => void, signInHref: string): void {
+  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate(signInHref) } });
 }
 
 function internalRedirect(value: unknown): string | null {
@@ -278,7 +279,10 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   if (!clientId) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
   const now = options.now ?? (() => Date.now());
-  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate));
+  // D-1451 (AUTH-device-prompt-fallback-return): the failure toast's "Other ways to sign in" keeps
+  // the seeker's validated destination through sign-in instead of a bare /sign-in that lands on /explore.
+  const signInHref = signInPagePath(returnTo, "https://skipwait.me");
+  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate, signInHref));
   let ceremony: { ok: boolean; status: number; data: ApiBody };
   try {
     ceremony = await postJson("/api/auth/one-tap/ceremony", {});

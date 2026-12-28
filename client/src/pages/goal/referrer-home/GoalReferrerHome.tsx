@@ -2,7 +2,7 @@
 // The server remains the authority for verification, request data and private impact.
 import { ArrowRight, CalendarClock, Inbox, Pause, Play } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -10,6 +10,7 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { DeferredMount } from "@/components/DeferredMount";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
@@ -262,6 +263,20 @@ export default function GoalReferrerHome() {
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
   }, [referrerAccess.status, home.data?.access.codeRequired, home.refetch]);
+  // REFER-home-prefetch-zero-stuck (D-1440): a page-load prefetched bundle treats an empty waiting list as
+  // unconfirmed (HOME-unconfirmed-zero) and waits for a read made on this visit; nothing started that read, so
+  // the page sat on "Checking…" for good. Start one fresh read for a prefetched zero, once per prefetched data:
+  // a prefetched non-zero, a failed saved read, a loading read and a code_required session do not refetch.
+  const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
+  useEffect(() => {
+    const data = home.data;
+    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (prefetchConfirmAttempted.current === data) return;
+    const view = deriveReferrerHome(data, Date.now());
+    if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
+    prefetchConfirmAttempted.current = data;
+    void home.refetch();
+  }, [home.data, home.isFetching, home.refetch]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -383,7 +398,7 @@ export default function GoalReferrerHome() {
             {/* WALL-refer-from-careers (D-568): tick open jobs at the verified employer; each tick is a D-022 wall post. */}
             {home.data?.access ? (
               <div className="mt-6">
-                <Suspense fallback={null}><WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} /></Suspense>
+                <DeferredMount ms={400}><WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} /></DeferredMount>
               </div>
             ) : null}
 
@@ -403,17 +418,17 @@ export default function GoalReferrerHome() {
                   <ThankYouNotes wall={home.data?.thankYous ?? null} onRetry={() => { void home.refetch(); }} />
                 </section>
                 {/* FLYWHEEL (D-538): the personal colleague card when it can show, else the plain invite entry point. */}
-                <Suspense fallback={null}><ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} fallback={(
+                <DeferredMount ms={400}><ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} fallback={(
                   <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
                     <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
                     <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
                     <Link href="/invite?mode=invite" className="g-hit mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
                   </section>
-                )} /></Suspense>
+                )} /></DeferredMount>
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
-                {REQUEST_INBOX_LINK_ENABLED ? <Suspense fallback={null}><GoalReferralLinkPanel /></Suspense> : null}
+                {REQUEST_INBOX_LINK_ENABLED ? <DeferredMount ms={400}><GoalReferralLinkPanel /></DeferredMount> : null}
                 {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
-                {REFERRER_DM_KIT_ENABLED ? <Suspense fallback={null}><ReferrerDmKit companyName={company?.name ?? home.data?.access.domain ?? "your company"} /></Suspense> : null}
+                {REFERRER_DM_KIT_ENABLED ? <DeferredMount ms={400}><ReferrerDmKit companyName={company?.name ?? home.data?.access.domain ?? "your company"} /></DeferredMount> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">
                   <h2 className="text-g-label font-semibold text-g-ink">Your private record</h2>
                   <dl className="mt-3 grid grid-cols-2 gap-3">
@@ -427,9 +442,9 @@ export default function GoalReferrerHome() {
                   ) : null}
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
-                <Suspense fallback={null}><ReferrerBonusTracker companyName={company?.name ?? home.data?.access.companyName ?? home.data?.access.domain ?? "Your company"} /></Suspense>
-                <Suspense fallback={null}><TrustScoreCard role="referrer" /></Suspense>
-                <Suspense fallback={null}><GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} /></Suspense>
+                <DeferredMount ms={400}><ReferrerBonusTracker companyName={company?.name ?? home.data?.access.companyName ?? home.data?.access.domain ?? "Your company"} /></DeferredMount>
+                <DeferredMount ms={400}><TrustScoreCard role="referrer" /></DeferredMount>
+                <DeferredMount ms={400}><GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} /></DeferredMount>
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
                   {view.paused ? <><Play className="size-4" aria-hidden="true" />Resume referral requests</> : <><Pause className="size-4" aria-hidden="true" />Pause referral requests</>}
                 </GoalButton>
@@ -441,14 +456,14 @@ export default function GoalReferrerHome() {
                 card routes answer 403 for everyone else (sandbox, operator, unlisted company), so no request is sent. */}
             {OPEN_TO_REFERRALS_ENABLED && home.data?.access.openReferralsAvailable === true ? (
               <div className="mt-6">
-                <Suspense fallback={null}><OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} /></Suspense>
+                <DeferredMount ms={400}><OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} /></DeferredMount>
               </div>
             ) : null}
             {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
                 BUG-3347: the server's referrerSearchAvailable verdict gates the mount so an ineligible (demo/sandbox/operator/
                 unlisted) referrer never requests the aggregate route that answers 403. Kept below the request list and
                 capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
-            <Suspense fallback={null}><FindCandidatesEntry className="mt-6" getToken={getToken} available={home.data?.access.referrerSearchAvailable === true} /></Suspense>
+            <DeferredMount ms={400}><FindCandidatesEntry className="mt-6" getToken={getToken} available={home.data?.access.referrerSearchAvailable === true} /></DeferredMount>
           </>
         )}
       </div>

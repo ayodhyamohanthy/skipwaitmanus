@@ -362,23 +362,52 @@ describe("web-target as a process", () => {
     urls.push(url);
     if (url === "/") return { status: 200, body: `<html><head><meta name="git-commit" content="${fixture.apiChange}"></head></html>` };
     if (url.startsWith("/repos/o/r/commits/")) return { status: 200, body: { parents: [{ sha: fixture.apiChange }, { sha: fixture.prHead }] } };
+    // The gate's own journey evidence (RELEASE-target-gate-agreement, 28 Dec 2026) walks from the merge's first parent
+    // back to the pull request's merge base, so the resolver now makes this read too. The base is the first parent
+    // itself here, which is the ordinary shape: the branch was cut from the commit it merged on top of.
+    if (url.includes("/compare/")) return { status: 200, body: { merge_base_commit: { sha: fixture.apiChange } } };
     if (url.includes("head_sha=")) return { status: 200, body: { workflow_runs: [{ id: 5, path: ".github/workflows/ci.yml", event: "pull_request", head_branch: "feat/x", head_sha: fixture.prHead, status: "completed", conclusion: "success", run_attempt: 1 }] } };
     if (url.startsWith("/repos/o/r/actions/runs/5/jobs")) return { status: 200, body: { jobs: journeyJobs(fixture.prHead) } };
     if (url.includes("status=success")) return { status: 200, body: { workflow_runs: [{ id: 9, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: fixture.mergeTip, status: "completed", conclusion: "success", run_attempt: 1 }] } };
     return { status: 200, body: {} };
   };
 
-  it("writes the newest main commit whose tree ran the journeys, and reads no health endpoint", async () => {
+  // REL-web-follows-api-exactly (owner, 28 Dec 2026): the web targets the commit the live API runs, not main's
+  // newest green. The old shape raced the API with a twelve-minute wait and lost whenever main moved; the page must
+  // never serve ahead of its API, and the simplest way to honour that is to serve exactly what the API serves. This
+  // test used to assert the opposite contract - a journey-tested target and no health read - so it is rewritten
+  // deliberately, not relaxed: it now requires the health read and the API's commit as the target.
+  it("writes the commit the live API runs", async () => {
     const fixture = targetFixture();
     const urls: string[] = [];
-    const s = await serveApi(journeyApi(fixture, urls));
+    const s = await serveApi((n: number, url: string) => {
+      urls.push(url);
+      if (url.startsWith("/api/health/ready")) return { status: 200, body: { ok: true, state: "ready", commitSha: fixture.mergeTip } };
+      return journeyApi(fixture, urls)(n, url);
+    });
     try {
       const { code, out, written } = await fixture.target(s.base);
       expect(out).toContain(`web deploy target: ${fixture.mergeTip}`);
       expect(written).toBe(`sha=${fixture.mergeTip}\n`);
       expect(code).toBe(0);
-      expect(urls.some(u => u.includes("/api/health"))).toBe(false);
-      expect(urls.some(u => u.includes("per_page=25"))).toBe(true);
+      expect(urls.some(u => u.includes("/api/health/ready"))).toBe(true);
+      // REL-skew-one-line: the API's live sha and the served page's sha on one line, so a skew is one reading.
+      expect(out).toMatch(new RegExp(`web/api skew: api ${fixture.mergeTip} target ${fixture.mergeTip} served ${fixture.apiChange}`));
+    } finally { s.close(); fixture.close(); }
+  });
+
+  // The no-backwards rule survives the change: an API commit the served page does not descend from is refused.
+  it("refuses an API commit the served page does not descend from", async () => {
+    const fixture = targetFixture();
+    const s = await serveApi((n: number, url: string) => {
+      if (url.startsWith("/api/health/ready")) return { status: 200, body: { ok: true, state: "ready", commitSha: fixture.clientOnly } };
+      return journeyApi(fixture, [])(n, url);
+    });
+    try {
+      const { code, out, written } = await fixture.target(s.base);
+      expect(code).toBe(1);
+      expect(out).toContain("does not descend from");
+      expect(written).toBe("");
     } finally { s.close(); fixture.close(); }
   });
 

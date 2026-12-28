@@ -21,10 +21,14 @@
 //   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
-import { CI_WORKFLOW, RELEASE_BRANCH, gitHubClient, journeyProblem } from "./require-green-release.mjs";
+import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 
 /** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
 export const TARGET_CAP = 25;
+/** How many green pull-request runs the same-tree search reads before giving up (QUEUE-pr-same-tree-target). */
+export const PR_TREE_CANDIDATES = 20;
+// A cancelled or skipped run reached no verdict: it neither qualifies a commit nor refuses one.
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
 const runLabel = r => `CI run ${r.id} (${r.head_sha.slice(0, 9)})`;
@@ -50,8 +54,47 @@ export async function journeyEvidence({ gh, sha }) {
   const tested = prRuns.filter(r => r.conclusion === "success").sort((a, b) => b.id - a.id)[0];
   if (!tested) return { qualified: false, why: "its pull request has no completed green CI run, so no journey ran on it" };
   const jobs = await gh.ciJobs(tested.id);
-  if (!journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: true, run: tested, head };
-  return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  if (journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  // RELEASE-target-gate-agreement (28 Dec 2026): the pull request's journeys are only half of the gate's rule. It
+  // also requires every main commit between that run's merge base and this merge's first parent to have its own
+  // green CI run, and a red one there refuses the merge. On 28 Dec this resolver selected 6c7e4dba1 on the
+  // pull-request journeys alone, the gate then refused it for e42b3b3a0's red run, and the deploy could never pass:
+  // the catch-up kept dispatching and nothing shipped. Asking the gate's own evidence here means the thing that
+  // chooses a target and the thing that judges it read one rule, and the resolver steps over what the gate would
+  // refuse rather than handing it over to be refused.
+  const evidence = await prJourneyEvidence({ gh, sha, jobsByRun: new Map() });
+  if (evidence.state === "green") return { qualified: true, run: tested, head };
+  return { qualified: false, why: evidence.detail ?? evidence.reason ?? "the gate's own journey evidence refused this merge" };
+}
+
+/**
+ * QUEUE-pr-same-tree-target (28 Dec 2026): main moves faster than a push CI run finishes, so the newest merge commit
+ * usually has no completed run of its own and the resolver shipped a target ten first-parent merges old (28 Dec:
+ * "shipped 47ba2763e (10 first-parent merges behind main tip cacfe9dda)"). The merge commit's tree IS the tree the
+ * pull request's merge ref tested, so a green pull-request run of that identical tree is evidence about the bytes
+ * that landed - but only when it actually EXECUTED the journeys. Two PRs on 28 Dec were green with the "Journeys"
+ * step skipped by the ui_relevant filter, and a green that ran nothing is not evidence that a UI change works, so
+ * journeyProblem applies here unchanged and a skipped-journey run is stepped over, never borrowed.
+ */
+export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES }) {
+  const tree = await gh.commitTree(sha);
+  if (!tree) return { qualified: false, why: "its tree sha could not be read, so no identical tree could be matched" };
+  const runs = (await gh.prRuns(cap))
+    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, cap);
+  for (const r of runs) {
+    if ((await gh.commitTree(r.head_sha)) !== tree) continue;
+    const jobs = await gh.ciJobs(r.id);
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (journeyProblem(jobs, r.head_sha, `pull-request CI run ${r.id}`)) continue;
+    return { qualified: true, run: r, why: `its tree ${tree} is byte-identical to the pull request merge ref ${r.head_sha.slice(0, 9)}, which pull-request CI run ${r.id} tested with the journeys executed` };
+  }
+  return { qualified: false, why: "no green pull-request run of an identical tree executed the journeys, so its bytes were never tested" };
 }
 
 /**
@@ -64,9 +107,24 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
     .sort((a, b) => b.id - a.id)
     .slice(0, cap);
+  const greenHeads = new Set(green.map(r => r.head_sha));
+  // QUEUE-pr-same-tree-target (28 Dec 2026): the candidates are main's newest commits, not only the ones whose push
+  // run already finished green. A commit whose own run has not concluded may still be the target when an identical
+  // tree was tested by a pull-request run that executed the journeys; a commit whose own run concluded red never is.
+  const recent = (await gh.recentMainRuns(cap))
+    .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
+    .sort((a, b) => b.id - a.id);
+  const candidates = [];
+  const seen = new Set();
+  for (const r of [...recent, ...green].sort((a, b) => b.id - a.id)) {
+    if (seen.has(r.head_sha)) continue;
+    seen.add(r.head_sha);
+    candidates.push({ sha: r.head_sha, green: greenHeads.has(r.head_sha) });
+  }
+  candidates.splice(cap);
   const gap = [];
-  for (const run of green) {
-    const sha = run.head_sha;
+  for (const candidate of candidates) {
+    const sha = candidate.sha;
     // Production already runs this commit: nothing is owed, and the caller decides what that means.
     if (sha === deployed) return { target: sha, gap, nothingOwed: true };
     // Guard 1: never a downgrade. A commit production does not descend from is never a target.
@@ -74,12 +132,25 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       gap.push({ sha, why: `not a descendant of the deployed ${deployed.slice(0, 9)}, so deploying it would go backwards` });
       continue;
     }
-    const evidence = await journeyEvidence({ gh, sha });
-    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+    if (candidate.green) {
+      const evidence = await journeyEvidence({ gh, sha });
+      if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+      gap.push({ sha, why: evidence.why });
+      continue;
+    }
+    // Not a completed green run of its own. A run that concluded red decides against the commit, exactly as before:
+    // only a commit whose CI has not concluded may borrow an identical tree's evidence.
+    const own = (await gh.ciRunsOf(sha)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request");
+    if (own.some(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""))) {
+      gap.push({ sha, why: "its own CI concluded without success, so it is not a target" });
+      continue;
+    }
+    const evidence = await sameTreePrEvidence({ gh, sha });
+    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run), sameTree: true };
     gap.push({ sha, why: evidence.why });
   }
   // Guard 2: the cap refuses rather than reaching further back.
-  return { target: null, gap, refused: green.length >= cap ? `no commit among main's newest ${cap} green runs has journey evidence` : "no commit on main has journey evidence" };
+  return { target: null, gap, refused: candidates.length >= cap ? `no commit among main's newest ${cap} has journey evidence` : "no commit on main has journey evidence" };
 }
 
 /** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */

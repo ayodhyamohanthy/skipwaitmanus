@@ -3,7 +3,7 @@
 // and stays quiet once the request reached employees.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskDrawer, type AskDrawerProps, type AskSentView } from "./AskDrawer";
 
@@ -81,6 +81,26 @@ describe("drawer sent state invite offer (D-429 (3))", () => {
     expect(screen.getByRole("button", { name: "Invite someone you know" })).toBeTruthy();
   });
 
+  it("offers the company-coverage invitation beside the private link when the waiting request carries its code", async () => {
+    renderDrawer(sent({ companyDomain: "wipro.com", coverageInviteCode: "cov code/501" }));
+    expect(screen.getByRole("button", { name: "Invite someone you know" })).toBeTruthy();
+    expect(screen.getByText(/A company invitation reaches any verified employee at Wipro/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Invite a colleague at Wipro" }));
+    const dialog = await screen.findByRole("dialog");
+    const link = screen.getByRole("textbox", { name: "Company invitation link" }) as HTMLInputElement;
+    expect(link.value).toBe(`${window.location.origin}/referrer?company=wipro.com&source=coverage&invite=${encodeURIComponent("cov code/501")}`);
+    expect(dialog.textContent).toContain("3 extra referral requests");
+    expect(dialog.textContent).toContain("90 days");
+    expect(dialog.textContent).toContain("never paid to refer");
+  });
+
+  it("shows no company-coverage action when the waiting request carries no code", () => {
+    renderDrawer(sent());
+    expect(screen.getByRole("button", { name: "Invite someone you know" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Invite a colleague/ })).toBeNull();
+    expect(screen.queryByText(/A company invitation reaches/)).toBeNull();
+  });
+
   it("shows no offer once the request reached employees", () => {
     renderDrawer(sent({ waitingForCoverage: false }));
     expect(screen.getByRole("heading", { name: "Referral request sent" })).toBeTruthy();
@@ -88,5 +108,11 @@ describe("drawer sent state invite offer (D-429 (3))", () => {
     expect(screen.queryByText(/Referral request saved/)).toBeNull();
     expect(screen.queryByText(/Send them your private link/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Invite someone you know" })).toBeNull();
+  });
+
+  it("shows neither invite action for a covered request even if a code were present", () => {
+    renderDrawer(sent({ waitingForCoverage: false, companyDomain: "wipro.com", coverageInviteCode: "cov code/501" }));
+    expect(screen.queryByRole("button", { name: "Invite someone you know" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Invite a colleague/ })).toBeNull();
   });
 });

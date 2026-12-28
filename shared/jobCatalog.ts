@@ -98,6 +98,10 @@ export const companyJobSourceSchema = z
     boardToken: z.string().min(1).max(120),
     evidenceUrl: z.string().url(),
     status: jobSourceStatusSchema,
+    /** JOBS-refused-beats-allowlist (owner, 27 Dec 2026): true when the stored row's host is on
+     *  REFUSED_CAREER_HOSTS. The row keeps its stored status - a refusal is not a status the sweep writes - and the
+     *  page serves no postings from it. Absent on every admitted source, so an older client reads exactly what it did. */
+    refused: z.boolean().optional(),
   })
   .strict();
 export type CompanyJobSource = z.infer<typeof companyJobSourceSchema>;

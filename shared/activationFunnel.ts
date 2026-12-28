@@ -56,6 +56,15 @@ export const DEFAULT_ACTIVATION_FUNNEL_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /**
+ * D-1495: the UTC day key (YYYY-MM-DD) of the first UTC midnight at or after `sinceMs`.
+ * Exact midnight keeps that same day; a mid-day window start drops the partial boundary day so
+ * the visit step's `funnelDaily` day rows count the same exact-instant window as every event step.
+ */
+export function funnelVisitWindowStartDay(sinceMs: number): string {
+  return new Date(Math.ceil(sinceMs / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
  * Successful auth events that mean a person signed in (server/authEvents.ts AUTH_ACTIONS).
  * Admin/reviewer sign-ins, sign-out, step-up, password reset and code sends are not sign-ins.
  */
@@ -67,6 +76,13 @@ export const ACTIVATION_SIGN_IN_ACTIONS = [
   "auth.work_email_code_verified",
   "auth.passkey_sign_in",
 ] as const;
+
+/**
+ * ADMIN-funnel-seen-referrer (D-1405): referrer transitions that mean a verified referrer acted on
+ * the request, so they imply the ask was seen even when no view activity row exists.
+ */
+export const SEEN_REFERRER_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+const SEEN_REFERRER_ACTION_SET: ReadonlySet<string> = new Set(SEEN_REFERRER_ACTIONS);
 
 export const activationFunnelStepSchema = z.object({
   key: z.enum(ACTIVATION_FUNNEL_STEPS),
@@ -189,6 +205,8 @@ export type ActivationFunnelInput = {
   visitCounts?: readonly ActivationFunnelVisitRow[] | null;
   /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
   draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
+  /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
+  viewedRequestIds?: readonly number[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -309,8 +327,16 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
+  // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
+  // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
+  const seenIds = new Set<number>();
+  for (const id of input.viewedRequestIds ?? []) {
+    if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
@@ -319,7 +345,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   // step not measured (never zero); invalid labels and days outside the window are ignored.
   const visitRows = input.visitCounts ?? null;
   const visitMeasured = visitRows !== null;
-  const sinceDay = new Date(since).toISOString().slice(0, 10);
+  const sinceDay = funnelVisitWindowStartDay(since);
   const todayDay = new Date(nowMs).toISOString().slice(0, 10);
   const sourceTotals = new Map<JourneySource, number>();
   const deviceTotals = new Map<JourneyDevice, number>();
@@ -400,7 +426,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     sign_in: people.size,
     ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
-    seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
+    seen_by_referrer: seenIds.size,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };

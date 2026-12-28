@@ -54,4 +54,13 @@ Not in scope: `PublicHeader`, `DiscoveryFrame`, `GoalJobs`, `useAuth`, the sign-
 
 ## Status
 
-- WALL-header-account: registered by CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay — discovery and sign-in) on `docs/ceo-review-wall-header-account-20261228`; `todo`, no implementation yet.
+- WALL-header-account: done — ZCode · 9a19 — 2026-12-28 — `/wall` passes the goal account control from `useAuth()` to `DiscoveryFrame`/`PublicHeader` (signed out: one **Sign in** button via `openSignIn()` carrying the wall and its filters; signed in: **My referrals** → `/requests`); branch `agent/queue/wall-header-account`; PR #6184.
+
+```text
+Evidence — WALL-header-account — ZCode · 9a19 — 2026-12-28
+Branch agent/queue/wall-header-account @ 75cc55b30, merged with origin/main 6dce03456
+Red first: 2 failing before the fix in client/src/pages/goal/discovery/goalShare.goal.test.tsx
+Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 34,078 passed / 70 skipped / 3 known macOS script flakes · build 0
+Live: pending after landing (PR #6184)
+Left out / follow-ups: none
+```

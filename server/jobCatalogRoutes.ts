@@ -22,6 +22,7 @@ import { captureServerError } from "./sentry";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { readOneSource } from "./jobSources/sync";
+import { refusedSourceHost } from "./jobSources/sourceAdmission";
 
 export type StoredCatalogJob = {
   id: number;
@@ -302,7 +303,11 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // OPS-dead-source-retire: a dead row is an operator saying this board is gone, so its postings are not served
       // even before the retire below has closed them. The page answers with the row and no jobs rather than a 500 or a
       // list of dead links.
-      const retired = source.status === "dead";
+      // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a source whose host is on REFUSED_CAREER_HOSTS is not
+      // served either. The rows already written stay in the catalog, but a page that publishes them is publishing a
+      // read the employer's terms forbid, so the refusal wins at the point of serving, not only at the point of reading.
+      const refused = refusedSourceHost(source.boardToken);
+      const retired = source.status === "dead" || refused !== null;
       const all = retired ? [] : await deps.store.listCatalogJobs(company.id);
       const open = all.filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
@@ -354,7 +359,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         nextCursor,
         ...(cursor === null ? {} : { total: filtered.length }),
         facets,
-        source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
+        source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status, ...(refused ? { refused: true as const } : {}) },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
         // D-175 honesty (owner, 21 Dec 2026): a verified source that has written no rows yet is not "complete".
         // Verified plus complete plus jobs: [] told an admin the wiring worked while a seeker saw nothing to ask
@@ -1059,6 +1064,9 @@ export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogSto
     if (!enabled) return { state: "unavailable" };
     const source = await store.getSourceForCompany(company.id);
     if (!source || source.status === "unverified") return { state: "unavailable" };
+    // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the same refusal the public route applies, applied to the
+    // agent read (D-448). An assistant must not see postings a person cannot.
+    if (refusedSourceHost(source.boardToken)) return { state: "unavailable" };
     const open = (await store.listCatalogJobs(company.id)).filter(job => !job.closedAt).sort(newestFirst);
     return { state: "listed", jobs: open.slice(0, Math.max(0, limit)).map(job => ({ title: job.title, locations: job.locations, applyUrl: job.applyUrl, publishedAt: job.publishedAt })) };
   };
