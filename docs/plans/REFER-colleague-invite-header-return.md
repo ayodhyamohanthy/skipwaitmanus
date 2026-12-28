@@ -44,4 +44,5 @@
 
 ## Status
 
-- REFER-colleague-invite-header-return: registered — DeepSeek V4.1 Flash 1214 · 7857 — 2026-12-28 — branch docs/ceo-review-refer-colleague-invite-header-return-20261228
+- REFER-colleague-invite-header-return: in progress — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/refer-colleague-invite-header-return
+- REFER-colleague-invite-header-return: done — ffcf93301 — ZCode DeepSeek · d243 — 2026-12-28 — branch agent/queue/refer-colleague-invite-header-return; `referrerSignIn.ts` `referrerDoorReturnTo` now keeps a valid company-only `/referrer?company=<domain>` through the door (`company && INVITE_CODE.test(invite)` still emits company+invite; `if (company) return /referrer?company=…`; invalid or absent company still `/referrer-setup`; request precedence and every other branch unchanged); red-first `referrerSignIn.test.ts` and `appShell.test.tsx` 5 failed / 145 passed before and 150/150 after; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; local Vite dev server probe (mocked API, signed out) at 390x844 and 1280x900 on `/referrer?company=acme.com` shows header Sign in, Refer and Give a referral at `/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com`; live readback after deploy unverified.
