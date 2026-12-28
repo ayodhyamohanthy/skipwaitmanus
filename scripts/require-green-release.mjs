@@ -40,7 +40,7 @@
 //
 // --once never waits for CI: anything but green refuses at once. A GitHub API error (including a
 // malformed response) is the one thing it retries, like the waiting gate does: at most 5 attempts in a
-// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 2 minutes at the default), then it refuses.
+// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 10 minutes at the default), then it refuses.
 //
 // --recovery (#751) is the one deliberate exception to the last rule, for rollback.yml run from
 // main: production may move back to an older commit, chosen on purpose. Everything else holds:
@@ -55,8 +55,8 @@
 // GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL; optional
 // RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
 // gate judges it instead of GITHUB_SHA),
-// RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
-// RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
+// RELEASE_GATE_TIMEOUT_MINUTES (15), RELEASE_GATE_APPEAR_MINUTES (10),
+// RELEASE_GATE_INTERVAL_SECONDS (120). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -1396,9 +1396,9 @@ async function main() {
     gh,
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,
     recovery, intent, workflowSha: env.GITHUB_SHA ?? "",
-    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 45) * 60_000,
+    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 15) * 60_000,
     appearMs: minutes(env.RELEASE_GATE_APPEAR_MINUTES, 10) * 60_000,
-    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 30) * 1000,
+    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     log: line => console.log(line),
   });
