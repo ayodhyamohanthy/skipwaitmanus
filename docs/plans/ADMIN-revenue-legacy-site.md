@@ -65,4 +65,4 @@ The test-stamped row is added to the live legacy totals.
 
 ## Status
 
-- ADMIN-revenue-legacy-site: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b79c — 2026-12-28 — branch agent/queue/admin-revenue-legacy-site
+- ADMIN-revenue-legacy-site: done — a41ddc8ff — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b79c — 2026-12-28 — branch agent/queue/admin-revenue-legacy-site: `getRevenueSummary` now scopes the legacy credited and refunded totals with `(billingSite IS NULL OR billingSite = resolveBillingEnvironment())` beside the banded block's site filter; red-first `server/adminRevenueBanded.test.ts` 2 failed (test-stamped row counted: INR 49500 / count 2) then 7/7; revenue/refund/admin-flow-health suites 11 files / 176 tests; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 34,465 passed / 70 skipped with 7 unrelated failures (3 known macOS script flakes branchHygiene/syncClone/syncTidy; 4 parallel server flakes adminOtpSends/pushNotificationRoutes/seekerAgentDeveloperApps/seekerAgentPreferences that pass 68/68 isolated); live admin readback needs an admin session.
