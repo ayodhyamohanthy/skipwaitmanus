@@ -1,6 +1,6 @@
-# JOIN-coverage-notice-release: the join-time seeker notice is built and off with no finishing row (D-481, D-2400)
+# JOIN-coverage-notice-release: the join-time seeker notice is built and off with no finishing row (D-481, D-2700)
 
-**Registration only · 28 Dec 2026 · `owner` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2400.md) · `agent/queue/join-coverage-notice-release` · no dependencies. Release condition: the owner reads the two sentences in `shared/joinCoverageNotice.ts:20-27`; then the row returns to `todo` for the Worker passthrough, the switch flip, the sandbox proof and the live readback.
+**Registration only · 28 Dec 2026 · `owner` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2700.md) · `agent/queue/join-coverage-notice-release` · no dependencies. Release condition: the owner reads the two sentences in `shared/joinCoverageNotice.ts:20-27`; then the row returns to `todo` for the Worker passthrough, the switch flip, the sandbox proof and the live readback.
 
 **Human:** A seeker with an open referral request at a company is waiting because no verified employee works there yet. When a verified employee joins that company, `deliverWaitingAsksToReferrer` hands the waiting request to them and the seeker hears nothing. PR #6451 built the notice that tells those seekers — an in-app notification and one best-effort email with the sentence "A verified employee just joined <company>" / "Your referral request at <company> is waiting for them. Nothing has been claimed yet." — and shipped it behind `JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag("JOIN_COVERAGE_NOTICE_ENABLED", false)` so it never runs.
 
