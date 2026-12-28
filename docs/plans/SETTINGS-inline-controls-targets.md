@@ -1,6 +1,6 @@
 # SETTINGS-inline-controls-targets: the /settings Privacy hide input collapses to 22 px on a phone, and the hides retry and account-deletion link are under 44 px
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9500.md) · `agent/queue/settings-inline-controls-targets` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9700.md) · `agent/queue/settings-inline-controls-targets` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On a phone, a seeker who opens Settings → Privacy → "Hide me from companies" types a company name into a field that is only 22 px tall — half the 44 px minimum — because `flex-1` collapses it in the stacked phone form (the "Hide from this company" button right under it is 44 px). If the hidden-companies list fails to load, the "Try again" button is a 13 px text link that wraps to 40 px; and on Settings → Account, "How account deletion works" is an 18 px inline link.
 
@@ -42,7 +42,7 @@
 
 - Code on origin/main `b50b1a834`: `client/src/pages/goal/settings/privacyPanels.tsx:83-84` (consent checkbox labels), `:152-155` (hide form and input), `:160` (hides error retry); `client/src/pages/goal/settings/accountPanels.tsx:86`; `client/src/pages/goal/settings/settingsParts.tsx:34-36` (`InlineLink`); `client/src/pages/goal/settings/RegionSection.tsx:39`; `client/src/components/goal/GoalField.tsx:56`; `client/src/components/goal/GoalButton.tsx:28,49`; `client/src/index.css:426` (`--g-control-h: 40px`, `--g-touch: 44px`), `:493-494` (`.g-hit`).
 - Local Vite probe of origin/main `b50b1a834` at 390x844, 320x640, 1280x900 signed in with mocked `/api/*`; the same files are byte-identical to `b50b1a834`.
-- Related rows and decisions: D-9500, D-4251, D-3100, D-722, D-930, D-984, D-490, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
+- Related rows and decisions: D-9700, D-4251, D-3100, D-722, D-930, D-984, D-490, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
 
 ## Status
 
