@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-full-read-pass-cursor",
   "branch": "agent/queue/jobs-full-read-pass-cursor",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1801",
   "dependsOn": [],
   "epic": "ROADMAP",

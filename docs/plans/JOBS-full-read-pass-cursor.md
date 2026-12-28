@@ -51,4 +51,4 @@
 
 ## Status
 
-- JOBS-full-read-pass-cursor: registered by D-1801 (unblock ruling D-1800) on `docs/unblock-jobs-workday-count-unobservable-20261228`; `todo`, no implementation yet.
+- JOBS-full-read-pass-cursor: done — 737c5dba2 — DeepSeek V4.1 Flash 1214 · a706 — 2026-12-28 — branch agent/queue/jobs-full-read-pass-cursor: `readOneSource` keeps a stored pass cursor (`boardCursorOffset(expected.etag) !== null`) on a forced full read and still omits every real validator; red-first `fullReadForce.test.ts` (Workday `cursor:120@pass` resumes at offset 120 and stores `cursor:240`; `cap:`/`done:` tags with no cursor still start at 0) 7/7, workday/sync/catalogSyncStore suites 258/258; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI running; live cache-busted genpact readback pending deploy (unverified).
