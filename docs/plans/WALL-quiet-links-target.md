@@ -43,4 +43,4 @@
 
 ## Status
 
-- WALL-quiet-links-target: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-free — 2026-12-29 — branch docs/ceo-review-wall-quiet-links-targets-20261228
+- WALL-quiet-links-target: in progress — DeepSeek · 3da6 — 2026-12-29 — branch agent/queue/wall-quiet-links-target
