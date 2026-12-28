@@ -468,18 +468,40 @@ async function isolatedAccessRead(page: Page): Promise<Measurement[]> {
       const started = performance.now();
       const response = await fetch("/api/company-referrals/access", { credentials: "include", cache: "no-store" });
       const body = await response.text();
-      return { ms: Math.round(performance.now() - started), status: response.status, bytes: body.length };
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: body.length,
+        timing: response.headers.get("server-timing") ?? "no server-timing header",
+      };
     };
     const first = await once();
     const second = await once();
+    // The shape main asked for once the named Server-Timing marks are live: the same route with the two sections the
+    // page normally asks for, so the marks say which part of the route carries the time. Read once, and read the header
+    // rather than the clock: the marks are the server's own account of where the time went.
+    const searchInbox = await (async () => {
+      const started = performance.now();
+      const response = await fetch("/api/company-referrals/access?referrerSearch=1&inbox=1", { credentials: "include", cache: "no-store" });
+      const body = await response.text();
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: body.length,
+        timing: response.headers.get("server-timing") ?? "no server-timing header",
+      };
+    })();
     const inPage = performance.getEntriesByType("resource")
       .filter(entry => entry.name.includes("/api/company-referrals/access"))
       .map(entry => Math.round(entry.duration));
-    return { first, second, inPage };
+    return { first, second, searchInbox, inPage };
   });
   return [
     { name: "isolated_ms", value: `${isolated.first.ms} ms (${isolated.first.status}, ${isolated.first.bytes} bytes)` },
     { name: "isolated_warm_ms", value: `${isolated.second.ms} ms (${isolated.second.status}, ${isolated.second.bytes} bytes)` },
+    { name: "isolated_server_timing", value: isolated.first.timing },
+    { name: "search_inbox_ms", value: `${isolated.searchInbox.ms} ms (${isolated.searchInbox.status}, ${isolated.searchInbox.bytes} bytes)` },
+    { name: "search_inbox_server_timing", value: isolated.searchInbox.timing },
     { name: "in_page_ms", value: isolated.inPage.length ? isolated.inPage.join(", ") : "no resource entry for the call" },
   ];
 }
