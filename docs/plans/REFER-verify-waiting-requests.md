@@ -49,4 +49,4 @@
 
 ## Status
 
-- REFER-verify-waiting-requests: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-29 — branch agent/queue/refer-verify-waiting-requests
+- REFER-verify-waiting-requests: done — 2642a48ef — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 44da — 2026-12-29 — branch agent/queue/refer-verify-waiting-requests: added `fetchReferrerInboxCount` (`GET /api/company-referrals/inbox?scope=new`, existing `inboxSchema`); `/referrer-setup` and `/verify`'s done panel read it, show the truthful waiting line and make "Review the request(s)" → `/queue` the one primary while keeping the wizard and `/referrer-setup` reachable (outline links), with zero/loading/failed count and explicit `returnTo` unchanged; red-first pins in `goalReferrerSetup.test.tsx` and `verifyGoal.test.tsx` (5 fail before, 82/82 across the four specs after); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; fixture probe 390x844/1280x900 with one request and empty inbox; required CI pending.
