@@ -203,7 +203,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       // reading and sorting both directory tables to name one work email. The full-read path below stays for a source
       // that predates it, and a test holds that it still answers.
       if (source.loadIdentities) {
-        for (const row of await source.loadIdentities([...wanted])) {
+        for (const row of await source.loadIdentities(Array.from(wanted))) {
           const key = normalize(row.domain);
           if (key && wanted.has(key)) result.set(key, { slug: row.slug, name: row.name, initials: row.initials });
         }
