@@ -42,4 +42,4 @@
 
 ## Status
 
-- ADMIN-funnel-employment-type-search: in progress — DeepSeek V4.1 Flash 1214 · aa66 — 2026-12-28 — branch agent/queue/admin-funnel-employment-type-search
+- ADMIN-funnel-employment-type-search: done — de8481c24 — DeepSeek V4.1 Flash 1214 · aa66 — 2026-12-28 — branch agent/queue/admin-funnel-employment-type-search; added `employmentType` to `SEARCH_START_FILTERS` (`server/jobExplorerRoutes.ts:31`) so a first-page `/api/jobs/results?employmentType=<value>` search counts once as `search_executed` with the closed source/device labels, keeping the offset/explore/q/modifier/bot/rate-limit rules unchanged; red-first tests in `server/jobExplorerRoutes.test.ts` (Employment-type-only first page counts once; `offset=50` continuation does not; modifier-only `sort`/`locDefault`/`exact` does not); `server/jobExplorerRoutes.test.ts` + `server/jobExplorerSearchCounter.test.ts` 173/173 pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; exact-head CI pending.
