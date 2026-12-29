@@ -1371,6 +1371,8 @@ export const AGENT_ERROR = {
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
   smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-49000: the person's shaped pitch-card profile read is unavailable. */
+  pitchCardUnavailable: "Your pitch-card details are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
   reasonsCoachScope: "This agent cannot use the reasons coach",
   /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
