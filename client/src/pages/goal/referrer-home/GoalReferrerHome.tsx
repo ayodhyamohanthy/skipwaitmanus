@@ -187,13 +187,13 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
 
 // Goal-local re-verify sentence. The goal page keeps its own copy instead of importing the
 // kit page's formatter and regex-patching the retired noun out of it afterwards.
-function reverifyCopyGoal(company: string, daysLeft: number | null): string {
-  if (daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
+function reverifyCopyGoal(company: string, daysLeft: number | null, reverifyNow = false): string {
+  if (reverifyNow || daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
   return `Re-verify your ${company} email within ${daysLeft} ${daysLeft === 1 ? "day" : "days"} to keep receiving referral requests.`;
 }
 
-function ReverifyNotice({ companyName, daysLeft }: { companyName: string; daysLeft: number | null }) {
-  const message = reverifyCopyGoal(companyName, daysLeft);
+function ReverifyNotice({ companyName, daysLeft, reverifyNow }: { companyName: string; daysLeft: number | null; reverifyNow: boolean }) {
+  const message = reverifyCopyGoal(companyName, daysLeft, reverifyNow);
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
       <span role="status" className="flex items-center gap-2 text-g-meta text-g-ink">
@@ -384,7 +384,7 @@ export default function GoalReferrerHome() {
               )}
             </GoalNextStep>
 
-            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} /> : null}
+            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} reverifyNow={view.reverifyNow} /> : null}
             {view.paused ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
                 <p role="status" className="flex items-center gap-2 text-g-meta text-g-ink"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-g-amber" />New referral requests are paused. Open conversations remain available.</p>

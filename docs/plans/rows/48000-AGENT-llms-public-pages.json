@@ -3,7 +3,7 @@
   "title": "The two files written for AI assistants omit two live public pages: client/public/llms.txt and llms-full.txt carry no link to /developers (connect an assistant with MCP or build with the skipwait.me API) or /account-deletion (delete your account and what is kept), though both answer HTTP 200 signed out and are in sitemap-pages.xml — link both in each llms file with red-first pins (D-48000, D-443, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-48000",
   "dependsOn": [],
   "epic": "ROADMAP",
