@@ -34,7 +34,7 @@
 
 ## What to build (`owns`)
 
-`server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts`, `shared/seekerAgents.ts`, `server/seekerAgentOpportunityWall.test.ts`, `client/public/llms.txt`, `scripts/llmsTxt.test.ts`, this packet and its row file.
+`server/seekerAgentRoutes.ts`, `server/seekerAgentDeps.ts`, `shared/seekerAgents.ts`, `server/seekerAgentOpportunityWall.test.ts`, `client/public/llms.txt`, `client/public/llms-full.txt`, `scripts/llmsTxt.test.ts`, this packet and its row file.
 
 - **`shared/seekerAgents.ts`**
   - Reuse `myOpportunitiesResponseSchema` / `ownerOpportunityPostSchema` from `@shared/companyOpportunities` and `opportunityAskRulesSchema` from `@shared/opportunityAskRules` — no duplicate shapes.
@@ -50,7 +50,7 @@
   - `POST /api/agent/v1/opportunities/:id/close` — needs `send`; verified work-email check; numeric positive id; `closeCompanyOpportunity(owner, id)`; missing/foreign → 404 `opportunityWallNotFound`; success → `{ closed: true, id }`; audit `agent.opportunity_close`.
   - Missing dep or store failure → 503 `opportunityWallUnavailable`; revoked, expired, paused and over-cap grants stay refused as the sibling routes refuse them; every audit event names only the action and outcome — never role title, link, location, compensation or company; no route ever takes a user id from the caller (the grant owner is the only owner).
 - **`server/seekerAgentOpportunityWall.test.ts`** (new, red first; scaffold from `server/seekerAgentWallLink.test.ts` and `seekerAgentEmployerTools.test.ts`): switch off 404; missing/invalid/revoked key 401; lookup/draft-only grant gets 403 `opportunityWallScope` on every write without calling a store; `send` grant posts through the store with the exact fields (including rules and `showPosterFirstName` only true), edits rules, renews and closes, and reads `mine` / `last-rules` with any live grant; unverified work email → 403 `opportunityWallVerifiedOnly`; foreign or missing post id → 404 `opportunityWallNotFound` and never updates another owner's row (cross-user test); invalid body / rule failure → 400 with the sentence and `ruleIndex`; store failure/missing dep → 503 `opportunityWallUnavailable`; a same-content rules update is idempotent and `renew`/`close` leave the expected state; responses carry `Cache-Control: private, no-store` and no audit event carries a role title, link or company.
-- **`client/public/llms.txt`** — add sharing, reading and managing the person's own Opportunity Wall roles (mine, last rules, share with rules, edit rules, renew, close; `send` scope for writes; verified work email required; same posting allowance and rules) to the acting sentence (`:51`) and the `/api/agent/v1/*` path list (`:67`).
+- **`client/public/llms.txt` and `client/public/llms-full.txt`** — add sharing, reading and managing the person's own Opportunity Wall roles (mine, last rules, share with rules, edit rules, renew, close; `send` scope for writes; verified work email required; same posting allowance and rules) to the acting sentence (`llms.txt:51`), the `/api/agent/v1/*` path list (`llms.txt:67`) and the matching acting sentence, route list and route paragraph in `llms-full.txt` (D-1367, D-9995 parity).
 - **`scripts/llmsTxt.test.ts`** — pin the new acting sentence, the route paths and the paragraph (follow the wall-link pin style).
 - **This packet and its row file.**
 
