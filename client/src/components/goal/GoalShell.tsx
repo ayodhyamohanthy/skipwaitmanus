@@ -301,6 +301,7 @@ export function GoalShellChrome({ p, model }: { p: GoalShellProps; model: GoalSh
     onReferrerSurface,
     visibleCredits,
     balanceError,
+    app,
     sidebarLinkClass,
     AskIcon,
     ReferIcon,
@@ -472,7 +473,7 @@ export function GoalShellBottomBar({ active, radarHref = null, model }: { active
  */
 export function GoalShell(p: GoalShellProps) {
   const model = useGoalShellModel(p);
-  const { app } = model;
+  const { app, keyboardOpen, balanceError, bottomBarHidden } = model;
   const { drawer, welcome, children } = p;
   return (
 
