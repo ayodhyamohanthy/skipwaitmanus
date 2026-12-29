@@ -51,4 +51,4 @@
 
 ## Status
 
-- COMPANY-seo-no-source-empty: todo — registered by CEO review (D-24000), 29 Dec 2026.
+- COMPANY-seo-no-source-empty: in progress — DeepSeek v4.1 Flash · ca4e — 2026-12-30 — branch agent/queue/company-seo-no-source-empty
