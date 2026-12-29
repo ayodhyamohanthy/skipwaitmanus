@@ -61,3 +61,4 @@
 ## Status
 
 - AGENT-ACT-referral-drives: registered by the CEO review (D-87000), 30 Dec 2026 — row `docs/plans/rows/87000-AGENT-ACT-referral-drives.json`, `status: todo`, `syncedTo: D-87000`.
+- AGENT-ACT-referral-drives: in progress — DeepSeek · 45000 — 2026-12-30 — branch agent/queue/agent-act-referral-drives.
