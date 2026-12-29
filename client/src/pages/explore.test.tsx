@@ -801,7 +801,7 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     // The three-step how-it-goes names the real steps, referral-only (D-180).
     const steps = screen.getByRole("region", { name: "How it goes" });
     expect(within(steps).getAllByRole("listitem").map(item => item.querySelector("p")?.textContent)).toEqual([
-      "Find your company",
+      "Search a job title, a company or paste a job link",
       "Paste the job link and say why you fit",
       "A verified employee accepts and refers",
     ]);
@@ -900,7 +900,10 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     await screen.findByTestId("goal-directory-summary");
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
-    expect(how.textContent).toContain("Search companies where verified employees can review requests.");
+    expect(how.textContent).toContain("Search a job title, a company or paste a job link");
+    expect(how.textContent).toContain("One box takes any of the three, and the results say whether a verified employee is at the company yet.");
+    expect(how.textContent).not.toContain("Search companies");
+    expect(how.textContent).not.toContain("Find your company");
     expect(how.textContent).toContain("You see their answer in My referrals.");
     expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
