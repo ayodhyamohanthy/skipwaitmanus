@@ -342,6 +342,43 @@ async function clickPointReport(page: Page, name: string): Promise<string> {
  * exists at all, its box, its computed visibility and pointer-events, what the hit test finds at its centre, the fixed
  * or sticky boxes that could be covering it, and the nearest list region's text.
  */
+/**
+ * Whether a service worker answered the navigation, and out of which cache.
+ *
+ * The bounce has the shape of a service-worker navigation fallback: one document request for /jobs, a document born at
+ * "/", no /jobs document ever installing, /jobs' chunks requested and then dying, and the home shell with One Tap over
+ * it. This says whether that is what happened rather than leaving it as a shape: the controller at the moment of the
+ * reading, the registrations, the navigation timing's workerStart (non-zero only when a worker handled the navigation)
+ * and every cache key, with any cache entry that answers the /jobs URL.
+ */
+async function serviceWorkerReport(page: Page): Promise<string> {
+  return page.evaluate(async (jobsUrl: string) => {
+    const timing = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const worker = navigator.serviceWorker;
+    const controller = worker?.controller?.scriptURL ?? "none";
+    const registrations = worker ? await worker.getRegistrations().catch(() => []) : [];
+    const scopes = registrations.map(registration => registration.scope).slice(0, 3).join(",");
+    let cacheReport = "no cache api";
+    try {
+      const keys = await caches.keys();
+      const hits: string[] = [];
+      for (const key of keys) {
+        const cache = await caches.open(key);
+        for (const url of [jobsUrl, location.href]) {
+          const match = await cache.match(url).catch(() => undefined);
+          if (match) hits.push(`${key} answers ${new URL(match.url).pathname}`);
+        }
+      }
+      cacheReport = `caches=[${keys.join(",") || "none"}] entries=[${hits.join(" | ") || "none"}]`;
+    } catch (error) {
+      cacheReport = `cache unreadable (${(error as Error)?.message ?? error})`;
+    }
+    return `controller=${controller} registrations=${registrations.length} scopes=${scopes || "none"}`
+      + ` workerStart=${timing ? Math.round(timing.workerStart) : "no navigation entry"}`
+      + ` deliveryType=${timing?.deliveryType ?? "none"} at=${location.pathname} ${cacheReport}`;
+  }, `${ORIGIN}/jobs`).catch(() => "unreadable");
+}
+
 async function rowReport(page: Page, hrefPart: string): Promise<string> {
   return page.evaluate((part: string) => {
     const describe = (element: Element | null) => {
@@ -732,9 +769,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               { name: "jobs-filters.framenavigated", value: navEvidence.events.join(" ; ").slice(0, 600) || "none" },
               { name: "jobs-filters.document_requests", value: navEvidence.documents.join(" ; ").slice(0, 600) || "none" },
             );
+            const serviceWorker = await serviceWorkerReport(page);
+            measured.taken.push({ name: "jobs-filters.service_worker", value: serviceWorker });
             const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
             if (leftTheRoute) {
-              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}]`);
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
             }
             throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
