@@ -62,4 +62,4 @@ login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- DEPLOY-web-target-503-retry: in progress — DeepSeek V4.1 Flash 1214 · a4f6 — 2026-12-29 — branch agent/queue/deploy-web-target-503-retry.
+- DEPLOY-web-target-503-retry: done — 74ce725f42 — DeepSeek V4.1 Flash 1214 · a4f6 — 2026-12-29 — branch agent/queue/deploy-web-target-503-retry. Built: `readLiveApiWithRetry` retries only a 503 from `/api/health/ready` up to 6 attempts over 15 s (attempts/intervalMs options; `RELEASE_WEB_TARGET_RETRY_ATTEMPTS`/`RELEASE_WEB_TARGET_RETRY_INTERVAL_SECONDS` bounds); 401, non-ready 200 and short SHA refuse at once; a persistent 503 still refuses with the same `WEB TARGET REFUSED` message; timeout retry, output and `sha=` contract unchanged. Evidence: red-first `scripts/rollbackTarget.test.ts` 8 failed before (helper missing; process 503→200 refused), 62/62 passed after (`--maxWorkers=1`); PR #6843.
