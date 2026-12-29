@@ -26,7 +26,8 @@ export const HOW_IT_WORKS = {
  */
 export const SEARCH_TRY_LABEL = "Try:";
 export const SEARCH_TRY_CHIPS = [
-  { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
+  // D-30000: a company the catalog reads (Wipro's careers host is refused on its terms, D-1211), so the first Try: example returns jobs.
+  { label: "Razorpay", query: "Razorpay", location: "", href: "/explore?q=Razorpay" },
   { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
   { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
   { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },

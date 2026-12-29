@@ -1,0 +1,20 @@
+{
+  "id": "PUBLIC-profile-copy-feedback",
+  "title": "The public profile owner's Copy your link announces Link copied before the clipboard write resolves, even when it is absent or rejected: await completion, show honest manual-copy failure guidance and preserve native sharing and owner visibility (D-019, D-153, D-064, D-437)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-41000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/PUBLIC-profile-copy-feedback.md",
+  "lane": "public-profile-copy-feedback",
+  "branch": "agent/queue/public-profile-copy-feedback",
+  "owns": [
+    "client/src/pages/goal/public-profile/GoalPublicProfile.tsx",
+    "client/src/pages/goal/public-profile/publicProfile.goal.test.tsx",
+    "docs/plans/PUBLIC-profile-copy-feedback.md",
+    "docs/plans/rows/41001-PUBLIC-profile-copy-feedback.json"
+  ],
+  "note": "D-085/D-515 referrer-supply audit, Codex GPT-6 · e327, 30 December 2026, current main c5454a6cd0. The referrer home and setup completion link to the owner's public profile; GoalPublicProfile copyLink discards the optional clipboard promise and immediately sets copied true. An in-memory extension of the real profile component suite reproduced success confirmation in all four clipboard cases: absent, pending, resolved and rejected; only resolved completed a write, so three of four selected cases falsely or prematurely report success. Four audit cases passed, 18 existing tests skipped; target is zero false successes on the same matrix. Existing D-019/D-153 authorize this bounded correction. Red-first tests cover missing/rejected/pending writes, eventual resolution, successful retry and the exact canonical URL. Await the write, show accessible manual-copy failure guidance with a selectable link, and preserve the timeout, native sharing, owner/visitor isolation and every visibility rule. All 1856 register rows and 114 open PRs were inspected; related copy rows own other components. Registration only: runtime, regression tests, required CI and BrowserStack/live acceptance remain outstanding. No priority override or new policy decision."
+}

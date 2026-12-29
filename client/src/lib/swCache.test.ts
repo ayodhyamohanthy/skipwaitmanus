@@ -18,7 +18,7 @@ const response = (status: number): FakeResponse => {
 };
 const requestUrl = (request: unknown): string => (typeof request === "string" ? request : (request as { url: string }).url);
 
-function loadWorker(options: { cached?: Record<string, FakeResponse>; fetchImpl?: (request: unknown) => Promise<FakeResponse> } = {}) {
+function loadWorker(options: { cached?: Record<string, FakeResponse>; cacheNames?: string[]; fetchImpl?: (request: unknown) => Promise<FakeResponse> } = {}) {
   const listeners: Record<string, (event: unknown) => void> = {};
   const current = new Map<string, FakeResponse>(Object.entries(options.cached ?? {}));
   const deletedCaches: string[] = [];
@@ -31,7 +31,7 @@ function loadWorker(options: { cached?: Record<string, FakeResponse>; fetchImpl?
   };
   const caches = {
     open: async (name: string) => (name === VERSION ? cache : { put: async () => undefined, addAll: async () => undefined, keys: async () => [], delete: async () => false, match: async () => undefined }),
-    keys: async () => [VERSION, "skipwait-shell-old"],
+    keys: async () => options.cacheNames ?? [VERSION, "skipwait-shell-old"],
     delete: async (name: string) => { deletedCaches.push(name); return true; },
     match: async (request: unknown) => current.get(requestUrl(request)),
   };
@@ -94,6 +94,25 @@ describe("service worker asset cache (P0-sw-cached-404)", () => {
     await wait;
     expect(worker.current.has(ASSET)).toBe(false);
     expect(worker.current.get("https://skipwait.me/assets/ok.js")?.status).toBe(200);
-    expect(worker.deletedCaches).toContain("skipwait-shell-old");
+  });
+
+  // DEPLOY-asset-prune (30 Dec 2026): a deploy stops serving the build it replaces, so a page open across it
+  // asks for a chunk URL that now answers 404. Wiping every other cache on activate also took away the chunks
+  // that page had already fetched and had been served from. One previous shell survives; older ones still go.
+  it("keeps the one previous shell cache on activate so an open page keeps its own build", async () => {
+    const worker = loadWorker({ cacheNames: [VERSION, "skipwait-shell-old"] });
+    let wait: Promise<unknown> = Promise.resolve();
+    worker.listeners.activate({ waitUntil: (promise: Promise<unknown>) => { wait = promise; } });
+    await wait;
+    expect(worker.deletedCaches).not.toContain("skipwait-shell-old");
+  });
+
+  it("still deletes a shell cache older than the one it keeps", async () => {
+    const worker = loadWorker({ cacheNames: [VERSION, "skipwait-shell-old", "skipwait-shell-older"] });
+    let wait: Promise<unknown> = Promise.resolve();
+    worker.listeners.activate({ waitUntil: (promise: Promise<unknown>) => { wait = promise; } });
+    await wait;
+    expect(worker.deletedCaches).toContain("skipwait-shell-older");
+    expect(worker.deletedCaches.length).toBe(1);
   });
 });
