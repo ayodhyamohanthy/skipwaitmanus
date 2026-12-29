@@ -280,7 +280,7 @@ export default function GoalMessages() {
   return shell(<>
     <Link href="/" className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />Back</Link>
     <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
+    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
     {!online ? <OfflineNotice /> : null}
 
     {openError ? <Alert message={openError.message} onRetry={() => { void openThread(openError.id); }} /> : null}

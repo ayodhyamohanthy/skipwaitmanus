@@ -223,6 +223,22 @@ describe("Ask composer page (goal, W2)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBeNull());
   });
 
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on a known employer's own domain shows the
+  // jobs-list sentence, not "Matches Stripe's careers site" and not the official-posting label.
+  it("shows the jobs-list sentence for a jobs-list link on a known employer's domain (D-9675)", async () => {
+    const STRIPE: PublicCompany = { slug: "stripe", name: "Stripe", initials: "S", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "Fixture company.", domains: ["stripe.com"], openToReferrals: true };
+    const jobsList = { canonicalUrl: "https://stripe.com/jobs", status: "fresh", employerConfidence: "ambiguous", fetched: true, reason: "This link is a jobs list, not one job posting.", recoveryAction: "Open the role you want, then paste its link." };
+    stub({ directory: directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), STRIPE]), preview: () => ({ status: 200, body: jobsList }) });
+    renderPage();
+    fillLink("https://stripe.com/jobs");
+    expect(await screen.findByText("This link is a jobs list, not one job posting. You can still send it; we check the company when you send.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText("Matches Stripe’s careers site")).toBeNull();
+    expect(screen.queryByText("From the posting: a role at Stripe")).toBeNull();
+    expect(screen.queryByText("01 · Official job posting")).toBeNull();
+    expect(screen.getByText("01 · Jobs list")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
   it("still blocks Send for a Workday link with no catalog match", async () => {
     const noMatch = { canonicalUrl: CISCO_WORKDAY, status: "unreachable", employerConfidence: "unreachable", fetched: false, companySuggestion: { name: "Cisco", domain: "cisco.com" }, reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it." };
     const fetchMock = stub({ directory: WITH_CISCO, preview: () => ({ status: 200, body: noMatch }) });

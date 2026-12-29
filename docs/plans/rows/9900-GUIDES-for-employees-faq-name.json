@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "guides-for-employees-faq-name",
   "branch": "agent/queue/guides-for-employees-faq-name",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9900",
   "dependsOn": [],
   "epic": "ROADMAP",

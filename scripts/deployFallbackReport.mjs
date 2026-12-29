@@ -56,8 +56,23 @@ export function buildFallbackReport({ target, tip, gap = 0, range = [], runs = [
     .sort((a, b) => Number(b?.id ?? 0) - Number(a?.id ?? 0));
   const red = redRuns[0];
   if (red) {
-    const detail = redDetails[String(red.id)] ?? {};
     const redCommit = sanitizeLine(red.head_sha);
+    // DEPLOY-red-repaired (29 Dec 2026): a red that a later commit has already repaired must stop blocking. On
+    // 29 Dec 2026 main was red at 77215b2d6 (a guard test #6755 then fixed) and green from 384f509a9 on, but every
+    // deploy still failed this check because the red sits inside target..tip; the failed run was then classified as
+    // "failed after its gate passed", which stops the catch-up dispatching again, so production could not advance
+    // without a person. The rule is the newest concluded run in the window: red only when nothing after it is green.
+    // The red is still named - it just stops mattering once something later has concluded success.
+    const repairedBy = runs
+      .filter(run => rangeSet.has(sanitizeLine(run?.head_sha)) && run?.status === "completed" && run?.conclusion === "success" && Number(run?.id ?? 0) > Number(red?.id ?? 0))
+      .sort((a, b) => Number(b?.id ?? 0) - Number(a?.id ?? 0))[0];
+    if (repairedBy) {
+      const notice = `red CI at ${redCommit} was repaired by the later green CI run ${repairedBy.id} at ${sanitizeLine(repairedBy.head_sha)}; not a fallback`;
+      lines.push(notice);
+      summary += `- CI cause: ${notice}\n`;
+      return { fallbackRed: false, fallbackReason: "", lines, summary };
+    }
+    const detail = redDetails[String(red.id)] ?? {};
     const url = sanitizeLine(detail.runUrl || red.html_url || "");
     const job = sanitizeLine(detail.job || "unknown failing job");
     const step = sanitizeLine(detail.step || "unknown failed step");

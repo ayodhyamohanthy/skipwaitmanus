@@ -58,4 +58,16 @@ describe("Settings > Region display preferences", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("sw:display-prefs") ?? "{}").dateFormat).toBe("mdy");
   });
+
+  // D-9980 (SETTINGS-region-plans-target): the Region footnote's Plans link gets a 44px phone width.
+  it("gives the Region footnote's Plans link a 44px phone-width hit area", async () => {
+    signedIn = true;
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    mount();
+    const plans = await screen.findByRole("link", { name: "Plans" });
+    expect(plans.getAttribute("href")).toBe("/plans");
+    expect(plans.className).toContain("max-gdesk:min-h-11");
+    expect(plans.className).toContain("max-gdesk:min-w-11");
+    expect(plans.className).toContain("max-gdesk:justify-center");
+  });
 });

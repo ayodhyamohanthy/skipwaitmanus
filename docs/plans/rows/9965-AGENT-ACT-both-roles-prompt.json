@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-both-roles-prompt",
   "branch": "agent/queue/agent-act-both-roles-prompt",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9965",
   "dependsOn": [],
   "epic": "ROADMAP",

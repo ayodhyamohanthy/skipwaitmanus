@@ -14,6 +14,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
@@ -124,6 +125,7 @@ function CardItem({ card, onSent }: { card: ReferrerSearchCard; onSent: () => vo
         body: JSON.stringify({ cardRef: card.cardRef, job: { kind: "link", url: jobUrl.trim() }, note: note.trim(), idempotencyKey: operation.current.id }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       setSent(true);
       onSent();
@@ -171,21 +173,34 @@ export function FindCandidatesEntry({ getToken, className = "", available = true
   return <SignedInFindCandidatesEntry getToken={getToken} className={className} />;
 }
 
+/** A count that could not be read is its own state. The descriptive sentence used to stand in for it. */
+export const COUNT_UNAVAILABLE = "We could not load the candidate count. Try again.";
+
 function SignedInFindCandidatesEntry({ getToken, className }: { getToken: TokenSource; className: string }) {
   const fetchToken = usePersistFn(getToken);
   const [aggregate, setAggregate] = useState<ReferrerSearchAggregate | null>(null);
+  const [countFailed, setCountFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void fetchReferrerSearchAggregate(fetchToken).then(result => { if (active) setAggregate(result); }).catch(() => { /* the link still works when the supplementary count is unavailable */ });
+    setCountFailed(false);
+    // The failure is a state the page shows and the person can retry; it is never swallowed into the
+    // fallback sentence, which reads like an answer and left a missing count invisible.
+    void fetchReferrerSearchAggregate(fetchToken)
+      .then(result => { if (active) setAggregate(result); })
+      .catch(() => { if (active) setCountFailed(true); });
     return () => { active = false; };
-  }, [fetchToken]);
+  }, [fetchToken, attempt]);
   const count = aggregateLine(aggregate);
   return (
     <section aria-labelledby="find-candidates-entry-heading" data-testid="find-candidates-entry" className={`rounded-g-tile border border-g-hairline p-4 ${className}`.trim()}>
       <h2 id="find-candidates-entry-heading" className="text-g-heading text-g-ink">{GOAL_LINE}</h2>
       <p className="mt-2 text-g-meta text-g-ink-2">
-        {count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for."}
+        {countFailed ? COUNT_UNAVAILABLE : (count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for.")}
       </p>
+      {countFailed ? (
+        <GoalButton className="mt-2" size="sm" variant="outline" onClick={() => { setAttempt(value => value + 1); }}>Try again</GoalButton>
+      ) : null}
       <GoalButton className="mt-3" variant="outline" asChild><Link href="/referrer/find-candidates">Find candidates</Link></GoalButton>
     </section>
   );
@@ -243,6 +258,7 @@ function SignedInFindCandidates() {
         const response = await fetch(AGGREGATE_PATH, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
+        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
         if (!response.ok) return;
         const parsed = referrerSearchAggregateSchema.safeParse(payload.aggregate);
         if (parsed.success) setAggregate(parsed.data);
@@ -256,6 +272,7 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = Array.isArray(payload.interests) ? payload.interests.map(entry => referrerSearchSenderInterestSchema.safeParse(entry)) : [];
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
@@ -274,6 +291,7 @@ function SignedInFindCandidates() {
         const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, null)}`, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
+        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
         if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
         const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
         if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -293,6 +311,7 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, nextCursor)}`, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
       if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -312,6 +331,7 @@ function SignedInFindCandidates() {
         body: JSON.stringify({ idempotencyKey: newOperationId() }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       await loadInterests();
     } catch { setInterestsError(online ? UNAVAILABLE : "You're offline. Connect to withdraw."); }

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "onboarding-done-skips-step",
   "branch": "agent/queue/onboarding-done-skips-step",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9800",
   "dependsOn": [],
   "epic": "ROADMAP",

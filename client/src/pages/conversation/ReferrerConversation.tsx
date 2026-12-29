@@ -104,6 +104,8 @@ export type ReferrerConversationProps = {
   onReload: () => void;
   returnPath: string;
   passed: boolean;
+  /** D-9998: the server closed the request on this decline (a rules decline); a plain pass stays open. */
+  passedClosed?: boolean;
   /** #2078: the referrer stepped back from this accepted request; their access ended, so nothing of it is shown. */
   steppedBack?: boolean;
   /** The referrer's own name, shown to them once they accepted; null before. */
@@ -138,7 +140,7 @@ export type ReferrerConversationProps = {
 const STEP_CLASS = "mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]";
 
 export function ReferrerConversation(props: ReferrerConversationProps) {
-  const { request, role, failure, loading, onReload, returnPath, passed, viewerId, steppedBack = false } = props;
+  const { request, role, failure, loading, onReload, returnPath, passed, passedClosed = false, viewerId, steppedBack = false } = props;
   const online = useOnlineStatus();
   const phone = usePhoneWidth();
   const [pick, setPick] = useState<PassReasonCode | null>(null);
@@ -255,7 +257,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
   let reason: string;
   if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
-  else if (passed) reason = "The request stays active for other verified employees. Your identity was never revealed.";
+  else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
   // #831 F1: no decision deadline here. `GET /api/company-referrals/:id` serves
   // buildClaimedAskDetailView, whose allow-list carries no decisionDueAt, so no

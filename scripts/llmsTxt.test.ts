@@ -722,6 +722,31 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the follow state is what the mutual-follow direct-message gate reads, and no follower identities are exposed");
   });
 
+  it("documents the agent both-roles-prompt routes and the truthful acting sentence (D-443, D-9965)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading whether that person's own first-request \"Where do you work now?\" offer still shows and recording their \"Not now\" dismissal through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("dismissing needs the `send` scope");
+    expect(acting).toContain("one durable receipt per canonical person");
+    expect(acting).toContain("verifying a work email stays in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/both-roles-prompt/dismiss"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/both-roles-prompt`");
+    expect(line).toContain("`/both-roles-prompt/dismiss`");
+    expect(line).toContain("`GET /api/agent/v1/both-roles-prompt?requestId=<id>` returns `{ show }`");
+    expect(line).toContain("bothRolesPromptFor");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("404 when the agent switch or the prompt switch is off");
+    expect(line).toContain("`POST /api/agent/v1/both-roles-prompt/dismiss` needs the `send` scope");
+    expect(line).toContain("store.dismiss");
+    expect(line).toContain("404 `This offer is no longer available`");
+    expect(line).toContain("503 `bothRolesPromptUnavailable`");
+    expect(line).toContain("never the request id, employer, work-email domain or verified state");
+    expect(line).toContain("verifying a work email stays in the person's own signed-in session");
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1362,5 +1387,36 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).toContain("it reaches the first employee there who verifies a work email");
     expect(fullText).not.toContain("and is delivered when one can");
     expect(fullText).toContain("No referral or interview is guaranteed.");
+  });
+
+  // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
+  // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
+  it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
+    const agentRoutes = (body: string): string[] => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      return line!.slice(at + "authenticated REST surface `/api/agent/v1/*` (".length, end)
+        .split(", ").map(token => token.replace(/`/g, "").trim()).filter(Boolean);
+    };
+    const shortRoutes = agentRoutes(text);
+    const fullRoutes = new Set(agentRoutes(fullText));
+    expect(shortRoutes.length).toBeGreaterThan(100);
+    for (const route of shortRoutes) expect(fullRoutes.has(route), `llms-full.txt is missing agent route ${route}`).toBe(true);
+
+    for (const sentence of [
+      "The wall-link routes cover",
+      "The impact-card routes cover",
+      "The follow routes cover",
+      "The connected-assistants routes cover",
+      "The both-roles-prompt routes cover",
+      "The personal-invite routes cover",
+      "Device push notifications:",
+    ]) {
+      expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
+      expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
+    }
   });
 });
