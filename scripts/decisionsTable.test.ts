@@ -40,7 +40,8 @@ describe("the decision table reads and rebuilds exactly", () => {
   });
 
   it("reads the id of every row and a full date everywhere except the one row that carries a month", () => {
-    for (const line of rows) expect(parseRow(line).id).toMatch(/^D-\d{3,4}$/);
+    // PROCESS-id-5digit (29 Dec 2026): the four-digit space ran out at D-9999; the row format follows it.
+    for (const line of rows) expect(parseRow(line).id).toMatch(/^D-\d{3,5}$/);
     const shortDates = rows.filter(line => !/^\d{4}-\d{2}-\d{2}$/.test(parseRow(line).date)).map(line => parseRow(line).id);
     // D-004 says "2026-10". Recorded here so the move repairs it rather than inheriting it silently.
     expect(shortDates).toEqual(["D-004"]);

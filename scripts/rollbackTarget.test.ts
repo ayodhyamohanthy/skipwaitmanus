@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { REQUIRED_JOBS } from "./require-green-release.mjs";
-import { apiConverged, apiWaitNeeded, deployedCommitProblem, evaluateWebTarget, liveApiCommit, newestGreenMainTarget, pageCommit, runWebGate, verifyWeb, waitForApi, webRecoveryProblem } from "./rollbackTarget.mjs";
+import { apiConverged, apiWaitNeeded, deployedCommitProblem, evaluateWebTarget, isTimeoutError, liveApiCommit, newestGreenMainTarget, pageCommit, readWithOneRetry, runWebGate, verifyWeb, waitForApi, webRecoveryProblem } from "./rollbackTarget.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -581,5 +581,41 @@ describe("deploy-pages.yml waits for its API before the Pages deploy", () => {
     expect(steps[record]).not.toMatch(/wrangler pages deploy/);
     // The old fail-open shape is gone: nothing deploys and then fails afterwards.
     expect(steps.some(s => /steps\.api-wait\.outputs\.converged == 'false'/.test(s))).toBe(false);
+  });
+});
+
+// DEPLOY-web-read-retry (29 Dec 2026): a web deploy refuses at the first slow read of the live site. Run
+// 52389589420 died 20.8s in with "The operation was aborted due to timeout" and the web half stayed behind
+// until someone dispatched it. One retry, and only for a timeout, tells a slow read from a dead one.
+describe("readWithOneRetry (DEPLOY-web-read-retry)", () => {
+  const timeout = () => Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+
+  it("reads once more after a timeout and returns the second answer", async () => {
+    let calls = 0;
+    const read = vi.fn(async () => { calls += 1; if (calls === 1) throw timeout(); return "ok"; });
+    const retried: string[] = [];
+    expect(await readWithOneRetry(read, { onRetry: () => retried.push("retry") })).toBe("ok");
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(retried).toEqual(["retry"]);
+  });
+
+  it("never retries a read that failed for any other reason", async () => {
+    const read = vi.fn(async () => { throw new Error("GitHub answered HTTP 500"); });
+    await expect(readWithOneRetry(read)).rejects.toThrow(/HTTP 500/);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("still refuses when the retry times out too, so a hung read fails closed", async () => {
+    const read = vi.fn(async () => { throw timeout(); });
+    await expect(readWithOneRetry(read)).rejects.toThrow(/aborted due to timeout/);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts an abort and a Node timeout message as timeouts, and nothing else", () => {
+    expect(isTimeoutError(Object.assign(new Error("x"), { name: "AbortError" }))).toBe(true);
+    expect(isTimeoutError(new Error("The operation was aborted due to timeout"))).toBe(true);
+    expect(isTimeoutError(new Error("The operation timed out after 20000ms"))).toBe(true);
+    expect(isTimeoutError(new Error("HTTP 502 from GitHub"))).toBe(false);
+    expect(isTimeoutError(null)).toBe(false);
   });
 });

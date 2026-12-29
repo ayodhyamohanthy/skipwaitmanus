@@ -23,7 +23,10 @@ describe("decision files", () => {
       return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
     }));
     expect(Object.keys(fields).sort()).toEqual(["affects", "date", "id", "status"]);
-    expect(fields.id).toMatch(/^D-\d{3,4}$/);
+    // PROCESS-id-5digit (29 Dec 2026): the four-digit space ran out - docs/decisions carries D-9999, so the next
+    // id the assigner can produce is five digits. The format follows the space rather than the space waiting for the
+    // format; nothing else about the shape changes.
+    expect(fields.id).toMatch(/^D-\d{3,5}$/);
     expect(fields.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(["active", "superseded", "retired"]).toContain(fields.status);
     // The file name is the id, so a decision can be found without reading it.

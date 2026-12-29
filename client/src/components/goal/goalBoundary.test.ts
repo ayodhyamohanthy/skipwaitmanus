@@ -86,6 +86,10 @@ MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
 MOVED_SURFACES.add("pages/jobs/JobDescription.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
+// PERF-jobs-filters-sheet (29 Dec 2026): the phone filter sheet, split out of JobsResultsFilters so its Radix dialog
+// loads when the sheet is tapped instead of with the catalogue; GoalButton and goal tokens only, mounted only by the
+// moved JobsResultsFilters behind its own dynamic import.
+MOVED_SURFACES.add("pages/jobs/JobsFiltersSheet.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 // JOBS-numbered-pages (D-612): numbered /jobs page links, new and goal-native (GoalButton and goal tokens only),
 // mounted only by the moved JobsResultsPage.

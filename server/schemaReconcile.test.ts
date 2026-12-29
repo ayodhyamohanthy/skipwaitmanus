@@ -475,3 +475,46 @@ describe("schema recovery loop",()=>{
   }finally{module.stopSchemaReconcileRecovery();}
  });
 });
+
+// READY-product-probe (29 Dec 2026): the 11-13 s readiness window was the validation itself, so readiness no longer
+// waits for the first run. These pin both directions: ready before anything has validated, demoted only when a run
+// finds a mismatch, and the gate reading that failure rather than the boot.
+describe("readiness does not wait for the first validation", () => {
+  it("is ready before any validation has run, and gates nothing", async () => {
+    vi.resetModules();
+    const module = await import("./schemaReconcile");
+    expect(module.isServingReady()).toBe(true);
+    expect(module.isSchemaReconciled()).toBe(false);
+    expect(module.isSchemaReconcileValidating()).toBe(false);
+  });
+
+  it("stays ready when the validation passes", async () => {
+    const { module } = await load(validRows(), validFks);
+    expect(module.isServingReady()).toBe(true);
+    await module.reconcileSchema();
+    expect(module.isSchemaReconciled()).toBe(true);
+    expect(module.isServingReady()).toBe(true);
+  });
+
+  it("demotes a ready process when a validation finds a mismatch", async () => {
+    const rows = validRows().filter(row => !(row.TABLE_NAME === "jobs" && row.COLUMN_NAME === "isPrivateReferral"));
+    const { module } = await load(rows, validFks);
+    expect(module.isServingReady()).toBe(true);
+    await module.reconcileSchema();
+    expect(module.isSchemaReconciled()).toBe(false);
+    expect(module.isServingReady()).toBe(false);
+    expect(module.getLastReconcileError()).toMatch(/Schema validation failed/);
+  });
+
+  it("opens the route gate on a failed validation, not on a boot that has not finished validating", async () => {
+    const rows = validRows().filter(row => !(row.TABLE_NAME === "jobs" && row.COLUMN_NAME === "isPrivateReferral"));
+    const { module } = await load(rows, validFks);
+    module.startSchemaReconcileRecovery({ baseDelayMs: 60_000, maxDelayMs: 60_000 });
+    const startedAt = Date.now();
+    while (!module.isSchemaReconcileValidating() && Date.now() - startedAt < 5_000) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(module.isSchemaReconcileValidating()).toBe(true);
+    module.stopSchemaReconcileRecovery();
+  });
+});

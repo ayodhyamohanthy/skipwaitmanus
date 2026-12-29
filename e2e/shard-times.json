@@ -123,9 +123,11 @@
     "e2e/web-push.e2e.ts": 0.34,
     "e2e/withdraw.e2e.ts": 3.4,
     "e2e/release-captures.e2e.ts": 0.98,
-    "e2e/no-show-ladder.e2e.ts": 4.0
+    "e2e/no-show-ladder.e2e.ts": 4.0,
+    "e2e/breakage-watch.e2e.ts": 2
   },
   "_unmeasured": [
-    "e2e/release-captures.e2e.ts \u2014 not exercised in the measured run (skipped there); given the median so it still lands in a shard"
+    "e2e/release-captures.e2e.ts \u2014 not exercised in the measured run (skipped there); given the median so it still lands in a shard",
+    "e2e/breakage-watch.e2e.ts - added 29 Dec 2026 with the APIRequestContext guard fix; 2 s is an estimate until the next measured run"
   ]
 }

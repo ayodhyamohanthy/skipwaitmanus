@@ -100,6 +100,9 @@ export const REPORT_REASONS: ReadonlyArray<readonly [label: string, hint: string
   ["Fake job or scam", "Suspicious links, fees, or personal data requests"],
   ["Pretending to work at a company", ""],
   ["Spam or repeated requests", ""],
+  // NO-SHOW-ban (D-1141): the one reason the call panel exists for, worded as the panel words it,
+  // so a seeker who comes to /report instead of the call panel finds the same path.
+  ["Report a missed call", "They did not join a call you both confirmed. Report it from the call panel on the referral."],
   ["Something else", ""],
 ];
 

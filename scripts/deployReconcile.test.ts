@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -230,6 +230,47 @@ describe("reconcile the live web with main (D-982)", () => {
     expect(dispatched).toHaveLength(0);
   });
 
+  // DEPLOY-web-reconcile-bounded (29 Dec 2026): a target the web cannot reach must cost a bounded number of runs.
+  it("stops dispatching after a streak of failed Deploy Web runs", async () => {
+    const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "ahead", files: [{ filename: "client/src/App.tsx" }] },
+      deployRunObjects: [
+        { status: "completed", conclusion: "failure", head_sha: NEW, created_at: iso(240), updated_at: iso(239) },
+        { status: "completed", conclusion: "failure", head_sha: NEW, created_at: iso(180), updated_at: iso(179) },
+        { status: "completed", conclusion: "failure", head_sha: NEW, created_at: iso(120), updated_at: iso(119) },
+        { status: "completed", conclusion: "failure", head_sha: NEW, created_at: iso(60), updated_at: iso(59) },
+      ],
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toMatch(/4 Deploy Web runs have failed since the last success/);
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does not count a cancelled run in that streak", async () => {
+    const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: [NEW],
+      ci: { [NEW]: "success" },
+      compare: { status: "ahead", files: [{ filename: "client/src/App.tsx" }] },
+      deployRunObjects: [
+        { status: "completed", conclusion: "cancelled", head_sha: NEW, created_at: iso(200), updated_at: iso(199) },
+        { status: "completed", conclusion: "failure", head_sha: NEW, created_at: iso(150), updated_at: iso(149) },
+      ],
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("dispatching deploy-pages.yml");
+    expect(dispatched).toHaveLength(1);
+  });
+
   it("refuses to guess when the live web commit cannot be read", async () => {
     const server = await serve({ webHtml: null, commits: [NEW], ci: { [NEW]: "success" } });
     const result = webRun(server.url);
@@ -277,5 +318,27 @@ describe("reconcile the live web with main (D-982)", () => {
     await server.close();
     expect(result.stderr).toMatch(/is queued since/);
     expect(dispatched).toHaveLength(0);
+  });
+});
+
+// DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so waiting only for a CI completion leaves
+// the web behind whenever the API moves on its own. The reconcile now also fires when a Deploy API run completes.
+describe("the reconcile trigger", () => {
+  const wf = readFileSync(new URL("../.github/workflows/deploy-reconcile.yml", import.meta.url), "utf8");
+
+  it("fires when a Deploy API run completes, not only when CI does", () => {
+    expect(wf).toMatch(/workflows: \["CI", "Deploy API \(Cloudflare Containers\)"\]/);
+    expect(wf).toMatch(/types: \[completed\]/);
+    expect(wf).toMatch(/branches: \[main\]/);
+  });
+
+  it("runs one reconcile at a time, so two of them cannot dispatch the same build twice", () => {
+    // Measured 29 Dec 2026: runs 52449547486 and 52449549608 started one second apart and each dispatched Deploy Web
+    // (52449611460 and 52449613807) for the same tree.
+    expect(wf).toMatch(/^concurrency:\n {2}group: deploy-reconcile\n {2}cancel-in-progress: true$/m);
+  });
+
+  it("still reconciles on a clock as the backstop", () => {
+    expect(wf).toMatch(/cron: "\*\/10 \* \* \* \*"/);
   });
 });

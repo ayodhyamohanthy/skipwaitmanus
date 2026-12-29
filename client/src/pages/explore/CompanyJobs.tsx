@@ -32,6 +32,10 @@ export interface CompanyJobsProps {
   onPasteJobLink?: () => void;
   bootstrap?: CompanySeoDocument;
   onPickPublicJob?: (job: CompanySeoJob, post?: PublicOpportunityPost) => void;
+  /** FIRSTVISIT-company-before-you-ask-cls: the jobs area's height is decided once the first list has landed - or once
+   *  its read has failed, or answered empty. A block below this area waits for that, so it never paints above a list
+   *  that is about to arrive. A failure and an empty list both count as settled: the block must render either way. */
+  onSettled?: () => void;
 }
 /**
  * COMPANY-seo-stale-copy (owner, 27 Dec 2026): what a copy we hold says when the last check found nothing. It is not
@@ -62,7 +66,7 @@ export function CompanyJobs(props: CompanyJobsProps) {
   return <CompanyJobsContent key={props.company.slug} {...props} />;
 }
 
-function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onPickPublicJob }: CompanyJobsProps) {
+function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onPickPublicJob, onSettled }: CompanyJobsProps) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [keyword, setKeyword] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -80,6 +84,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const [preferenceDismissed, setPreferenceDismissed] = useState(false);
   const preferLocation = !filters.location && !preferenceDismissed ? preferredLocation : "";
   const query = useCompanyJobs(company.slug, filters, online, !awaitingDefault, preferLocation);
+  // Settled is "the first answer is in", not "there are jobs": a failed read and an empty list both decide the height.
+  const settled = !query.isPending;
+  useEffect(() => { if (settled) onSettled?.(); }, [settled, onSettled]);
   // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
   // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
   const companyOpportunities = useQuery({
