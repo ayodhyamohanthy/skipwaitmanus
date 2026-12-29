@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "mobile-seeker-sheet-back",
   "branch": "agent/queue/mobile-seeker-sheet-back",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50000",
   "dependsOn": [],
   "epic": "ROADMAP",
