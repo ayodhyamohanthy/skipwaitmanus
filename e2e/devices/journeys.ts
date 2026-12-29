@@ -606,6 +606,15 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
                 box: `${Math.round(box.width)}x${Math.round(box.height)}`,
               };
             }).filter(candidate => candidate.box !== "0x0"));
+            // The route left before the sheet could be measured: the app is not on /jobs at all. On iOS Safari this is
+            // the known WebKit bounce (seen twice, on the second navigation in the session, both times about 1.8 s into
+            // boot with the home hero and the Google sign-in sheet), and it is not a deploy regression. The step still
+            // fails - an iOS reading does not exist while it lasts - but the line says which of the two it is, so a
+            // post-deploy run is not read as a bad deploy.
+            const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
+            if (leftTheRoute) {
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The page had ${JSON.stringify(candidates.slice(0, 12))}`);
+            }
             throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
           const handle = await filters.elementHandle();
