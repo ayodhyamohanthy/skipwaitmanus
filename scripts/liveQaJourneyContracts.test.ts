@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { PLAN_FAMILY_IDS } from "../shared/planFamily";
 import {
-  DEMO, SANDBOX_COMPANY, claimProblems, createdRequest, directoryCompany, freeWallet,
+  DEMO, DEMO_TEST_BANDED_PLANS, SANDBOX_COMPANY, claimProblems, createdRequest, directoryCompany, freeWallet,
   identityProblem, ledgerEntries, ledgerFor, moneyProblems, privacyProblems, revealProblems,
   transitionProblems, trpcJson, uploadedAttachment, walletTotal,
 } from "./liveQaJourneyContracts.mjs";
@@ -54,6 +55,21 @@ describe("journey response projections", () => {
     expect(freeWallet({ ...wallet(), extra: true })).toEqual({ total: 2, free: 2 });
     expect(freeWallet(wallet({ monthlyCreditsRemaining: 0, totalAvailable: 0, ledger: { balance: 0 } }))).toEqual({ total: 0, free: 0 });
     expect(freeWallet(wallet({ monthlyCreditsRemaining: 3, totalAvailable: 3, ledger: { balance: 3 } }))).toEqual({ total: 3, free: 3 });
+  });
+
+  it("accepts the demo seeker's demo-test banded plan while the calendar bucket is the only credit (BUG-6791, D-393)", () => {
+    expect(DEMO_TEST_BANDED_PLANS).toEqual(PLAN_FAMILY_IDS);
+    for (const plan of PLAN_FAMILY_IDS) {
+      expect(freeWallet(wallet({ plan, monthlyCreditsRemaining: 3, totalAvailable: 3, ledger: { balance: 3 } }))).toEqual({ total: 3, free: 3 });
+      expect(freeWallet(wallet({ plan }))).toEqual({ total: 2, free: 2 });
+    }
+  });
+
+  it.each(PLAN_FAMILY_IDS)("rejects a %s wallet that can spend another source or has inconsistent counts", plan => {
+    expect(freeWallet(wallet({ plan, purchasedCreditsRemaining: 1, totalAvailable: 3, ledger: { balance: 3 } }))).toBeNull();
+    expect(freeWallet(wallet({ plan, promoCreditsRemaining: 1 }))).toBeNull();
+    expect(freeWallet(wallet({ plan, ledger: { balance: 1 } }))).toBeNull();
+    expect(freeWallet(wallet({ plan, monthlyAllowance: 4, monthlyCreditsRemaining: 3, totalAvailable: 3, ledger: { balance: 3 } }))).toBeNull();
   });
 
   it.each([

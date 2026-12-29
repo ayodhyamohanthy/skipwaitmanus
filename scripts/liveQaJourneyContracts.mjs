@@ -36,8 +36,14 @@ const transitionProjections = Object.freeze({
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const count = z.number().int().min(0).max(3);
+// D-393 demo test billing lets the demo seeker complete a Chargebee TEST-site checkout, so its wallet can
+// carry a banded test plan (BUG-6791). The sandbox request still spends the calendar bucket only (the server
+// tops it up at sandbox creation, D-458); no purchased, promo or grant credit is accepted under any plan.
+// Pinned to PLAN_FAMILY_IDS (shared/planFamily.ts) by liveQaJourneyContracts.test.ts.
+export const DEMO_TEST_BANDED_PLANS = Object.freeze(["early_to_mid", "mid_to_senior", "senior_to_executive"]);
+const sandboxWalletPlans = ["free", ...DEMO_TEST_BANDED_PLANS];
 const freeSummary = z.object({
-  plan: z.literal("free"), monthlyAllowance: z.literal(3), monthlyCreditsRemaining: count,
+  plan: z.enum(sandboxWalletPlans), monthlyAllowance: z.literal(3), monthlyCreditsRemaining: count,
   purchasedCreditsRemaining: z.literal(0), promoCreditsRemaining: z.literal(0), totalAvailable: count,
   ledger: z.object({ balance: count }),
 }).refine(summary => summary.totalAvailable === summary.monthlyCreditsRemaining && summary.totalAvailable === summary.ledger.balance);
@@ -110,7 +116,7 @@ export function walletTotal(body) {
   return typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total : null;
 }
 
-/** Only the consistent calendar free allowance may fund this sandbox journey. */
+/** Only the consistent calendar bucket (free or the demo seeker's demo-test banded plan, BUG-6791) may fund this sandbox journey. */
 export function freeWallet(body) {
   const parsed = freeWalletProjection.safeParse(body);
   if (!parsed.success) return null;
