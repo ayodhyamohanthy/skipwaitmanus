@@ -72,11 +72,11 @@ import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
 import { creditLedgerQuerySchema, creditLedgerResponseSchema, type CreditLedgerEntry } from "../shared/creditLedger";
 import type { ReferrerAccessResponse } from "../shared/referrerAccess";
-import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL, REFERRER_SESSION_UNAVAILABLE_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import {
   checkOpportunityAskRules,
@@ -691,6 +691,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const opportunityId = Number(req.params.id);
       if (!identity) return res.status(401).json({ error: "Sign in to update your opening's rules" });
       if (!Number.isInteger(opportunityId) || opportunityId <= 0) return res.status(400).json({ error: "Invalid opening reference" });
+      // A guard that could not be read is retryable, never "confirm your work email".
+      if (res.locals[REFERRER_SESSION_UNAVAILABLE_LOCAL] === true) return res.status(503).json(gateUnavailableBody());
       if (res.locals[REFERRER_SESSION_LOCAL] === false) return res.status(403).json(workEmailCodeRequiredBody());
       const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
       if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before updating rules" });
@@ -1897,8 +1899,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ? openReferralsAvailableFor(access) : Promise.resolve(null);
       // BUG-3347: the same one request carries the candidate-search viewer verdict, so an ineligible
       // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
+      // D-057 §0b.5: /access ANDs the session-gate verdict into this same field. This route is gated too, but
+      // it must answer the same way for the same session, so the two can never disagree about mounting the entry.
+      const sessionPassed = res.locals[REFERRER_SESSION_LOCAL] !== false;
       const referrerSearch = verified && !skipHomeSections
-        ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
+        ? referrerSearchAvailableFor(userId, access).then(available => available && sessionPassed) : Promise.resolve(null);
       const [preferences, fresh, saved, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
@@ -2088,9 +2093,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (decision === "approved" && !vouchBasis) return res.status(400).json({ error: VOUCH_REQUIRED_ERROR });
       const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId: link.requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null, reviewLinkToken: linkToken, ...(decision === "declined" && req.body?.declineRuleIndex !== undefined ? { declineRuleIndex: req.body.declineRuleIndex } : {}), ...(vouchBasis ? { vouchBasis } : {}) });
       if (result.revision === undefined && deps.consumeReferrerReviewEmailLink) await deps.consumeReferrerReviewEmailLink(identity.account.id, linkToken);
+      // D-517 (4), D-10000: a rules decline ends the request for the seeker and names the poster's rule line.
+      const rulesDeclined = decision === "declined" && result.declineMessage !== undefined;
       record({ actorUserId: identity.account.id, action: `company_referral.email_one_click_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: link.requestId, companyDomain: result.companyDomain, metadata: { declineReason: result.declineReason ?? null } });
-      if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
-      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
+      if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : rulesDeclined ? `The poster declined your request. ${result.declineMessage}` : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
+      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : rulesDeclined ? `<p>The poster declined your request at <strong>${escapeHtml(result.companyDomain)}</strong>. ${escapeHtml(result.declineMessage ?? "")}</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
       res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This private review link is unavailable"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/private review link|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });

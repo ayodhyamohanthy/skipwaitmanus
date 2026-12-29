@@ -109,29 +109,27 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 //   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
 //     0 - so the reader's short-page stop lands exactly on the 112th posting.
 //
-// The five the directory already carries stay refused, and the reason is not the same for all five. Restated 29 Dec
-// 2026 from what was measured, rather than from the one sentence that used to cover them:
+// The five the directory already carries stay refused. None of them can be read to completion, and that - not one
+// sentence about "a challenge" - is why. Each reason below is what was measured, with the day it was measured:
 //
-//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`,
-//                                                 measured 29 Dec 2026), so this one is refused before any request at all
-//                                                 and no client change could admit it. The strongest reason here.
-//   target.wd5.myworkdayjobs.com/targetcareers    served one 200 to the catalog client on 27 Dec and then answered a
-//                                                 challenge on every repeat for minutes. Target needs about 100 pages,
-//                                                 so one page is not a board.
-//   workday.wd5.myworkdayjobs.com/Workday         the same shape on 27 Dec, and about 17 pages needed.
-//   ghr.wd1.myworkdayjobs.com/lateral-us          challenged to the catalog client, measured 27 Dec.
+//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`),
+//                                                 so this one is refused before any request is made and no client change
+//                                                 could admit it. The strongest reason on the list.
+//   target.wd5.myworkdayjobs.com/targetcareers    served exactly one 200 at 13:26:35 on 27 Dec, between 429s at
+//                                                 13:24:14, 13:24:25, 13:26:14, 13:26:55 and 13:27:15. One page and
+//                                                 then a challenge cannot read a board whole, and Target needs about 100.
+//   workday.wd5.myworkdayjobs.com/Workday         200 at 13:24:14 on 27 Dec, then 429 on all four attempts through
+//                                                 13:27:26. The same shape, against about 17 pages.
+//   ghr.wd1.myworkdayjobs.com/lateral-us          genuinely challenged to the catalog client, measured 27 Dec.
 //   accenture.wd103.myworkdayjobs.com/AccentureCareers
-//                                                 measured three ways, and the answer is the client rather than the
-//                                                 request: curl on the same URL and body pages cleanly (29 Dec 2026,
-//                                                 offsets 0, 20, 40, 60, 80 and 100 - six 200s, twenty rows each, no
-//                                                 `cf-mitigated` header); the catalog client (Node fetch with the
-//                                                 catalog's own user agent) answered 429 `cf-mitigated: challenge` on
-//                                                 every one of three requests from the same host minutes later; and it
-//                                                 answered 200 cold to that same client from the production path on
-//                                                 27 Dec. So the board is readable by request and refused by client and
-//                                                 egress, which no header or retry fixes, and a source refused on the
-//                                                 egress that runs it is a permanently failing source. It stays refused
-//                                                 until a paging read through the catalog client succeeds from that egress.
+//                                                 not "always challenged" and not "readable" - it varies by the day.
+//                                                 It answered a cold 200 with total 2000 and no challenge marker on
+//                                                 27 Dec, and returned 429 on the very first request on 29 Dec. Either
+//                                                 way 2000 openings at 20 a page is 100 pages, which is more than the
+//                                                 reader can read whole: the same reason Target and Workday are out.
+//                                                 So it is not refused because the host always challenges; it is
+//                                                 refused because a 100-page board cannot be read in the windows this
+//                                                 host allows, and it comes out only on a paging read that completes.
 //
 // The refusal is never the request: a current desktop Chrome User-Agent with Accept-Language and matching sec-ch-ua
 // headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after eight seconds
@@ -267,6 +265,11 @@ export const ADMITTED_WORKDAY_TARGETS = [
  * its own title ("Senior Data Engineer (AWS) Job Details | Capgemini"), which is exactly what this reader parses.
  * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
+ * careers.snap.com, measured 22 Dec 2026: robots.txt is "# a file without rules allows all traffic" plus a sitemap
+ * line, so every path is allowed. Its sitemap lists 266 posting URLs in the form /careers/job?id=<reqId>, and that
+ * form answers 302 to /404 while /job?id=<reqId> answers 200 with the posting's own title. The careers-page reader
+ * cannot read this site at all (47 job pages read, none carrying schema.org JobPosting, no readable board), so the
+ * sitemap and the posting page are the surface, with the URL form rewritten per host in sitemapJobs.ts.
  */
 // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com came off this list.
 // Both were on it, both were seeded, and both are on REFUSED_CAREER_HOSTS below for their own terms of use - so the
@@ -274,8 +277,17 @@ export const ADMITTED_WORKDAY_TARGETS = [
 // different question from whether the employer permits automated reading at all. 40 live postings each were being
 // published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
 // list AND no refusal covers it.
-export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com"] as const;
-
+// JOBS-sitemap-citi (28 Dec 2026): jobs.citi.com is Citi's own job site (TalentBrew/Radancy), linked from the logo on
+// citi.eightfold.ai/careers, and it is readable with the client we already have - the reason Citi was dropped was the
+// Workday tenant citi.wd5.myworkdayjobs.com/2, whose robots disallows /2/, and that reason never applied to this host.
+// Measured 28 Dec 2026: robots.txt 200, 39 bytes, "User-agent: * / Disallow:/search-jobs/" and nothing else;
+// /sitemap.xml 200, application/xml, 1,606,264 bytes, 6,944 <loc> entries of which 2,811 are /job/ posting URLs in the
+// /job/<city>/<slug>/<n>/<id> shape; a posting page answers 200, 13,365 bytes, with the role in <title> and a
+// schema.org JobPosting block carrying datePosted and addressLocality. Nothing behind a login, no apply, no form.
+// Re-measured 29 Dec 2026 before landing: robots.txt still 200 and 39 bytes with the same single Disallow; sitemap 200
+// at 1,592,883 bytes, 6,882 <loc> entries, 2,773 posting URLs. The counts move with the board day to day, which is why
+// the admission rests on the shape and the permissions, not on a total.
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com", "jobs.citi.com"] as const;
 /**
  * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
  *
@@ -364,6 +376,17 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  // JOBS-terms-withdrawal (owner, 29 Dec 2026): myworkdaysite.com is the same vendor under a second hostname, and the
+  // reasoning that withdrew the class - Workday's terms on extraction, copying and public display - reads identically
+  // here. Found on Snap's posting record, whose apply target is wd1.myworkdaysite.com: nothing reads it today, but a
+  // refusal list that stops at the hostname someone happened to notice is a habit rather than a policy.
+  {
+    host: "myworkdaysite.com",
+    kind: "terms",
+    reason: "Workday's site-builder hostname: the same terms on extraction, copying and public display that withdrew myworkdayjobs.com, under a second domain",
+    evidenceUrl: "https://www.workday.com/en-us/legal/terms.html",
+    measured: "2026-12-29",
+  },
   {
     host: "hcltech.com",
     kind: "terms",

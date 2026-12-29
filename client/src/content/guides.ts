@@ -645,13 +645,13 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       heading: "How do you ask someone to refer you to their company?",
       paragraphs: [
         "Send a short message that names one role, links the job, gives one reason you fit, attaches your resume and makes it fine to say no.",
-        "That is the whole ask. The steps below show how to do each part, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
+        "That is the whole referral request. The steps below show how to do each part, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
       ],
     },
     {
       heading: "Which role should you ask about first?",
       paragraphs: [
-        "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general ask for help finding a job.",
+        "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general request for help finding a job.",
       ],
     },
     {
@@ -858,7 +858,7 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
     {
       heading: "Why do both",
       paragraphs: [
-        "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each ask uses someone's goodwill.",
+        "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each referral request uses someone's goodwill.",
         "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at [Referral vs job boards](/skipwait-vs-job-boards) and the message guides at [How to ask for a referral](/how-to-ask-for-a-referral).",
       ],
     },

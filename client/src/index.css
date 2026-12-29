@@ -492,6 +492,12 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .g-num { font-family: var(--g-font-mono); font-weight: 500; font-size: min(1em, 13px); letter-spacing: 0; word-spacing: -0.2em; white-space: nowrap; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 .g-hit { position: relative; }
 .g-hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+/* PUBLIC-reading-targets (D-9996): every inline anchor inside policy reading prose gets the same centred 44px
+   phone hit box as .g-hit without moving the text, changing colour/underline or touching the desktop layout. */
+@media (width < 40.0625rem) {
+  .g-prose-hit a { position: relative; }
+  .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+}
 
 /* Referrer impact card (slice C, flag off). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and

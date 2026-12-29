@@ -116,6 +116,14 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T14:35:00.000Z",
     status: "verified",
   },
+  {
+    companySlug: "snap",
+    provider: "sitemap",
+    boardToken: "careers.snap.com",
+    evidenceUrl: "https://careers.snap.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:45:00.000Z",
+    status: "verified",
+  },
   // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): wipro and hcltech are NOT seeded. Both were seeded here as
   // sitemap sources on 22 Dec and both are on REFUSED_CAREER_HOSTS (server/jobSources/sourceAdmission.ts) for their own
   // terms of use, measured 24 Dec: Wipro's disclaimer forbids copying material from the site without written
@@ -318,6 +326,17 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
     evidenceUrl: "https://www.samsung.com/us/careers/",
     verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  // JOBS-sitemap-citi (28 Dec 2026): Citi's own job site, read through the sitemap reader that already serves
+  // careers.capgemini.com. 2,811 /job/ URLs against the 2,717 the eightfold careers page displays, robots disallowing
+  // only /search-jobs/, and each posting page carrying the role in <title> plus a schema.org JobPosting block.
+  {
+    companySlug: "citi",
+    provider: "sitemap",
+    boardToken: "jobs.citi.com",
+    evidenceUrl: "https://jobs.citi.com/sitemap.xml",
+    verifiedAt: "2026-12-28T05:30:00.000Z",
     status: "verified",
   },
 ];
