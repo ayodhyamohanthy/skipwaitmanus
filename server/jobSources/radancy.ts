@@ -42,6 +42,11 @@ export function resetRadancyCachesForTests(): void {
 }
 
 const HOSTNAME = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+// A title with no letter or digit in any script is a placeholder in the source ("-"), not a posting title. The class is
+// built rather than written as a literal because a `u`-flag literal is a compile error at this project's target
+// (TS1501), and building it is already how the rest of the server spells a Unicode property class (jobPlaces.ts,
+// gazetteer.ts, companyDiscoverySources.ts). Same class, same flag, no literal to trip the target.
+const LETTER_OR_DIGIT = new RegExp("[\\p{L}\\p{N}]", "u");
 
 /** The host a radancy source reads, or null when the token is not a host. */
 export function radancyHost(token: string): string | null {
@@ -158,7 +163,7 @@ export function parseRadancySearchPage(html: string, shape: RadancyShape = FORD_
       ? cleanText(/<h2[^>]*>([\s\S]{0,400}?)<\/h2>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "")
       : cleanText(/>([\s\S]{0,400}?)<\/a>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "");
     // A title with no letter or digit is a placeholder in the source ("-"), not a posting title: dropped, not guessed.
-    if (!path.startsWith(shape.jobPathPrefix) || path.includes("..") || !externalId || !/[\p{L}\p{N}]/u.test(title)) continue;
+    if (!path.startsWith(shape.jobPathPrefix) || path.includes("..") || !externalId || !LETTER_OR_DIGIT.test(title)) continue;
     if (seen.has(externalId)) continue;
     seen.add(externalId);
     const locationMatch = /class="[^"]*job-location[^"]*"[^>]*>([\s\S]{0,300}?)<\/(?:li|span|div)>/i.exec(chunk);
