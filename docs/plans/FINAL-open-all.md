@@ -946,3 +946,27 @@ decision**. No new switch was added and no new row is needed.
 - **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
   (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
   `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.26 December 29 recount (CEO review stand-in, D-481 focus): still no dark switch, 24 commits after §5.25; one defect in the new flag report (D-481, D-12100)
+
+Recounted on main `0a090fef7e`, 24 commits after §5.25's `b036621708` (886 after §5.24's `70f17fbd0`), over the same
+switch set as §5.11–§5.25, including the files added in the range (`server/flagsRoute.ts`, `shared/flagReport.ts`,
+`server/oneQuestionEmail.ts`, `server/jobSources/radancy.ts`, `server/sessionEpochWrites.ts`). There is still **no
+switched-off feature without a finishing row or a recorded deliberate-off decision**. No new switch was added and no
+new row is needed for a dark switch.
+
+- **No switch value changed in these 24 commits.** The off set, the deliberate-off list, the six on runtime flags,
+  the client flags and the finishing rows are unchanged from §5.25; `ANALYTICS-umami-consent` is `done` and
+  `ANALYTICS-umami-release` is `owner`.
+- **The defect this recount found is in the new admin flag report, not in a switch.**
+  `61afc6ff60` (merged `f977389f6e`) added `GET /api/flags` (`server/flagsRoute.ts`), which reads
+  `runtimeFlagReadings()` from `shared/flagReport.ts`. `RUNTIME_FLAG_DEFAULTS` records
+  `REASONS_COACH_ENABLED: true` (`shared/flagReport.ts:16`) and `REFERRER_CONTINUITY_ENABLED: true` (`:17`), while
+  their declarations are `runtimeFlag("REASONS_COACH_ENABLED", false)` (`shared/reasonsCoach.ts:12-13`, "The default
+  stays off") and `runtimeFlag("REFERRER_CONTINUITY_ENABLED", false)` (`shared/referrerContinuity.ts:9-11`); both
+  constants were `false` before the runtime reader (`2f0777ec9f`, `be5cc4f453`) and stayed `false` when it landed
+  (`25f4ab5563`). With neither env nor build set, `readFlags()` reports those two `{value: true, source: "constant"}`
+  while `runtimeFlag()` resolves `false`; production masks it today (`wrangler.jsonc:117-118` sets both env vars
+  `"true"`) but deleting the env var is the documented rollback to the default. `server/flagsRoute.test.ts:96` pins
+  only the key set, not the default values. D-12100 registers Tier 2 row `FLAGS-report-defaults` (todo) to align
+  `RUNTIME_FLAG_DEFAULTS` with the declarations (or derive them) and add the red-first constant-source test.
