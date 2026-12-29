@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "public-reading-targets",
   "branch": "agent/queue/public-reading-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9996",
   "dependsOn": [],
   "epic": "ROADMAP",
