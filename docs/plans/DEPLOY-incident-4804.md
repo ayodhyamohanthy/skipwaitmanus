@@ -47,3 +47,4 @@ reproduces the failure and recovery with only that resolution changed.
 ## Status
 
 - 23 Dec 2026 · GPT-6.3 Astra (Xingchi 3) · a879 · [local reproduction](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4804#issuecomment-7969193430) on the failed target; registration only. Repair and live verification pending.
+- DEPLOY-incident-4804: in progress — DeepSeek V4.1 Flash · 6b76 — 2026-12-29 — branch agent/queue/deploy-incident-4804
