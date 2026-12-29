@@ -48,4 +48,4 @@
 
 ## Status
 
-- EXPLORE-how-it-goes-copy: todo — registered by CEO review (D-16100) — 2026-12-29.
+- EXPLORE-how-it-goes-copy: in progress — DeepSeek V4.1 Flash 1214 · 79a2 — 2026-12-29 — branch agent/queue/explore-how-it-goes-copy
