@@ -46,4 +46,4 @@
 
 ## Status
 
-- EXPLORE-results-change-search: in progress — ZCode DeepSeek Flash · 4638 — 2026-12-29 — branch agent/queue/explore-results-change-search.
+- EXPLORE-results-change-search: done — a70225a9bb — ZCode DeepSeek Flash · 4638 — 2026-12-29 — branch agent/queue/explore-results-change-search — the /explore results now open with a 44 px "Change search" button at the top of the results section that scrolls the search card into view and focuses the existing job search input with preventScroll, changing no state, query, results or URL; results-first order kept; red-first pins in universalSearch.test.tsx (3) and explore.test.tsx (1) fail on pre-change and pass on the branch (220/220 in both files); pnpm check, design-token-audit, migration lint, deploy-trigger check and pnpm build pass; local Playwright readback at 390x844, 320x568 and 1280x900 on /explore?q=product+designer&location=India (50 rows) and /explore?q=paytm+ads+manager&location=India (12 rows): button 44 px tall, results before the search card, activation focuses and reveals the input, query/URL unchanged, overflow 0; live readback pending deploy.
