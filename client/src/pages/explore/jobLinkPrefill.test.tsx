@@ -190,6 +190,12 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: null })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
   });
 
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain shows the jobs-list reason too.
+  it("shows the jobs-list reason on the company's own domain, not a silent posting match (D-9675)", () => {
+    const jobsList = preview("https://stripe.com/jobs", { employerConfidence: "ambiguous", companyDomain: undefined, companyName: undefined, reason: "This link is a jobs list, not one job posting.", recoveryAction: "Open the role you want, then paste its link." });
+    expect(jobLinkLine({ url: "https://stripe.com/jobs", preview: jobsList, company: { name: "Stripe", domains: ["stripe.com"] } })).toBe("This link is a jobs list, not one job posting. You can still send it; we check the company when you send.");
+  });
+
   it("shows nothing for an empty or invalid field, or a link it never fetched", () => {
     expect(jobLinkLine({ url: "", preview: null, company: WIPRO })).toBeNull();
     expect(jobLinkLine({ url: "not a link", preview: null, company: WIPRO })).toBeNull();

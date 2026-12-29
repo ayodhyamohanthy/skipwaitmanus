@@ -308,3 +308,65 @@ describe("CookieConsent on a localised route", () => {
     expect(screen.queryByText("Cookies, sin rodeos.")).toBeNull();
   });
 });
+
+// CONSENT-modal (owner, 29 Dec 2026): an open modal sheet hides the page behind it and traps focus and taps, so the
+// notice steps aside instead of covering the sheet's controls. The old guard keyed on an aria-hidden ancestor and did
+// not fire on /jobs, where the notice sat over the filter sheet's Close button.
+describe("CONSENT-modal: the notice steps aside while a modal dialog is open", () => {
+  it("hides while an aria-modal dialog is in the DOM and comes back when it closes", async () => {
+    render(<CookieConsent />);
+    const notice = await screen.findByRole("dialog", { name: /Cookie/ });
+    expect(notice.classList.contains("hidden")).toBe(false);
+
+    const sheet = document.createElement("div");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    document.body.appendChild(sheet);
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(true));
+
+    sheet.remove();
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(false));
+  });
+
+  it("hides while a modal has locked the body scroll, with no dialog in the DOM", async () => {
+    render(<CookieConsent />);
+    const notice = await screen.findByRole("dialog", { name: /Cookie/ });
+    document.body.dataset.scrollLocked = "1";
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(true));
+    delete document.body.dataset.scrollLocked;
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(false));
+  });
+});
+
+// CONSENT-nav-clear (owner, 29 Dec 2026): the phone tab bar is sticky, so it rises off the viewport's bottom edge as
+// the page scrolls. Measured at 390 on /jobs: the bar sits at 788-844 at the top of the page and at 651-707 at the end
+// of the list, where the notice's fixed 56px offset put the band over all five labels. The notice now sits in the space
+// the risen bar leaves under it, and above the bar when the bar is flush with the bottom edge.
+describe("CONSENT-nav-clear: the notice keeps clear of the sticky tab bar", () => {
+  it("sits under a bar that has risen with the scroll, and above a bar that is flush", async () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    const rect = (top: number, height: number) => ({ x: 0, y: top, top, left: 0, right: 390, bottom: top + height, width: 390, height, toJSON: () => ({}) } as DOMRect);
+
+    const bar = document.createElement("nav");
+    bar.setAttribute("data-goal-bottom-bar", "");
+    document.body.appendChild(bar);
+    const barBox = vi.spyOn(bar, "getBoundingClientRect").mockReturnValue(rect(651, 56));
+
+    render(<CookieConsent />);
+    const notice = await screen.findByRole("dialog", { name: /Cookie/ }) as HTMLElement;
+    const noticeBox = vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(rect(715, 113));
+
+    window.dispatchEvent(new Event("scroll"));
+    // 844 - 707 (the bar's bottom) - 113 (the band) - 8 (the gap): the band sits in the space under the risen bar.
+    await waitFor(() => expect(notice.style.bottom).toBe("16px"));
+
+    barBox.mockReturnValue(rect(788, 56));
+    window.dispatchEvent(new Event("scroll"));
+    // 844 - 788 (the bar's top) + 8: a flush bar leaves no room under it, so the band goes above it.
+    await waitFor(() => expect(notice.style.bottom).toBe("64px"));
+
+    noticeBox.mockRestore();
+    barBox.mockRestore();
+    bar.remove();
+  });
+});

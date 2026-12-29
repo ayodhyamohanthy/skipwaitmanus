@@ -155,9 +155,30 @@ async function startServer(port, aiPort, emailFile) {
 }
 
 const overflowOf = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/**
+ * One failure line per violation, then a block per node: target, html, axe's failure summary, the checks'
+ * measured data and the related nodes. A selector alone cannot say whether a target was too small or
+ * something was covering it, and that ambiguity cost a night. Keep this shape identical in all six copies.
+ */
 async function a11yViolations(page) {
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return result.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(" ")).join(" | ")}`);
+  const checks = (node) =>
+    [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])];
+  return result.violations.map(violation => [
+    `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`,
+    ...violation.nodes.map(node => {
+      const own = checks(node);
+      const related = [...new Set(own.flatMap(check => (check.relatedNodes ?? []).map(item => (item.target ?? []).join(" ")).filter(Boolean)))];
+      const data = own.filter(check => check.data !== undefined).map(check => `${check.id}: ${JSON.stringify(check.data)}`);
+      return [
+        `  target: ${node.target.join(" ")}`,
+        `  html: ${node.html}`,
+        `  why: ${(node.failureSummary ?? "").replace(/\s+/g, " ").trim()}`,
+        ...(data.length ? [`  data: ${data.join(" ; ")}`] : []),
+        ...(related.length ? [`  related: ${related.join(" | ")}`] : []),
+      ].join("\n");
+    }),
+  ].join("\n"));
 }
 async function capture(page, name) {
   mkdirSync(CAPTURE_DIR, { recursive: true });

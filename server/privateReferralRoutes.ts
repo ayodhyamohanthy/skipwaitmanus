@@ -72,11 +72,11 @@ import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
 import { creditLedgerQuerySchema, creditLedgerResponseSchema, type CreditLedgerEntry } from "../shared/creditLedger";
 import type { ReferrerAccessResponse } from "../shared/referrerAccess";
-import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { REFERRER_GATE_IDENTITY_LOCAL, REFERRER_SESSION_LOCAL, REFERRER_SESSION_UNAVAILABLE_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import {
   checkOpportunityAskRules,
@@ -691,6 +691,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const opportunityId = Number(req.params.id);
       if (!identity) return res.status(401).json({ error: "Sign in to update your opening's rules" });
       if (!Number.isInteger(opportunityId) || opportunityId <= 0) return res.status(400).json({ error: "Invalid opening reference" });
+      // A guard that could not be read is retryable, never "confirm your work email".
+      if (res.locals[REFERRER_SESSION_UNAVAILABLE_LOCAL] === true) return res.status(503).json(gateUnavailableBody());
       if (res.locals[REFERRER_SESSION_LOCAL] === false) return res.status(403).json(workEmailCodeRequiredBody());
       const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
       if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before updating rules" });
@@ -1897,8 +1899,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ? openReferralsAvailableFor(access) : Promise.resolve(null);
       // BUG-3347: the same one request carries the candidate-search viewer verdict, so an ineligible
       // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
+      // D-057 §0b.5: /access ANDs the session-gate verdict into this same field. This route is gated too, but
+      // it must answer the same way for the same session, so the two can never disagree about mounting the entry.
+      const sessionPassed = res.locals[REFERRER_SESSION_LOCAL] !== false;
       const referrerSearch = verified && !skipHomeSections
-        ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
+        ? referrerSearchAvailableFor(userId, access).then(available => available && sessionPassed) : Promise.resolve(null);
       const [preferences, fresh, saved, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),

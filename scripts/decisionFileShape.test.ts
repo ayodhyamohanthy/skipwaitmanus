@@ -7,8 +7,20 @@ import { describe, expect, it } from "vitest";
 // that replace them, so a lane that invents a different shape fails here rather than at merge time.
 const dir = join(process.cwd(), "docs", "decisions");
 const files = readdirSync(dir).filter(name => /^D-\d+\.md$/.test(name));
+// D-1275, D-1289: the next id after D-9999 is D-10000, and the picker's parseDecisionFile/parseDecisionRegister
+// accept three or more digits with no upper cap. Both register guards follow that width.
+const decisionIdPattern = /^D-\d{3,}$/;
+const expectDecisionId = (id: string, label?: string) => expect(id, label).toMatch(decisionIdPattern);
 
 describe("decision files", () => {
+  it.each(["D-004", "D-9999", "D-10000"])("accepts decision ID %s", id => {
+    expectDecisionId(id);
+  });
+
+  it.each(["D-10", "D-10000x", "xD-10000"])("rejects malformed decision ID %s", id => {
+    expect(() => expectDecisionId(id)).toThrow();
+  });
+
   it("has at least one decision written as a file", () => {
     expect(files.length).toBeGreaterThan(0);
   });
@@ -23,7 +35,7 @@ describe("decision files", () => {
       return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
     }));
     expect(Object.keys(fields).sort()).toEqual(["affects", "date", "id", "status"]);
-    expect(fields.id).toMatch(/^D-\d{3,4}$/);
+    expectDecisionId(fields.id, `${file} has an invalid id`);
     expect(fields.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(["active", "superseded", "retired"]).toContain(fields.status);
     // The file name is the id, so a decision can be found without reading it.

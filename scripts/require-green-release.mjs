@@ -58,7 +58,7 @@
 // GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, GITHUB_API_URL; optional
 // RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
 // gate judges it instead of GITHUB_SHA),
-// RELEASE_GATE_TIMEOUT_MINUTES (15), RELEASE_GATE_APPEAR_MINUTES (10),
+// RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
 // RELEASE_GATE_INTERVAL_SECONDS (120). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
 import { execFileSync } from "node:child_process";
@@ -68,6 +68,10 @@ import { pathToFileURL } from "node:url";
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 
 export const RELEASE_BRANCH = "main";
+// RELEASE-gate-still-running (29 Dec 2026): the gate exiting because its wait budget ran out on a run that had
+// not concluded is not a refusal, and the two read the same on a run page. A distinct code lets a person (and
+// the log line above it) tell "main is red" from "CI was still going". 75 is EX_TEMPFAIL.
+export const EXIT_STILL_RUNNING = 75;
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const UNIT_AGGREGATE = "unit + component + route tests";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", UNIT_AGGREGATE, "production build"]);
@@ -1205,15 +1209,26 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
       }
       if (errors >= MAX_API_ERRORS) return { ok: false, reason: `${verdict.reason} (${errors} attempts in a row)` };
     }
-    if (verdict.state === "green") return { ok: true, reason: verdict.reason };
-    if (verdict.state === "red") return { ok: false, reason: verdict.reason };
+    if (verdict.state === "green") return { ok: true, reason: verdict.reason, waitedMs: now() - start };
+    if (verdict.state === "red") return { ok: false, reason: verdict.reason, waitedMs: now() - start };
     if (once && verdict.state !== "error") return { ok: false, reason: `${verdict.reason}; the re-check before a production step never waits for CI` };
     const waited = now() - start;
     if (verdict.state === "missing" && waited >= appearMs) {
       return { ok: false, reason: `${verdict.reason} after ${Math.round(waited / 1000)} s. If the commit skipped CI ([skip ci]), dispatch the CI workflow on main, then re-run this workflow` };
     }
-    if (waited >= timeoutMs) return { ok: false, reason: `timed out after ${Math.round(waited / 1000)} s: ${verdict.reason}` };
-    log(`waiting: ${verdict.reason}`);
+    // RELEASE-gate-still-running (29 Dec 2026): the budget used to expire mid-run and report "timed out", which
+    // reads exactly like a refusal. On 29 Dec the API gate gave up after 965 s on CI run 52465844921 while that
+    // run was still going (a main-push suite on this repo takes 17 to 26 minutes), so a commit with nothing wrong
+    // with it was recorded as refused and production stayed on bcb56a3a9. Two changes follow: the budget is now
+    // longer than a full suite, and expiring on a run that has not concluded says what happened - nothing was
+    // judged, the run was still going - with the elapsed wait and the run's own state at the moment of decision.
+    if (waited >= timeoutMs) {
+      const elapsed = Math.round(waited / 1000);
+      const budget = Math.round(timeoutMs / 1000);
+      if (verdict.state === "pending") return { ok: false, pending: true, reason: `still running after ${elapsed} s of its ${budget} s wait: ${verdict.reason}. Nothing was refused: that run had not concluded` };
+      return { ok: false, reason: `timed out after ${elapsed} s: ${verdict.reason}` };
+    }
+    log(`waiting: ${verdict.reason} (${Math.round(waited / 1000)} s of ${Math.round(timeoutMs / 1000)} s)`);
     await sleep(intervalMs);
   }
 }
@@ -1478,7 +1493,7 @@ async function main() {
     gh,
     sha, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "", target, runId: env.GITHUB_RUN_ID ?? "", once,
     recovery, intent, workflowSha: env.GITHUB_SHA ?? "",
-    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 15) * 60_000,
+    timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 45) * 60_000,
     appearMs: minutes(env.RELEASE_GATE_APPEAR_MINUTES, 10) * 60_000,
     intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -1488,6 +1503,11 @@ async function main() {
   // it asks for a measurement instead of waiting for a person. Only the waiting gate asks - a --once re-check runs
   // mid-deploy, where starting a run cannot help this deploy - and a recovery names its own commit.
   let reason = result.reason;
+  // RELEASE-gate-still-running (29 Dec 2026): a verdict that took twenty minutes to reach must say so, so the next
+  // reader can tell a gate that answered at once from one that waited out a suite. The state it decided on is in
+  // the reason already; this is the other half.
+  const waitedSeconds = Math.round((result.waitedMs ?? 0) / 1000);
+  if (waitedSeconds > 0 && !result.pending) reason = `${reason}; waited ${waitedSeconds} s`;
   if (!result.ok && !recovery && !once && /^unmeasured:/.test(reason)) {
     try {
       const asked = await requestMeasurement({ gh });
@@ -1496,18 +1516,18 @@ async function main() {
       reason = `${reason}. The gate could not ask for a measurement: ${error instanceof Error ? error.message : String(error)}; dispatch CI on ${RELEASE_BRANCH} by hand`;
     }
   }
-  const verdict = `RELEASE GATE ${result.ok ? "PASS" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${reason}`;
+  const verdict = `RELEASE GATE ${result.ok ? "PASS" : result.pending ? "STILL RUNNING" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${reason}`;
   const record = recovery
     ? `Recovery requested by ${plain(env.GITHUB_ACTOR)} (this attempt by ${plain(env.GITHUB_TRIGGERING_ACTOR || env.GITHUB_ACTOR)}), run ${plain(env.GITHUB_RUN_ID)} attempt ${plain(env.GITHUB_RUN_ATTEMPT)}: target ${plain(env.RECOVERY_COMMIT)}, workflow commit ${plain(env.GITHUB_SHA)}, reason: ${plain(env.RECOVERY_REASON)}`
     : null;
   if (record) console.log(record);
-  console.log(result.ok ? verdict : `::error::${verdict}`);
+  console.log(result.ok ? verdict : result.pending ? `::warning::${verdict}` : `::error::${verdict}`);
   // RELEASE-gate-api-budget: the cost of this verdict, in GitHub reads. A 403 from the installation limit is what
   // refused every production deploy on 28 Dec, and without this line nobody can say which call spent the budget.
   const spent = gh.stats();
   console.log(`[release-gate] GitHub reads: ${spent.total} total, ${spent.compare} compare, ${spent.compareCached} compare served from this process's own copy, ${spent.other} other`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${verdict}\n${record ? `${record}\n` : ""}`);
-  process.exit(result.ok ? 0 : 1);
+  process.exit(result.ok ? 0 : result.pending ? EXIT_STILL_RUNNING : 1);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

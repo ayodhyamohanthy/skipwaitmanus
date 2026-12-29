@@ -544,7 +544,11 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
-    expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
+    // FIRSTVISIT-company-before-you-ask-cls: the guidance block waits for the jobs area to settle, and this stub never
+    // answers the careers-site jobs read - so the page is in the "read never answers" state and the block arrives on its
+    // bound. The assertion is unchanged; only the wait is longer, because a page that cannot settle is exactly the page
+    // the bound exists for.
+    expect(await screen.findByText(/Find a role on the company’s own careers site/, undefined, { timeout: 8000 })).toBeTruthy();
     await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
     expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
     expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();

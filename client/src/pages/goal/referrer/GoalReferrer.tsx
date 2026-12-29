@@ -379,7 +379,7 @@ export default function GoalReferrer() {
   const workEmailHandoff = pendingWorkEmailHandoff();
   const employeeSignInEmail = workEmailHandoff === WORK_EMAIL_PENDING_LANDING ? "" : workEmailHandoff;
   const [setupStep, setSetupStep] = useState<number | null>(null);
-  const [decision, setDecision] = useState<"" | "approved" | "passed">("");
+  const [decision, setDecision] = useState<"" | "approved" | "passed" | "declined">("");
   // REFER-claimed-review-passed-state (D-4250): this account's own pass on the linked request, read back on a reload or revisit.
   const [passedState, setPassedState] = useState<{ stillOpen: boolean } | null>(null);
   const [deciding, setDeciding] = useState(false);
@@ -515,7 +515,7 @@ export default function GoalReferrer() {
         if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
         countConfirmedVouch(confirmed);
       }
-      setDecision(approved ? "approved" : "passed");
+      setDecision(approved ? "approved" : (result as { status?: string } | null)?.status === "declined" ? "declined" : "passed");
     } catch (error) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;

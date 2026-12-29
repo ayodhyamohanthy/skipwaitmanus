@@ -1,0 +1,74 @@
+# Lanes: who wrote this commit, and what was actually staged
+
+Two failures on 26 Dec 2026, twenty minutes apart. Both are about a commit that cannot answer a question about
+itself.
+
+1. **Attribution.** Every lane commits as `Instinct Build Lane <instinct@skipwait.me>`, so `git log` cannot say
+   which lane wrote a hunk. Provenance had to be read off the branch name, and a branch name is a second signal at
+   best.
+2. **The stale index.** #5772 carried four branches' work in one commit, and one hunk would have silently reverted
+   `c94c91214` and deleted the assertions protecting it. A trailer would have documented the wrong commit
+   accurately and changed nothing. This is the near-miss, and it is the one that matters.
+
+## What a lane does now
+
+Commit through the helper, naming every path you mean to commit:
+
+```
+node scripts/laneCommit.mjs --lane <agent-id> --message-file /tmp/message.md -- src/a.ts src/b.ts
+```
+
+- It puts `Lane: <agent-id>` in the message, so `git log -1 --format='%(trailers:key=Lane,valueonly)'` answers who
+  wrote it, and `git log --format='%H %s %(trailers:key=Lane,valueonly)'` answers it for a range.
+- It commits with **explicit paths**, so the index is never the source of what goes in.
+- It refuses when the index carries a path the lane did not name, and the message names that path.
+
+The lane id can come from `LANE_ID` or `INSTINCT_AGENT_ID` instead of `--lane`.
+
+## The hook, and why it never blocks an ordinary commit
+
+`.githooks/pre-commit` refuses a commit whose staged set contains a path that `LANE_PATHS` does not name.
+`.githooks/commit-msg` appends the trailer when `LANE_ID` is known.
+
+A clone that has been synced by `node scripts/sync-clone.mjs --install-hook` already has them: that installer now
+writes `pre-commit` and `commit-msg` next to the post-commit hook it already owned, and records the lane id as
+`lane.id` in the clone's own config, so a plain `git commit -m` carries the trailer with no helper and no
+environment at commit time. A lane that knows its id at install time passes it once: `LANE_ID=<agent-id> node
+scripts/sync-clone.mjs --install-hook`.
+
+Without the installer, point a clone at the tracked hooks:
+
+```
+git config core.hooksPath .githooks
+```
+
+With no `LANE_PATHS` set there is nothing declared to compare against, so an ordinary commit passes untouched and
+the hook says nothing. A gate that fires on the wrong thing is worse than no gate, and this repository has already
+had one of those this week.
+
+Both halves are tested against real git repositories in `scripts/laneCommit.test.ts`: an ordinary single-file
+commit passes, a deliberately mixed index is refused with the unnamed path in the message, and a helper commit
+carries the trailer and exactly the named paths.
+
+## Before you push
+
+Run the tests for the files you touched:
+
+```
+npx vitest run <the files you touched>
+```
+
+That is the command CI's shard runs for a changed file (`pnpm vitest run --changed="$BASE_SHA"`), and once the dependencies are installed it takes seconds: 3.2 s for a three-case component file, measured on 29 Dec. Three of that day's four lane reds were the harness rather than the change - a component test with no `// @vitest-environment jsdom`, a mock that no longer matched, a file that resolved in the editor and not in the runner - and every one of them would have failed here first.
+
+**The install is the part with a cost, so start it early.** `pnpm install --frozen-lockfile` in a fresh clone took one lane more than 25 minutes on 29 Dec: 96 of roughly 1,500 packages in the first eight. Starting it at 11:11 with a run window to 11:46 made the gate worse than the red it was meant to prevent. Install at the start of the run, not at the end. If it has not finished when you need to push, say so and push: a named missing local run is a fact the next reader can use, and a missed window is not.
+
+The build is not a local gate, and do not claim one you did not run: `pnpm build` and `tsc --noEmit` need more memory than a small sandbox has, so the production build stays CI's job. If a lane reports an environment limitation, it names the command it ran and what came back - "no @testing-library" is a different fact from "I did not run `pnpm install`".
+
+## What this does not do
+
+It does not change how a pull request is merged, and it does not touch main. A lane still pushes its own branch and
+the queue still lands it. This is only about what a commit says about itself.
+
+The installer never writes over another tool's hook, and it refuses to install into a hooks folder another tool owns
+(`core.hooksPath` set). When no lane id is known at install time the hooks are still installed and every commit is
+made without a trailer, which is the honest outcome rather than a wrong name.

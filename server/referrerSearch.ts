@@ -1443,7 +1443,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
       async claimWeeklyNote(eventKey, input) {
         try {
           await tx.insert(tables.notifications).values({
-            userId: input.userId, category: "status", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
+            userId: input.userId, category: "referral", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
             title: input.title.slice(0, 180), body: input.body, eventKey, createdAt: input.createdAt,
           });
           return true;
