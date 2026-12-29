@@ -258,6 +258,24 @@ describe("strict version-one public company documents", () => {
     for (const url of ["https://evil.example.com/job/3", "https://othercorp.wd5.myworkdayjobs.com/job/4"])
       expect(schema.safeParse({ ...phenom, jobs: [...phenom.jobs, { ...job, id: "public-role-3", sourceKey: "phenom-1", applyUrl: url }], total: 3 }).success).toBe(false);
   });
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs).
+  it("accepts an Ashby apply path in the org's display case, and rejects another org or host", () => {
+    const doc = ready();
+    const ashby = {
+      ...doc,
+      identity: { kind: "directory", slug: "elevenlabs", domain: "elevenlabs.io" } as const,
+      canonicalPath: "/explore/elevenlabs", name: "ElevenLabs", officialWebsite: "https://elevenlabs.io",
+      jobs: [{ ...job, id: "public-role-1", sourceKey: "ashby-1", applyUrl: "https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b" }],
+      sources: [{ key: "ashby-1", provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/elevenlabs", checkedAt: iso(NOW - 60_000) }],
+      total: 1,
+    };
+    expect(schema.safeParse(ashby).success).toBe(true);
+    for (const url of [
+      "https://jobs.ashbyhq.com/OtherOrg/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+      "https://jobs.ashbyhq.com.evil.test/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+    ]) expect(schema.safeParse({ ...ashby, jobs: [{ ...ashby.jobs[0], applyUrl: url }] }).success).toBe(false);
+  });
   // COMPANY-workday-seo-source (D-1291): a Workday board is `host/site` and its postings apply on the site's
   // locale-prefixed path (/en-US/<site>/job/...). The locale allowance is Workday-only and same-site.
   it("accepts a Workday job on the board's locale-prefixed site path, and rejects another site or host", () => {
@@ -280,6 +298,46 @@ describe("strict version-one public company documents", () => {
     ]) expect(schema.safeParse({ ...workday, jobs: [{ ...workday.jobs[0], applyUrl: url }] }).success).toBe(false);
     const greenhouse = { ...ready(), jobs: [{ ...job, applyUrl: "https://boards.cedar-ats.com/en-US/cedar-labs/jobs/role-1" }] };
     expect(schema.safeParse(greenhouse).success).toBe(false);
+  });
+  // COMPANY-greenhouse-apply-host: a Greenhouse board's jobs apply on a regional Greenhouse host, the board's own
+  // embed path (`for` equals the token) or the employer's careers host its payload carries; another token, another
+  // employer's host and an unrelated host stay rejected.
+  it("accepts greenhouse apply URLs on a regional host, the board's embed path and its payload careers host, and rejects another token or host", () => {
+    const greenhouse = (applyUrls: string[], boardUrl = "https://job-boards.greenhouse.io/cedarlabs") => {
+      const doc = ready();
+      return {
+        ...doc,
+        jobs: applyUrls.map((applyUrl, index) => ({ ...job, id: `public-role-${index + 1}`, sourceKey: "greenhouse-1", applyUrl })),
+        sources: [{ key: "greenhouse-1", provider: "greenhouse", boardUrl, checkedAt: iso(NOW - 60_000) }],
+        total: applyUrls.length,
+      };
+    };
+    const regional = [
+      "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/1",
+      "https://job-boards.anz.greenhouse.io/cedarlabs/jobs/2",
+    ];
+    expect(schema.safeParse(greenhouse(regional)).success).toBe(true);
+    expect(schema.safeParse(greenhouse(regional, "https://boards.greenhouse.io/cedarlabs")).success).toBe(true);
+    for (const url of [
+      "https://job-boards.eu.greenhouse.io/othercorp/jobs/3",
+      "https://job-boards.eu.greenhouse.io/cedarlabs-evil/jobs/3",
+      "https://job-boards.eu.greenhouse.io.evil.example/cedarlabs/jobs/3",
+    ]) expect(schema.safeParse(greenhouse([...regional, url])).success).toBe(false);
+
+    const embed = "https://boards.greenhouse.io/embed/job_app?for=cedarlabs&token=8122744&gh_jid=1";
+    expect(schema.safeParse(greenhouse([embed])).success).toBe(true);
+    expect(schema.safeParse(greenhouse([embed, "https://boards.greenhouse.io/embed/job_app?for=othercorp&token=8122744&gh_jid=2"])).success).toBe(false);
+
+    const careers = [
+      "https://www.pinterestcareers.com/jobs/?gh_jid=1",
+      "https://www.pinterestcareers.com/jobs/?gh_jid=2",
+    ];
+    expect(schema.safeParse(greenhouse(careers, "https://job-boards.greenhouse.io/pinterest")).success).toBe(true);
+    for (const url of [
+      "https://www.pinterestcareers.com.evil.example/jobs/?gh_jid=3",
+      "https://othercorp.myworkdayjobs.com/job/3",
+      "https://www.othercorp.com/jobs/?gh_jid=3",
+    ]) expect(schema.safeParse(greenhouse([...careers, url], "https://job-boards.greenhouse.io/pinterest")).success).toBe(false);
   });
   it("rejects unsupported, malformed, duplicate and inconsistent facts", () => {
     const doc = ready();

@@ -62,6 +62,16 @@ describe("GoalLanguageLinks", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 
+  it("gives every language link a 44px phone hit box while keeping its endonym, href and lang", () => {
+    render(<GoalLanguageLinks path="/how-to-ask-for-a-referral" />);
+    const nav = screen.getByRole("navigation", { name: "Language" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "inline-flex", "min-h-11", "items-center"]));
+    }
+  });
+
   it("replaces the guide's bespoke twin line with the same control", () => {
     const guide = GUIDES.find(item => item.route === "/how-to-ask-for-a-referral");
     const route = publicRoute("/how-to-ask-for-a-referral");

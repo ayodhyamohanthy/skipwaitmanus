@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-universal-acceptance",
   "branch": "agent/queue/search-universal-acceptance",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1130",
   "dependsOn": [],
   "epic": "D-174",

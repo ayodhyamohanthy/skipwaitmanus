@@ -44,6 +44,10 @@
 - The report states which commands ran; an unrun check is named, not implied.
 - No server, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy or legal-text change.
 
+## Status
+
+- REFER-job-page-verify-context: done — 8db69ddd45 — GPT-6 Astra · 9d71 (takeover from DeepSeek V4.1 Flash · d4ed) — 2026-12-29 — branch agent/queue/refer-job-page-verify-context, PR #6855 merged. `JobsResultsDetail.tsx` passes `companyDomain={useCompany(job.companySlug).data?.domains[0]}` to `ReferrerVerifyLink`: on a job page an unverified colleague lands on `/verify?company=<domain>`, a verified employee of that company sees "Review referral requests" → `/queue`, another company keeps "Share a role" → `/post-opportunity`, and a 404/unlisted company and signed-out state keep today's destinations. Evidence: new `JobsResultsDetail.verifyLink.test.tsx` (5 cases) plus `JobsResultsPage.test.tsx`, `JobsResultsStates.test.tsx`, `referrerVerifyLink.test.tsx` — 116/116 pass under Node 22.24.0; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on merged head `d169a4a665`; required CI passed on the head before auto-merge. Live readback pending: deployed web and API at `4c46e56350` (15:44Z) is an ancestor of the merge and the deploy was catching up.
+
 ## Sources
 
 - Live probes 29 Dec 2026: `https://skipwait.me/api/jobs/results?q=sigmoid` (job `639790`, `companySlug: "sigmoid"`, `referrerPresence: "none"`, no domain field), `https://skipwait.me/jobs/639790-lead-mlops-llmops` (SSR anchor `/refer`), `https://skipwait.me/sitemap-jobs.xml` (`live: jobs=50000 (ok)`, 50,000 job URLs).
