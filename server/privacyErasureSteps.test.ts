@@ -175,6 +175,8 @@ describe("database erasure port", () => {
     expect(usersWrite?.set).toEqual({ suspended: true, sessionsValidAfter: now });
     expect(usersWrite?.params).toEqual([7, 8]);
     expect(writes().find(op => op.table === "canonicalPeople")).toMatchObject({ set: { suspended: true, sessionsValidAfter: now }, params: [3] });
+    // Person row first, then the account rows: the same order every gate-family caller locks in.
+    expect(writes().findIndex(op => op.table === "canonicalPeople")).toBeLessThan(writes().findIndex(op => op.table === "users"));
     expect(writes().find(op => op.table === "passkeyCredentials")?.params).toEqual(["workos_user_01A", "workemail_ana@acme.com"]);
     expect(writes().find(op => op.table === "profiles")?.set).toEqual({ paused: true, workEmailVerifiedAt: null });
     expect(writes().map(op => op.table)).toEqual(expect.arrayContaining(["assistantTokens", "seekerAgentGrants", "assistantConnections", "passkeyChallenges"]));

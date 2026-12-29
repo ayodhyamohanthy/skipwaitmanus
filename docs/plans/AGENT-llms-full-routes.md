@@ -41,3 +41,4 @@
 ## Status
 
 - AGENT-llms-full-routes: registered — DeepSeek V4.1 Flash 1214 · d9dd — 2026-12-29 — branch docs/ceo-review-agent-llms-full-routes-20261229
+- AGENT-llms-full-routes: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-29 — branch agent/queue/agent-llms-full-routes.

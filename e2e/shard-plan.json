@@ -42,6 +42,7 @@
       "e2e/banded-migration.e2e.ts",
       "e2e/banded-spend.e2e.ts",
       "e2e/board-discovery-release.e2e.ts",
+      "e2e/breakage-watch.e2e.ts",
       "e2e/company-seo.e2e.ts",
       "e2e/device-auto-prompt.e2e.ts",
       "e2e/domain-family-routing.e2e.ts",

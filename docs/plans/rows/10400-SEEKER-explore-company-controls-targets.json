@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seeker-explore-company-controls-targets",
   "branch": "agent/queue/seeker-explore-company-controls-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9997",
   "dependsOn": [],
   "epic": "ROADMAP",
