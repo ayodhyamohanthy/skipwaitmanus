@@ -16,6 +16,7 @@ import { normalizeVerifiedEmail } from "../shared/loginIdentity";
 import { continuityEmailSchema } from "../shared/referrerContinuity";
 import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
 import { ContinuityRefusalError, lockContinuityUserTx, readContinuityEmploymentTx } from "./referrerContinuityState";
+import { writeSessionEpochTx } from "./sessionEpochWrites";
 import { BlockCheckUnavailableError, isDuplicateKeyError } from "./dbErrors";
 import { bannedIdentities, identityEmailOwners } from "../drizzle/schema";
 import { banIdentityKeys } from "./banIdentity";
@@ -633,7 +634,7 @@ export async function getUserByOpenId(openId: string) {
   if (!person) return account;
   return { ...account, suspended: account.suspended || person.suspended, sessionsValidAfter: person.sessionsValidAfter > account.sessionsValidAfter ? person.sessionsValidAfter : account.sessionsValidAfter };
 }
-export async function revokeUserSessions(openId: string): Promise<void> { const db = await getDb(); if (!db) return; const account=await getUserByOpenId(openId);if(!account)return;const now=new Date();const personId=account.canonicalPersonId;if(personId){await db.transaction(async tx=>{await revokePushBindingsTx(tx,{ canonicalPersonId: personId, now });await tx.update(users).set({sessionsValidAfter:now}).where(eq(users.id,account.id));await tx.update(canonicalPeople).set({sessionsValidAfter:now}).where(eq(canonicalPeople.id,personId));});}else await db.update(users).set({sessionsValidAfter:now}).where(eq(users.id,account.id)); }
+export async function revokeUserSessions(openId: string): Promise<void> { const db = await getDb(); if (!db) return; const account=await getUserByOpenId(openId);if(!account)return;const now=new Date();const personId=account.canonicalPersonId;if(personId){await db.transaction(async tx=>{await revokePushBindingsTx(tx,{ canonicalPersonId: personId, now });await writeSessionEpochTx(tx,{ canonicalPersonId: personId, userIds: [account.id], now });});}else await db.update(users).set({sessionsValidAfter:now}).where(eq(users.id,account.id)); }
 export async function getSeekerLevel(userId: number): Promise<number | null> { const db = await getDb(); if (!db) return null; const r = await db.select({ level: seekerLevels.level }).from(seekerLevels).where(eq(seekerLevels.userId, userId)).limit(1); return r[0]?.level ?? null; }
 /** D-148: the seeker's own pick (1-10). Display only. */
 export async function setSeekerLevel(userId: number, level: number | null): Promise<number | null> {
