@@ -345,43 +345,43 @@ describe("a sitemap <loc> is XML-escaped, and the posting page states its place"
 describe("a dated sitemap is ordered newest-first", () => {
   it("puts the newest lastmod first and keeps an undated entry behind the dated ones", () => {
     const xml = "<urlset>" +
-      "<url><loc>https://careers.hcltech.com/job/Developer/1333636355/</loc><lastmod>2026-12-19</lastmod></url>" +
-      "<url><loc>https://careers.hcltech.com/job/Account-Manager/1341265555/</loc><lastmod>2026-12-21</lastmod></url>" +
-      "<url><loc>https://careers.hcltech.com/job/Hunter/1350000000/</loc></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1333636355/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Account-Manager/1341265555/</loc><lastmod>2026-12-21</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1350000000/</loc></url>" +
       "</urlset>";
     expect(jobUrlsForHost(parseSitemapEntries(xml), HCL)).toEqual([
-      "https://careers.hcltech.com/job/Account-Manager/1341265555/",
-      "https://careers.hcltech.com/job/Developer/1333636355/",
-      "https://careers.hcltech.com/job/Hunter/1350000000/",
+      "https://careers.capgemini.com/job/Account-Manager/1341265555/",
+      "https://careers.capgemini.com/job/Developer/1333636355/",
+      "https://careers.capgemini.com/job/Hunter/1350000000/",
     ]);
   });
 
   it("still reads a flat sitemap with no url blocks and no dates", () => {
-    expect(parseSitemapEntries(sitemap(["https://careers.hcltech.com/job/Developer/1333636355/"])))
-      .toEqual([{ loc: "https://careers.hcltech.com/job/Developer/1333636355/", lastmod: null }]);
+    expect(parseSitemapEntries(sitemap(["https://careers.capgemini.com/job/Developer/1333636355/"])))
+      .toEqual([{ loc: "https://careers.capgemini.com/job/Developer/1333636355/", lastmod: null }]);
   });
 });
 
 describe("when the file cannot date itself, the requisition id is the only order left", () => {
   it("orders by the trailing id descending when every entry shares one lastmod", () => {
     const same = "<urlset>" +
-      "<url><loc>https://careers.hcltech.com/job/Developer/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
-      "<url><loc>https://careers.hcltech.com/job/Account-Manager/1382005455/</loc><lastmod>2026-12-19</lastmod></url>" +
-      "<url><loc>https://careers.hcltech.com/job/Hunter/1341265555/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Account-Manager/1382005455/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1341265555/</loc><lastmod>2026-12-19</lastmod></url>" +
       "</urlset>";
     expect(jobUrlsForHost(parseSitemapEntries(same), HCL)).toEqual([
-      "https://careers.hcltech.com/job/Account-Manager/1382005455/",
-      "https://careers.hcltech.com/job/Hunter/1341265555/",
-      "https://careers.hcltech.com/job/Developer/1332813755/",
+      "https://careers.capgemini.com/job/Account-Manager/1382005455/",
+      "https://careers.capgemini.com/job/Hunter/1341265555/",
+      "https://careers.capgemini.com/job/Developer/1332813755/",
     ]);
   });
 
   it("prefers real dates over the id when the file carries more than one", () => {
     const dated = "<urlset>" +
-      "<url><loc>https://careers.hcltech.com/job/Developer/1382005455/</loc><lastmod>2026-12-01</lastmod></url>" +
-      "<url><loc>https://careers.hcltech.com/job/Hunter/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1382005455/</loc><lastmod>2026-12-01</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
       "</urlset>";
-    expect(jobUrlsForHost(parseSitemapEntries(dated), HCL)[0]).toBe("https://careers.hcltech.com/job/Hunter/1332813755/");
+    expect(jobUrlsForHost(parseSitemapEntries(dated), HCL)[0]).toBe("https://careers.capgemini.com/job/Hunter/1332813755/");
   });
 });
 
@@ -408,6 +408,6 @@ describe("a sitemap URL form that no longer answers is rewritten per host", () =
 
   it("falls back to og:title when the document title names the site", () => {
     const html = '<html><head><title>Life at Snap</title><meta property="og:title" content="Manager, Policy Communications &amp; Public Affairs"/></head><body></body></html>';
-    expect(parseSitemapJobPage(html)).toEqual({ title: "Manager, Policy Communications & Public Affairs", country: null, location: null });
+    expect(parseSitemapJobPage(html)).toEqual({ title: "Manager, Policy Communications & Public Affairs", country: null, location: null, postedAt: null });
   });
 });
