@@ -308,3 +308,32 @@ describe("CookieConsent on a localised route", () => {
     expect(screen.queryByText("Cookies, sin rodeos.")).toBeNull();
   });
 });
+
+// CONSENT-modal (owner, 29 Dec 2026): an open modal sheet hides the page behind it and traps focus and taps, so the
+// notice steps aside instead of covering the sheet's controls. The old guard keyed on an aria-hidden ancestor and did
+// not fire on /jobs, where the notice sat over the filter sheet's Close button.
+describe("CONSENT-modal: the notice steps aside while a modal dialog is open", () => {
+  it("hides while an aria-modal dialog is in the DOM and comes back when it closes", async () => {
+    render(<CookieConsent />);
+    const notice = await screen.findByRole("dialog", { name: /Cookie/ });
+    expect(notice.classList.contains("hidden")).toBe(false);
+
+    const sheet = document.createElement("div");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    document.body.appendChild(sheet);
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(true));
+
+    sheet.remove();
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(false));
+  });
+
+  it("hides while a modal has locked the body scroll, with no dialog in the DOM", async () => {
+    render(<CookieConsent />);
+    const notice = await screen.findByRole("dialog", { name: /Cookie/ });
+    document.body.dataset.scrollLocked = "1";
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(true));
+    delete document.body.dataset.scrollLocked;
+    await waitFor(() => expect(notice.classList.contains("hidden")).toBe(false));
+  });
+});
