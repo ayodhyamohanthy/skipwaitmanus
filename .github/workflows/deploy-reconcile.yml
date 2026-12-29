@@ -19,8 +19,14 @@ on:
   # `*/10` cron here fires a handful of times a day, which is fine for catching a missed deploy and useless as
   # the thing that makes a deploy happen. CI completions are events and do fire promptly, which is why the
   # deploy and the catch-ups have been firing all night, so the reconciliation listens to those too.
+  # DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so the catch-up that waits for a CI
+  # completion never hears about the thing that actually moves the API. On 29 Dec 2026 the API shipped 506311f1c at
+  # 00:04Z and the web stayed on 3f6b3cc5c: no CI completion followed, and the */20 cron produced no scheduled run in
+  # 45 minutes (the repo's crons are throttled to a few hours apart, measured in the header above). The web half was
+  # stranded until a person dispatched it. Reconcile now also fires when a Deploy API run completes, which is the
+  # event that changes the commit the web deploys.
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["CI", "Deploy API (Cloudflare Containers)"]
     types: [completed]
     branches: [main]
   schedule:
