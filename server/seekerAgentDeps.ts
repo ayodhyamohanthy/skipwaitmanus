@@ -44,6 +44,9 @@ import { REQUEST_SHARING_ENABLED } from "../shared/requestSharing";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { createOpenReferralStore, OpenReferralsError, type OpenReferralDatabase } from "./openToReferralsStore";
+import { createDrizzleReferrerSearchStore, getReferrerSearchVisibility, setReferrerSearchVisibility, type ReferrerSearchServiceOptions } from "./referrerSearch";
+import { REFERRER_SEARCH_ENABLED, type ReferrerSearchVisibilityInput } from "../shared/referrerSearch";
+import { ENV } from "./_core/env";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
@@ -379,7 +382,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -409,6 +412,16 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     const database = await getDb();
     if (!database) throw new OpenReferralsError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
     return createOpenReferralStore(database as unknown as OpenReferralDatabase);
+  };
+  let referrerSearchServiceOptions: ReferrerSearchServiceOptions | undefined;
+  const referrerSearchOptions = (): ReferrerSearchServiceOptions => {
+    referrerSearchServiceOptions ??= {
+      store: createDrizzleReferrerSearchStore(getDb),
+      cursorSecret: ENV.cookieSecret,
+      now: () => new Date(),
+      enabled: () => REFERRER_SEARCH_ENABLED,
+    };
+    return referrerSearchServiceOptions;
   };
   let circleStore: Promise<ReferralCircleStore> | undefined;
   const requireCircleStore = (): Promise<ReferralCircleStore> => {
@@ -643,6 +656,19 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       options: async (input) => (await requireOpenReferralStore()).options(input),
       preview: async (userId: number, input) => (await requireOpenReferralStore()).preview(userId, input),
       consent: async (userId: number, input) => (await requireOpenReferralStore()).consent(userId, input),
+    },
+    /**
+     * D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the person's own
+     * "Let verified employees find me" visibility store (`getReferrerSearchVisibility`,
+     * `setReferrerSearchVisibility`), scoped by the grant owner's user id. The agent
+     * routes call the same store, service options and policy version the person's
+     * own /api/referrer-search/visibility routes call; `enabled` follows
+     * REFERRER_SEARCH_ENABLED.
+     */
+    referrerSearchVisibility: {
+      enabled: () => REFERRER_SEARCH_ENABLED,
+      get: async (userId: number) => getReferrerSearchVisibility(referrerSearchOptions(), userId),
+      set: async (userId: number, input: ReferrerSearchVisibilityInput) => setReferrerSearchVisibility(referrerSearchOptions(), userId, input),
     },
     /**
      * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search

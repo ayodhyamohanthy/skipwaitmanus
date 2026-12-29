@@ -3,7 +3,7 @@
   "title": "The public profile owner's Copy your link announces Link copied before the clipboard write resolves, even when it is absent or rejected: await completion, show honest manual-copy failure guidance and preserve native sharing and owner visibility (D-019, D-153, D-064, D-437)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-41000",
   "dependsOn": [],
   "epic": "ROADMAP",

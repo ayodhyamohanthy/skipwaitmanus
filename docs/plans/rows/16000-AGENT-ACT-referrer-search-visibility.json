@@ -3,7 +3,7 @@
   "title": "An agent acting for a seeker can read their \"Let verified employees find me\" visibility (GET /api/referrer-search/visibility accepts the grant bearer) and answer its interests, but PUT /api/referrer-search/visibility refuses the agent with 403 \"An agent cannot change who can find you\" (server/referrerSearchRoutes.ts:285; test :249-256), no /api/agent/v1/referrer-search/visibility route exists (live 404), and no decision keeps the write person-only — add the agent read/update path (any live grant reads; send scope changes through the same store, schema and idempotency key), keep the person route unchanged, document it in llms.txt and llms-full.txt and pin both (D-16000, D-443, D-178, D-141, D-460, D-905, D-9995, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-16000",
   "dependsOn": [],
   "epic": "ROADMAP",

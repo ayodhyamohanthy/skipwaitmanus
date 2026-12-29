@@ -1,0 +1,21 @@
+{
+  "id": "AGENT-llms-public-pages",
+  "title": "The two files written for AI assistants omit two live public pages: client/public/llms.txt and llms-full.txt carry no link to /developers (connect an assistant with MCP or build with the skipwait.me API) or /account-deletion (delete your account and what is kept), though both answer HTTP 200 signed out and are in sitemap-pages.xml — link both in each llms file with red-first pins (D-48000, D-443, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-48000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/AGENT-llms-public-pages.md",
+  "lane": "agent-llms-public-pages",
+  "branch": "agent/queue/agent-llms-public-pages",
+  "owns": [
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-llms-public-pages.md",
+    "docs/plans/rows/48000-AGENT-llms-public-pages.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — D-443), 30 Dec 2026, origin/main 0cc14672bb; live reads and source read. Live GET https://skipwait.me/developers is HTTP 200, title 'Developers — skipwait.me', description 'Connect an AI assistant with MCP or build with the skipwait.me API: personal tokens, your approval on every request, same rules and costs as people.' (shared/publicRoutes.ts:88; listed in sitemap-pages.xml). Live GET https://skipwait.me/account-deletion is HTTP 200, title 'Delete your account — skipwait.me', declared at shared/publicRoutes.ts:96 (PR #6520, e02e3b936), listed in sitemap-pages.xml. Live GET https://skipwait.me/llms.txt (75,393 bytes) and GET https://skipwait.me/llms-full.txt (65,604 bytes) contain 0 occurrences of 'developers' and 0 of 'account-deletion'; client/public/llms.txt:12-48 Public pages and Policies lists and client/public/llms-full.txt:12-43 the same carry neither link, and the agent section (llms.txt:49-68) names /connect-assistant, /api/mcp and /agents but never links /developers. D-443 read pass: llms.txt says what is public and where the rules and prices live; the page written for agents and the public deletion page are missing from the agent brief. scripts/llmsTxt.test.ts:37-42 only checks links stay outside robots Disallow; :1376 checks llms-full live truth; no test names either page. Not covered (30 Dec 2026; rows, decisions and open PR files searched): AGENT-llms-full-routes (D-9995), AGENT-llms-full-truth (D-1630), AGENT-mcp-llms-truth (D-1208), AGENT-ACT-developer-apps (row 1341) and PUBLIC-reading-targets (D-9996) did not add these links; PRIVACY-self-serve-account-deletion (D-2023) was the page/flow; D-40000 covers the D-481 switch recount only. Fix: add to the Public pages list in both client/public/llms.txt and client/public/llms-full.txt: '- [Developers](https://skipwait.me/developers): connect an AI assistant with MCP or build with the skipwait.me API; personal tokens, your approval on every request, same rules and costs as people' and '- [Delete your account](https://skipwait.me/account-deletion): delete your SkipWait account and its data yourself from Settings; what is deleted, what is kept, and where to get help if you cannot sign in'; red-first pin in scripts/llmsTxt.test.ts that both files link both URLs; no price, no new claim, no private surface, no route/API/server/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal-text/ranking change. Packet docs/plans/AGENT-llms-public-pages.md."
+}
