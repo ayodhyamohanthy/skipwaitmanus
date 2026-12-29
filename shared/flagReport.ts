@@ -9,12 +9,16 @@ import { RUNTIME_FLAG_NAMES, runtimeFlagReport } from "./runtimeFlag";
  * reader needs, and the source is what tells them whether flipping an environment variable would change anything.
  */
 
-/** The default each runtime flag falls back to when neither the environment nor the build says otherwise. */
+/**
+ * The default each runtime flag falls back to when neither the environment nor the build says otherwise.
+ * Each value equals the second argument at that flag's declaration (`shared/reasonsCoach.ts`,
+ * `shared/referrerContinuity.ts`, ...); server/flagsRoute.test.ts pins the map against the declarations.
+ */
 const RUNTIME_FLAG_DEFAULTS: Readonly<Record<string, boolean>> = {
   AGENT_PAYMENT_GRANTS_ENABLED: false,
   ERASURE_COMPLETION_ENABLED: false,
-  REASONS_COACH_ENABLED: true,
-  REFERRER_CONTINUITY_ENABLED: true,
+  REASONS_COACH_ENABLED: false,
+  REFERRER_CONTINUITY_ENABLED: false,
   REFERRER_EMPLOYMENT_CHANGE_ENABLED: false,
   WEB_PUSH_ENABLED: false,
   JOIN_COVERAGE_NOTICE_ENABLED: false,
