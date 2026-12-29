@@ -62,4 +62,4 @@ login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- DEPLOY-web-target-503-retry: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- DEPLOY-web-target-503-retry: in progress — DeepSeek V4.1 Flash 1214 · a4f6 — 2026-12-29 — branch agent/queue/deploy-web-target-503-retry.
