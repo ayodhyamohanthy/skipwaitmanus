@@ -180,6 +180,14 @@ function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): bool
   const base = board.pathname.replace(/\/$/, "");
   const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
   if (onBoardPath(apply.pathname)) return true;
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in its display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs). Same host, same
+  // org segment, compared case-insensitively; every other provider keeps the exact path.
+  if (provider === "ashby") {
+    const lowerPath = apply.pathname.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) return true;
+  }
   if (provider !== "workday") return false;
   // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
   const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
