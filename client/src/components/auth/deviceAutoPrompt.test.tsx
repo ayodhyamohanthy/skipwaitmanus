@@ -142,8 +142,13 @@ describe("D-510 prompt suppression source", () => {
   });
 
   it("marks every cookie notice dialog as consent, never as a request dialog", () => {
+    // D-510 (29 Dec 2026): count the dialogs this component RENDERS, not every line that mentions the attribute.
+    // 8c989f965 added a lookup, document.querySelector('[role="dialog"][aria-modal="true"]'), so the notice can
+    // step aside while a modal is open; a substring count read that selector as a fourth dialog and failed main
+    // on 0a27845fd while the component was correct. A dialog is a JSX element here, so the match starts at a tag
+    // and a selector inside a query does not count as one.
     const source = readFileSync("client/src/components/CookieConsent.tsx", "utf8");
-    const dialogLines = source.split("\n").filter(line => line.includes('role="dialog"'));
+    const dialogLines = source.split("\n").filter(line => /<[A-Za-z][^>]*\brole="dialog"/.test(line));
     expect(dialogLines.length).toBe(3);
     expect(dialogLines.every(line => line.includes("data-cookie-consent"))).toBe(true);
   });
