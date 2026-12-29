@@ -49,4 +49,4 @@
 
 ## Status
 
-- COPY-server-ask-words: in progress — DeepSeek · 8f25 — 2026-12-30 — branch agent/queue/copy-server-ask-words
+- COPY-server-ask-words: done — e8803e0fde — DeepSeek · 8f25 — 2026-12-30 — branch agent/queue/copy-server-ask-words — replaced the retired noun "ask" in the server-returned error copy (quote 401, pin-work 400, landed-journey 409 in db.ts and the agent route, ask-invite 400/401/500, askInviteApi fallback) and the two MCP tool descriptions; kept status/error codes, routes, tool names and the verb ask; red-first pins in landedJourneyRoutes.test.ts, db.landedJourney.test.ts, seekerAgentLandedJourney.test.ts, askInviteRoutes.test.ts, mcpRoutes.test.ts and the new serverAskWords.test.ts fail on old copy and pass after (110/110 with alertWords.test.ts); pnpm check, design-token-audit, migration lint, deploy-trigger check and pnpm build pass; live readback after release pending deploy (unverified live here).
