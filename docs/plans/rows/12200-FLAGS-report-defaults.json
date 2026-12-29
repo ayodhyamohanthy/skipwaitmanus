@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "flags-report-defaults",
   "branch": "agent/queue/flags-report-defaults",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-12100",
   "dependsOn": [],
   "epic": "ROADMAP",

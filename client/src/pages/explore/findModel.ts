@@ -69,6 +69,8 @@ export const UNREADABLE_JOB_LINK_HINT = "We don’t read links from this job boa
  * the link itself will match; the send still verifies the company server-side.
  */
 export const UNLISTED_COMPANY_HINT = "Pick the company for this link. If it isn’t listed yet, search its name on Find, pick it there, then paste the link here.";
+/** D-17100: the words /start already shows (GoalStart.tsx:230) while a lookup for the link is in flight. */
+export const CHECKING_JOB_LINK_HINT = "Checking the link…";
 
 export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s own careers site, or search the company’s name on Find and pick it there, then send.";
 
@@ -82,14 +84,13 @@ export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "n
 }
 
 /** What the job-link field says under itself. `touched` decides whether an unfinished link is an error yet. */
-export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean, preview?: JobLinkPreview | null): LinkHint {
+export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean, preview?: JobLinkPreview | null, pending = false): LinkHint {
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
   if (!company) {
-    return isUnreadableJobLink(trimmed, null)
-      ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
-      : { tone: "muted", text: UNLISTED_COMPANY_HINT };
+    if (isUnreadableJobLink(trimmed, null)) return { tone: "error", text: UNREADABLE_JOB_LINK_HINT };
+    return { tone: "muted", text: pending ? CHECKING_JOB_LINK_HINT : UNLISTED_COMPANY_HINT };
   }
   // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting
   // match; the jobs-list line under the field says what the link is.
