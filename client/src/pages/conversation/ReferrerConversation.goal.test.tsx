@@ -93,3 +93,37 @@ describe("resume removed by the seeker (ASK-resume-remove, D-1263)", () => {
     expect(screen.queryByText("Resume removed by the seeker.")).toBeNull();
   });
 });
+
+describe("decision deadline (REFER-conversation-decision-deadline, D-038-A)", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+  it("shows the queue's own deadline line for the viewer's own pending request", () => {
+    renderConversation({ ...base, request: { ...base.request!, referrerId: 77, decisionDueAt: hoursFromNow(30) } });
+    expect(screen.getByText("Decide within 30 hours")).toBeTruthy();
+    expect(screen.getByTestId("conversation-decision-due")).toBeTruthy();
+  });
+
+  it("shows the due-now and singular-hour wording", () => {
+    renderConversation({ ...base, request: { ...base.request!, referrerId: 77, decisionDueAt: hoursFromNow(1) } });
+    expect(screen.getByText("Decide within 1 hour")).toBeTruthy();
+    cleanup();
+    renderConversation({ ...base, request: { ...base.request!, referrerId: 77, decisionDueAt: hoursFromNow(-1) } });
+    expect(screen.getByText("Decision due now")).toBeTruthy();
+  });
+
+  it("renders nothing when decisionDueAt is absent, null or invalid", () => {
+    for (const decisionDueAt of [undefined, null, "not-a-date"]) {
+      renderConversation({ ...base, request: { ...base.request!, referrerId: 77, ...(decisionDueAt === undefined ? {} : { decisionDueAt }) } });
+      expect(screen.queryByTestId("conversation-decision-due")).toBeNull();
+      expect(screen.queryByText(/Decide within|Decision due now/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("renders no deadline when a colleague holds the request", () => {
+    renderConversation({ ...base, request: { ...base.request!, referrerId: 88, decisionDueAt: hoursFromNow(30) } });
+    expect(screen.getByRole("heading", { name: "A colleague has this request." })).toBeTruthy();
+    expect(screen.queryByTestId("conversation-decision-due")).toBeNull();
+    expect(screen.queryByText(/Decide within|Decision due now/)).toBeNull();
+  });
+});

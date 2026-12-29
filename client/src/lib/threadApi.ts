@@ -67,6 +67,8 @@ const previewSchema = z.object({
     ...companyIdentityFieldsSchema.shape,
     jobFunction: jobFunctionFieldSchema,
     candidateMessage: z.string().nullish(),
+    // REFER-conversation-decision-deadline (D-038-A): the viewer's own claim/allocation deadline, when served.
+    decisionDueAt: z.string().nullish(),
     attachments: z.array(attachmentSchema).nullish(),
     // RULES-referrer-posts (D-517): the poster's rules and the seeker's answers, when the request carries them.
     rules: opportunityAskRulesSchema.nullish(),
@@ -233,13 +235,12 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
     const { request } = parse(previewSchema, previewPayload);
     return {
       role: "referrer-pending",
-      // The preview endpoint only ever serves pending, unclaimed asks. The
-      // candidate's name is deliberately dropped: identity stays hidden
-      // until the referrer accepts.
+      // The preview endpoint only ever serves pending asks. The candidate's
+      // name is deliberately dropped: identity stays hidden until the referrer accepts.
       request: {
         id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: null, targetRoleUrl: request.targetRoleUrl ?? null,
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
-        attachments: [], attachmentCount: request.attachments?.length ?? 0,
+        attachments: [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null,
         rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
       },
     };
