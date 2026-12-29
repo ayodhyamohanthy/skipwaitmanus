@@ -37,4 +37,4 @@
 
 ## Status
 
-- SUPPLY-kit-first-look-24h: todo — registered by the CEO review D-50002; no implementation yet.
+- SUPPLY-kit-first-look-24h: in progress — DeepSeek V4.1 Flash · 83c9 — 2026-12-30 — branch agent/queue/supply-kit-first-look-24h
