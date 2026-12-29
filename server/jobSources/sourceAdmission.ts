@@ -109,16 +109,34 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 //   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
 //     0 - so the reader's short-page stop lands exactly on the 112th posting.
 //
-// The five the directory already carries stay refused, each measured the same way (curl 200, our client 429 challenge):
-//   accenture.wd103.myworkdayjobs.com/AccentureCareers   curl total 2000, first "Senior Manager Govt Relation"
-//   citi.wd5.myworkdayjobs.com/2                         curl total 2000, first "Banks Solution Sales Lead, Services"
-//   target.wd5.myworkdayjobs.com/targetcareers           curl total 2000, first "Sr Recruiter - Tech", Bangalore
-//   ghr.wd1.myworkdayjobs.com/lateral-us                 curl total 1998, first "Relationship Banker"
-//   workday.wd5.myworkdayjobs.com/Workday                curl total 366,  first "Senior Solution Consultant, Financials"
-// The refusal is the client, not the request: a current desktop Chrome User-Agent with Accept-Language and matching
-// sec-ch-ua headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after
-// eight seconds were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
-// `cf-mitigated: challenge`. Nothing in the request is what is judged, so no header change admits them.
+// The five the directory already carries stay refused, and the reason is not the same for all five. Restated 29 Dec
+// 2026 from what was measured, rather than from the one sentence that used to cover them:
+//
+//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`,
+//                                                 measured 29 Dec 2026), so this one is refused before any request at all
+//                                                 and no client change could admit it. The strongest reason here.
+//   target.wd5.myworkdayjobs.com/targetcareers    served one 200 to the catalog client on 27 Dec and then answered a
+//                                                 challenge on every repeat for minutes. Target needs about 100 pages,
+//                                                 so one page is not a board.
+//   workday.wd5.myworkdayjobs.com/Workday         the same shape on 27 Dec, and about 17 pages needed.
+//   ghr.wd1.myworkdayjobs.com/lateral-us          challenged to the catalog client, measured 27 Dec.
+//   accenture.wd103.myworkdayjobs.com/AccentureCareers
+//                                                 measured three ways, and the answer is the client rather than the
+//                                                 request: curl on the same URL and body pages cleanly (29 Dec 2026,
+//                                                 offsets 0, 20, 40, 60, 80 and 100 - six 200s, twenty rows each, no
+//                                                 `cf-mitigated` header); the catalog client (Node fetch with the
+//                                                 catalog's own user agent) answered 429 `cf-mitigated: challenge` on
+//                                                 every one of three requests from the same host minutes later; and it
+//                                                 answered 200 cold to that same client from the production path on
+//                                                 27 Dec. So the board is readable by request and refused by client and
+//                                                 egress, which no header or retry fixes, and a source refused on the
+//                                                 egress that runs it is a permanently failing source. It stays refused
+//                                                 until a paging read through the catalog client succeeds from that egress.
+//
+// The refusal is never the request: a current desktop Chrome User-Agent with Accept-Language and matching sec-ch-ua
+// headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after eight seconds
+// were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
+// `cf-mitigated: challenge` from the client. Nothing in the request is what is judged, so no header change admits them.
 //
 // Three more tenants answered our client 200 on 22 Dec 2026 22:02-23:05 IST, measured the same way and paced 1.2s
 // apart so a burst cannot be mistaken for a refusal:
