@@ -45,4 +45,4 @@
 
 ## Status
 
-- REFER-home-reverify-context: todo — registered by the CEO review D-33000; no implementation yet.
+- REFER-home-reverify-context: in progress — DeepSeek V4.1 Flash · fc41 — 2026-12-30 — branch agent/queue/refer-home-reverify-context
