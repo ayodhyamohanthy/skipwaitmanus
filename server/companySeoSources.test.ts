@@ -188,6 +188,22 @@ describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-s
     ]))!;
     expect(evidence.jobs.map(item => item.applyUrl)).toEqual(["https://job-boards.greenhouse.io/cedarlabs/jobs/2"]);
   });
+
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs).
+  it("accepts an Ashby apply path in the org's display case and drops another org or host", () => {
+    const ashby = (applyUrl: string) => evidenceFromBoard({
+      domain: "elevenlabs.io", name: "ElevenLabs", provider: "ashby", boardUrls: boardUrlsFor("ashby", "elevenlabs"), checkedAtMs: T0,
+      jobs: [raw(1, { applyUrl })],
+    })!;
+    const display = ashby("https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b");
+    expect(display).toMatchObject({ state: "ready", total: 1 });
+    expect(display.jobs.map(item => item.applyUrl)).toEqual(["https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b"]);
+    expect(ashby("https://jobs.ashbyhq.com/OtherOrg/777342d9-9256-4227-8aaa-8bd8e4b6a08b")).toMatchObject({ state: "empty", total: 0 });
+    expect(ashby("https://jobs.ashbyhq.com.evil.test/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b")).toMatchObject({ state: "empty", total: 0 });
+    const greenhouse = evidenceFromBoard(input([raw(1, { applyUrl: "https://job-boards.greenhouse.io/CedarLabs/jobs/1" })]))!;
+    expect(greenhouse).toMatchObject({ state: "empty", total: 0 });
+  });
 });
 
 const NORMALIZED = (index: number, over: Partial<NormalizedCatalogJob> = {}): NormalizedCatalogJob => ({
