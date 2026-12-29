@@ -50,4 +50,4 @@
 
 ## Status
 
-- COPY-guides-ask-words: todo — registration only (D-10001), no implementation yet.
+- COPY-guides-ask-words: in progress — DeepSeek V4.1 Flash · 1a2b — 2026-12-29 — branch agent/queue/copy-guides-ask-words.
