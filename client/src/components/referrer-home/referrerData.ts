@@ -195,6 +195,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
         ...(a.codeRequired ? { codeRequired: true } : {}),
         ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
         ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
+        ...(a.reverifyRequired === undefined ? {} : { reverifyRequired: a.reverifyRequired }),
       };
     })();
     if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
@@ -319,6 +320,8 @@ export type ReferrerHomeView = {
   showSamples: boolean;
   paused: boolean;
   reverifyDue: boolean;
+  /** D-31000: true when the notice must say "now": the server's freshness verdict, or the existing age warning is due. */
+  reverifyNow: boolean;
   /** Whole days left before the badge needs re-verifying (grandfathered by the shared policy); null when not verified. */
   reverifyDaysLeft: number | null;
   /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
@@ -357,6 +360,8 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, option
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
   }).length;
   const daysLeft = reverifyDaysLeft(data.verifiedAt, nowMs);
+  // D-31000: the server's freshness verdict covers a bounced or expired work email even while the date is fresh.
+  const reverifyRequired = data.access.reverifyRequired === true;
   return {
     verified,
     hasPreferences: hasReferrerPreferences(data.preferences),
@@ -374,7 +379,8 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, option
     isNew: verified && waitingComplete && waiting.length === 0 && data.impact !== null && data.impact.reviewed === 0,
     showSamples: verified && waitingComplete && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),
-    reverifyDue: verified && daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS,
+    reverifyDue: verified && (reverifyRequired || (daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS)),
+    reverifyNow: verified && (reverifyRequired || daysLeft === null || daysLeft <= 0),
     reverifyDaysLeft: verified ? daysLeft : null,
     profileHandle: data.profileHandle ?? null,
   };
