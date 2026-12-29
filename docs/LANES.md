@@ -1,0 +1,50 @@
+# Lanes: who wrote this commit, and what was actually staged
+
+Two failures on 26 Dec 2026, twenty minutes apart. Both are about a commit that cannot answer a question about
+itself.
+
+1. **Attribution.** Every lane commits as `Instinct Build Lane <instinct@skipwait.me>`, so `git log` cannot say
+   which lane wrote a hunk. Provenance had to be read off the branch name, and a branch name is a second signal at
+   best.
+2. **The stale index.** #5772 carried four branches' work in one commit, and one hunk would have silently reverted
+   `c94c91214` and deleted the assertions protecting it. A trailer would have documented the wrong commit
+   accurately and changed nothing. This is the near-miss, and it is the one that matters.
+
+## What a lane does now
+
+Commit through the helper, naming every path you mean to commit:
+
+```
+node scripts/laneCommit.mjs --lane <agent-id> --message-file /tmp/message.md -- src/a.ts src/b.ts
+```
+
+- It puts `Lane: <agent-id>` in the message, so `git log -1 --format='%(trailers:key=Lane,valueonly)'` answers who
+  wrote it, and `git log --format='%H %s %(trailers:key=Lane,valueonly)'` answers it for a range.
+- It commits with **explicit paths**, so the index is never the source of what goes in.
+- It refuses when the index carries a path the lane did not name, and the message names that path.
+
+The lane id can come from `LANE_ID` or `INSTINCT_AGENT_ID` instead of `--lane`.
+
+## The hook, and why it never blocks an ordinary commit
+
+`.githooks/pre-commit` refuses a commit whose staged set contains a path that `LANE_PATHS` does not name.
+`.githooks/commit-msg` appends the trailer when `LANE_ID` is known.
+
+Install them in a clone:
+
+```
+git config core.hooksPath .githooks
+```
+
+With no `LANE_PATHS` set there is nothing declared to compare against, so an ordinary commit passes untouched and
+the hook says nothing. A gate that fires on the wrong thing is worse than no gate, and this repository has already
+had one of those this week.
+
+Both halves are tested against real git repositories in `scripts/laneCommit.test.ts`: an ordinary single-file
+commit passes, a deliberately mixed index is refused with the unnamed path in the message, and a helper commit
+carries the trailer and exactly the named paths.
+
+## What this does not do
+
+It does not change how a pull request is merged, and it does not touch main. A lane still pushes its own branch and
+the queue still lands it. This is only about what a commit says about itself.
