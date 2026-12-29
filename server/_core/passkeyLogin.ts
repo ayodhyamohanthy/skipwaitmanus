@@ -9,7 +9,7 @@
  * phonemsg-01M5VG0DPC6QSD5VQGPTGW9AH7). Referrers stay work-email code only
  * (D-030/D-057; D-209 (4)(a) default: no referrer passkey).
  *
- * Flag: in-code constant, off until QA passes (D-097 pattern). One method at a
+ * Flag: in-code constant PASSKEY_SIGNIN_ENABLED (true since the D-408 seeker release; false is the rollback). One method at a
  * time; no silent global enable.
  */
 import {

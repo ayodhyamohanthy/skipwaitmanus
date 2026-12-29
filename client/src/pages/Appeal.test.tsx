@@ -40,6 +40,16 @@ describe("/appeal/:token", () => {
     expect(screen.getByLabelText("Your appeal")).toBeTruthy();
   });
 
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target with its href and label unchanged", async () => {
+    stub(reply({ appeal: baseAppeal }));
+    render(<Appeal />);
+    await screen.findByLabelText("Your appeal");
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it("refuses a short appeal in the form before any request is sent", async () => {
     const fetchMock = stub(reply({ appeal: baseAppeal }));
     render(<Appeal />);
