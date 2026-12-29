@@ -711,9 +711,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
           }
         };
+        // The document response itself, with the two headers that name what answered it. A Pages function that falls
+        // back to the not-found shell answers without x-skipwait-snapshot; the fix being built tags that shell with
+        // x-skipwait-snapshot-fallback and which trigger fired, so a bounce names its own cause with no container logs.
+        const onDocumentResponse = (response: Response) => {
+          if (response.request().resourceType() !== "document") return;
+          const headers = response.headers();
+          navEvidence.documents.push(`${stamp()} response ${response.status()} ${response.url()}`
+            + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+            + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
+        };
         page.on("framenavigated", onNavigated);
         page.on("request", onDocument);
         page.on("requestfailed", onDocumentFailed);
+        page.on("response", onDocumentResponse);
         await page.addInitScript(NAV_RECORDER).catch(() => {});
         await page.evaluate(NAV_RECORDER).catch(() => {});
         // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
@@ -910,6 +921,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           page.off("framenavigated", onNavigated);
           page.off("request", onDocument);
           page.off("requestfailed", onDocumentFailed);
+          page.off("response", onDocumentResponse);
         }
       });
     }
@@ -926,9 +938,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "seeker-landed", async () => {
       let pageErrors = 0;
       let consoleErrors = 0;
-      const onPageError = () => { pageErrors++; };
-      const onConsole = (message: { type(): string }) => {
-        if (message.type() === "error") consoleErrors++;
+      // Verbatim, because "2 console errors" is a count and the two lines are the diagnosis.
+      const consoleText: string[] = [];
+      const pageErrorText: string[] = [];
+      const onPageError = (error: Error) => {
+        pageErrors++;
+        if (pageErrorText.length < 3) pageErrorText.push(`${error?.message ?? error}`.slice(0, 160));
+      };
+      const onConsole = (message: { type(): string; text(): string; location(): { url?: string; lineNumber?: number } }) => {
+        if (message.type() !== "error") return;
+        consoleErrors++;
+        if (consoleText.length < 3) {
+          const where = message.location();
+          consoleText.push(`${message.text().slice(0, 160)} @${where?.url ? new URL(where.url).pathname : "unknown"}:${where?.lineNumber ?? "?"}`);
+        }
       };
       page.on("pageerror", onPageError);
       page.on("console", onConsole);
@@ -953,7 +976,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           { name: "landed.console_errors", value: consoleErrors },
         );
         if (path !== "/landed" || !(width > 0 && height > 0 && overflow === 0) || pageErrors || consoleErrors) {
-          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`);
+          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`
+            + ` [console: ${consoleText.join(" | ") || "none"}] [page errors: ${pageErrorText.join(" | ") || "none"}]`);
         }
       } finally {
         page.off("pageerror", onPageError);
