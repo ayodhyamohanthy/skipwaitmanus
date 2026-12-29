@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "mobile-splash-theme-colour",
   "branch": "agent/queue/mobile-splash-theme-colour",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-17000",
   "dependsOn": [],
   "epic": "ROADMAP",
