@@ -45,6 +45,16 @@ describe("/fast/:linkCode", () => {
     expect(screen.queryByRole("button", { name: /Start private request/ })).toBeNull();
   });
 
+  // PUBLIC-frame-brand-target (D-13000): the shared LinkFrame's 26px brand home link is 44px tall on a phone.
+  it("gives the frame brand home link a 44px phone target", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(ACTIVE_LINK)));
+    render(<FastTrackLink />);
+    await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." });
+    const home = screen.getByRole("link", { name: "SkipWait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it("opens with the goal and one commit that keeps the link through /start", async () => {
     const fetchMock = vi.fn(async () => ok(ACTIVE_LINK));
     vi.stubGlobal("fetch", fetchMock);
