@@ -48,3 +48,4 @@
 ## Status
 
 - REFER-email-review-decline-notice: registered — GPT-6 Astra · f4ce — 2026-12-29 — branch docs/ceo-review-refer-email-review-decline-notice-20261229
+- REFER-email-review-decline-notice: in progress — GPT-6 Astra · f4ce — 2026-12-29 — branch agent/queue/refer-email-review-decline-notice
