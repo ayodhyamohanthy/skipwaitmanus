@@ -80,4 +80,4 @@
 
 ## Status
 
-- AGENT-ACT-opportunity-wall-manage: todo — registered by the CEO review D-49500; no implementation yet.
+- AGENT-ACT-opportunity-wall-manage: in progress — DeepSeek · 0a5e — 2026-12-30 — branch agent/queue/agent-act-opportunity-wall-manage
