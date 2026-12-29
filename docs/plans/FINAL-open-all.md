@@ -1223,3 +1223,58 @@ defect found is 28 stale switch-state comments in 27 files, registered as `FLAGS
   `docs/plans/rows/110000-FLAGS-stale-comments-2.json`, packet `docs/plans/FLAGS-stale-comments-2.md`) to correct every
   comment to the live switch value, comment-only, with no runtime change. No row, decision or open pull request named
   these sites on `792c239e16`.
+
+### 5.31 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 53 commits after §5.30 (D-481)
+
+Recounted on main `e3a579c39a`, 53 commits after §5.30's `792c239e16` (394 after §5.29's `e9905f70c7`), over the same
+switch set as §5.11–§5.30 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**, no new switch was added and no switch value changed.
+
+- **No switch value changed and no switch was added since §5.30.** The 53 commits change `wrangler.jsonc` only for two
+  new custom-domain route patterns for `sitemap-jobs-2.xml` (JOBS-sitemap-split, D-60000) with no var added or flipped;
+  the rest are the `FLAGS-stale-comments-2` (D-110000), `CI-e2e-keepalive-reset` (D-110001),
+  `EXPLORE-demand-list-visible` (D-120000) and `AGENT-ACT-seeker-radar` (D-61000) registrations plus the
+  `A11Y-status-contrast`, `MOBILE-sheet-safe-area` and `MOBILE-touch-action-controls` builds, none of which adds or
+  flips a switch. Over the longer `e9905f70c7..e3a579c39a` range the only switch-file changes remain the three
+  non-switch ones §5.30 records (`wrangler.jsonc` sitemap patterns, `deploy-pages.yml`'s `Record the deployment this one
+  replaces` `CLOUDFLARE_*` env, `client/index.html`'s stored-theme boot script from MOBILE-system-dark-mode, D-70000);
+  the `%VITE_*%` placeholders stay only `VITE_GIT_COMMIT_SHA` and the two Umami keys. No new `= false` constant, env
+  switch read, `runtimeFlag` declaration or `VITE_*` flag was added.
+- **Off in production and deliberately off — the same sets as §5.29–§5.30.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:90`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:114`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6385`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:117-122` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate client hide);
+  `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:126`) and `NO_SHOW_BAN_ENABLED` (`:150`) stay `"true"`; every
+  `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`.
+- **Client flags.** The client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST` (deliberate
+  off, D-132-audit), `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note) and `VITE_JOIN_COVERAGE_NOTICE_ENABLED`
+  (server-side only, same owner row). The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay
+  `true`. `ANALYTICS-umami-consent` is `done` and `ANALYTICS-umami-release` is `owner` (D-4702).
+- **Finishing rows — verified on main `e3a579c39a`.** `FREE-credits-card-gate`, `FLAGS-report-defaults` and
+  `FLAGS-stale-comments` are `done`; `FREE-credits-card-release`, `AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live`,
+  `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` are `todo`. `FLAGS-stale-comments-2` (D-110000, registered by §5.30) is
+  `todo` for 28 stale switch-state comments; comment-only, no switch.
+- **No row note needed correction this pass.** §5.29's `QA-device-cloud` correction stands; §5.30's 28 stale-comment
+  sites are now covered by `FLAGS-stale-comments-2` (D-110000); no other finishing row, decision or status line was
+  found stale on `e3a579c39a`.
