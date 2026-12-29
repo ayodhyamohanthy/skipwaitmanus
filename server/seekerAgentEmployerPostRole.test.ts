@@ -279,6 +279,8 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
 
   it("answers 400 with the store's own refusal sentence for the allowance cap, a link outside the company's domains and a missing company domain", async () => {
     for (const refusal of [
+      "Add the role you are hiring for",
+      "Add the link to the role you are hiring for",
       "You can keep 3 openings live at once. Let one close before adding another.",
       "You have reached today's posting limit of 10. Try again tomorrow.",
       "The job link must belong to your verified company",
