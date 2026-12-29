@@ -727,11 +727,15 @@ jobs:
           if [ -n "${E2E_FILES//[[:space:]]/}" ]; then
             mapfile -t files < <(printf '%s' "$E2E_FILES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$')
             echo "Measuring ${#files[@]} file(s) named by the dispatch: ${files[*]}"
-            pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json "${files[@]}" > /tmp/journeys.json
-            status=$?
-            node -e '
+            # The json reporter writes to PLAYWRIGHT_JSON_OUTPUT_NAME, so playwright's own output stays in the log:
+            # the first attempt at this sent it to the same file as the report and lost the reason for the failure.
+            status=0
+            PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/journeys.json pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json "${files[@]}" || status=$?
+            PLAYWRIGHT_STATUS=$status node -e '
               const fs = require("node:fs");
-              const report = JSON.parse(fs.readFileSync("/tmp/journeys.json", "utf8"));
+              const raw = fs.existsSync("/tmp/journeys.json") ? fs.readFileSync("/tmp/journeys.json", "utf8") : "";
+              if (!raw.trim().startsWith("{")) { console.log("no json report was written; playwright exited " + process.env.PLAYWRIGHT_STATUS); process.exit(0); }
+              const report = JSON.parse(raw);
               const seconds = {};
               const walk = suite => {
                 for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) for (const result of test.results ?? []) {
