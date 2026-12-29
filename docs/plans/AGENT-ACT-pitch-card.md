@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-pitch-card: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-pitch-card-20261230 (decision D-49000)
+- AGENT-ACT-pitch-card: in progress — GPT-6 · ffa1 — 2026-12-30 — branch agent/queue/agent-act-pitch-card
