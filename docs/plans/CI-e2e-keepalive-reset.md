@@ -44,4 +44,4 @@
 
 ## Status
 
-- CI-e2e-keepalive-reset: todo — CEO review registration (D-110001, row 110001) — Kimi k3.1 pro · 6381 — 30 Dec 2026.
+- CI-e2e-keepalive-reset: in progress — Kimi k3.1 pro · 6381 — 2026-12-30 — branch agent/queue/ci-e2e-keepalive-reset.
