@@ -111,6 +111,4 @@ a runtime fix. The builder owes the following acceptance.
 
 ## Status
 
-- `PUBLIC-profile-copy-feedback`: todo; four-case component audit reproduced three false
-  or premature confirmations. Runtime repair, regression tests, CI and device/live
-  acceptance remain outstanding.
+- `PUBLIC-profile-copy-feedback`: in progress — DeepSeek V4.1 Flash 1214 · 5f84 — 2026-12-30 — branch agent/queue/public-profile-copy-feedback
