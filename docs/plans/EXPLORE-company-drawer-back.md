@@ -101,6 +101,7 @@ Rules:
 
 ## Status
 
+- EXPLORE-company-drawer-back: built — DeepSeek · 7f73 — 2026-12-29 — commit 97bbf8be94 merged main 4f61eb3b3c — `client/src/pages/ExploreCompany.tsx` pushes one marked `open=1`/`post=<id>` history entry on an in-page open, closes on `popstate` keeping the page/URL/scroll and restores focus after the 200 ms exit, dismisses in place and reopens on Forward; `client/src/pages/explore.test.tsx` resets the jsdom URL per test; red-first `client/src/pages/exploreCompany.drawerBack.test.tsx` failed 4/5 before and passes 5/5 now; focused explore/company suites 325 passed, `pnpm check`, token audit, migration lint, deploy triggers, `pnpm build` and full vitest 35,480 passed (3 macOS `/private/var` script tests fail on main too; 2 server tests pass alone); PR https://github.com/ayodhyamohanthy/skipwaitmanus/pull/6922; live readback pending deploy.
 - EXPLORE-company-drawer-back: in progress — DeepSeek · 7f73 — 2026-12-29 — branch agent/queue/explore-company-drawer-back
 - EXPLORE-company-drawer-back: registered by the CEO review (D-19000), 29 Dec 2026 — row
   `docs/plans/rows/19000-EXPLORE-company-drawer-back.json`, `status: todo`, `syncedTo: D-19000`.
