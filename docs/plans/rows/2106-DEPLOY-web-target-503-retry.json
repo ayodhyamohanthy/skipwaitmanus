@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-web-target-503-retry",
+  "title": "Deploy Web's web-target step reads the live API health once and refuses on a transient 503, opening an incident and turning the live release red: retry a transient 503 for a bounded time before refusing (incident #4462, D-212, D-520 (5))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-web-target-503-retry.md",
+  "tier": 2,
+  "lane": "deploy-web-target-503-retry",
+  "branch": "agent/queue/deploy-web-target-503-retry",
+  "status": "todo",
+  "syncedTo": "D-1041",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/rollbackTarget.mjs",
+    "scripts/rollbackTarget.test.ts",
+    "docs/plans/DEPLOY-web-target-503-retry.md",
+    "docs/plans/tasks/1362-DEPLOY-web-target-503-retry.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fixes incident: #4462\nD-PENDING CEO review (D-515 stand-in, board's red, blocked and re-sync rows focus; D-212, D-520 (5), D-509, D-200, D-085): incident #4462 (Deploy Web run 50901558484 on 2f9ee5dc4 failed at 21:27:06Z with `WEB TARGET REFUSED: the live API commit could not be read (the health endpoint answered HTTP 503); a web deploy that cannot prove the API's position does not run`) has no registered repair row, and the cause is a single unretried read: scripts/rollbackTarget.mjs webTarget (:164-168) calls readLive() once, so a transient 503 from /api/health/ready (returned while the API container starts or the schema reconcile validates, server/healthRoutes.ts:61) refuses the web deploy and opens an incident that turns the live release red on light 7 and holds every landing; wait-api in the same script polls with a timeout (waitForApi, :171-188) while web-target does not; scripts/rollbackTarget.test.ts:174 pins the single-read refusal. Fix per packet docs/plans/DEPLOY-web-target-503-retry.md: give webTarget a bounded retry on a transient 503 (for example attempts and intervalMs options defaulting to a short poll such as 6 attempts over 15 s), so a 503 followed by a 200 resolves and a persistent 503 still refuses with the same WEB TARGET REFUSED message; keep the web-target output and GITHUB_OUTPUT sha= contract unchanged; red-first scripts/rollbackTarget.test.ts (a 503 then a 200 resolves; a persistent 503 refuses after the bound; update the existing single-read tests to the new contract, not weakened). No runtime, API, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-web-target-503-retry.md."
+}

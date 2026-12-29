@@ -399,6 +399,15 @@ describe("COPY-ask-words-request-path: the request path says referral request, n
   });
 });
 
+// COPY-onboarding-ask-words (D-180, D-5400): the no-JS /onboarding snapshot uses the public noun "referral request".
+describe("COPY-onboarding-ask-words: the /onboarding snapshot calls the referral request a referral request", () => {
+  it("carries the referral-request wording and none of the old ask phrases", () => {
+    const onboarding = entrySnapshots().find(page => page.route === "/onboarding");
+    expect(onboarding?.markup).toContain("after they accept your referral request");
+    expect(onboarding?.markup).not.toContain("accept your ask");
+  });
+});
+
 // I18N-chrome-locale: the header is chrome, not page copy, so "Sign in" was the one string a Spanish
 // or Portuguese visitor still met in English in the first screen they saw. The label now comes from the
 // landing content like the nav links beside it, which also fixes the prerendered island and snapshot.

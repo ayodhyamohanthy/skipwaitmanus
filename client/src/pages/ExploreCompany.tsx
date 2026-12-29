@@ -11,7 +11,7 @@
 // while VITE_COMPANY_CLAIM is on. Every number from /api/companies/:slug,
 // /api/companies/:slug/opportunities and the live send.
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole } from "lucide-react";
-import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   GoalAppShell,
@@ -188,6 +188,25 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
   // D-536: an opening-only page (unlisted verified domain) shows only factual values and
   // live openings; directory sections that would claim company facts stay off.
   const openingOnly = !seoDocument && isOpeningOnlyCompany(company);
+  // FIRSTVISIT-company-before-you-ask-cls: this page's guidance block sits below the jobs list, whose height is thousands
+  // of pixels and arrives after the first paint. Painting the block first put it at ~737 and then relocated it to ~9,648
+  // when the list landed - 0.17-0.23 CLS on the three measured company pages that render it, which was the whole
+  // distance from passing the 0.1 bar to 2.6-3.2x over it. It waits for the jobs area to settle (a list, an empty answer
+  // or a failed read all count), so it inserts where it will stay instead of moving across the page.
+  const [jobsSettled, setJobsSettled] = useState(false);
+  const settleJobs = useCallback(() => setJobsSettled(true), []);
+  // A read that never answers - offline, a stalled request, a dead network - is exactly the reader this block is written
+  // for, so it must never be absent for good. The bound is the fallback that renders it anyway; it sits above the
+  // 3.8-5.2 s the jobs list took to land in the shift measurements, because a bound under that would put the block back
+  // above a list that is still coming - the shift this row exists to remove.
+  const JOBS_SETTLE_BOUND_MS = 6000;
+  useEffect(() => {
+    if (jobsSettled) return undefined;
+    const timer = setTimeout(() => setJobsSettled(true), JOBS_SETTLE_BOUND_MS);
+    return () => clearTimeout(timer);
+  }, [jobsSettled]);
+  // No jobs area at all (switch off, or an opening-only page) means nothing can move the block: it renders at once.
+  const jobsReady = jobsSettled || !COMPANY_JOBS_ENABLED || openingOnly;
 
   return (
     <GoalAppShell
@@ -256,10 +275,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
                   sources line stays honest about what it could not check; the catalogue read is what the visitor came for,
                   so it renders below it. Only for unavailable: an empty check found nothing, and a not_found has no page. */}
               {COMPANY_JOBS_ENABLED && seoDocument.state === "unavailable"
-                ? <Suspense fallback={null}><CompanyJobs company={company} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
+                ? <Suspense fallback={null}><CompanyJobs company={company} onSettled={settleJobs} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
                 : null}
             </>
-              : COMPANY_JOBS_ENABLED ? <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense> : null}
+              : COMPANY_JOBS_ENABLED ? <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onSettled={settleJobs} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>
@@ -268,7 +287,7 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
           ? <ReferrerVerifyLink companyDomain={company.domains[0]} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink>
           : <Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link>}</div>
 
-        <section className="mt-10" aria-label="Before you ask">
+        {jobsReady ? <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
           <p className="mt-3 text-balance text-g-heading text-g-ink">Bring the role.<br />We’ll guide the request.</p>
           <p className="mt-2 text-pretty text-g-body text-g-ink-2">Find a role on the company’s own careers site, copy its link, and explain why your experience fits. A focused request is easier to review.</p>
@@ -287,16 +306,16 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
               </li>
             ))}
           </ol>
-        </section>
+        </section> : null}
 
-        <section className="mt-10 flex flex-wrap items-center gap-4 rounded-g-tile border border-g-hairline p-5" aria-label="Privacy preview">
+        {jobsReady ? <section className="mt-10 flex flex-wrap items-center gap-4 rounded-g-tile border border-g-hairline p-5" aria-label="Privacy preview">
           <LockKeyhole aria-hidden="true" className="size-5 shrink-0 text-g-ink-2" />
           <div className="min-w-0 flex-1 basis-64">
             <p className="text-g-label text-g-ink">What is shared, and when?</p>
             <p className="mt-1 text-g-meta text-g-ink-2">Your job link and note are shared with an available referrer. Personal contact details and documents remain private until a request is accepted.</p>
           </div>
           <Link href="/safety" className="inline-flex min-h-11 items-center gap-1 text-g-label text-g-ink">Read safety guide <ArrowRight aria-hidden="true" className="size-4" /></Link>
-        </section>
+        </section> : null}
       </div>
     </GoalAppShell>
   );
@@ -393,7 +412,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
     body = (
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
-        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
+        <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center" onClick={() => setFilter("")}>Clear filter</button>
       </p>
     );
   } else {
@@ -413,7 +432,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
             value={filter}
             onChange={event => setFilter(event.target.value)}
             placeholder="Filter by role or location"
-            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3"
+            className="w-full rounded-g-tile border border-g-control-edge bg-transparent px-3 py-2 text-g-meta text-g-ink placeholder:text-g-ink-3 max-gdesk:min-h-11"
           />
         </div>
       ) : null}

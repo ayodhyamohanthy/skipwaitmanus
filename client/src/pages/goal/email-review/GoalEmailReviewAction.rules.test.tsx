@@ -30,6 +30,9 @@ const answers = [
   { kind: "ask", answer: "I have shipped two payments platforms." },
 ];
 const rulesPayload = { rules, ruleAnswers: answers, rulesStillMatch: true };
+// REFER-email-review-rules-decline-status (D-9980): a rules decline closes the request; the seeker was told the
+// rule the referrer named (or "Not a fit for this role").
+const CLOSED_SENTENCE = "This referral request is closed. The job seeker was told the rule you named (or “Not a fit for this role”).";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); getToken.mockClear(); });
 
@@ -47,7 +50,7 @@ describe("REFER-email-review-rules (D-893): rules and rule-named decline on the 
 
   it("offers the rule-named decline choices and sends declineRuleIndex", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
-      if (String(url).endsWith("/decision")) return ok({ status: "passed", declineReason: "role_not_a_fit" });
+      if (String(url).endsWith("/decision")) return ok({ status: "declined", declineReason: "role_not_a_fit" });
       return ok({ review: { ready: true, rules: rulesPayload } });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -58,13 +61,19 @@ describe("REFER-email-review-rules (D-893): rules and rule-named decline on the 
     expect(within(choices).getByRole("button", { name: "Not a fit for this role" })).toBeTruthy();
     fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Tell me in one line why this role" }));
     expect(await screen.findByText("Passed privately.")).toBeTruthy();
+    // REFER-email-review-rules-decline-status (D-9980): the server closes a rules request with status "declined";
+    // the page states the truthful closed outcome and never the failure headline or an open-request sentence.
+    expect(screen.getByText(CLOSED_SENTENCE)).toBeTruthy();
+    expect(screen.queryByText("This referral request remains open to other verified colleagues.")).toBeNull();
+    expect(screen.queryByText("We could not record your decision")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
     expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: 1 }));
   });
 
   it("sends declineRuleIndex null for Not a fit for this role", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
-      if (String(url).endsWith("/decision")) return ok({ status: "passed", declineReason: "role_not_a_fit" });
+      if (String(url).endsWith("/decision")) return ok({ status: "declined", declineReason: "role_not_a_fit" });
       return ok({ review: { ready: true, rules: rulesPayload } });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -72,8 +81,40 @@ describe("REFER-email-review-rules (D-893): rules and rule-named decline on the 
     const choices = await screen.findByTestId("post-rules-decline");
     fireEvent.click(within(choices).getByRole("button", { name: "Not a fit for this role" }));
     expect(await screen.findByText("Passed privately.")).toBeTruthy();
+    expect(screen.getByText(CLOSED_SENTENCE)).toBeTruthy();
+    expect(screen.queryByText("This referral request remains open to other verified colleagues.")).toBeNull();
+    expect(screen.queryByText("We could not record your decision")).toBeNull();
     const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
     expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: null }));
+  });
+
+  it("a general decline on a rules request also shows the closed outcome", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
+      if (String(url).endsWith("/decision")) return ok({ status: "declined", declineReason: "role_not_a_fit" });
+      return ok({ review: { ready: true, rules: rulesPayload } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    fireEvent.click(await screen.findByRole("button", { name: "Decline - role not a fit" }));
+    expect(await screen.findByText("Passed privately.")).toBeTruthy();
+    expect(screen.getByText(CLOSED_SENTENCE)).toBeTruthy();
+    expect(screen.queryByText("This referral request remains open to other verified colleagues.")).toBeNull();
+    expect(screen.queryByText("We could not record your decision")).toBeNull();
+    const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
+    expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit" }));
+  });
+
+  it("keeps the open-request sentence for a plain request's passed response", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
+      if (String(url).endsWith("/decision")) return ok({ status: "passed", declineReason: "role_not_a_fit" });
+      return ok({ review: { ready: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    fireEvent.click(await screen.findByRole("button", { name: "Decline - role not a fit" }));
+    expect(await screen.findByText("Passed privately.")).toBeTruthy();
+    expect(screen.getByText("This referral request remains open to other verified colleagues.")).toBeTruthy();
+    expect(screen.queryByText(CLOSED_SENTENCE)).toBeNull();
   });
 
   it("renders no rules block and keeps the general decline buttons for a plain request", async () => {

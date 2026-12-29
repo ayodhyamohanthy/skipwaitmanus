@@ -63,6 +63,15 @@ describe("Goal /invite signed-out", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // INVITE-request-controls-targets (D-6750): the request panel's only commit control must meet the 44 px phone box.
+  it("gives the request panel's Sign in button a 44 px phone target (D-6750)", async () => {
+    authState.isSignedIn = false;
+    vi.stubGlobal("fetch", vi.fn());
+    renderWithQuery(<Invite />);
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(button.className).toContain("max-gdesk:min-h-11");
+  });
+
   it("routes invite-mode sign-in through the employer-policy door only", async () => {
     authState.isSignedIn = false;
     search.value = "mode=invite";
@@ -130,6 +139,14 @@ describe("Goal /invite request panel", () => {
     expect(screen.getByRole("button", { name: "Try the other path" })).toBeTruthy();
   });
 
+  // INVITE-request-controls-targets (D-6750): the Work function select matches the 48 px phone box of GoalTextInput.
+  it("gives the Work function select a 48 px phone box like the Company name input (D-6750)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(DIRECTORY)));
+    renderWithQuery(<Invite />);
+    const select = await screen.findByLabelText("Work function");
+    expect(select.className).toContain("max-gdesk:h-12");
+  });
+
   it("sends the chosen work function and says when a duplicate request was already counted", async () => {
     const fetchMock = vi.fn(async (url: string) => (url === "/api/companies"
       ? ok(DIRECTORY)
@@ -195,18 +212,48 @@ describe("Goal /invite request panel", () => {
 
 describe("Goal /invite invite panel", () => {
   it("issues the real personal invite link with copy and email", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
-    renderWithQuery(<Invite />);
-    fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
-    expect(await screen.findByText("Send your personal link.")).toBeTruthy();
-    expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Copy invitation link" }));
-    expect(await screen.findByText("Copied")).toBeTruthy();
-    const panel = within(screen.getByRole("region", { name: "Personal invite link" }));
-    expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toMatch(/^mailto:/);
-    expect(panel.queryByRole("button", { name: /^Share$/ })).toBeNull();
-    expect(panel.queryByText(/One link per person/)).toBeNull();
-    expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+      renderWithQuery(<Invite />);
+      fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
+      expect(await screen.findByText("Send your personal link.")).toBeTruthy();
+      expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Copy invitation link" }));
+      expect(await screen.findByText("Copied")).toBeTruthy();
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/verify?invite=r11-abcdef01`);
+      const panel = within(screen.getByRole("region", { name: "Personal invite link" }));
+      expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toMatch(/^mailto:/);
+      expect(panel.queryByRole("button", { name: /^Share$/ })).toBeNull();
+      expect(panel.queryByText(/One link per person/)).toBeNull();
+      expect(screen.queryByText(/DESIGN PREVIEW/)).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("does not say Copied when the clipboard write fails and clears the failure on a later successful copy", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("Clipboard write refused")).mockResolvedValueOnce(undefined);
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: { inviteCode: "r11-abcdef01" } })));
+      renderWithQuery(<Invite />);
+      fireEvent.click(await screen.findByRole("button", { name: /Invite someone inside/ }));
+      const copy = await screen.findByRole("button", { name: "Copy invitation link" });
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copy isn’t available here. Select the link above and copy it.")).toBeTruthy();
+      expect(screen.queryByText("Copied")).toBeNull();
+      fireEvent.click(copy);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+      expect(screen.queryByText("Copy isn’t available here. Select the link above and copy it.")).toBeNull();
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("opens directly from referrer home and shares the same link through the native share button", async () => {

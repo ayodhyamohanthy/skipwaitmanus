@@ -178,6 +178,27 @@ describe("four released routes added later get their own plain HTML (QUALITY-new
   });
 });
 
+// D-180 / COPY-company-claim-ask-words (D-3700): the /company/claim description and snapshot use the public
+// "referral request" noun, not the internal "ask" noun.
+describe("the company claim page uses referral wording in its description and snapshot (D-180)", () => {
+  it("describes the claim page with referral request wording, keeps the privacy fact and the 160-char limit", () => {
+    const route = routeFor("/company/claim");
+    expect(route).toBeDefined();
+    expect(route.description).toMatch(/referral requests? answered/i);
+    expect(route.description).not.toMatch(/askers?|asks answered|answered asks|referral asks/i);
+    expect(route.description.length).toBeLessThanOrEqual(160);
+    expect(route.description).toMatch(/no seeker names/i);
+  });
+
+  it("writes the claim page snapshot with referral wording, no ask noun, and keeps the free-claim line", () => {
+    const html = readFileSync(path.join(dist, fileFor("/company/claim")), "utf8");
+    expect(html).toContain('data-skipwait-snapshot="company-claim"');
+    expect(html).toContain("Claiming is free.");
+    expect(html).toMatch(/referral requests?/i);
+    expect(html).not.toMatch(/askers?|asks answered|answered asks|referral asks|asks and chats/i);
+  });
+});
+
 describe("the referrer journey's queue, home and setup get their own plain HTML (QUALITY-referrer-routes-identity)", () => {
   it.each([
     ["/queue", "Help the right person get referred.", "Names and resumes stay hidden until you accept"],

@@ -98,6 +98,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/proof/:token",
   "/pricing",
   "/privacy",
+  "/account-deletion",
   "/profile",
   "/queue",
   "/appeal/:token",
@@ -474,6 +475,10 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
 
   const response = await context.next();
   const headers = new Headers(response.headers);
+  // DEPLOY-sw-cache-header-middleware (D-2000): Cloudflare Pages applies client/public/_headers only to
+  // static responses, never to a Function's own response, so the two unversioned worker scripts must set
+  // their revalidate header here (the same rule _headers carries). Hashed /assets/* keep their immutable rule.
+  if (url.pathname === "/sw.js" || url.pathname === "/sw-prefetch.js") headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   // D-514: geolocation for this site only, so "Use my location" can ask after a tap; never for frames.
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");

@@ -195,6 +195,12 @@ jobs:
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.
           VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
+          # ANALYTICS-umami-consent (D-4702/D-481): the optional Umami loader stays off until the owner
+          # provisions Umami and sets both repository variables; an unset variable expands empty and the
+          # loader returns early (it also loads only after the visitor chooses Accept all).
+          # Rollback: clear the repository variables or remove the lines.
+          VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT }}
+          VITE_ANALYTICS_WEBSITE_ID: ${{ vars.VITE_ANALYTICS_WEBSITE_ID }}
 
       # DEPLOY-web-own-target (D-1312, issue #5774): the web target is the web's own newest green merge, so it can
       # be ahead of the live API. Wait for the API to converge only when commits between the live API commit and
@@ -357,6 +363,27 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
+          # DEPLOY-web-no-op-is-not-a-publish (29 Dec 2026): the resolver keeps selecting the newest commit it can
+          # justify, and when that commit is already what the live web serves this step re-uploaded the same
+          # output and printed "Published the preview-tested output ... to production", a success that reads as a
+          # ship while nothing moved. On 29 Dec that happened four runs in a row (52463852979, 52463927596, ...)
+          # while main was frozen behind a red commit. The guard lives inside this step rather than in an `if:` on
+          # it: scripts/rollbackTarget.test.ts holds that no condition may stand on the step that runs the Pages
+          # deploy, so a failed API wait can never leave a path to the production write. Nothing published means
+          # this step says so and stops here; the verification below still runs and still proves what is live.
+          live=$(curl -fsS "https://skipwait.me/build-info.json?cb=${GITHUB_RUN_ID}" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||""))}catch{process.stdout.write("")}})' || true)
+          echo "live web target: ${live:-unreadable}"
+          if [ -n "$live" ] && [ "$live" = "$TARGET_SHA" ]; then
+            echo "::notice::nothing owed: the live web already carries $TARGET_SHA, so this run published nothing"
+            {
+              echo "### Nothing owed"
+              echo "- live web: \`$live\`"
+              echo "- resolved target: \`$TARGET_SHA\`"
+              echo "- this run published nothing"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
           echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 

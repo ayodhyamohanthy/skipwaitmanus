@@ -63,4 +63,19 @@ describe("Talent hide panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("You haven't hidden any companies.")).toBeTruthy();
   });
+
+  // SETTINGS-inline-controls-targets: the hide input collapsed to 22 px in the phone column and the
+  // load-error retry was a bare text link; both meet the 44 px phone target while desktop stays as designed.
+  it("gives the company-to-hide input and the load-error retry a 44 px phone target", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => (++calls === 1 ? { ok: false, status: 503, json: async () => ({}) } : ok({ hides: [] }))));
+    renderPanel();
+    const input = screen.getByLabelText("Company to hide from");
+    expect(input.className).toContain("max-gdesk:h-12");
+    expect(input.className).toContain("gdesk:flex-1");
+    expect(input.className).toContain("h-(--g-control-h)");
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(retry.className).toContain("max-gdesk:inline-flex");
+    expect(retry.className).toContain("max-gdesk:min-h-11");
+  });
 });

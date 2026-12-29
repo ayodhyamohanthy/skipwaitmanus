@@ -234,11 +234,17 @@ export default function Explore() {
   // Whether the company exists is a question about the query alone: the active
   // function chip only narrows what the directory shows, so it never makes a company unlisted.
   const queryMatches = useMemo(() => {
+    // PERF-explore-warm-budget: with no function chip active, this is the same question `shown`
+    // already answered - same query, same null function filter, and both fall back to the same
+    // single website row - so reuse it instead of filtering and sorting the directory a second
+    // time on mount. A chip narrows what the directory shows without changing whether the company
+    // exists, which is why only that case needs its own pass.
+    if (fn === null) return shown;
     const filtered = filterCompanies(companies ?? [], { query, fn: null });
     if (filtered.length > 0 || !websiteCompany) return filtered;
     const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
     return row ? [row] : [];
-  }, [companies, query, websiteCompany]);
+  }, [companies, query, websiteCompany, fn, shown]);
   const queryMatched = queryMatches.length > 0;
   const noMatch = typeahead && Boolean(companies) && companySearch.status === "ready" && companySearch.noMatch && !queryMatched;
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
@@ -440,7 +446,7 @@ export default function Explore() {
     directoryBody = (
       <div>
         <GoalEmptyState className="px-0" title="No matching companies yet" body="Try a wider search. If your company is missing, request it and we’ll open the door." action={{ label: "Clear filters", onClick: clearFilters }} />
-        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
+        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
       </div>
     );
   } else {
@@ -810,9 +816,9 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">
-          <Link href={noMatchLine.href} onClick={() => saveAskPrefillForHandover(noMatchLine.href)} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
+          <Link href={noMatchLine.href} onClick={() => saveAskPrefillForHandover(noMatchLine.href)} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
           {noMatchLine.note ? <p className="text-g-meta text-g-ink-3">{noMatchLine.note}</p> : null}
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
+          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
         </div>
       ) : null}
     </>

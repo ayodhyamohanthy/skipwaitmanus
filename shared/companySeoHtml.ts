@@ -27,8 +27,8 @@ const JSON_ESCAPES: Readonly<Record<string, string>> = {
 const html = (value: string): string => value.replace(/[&<>"']/g, character => HTML_ESCAPES[character] ?? character);
 const possessive = (name: string): string => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
 const safeJson = (value: object): string => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => JSON_ESCAPES[character] ?? character);
-const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
-const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
+export const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
+export const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
 
 function checkedTime(value: string): string {
   return `<time datetime="${html(value)}">${html(value.slice(0, 16).replace("T", " "))} UTC</time>`;
