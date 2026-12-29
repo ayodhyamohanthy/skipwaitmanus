@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "share-hub-inline-targets",
   "branch": "agent/queue/share-hub-inline-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9805",
   "dependsOn": [],
   "epic": "ROADMAP",
