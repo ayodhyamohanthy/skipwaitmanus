@@ -1,6 +1,6 @@
 # ASK-company-door-foreign-link: a `/start` job link from one company fills another company's ask drawer and blocks Send
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-43000.md) · `agent/queue/ask-company-door-foreign-link` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-45001.md) · `agent/queue/ask-company-door-foreign-link` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker pastes a job link on `/start` ("Paste the job link. We match it privately to the company."), presses Continue, and within the hour opens another company's page and taps "Ask for a referral". The drawer opens with the earlier company's Greenhouse/Lever/Ashby/Workday link already in Job link, then reads "This posting looks like Cloudflare’s, not Stripe’s." and Sign in and send is disabled until the seeker clears the field by hand.
 
@@ -41,8 +41,8 @@
 
 - Live reads 30 Dec 2026 on https://skipwait.me (API/web `e7f576759b`): `/explore/stripe` and `/explore/google` at 390 signed out; localStorage keys `skipwait-pwa-referral-draft`, `bridge-company-confirmation`, `skipwait-ask-prefill`, `skipwait:preferred-location`.
 - Code on main `c4deab5c30`: `client/src/pages/explore/useAskComposer.tsx:178-195,494,565-606,710-714,769,920-935,1063`; `client/src/pages/explore/jobLinkPrefill.ts:14,48-58,69-75`; `shared/referralUrl.ts:105-109,124-128`; `client/src/pages/Ask.tsx:96-106`; `client/src/pages/explore/CompanyAskDrawer.tsx:26`; `client/src/pages/explore/ExploreAskDrawer.tsx:30`; `client/src/pages/goal/start/GoalStart.tsx:146-166`; `client/src/lib/askPrefillTtl.ts:2`; `client/src/pages/explore/jobLinkPrefill.test.tsx:285-403`; `client/src/pages/ask.startHandoff.test.tsx:85-200`.
-- Related decisions and rows: D-43000, D-094, D-1146, D-1101, D-781, D-153, D-437, D-434, D-200, D-085, D-515; rows START-fresh-link-wins, ASK-fresh-link-wins, ASK-unresolved-link-company, D-094-ai-in-ui.job-link.
+- Related decisions and rows: D-45001, D-094, D-1146, D-1101, D-781, D-153, D-437, D-434, D-200, D-085, D-515; rows START-fresh-link-wins, ASK-fresh-link-wins, ASK-unresolved-link-company, D-094-ai-in-ui.job-link.
 
 ## Status
 
-- ASK-company-door-foreign-link: registered — Claude Sonnet 4.5 · b607 — 2026-12-30 — branch docs/ceo-review-ask-company-door-foreign-link-20261230-b607; decision D-43000.
+- ASK-company-door-foreign-link: registered — Claude Sonnet 4.5 · b607 — 2026-12-30 — branch docs/ceo-review-ask-company-door-foreign-link-20261230-b607; decision D-45001.
