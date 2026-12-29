@@ -378,7 +378,11 @@ describe("SEO company page initials badge", () => {
 // to help.") and its demand_help_clicked event, the same ones CompanyDemandLine renders on the non-SEO path.
 describe("SEO company page demand help line (D-81000)", () => {
   type Demand = { state: "none" } | { state: "few" } | { state: "count"; people: number };
-  const withDemand = (demand: Demand): CompanySeoDocument => ({ ...documentFor(), demand });
+  const withDemand = (demand: Demand): CompanySeoDocument => {
+    const base = documentFor();
+    if (base.state === "not_found") throw new Error("expected an identified SEO document");
+    return { ...base, demand };
+  };
   const mountDocument = (document: CompanySeoDocument) => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? document : { company }));
     vi.stubGlobal("fetch", fetchMock);
