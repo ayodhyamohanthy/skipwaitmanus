@@ -74,6 +74,9 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
     <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
+  // MOBILE-sheet-back (D-23500): this phone dialog needs no sheet hook. Opening a job already pushes one
+  // history entry (?job=<id>, useJobsResultsNavigation.select), and Back pops it, clears the selection and
+  // unmounts this dialog with the results page and its rows intact; a second marked entry would double-push.
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
       <Dialog.Portal>
