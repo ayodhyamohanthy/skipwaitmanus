@@ -80,6 +80,16 @@ describe("/r/:token BYOR landing", () => {
     expect(signIn.getAttribute("href")).toBe(doorHref(`/r/${TOKEN}`));
   });
 
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target with its href and label unchanged", async () => {
+    api.fetch.mockResolvedValue(openLanding);
+    renderPage();
+    await screen.findByRole("heading", { name: "Product Designer" });
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it("keeps the signed-in claim path off the employer-policy door", async () => {
     api.fetch.mockResolvedValue({ ...openLanding, lockedFileCount: 0 });
     auth.isSignedIn = true;

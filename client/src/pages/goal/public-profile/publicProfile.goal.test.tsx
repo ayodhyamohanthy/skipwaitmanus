@@ -230,4 +230,25 @@ describe("goal /p/:handle", () => {
     await screen.findByRole("heading", { level: 2, name: "Who can see this page" });
     expect(document.body.textContent ?? "").not.toMatch(/\bcredits?\b|\bask\b/i);
   });
+
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target", async () => {
+    render(<PublicProfile />);
+    await screen.findByRole("heading", { level: 1, name: "See Asha R.'s work." });
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  // PUBLIC-frame-brand-target (D-13000): the owner's You | Visitor tabs are 36px tall; on a phone they get 44px.
+  it("gives the ViewAsToggle tabs a 44px phone height and keeps the 36px desktop height", async () => {
+    server.profile = { ...VISITOR, isOwner: true, visibility: "link" };
+    render(<PublicProfile />);
+    await screen.findByRole("heading", { level: 2, name: "Who can see this page" });
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(tab.className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-9", "max-gdesk:min-h-11"]));
+    }
+  });
 });
