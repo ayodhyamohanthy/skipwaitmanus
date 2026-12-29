@@ -129,7 +129,7 @@ export type PrivateReferralRouteDeps = {
   storageDelete?: (key: string) => Promise<void>;
   completeResumeUploadSession?: (ownerId: number, sessionId: string, finalizationOwner: string, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   saveVerifiedWorkEmail: (userId: number, email: string) => Promise<{ workEmailDomain?: string | null } | undefined>;
-  getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
+  getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired?: boolean } | undefined>;
   /** BUG-3154: whether a verified work-email domain can use Open to referrals; absent means the real check. */
   openReferralsViewerAvailable?: (workEmailDomain: string) => Promise<boolean>;
   /** BUG-3347: whether this signed-in referrer can use candidate search; absent means the real viewer gate. */
@@ -1483,7 +1483,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     const directoryStarted = performance.now();
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
     if (access) mark?.("directory", performance.now() - directoryStarted);
-    return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
+    return {
+      verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null,
+      // D-31000: the server's freshness verdict rides both /access and the home bundle; unverified answers omit it.
+      ...(access ? { reverifyRequired: access.reverifyRequired === true } : {}),
+    } satisfies ReferrerAccessResponse;
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
   const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
