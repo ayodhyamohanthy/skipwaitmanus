@@ -52,16 +52,17 @@ carries the trailer and exactly the named paths.
 
 ## Before you push
 
-Run the tests for the files you touched, in a clone that has installed its dependencies:
+Run the tests for the files you touched:
 
 ```
-pnpm install --frozen-lockfile
 npx vitest run <the files you touched>
 ```
 
-That is the command CI's shard runs for a changed file (`pnpm vitest run --changed="$BASE_SHA"`), one file at a time, and it takes seconds. Three of the last four lane reds were the harness rather than the change: a component test with no `// @vitest-environment jsdom`, a mock that no longer matched, a file that resolved in the editor and not in the runner. Every one of them would have failed here first.
+That is the command CI's shard runs for a changed file (`pnpm vitest run --changed="$BASE_SHA"`), and once the dependencies are installed it takes seconds: 3.2 s for a three-case component file, measured on 29 Dec. Three of that day's four lane reds were the harness rather than the change - a component test with no `// @vitest-environment jsdom`, a mock that no longer matched, a file that resolved in the editor and not in the runner - and every one of them would have failed here first.
 
-The build is not a local gate, and do not claim one you did not run: `pnpm build` and `tsc --noEmit` need more memory than a small sandbox has, and the production build is CI's job. If a lane reports an environment limitation, it names the command it ran and what came back - "no @testing-library" is a different fact from "I did not run `pnpm install`".
+**The install is the part with a cost, so start it early.** `pnpm install --frozen-lockfile` in a fresh clone took one lane more than 25 minutes on 29 Dec: 96 of roughly 1,500 packages in the first eight. Starting it at 11:11 with a run window to 11:46 made the gate worse than the red it was meant to prevent. Install at the start of the run, not at the end. If it has not finished when you need to push, say so and push: a named missing local run is a fact the next reader can use, and a missed window is not.
+
+The build is not a local gate, and do not claim one you did not run: `pnpm build` and `tsc --noEmit` need more memory than a small sandbox has, so the production build stays CI's job. If a lane reports an environment limitation, it names the command it ran and what came back - "no @testing-library" is a different fact from "I did not run `pnpm install`".
 
 ## What this does not do
 
