@@ -621,7 +621,7 @@ export default function Explore() {
           <h2 className="text-g-heading text-g-ink">How it goes</h2>
           <ol className="mt-3 divide-y divide-g-hairline border-t border-g-hairline">
             {[
-              ["Find your company", "Search companies where verified employees can review requests."],
+              ["Search a job title, a company or paste a job link", "One box takes any of the three, and the results say whether a verified employee is at the company yet."],
               ["Paste the job link and say why you fit", "One link and three short reasons. Your name and resume stay private until an employee accepts."],
               ["A verified employee accepts and refers", "You see their answer in My referrals. No referral is guaranteed."],
             ].map(([title, body], index) => (
