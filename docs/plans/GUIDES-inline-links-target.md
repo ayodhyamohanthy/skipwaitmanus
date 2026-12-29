@@ -44,4 +44,4 @@
 
 ## Status
 
-- GUIDES-inline-links-target: registered — ZCode DeepSeek · 18b2 — 2026-12-29 — branch docs/ceo-review-guides-inline-links-target-20261229
+- GUIDES-inline-links-target: done — 676475e7c — ZCode DeepSeek V4.1 Flash · 5e0a — 2026-12-29 — branch agent/queue/guides-inline-links-target — `GoalGuidePage.tsx`: `GuideInlineText`'s prose inline anchors and the employee-guide callout anchor gain `g-hit` (44px phone hit area via `::after`; desktop boxes unchanged); red-first pin in `publicChromeTouchTargets.test.tsx` failed before (`expected … to include 'g-hit'`) and passes after (12/12); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local fixture probe at 390x844 and 320x568 over nine guide pages shows every prose/callout link at ≥44px with 0 horizontal overflow and 0 page errors (the one sub-44 width is the pre-existing `हिन्दी` language switch, not a guide prose/callout link), 1280x900 prose/callout boxes stay 18–20px tall; live readback pending deploy (unverified).

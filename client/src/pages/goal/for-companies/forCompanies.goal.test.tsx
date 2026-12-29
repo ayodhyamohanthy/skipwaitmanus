@@ -159,4 +159,14 @@ describe("goal /for-companies (D-048-p3-for-companies)", () => {
     expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Ffor-companies");
     cleanup();
   });
+
+  it("EMPLOYER-for-companies-form-targets: the three demo form controls are 48px tall on a phone (max-gdesk:h-12)", () => {
+    stubDirectory("ok");
+    renderPage();
+    for (const id of ["goal-for-companies-email", "goal-for-companies-company", "goal-for-companies-size"]) {
+      const control = document.getElementById(id);
+      expect(control).toBeTruthy();
+      expect(control?.className.split(/\s+/)).toContain("max-gdesk:h-12");
+    }
+  });
 });

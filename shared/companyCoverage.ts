@@ -14,6 +14,15 @@
 // line a skimmer can read as "employees will see it" is the defect #99 is about. Nothing is promised:
 // a waiting request still waits free and spends nothing until a verified employee can see it
 // (D-034/D-047, D-363, D-153).
+// 29 Dec 2026: two sentences corrected, the wording otherwise untouched. The waiting line said the request
+// was "already in line" before anything had been sent, which is the opposite of what the page has done at that
+// point; it now says the seeker can still send it (#99's own words: "No verified employee yet. You can still
+// send"). The cost sentence said "costs nothing" with no condition, the one money claim on the surface that
+// dropped it; it now carries the same condition every other surface states, in the product's existing words
+// (GoalSkippy's "costs nothing until a verified employee can see it", COVERAGE_WAIT_REASON's "nothing is used
+// until then"), pointed at the company. "We'll tell you the moment one picks it up" is unchanged and holds:
+// the pickup notification is sent inline by the decision route, with the hourly coverage-delivery-retry as
+// backstop (#6396 records the provenance).
 import { z } from "zod";
 import { companySlugSchema } from "./companies";
 
@@ -64,8 +73,8 @@ export function companyCoverageLine(state: CompanyCoverageState, companyName?: s
   if (state === "covered") return "Verified employees review requests here.";
   const name = companyName?.trim();
   return name
-    ? `No one at ${name} can review your request yet, but your request is already in line.`
-    : "No one at this company can review your request yet, but your request is already in line.";
+    ? `No one at ${name} can review your request yet, but you can still send it.`
+    : "No one at this company can review your request yet, but you can still send it.";
 }
 
 /** The one-sentence explanation under the waiting line; covered companies need none. */
@@ -73,5 +82,5 @@ export function companyCoverageExplainer(state: CompanyCoverageState, companyNam
   if (state === "covered") return undefined;
   const name = companyName?.trim();
   const joined = name ? `a verified ${name} employee` : "a verified employee there";
-  return `Send it now. It stays private and costs nothing. The moment ${joined} joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.`;
+  return `Send it now. It stays private and costs nothing until ${joined} can see it. The moment ${joined} joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.`;
 }

@@ -155,6 +155,29 @@ describe("public chrome phone touch targets (D-1121)", () => {
     }
   });
 
+  // D-9990 (GUIDES-inline-links-target): guide prose inline links and the employee-guide callout get a 44px phone hit area.
+  it("gives the guide prose inline links and the employee-guide callout a 44px phone hit area", () => {
+    const renderGuide = (routePath: string) => {
+      const guide = GUIDES.find(candidate => candidate.route === routePath);
+      const route = publicRoute(routePath);
+      if (!guide || !route) throw new Error(`Missing registered guide ${routePath}`);
+      return render(<GoalGuidePage guide={guide} route={route} />);
+    };
+    renderGuide("/for-employees");
+    const policy = screen.getByTestId("goal-policy");
+    const join = within(policy).getAllByRole("link", { name: "Join as a referrer" });
+    expect(join.length).toBeGreaterThan(0);
+    for (const link of join) expect(link.className.split(/\s+/)).toContain("g-hit");
+    const callout = within(screen.getByTestId("guide-refer-callout")).getByRole("link", { name: "See the door before the work email" });
+    expect(callout.className.split(/\s+/)).toContain("g-hit");
+    cleanup();
+    renderGuide("/referral-request-message-template");
+    const messageGuide = screen.getByTestId("goal-policy");
+    const works = within(messageGuide).getAllByRole("link", { name: "How SkipWait works" });
+    expect(works.length).toBeGreaterThan(0);
+    for (const link of works) expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it.each([
     ["Essential only", "essential"],
     ["Accept all", "all"],
