@@ -46,4 +46,4 @@
 
 ## Status
 
-- MOBILE-remaining-sheet-back: in progress — GPT-6 Astra · 5399 — 2026-12-30 — branch agent/queue/mobile-remaining-sheet-back
+- MOBILE-remaining-sheet-back: done — 39f0b56983 — GPT-6 Astra · 5399 — 2026-12-30 — branch agent/queue/mobile-remaining-sheet-back — useSheetBackClose adopted in the four remaining sheets owned after main’s MOBILE-seeker-sheet-back landed the other six (f66a2a1cc3); red-first remainingSheetBack.test.tsx (4 failed before, 4 pass after); focused suites 93/93 pass (75/75 after merging main), `pnpm check`, design-token-audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI and the live Back readback at /jobs remain.
