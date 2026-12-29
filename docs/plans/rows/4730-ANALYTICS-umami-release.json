@@ -15,6 +15,7 @@
   "owns": [
     "client/src/pages/TrustPrivacy.tsx",
     "docs/qa/umami-live.md",
+    "functions/_middleware.ts",
     "docs/plans/ANALYTICS-umami-release.md",
     "docs/plans/rows/4730-ANALYTICS-umami-release.json",
     "docs/plans/FINAL-open-all.md",
