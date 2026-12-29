@@ -45,4 +45,4 @@
 
 ## Status
 
-- ASK-company-door-foreign-link: registered — Claude Sonnet 4.5 · b607 — 2026-12-30 — branch docs/ceo-review-ask-company-door-foreign-link-20261230-b607; decision D-45001.
+- ASK-company-door-foreign-link: in progress — GPT-6 Astra · 6383 — 2026-12-30 — branch agent/queue/ask-company-door-foreign-link
