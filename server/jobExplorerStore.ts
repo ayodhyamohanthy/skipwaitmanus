@@ -38,8 +38,9 @@ export interface JobExplorerSnapshot {
 export interface JobExplorerDatabase {
   readSnapshot<T>(read: (snapshot: JobExplorerSnapshot) => Promise<T>): Promise<T>;
 }
-/** One sitemap read covers 10,000 job ids; the cap keeps a single sitemap file inside the 50,000-URL limit. */
+/** One sitemap read covers 10,000 job ids. */
 export const JOB_SITEMAP_PAGE_SIZE = 10_000;
+/** The sitemap protocol's per-file limit (JOBS-sitemap-split, D-60000): one child file holds at most 50,000 URLs. */
 export const JOB_SITEMAP_MAX_URLS = 50_000;
 
 export interface JobSitemapPage {
@@ -1341,7 +1342,9 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       return database.readSnapshot(async snapshot => {
         const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
         if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
-        const total = Math.min(totals[0].total, JOB_SITEMAP_MAX_URLS);
+        // JOBS-sitemap-split (D-60000): the true eligible total, not capped here; the sitemap route
+        // splits it across child files that each hold at most JOB_SITEMAP_MAX_URLS URLs.
+        const total = totals[0].total;
         const offset = page * JOB_SITEMAP_PAGE_SIZE;
         if (offset >= total) return { total, jobs: [] };
         const jobs = rows(sitemapRow, await snapshot.execute(sql`SELECT j.id AS id, j.publishedAt AS lastmod ${source}
