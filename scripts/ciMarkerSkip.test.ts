@@ -372,6 +372,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
       `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${workflow_test_files[@]}"`,
+      // CI-pr-boundary-audits (29 Dec 2026): the import-graph audits run on a pull request that touches pages or
+      // components, because --changed cannot select a test that reads the graph instead of importing it. An explicit
+      // file list, like the two above: it adds files and never filters or excludes.
+      `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${boundary_audit_files[@]}"`,
       LIGHT_VITEST,
       // PERF-route-chunk-graph (29 Dec 2026): the guard walks the built manifest, and the unit shards have no
       // build, so the production-build job runs it on the graph it just produced. It names one file in its own
