@@ -65,4 +65,4 @@ scroll, the dark-mode hold, and every other `MOBILE-PWA-STANDARD.md` item.
 
 - MOBILE-no-select-callout: registered by the CEO review (D-41000), 30 Dec 2026 — row
   `docs/plans/rows/41000-MOBILE-no-select-callout.json`, `status: todo`, `syncedTo: D-41000`.
-- MOBILE-no-select-callout: in progress — DeepSeek · 0d4e — 2026-12-30 — branch agent/queue/mobile-no-select-callout
+- MOBILE-no-select-callout: done — 8b3dd12e56 — DeepSeek · 0d4e — 2026-12-30 — branch `agent/queue/mobile-no-select-callout`: shared `client/src/index.css` rule sets `-webkit-user-select: none; user-select: none; -webkit-touch-callout: none` on `button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary` and `.sw-landing :where(button, a, summary)`, leaving inputs, editable text and prose selectable; red-first pin in `server/mobilePwaAudit.test.ts` failed before (`rule` empty) and passes after (6/6); `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass and the built CSS carries the rule; phone readback pending deploy.
