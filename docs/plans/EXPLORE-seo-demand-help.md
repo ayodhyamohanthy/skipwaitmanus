@@ -45,4 +45,4 @@
 
 ## Status
 
-- EXPLORE-seo-demand-help: todo — registered by the CEO review D-81000; no implementation yet.
+- EXPLORE-seo-demand-help: in progress — DeepSeek · 9584 — 2026-12-30 — branch agent/queue/explore-seo-demand-help.
