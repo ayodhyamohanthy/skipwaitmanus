@@ -3,7 +3,7 @@
   "title": "No text selection or long-press callout on controls and rows: client/src/index.css has no user-select or -webkit-touch-callout declaration (only ::selection at :44), Tailwind select-none appears 34 times in 16 non-test files (mostly ui primitives; the shared components/ui/button.tsx has none), and across 246 <button and 234 <a openings most buttons, links, chips and rows let a phone long-press pop the selection and callout menu — add a shared rule for controls and rows while inputs and prose stay selectable, with red-first pins (D-41000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-41000",
   "dependsOn": [],
   "epic": "ROADMAP",
