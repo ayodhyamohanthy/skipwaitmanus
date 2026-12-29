@@ -209,6 +209,28 @@ describe("directory company SEO navigation", () => {
     expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
   });
 
+  // COMPANY-seo-no-source-empty (D-24000): an empty document with no careers source (109 of the 875 directory
+  // companies) has no check to retry - the honest no-source sentence and the route to ask for the company replace
+  // a retry that would only return the same empty document.
+  it("says we do not read the careers site and offers no retry when an empty document has no source", async () => {
+    const noSource = { ...documentFor(), state: "empty" as const, jobs: [], sources: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? noSource : { company })));
+    mount();
+    await screen.findByText("We don’t read Example Works’s careers site yet, so we can’t say which jobs are open.");
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.queryByText("No listed jobs were found in the latest careers-source check.")).toBeNull();
+  });
+
+  it("keeps the checked-source sentence and the retry when an empty board has a source", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
+  });
+
   it("cannot bleed a bootstrap or selected drawer into another company", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));
