@@ -26,7 +26,11 @@ const EMPLOYER_UNAVAILABLE = "Your employer tools are unavailable right now. Try
 const EMPLOYER_ACCESS_REQUIRED = "Employer access is required";
 const EMPLOYER_QUERY_MESSAGE = "Use only a query and location, up to 120 characters each.";
 
-const ACCOUNT_ROW = {
+type AccountFixture = {
+  id: number; userId: number; companyName: string; billingEmail: string; credits: number; budgetMonthlyUsdCents: number; creditDebt: number;
+  approvalStatus: "pending" | "approved" | "rejected" | "suspended" | "revoked"; decisionNote: string | null;
+};
+const ACCOUNT_ROW: AccountFixture = {
   id: 11,
   userId: 7,
   companyName: "Northwind Labs",
@@ -34,7 +38,7 @@ const ACCOUNT_ROW = {
   credits: 7,
   budgetMonthlyUsdCents: 50_000,
   creditDebt: 0,
-  approvalStatus: "approved" as const,
+  approvalStatus: "approved",
   decisionNote: null,
 };
 const EXPECTED_ACCOUNT = {
@@ -109,7 +113,7 @@ function makeApp(options: {
   paused?: boolean;
   employerToolsDep?: false;
   isEmployer?: boolean;
-  accountResult?: typeof ACCOUNT_ROW | undefined;
+  accountResult?: AccountFixture | undefined;
   accountError?: unknown;
   talentResult?: typeof TALENT_ROWS;
   talentError?: unknown;
@@ -440,8 +444,9 @@ describe("GET /api/agent/v1/employer/opportunities and spend-history (D-443 (2))
 describe("agent employer tools rate limit and person-only writes (D-443 (2))", () => {
   it("limits the employer read routes to 30 calls a minute per client with the agent rate-limit sentence", async () => {
     const app = makeApp();
-    for (let i = 0; i < 30; i += 1) expect((await talentRequest(app.app)).status).toBe(401);
-    const over = await talentRequest(app.app);
+    // Missing keys never reach the per-grant hourly cap, so the 31st refusal is the route's own 30/min limiter.
+    for (let i = 0; i < 30; i += 1) expect((await request(app.app).get("/api/agent/v1/employer/talent")).status).toBe(401);
+    const over = await request(app.app).get("/api/agent/v1/employer/talent");
     expect(over.status).toBe(429);
     expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
     expect(app.talent).not.toHaveBeenCalled();
