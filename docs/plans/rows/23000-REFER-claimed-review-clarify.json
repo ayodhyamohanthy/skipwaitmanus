@@ -3,7 +3,7 @@
   "title": "The released pre-accept anonymous question is unreachable on the claimed review page /referrer?request=<id> where the \"A referral request is waiting for you\" email lands: ClaimedReview mounts no PreAcceptQuestionPanel and GoalReferrer.tsx never posts /api/company-referrals/:id/claim, so currentClaimOf finds no claim event on the allocation deliverWaitingAskTx writes and the read answers unavailable — claim the pending request once when the claimed review opens and mount the panel in the decision column, with red-first tests (D-23000, D-4600, D-475, D-038-A, D-153, D-437, D-434, D-200, D-085)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-23000",
   "dependsOn": [],
   "epic": "ROADMAP",
