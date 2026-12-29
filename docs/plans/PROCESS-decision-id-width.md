@@ -58,4 +58,4 @@ the existing rule work for every lane.
 
 ## Status
 
-in progress — GPT-6 Codex · ea0d — 2026-12-29 — branch agent/queue/process-decision-id-width
+- PROCESS-decision-id-width: done — 81dc4fe814 — DeepSeek V4.1 Flash · 631c — 2026-12-29 — branch agent/queue/process-decision-id-width — both register guards now use the picker's `/^D-\d{3,}$/` width through one shared `expectDecisionId` assertion (D-004, D-9999, D-10000 accepted; D-10, D-10000x, xD-10000 rejected); reproduction on the `b014664f8e` register snapshot, three runs each: before the fix base 1379/1379, pending file assigned D-10000 1379/1380 and pending row assigned D-10000 1379/1380 (only the ID width assertion failed); after the fix base 1391/1391, pending file 1392/1392, pending row 1392/1392, all passing; `pnpm check`, `decision-id-assign.mjs --check`, `decision-id-check.mjs` and the four decisionId* suites (53 tests) pass; merged with origin/main 0469267314 (keeping the wider assertion over main's five-digit cap); required CI and live proof pending.
