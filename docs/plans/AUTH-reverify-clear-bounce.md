@@ -1,6 +1,6 @@
 # AUTH-reverify-clear-bounce: a bounced work email stays stale after the referrer home's Re-verify link succeeds
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-18000.md) · `agent/queue/auth-reverify-clear-bounce` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-20000.md) · `agent/queue/auth-reverify-clear-bounce` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer whose work email hard-bounced taps "Re-verify" on their home, gets the code, and verifies it. The page says verified again and the notice disappears, but their profile still carries the bounce marker, so the D-018 baseline's verified coverage, the company's available count and the waiting asks the hand-off tries to deliver all treat them as stale. They are still there, have just proved it, and nothing else in the product tells them.
 
@@ -56,8 +56,8 @@
 
 - Code on origin/main `2d2317cc28`: `server/db.ts:621,1962-1966,2406,2424,2470,2476-2495,2501-2519,2525-2555,3422,3708,4667,4786`; `shared/reverify.ts:35-53`; `server/referrerAvailability.ts:80-86`; `server/companyDirectory.ts:39-44`; `server/flowBaseline.ts:87-91`; `server/referrerEmploymentStore.ts:125-129`; `shared/referrerContinuity.ts:11`; `wrangler.jsonc:136`; `server/workEmailOtp.ts:365`; `server/workEmailReverifySweep.ts:131,142-144`; `server/referrerStepUpRoutes.ts:144,165,283`; `server/_core/otpLogin.ts:173`; `server/privateReferralRoutes.ts:1092`; `client/src/components/verify/verifyApi.ts:72-85`; `client/src/pages/goal/verify/GoalVerify.tsx:315,328`; `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:190-201,382`; `client/src/components/referrer-home/referrerData.ts:22,206,244,359,377`.
 - Fixture run: in-memory drizzle store over the real `server/db.ts` at origin/main `2d2317cc28`, 29 Dec 2026 — outputs in the table above.
-- Related rows and decisions: D-18000, D-494, D-529, D-724, D-794, D-840, D-174, D-064, D-153, D-437, D-434, D-200, D-085, D-515.
+- Related rows and decisions: D-20000, D-494, D-529, D-724, D-794, D-840, D-174, D-064, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
-- AUTH-reverify-clear-bounce: todo — registered by the CEO review D-18000; no implementation yet.
+- AUTH-reverify-clear-bounce: todo — registered by the CEO review D-20000; no implementation yet.
