@@ -80,7 +80,7 @@ export default function Ask() {
   })();
   const directoryCompany = slugCompany ?? urlCompany;
 
-  const composer = useAskComposer(directoryCompany);
+  const composer = useAskComposer(directoryCompany, { companyLookupPending: directory.isPending });
   const company = composer.discoveredCompany ? null : directoryCompany;
   // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
   const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
