@@ -217,6 +217,13 @@ import {
   agentAssistantActivityResponseSchema,
   agentAssistantRevokedResponseSchema,
   type AgentAssistantActivityEvent,
+  agentOpportunityPostSchema,
+  agentOpportunityRulesUpdateSchema,
+  agentOpportunityLastRulesResponseSchema,
+  agentOpportunityPostResponseSchema,
+  agentOpportunityRulesResponseSchema,
+  agentOpportunityRenewedResponseSchema,
+  agentOpportunityClosedResponseSchema,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -228,6 +235,9 @@ import {
 import { dismissBothRolesPromptForUser, readBothRolesPrompt, type BothRolesPromptStore } from "./bothRolesPrompt";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
+import { myOpportunitiesResponseSchema } from "../shared/companyOpportunities";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
+import { checkOpportunityAskRules, type UpdatePosterAskRulesResult } from "./opportunityAskRulesStore";
 import {
   pushPreferencesInputSchema,
   pushPreviewInputSchema,
@@ -1243,6 +1253,32 @@ export type SeekerAgentRouteDeps = {
     listTokens: (userId: number) => Promise<AssistantToken[]>;
     revokeToken: (userId: number, tokenId: number) => Promise<{ revoked: true; id: number }>;
     listActivity: (userId: number) => Promise<AgentAssistantActivityEvent[]>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the grant owner's own Opportunity Wall
+   * openings through the same `publishCompanyOpportunity`, `listMyCompanyOpportunities`,
+   * `renewCompanyOpportunity`, `closeCompanyOpportunity`, rules stores and `getVerifiedWorkEmailAccess`
+   * check the person's `/api/opportunities*` routes use, always on the grant owner's user id.
+   * Optional so an older caller answers 503 until wired.
+   */
+  opportunityWall?: {
+    verified: (userId: number) => Promise<{ workEmailDomain?: string | null } | undefined>;
+    listMine: (userId: number) => Promise<unknown[]>;
+    lastRules: (userId: number) => Promise<{ rules: OpportunityAskRules; rulesVersion: string } | null>;
+    publish: (userId: number, input: {
+      kind: "hiring_now" | "walk_in";
+      roleTitle: string;
+      targetRoleUrl?: string;
+      location?: string;
+      compensation?: string;
+      walkInAt?: Date;
+      walkInEndsAt?: Date;
+      showPosterFirstName?: boolean;
+    }) => Promise<unknown>;
+    saveRules: (opportunityId: number, rules: OpportunityAskRules) => Promise<string | null>;
+    updateRules: (userId: number, opportunityId: number, input: unknown) => Promise<UpdatePosterAskRulesResult>;
+    renew: (userId: number, opportunityId: number, nowMs: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
+    close: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
   };
   now?: () => number;
 };
@@ -5715,6 +5751,257 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-opportunity-wall-manage (D-443 (2), D-49500): the grant owner's own Opportunity Wall openings ----
+  // Same store functions, rules check, owner-only 404 and verified work-email check as the person's
+  // /api/opportunities* routes (`server/privateReferralRoutes.ts`), always on the grant owner's user id.
+  // Any live grant reads the owner's own openings and last rules; sharing a role, editing rules,
+  // renewing or closing needs the `send` scope and a verified work email. Audit events name only the
+  // action and outcome — never the role title, link, location, pay or company.
+  const opportunityWallLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const opportunityIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const opportunityWallWrite = async (res: Response, grant: GrantRow, action: string): Promise<NonNullable<SeekerAgentRouteDeps["opportunityWall"]> | null> => {
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.opportunityWallScope });
+      noStore(res).status(403).json({ error: AGENT_ERROR.opportunityWallScope });
+      return null;
+    }
+    const wall = deps.opportunityWall;
+    if (!wall) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return null;
+    }
+    try {
+      const access = await wall.verified(grant.userId);
+      if (!access?.workEmailDomain) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.opportunityWallVerifiedOnly });
+        noStore(res).status(403).json({ error: AGENT_ERROR.opportunityWallVerifiedOnly });
+        return null;
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return null;
+    }
+    return wall;
+  };
+
+  app.get("/api/agent/v1/opportunities/mine", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunities_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.opportunityWall) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+    try {
+      const opportunities = await deps.opportunityWall.listMine(grant.userId);
+      const view = myOpportunitiesResponseSchema.parse({ opportunities });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/opportunities/last-rules", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunities_last_rules_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.opportunityWall) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+    try {
+      const last = await deps.opportunityWall.lastRules(grant.userId);
+      const view = agentOpportunityLastRulesResponseSchema.parse(last ? { rules: last.rules, rulesVersion: last.rulesVersion } : { rules: [], rulesVersion: null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/opportunities", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunity_post";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const wall = await opportunityWallWrite(res, grant, action);
+    if (!wall) return;
+    const parsed = agentOpportunityPostSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+    }
+    const checked = checkOpportunityAskRules(parsed.data.rules);
+    if (!checked.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
+      return noStore(res).status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+    }
+    const parseDate = (value: string | undefined): Date | undefined | null => {
+      if (!value) return undefined;
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? null : date;
+    };
+    const walkInAt = parseDate(parsed.data.walkInAt);
+    const walkInEndsAt = parseDate(parsed.data.walkInEndsAt);
+    if (walkInAt === null || walkInEndsAt === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid walk-in dates" });
+      return noStore(res).status(400).json({ error: "Use valid walk-in dates" });
+    }
+    let opportunity: unknown;
+    try {
+      opportunity = await wall.publish(grant.userId, {
+        kind: parsed.data.kind,
+        roleTitle: parsed.data.roleTitle,
+        targetRoleUrl: parsed.data.targetRoleUrl,
+        location: parsed.data.location,
+        compensation: parsed.data.compensation,
+        walkInAt,
+        walkInEndsAt,
+        showPosterFirstName: parsed.data.showPosterFirstName === true,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (!message || message === "Database unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
+      return noStore(res).status(400).json({ error: message });
+    }
+    let posted = opportunity as Record<string, unknown>;
+    if (checked.rules.length > 0 && typeof posted.id === "number") {
+      try {
+        const rulesVersion = await wall.saveRules(posted.id, checked.rules);
+        posted = { ...posted, rules: checked.rules, rulesVersion };
+      } catch {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(500).json({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings." });
+      }
+    }
+    try {
+      const view = agentOpportunityPostResponseSchema.parse({ opportunity: posted });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/opportunities/:id/rules", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunity_rules_update";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const wall = await opportunityWallWrite(res, grant, action);
+    if (!wall) return;
+    const opportunityId = opportunityIdOf(req.params.id);
+    if (opportunityId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+    }
+    const parsed = agentOpportunityRulesUpdateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+    }
+    const checked = checkOpportunityAskRules(parsed.data.rules);
+    if (!checked.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
+      return noStore(res).status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+    }
+    try {
+      const result = await wall.updateRules(grant.userId, opportunityId, checked.rules);
+      if (result.status === "invalid") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
+        return noStore(res).status(400).json({ error: result.message, ruleIndex: result.ruleIndex });
+      }
+      if (result.status === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+      }
+      if (result.status === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      }
+      const view = agentOpportunityRulesResponseSchema.parse({ rules: result.rules, rulesVersion: result.rulesVersion });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/opportunities/:id/renew", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunity_renew";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const wall = await opportunityWallWrite(res, grant, action);
+    if (!wall) return;
+    const opportunityId = opportunityIdOf(req.params.id);
+    if (opportunityId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+    }
+    try {
+      const renewed = await wall.renew(grant.userId, opportunityId, nowMs());
+      if (!renewed) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+      }
+      const view = agentOpportunityRenewedResponseSchema.parse({
+        renewed: true,
+        id: renewed.id,
+        expiresAt: renewed.expiresAt instanceof Date ? renewed.expiresAt.toISOString() : String(renewed.expiresAt),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/opportunities/:id/close", opportunityWallLimit, async (req, res) => {
+    const action = "agent.opportunity_close";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const wall = await opportunityWallWrite(res, grant, action);
+    if (!wall) return;
+    const opportunityId = opportunityIdOf(req.params.id);
+    if (opportunityId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+    }
+    try {
+      const closed = await wall.close(grant.userId, opportunityId);
+      if (!closed) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+      }
+      const view = agentOpportunityClosedResponseSchema.parse({ closed: true, id: closed.id });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
     }
   });
 

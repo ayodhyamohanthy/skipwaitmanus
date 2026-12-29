@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
 import * as companySeoContract from "../shared/companySeo";
+import { SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS } from "../shared/sitemapChildren";
 // "/es" and "/pt-br" are prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing waves B + C).
 import { PUBLIC_PAGES, publicSnapshots } from "../scripts/prerender-public-pages";
 
@@ -45,7 +46,10 @@ describe("sitemap.xml function at runtime (D-545)", () => {
     expect(body).toContain("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
     expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
     expect(body).toContain("<loc>https://skipwait.me/sitemap-jobs.xml</loc>");
-    expect(body).toContain("<!-- live: pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, api=https://skipwait.me -->");
+    expect(body).toContain("<loc>https://skipwait.me/sitemap-jobs-2.xml</loc>");
+    expect(body.match(/<sitemap>/g)).toHaveLength(SITEMAP_CHILD_PATHS.length);
+    for (const child of SITEMAP_JOB_CHILD_PATHS) expect(body, child).toContain(`<loc>https://skipwait.me${child}</loc>`);
+    expect(body).toContain(`<!-- live: pages=/sitemap-pages.xml, jobs=${SITEMAP_JOB_CHILD_PATHS.join(",")}, api=https://skipwait.me -->`);
     expect(body).not.toContain("/jobs?job=");
     expect(body).not.toContain("<url>");
   });
@@ -59,6 +63,7 @@ describe("sitemap.xml function at runtime (D-545)", () => {
       const body = await response.text();
       expect(body).toContain("api=https://api.example.test");
       expect(body).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+      expect(body).toContain(`<loc>https://skipwait.me${SITEMAP_JOB_CHILD_PATHS[1]}</loc>`);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

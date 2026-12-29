@@ -8,7 +8,7 @@ import { jobFunctionSchema } from "../shared/jobFunctions";
 import { jobTitleTermPattern } from "../shared/jobTitleTerms";
 import { JOBS_RESULTS_V2, placeOnlyJobQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import * as storeModule from "./jobExplorerStore";
-import { registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
+import { JOB_SITEMAP_JSON_MAX_PAGE, registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
 import { splitTrailingLocation } from "./locationSearch";
 
 const identity = { account: { id: 7, openId: "workos_seeker" }, primaryEmail: { emailAddress: "seeker@example.com" } };
@@ -572,6 +572,24 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(response.body).toEqual({ total: 12, page: 0, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [{ id: 91, lastmod: "2026-12-11" }] });
     expect(response.headers["cache-control"]).toBe("public, max-age=3600");
     expect(sitemapPage).toHaveBeenCalledWith(0);
+  });
+
+  // JOBS-sitemap-split (D-60000): sitemapPage now reads the true eligible total (past the old
+  // 50,000 cap); the JSON route stays bounded to pages 0..JOB_SITEMAP_JSON_MAX_PAGE and 400s past it.
+  it("reports the true eligible total and keeps /api/jobs/sitemap bounded to its documented page range", async () => {
+    const sitemapPage = vi.fn(async (_page: number) => ({ total: 51_778, jobs: [] }));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ sitemapPage }), enabled: () => true });
+    const last = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE}`);
+    expect(last.status).toBe(200);
+    expect(last.body).toEqual({ total: 51_778, page: JOB_SITEMAP_JSON_MAX_PAGE, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [] });
+    expect(JOB_SITEMAP_JSON_MAX_PAGE).toBe(100);
+    const over = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE + 1}`);
+    expect(over.status).toBe(400);
+    expect(over.body).toEqual({ error: "Invalid sitemap page" });
+    expect((await request(app).get("/api/jobs/sitemap?page=-1")).status).toBe(400);
+    expect(sitemapPage).toHaveBeenCalledTimes(1);
+    expect(sitemapPage).toHaveBeenCalledWith(JOB_SITEMAP_JSON_MAX_PAGE);
   });
 
   it("keeps the sitemap path off the id route and reports a failed read as 503", async () => {
