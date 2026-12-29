@@ -124,4 +124,32 @@ describe("comprehensive mobile-PWA audit safeguards", () => {
     const motion = blockStart === -1 ? "" : css.slice(blockStart, css.indexOf("\n}", blockStart) + 2);
     expect(motion).toContain("transition: opacity var(--g-dur-hover)");
   });
+
+  it("MOBILE-touch-action-controls (D-80000; docs/MOBILE-PWA-STANDARD.md item 9): the shared touch-action rule covers every control row, and pinch-zoom stays available", () => {
+    const css = source("client/src/index.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const html = source("client/index.html");
+    const rule = css.match(/[^{}]*\{[^{}]*touch-action:\s*manipulation[^{}]*\}/)?.[0] ?? "";
+    const selector = rule.slice(0, rule.indexOf("{")).trim();
+    const selectors = selector.split(",").map((part) => part.trim());
+
+    // One shared rule turns off double-tap zoom on buttons, links, ARIA controls and summary rows.
+    expect(rule).not.toBe("");
+    for (const part of [
+      "button",
+      "a",
+      '[role="button"]',
+      '[role="link"]',
+      '[role="tab"]',
+      '[role="menuitem"]',
+      '[role="option"]',
+      "summary",
+    ]) {
+      expect(selectors).toContain(part);
+    }
+    // The landing scope is covered too.
+    expect(selector).toMatch(/\.sw-landing\s+:where\(button,\s*a,\s*summary\)/);
+    // Pinch-zoom for reading stays available: never user-scalable=no, never maximum-scale=1.
+    expect(html).not.toContain("user-scalable=no");
+    expect(html).not.toContain("maximum-scale=1");
+  });
 });

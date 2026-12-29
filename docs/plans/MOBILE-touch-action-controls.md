@@ -79,3 +79,4 @@ held D-048-dark-mode item), and any markup, copy or behaviour change.
 
 - MOBILE-touch-action-controls: registered by the CEO review (D-80000), 30 Dec 2026 — row
   `docs/plans/rows/80000-MOBILE-touch-action-controls.json`, `status: todo`, `syncedTo: D-80000`.
+- MOBILE-touch-action-controls: done — 1d893d41a3 — DeepSeek V4.1 Flash 1214 Free · b710 — 2026-12-30 — branch `agent/queue/mobile-touch-action-controls`: shared `client/src/index.css` rule extends `touch-action: manipulation` to `button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary` and `.sw-landing :where(button, a, summary)`; red-first pin in `server/mobilePwaAudit.test.ts` failed before (`expected [ 'button', 'a' ] to include '[role="button"]'`) and passes after (8/8); `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass and the built CSS carries the rule; phone readback pending deploy.
