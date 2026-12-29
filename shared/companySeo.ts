@@ -5,6 +5,7 @@ import { companySlugSchema, discoveredCompanySchema } from "./companies";
 import { publicDemandSchema, demandLine } from "./companyDemand";
 import { jobCatalogProviderSchema, jobLevelSchema, type JobCatalogProvider } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
+import { HOSTED_JOB_PLATFORMS } from "./referralUrl";
 
 export const COMPANY_SEO_ENABLED = true;
 export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
@@ -205,11 +206,46 @@ const documentShape = z.union([
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 /** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
 const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+/** COMPANY-greenhouse-apply-host: Greenhouse's own board hosts - canonical, regional (`job-boards.<region>`) and embed. */
+const GREENHOUSE_BOARD_HOST = /^(?:boards|job-boards(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?)\.greenhouse\.io$/i;
+const GREENHOUSE_REGIONAL_HOST = /^job-boards\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.greenhouse\.io$/i;
+
+/** The board's token and base path on a Greenhouse board URL (`https://job-boards.greenhouse.io/<token>`). */
+function greenhouseBoardPath(board: URL): { token: string; base: string } | null {
+  if (!GREENHOUSE_BOARD_HOST.test(board.hostname)) return null;
+  const base = board.pathname.replace(/\/$/, "");
+  if (!base.startsWith("/") || base.length < 2 || base.slice(1).includes("/")) return null;
+  return { token: base.slice(1), base };
+}
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's postings apply on a regional Greenhouse host under the same
+ * `/<token>` path, or through the embed job-app path whose `for` query is the board's own token. A lookalike host,
+ * another token's path or another token's embed stays rejected: never a suffix match on an arbitrary host.
+ */
+function withinGreenhouseBoard(apply: URL, board: URL): boolean {
+  const greenhouse = greenhouseBoardPath(board);
+  if (!greenhouse) return false;
+  const onBoardPath = (pathname: string) => pathname === greenhouse.base || pathname.startsWith(`${greenhouse.base}/`);
+  if (GREENHOUSE_REGIONAL_HOST.test(apply.hostname) && onBoardPath(apply.pathname)) return true;
+  return apply.hostname === "boards.greenhouse.io"
+    && apply.pathname === "/embed/job_app"
+    && apply.searchParams.get("for") === greenhouse.token;
+}
 function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (provider === "greenhouse" && withinGreenhouseBoard(apply, board)) return true;
   if (apply.origin !== board.origin) return false;
   const base = board.pathname.replace(/\/$/, "");
   const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
   if (onBoardPath(apply.pathname)) return true;
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in its display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs). Same host, same
+  // org segment, compared case-insensitively; every other provider keeps the exact path.
+  if (provider === "ashby") {
+    const lowerPath = apply.pathname.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) return true;
+  }
   if (provider !== "workday") return false;
   // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
   const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
@@ -221,8 +257,11 @@ function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): bool
  * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
  * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
  * a caller link: a posting on any other host is still rejected.
+ * COMPANY-greenhouse-apply-host: the same rule covers a Greenhouse board whose postings apply on the employer's own
+ * careers host (www.pinterestcareers.com). A Greenhouse host is shared by every employer, so it never counts as the
+ * employer's own host; the board-path rules accept only the board's own token there.
  */
-function phenomApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
+function payloadApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
   const counts = new Map<string, number>();
   for (const job of jobs) {
     const url = publicWebUrl(job.applyUrl);
@@ -236,6 +275,21 @@ function phenomApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
     if (count > bestCount) { best = host; bestCount = count; }
   });
   return best;
+}
+
+const hostedPlatformHost = (host: string) => HOSTED_JOB_PLATFORMS.some(platform => host === platform || host.endsWith(`.${platform}`));
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's employer apply host is the host most of its payload applies
+ * on (www.pinterestcareers.com), the same D-1277 rule phenom uses. It must be a real Greenhouse board and never a
+ * shared job platform (Greenhouse's own regional hosts, Workday, etc.) - those are shared by every employer - so the
+ * board's own token path and embed rules handle them.
+ */
+function employerApplyHostFor(provider: JobCatalogProvider, jobs: readonly { applyUrl: string }[], boards: readonly (URL | null)[]): string | null {
+  if (provider === "phenom") return payloadApplyHost(jobs);
+  if (provider !== "greenhouse" || !boards.some(board => board !== null && GREENHOUSE_BOARD_HOST.test(board.hostname))) return null;
+  const host = payloadApplyHost(jobs);
+  return host !== null && !hostedPlatformHost(host) ? host : null;
 }
 const payloadFits = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length <= COMPANY_SEO_MAX_BYTES;
 
@@ -286,16 +340,18 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
       if (!document.jobs.length || !document.sources.length || document.total === null || document.total < document.jobs.length
         || document.truncated !== (document.total > document.jobs.length)) issue("Ready requires sourced jobs and consistent known total/truncation");
     } else if (document.jobs.length || document.total !== 0 || document.truncated) issue("Healthy empty means exactly zero current jobs");
-    const phenomHosts = new Map<string, string | null>();
+    const payloadHosts = new Map<string, string | null>();
     for (const source of document.sources) {
-      if (source.provider === "phenom") phenomHosts.set(source.key, phenomApplyHost(document.jobs.filter(job => job.sourceKey === source.key)));
+      if (source.provider === "phenom" || source.provider === "greenhouse")
+        payloadHosts.set(source.key, employerApplyHostFor(source.provider, document.jobs.filter(job => job.sourceKey === source.key), [publicWebUrl(source.boardUrl)]));
     }
     for (const job of document.jobs) {
       const source = sources.get(job.sourceKey);
       if (!source) { issue("Every job must reference a checked public source"); continue; }
       const apply = publicWebUrl(job.applyUrl), board = publicWebUrl(source.boardUrl);
-      const onPhenomApplyHost = source.provider === "phenom" && apply !== null && apply.hostname === phenomHosts.get(source.key);
-      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board, source.provider) && !onPhenomApplyHost))
+      const onPayloadApplyHost = (source.provider === "phenom" || source.provider === "greenhouse")
+        && apply !== null && apply.hostname === payloadHosts.get(source.key);
+      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board, source.provider) && !onPayloadApplyHost))
         issue("Apply URL must stay on the employer domain or its checked board path");
       if (job.publishedAt !== null && Date.parse(job.publishedAt) > Date.parse(source.checkedAt)) issue("A listed job cannot be posted after its source check");
     }
@@ -362,9 +418,16 @@ export function companySeoMetadata(document: CompanySeoDocument, nowMs: number =
     title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
     canonicalUrl: null, robots: "noindex,follow" as const,
   };
+  // JOBS-refused-copy (owner, 28 Dec 2026): the meta description is the line a person reads in a search result before
+  // they click, so it must not promise a job list on a company page that has none to show. A "ready" document lists
+  // jobs and keeps the original sentence; an "empty" or "unavailable" one - a board we read and found empty, or a source
+  // we are refused or that has been retired - describes the referral instead, which is the thing that page does offer.
+  const description = document.state === "ready"
+    ? `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`
+    : `Ask verified ${document.name} employees for a private referral. Nothing is spent until one can see your request.`;
   return {
     title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
-    description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
+    description,
     canonicalUrl: companySeoCanonicalUrl(document.identity), robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };
 }

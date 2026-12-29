@@ -15,7 +15,7 @@ import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { signInPagePath } from "@shared/authReturnTo";
 import { createDevicePromptStorage, type DevicePromptStorage } from "./devicePromptStorage";
 
-/** D-510: browser-owned saved-account prompt on seeker surfaces; the switch stays off until release. */
+/** D-510: browser-owned saved-account prompt on seeker surfaces; DEVICE_AUTO_PROMPT_ENABLED is true (shared/deviceAutoPrompt.ts; false is the rollback). */
 export const GOOGLE_ONE_TAP_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 export const PASSKEY_PRESENT_KEY = "skipwait_passkey_present_v1";
 

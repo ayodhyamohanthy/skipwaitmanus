@@ -98,7 +98,7 @@ export function GoalPolicyPage({ path, screen, title, updated, draft, intro, sum
             </ul>
           </nav>
         ) : null}
-        <article className={`mt-8 ${BODY_TONE}`}>
+        <article className={`g-prose-hit mt-8 ${BODY_TONE}`}>
           {intro ? <p>{intro}</p> : null}
           {children}
           {footnote ? <p className="text-g-meta">{footnote}</p> : null}

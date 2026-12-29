@@ -55,7 +55,7 @@ export function LandingProofSections() {
             </div>
           </Reveal>
           <Reveal>
-            <p className="mt-8 text-g-small leading-[1.6] text-g-ink-3">Figures: Jobvite, &ldquo;4 Reasons to Invest in Employee Referrals&rdquo; - <a href={GOAL_LANDING_FIGURES_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">jobvite.com</a> - Employer-side averages, not a promise for any one person.</p>
+            <p className="mt-8 text-g-small leading-[1.6] text-g-ink-3">Figures: Jobvite, &ldquo;4 Reasons to Invest in Employee Referrals&rdquo; - <a href={GOAL_LANDING_FIGURES_HREF} target="_blank" rel="noopener noreferrer" className="g-hit gdesk:after:hidden underline underline-offset-2">jobvite.com</a> - Employer-side averages, not a promise for any one person.</p>
             <p className="mt-4 text-g-body font-semibold">{GOAL_LANDING_QUOTE}</p>
           </Reveal>
         </div>

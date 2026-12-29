@@ -278,6 +278,18 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => managed(snapshot({ companyDomain: "other.com" }))))).toBe(false);
   });
 
+  it("names the verdict's steps without changing the verdict", async () => {
+    const marks: Array<[string, number]> = [];
+    const mark = (name: string, ms: number) => { marks.push([name, ms]); };
+    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => managed(snapshot())), mark)).toBe(true);
+    // The employment read opens a transaction, so it is named first; a current work-code session then answers alone.
+    expect(marks.map(([name]) => name)).toEqual(["employment", "session-code"]);
+    expect(marks.every(([, ms]) => Number.isFinite(ms) && ms >= 0)).toBe(true);
+    marks.length = 0;
+    expect(await referrerSessionPasses(req, codeIdentity(oldEmail), gateDeps(async () => managed(snapshot())), mark)).toBe(false);
+    expect(marks[0][0]).toBe("employment");
+  });
+
   it("refuses an old work-code cookie after the move and accepts the current one", async () => {
     const cookieIdentity: GateIdentity = { account: { id: 7, openId: "user_personal" } };
     for (const [email, allowed] of [[oldEmail, false], [currentEmail, true]] as const) {

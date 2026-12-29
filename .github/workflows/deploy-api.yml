@@ -228,7 +228,11 @@ jobs:
     # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
     # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
     # the same question as any other and obeys the same answer.
-    if: needs.resolve-target.outputs.is_tip == 'true'
+    # DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): run 52268458836 built and shipped 66e0c00c5, the commit
+    # production was already serving, because the walk had fallen back to it past ten red commits. The resolver already
+    # says nothing is owed in that case; this makes the workflow act on it, before a build, a gate, or the reads either
+    # of them costs.
+    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -541,6 +545,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true
+
+      # DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): the reconcile listened for a completed Deploy API run and
+      # that event never arrives for a deploy this repo starts itself. Every automatic deploy comes from a catch-up or
+      # the reconcile through `gh workflow run`, so the run's triggering actor is the Actions bot, and a workflow_run
+      # caused by the bot's own token raises no run. Measured: the deploy that shipped bcb56a3a9 completed at
+      # 04:48:21Z and no reconcile run existed six minutes later, while the web stayed on 6576e1f92 and #6766's client
+      # retry went unserved. So the deploy raises the reconcile itself - an explicit dispatch is always honoured - and
+      # the reconcile still decides whether the web needs to move, by the same rule it applies on a CI completion.
+      - name: Raise the reconcile so the web follows this deploy
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-reconcile.yml --ref main
 
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'

@@ -5,12 +5,15 @@
 // by the unique indexes, so a lost race surfaces as a conflict, never a
 // half-written company. Timestamps come from the JS clock (invariant 5).
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { companies, companyDomains, profiles } from "../drizzle/schema";
+import { canonicalPeople, companies, companyDomains, profiles, users } from "../drizzle/schema";
 import { COMPANY_SLUG_PATTERN, deriveCompanyInitials, deriveCompanySlug, unmatchedWorkDomainsResponseSchema, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, type CompanyStatus, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
+import { isExternalReferrerDomain, isVerifiedReferrerProfile } from "../shared/flowBaseline";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { getAdminCompany } from "./companyDirectory";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
+import { operatorDomains } from "./flowBaseline";
 
 export class CompanyConflictError extends Error { constructor(message: string) { super(message); this.name = "CompanyConflictError"; } }
 export class CompanyNotFoundError extends Error { constructor() { super("This company could not be found"); this.name = "CompanyNotFoundError"; } }
@@ -92,6 +95,13 @@ export async function updateCompany(id: number, patch: AdminCompanyUpdate, now: 
 
 export type { UnmatchedWorkDomain } from "../shared/companies";
 type VerifiedWorkDomain = { domain: string | null; verifiedAt: Date | null };
+/** The report row plus the flags the flow-health verified-referrer rule reads (D-5100). */
+export type UnmatchedWorkDomainCandidate = VerifiedWorkDomain & {
+  bouncedAt?: Date | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+export type UnmatchedWorkDomainScope = { nowMs?: number; operatorDomains?: readonly string[] };
 type WorkDomainOwner = { domain: string; companyId: number; name: string; status: CompanyStatus; isPrimary: boolean };
 
 /**
@@ -112,10 +122,27 @@ export function planUnmatchedWorkDomains(verified: readonly VerifiedWorkDomain[]
     .sort((a, b) => b.verifiedReferrers - a.verifiedReferrers || a.domain.localeCompare(b.domain));
 }
 
+/** The one verified-referrer rule the flow-health coverage panels use (D-5100, D-018): fresh, not bounced, not suspended, external. */
+function isCountableVerifiedDomain(row: UnmatchedWorkDomainCandidate, nowMs: number, operator: readonly string[]): boolean {
+  const domain = row.domain?.trim().toLowerCase();
+  if (!domain) return false;
+  return isVerifiedReferrerProfile({
+    accountType: "referrer",
+    workEmailDomain: domain,
+    workEmailVerifiedAt: row.verifiedAt,
+    reverifyCurrent: isReferrerReverifyCurrent(row.verifiedAt, nowMs, row.bouncedAt ?? null),
+    userSuspended: row.userSuspended === true,
+    personSuspended: row.personSuspended === true,
+  }) && isExternalReferrerDomain(domain, operator);
+}
+
 /** A suffix is only an admin hint. A hidden or ambiguous closest owner never falls back to a broader one. */
-export function planUnmatchedWorkDomainReport(verified: readonly VerifiedWorkDomain[], ownership: readonly WorkDomainOwner[]): UnmatchedWorkDomainsResponse {
+export function planUnmatchedWorkDomainReport(verified: readonly UnmatchedWorkDomainCandidate[], ownership: readonly WorkDomainOwner[], scope: UnmatchedWorkDomainScope = {}): UnmatchedWorkDomainsResponse {
+  const nowMs = scope.nowMs ?? Date.now();
+  const operator = scope.operatorDomains ?? operatorDomains();
+  const counted = verified.filter(row => isCountableVerifiedDomain(row, nowMs, operator));
   const owned = ownership.map(row => ({ ...row, domain: row.domain.trim().toLowerCase() }));
-  const domains = planUnmatchedWorkDomains(verified, owned.map(row => row.domain)).map(row => {
+  const domains = planUnmatchedWorkDomains(counted, owned.map(row => row.domain)).map(row => {
     const matches = owned.filter(owner => row.domain.endsWith(`.${owner.domain}`)).sort((a, b) => b.domain.length - a.domain.length);
     const closest = matches[0];
     let suggestedCompany: UnmatchedWorkDomain["suggestedCompany"] = null;
@@ -126,7 +153,7 @@ export function planUnmatchedWorkDomainReport(verified: readonly VerifiedWorkDom
     }
     return { ...row, suggestedCompany };
   });
-  const secondaryDomainReferrers = verified.filter(row => {
+  const secondaryDomainReferrers = counted.filter(row => {
     if (!row.verifiedAt || !row.domain) return false;
     const owners = owned.filter(owner => owner.domain === row.domain?.trim().toLowerCase());
     return owners.length === 1 && owners[0]?.status === "listed" && !owners[0].isPrimary;
@@ -134,14 +161,18 @@ export function planUnmatchedWorkDomainReport(verified: readonly VerifiedWorkDom
   return unmatchedWorkDomainsResponseSchema.parse({ domains, secondaryDomainReferrers });
 }
 
-/** SELECT-only historical scope estimate. No profile identity, routing eligibility or delivery claim leaves this read. */
-export async function loadUnmatchedWorkDomainReport(): Promise<UnmatchedWorkDomainsResponse> {
+/** SELECT-only historical scope estimate using the page's verified-referrer rule (D-5100). No profile identity, routing eligibility or delivery claim leaves this read. */
+export async function loadUnmatchedWorkDomainReport(now: Date = new Date()): Promise<UnmatchedWorkDomainsResponse> {
   const db = await requireDb();
   const [verified, owned] = await Promise.all([
-    db.select({ domain: profiles.workEmailDomain, verifiedAt: profiles.workEmailVerifiedAt }).from(profiles).where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt))),
+    db.select({ domain: profiles.workEmailDomain, verifiedAt: profiles.workEmailVerifiedAt, bouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+      .from(profiles)
+      .innerJoin(users, eq(users.id, profiles.userId))
+      .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+      .where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt))),
     db.select({ domain: companyDomains.domain, companyId: companyDomains.companyId, isPrimary: companyDomains.isPrimary, name: companies.name, status: companies.status }).from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)),
   ]);
-  return planUnmatchedWorkDomainReport(verified, owned);
+  return planUnmatchedWorkDomainReport(verified, owned, { nowMs: now.getTime() });
 }
 
 export async function listUnmatchedWorkDomains(): Promise<UnmatchedWorkDomain[]> {

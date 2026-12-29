@@ -99,6 +99,12 @@ describe("D-090 ask-invite expiry sweep", () => {
       [7, "ask-invite:1:link-expired"],
       [8, "ask-invite:2:reservation-expired:seeker"],
     ].sort());
+    expect(store.rows(notifications).map(row => [row.userId, row.category]).sort()).toEqual([
+      [3, "referral"],
+      [3, "referral"],
+      [7, "status"],
+      [8, "status"],
+    ]);
     const activity = store.rows(operationalActivityLogs).filter(row => row.action === "ask_invite.expired");
     expect(activity).toHaveLength(4);
     expect(JSON.stringify(activity)).not.toMatch(/@|Avery|Riya|[0-9a-f]{64}/i);

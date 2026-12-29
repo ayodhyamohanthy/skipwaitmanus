@@ -127,6 +127,7 @@ export type PublicPage = {
 export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/terms", load: () => import("../client/src/pages/Terms") },
   { route: "/privacy", load: () => import("../client/src/pages/TrustPrivacy") },
+  { route: "/account-deletion", load: () => import("../client/src/pages/AccountDeletion") },
   { route: "/refunds", load: () => import("../client/src/pages/RefundPolicy") },
   { route: "/cancellations", load: () => import("../client/src/pages/CancellationPolicy") },
   { route: "/shipping", load: () => import("../client/src/pages/ShippingPolicy") },
@@ -259,7 +260,12 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .filter(item => item.hreflang !== "x-default" && item.path !== ssrPath)
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
-  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
+  // I18N-crawler-nav-own-language: this block is English in every locale and stays English on purpose.
+  // Its links go to English pages (policies, guides, company pages), so a Spanish label would promise a
+  // Spanish page and deliver an English one - worse than announcing it honestly. What it must not do is
+  // inherit the document's language: on /es and /pt-br that made a screen reader read ~45 English link
+  // labels with Spanish phonetics. lang="en" on the block is the own-language rule, not a missing translation.
+  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only" lang="en"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only" lang="en">${homeLinks(policyLinks)}</div>`;
   const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
@@ -479,7 +485,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/company/claim",
-      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral requests for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: referral requests answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered referral requests qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       route: "/circles",
@@ -558,7 +564,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/onboarding",
-      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your referral request), show your work and say where you can work.</p></main>`,
     },
     {
       route: "/profile",

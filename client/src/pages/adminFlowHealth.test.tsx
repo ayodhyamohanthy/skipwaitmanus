@@ -91,8 +91,8 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     expect(screen.getByText("beta.com")).toBeTruthy();
     expect(screen.getByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
     // Subscribers by plan and the excluded operator domain.
-    expect(screen.getByText("momentum").parentElement?.textContent).toMatch(/^momentum\s+2$/);
-    expect(screen.getByText("keep warm").parentElement?.textContent).toMatch(/^keep warm\s+1$/);
+    expect(screen.getByText("Momentum").parentElement?.textContent).toMatch(/^Momentum\s+2$/);
+    expect(screen.getByText("Keep warm").parentElement?.textContent).toMatch(/^Keep warm\s+1$/);
     // The excluded operator domain stays visible independently of the wordmark.
     expect(screen.getByText("skipwait.me").closest("li")?.textContent).toBe("skipwait.me");
     // Data quality is named, never a bare number.

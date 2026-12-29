@@ -687,7 +687,7 @@ export type AgentPaymentRouteOptions = {
   checkout?: () => AgentCheckoutRuntime;
 };
 
-/** Production wiring: real DB and existing banded checkout store; switch off until release. */
+/** Production wiring: real DB and existing banded checkout store; AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc; false is the rollback. */
 export function createAgentPaymentRouteDeps(getDatabase: () => Promise<Db | null>, options: AgentPaymentRouteOptions = {}): AgentPaymentRouteDeps {
   const database = async (): Promise<Db> => {
     const db = await getDatabase();

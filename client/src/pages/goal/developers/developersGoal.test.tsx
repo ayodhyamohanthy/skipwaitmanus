@@ -132,6 +132,19 @@ describe("goal /developers", () => {
     for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
   });
 
+  // DEVELOPERS-inline-links-target (D-9600, D-1193): the two inline links are 16 px tall on a phone;
+  // g-hit gives each a 44 px ::after hit area without changing the desktop boxes.
+  it("gives both inline links a 44 px phone hit area", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const assistants = screen.getByRole("link", { name: "Connected assistants" });
+    const consoleLink = screen.getByRole("link", { name: "developer console" });
+    expect(assistants.className).toContain("g-hit");
+    expect(consoleLink.className).toContain("g-hit");
+    expect(assistants.getAttribute("href")).toBe("/assistants");
+    expect(consoleLink.getAttribute("href")).toBe("/developer-console");
+  });
+
   // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and
   // screen-reader users need to reach it and hear what it is (axe scrollable-region-focusable).
   it("makes the sideways-scrolling quick-start code reachable by keyboard and names it", async () => {
@@ -324,5 +337,24 @@ describe("developer console: retained consumer contracts", () => {
     ]);
     expect(screen.queryByText("Credentials")).toBeNull();
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
+  });
+});
+
+// PUBLIC-frame-brand-target (D-13000, D-7000, D-1350, D-1368): the console header's brand home
+// link is 26px and the signed-in account link is a 20px line on a phone; g-hit and max-gdesk:py-3
+// give both a 44px phone target without changing the desktop boxes or the truncation.
+describe("developer console phone targets (D-13000)", () => {
+  it("gives the brand home link and the signed-in account link 44px phone targets", async () => {
+    renderConsole();
+    await screen.findByRole("list", { name: "Your apps" });
+    const brand = document.querySelector<HTMLAnchorElement>('header a[href="/developers"]');
+    expect(brand).toBeTruthy();
+    expect(brand?.textContent).toContain("developers");
+    expect(brand?.className.split(/\s+/)).toContain("g-hit");
+    const account = screen.getByRole("link", { name: "dev@example.test" });
+    expect(account.getAttribute("href")).toBe("/settings");
+    expect(account.className).toContain("max-gdesk:py-3");
+    expect(account.className).toContain("truncate");
+    expect(account.className).toContain("min-w-0");
   });
 });

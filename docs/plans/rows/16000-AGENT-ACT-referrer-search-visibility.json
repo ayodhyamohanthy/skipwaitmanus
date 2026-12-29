@@ -1,0 +1,26 @@
+{
+  "id": "AGENT-ACT-referrer-search-visibility",
+  "title": "An agent acting for a seeker can read their \"Let verified employees find me\" visibility (GET /api/referrer-search/visibility accepts the grant bearer) and answer its interests, but PUT /api/referrer-search/visibility refuses the agent with 403 \"An agent cannot change who can find you\" (server/referrerSearchRoutes.ts:285; test :249-256), no /api/agent/v1/referrer-search/visibility route exists (live 404), and no decision keeps the write person-only — add the agent read/update path (any live grant reads; send scope changes through the same store, schema and idempotency key), keep the person route unchanged, document it in llms.txt and llms-full.txt and pin both (D-16000, D-443, D-178, D-141, D-460, D-905, D-9995, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-16000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-referrer-search-visibility.md",
+  "lane": "agent-act-referrer-search-visibility",
+  "branch": "agent/queue/agent-act-referrer-search-visibility",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "shared/referrerSearch.ts",
+    "server/seekerAgentReferrerSearchVisibility.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-referrer-search-visibility.md",
+    "docs/plans/rows/16000-AGENT-ACT-referrer-search-visibility.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — a person's action with no agent path), 29 Dec 2026, origin/main 0417de221a; live reads on https://skipwait.me (API commit 8db69ddd45). Evidence: Settings -> Privacy -> \"Let verified employees find me\" (FindMeToggle mounted at client/src/pages/goal/settings/PrivacySection.tsx:57; FindMeOptIn.tsx:86-99) saves the approved profile snapshot and company exclusions through PUT /api/referrer-search/visibility (client/src/components/offers/referrerSearchApi.ts:28,147-150) using the strict referrerSearchVisibilityInputSchema (shared/referrerSearch.ts:45-53; policyVersion referrer-search-v1 at :11; store getReferrerSearchVisibility/setReferrerSearchVisibility at server/referrerSearch.ts:454-501). server/_core/index.ts:645-660 wires resolveAgentBearer into registerReferrerSearchRoutes; authorizeSeeker (server/referrerSearchRoutes.ts:178-186) accepts the D-141/D-443 grant bearer, GET /api/referrer-search/visibility (:271-279) and the interests routes (:301-355) work for an agent, but PUT visibility (:281-300) answers 403 at :285 \"An agent cannot change who can find you. Change this in your own settings.\", pinned by server/referrerSearchRoutes.test.ts:249-256. server/seekerAgentRoutes.ts has 159 /api/agent/v1/* routes and none is referrer-search/visibility/find-me. Live probes 29 Dec 2026 with a well-formed unknown swa_ bearer: GET /api/agent/v1/me 401 {\"error\":\"This agent key is not valid\"}; GET /api/referrer-search/visibility 401 {\"error\":\"This token is not valid. It may have been revoked.\"}; PUT /api/referrer-search/visibility same 401; GET /api/agent/v1/referrer-search/visibility 404 {\"error\":\"Not found\"}; GET /api/agent/v1/open-referrals 401 {\"error\":\"This agent key is not valid\"} (D-905 consent precedent); GET /api/health/ready 200 commitSha 8db69ddd45defef0150514f588a55a57a69c57ed; GET /llms.txt 73,622 bytes with no referrer-search, find me or Let verified employees find me. No decision keeps it person-only: docs/plans/REFERRER-search.md:35 says only a seeker's agent can list interests and accept one and never searches candidates for a referrer; llms.txt:51,67 and llms-full.txt:47,50 never mention it. Parallel consents are agent-changeable: D-905 AGENT-ACT-open-referrals POST /api/agent/v1/open-referrals/consent (send scope, server/seekerAgentRoutes.ts:2344-2378) and PUT /api/agent/v1/profile profileVisibility (shared/seekerAgents.ts:514). Not covered 29 Dec 2026 (rows and all open PR files checked): RSEARCH rows D-460 are done; open AGENT rows are AGENT-ACT-employer-tools and the giving-card/talent-consent CEO-review PRs #6491/#6415 (different files); open PRs touching referrerSearchRoutes.ts are #6521, #6473, #4886, none agent. Fix per packet docs/plans/AGENT-ACT-referrer-search-visibility.md: add GET (any live grant) and PUT (send scope) /api/agent/v1/referrer-search/visibility in server/seekerAgentRoutes.ts calling the same getReferrerSearchVisibility/setReferrerSearchVisibility store (wire dep in server/seekerAgentDeps.ts; shared response schemas and AGENT_ERROR sentences in shared/referrerSearch.ts and shared/seekerAgents.ts; audit outcome + consent boolean only; 404 either switch off; 409 conflict; 503 unavailable; 429 limiter); leave the person routes and their 403 unchanged; red-first server/seekerAgentReferrerSearchVisibility.test.ts; document both routes in client/public/llms.txt and client/public/llms-full.txt (D-9995 parity test scripts/llmsTxt.test.ts:1392-1419) and pin both. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/AGENT-ACT-referrer-search-visibility.md."
+}

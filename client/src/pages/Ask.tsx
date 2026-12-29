@@ -47,7 +47,7 @@ import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -80,7 +80,7 @@ export default function Ask() {
   })();
   const directoryCompany = slugCompany ?? urlCompany;
 
-  const composer = useAskComposer(directoryCompany);
+  const composer = useAskComposer(directoryCompany, { companyLookupPending: directory.isPending });
   const company = composer.discoveredCompany ? null : directoryCompany;
   // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
   const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
@@ -173,7 +173,7 @@ export default function Ask() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2">Put the link back</button></p>
+                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Put the link back</button></p>
                 )}
               </div>
             ) : null}
@@ -248,7 +248,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
   return (
     <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
       <div className="grid gap-2">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">01 · Official job posting</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">{isJobsListPreview(composer.jobLinkPreview) ? "01 · Jobs list" : "01 · Official job posting"}</p>
         <GoalField
           label={composer.linkOptional ? "Job link (optional)" : "Job link"}
           htmlFor={linkId}

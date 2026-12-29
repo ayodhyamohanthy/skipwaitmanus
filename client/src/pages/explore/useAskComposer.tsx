@@ -68,7 +68,7 @@ import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FI
 import { companyQueryFromLink, pickVerifiedDiscovered } from "./linkCompanyResolve";
 import { captureClientError } from "@/lib/sentry";
 import { fetchUniversalSearch } from "./universalSearch";
-import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
+import { domainBelongsToCompany, isSafePreview, jobLinkMismatch, jobLinkPrefillEnabled, linkHost, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 import { timeoutSignal } from "@/lib/abortSignals";
@@ -146,12 +146,12 @@ function readAskTopUpSelection(
   let value: unknown;
   try { value = JSON.parse(raw); } catch {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const parsed = askTopUpSelectionSchema.safeParse(value);
   if (!parsed.success) {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const saved = parsed.data;
   if (saved.userId !== userId || saved.savedAt > now + 60_000 || now - saved.savedAt > ASK_PREFILL_TTL_MS) {
@@ -334,7 +334,7 @@ export type AskComposer = {
   clearAfterClose(): void;
 };
 
-export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
+export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean; companyLookupPending?: boolean }): AskComposer {
   const { isLoaded, isSignedIn, userId, getToken, user: authUser } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const signInEmail = authUser?.primaryEmailAddress?.emailAddress ?? authUser?.emailAddresses?.[0]?.emailAddress ?? "";
@@ -596,14 +596,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
   }, [prefill, company, discoveredCompany]);
 
+  // D-45001: on a surface with a resolved company, a hosted /start link fills
+  // the door only when a safe preview names that company. The preview is for
+  // the hand-off link itself because the field is still empty while this decides.
+  const handoffPreviewNeeded = Boolean(startHandoff) && Boolean(company) && !discoveredCompany && !isAskPage;
+  const handoffPreviewState = useJobLinkPreview(handoffPreviewNeeded ? startHandoff?.targetUrl ?? "" : "", { enabled: handoffPreviewNeeded && jobLinkPrefillEnabled() });
+
   // Lowest fill precedence: the /start hand-off fills only the still-empty
-  // link, on /ask or where the link fits the resolved company. The account
+  // link. On /ask (no company) it fills as before. On a surface with a resolved
+  // company it fills only when the link belongs to that company by the D-094
+  // item 2 rule: the link's host is the company's own domain, or a safe preview
+  // names the company; a pending, unreachable or foreign preview leaves the
+  // field empty rather than filling a foreign posting (D-45001). The account
   // draft, the posted role and the sign-in/session prefill all outrank it.
   useEffect(() => {
     if (!startHandoff || discoveredCompany) return;
-    if (window.location.pathname !== "/ask" && !(company && jobLinkFitsCompany(startHandoff.targetUrl, company.domains))) return;
+    if (window.location.pathname === "/ask") { setUrl(current => current || startHandoff.targetUrl); return; }
+    if (!company) return;
+    const ownDomain = domainBelongsToCompany(linkHost(startHandoff.targetUrl), company.domains);
+    const preview = handoffPreviewState.preview;
+    const previewNamesCompany = preview !== null && isSafePreview(preview) && domainBelongsToCompany(preview.companyDomain, company.domains);
+    if (!ownDomain && !previewNamesCompany) return;
     setUrl(current => current || startHandoff.targetUrl);
-  }, [startHandoff, company, discoveredCompany]);
+  }, [startHandoff, company, discoveredCompany, handoffPreviewState.preview]);
 
   const resumeView: AskResume = resumeFile ? { name: resumeFile.name } : uploaded ? { name: uploaded.fileName } : setup?.resume ? { name: setup.resume.fileName } : null;
   const resumeDoc = uploaded ?? (resumeFile ? null : setup?.resume ?? null);
@@ -700,13 +715,13 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, discoverySelection, directoryCompany, isAskPage]);
 
-  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
+  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted, jobLinkPreview, previewState.pending || options?.companyLookupPending === true);
   const previewMismatch = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
@@ -1144,7 +1159,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!savedResume.ok) return;
     const selectionsSaved = saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, savedResume.doc, pickedWork);
     if (!selectionsSaved) {
-      setSendError("We could not save your selected resume or work. Your ask is still here. Try again.");
+      setSendError("We could not save your selected resume or work. Your referral request is still here. Try again.");
       return;
     }
     if (!saveAskPrefill({

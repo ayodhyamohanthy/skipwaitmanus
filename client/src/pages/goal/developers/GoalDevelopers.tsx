@@ -19,7 +19,7 @@ const QUICK_START = `curl ${MCP_ENDPOINT} \\
 
 const FACTS = [
   ["MCP connector", <>Add <code className="font-g-mono text-g-meta">{MCP_ENDPOINT}</code> in ChatGPT, Claude, Cursor or any MCP client. Sign in, approve, done.</>],
-  ["Personal tokens", <>Create one in <Link href="/assistants" className="text-g-ink underline underline-offset-[3px] hover:no-underline">Connected assistants</Link> for your own scripts and trackers. The MCP tools below stay the same; a grant key also reaches the REST surface (draft, send, withdraw, record progress, confirm the referral email, manage job alerts and answer your interested-in-you inbox) under the same grant limits.</>],
+  ["Personal tokens", <>Create one in <Link href="/assistants" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">Connected assistants</Link> for your own scripts and trackers. The MCP tools below stay the same; a grant key also reaches the REST surface (draft, send, withdraw, record progress, confirm the referral email, manage job alerts and answer your interested-in-you inbox) under the same grant limits.</>],
   ["Your approval", <>A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.</>],
 ] as const;
 
@@ -76,7 +76,7 @@ export default function GoalDevelopers() {
           <RuleList title="Same rules as people" items={SAME_RULES} />
           <RuleList title="Never possible" items={NEVER} />
         </div>
-        <p className="mt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Open platform:</span> any app, AI agent or MCP client (job trackers, assistants) can integrate. Register in the <Link href="/developer-console" className="text-g-ink underline underline-offset-[3px] hover:no-underline">developer console</Link> for a verified badge. Assistant access needs no plan: every account can connect; sends wait for your approval unless you turn on auto-send for that grant, and then stay inside the grant's limits.</p>
+        <p className="mt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Open platform:</span> any app, AI agent or MCP client (job trackers, assistants) can integrate. Register in the <Link href="/developer-console" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">developer console</Link> for a verified badge. Assistant access needs no plan: every account can connect; sends wait for your approval unless you turn on auto-send for that grant, and then stay inside the grant's limits.</p>
       </div>
     </GoalStaticFrame>
   );

@@ -1,0 +1,33 @@
+{
+  "id": "ALERTS-referrer-status-destination",
+  "title": "On /alerts every referrer-addressed notification written with category 'status' opens /requests — the seeker's My requests page — instead of the request: the D-038 decision reminders 'A referral request is waiting for your decision' (server/referralTimers.ts:48-60, shared/alertCopy.ts:144-148), 'Did you submit the referral?' (:63-67), the referrer transition notices (claim_lapse, allocation_lapse, referred_lapse, step_back, seeker_confirmed_referred, progress — server/db.ts:5183,5208,5238,5395,5444,5861 inserted with category 'status' at :5774), claim-invite expiry (db.ts:4095; askInviteSweep.ts:51-54 at :92,95), the referrer outcome-capture prompt (outcomeCapture.ts:72-75,104-109), the Find-candidates weekly note (referrerSearch.ts:1446) and the employment hand-back summary (referrerEmploymentHandBack.ts:228) are all category 'status', and GoalAlerts.destinationFor (client/src/pages/goal/alerts/GoalAlerts.tsx:86-87) sends every status alert to /requests whatever the reader's role — write referrer-addressed notifications with category 'referral' so a verified referrer opens /inbox (their request list), route the weekly-note kind to /referrer/find-candidates, and keep seeker status notices on /requests (D-6000, D-153, D-437, D-038, D-019(e), D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-referrer-status-destination.md",
+  "tier": 2,
+  "lane": "alerts-referrer-status-destination",
+  "branch": "agent/queue/alerts-referrer-status-destination",
+  "status": "done",
+  "syncedTo": "D-6000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/referralTimers.ts",
+    "server/db.ts",
+    "server/askInviteSweep.ts",
+    "server/outcomeCapture.ts",
+    "server/referrerSearch.ts",
+    "server/referrerEmploymentHandBack.ts",
+    "server/notificationRoutes.test.ts",
+    "server/db.referralTimers.test.ts",
+    "server/db.referralTimerLapses.test.ts",
+    "server/askInviteSweep.test.ts",
+    "server/outcomeCapture.test.ts",
+    "server/referrerSearch.test.ts",
+    "server/referrerEmploymentHandBack.test.ts",
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/pages/alerts.referrerRouting.test.tsx",
+    "docs/plans/ALERTS-referrer-status-destination.md",
+    "docs/plans/rows/6000-ALERTS-referrer-status-destination.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey — sign-in, review, accept), 28 Dec 2026, origin/main 0df35cc52. Evidence: /alerts (App.tsx:233-235; Alerts.tsx:3-6 lazy GoalAlerts) routes every alert by category in GoalAlerts.tsx:86-87 — status -> /requests, system -> /settings, referral/message -> verified ? /inbox : /requests — and openNotification at :111 calls go(destinationFor(item)). /requests is MyRequestsView (MyRequests.tsx:262): heading 'Get your referral requests answered.' (:157), GET /api/company-referrals/mine (the viewer's sent asks, :271), and with none 'No referral requests yet. / Pick a company, find a verified referrer, and write a referral request.' + 'Explore companies' -> /explore (:449); it has no referrer listing (the referrer's requests are /inbox per listCompanyReferralInboxByState db.ts:3910-3912 and /queue). Referrer-addressed notifications written with category 'status': referralTimers.ts:48-52 remindClaim and :55-60 remindAllocation (userId candidate.referrerId, kind ask_update, refId candidate.id, decisionReminderNotice 'A referral request is waiting for your decision' / 'After 48 hours it goes back to your colleagues.' at shared/alertCopy.ts:144-148) and :63-67 remindReferred 'Did you submit the referral?'; the transition insert db.ts:5774 (category 'status', kind transitionNotificationKind, refId) whose referrer recipients are claim_lapse :5183, allocation_lapse :5208, referred_lapse :5238, step_back :5395, seeker_confirmed_referred :5444 and progress :5861 (recipientId is the other participant); claim-invite expiry db.ts:4095 (link.claimedByUserId) and askInviteSweep.ts:51-54 writeInviteNotice (claimer calls :92,95; seeker calls :87,91); outcomeCapture.ts:72-75 lists both participants and :104-109 writes status + OUTCOME_CAPTURE_KIND + refId prompt.requestId for each; referrerSearch.ts:1446 weekly note (recipient filtered to accountType referrer at :1039-1053, kind referrer_search_weekly_note, no refId); referrerEmploymentHandBack.ts:228 employment_handback_summary to the referrer. Pinned test client/src/pages/alerts.referrerRouting.test.tsx:107-116 keeps status -> /requests under VERIFIED_ACCESS; referral/message cases :81-105 already expect /inbox. Not covered (28 Dec 2026, origin/main 0df35cc52, docs/decisions, docs/plans/rows and every open PR's files checked): no row, packet, decision or open PR names this routing; ALERTS-referrer-joins (0854), ALERTS-inline-buttons-target, ALERTS-jobs-return, ALERTS-save-signin-return, ALERTS-badge-error-overwrite and ALERTS-channels-* are other surfaces. Fix per packet docs/plans/ALERTS-referrer-status-destination.md: write every referrer-addressed notification with category 'referral' (keep kind, refId, eventKey, copy, recipient) — referralTimers.ts:52,60,66; db.ts:5774 derive input.notification.userId === current.jobSeekerId ? 'status' : 'referral'; db.ts:4095; askInviteSweep.ts:51-54 claimer referral / seeker status; outcomeCapture.ts:106 by candidate.role; referrerSearch.ts:1446; referrerEmploymentHandBack.ts:228 — while seeker notices stay 'status'; GoalAlerts.destinationFor keeps status -> /requests and adds kind 'referrer_search_weekly_note' -> /referrer/find-candidates; update the pin in alerts.referrerRouting.test.tsx:107-116 and add red-first cases (verified referrer referral reminder -> /inbox; weekly note -> /referrer/find-candidates; seeker status -> /requests) plus server category assertions in the named test files. No copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ALERTS-referrer-status-destination.md."
+}
