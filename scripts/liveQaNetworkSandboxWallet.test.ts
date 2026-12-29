@@ -19,7 +19,7 @@ type GuardRoute = {
 
 // The real runner, guard, proof checks, cleanup and release retry loop execute against controlled local I/O.
 // `free` is the demo seeker's monthly allowance; the sandbox create tops up the bucket under D-393/D-458.
-function runnerFixture({ free = 0, purchased = 0 } = {}) {
+function runnerFixture({ free = 0, purchased = 0, plan = "free" } = {}) {
   const writes: string[] = [];
   const response = (body: object, status = 200) => ({ status: () => status, json: async () => body });
   const launch = vi.fn(async () => ({
@@ -33,7 +33,7 @@ function runnerFixture({ free = 0, purchased = 0 } = {}) {
       const request = {
         get: async (url: string) => {
           if (url.endsWith("/api/trpc/auth.me")) return response({ result: { data: { json: { email: ACCOUNTS.seeker.email } } } });
-          if (url.endsWith("/api/credits/summary")) return response({ summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } });
+          if (url.endsWith("/api/credits/summary")) return response({ summary: { plan, monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } });
           if (url.endsWith("/api/companies/wipro")) return response({ company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } });
           if (url.endsWith("/api/company-referrals/mine")) return response({ requests: created ? [{ id: 91, status: withdrawn ? "withdrawn" : "pending", companyDomain: SANDBOX_COMPANY.domain, pitch: reasons.join("\n"), targetRoleUrl: SANDBOX_COMPANY.jobUrl }] : [] });
           if (url.endsWith("/api/credits/ledger")) return response({ entries: created ? [ledgerRow("topup"), ledgerRow("spend"), ...(withdrawn ? [ledgerRow("refund")] : [])] : [] });
@@ -108,5 +108,18 @@ describe("offline journey with an empty sandbox free bucket (D-393)", () => {
     expect(result.code).toBe(1);
     expect(result.summary.roles[1].routes).toContainEqual(expect.objectContaining({ route: "/ask", fails: ["Offline journey could not complete"], cleanedUp: true }));
     expect(f.writes).not.toContain("create");
+  });
+
+  // BUG-6790 (Refs #6790): the fixed demo seeker holds a D-393 Chargebee TEST-site banded plan (early_to_mid). The
+  // old free-only wallet contract refused the preflight (plan !== "free"), so prepare threw and the /ask offline
+  // journey reported only "Offline journey could not complete". The same consistent free cycle wallet under a
+  // demo-test plan now runs the offline send and cleanup; purchased credits still refuse.
+  it("runs the offline send when the demo seeker holds a D-393 TEST-site banded plan (BUG-6790)", async () => {
+    const f = runnerFixture({ plan: "early_to_mid", free: 2 });
+    const result = await f.run();
+    expect(result.code).toBe(0);
+    expect(result.summary.roles[1].routes).toContainEqual({ route: "/ask", width: 390, status: null, capture: "online-retry-sent-390.png", fails: [], requestId: 91, cleanedUp: true });
+    expect(f.writes.filter(write => write === "create")).toHaveLength(1);
+    expect(f.writes).toContain("/api/company-referrals/91/withdraw");
   });
 });
