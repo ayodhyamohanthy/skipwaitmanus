@@ -1,6 +1,6 @@
 # COMPANY-greenhouse-apply-host: the Greenhouse company pages say there are no jobs when the board applies on a regional host, the embed path or the employer's own careers host
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-14000.md) · `agent/queue/company-greenhouse-apply-host` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-15000.md) · `agent/queue/company-greenhouse-apply-host` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens `/explore/pinterest` (or `/explore/instacart`, `/explore/lyft`, `/explore/coupang`, `/explore/abbyy`, `/explore/gemini`, … — 23 Greenhouse employers) and reads "Jobs at Pinterest No jobs were returned by these checked careers sources." while the catalog holds Pinterest's 134 jobs, Lyft's 149, Instacart's 69, Coupang's 586 and 2,494 across the 78 empty pages. The page is also left out of the sitemap, because an empty document is not indexable.
 
@@ -47,8 +47,8 @@
 
 - Live reads 29 Dec 2026 (14:40–15:15 UTC): `GET https://skipwait.me/api/companies` (875 companies), `GET /api/company-seo/directory/<slug>` for all 875, `GET /api/companies/<slug>/jobs` (paged to the end), `GET /api/jobs/results?q=pinterest|instacart|lyft`, raw `GET /explore/pinterest`, `/explore/instacart`, `/explore/lyft`, `/explore/abbyy`, `/sitemap-pages.xml`.
 - Code on main `bc3ca7e19b`: `server/companySeoSources.ts:158,175,178-188,198,236,243-246,342,389-390`; `shared/companySeo.ts:205-218,225,289-299`; `server/companySeoSources.test.ts:10,34-44,186-192`; `shared/companySeo.test.ts:27,281-282`.
-- Related decisions and rows: D-14000, D-1279, D-1277, D-1291, D-430, D-452, D-437, D-153, D-434, D-200, D-085, D-515; rows COMPANY-phenom-jobs-empty, COMPANY-workday-seo-source, COMPANY-ashby-apply-path-case.
+- Related decisions and rows: D-15000, D-1279, D-1277, D-1291, D-430, D-452, D-437, D-153, D-434, D-200, D-085, D-515; rows COMPANY-phenom-jobs-empty, COMPANY-workday-seo-source, COMPANY-ashby-apply-path-case.
 
 ## Status
 
-- COMPANY-greenhouse-apply-host: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-14000.
+- COMPANY-greenhouse-apply-host: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-15000.

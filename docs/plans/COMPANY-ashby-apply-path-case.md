@@ -1,6 +1,6 @@
 # COMPANY-ashby-apply-path-case: the Ashby company pages say there are no jobs because the apply path is the org name in display case
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-14000.md) · `agent/queue/company-ashby-apply-path-case` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-15000.md) · `agent/queue/company-ashby-apply-path-case` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker opens `/explore/elevenlabs` (or any of 55 Ashby employers — Astro Mechanica, GetYourGuide, Snyk, Deepgram, Mapbox, Stepful, …) and reads "Jobs at ElevenLabs No jobs were returned by these checked careers sources." while the catalog holds ElevenLabs' 65 jobs and `GET /api/companies/elevenlabs/jobs` returns them. The page is also left out of the sitemap, because an empty document is not indexable.
 
@@ -41,8 +41,8 @@
 
 - Live reads 29 Dec 2026 (14:40–15:15 UTC): `GET https://skipwait.me/api/companies` (875 companies), `GET /api/company-seo/directory/<slug>` for all 875, `GET /api/companies/<slug>/jobs` (paged to the end for the 78), `GET /api/jobs/results?q=elevenlabs`, raw `GET /explore/elevenlabs`, `/explore/abbyy`, `/sitemap-pages.xml`.
 - Code on main `bc3ca7e19b`: `server/companySeoSources.ts:158-159,175,178-188,198,236,243-246,342,389-390`; `shared/companySeo.ts:205-218,225,289-299`; `server/companySeoSources.test.ts:10,34-44,186-192,195`; `shared/companySeo.test.ts:27,281-282`.
-- Related decisions and rows: D-14000, D-1279, D-1277, D-1291, D-430, D-452, D-437, D-153, D-434, D-200, D-085, D-515; rows COMPANY-phenom-jobs-empty, COMPANY-workday-seo-source.
+- Related decisions and rows: D-15000, D-1279, D-1277, D-1291, D-430, D-452, D-437, D-153, D-434, D-200, D-085, D-515; rows COMPANY-phenom-jobs-empty, COMPANY-workday-seo-source.
 
 ## Status
 
-- COMPANY-ashby-apply-path-case: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-14000.
+- COMPANY-ashby-apply-path-case: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-15000.
