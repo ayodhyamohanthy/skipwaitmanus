@@ -25,6 +25,7 @@ const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const deployTarget = process.env.DEPLOY_TARGET || "api";
+export const MAX_CONSECUTIVE_WEB_FAILURES = 4;
 const healthUrl = process.env.SKIPWAIT_HEALTH_URL || "https://skipwait.me/api/health";
 const webUrl = process.env.SKIPWAIT_WEB_URL || "https://skipwait.me/";
 const workflow = process.env.DEPLOY_WORKFLOW || (deployTarget === "web" ? "deploy-pages.yml" : "deploy-api.yml");
@@ -169,6 +170,23 @@ async function webDeployAlreadyHandled(sha, now) {
   const all = runs.workflow_runs ?? [];
   const queue = deployQueueBlocked(all, now);
   if (queue.blocked) return queue.reason;
+  // DEPLOY-web-reconcile-bounded (29 Dec 2026): the half-hour guard below bounds one target; this bounds the chain.
+  // Same shape as the deploy re-arm (scripts/rearmFailedWebDeploy.mjs): a streak of consecutive failed Deploy Web
+  // runs since the last success stops the reconcile dispatching again, so a target the web cannot reach costs a
+  // bounded number of runs and then waits for a person instead of retrying forever on every reconcile tick.
+  const streak = [...all]
+    .filter(run => run?.status === "completed")
+    .sort((a, b) => (Date.parse(b?.created_at ?? "") || 0) - (Date.parse(a?.created_at ?? "") || 0));
+  let failures = 0;
+  for (const run of streak) {
+    const conclusion = String(run?.conclusion ?? "");
+    if (conclusion === "success") break;
+    if (conclusion === "cancelled" || conclusion === "skipped") continue;
+    failures += 1;
+  }
+  if (failures >= MAX_CONSECUTIVE_WEB_FAILURES) {
+    return `${failures} Deploy Web runs have failed since the last success and the limit is ${MAX_CONSECUTIVE_WEB_FAILURES}; leaving it to a person`;
+  }
   const failedRecently = all.some(run => {
     if (run.head_sha !== sha || run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");

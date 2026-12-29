@@ -289,7 +289,12 @@ describe("the catch-up workflow", () => {
     const catchUp = workflowText("deploy-api-catch-up.yml");
     expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
     const reconcile = workflowText("deploy-reconcile.yml");
-    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    // DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so a reconcile that waited only for a CI
+    // completion never heard about the thing that moves the API. On 29 Dec 2026 the API shipped 506311f1c at 00:04Z
+    // and the web stayed on 3f6b3cc5c until a person dispatched it. Reconcile now also fires on a completed Deploy API
+    // run - and it still decides first: the dispatch is gated on the queue guard and the failure bound, never
+    // unconditional, which is what this assertion is about.
+    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI", "Deploy API \(Cloudflare Containers\)"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
   });
   it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
     // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
