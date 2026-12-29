@@ -92,11 +92,11 @@ export const BANDED_OPEN_REQUESTS: Readonly<Record<PlanFamilyId, number>> = {
 
 /**
  * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
- * level including Executive, no carry-forward. D-079's card check is built
- * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
- * (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is
- * required today. Flip this with that switch; shared/planFamily.test.ts fails
- * if the two disagree.
+ * level including Executive, no carry-forward. D-079's card check is live in
+ * production: FREE_CREDITS_REQUIRE_CARD_VALIDATION is "true" in wrangler.jsonc
+ * since RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026), matching
+ * FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD below; .env.example keeps it false as
+ * the rollback. shared/planFamily.test.ts fails if the two disagree.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
 export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
