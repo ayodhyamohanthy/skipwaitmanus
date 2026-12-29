@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/SUPPLY-kit-panel-reading-truth.md",
   "lane": "supply-kit-panel-reading-truth",
-  "branch": "agent/queue/supply-kit-panel-reading-truth",
+  "branch": "agent/queue/supply-kit-panel-reading-truth-20261230",
   "owns": [
     "docs/SUPPLY_SPRINT.md",
     "scripts/supplyKitContract.test.ts",
