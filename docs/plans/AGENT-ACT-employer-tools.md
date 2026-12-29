@@ -167,3 +167,4 @@ environment key, and any change to the person routes or contracts.
 
 - Registered by CEO review (D-PENDING), 22 Dec 2026, main `6bc9aa234`; build pending.
 - AGENT-ACT-employer-tools: in progress — ZCode DeepSeek · 6f0f — 2026-12-29 — branch agent/queue/agent-act-employer-tools
+- AGENT-ACT-employer-tools: done — a035e73b71 — DeepSeek · 8f25 — 2026-12-29 — branch agent/queue/agent-act-employer-tools — takeover from ZCode DeepSeek · 6f0f: the agent employer read routes (GET /api/agent/v1/employer/account, /employer/talent, /employer/opportunities, /employer/spend-history), strict schemas and AGENT_ERROR sentences, the employerTools dep and 22 red-first tests in server/seekerAgentEmployerTools.test.ts are on the branch and green; client/public/llms.txt and llms-full.txt carry the routes, acting sentence and rules, pinned in scripts/llmsTxt.test.ts (86 tests); pnpm check, design-token-audit, migration lint, deploy-trigger check and pnpm build pass.
