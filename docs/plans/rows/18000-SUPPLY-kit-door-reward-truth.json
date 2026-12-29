@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "supply-kit-door-reward-truth",
   "branch": "agent/queue/supply-kit-door-reward-truth",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-18000",
   "dependsOn": [],
   "epic": "ROADMAP",
