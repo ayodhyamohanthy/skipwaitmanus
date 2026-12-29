@@ -526,6 +526,13 @@ jobs:
         # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
         if: ${{ steps.build.outcome == 'success' }}
         run: node scripts/check-company-critical-css.mjs
+      # PERF-route-chunk-graph: the guard walks the built manifest, and the unit shards have no build, so it runs
+      # here on the graph this job just produced. A shared module gaining an import that pulls a landing copy deck
+      # into every route is invisible to the declaration tests in scripts/routePreload.test.ts; this is the test
+      # that sees the graph.
+      - name: No route reaches a landing copy deck
+        if: ${{ steps.build.outcome == 'success' }}
+        run: pnpm vitest run scripts/routeChunkGraph.test.ts
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
