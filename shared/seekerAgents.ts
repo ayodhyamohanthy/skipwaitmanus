@@ -1011,6 +1011,38 @@ export const agentEmployerOpportunitiesResponseSchema = z.strictObject({ opportu
 export type AgentEmployerOpportunitiesResponse = z.infer<typeof agentEmployerOpportunitiesResponseSchema>;
 
 /**
+ * D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the body an agent sends to post the grant
+ * owner's own urgent (hiring_now) role — only the four fields the person's /employer/opportunities
+ * form sends. Every semantic rule (company domain, link ownership, approval, the D-022 posting
+ * allowance and the expiry clock) stays single-sourced in `readEmployerPosting` and
+ * `publishEmployerOpportunity`.
+ */
+export const agentEmployerOpportunityPostSchema = z.strictObject({
+  roleTitle: z.string().trim().min(1).max(180),
+  targetRoleUrl: z.string().trim().min(1).max(2048),
+  location: z.string().trim().max(180).optional(),
+  compensation: z.string().trim().max(80).optional(),
+});
+export type AgentEmployerOpportunityPostInput = z.infer<typeof agentEmployerOpportunityPostSchema>;
+
+/**
+ * D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the posted opportunity the agent route
+ * returns — the same `{ opportunity }` shape the person's `POST /api/employer/opportunities`
+ * answers (public row fields only, never an owner id, link or review field).
+ */
+export const agentEmployerOpportunityPostResponseSchema = z.strictObject({
+  opportunity: z.strictObject({
+    id: z.number().int().positive(),
+    companyDomain: z.string(),
+    kind: z.literal("hiring_now"),
+    roleTitle: z.string(),
+    location: z.string().nullable(),
+    compensation: z.string().nullable(),
+  }),
+});
+export type AgentEmployerOpportunityPostResponse = z.infer<typeof agentEmployerOpportunityPostResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
  * route returns it — the same rows `listEmployerSpendHistory` returns for the person's
  * `GET /api/employer/spend-history` (kind-specific fields and ISO dates), never another account's rows.
@@ -1425,6 +1457,12 @@ export const AGENT_ERROR = {
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): changing the person's "Let verified employees find me" visibility needs the `send` scope. */
+  referrerSearchVisibilityScope: "This agent cannot change who can find you",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the same idempotency key was already used for different visibility settings. */
+  referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
+  referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
@@ -1517,6 +1555,12 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): posting the grant owner's own urgent role needs the `send` scope. */
+  employerPostScope: "Posting a role needs the send scope.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the role body is not the strict four-field shape. */
+  employerPostInvalid: "Check the role title and role link and try again.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
+  employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
 } as const;
 
 /**

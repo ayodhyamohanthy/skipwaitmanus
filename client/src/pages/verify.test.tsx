@@ -35,6 +35,9 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    // REFER-home-reverify-context (D-33000): the company step reads the signed-in account's own work domain from
+    // the existing access read when no listed company is selected (not an action, like the directory read).
+    if (path === "/api/company-referrals/access") return asResponse(ok({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
