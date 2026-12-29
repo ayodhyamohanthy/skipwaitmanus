@@ -13,6 +13,7 @@
   "owns": [
     "client/src/pages/explore/CompanySeoDirectory.tsx",
     "client/src/pages/companySeo.test.tsx",
+    "e2e/company-seo.e2e.ts",
     "docs/plans/EXPLORE-empty-source-copy.md",
     "docs/plans/rows/31750-EXPLORE-empty-source-copy.json"
   ],
