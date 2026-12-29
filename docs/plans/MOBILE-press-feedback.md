@@ -69,5 +69,4 @@ itself, the dark-mode hold, and every other `MOBILE-PWA-STANDARD.md` item.
 
 ## Status
 
-- MOBILE-press-feedback: registered by the CEO review (D-34000), 30 Dec 2026 — row
-  `docs/plans/rows/34000-MOBILE-press-feedback.json`, `status: todo`, `syncedTo: D-34000`.
+- MOBILE-press-feedback: in progress — ZCode DeepSeek Flash · 4638 — 2026-12-30 — branch agent/queue/mobile-press-feedback.
