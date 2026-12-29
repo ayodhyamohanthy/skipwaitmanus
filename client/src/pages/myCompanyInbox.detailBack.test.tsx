@@ -23,8 +23,8 @@ const { navigate, getToken, authState, accessState } = vi.hoisted(() => ({
   },
   // Wouter's navigate: a push adds one entry, replace rewrites the current entry and its state.
   navigate: vi.fn((to: string, options?: { replace?: boolean; state?: unknown }) => {
-    if (options?.replace) window.history.replaceState(options.state ?? null, "", to);
-    else window.history.pushState(options.state ?? null, "", to);
+    if (options?.replace) window.history.replaceState(options?.state ?? null, "", to);
+    else window.history.pushState(options?.state ?? null, "", to);
   }),
   getToken: vi.fn().mockResolvedValue("quillmint-test-token"),
 }));
@@ -184,7 +184,7 @@ describe("referral queue detail back (REFER-queue-detail-back)", () => {
     await waitFor(() => expect(screen.queryByTestId("goal-detail-pane")).toBeNull());
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Referral queue" })).toBeTruthy();
-    await waitFor(() => expect(rowButton).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(rowButton));
   });
 
   it("the phone back control dismisses the detail in place without history.back or a document load", async () => {
@@ -202,7 +202,7 @@ describe("referral queue detail back (REFER-queue-detail-back)", () => {
     expect(window.history.length).toBe(before + 1);
     expect(currentUrl()).toBe("/queue");
     expect(historyFlag()).toBe(true);
-    await waitFor(() => expect(rows[0]).toHaveFocus());
+    await waitFor(() => expect(document.activeElement).toBe(rows[0]));
   });
 
   it("opens a direct /queue?request=<id> entry without pushing and its back control returns to /queue", async () => {
