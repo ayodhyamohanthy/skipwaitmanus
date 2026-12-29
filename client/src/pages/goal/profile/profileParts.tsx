@@ -4,7 +4,6 @@
 // are mirrored here in behaviour, not styling: the same API bodies, the same
 // limits and the same per-piece visibility words.
 import * as Dialog from "@radix-ui/react-dialog";
-import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { CircleAlert, ExternalLink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GoalButton, GoalIconButton } from "@/components/goal";

@@ -10,7 +10,6 @@
 // A bottom sheet over a scrim, on a layer above the phone ask drawer (z-50) and the cookie bar (z-60). It does not
 // grab the keyboard on open: focus lands on the sheet itself; Escape, the scrim and "Not now" close it.
 import * as Dialog from "@radix-ui/react-dialog";
-import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -116,7 +115,6 @@ export function BothRolesSheet({ open, onClose, fetchToken }: { open: boolean; o
 
   // The code field takes focus as it mounts (autoFocus); the verified state focuses its one action.
   useEffect(() => { if (step === "done") doneRef.current?.focus(); }, [step]);
-  useSheetBackClose(open, () => onClose(step === "done" ? "verified" : "dismissed"));
 
   const sendCode = async () => {
     if (busy) return;

@@ -62,9 +62,6 @@ beforeEach(() => {
   authState.isSignedIn = true;
   track.mockReset();
   sessionStorage.clear();
-  // The composer's page keeps ?company=<slug> while a sheet closes over it; the sheet's Back-close
-  // hook consumes its own history entry, so the page's popstate reader must see the drawer's URL.
-  window.history.replaceState(null, "", "/explore?company=wipro");
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

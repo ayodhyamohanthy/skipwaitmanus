@@ -4,7 +4,6 @@
 // after that preview. The consent box starts unticked and disabled and unticks when the
 // selection changes. The switch ships off: no fetch, no UI.
 import * as Dialog from "@radix-ui/react-dialog";
-import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GoalButton, GoalErrorState, GoalFieldError, useOnlineStatus } from "@/components/goal";
@@ -409,7 +408,6 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
   const [editorOpen, setEditorOpen] = useState(false);
   useSheetBackClose(editorOpen, () => setEditorOpen(false));
   const [notice, setNotice] = useState("");
-  useSheetBackClose(editorOpen, () => setEditorOpen(false));
 
   const stateQuery = useQuery({
     queryKey: ["open-referrals", "state"],
