@@ -50,7 +50,7 @@ import {
 describe("SEARCH_TRY_CHIPS (D-477, D-758)", () => {
   it("carries the preset destination for each chip", () => {
     expect(SEARCH_TRY_CHIPS).toEqual([
-      { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
+      { label: "Razorpay", query: "Razorpay", location: "", href: "/explore?q=Razorpay" },
       { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
       { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
       { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
