@@ -382,7 +382,23 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.empty}` })).toBeVisible();
   // EXPLORE-empty-source-copy (D-31750): the empty fixture has no source (sources: []), so the hydrated page keeps
   // the server-rendered no-source sentence and offers no dead Retry.
-  await expect(page.getByText(`We can’t read ${names.empty}’s job list yet. Its jobs may be on its own careers site.`)).toBeVisible();
+  // HARNESS-empty-door-diagnosis (30 Dec 2026): a red shard that says only "element(s) not found" cannot say
+  // whether the door answered unavailable, timed out, or rendered another sentence - which is what cost a night.
+  // The failure message now carries the read's status, its timing and which sentences are on the page.
+  const noSourceSentence = page.getByText(`We can’t read ${names.empty}’s job list yet. Its jobs may be on its own careers site.`);
+  const unavailableSentence = page.getByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+  const seoRead = await page.evaluate(async (slug: string) => {
+    const started = performance.now();
+    try {
+      const response = await fetch(`/api/company-seo/directory/${slug}`, { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as { state?: string; reason?: string | null } | null;
+      return { status: response.status, ms: Math.round(performance.now() - started), state: body?.state ?? null, reason: body?.reason ?? null };
+    } catch (error) {
+      return { status: null, ms: Math.round(performance.now() - started), state: null, reason: error instanceof Error ? error.message : String(error) };
+    }
+  }, slugs.empty);
+  const rendered = { noSource: await noSourceSentence.count(), unavailable: await unavailableSentence.count() };
+  await expect(noSourceSentence, `empty door read ${JSON.stringify(seoRead)} and rendered ${JSON.stringify(rendered)}`).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry careers check" })).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
