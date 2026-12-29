@@ -89,7 +89,7 @@ type ProviderReceiptRead = {
   bandedInvoiceIds?: string[];
   unusableInvoiceIds: string[];
   /** Fulfilled banded checkout intents (and pack rows) stamped with another site than the one this check reads. */
-  siteMismatches?: { id: number; kind: "pack" | "plan" | "referral"; site: "test" | "live"; checkoutIntentId: string }[];
+  siteMismatches?: { id: number; kind: "pack" | "plan" | "referral"; site: "test" | "live"; checkoutIntentId: string; paid?: boolean }[];
   /** MONEY-check-billing-site-stamp (D-1307): Chargebee pack rows grouped by their billing-site stamp. */
   packSiteStamps?: { test: number; live: number; unknown: number };
   /** Fulfilled banded plan intents with no successful provider payment for the subscription. */
@@ -606,6 +606,9 @@ export async function countWebhookUnauthorizedSince(since: Date): Promise<number
 }
 
 const PACK_PAID_ACTIONS = [PAID_EVIDENCE_ACTION, "billing.payment_amount_mismatch"];
+/** MONEY-check-test-stamped: reconciliation reasons that mean money may have been captured
+ *  and withheld from credit. A row carrying one of these is never quiet, whatever its site stamp says. */
+const PACK_HELD_REASONS: readonly string[] = ["checkout_amount_mismatch", "provider_page_mismatch", "provider_page_incomplete", "reconciliation_rejected", "refund_not_full_before_credit", "refund_of_uncredited_payment"];
 const packPaidEvidenceSchema = z.object({
   paidAmount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   paidCurrency: z.string().regex(/^[a-zA-Z]{3}$/).transform(value => value.toUpperCase()),
@@ -657,6 +660,11 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
       gte(paymentFulfillments.creditedAt, since),
       ...(invoiceIds.length ? [inArray(paymentFulfillments.providerInvoiceId, invoiceIds)] : []),
       ...(recentPaymentIds.length ? [inArray(paymentFulfillments.id, recentPaymentIds)] : []),
+      // MONEY-check-test-stamped: a TEST-stamped row is only quiet when this check can prove it
+      // never moved money, and it cannot prove that about a row it never reads. So the rows the owner is complaining
+      // about - test-stamped, created in this window, never credited - have to be read to be classified. They are
+      // site mismatches, never receipts: the branch below continues before any receipt is built.
+      ...(configuredSite === "live" ? [and(eq(paymentFulfillments.billingSite, "test"), gte(paymentFulfillments.createdAt, since))] : []),
     ))).orderBy(asc(paymentFulfillments.id)).limit(RECEIPT_RECON_BATCH + 1);
   assertComplete(payments.length);
   // Include older evidence for a pack credited by an administrator only recently.
@@ -680,7 +688,15 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
     // across sites or counted as a receipt here; it is a site-mismatch finding. An unstamped row is
     // compared as today and reported as unknown in the coverage line.
     if (payment.billingSite && payment.billingSite !== configuredSite) {
-      siteMismatches.push({ id: payment.id, kind: "pack", site: payment.billingSite, checkoutIntentId: payment.checkoutIntentId ?? "" });
+      // MONEY-check-test-stamped: a test-stamped row is quiet only when this check can prove nothing moved. A credit,
+      // our own paid evidence, a provider invoice this check sees paid, or a held reconciliation reason each keep it a
+      // finding; an abandoned demo checkout carries none of them and becomes a coverage line.
+      // MONEY-check-test-stamped: a credited row moved money; so did a row whose invoice this check sees paid on the
+      // provider account, one with our own paid-evidence record, and one held with a reason that means money may have
+      // been captured. Anything else is provably uncharged and is a coverage line, not a finding.
+      const paidOnProvider = payment.providerInvoiceId !== null && invoiceIds.includes(payment.providerInvoiceId);
+      const paid = payment.creditedAt !== null || evidenceByPayment.has(String(payment.id)) || paidOnProvider || PACK_HELD_REASONS.includes(payment.reconciliationReason ?? "");
+      siteMismatches.push({ id: payment.id, kind: "pack", site: payment.billingSite, checkoutIntentId: payment.checkoutIntentId ?? "", paid });
       continue;
     }
     if (payment.providerInvoiceId) packInvoiceIds.add(payment.providerInvoiceId);
@@ -691,7 +707,7 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
     // Pending/rejected rows alone are checkout intents, not paid receipts. A known
     // provider invoice without paid evidence still reaches the missing-receipt check.
     if (!record && payment.creditedAt === null) { unverifiablePacks += 1; continue; }
-    const heldWithoutEvidence = !record && ["checkout_amount_mismatch", "provider_page_mismatch", "provider_page_incomplete", "reconciliation_rejected", "refund_not_full_before_credit", "refund_of_uncredited_payment"].includes(payment.reconciliationReason ?? "");
+    const heldWithoutEvidence = !record && PACK_HELD_REASONS.includes(payment.reconciliationReason ?? "");
     if (!paid.success || !invoiceId || paidAt === null || heldWithoutEvidence || (payment.providerInvoiceId && paid.data.invoiceId && payment.providerInvoiceId !== paid.data.invoiceId)) {
       unverifiablePacks += 1;
       if (invoiceId) unusableInvoiceIds.add(invoiceId);
@@ -1481,17 +1497,29 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
           const read = await deps.readProviderReceiptsSince(receiptSince, providerPayments, providerSite?.environment);
           const scoped = scopedProviderPayments(providerPayments, read, nowMs);
           const siteLabel = providerSite ? `reading Chargebee ${providerSite.environment} site ${providerSite.site}; ` : "";
-          const siteMismatchCount = (read.siteMismatches ?? []).length;
+          const allSiteMismatches = read.siteMismatches ?? [];
+          // MONEY-check-test-stamped: a TEST-stamped pack row sitting in the LIVE window is the
+          // normal residue of a demo checkout on the reviewer account, and it reappeared every morning until it aged
+          // out - an alarm nobody can act on. A row this check can prove never moved money becomes a coverage line.
+          // Everything else stays a finding, including every banded row: those windows only return fulfilled rows, so
+          // a banded row is never provably uncharged and no banded row is quieted here.
+          const testStampedSkips = allSiteMismatches.filter(mismatch => mismatch.kind === "pack" && mismatch.site === "test" && mismatch.paid !== true);
+          const siteMismatchCount = allSiteMismatches.length - testStampedSkips.length;
           const packStamps = read.packSiteStamps ?? { test: 0, live: 0, unknown: 0 };
           const coverageLine = `provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records: ${packStamps.test} stamped test, ${packStamps.live} stamped live, ${packStamps.unknown} without a billing-site stamp; site isolation is ${packStamps.unknown > 0 ? "unverified" : "verified"}`;
           const coverageGaps = scoped.skippedPayments + scoped.unknownInvoices + scoped.unusableInvoices + read.unverifiablePacks + (read.unverifiableBanded ?? 0) + siteMismatchCount;
           // D-707: a clean coverage line is informational and never counted; a real gap is a finding the owner must see.
           (coverageGaps > 0 ? findings : coverage).push(coverageLine);
-          for (const mismatch of read.siteMismatches ?? []) {
+          if (testStampedSkips.length > 0) {
+            coverage.push(`provider_recon_test_stamped_skipped: ${testStampedSkips.length} test-stamped pack row${testStampedSkips.length === 1 ? "" : "s"} skipped, not compared against the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; no credit, no paid evidence and no provider invoice this check sees paid, so nothing moved`);
+          }
+          for (const mismatch of allSiteMismatches) {
+            if (mismatch.kind === "pack" && mismatch.site === "test" && mismatch.paid !== true) continue;
             const subject = mismatch.kind === "pack"
               ? `pack payment #${mismatch.id}${mismatch.checkoutIntentId ? ` (${mismatch.checkoutIntentId})` : ""}`
               : `banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId})`;
-            findings.push(`provider_recon_site_mismatch: ${subject} is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
+            const paidClause = mismatch.kind === "pack" && mismatch.site === "test" ? " and it records a payment or a credit, so a test checkout may have moved money on the live account" : "";
+            findings.push(`provider_recon_site_mismatch: ${subject} is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared${paidClause}`);
           }
           const reverseReceiptStart = nowMs - RECEIPT_REVERSE_LOOKBACK_MS;
           const reverseReceiptEnd = nowMs - RECEIPT_REVERSE_EDGE_MS;
