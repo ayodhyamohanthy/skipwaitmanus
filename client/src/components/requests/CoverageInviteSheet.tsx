@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -24,6 +25,7 @@ export function coverageInviteUrl(origin: string, companyDomain: string, code: s
  */
 export function CoverageInviteSheet({ companyName, companyDomain, coverageInviteCode }: CoverageInviteSheetProps) {
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const code = typeof coverageInviteCode === "string" ? coverageInviteCode.trim() : "";

@@ -4,6 +4,7 @@
 // are mirrored here in behaviour, not styling: the same API bodies, the same
 // limits and the same per-piece visibility words.
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { CircleAlert, ExternalLink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GoalButton, GoalIconButton } from "@/components/goal";
@@ -94,6 +95,7 @@ export function TextField({ id, label, help, readOnly, ...rest }: { id: string; 
 
 /** Phone: bottom sheet over a scrim. Desktop: a centred 480px panel. */
 export function GoalDialog({ title, eyebrow, onClose, children }: { title: string; eyebrow?: string; onClose(): void; children: ReactNode }) {
+  useSheetBackClose(true, onClose);
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }} modal>
       <Dialog.Portal>

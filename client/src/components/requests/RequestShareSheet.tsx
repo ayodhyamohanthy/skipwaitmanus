@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/auth";
@@ -50,6 +51,7 @@ function EnabledRequestShareSheet({ requestId, companyName, getToken, onChanged 
   const { userId, getToken: authGetToken } = useAuth();
   const readToken = getToken ?? authGetToken;
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [loading, setLoading] = useState(false);
   const [metadata, setMetadata] = useState<RequestShareOwnerMetadata | null>(null);
   const [preview, setPreview] = useState<RequestSharePreview | null>(null);

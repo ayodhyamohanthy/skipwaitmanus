@@ -110,8 +110,8 @@ describe("MOBILE-remaining-sheet-back (D-49501)", () => {
   it("Back closes a mounted goal dialog and keeps the page", async () => {
     window.history.replaceState(null, "", "/plans");
     window.history.pushState(null, "", "/billing");
-    render(<CancelHarness />);
     const base = window.history.length;
+    render(<CancelHarness />);
     expect(await screen.findByRole("dialog", { name: "Before you go" })).toBeTruthy();
     expect(window.history.length).toBe(base + 1);
     expect(window.location.pathname).toBe("/billing");

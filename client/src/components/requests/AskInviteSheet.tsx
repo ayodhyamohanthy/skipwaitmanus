@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -25,6 +26,7 @@ function createErrorCopy(error: unknown): string {
 
 export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForInvite, invite, getToken, onChanged }: AskInviteSheetProps) {
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [issuedLink, setIssuedLink] = useState<CreatedAskInvite | null>(null);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState(false);
