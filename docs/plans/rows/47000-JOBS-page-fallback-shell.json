@@ -3,7 +3,7 @@
   "title": "The /jobs page function's fallback for page 2 and beyond serves the bare standalone page (no app script, no job list, no search box, no retry) when the API read fails: functions/jobs/index.ts:191 and :197 call fallback(...) without the shell already fetched at :141, while page 1's same results-unreadable branch passes pageShell (:166) and fallbackPage injects the snapshot into the real shell so the app boots and loads the list — observed live 29 Dec 2026 19:40:10Z: GET /jobs?page=2 answered x-skipwait-snapshot-fallback: results-unreadable, cache-control: no-store, 1,083-byte body, 0 <script> tags, 0 job links, canonical /jobs, while the same URL answered 235,256 bytes with 50 job links moments later — await the shell on the page≥2 failure path and pass pageShell to both results-unreadable fallbacks, with red-first pins (D-47000, D-645, D-612, D-443, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-47000",
   "dependsOn": [],
   "epic": "ROADMAP",

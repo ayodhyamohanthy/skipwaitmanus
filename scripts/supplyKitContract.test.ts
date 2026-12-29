@@ -74,4 +74,29 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toMatch(/no monetary value|cannot be transferred/i);
     expect(text).toContain("Referrers are never paid");
   });
+
+  // SUPPLY-kit-panel-reading-truth (D-46000): the checkpoint readings must match the D-018 baseline the
+  // admin panel prints — real asks only (D-704/D-710/D-800/D-393), rows keyed by the listed company's
+  // primary domain (D-828), and the median measured from request creation to its first decision.
+  it("states panel numbers count real asks only and rows key by the company's primary domain", () => {
+    const text = kit();
+    expect(text).not.toContain("includes SkipWait's own");
+    expect(text).not.toContain("SkipWait included");
+    expect(text).not.toContain("mixes in SkipWait's own");
+    expect(text).not.toContain("Rows are keyed by email domain");
+    expect(text).toMatch(/rows? (?:are|is) keyed by[^.]*primary domain/i);
+    expect(text).toMatch(/real asks/i);
+    expect(text).toMatch(/SkipWait's own[^.]*excluded/i);
+    expect(text).toMatch(/request's creation[^.]*first decision/i);
+  });
+
+  // SUPPLY-kit-first-look-24h (D-50002, D-220, D-1014): the poster's first look is 24 hours in both
+  // kit places — the After-they-verify message and the §7 Posted roles row — never the retired 48 (D-022).
+  it("states the posted-role first look is 24 hours, not the retired 48", () => {
+    const text = kit();
+    expect(text).toContain("come to you first for 24 hours");
+    expect(text).toContain("go to the poster alone for 24 hours");
+    expect(text).not.toContain("first for 48 hours");
+    expect(text).not.toContain("alone for 48 hours");
+  });
 });

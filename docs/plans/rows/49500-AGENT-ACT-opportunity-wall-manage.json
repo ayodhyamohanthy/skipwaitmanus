@@ -16,6 +16,7 @@
     "shared/seekerAgents.ts",
     "server/seekerAgentOpportunityWall.test.ts",
     "client/public/llms.txt",
+    "client/public/llms-full.txt",
     "scripts/llmsTxt.test.ts",
     "docs/plans/AGENT-ACT-opportunity-wall-manage.md",
     "docs/plans/rows/49500-AGENT-ACT-opportunity-wall-manage.json"
