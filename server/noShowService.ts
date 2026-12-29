@@ -78,6 +78,9 @@ export type NoShowFiledNotice = {
   callStartsAt: Date;
   reporterUserId: number;
   reportedUserId: number;
+  /** Both names as the accounts hold them, so an ops alert names the people, not only the ids. */
+  reporterName: string | null;
+  reportedName: string | null;
   reporterWasThere: boolean;
   reporterAttendance: Attendance;
   reportedAttendance: Attendance;
@@ -217,6 +220,7 @@ export async function fileNoShow(
   });
   const action = actionOnFiledReport(check);
   const otherName = (await deps.store.displayNameOf(reporterUserId)) ?? "";
+  const reportedName = (await deps.store.displayNameOf(check.reportedUserId)) ?? null;
   const notice = suspensionNotice({
     role: reporterUserId === call.seekerId ? "referrer" : "seeker",
     otherPartyName: otherName,
@@ -249,6 +253,8 @@ export async function fileNoShow(
     callStartsAt: call.startsAt,
     reporterUserId,
     reportedUserId: check.reportedUserId,
+    reporterName: otherName || null,
+    reportedName,
     reporterWasThere: input.reporterWasThere,
     reporterAttendance: reporterUserId === call.seekerId ? call.seekerAttendance : call.referrerAttendance,
     reportedAttendance: check.reportedUserId === call.seekerId ? call.seekerAttendance : call.referrerAttendance,
@@ -269,13 +275,26 @@ async function notifyFiledReport(deps: ServiceDeps, notice: NoShowFiledNotice): 
   }
 }
 
-/** The words the operator receives. Both attendance statements are in the notice, not behind it. */
+/** The reviewer's queue, as an absolute link: an ops alert is opened away from the site. */
+export function safetyQueueUrl(): string {
+  const configured = process.env.PUBLIC_BASE_URL || process.env.WORKOS_REDIRECT_URI || "";
+  try { return `${new URL(configured).origin}/admin-review`; } catch { return "https://skipwait.me/admin-review"; }
+}
+
+/**
+ * The words the operator receives. Both attendance statements are in the notice, not behind it, and
+ * the notice carries every fact a reviewer needs to open the right row: the report's id and
+ * reference, the reason, both accounts, and a link to the queue that actually exists.
+ */
 export function formatNoShowFiledNotice(notice: NoShowFiledNotice): { subject: string; text: string } {
   const word = (attendance: Attendance) => attendance === "attended" ? "marked themselves as attending" : attendance === "missed" ? "marked themselves as not attending" : "had not marked their attendance";
+  const who = (userId: number, name: string | null) => name ? `${name} (user ${userId})` : `user ${userId}`;
   return {
     subject: `No-show report ${notice.reference} filed · ${notice.suspended ? "account suspended pending review" : "goes to review, nobody suspended"}`,
     text: [
-      `Report ${notice.reference} was filed and is waiting for a reviewer.`,
+      `Report ${notice.reportId} (reference ${notice.reference}) was filed and is waiting for a reviewer.`,
+      `Reason: ${NO_SHOW_REASON}.`,
+      `Reporter: ${who(notice.reporterUserId, notice.reporterName)}. Reported account: ${who(notice.reportedUserId, notice.reportedName)}.`,
       `Call ${notice.callId} on referral request ${notice.referralRequestId}, scheduled ${notice.callStartsAt.toISOString()}.`,
       "",
       "Both statements, as recorded:",
@@ -286,7 +305,7 @@ export function formatNoShowFiledNotice(notice: NoShowFiledNotice): { subject: s
       notice.suspended
         ? `The reported account is suspended pending review; the review is due ${notice.reviewDueAt.toISOString()}.`
         : "Nobody was suspended, because the other side had already said they attended. Both statements decide it.",
-      "This is a seeded or real filing in the referral call ladder; the queue is at /admin/safety.",
+      `Review the queue: ${safetyQueueUrl()} (report ${notice.reportId}).`,
     ].join("\n"),
   };
 }

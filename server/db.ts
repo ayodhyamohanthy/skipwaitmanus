@@ -1338,6 +1338,8 @@ export const SAFETY_REPORT_REASONS = [
   "Fake job or scam",
   "Pretending to work at a company",
   "Spam or repeated asks",
+  // NO-SHOW-ban (D-1141): the missed-call reason /report offers, worded as the call panel words it.
+  "Report a missed call",
   "Something else",
 ] as const;
 
