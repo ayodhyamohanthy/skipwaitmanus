@@ -208,7 +208,7 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; rulesPost?: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
@@ -217,6 +217,10 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
   if (input.sandbox) {
     return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
+  // RULES-post-release-truth (D-517 (4)): a rules post stays with its poster alone; a pass closes it.
+  if (input.rulesPost) {
+    return `The employee who posted this role sees your referral request and decides it alone, because the post has rules. It stays open until they answer it or you withdraw it; withdrawing before they pick it up or pass returns it to your balance, ${CREDIT_ENDED_CAVEAT}. If they pass, the request closes with the line they give and does not open to other verified referrers at the company.${follow}`;
   }
   if (input.fastTrack) {
     return noExpiry
@@ -1065,6 +1069,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
       // sheet then says "referral request" rather than inventing one.
       const sentRoleTitle = jobSelection?.title ?? "";
+      const sentRulesPost = Boolean(postRulesVersion);
       setDiscoveryPick(null);
       setPostSelection(null);
       setPostRuleAnswers([]);
@@ -1074,7 +1079,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, rulesPost: sentRulesPost, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,
