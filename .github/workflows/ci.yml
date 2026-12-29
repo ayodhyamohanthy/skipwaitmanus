@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      e2e_files:
+        description: "Journey files to run instead of a shard, comma separated (e2e/front-door.e2e.ts,...). Measures a spec that has no shard yet, on the runner, config and database a shard uses."
+        required: false
+        default: ""
   # QUEUE-main-light (owner, 27 Dec 2026): the journey suite leaves the per-push path and keeps a cadence. Pull-request
   # runs test the merge ref, which is the tree main has if that PR merges alone; they do not test two PRs merged one
   # after the other, and semantic conflicts between separately-green changes are the one class only a main run catches.
@@ -555,7 +560,10 @@ jobs:
     # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
     # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
     # aggregate and the production build - not to re-prove journeys the pull request already proved.
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' }}
+    # CI-e2e-measure (29 Dec 2026): a dispatch runs the same job, so a spec named in `e2e_files` is timed on the
+    # runner, config and database a shard uses. Shard 1 only, because the input replaces the shard plan rather than
+    # adding to it.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && matrix.shard == 1) }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -697,17 +705,48 @@ jobs:
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Build
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         env:
           MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
-        run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+        #
+        # CI-e2e-measure (29 Dec 2026): a dispatch may name files instead of a shard, so a journey written before it has
+        # a shard can be timed on the same runner, config and database a shard uses. Its per-file seconds are printed for
+        # e2e/shard-times.json. The run keeps the journey status: a spec that fails on its first real run is information,
+        # and its timing is still reported rather than lost with the failure.
+        env:
+          E2E_FILES: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_files || '' }}
+        run: |
+          set -uo pipefail
+          if [ -n "${E2E_FILES//[[:space:]]/}" ]; then
+            mapfile -t files < <(printf '%s' "$E2E_FILES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$')
+            echo "Measuring ${#files[@]} file(s) named by the dispatch: ${files[*]}"
+            pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json "${files[@]}" > /tmp/journeys.json
+            status=$?
+            node -e '
+              const fs = require("node:fs");
+              const report = JSON.parse(fs.readFileSync("/tmp/journeys.json", "utf8"));
+              const seconds = {};
+              const walk = suite => {
+                for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) for (const result of test.results ?? []) {
+                  const file = String(spec.file ?? "").startsWith("e2e/") ? spec.file : `e2e/${spec.file}`;
+                  seconds[file] = (seconds[file] ?? 0) + (result.duration ?? 0) / 1000;
+                }
+                for (const child of suite.suites ?? []) walk(child);
+              };
+              for (const suite of report.suites ?? []) walk(suite);
+              console.log("Per-file seconds for e2e/shard-times.json:");
+              for (const [file, value] of Object.entries(seconds).sort()) console.log(`  "${file}": ${value.toFixed(2)},`);
+            '
+            exit $status
+          fi
+          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
       # NO-SHOW-ban (D-1141): the warning's own proof, on the runner and browser the journeys already use.
       # One spec, two widths, one server started with NO_SHOW_BAN_ENABLED=true - no extra job, no matrix.
       # The spec asserts the server really is in that state before it looks for the warning, so a page
