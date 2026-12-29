@@ -376,6 +376,17 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  // JOBS-terms-withdrawal (owner, 29 Dec 2026): myworkdaysite.com is the same vendor under a second hostname, and the
+  // reasoning that withdrew the class - Workday's terms on extraction, copying and public display - reads identically
+  // here. Found on Snap's posting record, whose apply target is wd1.myworkdaysite.com: nothing reads it today, but a
+  // refusal list that stops at the hostname someone happened to notice is a habit rather than a policy.
+  {
+    host: "myworkdaysite.com",
+    kind: "terms",
+    reason: "Workday's site-builder hostname: the same terms on extraction, copying and public display that withdrew myworkdayjobs.com, under a second domain",
+    evidenceUrl: "https://www.workday.com/en-us/legal/terms.html",
+    measured: "2026-12-29",
+  },
   {
     host: "hcltech.com",
     kind: "terms",
