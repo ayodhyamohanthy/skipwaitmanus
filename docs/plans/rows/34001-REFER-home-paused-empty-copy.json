@@ -3,7 +3,7 @@
   "title": "A paused employee who has never reviewed a request sees both the paused banner and the first-use promise that referral requests now reach them: make the first-use empty-state body reflect paused preferences and preserve Resume, the profile action and every other state (D-153, D-064, D-437)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-34000",
   "dependsOn": [],
   "epic": "ROADMAP",

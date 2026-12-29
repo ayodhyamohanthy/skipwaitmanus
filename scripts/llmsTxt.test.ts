@@ -959,6 +959,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
   });
 
+  it("documents the agent referrer-search visibility routes and the truthful Find-me sentence in both files (D-443, D-16000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own \"Let verified employees find me\" visibility through the grant surface (any live grant reads it; the `send` scope changes it; the same rules as the person)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-search/visibility"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-search/visibility`");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/visibility` returns the grant owner's own visibility view (any live grant; the same `{ visibility, policyVersion }` shape the person's `/api/referrer-search/visibility` returns, with policy version `referrer-search-v1`)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-search/visibility` needs the `send` scope");
+      expect(line).toContain("the same strict policy-versioned body with an `idempotencyKey`");
+      expect(line).toContain("uses the same store, replay and conflict rules as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the consent boolean, never the profile, excluded companies or note text");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

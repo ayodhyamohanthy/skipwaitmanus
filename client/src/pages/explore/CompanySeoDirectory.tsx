@@ -78,11 +78,13 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
   // unsupported_source means the careers site is not one we read, so pressing the button again cannot change the
   // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
   // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
-  const reason = document.state === "unavailable" ? document.reason : undefined;
   // EXPLORE-empty-source-copy (D-31750): an empty document with no source is a company we cannot read, not a
   // checked source that returned nothing. The server render already says so and no retry can change it.
+  // COMPANY-seo-no-source-empty (D-24000): the same no-source state also offers the route to ask for the company.
+  const reason = document.state === "unavailable" ? document.reason : undefined;
   const noSource = document.state === "empty" && document.sources.length === 0;
-  const retryHelps = reason !== "unsupported_source" && !noSource;
+  const noSourceState = reason === "unsupported_source" || noSource;
+  const retryHelps = !noSourceState;
   const status = noSource
     ? `We can’t read ${possessive(document.name)} job list yet. Its jobs may be on its own careers site.`
     : document.state === "empty"
@@ -96,7 +98,7 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
     <p role="status" className="mt-3 text-g-body text-g-ink-2">{status}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {retryHelps ? <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton> : null}
-      {reason === "unsupported_source" ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
+      {noSourceState ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
     {/* CompanyJobs below renders both presence parts too, so the fallback asks for them once. */}
