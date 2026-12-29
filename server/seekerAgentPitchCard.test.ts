@@ -63,6 +63,17 @@ describe("GET /api/agent/v1/pitch-card (D-49000)", () => {
     expect(h.events).toEqual([]);
   });
 
+  it("keeps the disabled route at 404 beyond the route limit without identity or store work", async () => {
+    const h = makeApp({ enabled: false });
+    for (let i = 0; i < 61; i += 1) {
+      expect((await readCard(h.app)).status).toBe(404);
+    }
+    expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(h.resolveIdentity).not.toHaveBeenCalled();
+    expect(h.read).not.toHaveBeenCalled();
+    expect(h.events).toEqual([]);
+  });
+
   it.each([
     { name: "lookup-only", canLookup: true, canDraft: false, canSend: false },
     { name: "draft-only", canLookup: false, canDraft: true, canSend: false },
