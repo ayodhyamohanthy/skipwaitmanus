@@ -894,3 +894,55 @@ loader).
 - **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
   (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
   `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
+
+### 5.25 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 862 commits after §5.24 (D-481)
+
+Recounted on main `b036621708`, 862 commits after §5.24's `70f17fbd0`, over the same switch set as §5.11–§5.24 —
+the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the
+`.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`, every
+`*_ENABLED`/`ENABLE` env name read in code, every `VITE_*` flag the client reads and the `%VITE_*%` placeholders in
+`client/index.html`. There is still **no switched-off feature without a finishing row or a recorded deliberate-off
+decision**. No new switch was added and no new row is needed.
+
+- **The only switch-file change in these 862 commits is the Umami loader wiring from the built consent row.**
+  `deploy-pages.yml:202-203` now passes `VITE_ANALYTICS_ENDPOINT` and `VITE_ANALYTICS_WEBSITE_ID` from `vars.*`;
+  `.env.example:284-285` keeps them blank and the loader stays consent-gated. `ANALYTICS-umami-consent`
+  (D-4702, row 4720) is `done`; `ANALYTICS-umami-release` (row 4730) stays `owner` for the owner's
+  provision-or-remove decision. No other switch declaration changed: a diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `shared/`, `server/` and `client/src/` for switch assignments adds or flips
+  no production switch. The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`)
+  stay `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"` (`wrangler.jsonc:147`).
+- **Off in production and deliberately off — the same sets as §5.24.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on — the deliberate hide §5.14 records). Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner),
+  `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`, `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/joinCoverageNotice.ts:8`, `JOIN-coverage-notice-release`, owner; its passthrough child
+  `JOIN-coverage-notice-passthrough` is `done`, D-3001). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6373`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in
+  the Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate
+  client hide), and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`.
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note). The `%VITE_*%`
+  placeholders in `client/index.html` are only `VITE_GIT_COMMIT_SHA` and the two Umami keys now wired above.
+- **Finishing rows — verified on main `b036621708`.** `FREE-credits-card-gate` is `done`
+  (`freeCreditsLockedFor` at `server/creditCycles.ts:34`), `FREE-credits-card-release` is `owner` with its D-1259
+  correction; the other rows keep §5.24's status (`AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` at owner;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` todo); `JOIN-coverage-notice-release`
+  is `owner` (D-2700), `ANALYTICS-umami-consent` is `done` and `ANALYTICS-umami-release` is `owner` (D-4702).
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED`, `ATS_RECEIPT_PROOF_ENABLED`, `RESUME_AUTOFILL_ENABLED` and
+  `PRE_ACCEPT_QUESTION_ENABLED` (all `= true`).
