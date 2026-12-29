@@ -1,6 +1,6 @@
 # STORE-sdk-inventory: the store checklist's own pass condition requires an SDK inventory, a deletion answer and an encryption answer, and none exists
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50000.md) · `agent/queue/store-sdk-inventory` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50001.md) · `agent/queue/store-sdk-inventory` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Before a store submission the owner has to answer Play's Data safety and Apple's App Privacy questions about every SDK and data type. The checklist he made the rule (`docs/STORE-COMPLIANCE.md` §4) says the pass condition is that "an SDK inventory exists … deletion and encryption are answered; the policy matches both declarations" — and no inventory exists, while the live bundle configures Mixpanel and Google One Tap and the live `/privacy` page names only Microsoft Clarity.
 
@@ -36,8 +36,8 @@ No edit to `client/src/pages/TrustPrivacy.tsx` or any other legal text (owner-re
 
 - Code on origin/main `d2e2e871c7`: `functions/_middleware.ts:236-261,489`; `client/src/main.tsx:57,63`; `client/src/components/auth/DeviceAutoPrompt.tsx:19,166`; `client/src/lib/mixpanel.ts:32,145-146`; `client/src/lib/clarity.ts:1`; `client/src/lib/sentry.ts:215-221`; `client/src/pages/goal/employer-billing/employerBillingData.ts:144`; `client/src/components/CookieConsent.tsx:213`; `client/src/pages/TrustPrivacy.tsx:58,69`; `docs/STORE-COMPLIANCE.md:43-50`.
 - Live reads 29 Dec 2026 20:46 UTC: `/`, `/assets/index-CXh8-txd.js`, `/privacy`, `/api/health`.
-- Decisions: D-50000, D-153, D-437, D-434, D-200, D-085, D-515, D-1237, D-962, D-1034, D-4702, D-527.
+- Decisions: D-50001, D-153, D-437, D-434, D-200, D-085, D-515, D-1237, D-962, D-1034, D-4702, D-527.
 
 ## Status
 
-- STORE-sdk-inventory: todo — registered by the CEO review D-50000; no implementation yet.
+- STORE-sdk-inventory: todo — registered by the CEO review D-50001; no implementation yet.
