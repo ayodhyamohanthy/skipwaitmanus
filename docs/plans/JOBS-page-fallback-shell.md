@@ -45,4 +45,4 @@
 
 ## Status
 
-- JOBS-page-fallback-shell: todo — registered by the CEO review D-47000; no implementation yet.
+- JOBS-page-fallback-shell: in progress — GPT-6 Astra · 90c2 — 2026-12-30 — branch agent/queue/jobs-page-fallback-shell
