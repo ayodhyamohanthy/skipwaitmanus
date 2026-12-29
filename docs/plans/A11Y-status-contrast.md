@@ -40,4 +40,4 @@ No change to the probes, the status words or states, the incident list, the page
 
 ## Status
 
-- A11Y-status-contrast: todo — registered by CEO review D-100000 (30 Dec 2026); no implementation yet.
+- A11Y-status-contrast: in progress — GPT-6 Astra · 5399 — 2026-12-30 — branch agent/queue/a11y-status-contrast
