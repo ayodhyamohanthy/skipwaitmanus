@@ -109,29 +109,27 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 //   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
 //     0 - so the reader's short-page stop lands exactly on the 112th posting.
 //
-// The five the directory already carries stay refused, and the reason is not the same for all five. Restated 29 Dec
-// 2026 from what was measured, rather than from the one sentence that used to cover them:
+// The five the directory already carries stay refused. None of them can be read to completion, and that - not one
+// sentence about "a challenge" - is why. Each reason below is what was measured, with the day it was measured:
 //
-//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`,
-//                                                 measured 29 Dec 2026), so this one is refused before any request at all
-//                                                 and no client change could admit it. The strongest reason here.
-//   target.wd5.myworkdayjobs.com/targetcareers    served one 200 to the catalog client on 27 Dec and then answered a
-//                                                 challenge on every repeat for minutes. Target needs about 100 pages,
-//                                                 so one page is not a board.
-//   workday.wd5.myworkdayjobs.com/Workday         the same shape on 27 Dec, and about 17 pages needed.
-//   ghr.wd1.myworkdayjobs.com/lateral-us          challenged to the catalog client, measured 27 Dec.
+//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`),
+//                                                 so this one is refused before any request is made and no client change
+//                                                 could admit it. The strongest reason on the list.
+//   target.wd5.myworkdayjobs.com/targetcareers    served exactly one 200 at 13:26:35 on 27 Dec, between 429s at
+//                                                 13:24:14, 13:24:25, 13:26:14, 13:26:55 and 13:27:15. One page and
+//                                                 then a challenge cannot read a board whole, and Target needs about 100.
+//   workday.wd5.myworkdayjobs.com/Workday         200 at 13:24:14 on 27 Dec, then 429 on all four attempts through
+//                                                 13:27:26. The same shape, against about 17 pages.
+//   ghr.wd1.myworkdayjobs.com/lateral-us          genuinely challenged to the catalog client, measured 27 Dec.
 //   accenture.wd103.myworkdayjobs.com/AccentureCareers
-//                                                 measured three ways, and the answer is the client rather than the
-//                                                 request: curl on the same URL and body pages cleanly (29 Dec 2026,
-//                                                 offsets 0, 20, 40, 60, 80 and 100 - six 200s, twenty rows each, no
-//                                                 `cf-mitigated` header); the catalog client (Node fetch with the
-//                                                 catalog's own user agent) answered 429 `cf-mitigated: challenge` on
-//                                                 every one of three requests from the same host minutes later; and it
-//                                                 answered 200 cold to that same client from the production path on
-//                                                 27 Dec. So the board is readable by request and refused by client and
-//                                                 egress, which no header or retry fixes, and a source refused on the
-//                                                 egress that runs it is a permanently failing source. It stays refused
-//                                                 until a paging read through the catalog client succeeds from that egress.
+//                                                 not "always challenged" and not "readable" - it varies by the day.
+//                                                 It answered a cold 200 with total 2000 and no challenge marker on
+//                                                 27 Dec, and returned 429 on the very first request on 29 Dec. Either
+//                                                 way 2000 openings at 20 a page is 100 pages, which is more than the
+//                                                 reader can read whole: the same reason Target and Workday are out.
+//                                                 So it is not refused because the host always challenges; it is
+//                                                 refused because a 100-page board cannot be read in the windows this
+//                                                 host allows, and it comes out only on a paging read that completes.
 //
 // The refusal is never the request: a current desktop Chrome User-Agent with Accept-Language and matching sec-ch-ua
 // headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after eight seconds
