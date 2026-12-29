@@ -10,6 +10,7 @@ import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicComp
 import { CompanySeoRequestError, useCompanySeo, useCompanySeoMetadata, useCompanySeoRetryWait } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 import { CompanyPresence } from "./CompanyPresence";
+import { possessive } from "./jobLinkPrefill";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
@@ -78,12 +79,17 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
   // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
   // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
   const reason = document.state === "unavailable" ? document.reason : undefined;
-  const retryHelps = reason !== "unsupported_source";
-  const status = document.state === "empty"
-    ? "No listed jobs were found in the latest careers-source check."
-    : reason === "unsupported_source"
-      ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
-      : "We couldn’t check the careers sources. This does not mean there are no jobs.";
+  // EXPLORE-empty-source-copy (D-31750): an empty document with no source is a company we cannot read, not a
+  // checked source that returned nothing. The server render already says so and no retry can change it.
+  const noSource = document.state === "empty" && document.sources.length === 0;
+  const retryHelps = reason !== "unsupported_source" && !noSource;
+  const status = noSource
+    ? `We can’t read ${possessive(document.name)} job list yet. Its jobs may be on its own careers site.`
+    : document.state === "empty"
+      ? "No listed jobs were found in the latest careers-source check."
+      : reason === "unsupported_source"
+        ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
+        : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
     {showPresence ? <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}

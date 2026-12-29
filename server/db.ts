@@ -4039,6 +4039,11 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
       and(isNotNull(referralRequests.askRulesVersion), eq(referralRequests.firstLookReferrerId, userId)),
     ))).limit(1);
   if (!request[0]) return undefined;
+  // D-038-A (§4.10): when the viewer holds this pending request (own claim or allocation), the preview
+  // carries their 48-hour decision deadline. Read separately so the public projection above stays unchanged.
+  const holder = (await db.select({ referrerId: referralRequests.referrerId, coverageVisibleAt: referralRequests.coverageVisibleAt }).from(referralRequests)
+    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.referrerId, userId))).limit(1))[0];
+  const decisionDueAt = holder ? await decisionDueAtForHolder(db, requestId, userId, holder.coverageVisibleAt ?? null) : null;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, fileKey: referralAttachments.fileKey, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
   // Task 13 (0095): the work pinned at send time, in the order the seeker chose.
   // Title, kind, source and link only — no showcase row ids, no seeker identity.
@@ -4048,6 +4053,7 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   const { referralRoleTitle, title, ...previewRow } = request[0];
   return {
     ...previewRow, title: referralRoleTitle?.trim() || title, sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork,
+    ...(decisionDueAt ? { decisionDueAt } : {}),
     ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesVersion: rulesFacts.rulesVersion, rulesStillMatch: rulesFacts.rulesStillMatch } : {}),
   };
 }
@@ -5170,6 +5176,26 @@ function referredExtensionOn(requestId: number, acceptEventId: number) {
 /** The actions that start or end a pickup. D-038-B and D-035 add more release actions here. */
 const PICKUP_OR_RELEASE_ACTIONS = ["claim", "claim_lapse", "referred_lapse", "step_back"] as const;
 
+/** D-038-A (§4.10): the 48-hour decision deadline for a pending ask this viewer holds, as ISO.
+ * The latest pickup event decides: a claim lapses 48 h after it; a recorded release ends the turn;
+ * with no event, an active allocation slot for this viewer lapses 48 h after first visibility.
+ * Shared by the claimed detail and the unclaimed preview so the two surfaces cannot drift. */
+async function decisionDueAtForHolder(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, requestId: number, viewerId: number, coverageVisibleAt: Date | string | null): Promise<string | null> {
+  const pickups = await db.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents)
+    .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])));
+  const latestPickup = latestByEventId(pickups);
+  if (latestPickup?.action === "claim") {
+    const claimedAt = latestPickup.createdAt instanceof Date ? latestPickup.createdAt.getTime() : Date.parse(String(latestPickup.createdAt));
+    return Number.isFinite(claimedAt) ? new Date(claimLapseAtMs(claimedAt)).toISOString() : null;
+  }
+  if (latestPickup) return null;
+  const allocated = (await db.select({ id: referralAvailabilitySlots.id }).from(referralAvailabilitySlots)
+    .where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, viewerId), eq(referralAvailabilitySlots.status, "allocated"))).limit(1))[0];
+  if (!allocated) return null;
+  const visibleAt = coverageVisibleAt instanceof Date ? coverageVisibleAt.getTime() : coverageVisibleAt ? Date.parse(String(coverageVisibleAt)) : null;
+  return new Date(allocationLapseAtMs(visibleAt !== null && Number.isFinite(visibleAt) ? visibleAt : null)).toISOString();
+}
+
 /** D-038-A: "pickup since the latest release" — true only when the most recent
  * pickup-or-release event for this request is a claim. Release actions (claim_lapse,
  * referred_lapse, step_back) end the pickup; a later claim starts a new one.
@@ -5629,23 +5655,7 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
     if (Number.isFinite(acceptedAtMs)) referredDueAt = new Date(referredDueAtMs(acceptedAtMs, extensionUsed)).toISOString();
   }
   // D-038-A (§4.10): for a pending ask this referrer holds, when their accept-or-pass decision is due.
-  let decisionDueAt: string | null = null;
-  if (row.status === "pending") {
-    const pickups = await db.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents)
-      .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])));
-    const latestPickup = latestByEventId(pickups);
-    if (latestPickup?.action === "claim") {
-      const claimedAt = latestPickup.createdAt instanceof Date ? latestPickup.createdAt.getTime() : Date.parse(String(latestPickup.createdAt));
-      if (Number.isFinite(claimedAt)) decisionDueAt = new Date(claimLapseAtMs(claimedAt)).toISOString();
-    } else if (!latestPickup) {
-      const allocated = (await db.select({ id: referralAvailabilitySlots.id }).from(referralAvailabilitySlots)
-        .where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, userId), eq(referralAvailabilitySlots.status, "allocated"))).limit(1))[0];
-      if (allocated) {
-        const visibleAt = row.coverageVisibleAt instanceof Date ? row.coverageVisibleAt.getTime() : row.coverageVisibleAt ? Date.parse(String(row.coverageVisibleAt)) : null;
-        decisionDueAt = new Date(allocationLapseAtMs(visibleAt !== null && Number.isFinite(visibleAt) ? visibleAt : null)).toISOString();
-      }
-    }
-  }
+  const decisionDueAt = row.status === "pending" ? await decisionDueAtForHolder(db, requestId, userId, row.coverageVisibleAt ?? null) : null;
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
   // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules and the
@@ -6078,7 +6088,7 @@ export async function recordLandedJourney(userId: number, input: LandedJourneyRe
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const ask = (await db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, input.referralRequestId)).limit(1))[0];
   if (!ask || ask.jobSeekerId !== userId) throw new Error("This thank-you is not available to you");
-  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the ask as hired");
+  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the referral request as hired");
   const message = input.message?.trim().slice(0, THANK_YOU_MAX_LENGTH);
   const now = new Date();
   // Create-if-absent without throwing when a second submit wins the unique index.

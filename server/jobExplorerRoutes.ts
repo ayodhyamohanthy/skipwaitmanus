@@ -1,4 +1,4 @@
-// Public catalog projection only. The source switch stays off until its separate release.
+// Public catalog projection only. Reads JOBS_RESULTS_V2 (true in shared/jobsResults.ts); false is the one-line rollback.
 import type { Express } from "express";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";

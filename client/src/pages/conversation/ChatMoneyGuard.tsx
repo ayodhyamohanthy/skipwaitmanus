@@ -1,6 +1,6 @@
 // D-490 B4-5: the recipient's one-tap notice and the sender's reminder for a
 // chat message that asks the other person for money. The server flags the
-// message on read (shared/chatMoneyGuard.ts, switch off until release); the
+// message on read (shared/chatMoneyGuard.ts, CHAT_MONEY_GUARD_ENABLED true); the
 // reminder runs on the same local rule before sending. No message text leaves
 // the page, and the report goes through the existing POST /api/safety-reports.
 import { useState } from "react";

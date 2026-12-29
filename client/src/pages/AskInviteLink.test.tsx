@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AskInviteLink from "./AskInviteLink";
 import { ASK_INVITE_STATE_COPY, type AskInviteLanding } from "@shared/askInvites";
@@ -128,7 +128,8 @@ describe("/r/:token BYOR landing", () => {
   it.each(["used", "expired", "revoked", "closed", "unavailable"] as const)("shows only the neutral %s state sentence", async state => {
     api.fetch.mockResolvedValue({ ...openLanding, state, note: "Do not show me", lockedFileCount: 3 });
     renderPage();
-    expect((await screen.findByRole("status")).textContent).toContain(ASK_INVITE_STATE_COPY[state]);
+    // Wait past the loading skeleton, which is also role="status" and would otherwise match at once.
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain(ASK_INVITE_STATE_COPY[state]));
     expect(screen.queryByText("Acme")).toBeNull();
     expect(screen.queryByText("Do not show me")).toBeNull();
     expect(document.body.textContent).toMatch(/referral/i);
