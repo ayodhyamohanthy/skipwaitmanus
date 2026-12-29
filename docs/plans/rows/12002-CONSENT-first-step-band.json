@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "consent-first-step-band",
   "branch": "agent/queue/consent-first-step-band",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-10002",
   "dependsOn": [],
   "epic": "ROADMAP",

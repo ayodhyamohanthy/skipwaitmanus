@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "public-frame-brand-target",
   "branch": "agent/queue/public-frame-brand-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-13000",
   "dependsOn": [],
   "epic": "ROADMAP",

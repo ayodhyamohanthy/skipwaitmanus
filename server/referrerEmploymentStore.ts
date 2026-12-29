@@ -124,7 +124,7 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
     retiredAt: null, retiredEmploymentVersion: null, retirementReason: null });
   const profileRows = await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.userId, context.source.sourceUserId)).limit(2);
   if (profileRows.length > 1) throw new ContinuityRefusalError("identity_review_required");
-  const patch = { workEmailDomain: state.companyDomain, workEmailVerifiedAt: verifiedAt, ...(work ? { accountType: "referrer" as const } : {}) };
+  const patch = { workEmailDomain: state.companyDomain, workEmailVerifiedAt: verifiedAt, workEmailBouncedAt: null, workEmailConfirmSentAt: null, ...(work ? { accountType: "referrer" as const } : {}) };
   if (profileRows[0]) await tx.update(profiles).set(patch).where(and(eq(profiles.id, profileRows[0].id), eq(profiles.userId, context.source.sourceUserId)));
   else await tx.insert(profiles).values({ userId: context.source.sourceUserId, ...patch });
   await tx.insert(identityLinkAudits).values({ canonicalPersonId: context.source.sourcePersonId, canonicalUserId: context.source.sourceUserId,
