@@ -64,4 +64,4 @@
 
 ## Status
 
-- AGENT-ACT-referral-link: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `2db9c21b76`.
+- AGENT-ACT-referral-link: in progress — DeepSeek · zc1230 — 2026-12-30 — branch agent/queue/agent-act-referral-link
