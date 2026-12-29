@@ -22,7 +22,7 @@ The 3×3 bar no longer gates pass sales (D-046). It is this sprint's day-60 targ
 4. Log the 5 in your private tracker.
 5. Put these in your calendar now: a daily 30-minute slot for 5 messages, a short reading every Monday (section 5), Mon Nov 2, Wed Nov 18 and Fri Dec 18. A written date and time raises follow-through (Milkman et al., PNAS 2011).
 
-**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by email domain. The waiting-demand table lists every company with waiting demand (D-1351) and the coverage table lists every verified company (D-1480), so a shortlist company listed in neither table has no waiting demand and no verified referrer yet. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
+**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by the listed company's primary domain; a listed company's registered email domains count as one company (D-828). The waiting-demand table lists every company with waiting demand (D-1351) and the coverage table lists every verified company (D-1480), so a shortlist company listed in neither table has no waiting demand and no verified referrer yet. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
 
 Pace: 5 each weekday from Mon Oct 19 (anything you send before then is a head start). That is 25 by Fri Oct 23 and 50 or more by Mon Nov 2, day 14 (D-064). Missed a day? Catch up before the weekend.
 
@@ -115,7 +115,7 @@ Thank you, {Name}! You're verified at {Company}.
 - Referral requests appear at https://skipwait.me/queue. If one isn't for you, tap "Pass privately" so it moves on. That includes requests through your own link.
 - Your own link is the "Your referral link" card on https://skipwait.me/referrer-home. Referral requests through it come only to you. "Pause link" stops new requests through it; turning it back on keeps the same link and name.
 - Optional setup (job areas, monthly capacity, new-request emails): https://skipwait.me/referrer-setup. Pause new referral requests at https://skipwait.me/referrer-home.
-- Hiring on your team? Post the role at https://skipwait.me/post-opportunity. Referral requests on it come to you first for 48 hours.
+- Hiring on your team? Post the role at https://skipwait.me/post-opportunity. Referral requests on it come to you first for 24 hours.
 - A colleague might want this too? The same link works: https://skipwait.me/refer
 Please follow your company's referral policy. If it helps, I can send a calendar invite for a weekly 10-minute look. Optional.
 ```
@@ -184,7 +184,7 @@ Decision rule: if 4 of the first 5 answer 1B and 2B (their form doesn't ask, and
 
 Add a row per day after Nov 2.
 
-**Checkpoint readings.** Panel numbers for outside companies only (never skipwait.me). The median decision time is the exception: the panel can't filter it, so it includes SkipWait's own referral requests.
+**Checkpoint readings.** Panel numbers for outside companies only (never skipwait.me). Every panel number in the checkpoint readings counts real asks only — SkipWait's own, admin or suspended and sandbox asks are excluded (D-704, D-710, D-800, D-393).
 
 | Date | First messages so far | Replies | Yes | Verified | Available now | Available at the focus company | Companies with 1+ / 2+ / 3+ available | Active outside referrers, 7 days | Median time to first decision | Links shared (self-reported) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -238,7 +238,7 @@ If an onboarded referrer turns out to sell referrals: suspend them at https://sk
 | Home and pause | https://skipwait.me/referrer-home | "Pause referral requests" stops new referral-request emails and makes the referrer not available; resume with "Resume referral requests". It does not switch off the referral link: that has its own "Pause link" in the "Your referral link" card (reversible; the same link and name come back when turned on). |
 | Referral requests | https://skipwait.me/queue, https://skipwait.me/inbox | Accept, or "Pass privately". The seeker sees a kind note with your reason, never your name, and the request stays open to colleagues (D-021). Passing keeps the referral used: every employee decline keeps the internal charge spent, whatever the reason (D-147). A referral request through a referrer's own link goes only to that referrer, for roles at the same company (D-017, D-128). |
 | Referral link (D-017, D-128) | https://skipwait.me/referrer-home, card "Your referral link" | An address like `skipwait.me/refer/[company]/[screen-name]`, where the screen name is chosen once and then stays fixed (D-398), with Copy link / Share link and the line "Share it where people look for referrals, like your LinkedIn bio." Referral requests through it go only to that referrer, for roles at the same company. "Pause link" stops new requests through it; turning it back on keeps the same link and name. |
-| Posted roles (D-022, D-220) | https://skipwait.me/post-opportunity ("Your openings" to renew or close) | Needs a public job link on the company's own careers site or ATS. Shows on https://skipwait.me/explore/{company-slug} and https://skipwait.me/wall as an anonymous verified employee, or with the poster's chosen first name only if they tick "Show my first name". Stays live for 30 days; renew in one tap or close it once filled. Referral requests on it go to the poster alone for 48 hours, then to colleagues. |
+| Posted roles (D-022, D-220) | https://skipwait.me/post-opportunity ("Your openings" to renew or close) | Needs a public job link on the company's own careers site or ATS. Shows on https://skipwait.me/explore/{company-slug} and https://skipwait.me/wall as an anonymous verified employee, or with the poster's chosen first name only if they tick "Show my first name". Stays live for 30 days; renew in one tap or close it once filled. Referral requests on it go to the poster alone for 24 hours, then to colleagues. |
 | Private record (D-057) | https://skipwait.me/referrer/impact and the "Your private record" panel on https://skipwait.me/referrer-home | Introductions, conversations still open and outcomes seekers shared; only the referrer sees it. Never ranked, never public. Keeping the record across a job change or a gap (D-057) is still rolling out: don't promise it. |
 | Help | https://skipwait.me/help | Find an answer, or contact support at https://skipwait.me/support. Leaving the company: pass on your open referral requests, then contact support. |
 
@@ -258,7 +258,7 @@ Known gaps (not fixed by this kit; tell an agent):
 - **3×3 bar:** at least 3 outside companies with at least 3 available referrers each. The panel prints "Companies at or above 3 available referrers" under the coverage table; leave SkipWait out if it is one of them.
 - **Focus company:** the one company you aim to bring to 3 or more available outside verified referrers, with one outside referral request decided within 72 hours, by day 30 (D-064). Name it only in your private copy.
 - **Active outside referrers:** the panel's "External referrers active, 7 days".
-- **Time to first decision:** the panel's "Median time to first decision": from the referral request being sent to the first accept or pass, across all companies, SkipWait included.
+- **Time to first decision:** the panel's "Median time to first decision": from the referral request's creation to its first decision (accept, review, pass or decline), real asks only, SkipWait's own excluded (D-704, D-710, D-800).
 - **Verify rate:** verified ÷ first messages. The D-043 "becomes a 10" bar is 10% or more over the first 100 messages.
 - **Link shared:** a referrer tells you they put their referral link in a bio or sent it to someone. Self-reported.
 
@@ -274,7 +274,7 @@ Known gaps (not fixed by this kit; tell an agent):
 **Day 30, Wed Nov 18**
 1. Does the focus company have 3 or more available outside verified referrers (D-064)? Name it in your private copy, not in this repo. The 3×3 bar is due Fri Dec 18.
 2. No company with 2 or more available outside referrers? Narrow to one company for the next 30 days, and the owner revisits the launch-door row (D-016).
-3. Did 10% or more of the first 100 messages end in a verified referrer? Was any outside referral request decided within 72 hours? Ask your referrers: the panel's median mixes in SkipWait's own referral requests.
+3. Did 10% or more of the first 100 messages end in a verified referrer? Was any outside referral request decided within 72 hours? Ask your referrers: the panel's median counts real asks only, SkipWait's own excluded.
 4. Referral link: fewer than 3 of 25 pitched referrers shared it, or fewer than 5 link referral requests in total? Keep the link as a feature only (D-043 move 2).
 5. Vouch: did 4 of the first 5 answer 1B and 2B? Drop the vouch questions (section 4).
 6. Launch doors: have people at Wipro, TCS, Merkle and Go Neutrinos verified? If not, the owner decides whether the landing row stays (D-016).

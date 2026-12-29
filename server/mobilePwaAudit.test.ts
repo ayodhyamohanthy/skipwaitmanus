@@ -29,6 +29,30 @@ describe("comprehensive mobile-PWA audit safeguards", () => {
     expect(css).toContain("focus-visible");
   });
 
+  it("MOBILE-no-select-callout (D-41000): turns off text selection and the long-press callout on controls, rows and the landing scope while inputs and prose stay selectable", () => {
+    const css = source("client/src/index.css");
+    const rule = css.match(/button,\s*a,[^{}]*\{[^{}]*user-select:\s*none[^{}]*\}/)?.[0] ?? "";
+
+    // One shared rule covers buttons, links, ARIA controls and summary rows.
+    expect(rule).not.toBe("");
+    expect(rule).toContain('[role="button"]');
+    expect(rule).toContain('[role="link"]');
+    expect(rule).toContain('[role="tab"]');
+    expect(rule).toContain('[role="menuitem"]');
+    expect(rule).toContain('[role="option"]');
+    expect(rule).toContain("summary");
+    // The unprefixed and prefixed declarations suppress selection, and the iOS callout with them.
+    expect(rule).toMatch(/(^|[;{\s])-webkit-user-select:\s*none/);
+    expect(rule).toMatch(/(^|[;{\s])user-select:\s*none/);
+    expect(rule).toMatch(/-webkit-touch-callout:\s*none/);
+    // The landing scope is covered too.
+    expect(rule).toMatch(/\.sw-landing\s+:where\(button,\s*a,\s*summary\)/);
+    // Inputs, editable text and prose never lose selection.
+    for (const selector of ["body", "input", "textarea", "select", "\\[contenteditable\\]", "p"]) {
+      expect(css).not.toMatch(new RegExp(`(^|[},\\s])${selector}\\s*\\{[^}]*user-select:\\s*none`, "m"));
+    }
+  });
+
   it("paints the browser chrome and the installed splash in the brand ink", () => {
     const html = source("client/index.html");
     const manifest = JSON.parse(source("client/public/manifest.webmanifest")) as {

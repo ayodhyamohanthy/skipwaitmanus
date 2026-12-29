@@ -580,4 +580,63 @@ describe("functions/jobs (numbered pages)", () => {
       if (label === "a 404 answer" || label === "a 400 answer" || label === "a schema-invalid 200") expect(fetchMock, label).toHaveBeenCalledTimes(1);
     }
   });
+
+  // JOBS-page-fallback-shell (D-47000): a failed read on page 2 or beyond answers the app shell with the static
+  // snapshot inside #root, as page 1 already does, so the entry script boots the app and it loads the page from
+  // the browser instead of leaving the visitor on the standalone dead-end document.
+  const MODULE_ENTRY_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
+  const ENTRY_SCRIPT = '<script type="module" crossorigin src="/assets/index-AbC123.js"></script>';
+
+  it("JOBS-page-fallback-shell: a page-2 results-unreadable fallback answers the shell with its entry script and the snapshot inside #root", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx, next } = context("?page=2", {
+      shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }),
+      api: () => new Response("down", { status: 503 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain(ENTRY_SCRIPT);
+    expect(html).toContain('id="sw-jobs-first-screen"');
+    expect(html).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  });
+
+  it("JOBS-page-fallback-shell: the clamped last page's unreadable read answers the same shell-backed fallback", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx, next } = context("?page=99", {
+      shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }),
+      api: [
+        new Response(JSON.stringify(results({ total: 120 })), { status: 200 }),
+        new Response("down", { status: 503 }),
+        new Response("down", { status: 503 }),
+      ],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain(ENTRY_SCRIPT);
+    expect(html).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  });
+
+  it("JOBS-page-fallback-shell: an unreadable shell keeps the standalone snapshot page, and page 1 keeps its page shell", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const standalone = context("?page=2", { shell: "throw", api: () => new Response("down", { status: 503 }) });
+    const standaloneResponse = await run(standalone.ctx);
+    const standaloneHtml = await standaloneResponse.text();
+    expect(standaloneResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(standaloneHtml).toContain(JOBS_LIST_STATIC_SNAPSHOT);
+    expect(standaloneHtml).not.toContain('<script type="module"');
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const pageOne = context("", { shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }), api: () => new Response("none", { status: 404 }) });
+    const pageOneResponse = await run(pageOne.ctx);
+    const pageOneHtml = await pageOneResponse.text();
+    expect(pageOneResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(pageOneHtml).toContain(ENTRY_SCRIPT);
+    expect(pageOneHtml).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  });
 });

@@ -229,6 +229,18 @@ describe("directory company SEO navigation", () => {
     expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
   });
 
+  // COMPANY-seo-no-source-empty (D-24000): the no-source empty state (D-31750 landed the sentence and the hidden
+  // retry) also offers the route to ask for the company, like unsupported_source.
+  it("offers the route to ask for the company when an empty document has no source (D-24000)", async () => {
+    const noSource = { ...documentFor(), state: "empty" as const, jobs: [], sources: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? noSource : { company })));
+    mount();
+    await screen.findByText("We can’t read Example Works’ job list yet. Its jobs may be on its own careers site.");
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.queryByText("No listed jobs were found in the latest careers-source check.")).toBeNull();
+  });
+
   it("cannot bleed a bootstrap or selected drawer into another company", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));

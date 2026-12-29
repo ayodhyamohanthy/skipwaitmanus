@@ -3,8 +3,10 @@
 // the same owner-scoped store functions the person's /api/employer/* read routes call. Read-only,
 // any live grant; talent, opportunities and spend history are employer-only (403 Employer access
 // is required for a non-employer); the audit event carries the outcome only — never a company
-// name, billing email, talent row, opportunity title or spend amount — and every write (unlock,
-// purchase, sponsor, intro, account creation, ATS connections) stays person-only.
+// name, billing email, talent row, opportunity title or spend amount — and every other write
+// (unlock, purchase, sponsor, intro, account creation, ATS connections) stays person-only;
+// AGENT-ACT-employer-post-role adds POST /api/agent/v1/employer/opportunities (tested in
+// server/seekerAgentEmployerPostRole.test.ts).
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -104,6 +106,7 @@ type Harness = {
   opportunities: ReturnType<typeof vi.fn>;
   spendHistory: ReturnType<typeof vi.fn>;
   isEmployer: ReturnType<typeof vi.fn>;
+  publishOpportunity: ReturnType<typeof vi.fn>;
   findGrantByKeyHash: ReturnType<typeof vi.fn>;
 };
 
@@ -145,6 +148,9 @@ function makeApp(options: {
     if (options.isEmployerError) throw options.isEmployerError;
     return options.isEmployer ?? true;
   });
+  const publishOpportunity = vi.fn(async (_userId: number) => {
+    throw new Error("POST /api/agent/v1/employer/opportunities has its own test file");
+  });
   const findGrantByKeyHash = vi.fn(async () => ("grant" in options ? options.grant : grantFor()));
   const store = {
     findGrantByKeyHash,
@@ -174,10 +180,11 @@ function makeApp(options: {
         opportunities: opportunities as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["opportunities"],
         spendHistory: spendHistory as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["spendHistory"],
         isEmployer: isEmployer as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["isEmployer"],
+        publishOpportunity: publishOpportunity as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["publishOpportunity"],
       },
     }),
   });
-  return { app, events, account, talent, opportunities, spendHistory, isEmployer, findGrantByKeyHash };
+  return { app, events, account, talent, opportunities, spendHistory, isEmployer, publishOpportunity, findGrantByKeyHash };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -468,7 +475,6 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
       ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
       ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/intro"],
-      ["post", "/api/agent/v1/employer/opportunities"],
       ["put", "/api/agent/v1/employer/account"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],

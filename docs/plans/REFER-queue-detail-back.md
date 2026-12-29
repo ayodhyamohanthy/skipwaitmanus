@@ -48,3 +48,8 @@
 - Code on main `c870fd8138`: `client/src/pages/MyCompanyInbox.tsx:122-127,239-271,375-382,499-504,506,519,530,545-553,564,586,589,628-629`; `client/src/components/goal/GoalDetailPane.tsx:18,23,27-33`; `client/src/pages/Explore.tsx:93-102,306-343`; `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:144`.
 - Rules and decisions: `docs/MOBILE-PWA-STANDARD.md:77-81,94-96`; D-1163, D-19000, D-23500, D-1356, D-1390, D-038-A, D-4600, D-153, D-437, D-434, D-200, D-085, D-515.
 - Probe: temporary `client/src/pages/tmpQueueBackProbe.test.tsx` on `c870fd8138`, Node 22.21.1, vitest 4.1.12, removed after the run.
+
+
+## Status
+
+- REFER-queue-detail-back: in progress — GPT-6 Astra · f4ce — 2026-12-30 — branch agent/queue/refer-queue-detail-back

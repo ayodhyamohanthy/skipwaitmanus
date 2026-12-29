@@ -38,6 +38,11 @@ import {
   type OpenReferralPreviewInput,
   type OpenReferralSeekerState,
 } from "../shared/openReferralSeeker";
+import {
+  REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION, referrerSearchVisibilityInputSchema,
+  referrerSearchVisibilityResponseSchema, referrerSearchVisibilitySavedSchema, type ReferrerSearchVisibilityInput,
+} from "../shared/referrerSearch";
+import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
@@ -168,6 +173,10 @@ import {
   type AgentEmployerAccount,
   agentEmployerTalentResponseSchema,
   agentEmployerOpportunitiesResponseSchema,
+  agentEmployerOpportunityPostSchema,
+  agentEmployerOpportunityPostResponseSchema,
+  type AgentEmployerOpportunityPostInput,
+  type AgentEmployerOpportunityPostResponse,
   agentEmployerSpendResponseSchema,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
@@ -1030,7 +1039,9 @@ export type SeekerAgentRouteDeps = {
    * list, opportunities and spend history through the same owner-scoped store functions the
    * person's `/api/employer/*` read routes call (`getEmployerAccount`,
    * `listAnonymizedSeekerProfiles`, `listEmployerOpportunities`, `listEmployerSpendHistory`,
-   * `isEmployer`), always on the grant owner's user id. Read-only; unlocking a profile, buying
+   * `isEmployer`), always on the grant owner's user id. D-45000
+   * (AGENT-ACT-employer-post-role) adds `publishOpportunity`, the same `publishEmployerOpportunity`
+   * store the person's `POST /api/employer/opportunities` calls. Unlocking a profile, buying
    * unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS
    * connections stay person-only. Optional so an older caller answers 503 until wired.
    */
@@ -1040,6 +1051,7 @@ export type SeekerAgentRouteDeps = {
     opportunities: (userId: number) => Promise<AgentEmployerOpportunitySourceRow[]>;
     spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
     isEmployer: (userId: number) => Promise<boolean>;
+    publishOpportunity: (userId: number, input: AgentEmployerOpportunityPostInput) => Promise<AgentEmployerOpportunityPostResponse["opportunity"]>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -1164,6 +1176,19 @@ export type SeekerAgentRouteDeps = {
     options: (input: { userId: number; query: OpenReferralOptionsQuery }) => Promise<OpenReferralOptions>;
     preview: (userId: number, input: OpenReferralPreviewInput) => Promise<OpenReferralPreview>;
     consent: (userId: number, input: OpenReferralConsentInput) => Promise<OpenReferralSeekerState>;
+  };
+  /**
+   * D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the person's own
+   * "Let verified employees find me" visibility (`getReferrerSearchVisibility`,
+   * `setReferrerSearchVisibility` in server/referrerSearch.ts), always on the grant
+   * owner's user id; the strict referrer-search-v1 body, idempotency replay,
+   * conflict and exclusion rules stay single-sourced. Optional so an older caller
+   * answers 503 until wired; `enabled` defaults to REFERRER_SEARCH_ENABLED.
+   */
+  referrerSearchVisibility?: {
+    enabled?: () => boolean;
+    get: (userId: number) => Promise<{ state: "ok"; view: ReferrerSearchVisibilityView } | { state: "unavailable" }>;
+    set: (userId: number, input: ReferrerSearchVisibilityInput) => Promise<SeekerVisibilityResult>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -2433,6 +2458,84 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
       return openReferralsError(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-search-visibility (D-443 (2), D-16000): the grant owner's own "Let verified employees find me" visibility ----
+  // Same store the person's /api/referrer-search/visibility routes call: the strict referrer-search-v1
+  // body, idempotency replay, conflict and exclusion rules stay single-sourced. Any live grant reads the
+  // grant owner's own view; changing it needs the `send` scope. Off (either switch) answers 404 before
+  // identity, body or store work. The audit detail names only the outcome and the consent boolean, never
+  // the profile snapshot, excluded company slugs or note text.
+  const referrerSearchVisibilityOn = () => deps.referrerSearchVisibility?.enabled?.() ?? REFERRER_SEARCH_ENABLED;
+  const referrerSearchVisibilityLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerSearchVisibilityUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+
+  app.get("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
+    const action = "agent.referrer_search_visibility_read";
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerSearchVisibility) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+    try {
+      const result = await deps.referrerSearchVisibility.get(grant.userId);
+      if (result.state === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerSearchVisibilityUnavailable(res);
+      }
+      const body = referrerSearchVisibilityResponseSchema.parse({ visibility: result.view, policyVersion: REFERRER_SEARCH_POLICY_VERSION });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `consent ${body.visibility.consent}` });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+  });
+
+  app.put("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
+    const action = "agent.referrer_search_visibility_update";
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchVisibilityScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchVisibilityScope });
+    }
+    const parsed = referrerSearchVisibilityInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check what is shown and try again." });
+    }
+    if (!deps.referrerSearchVisibility) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+    try {
+      const result = await deps.referrerSearchVisibility.set(grant.userId, parsed.data);
+      switch (result.state) {
+        case "updated":
+        case "replayed": {
+          const body = referrerSearchVisibilitySavedSchema.parse(result.response);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `consent ${body.consent}` });
+          return noStore(res).status(200).json(body);
+        }
+        case "conflict":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "conflict" });
+          return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSearchVisibilityConflict });
+        case "invalid":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+          return noStore(res).status(400).json({ error: result.error });
+        default: {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+          return referrerSearchVisibilityUnavailable(res);
+        }
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
     }
   });
 
@@ -6783,6 +6886,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     return { kind: row.kind, creditsAdded: row.creditsAdded, pack: row.pack, createdAt: isoOf(row.createdAt) ?? "" };
   };
+  // The store's own posting refusals (`readEmployerPosting`, `employerPostingDomain`,
+  // `validateOpportunityTargetUrl`, `checkPostingAllowance`) are plain sentences a person can act
+  // on. Only those answer 400 with the store's own words; any other throw (a missing database, a
+  // query or DNS failure) answers the typed 503 so internal error text never reaches the caller.
+  const employerPostingRefusal = (message: string): boolean =>
+    /^(?:Add the (?:role you are hiring for|link to the role you are hiring for)$|Keep the (?:role title|pay line) under \d+ characters$|Your employer account is not linked to a company domain yet\b|Use a public HTTPS job link under 2,048 characters$|Paste the public link to the job posting$|Opportunity links (?:must use HTTPS|cannot include credentials|cannot use a custom port|must use a public internet host)$|The job link (?:must belong to your verified company|redirected outside your verified company)$|This hosted job link could not be matched exactly to your verified company$|You can keep \d+ openings live at once\. Let one close before adding another\.$|You have reached today's posting limit of \d+\. Try again tomorrow\.$)/.test(message);
 
   app.get("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_account_read";
@@ -6854,6 +6963,59 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  // D-45000 (AGENT-ACT-employer-post-role): the grant owner's own urgent (hiring_now) role through
+  // the same `publishEmployerOpportunity` store the person's `POST /api/employer/opportunities`
+  // calls — the approved employer account names the company, the link must sit on its domains and
+  // the D-022 posting allowance and expiry clock apply. Posting debits no credits; buying unlock
+  // credits and sponsorship stay person-only. Needs the `send` scope; the audit event names only
+  // the outcome, never a role title, link, location, compensation or company domain.
+  app.post("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_opportunity_posted";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerPostScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerPostScope });
+    }
+    const parsed = agentEmployerOpportunityPostSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerPostInvalid });
+    }
+    if (!deps.employerTools?.publishOpportunity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+    try {
+      if (!(await deps.employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+    try {
+      const opportunity = await deps.employerTools.publishOpportunity(grant.userId, parsed.data);
+      const view = agentEmployerOpportunityPostResponseSchema.parse({ opportunity });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === AGENT_ERROR.employerAccessRequired) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+      if (employerPostingRefusal(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
     }
   });
 
