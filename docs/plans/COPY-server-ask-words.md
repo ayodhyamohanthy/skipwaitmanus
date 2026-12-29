@@ -49,4 +49,4 @@
 
 ## Status
 
-- COPY-server-ask-words: registered — DeepSeek V4.1 Flash · c93e — 2026-12-29 — CEO review (D-085, D-515 stand-in); registration only, no build claimed.
+- COPY-server-ask-words: in progress — DeepSeek · 8f25 — 2026-12-30 — branch agent/queue/copy-server-ask-words
