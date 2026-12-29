@@ -1766,9 +1766,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
         return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
       }
-      if (/marks the ask as hired/i.test(message)) {
+      if (/marks the referral request as hired/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the ask as hired" });
+        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the referral request as hired" });
       }
       return unavailable();
     }

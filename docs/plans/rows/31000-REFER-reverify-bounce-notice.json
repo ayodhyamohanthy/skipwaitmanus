@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/REFER-reverify-bounce-notice.md",
   "lane": "refer-reverify-bounce-notice",
-  "branch": "agent/queue/refer-reverify-bounce-notice",
+  "branch": "agent/queue/refer-reverify-bounce-notice-20261230",
   "owns": [
     "shared/referrerAccess.ts",
     "server/db.ts",
