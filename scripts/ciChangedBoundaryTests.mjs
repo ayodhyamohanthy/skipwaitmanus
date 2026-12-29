@@ -21,12 +21,16 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 /**
- * The import-graph audits that must run on every change to a page or a component. This list is the whole gate: a
- * new graph audit belongs here, and the test pins that each file exists and that vitest's include list holds it.
+ * The import-graph audits that must run on every change to a page or a component. All four read source text or walk
+ * imports with readFileSync instead of importing what they judge, which is why --changed can miss every one of them.
+ * This list is the whole gate: a new graph audit belongs here, and the test pins that each file exists and that
+ * vitest's include list holds it.
  */
 export const BOUNDARY_AUDITS = [
   "client/src/test/goalPagesBoundary.test.ts",
   "client/src/components/goal/goalBoundary.test.ts",
+  "client/src/pages/jobs/jobsFiltersSheetBoundary.test.ts",
+  "client/src/components/goal/wrapper/appWrapperBoundary.test.ts",
 ];
 
 /** The trees whose change can move the import graph an audit walks. */

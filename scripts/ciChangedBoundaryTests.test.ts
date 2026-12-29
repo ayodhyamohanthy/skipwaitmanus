@@ -44,6 +44,11 @@ describe("the audits the gate names", () => {
     expect(BOUNDARY_AUDITS).toContain("client/src/components/goal/goalBoundary.test.ts");
   });
 
+  it("names the other two audits of the same class, which --changed can miss the same way", () => {
+    expect(BOUNDARY_AUDITS).toContain("client/src/pages/jobs/jobsFiltersSheetBoundary.test.ts");
+    expect(BOUNDARY_AUDITS).toContain("client/src/components/goal/wrapper/appWrapperBoundary.test.ts");
+  });
+
   it("names files that exist and that vitest's include list selects", () => {
     for (const audit of BOUNDARY_AUDITS) {
       expect(existsSync(audit), `${audit} does not exist`).toBe(true);
