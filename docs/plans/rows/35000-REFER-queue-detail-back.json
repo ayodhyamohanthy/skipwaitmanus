@@ -3,7 +3,7 @@
   "title": "On a phone the referral queue's request detail opens in place with no history entry and no back handling, and its only back control reloads the page: selecting a pending request (MyCompanyInbox.tsx:519, Read next request :499-504, J/K :375-382, onMove :545-553) sets selectedId, hides the list with max-gdesk:hidden (:506) and shows the detail (:530) while the URL and history.length stay unchanged and popstate is ignored; the onBack passed at :564 is never used in QueueDetail (:586,589) and GoalDetailPane.tsx:30 renders the phone back control as a raw <a href=\"/queue\"> (phoneBack {\"href\":\"/queue\"} at MyCompanyInbox.tsx:628), so Back leaves /queue mid-review after the auto-claim (:239-255) and tapping Referral queue is a full document load — give the in-page detail one marked history entry, close it on popstate with focus back on the opener and dismiss in place via phoneBack, following Explore.tsx's D-1163 pattern, with red-first pins (D-35000, D-1163, D-19000, D-23500, D-1356, D-1390, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-35000",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -21,13 +21,35 @@ interface ThemeProviderProps {
   switchable?: boolean;
 }
 
-function readStoredTheme(): Theme | null {
+type StoredChoice =
+  | { kind: "choice"; theme: Theme }
+  | { kind: "none" }
+  | { kind: "unavailable" };
+
+function readStoredChoice(): StoredChoice {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "light" || stored === "dark" ? stored : null;
+    if (stored === "light" || stored === "dark") return { kind: "choice", theme: stored };
+    return { kind: "none" };
   } catch {
-    return null;
+    return { kind: "unavailable" };
   }
+}
+
+function systemTheme(): Theme {
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function initialTheme(useStored: boolean, defaultTheme: Theme): Theme {
+  if (!useStored) return defaultTheme;
+  const stored = readStoredChoice();
+  if (stored.kind === "choice") return stored.theme;
+  if (stored.kind === "unavailable") return defaultTheme;
+  return systemTheme();
 }
 
 function writeStoredTheme(theme: Theme): void {
@@ -45,10 +67,25 @@ export function ThemeProvider({
 }: ThemeProviderProps) {
   const pathname = usePathname();
   const routeSwitchable = switchable && DARK_READY_ROUTES.has(pathname.replace(/([^/])\/$/, "$1"));
-  const [preferredTheme, setPreferredTheme] = useState<Theme>(() =>
-    switchable ? readStoredTheme() ?? defaultTheme : defaultTheme,
-  );
+  const [preferredTheme, setPreferredTheme] = useState<Theme>(() => initialTheme(switchable, defaultTheme));
   const theme: Theme = routeSwitchable ? preferredTheme : "light";
+
+  useLayoutEffect(() => {
+    if (!switchable) return undefined;
+    let query: MediaQueryList;
+    try {
+      query = window.matchMedia("(prefers-color-scheme: dark)");
+    } catch {
+      return undefined;
+    }
+    if (typeof query.addEventListener !== "function") return undefined;
+    const onChange = (event: MediaQueryListEvent) => {
+      if (readStoredChoice().kind !== "none") return;
+      setPreferredTheme(event.matches ? "dark" : "light");
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [switchable]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

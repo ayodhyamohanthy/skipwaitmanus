@@ -110,3 +110,7 @@ fix is one hook call per file.
 decision surfaces (`GoalSheet`, the queue detail, both Explore drawers) are already fixed, and the
 sheets unmount cleanly when the user returns. **Answer:** the owner's standard makes item 12 a pass
 condition for every sheet, and a shared hook now makes the remaining six cheap to bring in.
+
+## Status
+
+- MOBILE-seeker-sheet-back: in progress — Buffy · 0418 — 29 Dec 2026 — branch agent/queue/mobile-seeker-sheet-back — red-first `seekerSheetBack.test.tsx` (11 failing before the hook), hook adopted in the six sheets, focused suites green; Row owns also carries `bothRolesSheet.test.tsx` whose wouter mock now mirrors real navigate so the drawer URL exists for the Back-close popstate.

@@ -4,7 +4,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/START-preview-catalog-timeout.md",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-41001",
   "dependsOn": [],
   "epic": "ROADMAP",

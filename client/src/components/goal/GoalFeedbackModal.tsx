@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { Paperclip, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useAuth, useUser } from "@/_core/auth";
@@ -142,6 +143,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
     }
     onOpenChange(nextOpen);
   };
+  useSheetBackClose(open, () => handleClose(false));
 
   const handlePickFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
