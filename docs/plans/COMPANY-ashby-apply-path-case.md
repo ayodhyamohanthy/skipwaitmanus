@@ -46,3 +46,4 @@
 ## Status
 
 - COMPANY-ashby-apply-path-case: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-15000.
+- COMPANY-ashby-apply-path-case: in progress — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch agent/queue/company-ashby-apply-path-case.
