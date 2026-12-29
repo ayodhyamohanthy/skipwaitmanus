@@ -18,8 +18,13 @@ function CountedSentence({ companyName, people }: { companyName: string; people:
   );
 }
 
-/** One copy string, with its instruction as the link so no sentence is retyped. */
-function HelpLine({ companyName, companyDomain }: { companyName: string; companyDomain?: string | null }) {
+/**
+ * One copy string, with its instruction as the link so no sentence is retyped.
+ * Exported for a caller that already holds the demand state from its own read (the SEO company door's
+ * document, EXPLORE-seo-demand-help D-81000), so the help line and its demand_help_clicked event are the
+ * same on every company page and no second demand read is needed.
+ */
+export function DemandHelpLine({ companyName, companyDomain }: { companyName: string; companyDomain?: string | null }) {
   const copy = demandHelpLine(companyName);
   const splitAt = copy.lastIndexOf("?");
   return (
@@ -44,7 +49,7 @@ export function CompanyDemandLine({ slug, companyName, companyDomain }: { slug: 
       {data.state === "count"
         ? <CountedSentence companyName={companyName} people={data.people} />
         : <p data-testid="demand-sentence" className="text-g-body text-g-ink">{demandFewLine(companyName)}</p>}
-      <HelpLine companyName={companyName} companyDomain={companyDomain} />
+      <DemandHelpLine companyName={companyName} companyDomain={companyDomain} />
     </section>
   );
 }

@@ -389,14 +389,14 @@ describe("SEO company page demand help line (D-81000)", () => {
   it("pairs a 'few' demand sentence with the state-aware help link and its click event (signed out)", async () => {
     const fetchMock = mountDocument(withDemand({ state: "few" }));
     expect(await screen.findByText("A few people are asking for a referral at Example Works.")).toBeTruthy();
+    expect(screen.getAllByText(/asking for a referral at Example Works\./)).toHaveLength(1);
     const help = screen.getByTestId("demand-help-line");
     expect(help.textContent).toContain("Work at Example Works?");
     const link = within(help).getByRole("link", { name: "Verify your work email to help." });
     expect(link.getAttribute("href")).toBe("/refer");
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-demand/"))).toBe(false);
     fireEvent.click(link);
     expect(trackClarityEvent).toHaveBeenCalledWith("demand_help_clicked");
-    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-demand/"))).toBe(false);
-    expect(screen.getAllByText(/asking for a referral at Example Works\./)).toHaveLength(1);
   });
 
   it("renders the count sentence and the help link for a counted demand", async () => {
