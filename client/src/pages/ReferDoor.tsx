@@ -8,7 +8,7 @@ import { ReferralRequestCard } from "@/components/refer/ReferralRequestCard";
 import { applySeo } from "@/lib/seo";
 import { referDoorSignInReturnTo, referrerSignInHref } from "@/lib/referrerSignIn";
 import { publicRoute } from "@shared/publicRoutes";
-import { REFER_DOOR, REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+import { REFER_DOOR, REFER_DOOR_ROUTE, type ReferDoorAnswer } from "@shared/referDoorContent";
 import { referDoorArrival } from "@shared/referDoorArrival";
 
 /**
@@ -37,6 +37,9 @@ export function ReferDoor() {
   // REFER-door-arrival-return (D-1269): the header Sign in carries the same destination as the door's
   // other links; the prerender has no window and keeps the default.
   const [signInHref] = useState(() => referrerSignInHref(typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search)));
+  // REFER-policy-no-signin (D-1131): the door owns the policy answer so the frame can drop its header
+  // Sign in link while No is chosen; PolicyCheck keeps the guidance, live announcement and telemetry.
+  const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
   useEffect(() => {
     const route = publicRoute(REFER_DOOR_ROUTE);
     if (!route) return;
@@ -44,7 +47,7 @@ export function ReferDoor() {
   }, []);
 
   return (
-    <GoalStaticFrame signInHref={signInHref}>
+    <GoalStaticFrame signInHref={signInHref} hideSignIn={answer === "no"}>
       <div data-skipwait-screen={REFER_DOOR_ROUTE} data-testid="refer-door">
         <GoalBreadcrumbs path={REFER_DOOR_ROUTE} />
         {/* D-553 desk lead is longer than the old goal line; heading size on phones keeps the
@@ -61,7 +64,7 @@ export function ReferDoor() {
         </h1>
         {arrival ? <p className="mt-4 max-w-[60ch] text-g-lead text-g-ink-2">{REFER_DOOR.arrival.lead}</p> : null}
         <div className="mt-7 grid gap-8 gdesk:grid-cols-2 gdesk:items-start gdesk:gap-10">
-          <PolicyCheck />
+          <PolicyCheck answer={answer} onAnswer={setAnswer} />
           {arrival ? (
             <div className="max-gdesk:order-first">
               <ReferralRequestCard arrival={arrival} />
