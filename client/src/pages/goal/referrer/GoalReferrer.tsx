@@ -390,6 +390,11 @@ export default function GoalReferrer() {
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
   const [inboxError, setInboxError] = useState("");
+  // REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question only reads can_ask
+  // while the viewer holds a current claim event; opening a pending claimed review claims it once and remounts
+  // the panel once the claim resolves.
+  const [claimState, setClaimState] = useState<"claimed" | "refused" | null>(null);
+  const claimAttempted = useRef<Set<number>>(new Set());
   // REFER-claimed-review-load-error (D-1345): a failed claimed-request read can be retried, except a 404.
   const [claimedRetryable, setClaimedRetryable] = useState(false);
   const [claimedAttempt, setClaimedAttempt] = useState(0);
@@ -411,6 +416,7 @@ export default function GoalReferrer() {
   useEffect(() => {
     applySeo({ title: "Verify a work email to review private referrals", description: "Verify a company email once, then review private referral requests for your own company and choose whether to help. Reviewing never costs you anything.", path: "/referrer" });
   }, []);
+  useEffect(() => { setClaimState(null); }, [claimedRequestId]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
   // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
   useEffect(() => {
@@ -488,6 +494,24 @@ export default function GoalReferrer() {
     return () => { active = false; };
   }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view, claimedAttempt]);
 
+  // REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question only reads can_ask while
+  // the viewer holds a current claim event, and an allocated pending request has none until claimed. The email
+  // landing (/referrer?request=:id) claims the pending request once (the server's idempotent claim:<userId>
+  // operation) and the panel remounts after the claim resolves so it reads can_ask instead of unavailable. A
+  // refusal shows in the page alert and never blocks reading the request or deciding.
+  useEffect(() => {
+    if (!isSignedIn || !verified || !claimedRequest || claimedRequest.status !== "pending") return;
+    const requestId = claimedRequest.id;
+    if (claimAttempted.current.has(requestId)) return;
+    claimAttempted.current.add(requestId);
+    void companyFetch(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
+      .then(() => { setClaimState("claimed"); })
+      .catch((reason: unknown) => {
+        setClaimState("refused");
+        setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
+      });
+  }, [isSignedIn, verified, claimedRequest]);
+
   const retryClaimedRequest = () => {
     if (!hasClaimedRequestId) return;
     setClaimedRetryable(false);
@@ -544,7 +568,7 @@ export default function GoalReferrer() {
   if (claimedRequest?.status !== undefined && isPostApprovalReferralStatus(claimedRequest.status)) return <DecisionRecorded decision="approved" request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={(approved, declineRuleIndex) => { void decide(approved, declineRuleIndex); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={(approved, declineRuleIndex) => { void decide(approved, declineRuleIndex); }} clarifyKey={claimState ?? undefined} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">
