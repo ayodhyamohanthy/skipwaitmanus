@@ -52,6 +52,25 @@ export const referrerSearchVisibilityInputSchema = z.discriminatedUnion("consent
 ]);
 export type ReferrerSearchVisibilityInput = z.infer<typeof referrerSearchVisibilityInputSchema>;
 
+/** The person's own visibility view, the shape GET /api/referrer-search/visibility answers (D-460, D-16000). */
+export const referrerSearchVisibilityViewSchema = z.strictObject({
+  consent: z.boolean(),
+  policyVersion: z.string().nullable(),
+  profile: referrerSearchProfileSchema.nullable(),
+  excludedCompanySlugs: z.array(companySlugSchema),
+  effectiveAt: z.string().nullable(),
+});
+/** The full read answer: the visibility view plus the API's current policy version. */
+export const referrerSearchVisibilityResponseSchema = z.strictObject({
+  visibility: referrerSearchVisibilityViewSchema,
+  policyVersion: z.string(),
+});
+/** The save answer on an update or an exact idempotency replay. */
+export const referrerSearchVisibilitySavedSchema = z.strictObject({
+  consent: z.boolean(),
+  effectiveAt: z.string(),
+});
+
 /** cardRef is random and viewer/company/consent-bound, never a person/account id. */
 export const referrerSearchCardSchema = referrerSearchProfileSchema.omit({ jobFunction: true, noticePeriodDays: true })
   .extend({ cardRef: referenceSchema }).strict();

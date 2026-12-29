@@ -40,6 +40,13 @@ describe("llms.txt (D-443)", () => {
     for (const link of links) for (const prefix of privatePrefixes) expect(link.startsWith(prefix)).toBe(false);
   });
 
+  it("links the public developers and account-deletion pages in both agent briefs (D-48000)", () => {
+    for (const brief of [text, fullText]) {
+      expect(brief).toContain("- [Developers](https://skipwait.me/developers): connect an AI assistant with MCP or build with the skipwait.me API; personal tokens, your approval on every request, same rules and costs as people");
+      expect(brief).toContain("- [Delete your account](https://skipwait.me/account-deletion): delete your SkipWait account and its data yourself from Settings; what is deleted, what is kept, and where to get help if you cannot sign in");
+    }
+  });
+
   it("never claims a guaranteed or bought referral, and says an assistant acts only under the person's own live grant", () => {
     expect(text).toContain("No referral or interview is guaranteed.");
     expect(text).toContain("only under that person's own live grant");
@@ -957,6 +964,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same strict policy-versioned body with the `settings` source only (`after_request` is refused)");
     expect(line).toContain("grants or revokes at once, replays an exact `idempotencyKey` without a second row and answers the same state");
     expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
+  });
+
+  it("documents the agent referrer-search visibility routes and the truthful Find-me sentence in both files (D-443, D-16000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own \"Let verified employees find me\" visibility through the grant surface (any live grant reads it; the `send` scope changes it; the same rules as the person)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-search/visibility"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-search/visibility`");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/visibility` returns the grant owner's own visibility view (any live grant; the same `{ visibility, policyVersion }` shape the person's `/api/referrer-search/visibility` returns, with policy version `referrer-search-v1`)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-search/visibility` needs the `send` scope");
+      expect(line).toContain("the same strict policy-versioned body with an `idempotencyKey`");
+      expect(line).toContain("uses the same store, replay and conflict rules as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the consent boolean, never the profile, excluded companies or note text");
+    }
   });
 
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {

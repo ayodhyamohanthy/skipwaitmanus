@@ -129,7 +129,7 @@ export type PrivateReferralRouteDeps = {
   storageDelete?: (key: string) => Promise<void>;
   completeResumeUploadSession?: (ownerId: number, sessionId: string, finalizationOwner: string, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   saveVerifiedWorkEmail: (userId: number, email: string) => Promise<{ workEmailDomain?: string | null } | undefined>;
-  getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
+  getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired?: boolean } | undefined>;
   /** BUG-3154: whether a verified work-email domain can use Open to referrals; absent means the real check. */
   openReferralsViewerAvailable?: (workEmailDomain: string) => Promise<boolean>;
   /** BUG-3347: whether this signed-in referrer can use candidate search; absent means the real viewer gate. */
@@ -1119,7 +1119,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   app.get("/api/company-referrals/quote", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
-      if (!identity) return res.status(401).json({ error: "Sign in to see what this ask costs" });
+      if (!identity) return res.status(401).json({ error: "Sign in to see what this referral request costs" });
       const url = typeof req.query.url === "string" ? req.query.url.trim() : "";
       const catalogJobId = req.query.catalogJobId ? Number(req.query.catalogJobId) : undefined;
       const opportunityId = req.query.opportunityId ? Number(req.query.opportunityId) : undefined;
@@ -1210,7 +1210,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           return res.status(400).json({ error: "That opening is no longer available. Refresh the company page and choose again." });
         }
         if (req.body?.workItemIds !== undefined && !askWorkItemIdsSchema.safeParse(req.body.workItemIds).success) {
-          return res.status(400).json({ error: "Pin work from your showcase, or send the ask without it." });
+          return res.status(400).json({ error: "Pin work from your showcase, or send the referral request without it." });
         }
         if (req.body?.evidence !== undefined && !vouchEvidenceSendSchema.safeParse(req.body.evidence).success) {
           return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
@@ -1483,7 +1483,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     const directoryStarted = performance.now();
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
     if (access) mark?.("directory", performance.now() - directoryStarted);
-    return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
+    return {
+      verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null,
+      // D-31000: the server's freshness verdict rides both /access and the home bundle only when the access answer carries it.
+      ...(access?.reverifyRequired === undefined ? {} : { reverifyRequired: access.reverifyRequired === true }),
+    } satisfies ReferrerAccessResponse;
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
   const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
@@ -2219,7 +2223,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not send your thank-you";
-      const isKnownClientError = /not available to you/i.test(message) || /marks the ask as hired/i.test(message) || /database unavailable/i.test(message);
+      const isKnownClientError = /not available to you/i.test(message) || /marks the referral request as hired/i.test(message) || /database unavailable/i.test(message);
       if (isKnownClientError) {
         record({ actorUserId, action: "landed.thanks_recorded", outcome: "denied", resourceType: "landed_journey" });
         res.status(/not available to you/i.test(message) ? 404 : /database unavailable/i.test(message) ? 503 : 409).json({ error: message });

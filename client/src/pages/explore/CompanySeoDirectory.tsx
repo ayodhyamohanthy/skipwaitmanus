@@ -10,6 +10,7 @@ import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicComp
 import { CompanySeoRequestError, useCompanySeo, useCompanySeoMetadata, useCompanySeoRetryWait } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 import { CompanyPresence } from "./CompanyPresence";
+import { possessive } from "./jobLinkPrefill";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
@@ -77,20 +78,27 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
   // unsupported_source means the careers site is not one we read, so pressing the button again cannot change the
   // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
   // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
+  // EXPLORE-empty-source-copy (D-31750): an empty document with no source is a company we cannot read, not a
+  // checked source that returned nothing. The server render already says so and no retry can change it.
+  // COMPANY-seo-no-source-empty (D-24000): the same no-source state also offers the route to ask for the company.
   const reason = document.state === "unavailable" ? document.reason : undefined;
-  const retryHelps = reason !== "unsupported_source";
-  const status = document.state === "empty"
-    ? "No listed jobs were found in the latest careers-source check."
-    : reason === "unsupported_source"
-      ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
-      : "We couldn’t check the careers sources. This does not mean there are no jobs.";
+  const noSource = document.state === "empty" && document.sources.length === 0;
+  const noSourceState = reason === "unsupported_source" || noSource;
+  const retryHelps = !noSourceState;
+  const status = noSource
+    ? `We can’t read ${possessive(document.name)} job list yet. Its jobs may be on its own careers site.`
+    : document.state === "empty"
+      ? "No listed jobs were found in the latest careers-source check."
+      : reason === "unsupported_source"
+        ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
+        : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
     {showPresence ? <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}
     <p role="status" className="mt-3 text-g-body text-g-ink-2">{status}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {retryHelps ? <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton> : null}
-      {reason === "unsupported_source" ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
+      {noSourceState ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
     {/* CompanyJobs below renders both presence parts too, so the fallback asks for them once. */}

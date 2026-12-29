@@ -22,7 +22,7 @@ The 3×3 bar no longer gates pass sales (D-046). It is this sprint's day-60 targ
 4. Log the 5 in your private tracker.
 5. Put these in your calendar now: a daily 30-minute slot for 5 messages, a short reading every Monday (section 5), Mon Nov 2, Wed Nov 18 and Fri Dec 18. A written date and time raises follow-through (Milkman et al., PNAS 2011).
 
-**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by email domain. The waiting-demand table lists every company with waiting demand (D-1351) and the coverage table lists every verified company (D-1480), so a shortlist company listed in neither table has no waiting demand and no verified referrer yet. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
+**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by the listed company's primary domain; a listed company's registered email domains count as one company (D-828). The waiting-demand table lists every company with waiting demand (D-1351) and the coverage table lists every verified company (D-1480), so a shortlist company listed in neither table has no waiting demand and no verified referrer yet. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
 
 Pace: 5 each weekday from Mon Oct 19 (anything you send before then is a head start). That is 25 by Fri Oct 23 and 50 or more by Mon Nov 2, day 14 (D-064). Missed a day? Catch up before the weekend.
 
@@ -184,7 +184,7 @@ Decision rule: if 4 of the first 5 answer 1B and 2B (their form doesn't ask, and
 
 Add a row per day after Nov 2.
 
-**Checkpoint readings.** Panel numbers for outside companies only (never skipwait.me). The median decision time is the exception: the panel can't filter it, so it includes SkipWait's own referral requests.
+**Checkpoint readings.** Panel numbers for outside companies only (never skipwait.me). Every panel number in the checkpoint readings counts real asks only — SkipWait's own, admin or suspended and sandbox asks are excluded (D-704, D-710, D-800, D-393).
 
 | Date | First messages so far | Replies | Yes | Verified | Available now | Available at the focus company | Companies with 1+ / 2+ / 3+ available | Active outside referrers, 7 days | Median time to first decision | Links shared (self-reported) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -258,7 +258,7 @@ Known gaps (not fixed by this kit; tell an agent):
 - **3×3 bar:** at least 3 outside companies with at least 3 available referrers each. The panel prints "Companies at or above 3 available referrers" under the coverage table; leave SkipWait out if it is one of them.
 - **Focus company:** the one company you aim to bring to 3 or more available outside verified referrers, with one outside referral request decided within 72 hours, by day 30 (D-064). Name it only in your private copy.
 - **Active outside referrers:** the panel's "External referrers active, 7 days".
-- **Time to first decision:** the panel's "Median time to first decision": from the referral request being sent to the first accept or pass, across all companies, SkipWait included.
+- **Time to first decision:** the panel's "Median time to first decision": from the referral request's creation to its first decision (accept, review, pass or decline), real asks only, SkipWait's own excluded (D-704, D-710, D-800).
 - **Verify rate:** verified ÷ first messages. The D-043 "becomes a 10" bar is 10% or more over the first 100 messages.
 - **Link shared:** a referrer tells you they put their referral link in a bio or sent it to someone. Self-reported.
 
@@ -274,7 +274,7 @@ Known gaps (not fixed by this kit; tell an agent):
 **Day 30, Wed Nov 18**
 1. Does the focus company have 3 or more available outside verified referrers (D-064)? Name it in your private copy, not in this repo. The 3×3 bar is due Fri Dec 18.
 2. No company with 2 or more available outside referrers? Narrow to one company for the next 30 days, and the owner revisits the launch-door row (D-016).
-3. Did 10% or more of the first 100 messages end in a verified referrer? Was any outside referral request decided within 72 hours? Ask your referrers: the panel's median mixes in SkipWait's own referral requests.
+3. Did 10% or more of the first 100 messages end in a verified referrer? Was any outside referral request decided within 72 hours? Ask your referrers: the panel's median counts real asks only, SkipWait's own excluded.
 4. Referral link: fewer than 3 of 25 pitched referrers shared it, or fewer than 5 link referral requests in total? Keep the link as a feature only (D-043 move 2).
 5. Vouch: did 4 of the first 5 answer 1B and 2B? Drop the vouch questions (section 4).
 6. Launch doors: have people at Wipro, TCS, Merkle and Go Neutrinos verified? If not, the owner decides whether the landing row stays (D-016).

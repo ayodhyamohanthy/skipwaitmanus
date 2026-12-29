@@ -69,5 +69,4 @@ itself, the dark-mode hold, and every other `MOBILE-PWA-STANDARD.md` item.
 
 ## Status
 
-- MOBILE-press-feedback: registered by the CEO review (D-34000), 30 Dec 2026 — row
-  `docs/plans/rows/34000-MOBILE-press-feedback.json`, `status: todo`, `syncedTo: D-34000`.
+- MOBILE-press-feedback: done — 66720de815 — ZCode DeepSeek Flash · 4638 — 2026-12-30 — branch agent/queue/mobile-press-feedback — shared `:active` press state (`opacity: 0.72`) for enabled buttons, links, `[role="button"]`, `[role="link"]` and the `.sw-landing` scope including `summary`, with `transition: opacity var(--g-dur-hover) var(--g-ease-out)` only under `prefers-reduced-motion: no-preference`; disabled buttons excluded and unchanged; existing primary `active:` utilities kept; red-first pin in `server/mobilePwaAudit.test.ts` fails before (no `:active` rule) and passes after (6/6); `pnpm check`, design-token-audit, migration lint, deploy-trigger check and `pnpm build` pass; live phone readback pending deploy.

@@ -60,7 +60,7 @@ export function GoalDrawer({ open, onOpenChange, title, context, closeLabel, chi
             <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-[2px] bg-g-control-edge" />
             <DrawerHeader title={title} context={context} closeLabel={closeLabel} onClose={() => onOpenChange(false)} desktop={false} />
             <div className="flex-1 overflow-y-auto px-4 py-5 [display:grid] [gap:24px] [align-content:start]">{children}</div>
-            <div className="border-t border-g-hairline bg-g-surface px-4 pt-4 pb-5">{footer}</div>
+            <div className="border-t border-g-hairline bg-g-surface px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{footer}</div>
           </Dialog.Content>
         </Dialog.Portal>
       )}

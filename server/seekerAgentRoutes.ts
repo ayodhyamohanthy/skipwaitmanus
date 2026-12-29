@@ -38,6 +38,11 @@ import {
   type OpenReferralPreviewInput,
   type OpenReferralSeekerState,
 } from "../shared/openReferralSeeker";
+import {
+  REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION, referrerSearchVisibilityInputSchema,
+  referrerSearchVisibilityResponseSchema, referrerSearchVisibilitySavedSchema, type ReferrerSearchVisibilityInput,
+} from "../shared/referrerSearch";
+import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
@@ -1166,6 +1171,19 @@ export type SeekerAgentRouteDeps = {
     consent: (userId: number, input: OpenReferralConsentInput) => Promise<OpenReferralSeekerState>;
   };
   /**
+   * D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the person's own
+   * "Let verified employees find me" visibility (`getReferrerSearchVisibility`,
+   * `setReferrerSearchVisibility` in server/referrerSearch.ts), always on the grant
+   * owner's user id; the strict referrer-search-v1 body, idempotency replay,
+   * conflict and exclusion rules stay single-sourced. Optional so an older caller
+   * answers 503 until wired; `enabled` defaults to REFERRER_SEARCH_ENABLED.
+   */
+  referrerSearchVisibility?: {
+    enabled?: () => boolean;
+    get: (userId: number) => Promise<{ state: "ok"; view: ReferrerSearchVisibilityView } | { state: "unavailable" }>;
+    set: (userId: number, input: ReferrerSearchVisibilityInput) => Promise<SeekerVisibilityResult>;
+  };
+  /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
    * store (`listDeveloperApps`, `createDeveloperApp`, `getDeveloperApp`,
    * `updateDeveloperAppWebhook`, `submitDeveloperAppForReview` in server/db.ts),
@@ -1766,9 +1784,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
         return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
       }
-      if (/marks the ask as hired/i.test(message)) {
+      if (/marks the referral request as hired/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the ask as hired" });
+        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the referral request as hired" });
       }
       return unavailable();
     }
@@ -2433,6 +2451,84 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
       return openReferralsError(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-search-visibility (D-443 (2), D-16000): the grant owner's own "Let verified employees find me" visibility ----
+  // Same store the person's /api/referrer-search/visibility routes call: the strict referrer-search-v1
+  // body, idempotency replay, conflict and exclusion rules stay single-sourced. Any live grant reads the
+  // grant owner's own view; changing it needs the `send` scope. Off (either switch) answers 404 before
+  // identity, body or store work. The audit detail names only the outcome and the consent boolean, never
+  // the profile snapshot, excluded company slugs or note text.
+  const referrerSearchVisibilityOn = () => deps.referrerSearchVisibility?.enabled?.() ?? REFERRER_SEARCH_ENABLED;
+  const referrerSearchVisibilityLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerSearchVisibilityUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+
+  app.get("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
+    const action = "agent.referrer_search_visibility_read";
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerSearchVisibility) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+    try {
+      const result = await deps.referrerSearchVisibility.get(grant.userId);
+      if (result.state === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerSearchVisibilityUnavailable(res);
+      }
+      const body = referrerSearchVisibilityResponseSchema.parse({ visibility: result.view, policyVersion: REFERRER_SEARCH_POLICY_VERSION });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `consent ${body.visibility.consent}` });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+  });
+
+  app.put("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
+    const action = "agent.referrer_search_visibility_update";
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchVisibilityScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchVisibilityScope });
+    }
+    const parsed = referrerSearchVisibilityInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check what is shown and try again." });
+    }
+    if (!deps.referrerSearchVisibility) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
+    }
+    try {
+      const result = await deps.referrerSearchVisibility.set(grant.userId, parsed.data);
+      switch (result.state) {
+        case "updated":
+        case "replayed": {
+          const body = referrerSearchVisibilitySavedSchema.parse(result.response);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `consent ${body.consent}` });
+          return noStore(res).status(200).json(body);
+        }
+        case "conflict":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "conflict" });
+          return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSearchVisibilityConflict });
+        case "invalid":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+          return noStore(res).status(400).json({ error: result.error });
+        default: {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+          return referrerSearchVisibilityUnavailable(res);
+        }
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerSearchVisibilityUnavailable(res);
     }
   });
 

@@ -6,13 +6,14 @@
   "tier": 2,
   "lane": "explore-empty-source-copy",
   "branch": "agent/queue/explore-empty-source-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-31750",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/explore/CompanySeoDirectory.tsx",
     "client/src/pages/companySeo.test.tsx",
+    "e2e/company-seo.e2e.ts",
     "docs/plans/EXPLORE-empty-source-copy.md",
     "docs/plans/rows/31750-EXPLORE-empty-source-copy.json"
   ],
