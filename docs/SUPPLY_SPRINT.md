@@ -22,7 +22,7 @@ The 3×3 bar no longer gates pass sales (D-046). It is this sprint's day-60 targ
 4. Log the 5 in your private tracker.
 5. Put these in your calendar now: a daily 30-minute slot for 5 messages, a short reading every Monday (section 5), Mon Nov 2, Wed Nov 18 and Fri Dec 18. A written date and time raises follow-through (Milkman et al., PNAS 2011).
 
-**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by email domain. The coverage table reports its total; the waiting-demand table currently lists at most 12 companies, so a company not shown there is not proof of zero demand. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
+**Later today or tomorrow:** sign in as admin and open https://skipwait.me/admin/flow-health. Copy each shortlist company's row from "Waiting demand by company" and "Verified coverage by company" into your private copy of section 2, then re-rank and choose the focus company (D-064). Rows are keyed by email domain. The waiting-demand table lists every company with waiting demand (D-1351) and the coverage table lists every verified company (D-1480), so a shortlist company listed in neither table has no waiting demand and no verified referrer yet. The panel is the live availability source: the public directory never shows availability counts or who is open (D-174, D-176, D-729, D-805). If the panel is empty or down, keep Group A first.
 
 Pace: 5 each weekday from Mon Oct 19 (anything you send before then is a head start). That is 25 by Fri Oct 23 and 50 or more by Mon Nov 2, day 14 (D-064). Missed a day? Catch up before the weekend.
 
@@ -69,8 +69,8 @@ How to fill it in (in your private copy only):
 
 Rules for every message:
 - One person, one message, from your own WhatsApp, LinkedIn or personal email. Never their work email or work chat. Rewrite the first line in your own words.
-- In outreach, send only this link: https://skipwait.me/sign-in?intent=referrer. It opens "Give a referral" (work email only, D-030, D-494).
-- Never send a link that contains `invite=`, including your own `/invite` or `/share` links, and never point anyone to those pages. Outreach uses only the plain sign-in link above; SkipWait offers no bonus, reward or gift for inviting a referrer (D-015, D-055).
+- In outreach, send only this link: https://skipwait.me/refer. It asks "Does your company let you refer someone you haven't worked with?" and shows the five employer rules first; "Continue with work email" then opens the work-email sign-in (work email only, D-030, D-494, D-508, D-511). A "No" answer is told to pass and is not offered sign-in.
+- Never send a link that contains `invite=`, including your own `/invite` or `/share` links, and never point anyone to those pages. Outreach uses only the plain /refer link above; SkipWait never pays referrers (D-055), and outreach messages never mention any reward. Separately, the product's in-product company invitation gives the seeker who shares it 3 extra referral requests once the brought-in employee makes their first decision (once per company, up to 3 companies a month, 90 days, no monetary value, not transferable; D-450, D-473).
 - Keep "Please follow your company's referral policy." in every message (D-043).
 - Never mention a specific seeker, job or resume, a referral bonus, or anything for them (perks, rewards, gifts). Never say how fast anything will happen.
 - Via a mutual: ask the mutual first ("Okay if I message {Name} about SkipWait?"). Send only after a yes.
@@ -80,7 +80,7 @@ Rules for every message:
 ```
 Hi {Name}! A small favour, and no is a fine answer.
 I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help.
-Would you verify your {Company} work email? It's one code to your work inbox: https://skipwait.me/sign-in?intent=referrer
+Would you verify your {Company} work email? It's one code to your work inbox: https://skipwait.me/refer
 You choose which referral requests to take, if any, and can pause anytime. Seekers don't see your name unless you accept. If people already message you for referrals, you also get your own link to send them.
 Please follow your company's referral policy.
 ```
@@ -89,7 +89,7 @@ Please follow your company's referral policy.
 ```
 Hi {Name}, I'm {your name}. {Mutual} said it was okay to message you.
 I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help. I'm looking for people at {Company} open to an occasional referral request.
-If that's you, it's one code to your work email: https://skipwait.me/sign-in?intent=referrer
+If that's you, it's one code to your work email: https://skipwait.me/refer
 You pick which referral requests to take, if any, and can pause anytime. Your name stays hidden unless you accept. You also get your own link for people who already ask you for referrals.
 Please follow your company's referral policy. If it's not for you, no reply needed.
 ```
@@ -98,14 +98,14 @@ Please follow your company's referral policy. If it's not for you, no reply need
 ```
 Hi {Name}, {your name} here, from our {team} days. Hope all is well at {Company}.
 I'm building SkipWait: job seekers send a private referral request, and verified employees decide whether to help. Would you be open to an occasional referral request for roles at {Company}?
-If yes, verify your work email with one code: https://skipwait.me/sign-in?intent=referrer
+If yes, verify your work email with one code: https://skipwait.me/refer
 You decide which referral requests to take, if any, and how many a month. You can pause anytime, and your name stays hidden unless you accept. You also get your own link for people who already ask you for referrals.
 Please follow your company's referral policy. Totally fine to say no.
 ```
 
 **Follow-up (once, after 3 days)**
 ```
-Hi {Name}, a gentle nudge on SkipWait in case it got buried: https://skipwait.me/sign-in?intent=referrer
+Hi {Name}, a gentle nudge on SkipWait in case it got buried: https://skipwait.me/refer
 Please follow your company's referral policy. If now isn't a good time, no problem at all. I won't follow up again.
 ```
 
@@ -116,7 +116,7 @@ Thank you, {Name}! You're verified at {Company}.
 - Your own link is the "Your referral link" card on https://skipwait.me/referrer-home. Referral requests through it come only to you. "Pause link" stops new requests through it; turning it back on keeps the same link and name.
 - Optional setup (job areas, monthly capacity, new-request emails): https://skipwait.me/referrer-setup. Pause new referral requests at https://skipwait.me/referrer-home.
 - Hiring on your team? Post the role at https://skipwait.me/post-opportunity. Referral requests on it come to you first for 48 hours.
-- A colleague might want this too? The same link works: https://skipwait.me/sign-in?intent=referrer
+- A colleague might want this too? The same link works: https://skipwait.me/refer
 Please follow your company's referral policy. If it helps, I can send a calendar invite for a weekly 10-minute look. Optional.
 ```
 
@@ -232,7 +232,7 @@ If an onboarded referrer turns out to sell referrals: suspend them at https://sk
 
 | What | Where | Notes |
 |---|---|---|
-| Sign-in and verification by work-email code (D-030, D-408, D-494, D-495) | https://skipwait.me/sign-in?intent=referrer | Work email only. Six-digit code, valid 10 minutes and works once; resend after 30 seconds; 5 wrong codes lock it for 15 minutes. The email's subject starts with the code ("… is your skipwait.me sign-in code") and carries a one-click sign-in link. After the first code, SkipWait offers a face/fingerprint passkey and then a saved password for next visits; later sign-ins lead with the passkey or email + password, with "Email me a code instead" as the fallback. Lands on setup. Members already signed in verify at https://skipwait.me/verify. |
+| Sign-in and verification by work-email code (D-030, D-408, D-494, D-495) | https://skipwait.me/refer | The page first asks the employer-policy question and shows the five rules; "Continue with work email" opens the work-email-only sign-in. Six-digit code, valid 10 minutes and works once; resend after 30 seconds; 5 wrong codes lock it for 15 minutes. The email's subject starts with the code ("… is your skipwait.me sign-in code") and carries a one-click sign-in link. After the first code, SkipWait offers a face/fingerprint passkey and then a saved password for next visits; later sign-ins lead with the passkey or email + password, with "Email me a code instead" as the fallback. Lands on setup. Members already signed in verify at https://skipwait.me/verify. |
 | What the public sees | https://skipwait.me/explore, https://skipwait.me/explore/{company-slug} | Public pages never show availability counts. A company page says "Referrers here" once at least one verified referrer has joined, otherwise "Request now · goes to {Company} employees as they join" (D-174, D-176, D-439). Availability (verified, not paused, not suspended, under capacity) is counted in the admin flow-health panel only (D-062, D-729, D-805). |
 | Setup | https://skipwait.me/referrer-setup | Job areas, levels, monthly capacity (1–15, default 3) and whether new-request emails are on or off. |
 | Home and pause | https://skipwait.me/referrer-home | "Pause referral requests" stops new referral-request emails and makes the referrer not available; resume with "Resume referral requests". It does not switch off the referral link: that has its own "Pause link" in the "Your referral link" card (reversible; the same link and name come back when turned on). |

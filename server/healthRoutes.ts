@@ -6,7 +6,7 @@ import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
 import { containerStartingRetries } from "../src/containerRecovery";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -76,7 +76,13 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
     return res.set("Cache-Control","no-store").status(503).json({ok:false,state:"degraded",...await common()});
    }
   }
-  res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...await common()});
+  // DEPLOY-validating-window (28 Dec 2026): a deploy's readiness poll can only print what this body carries, and a
+  // "validating" that names its own reason and its connect time is what tells a cold database apart from contention
+  // with the instance the rollout is still draining. Numbers and a reason code only, and only while not ready: a ready
+  // process says nothing about attempts, and a failed one keeps the existing shape.
+  const attempt=ready?null:deps.lastAttempt?.()??null;
+  const detail=attempt&&!failed?{attempt:attempt.attempt,reason:attempt.reason,dbMs:attempt.dbMs,connections:attempt.connections}:{};
+  res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...detail,...await common()});
  });
  // Diagnostic only: DB round trip from this container (ms, best of 3, cached 30 s so it cannot be used to hammer the DB). Never affects readiness.
  let latencyCache:{at:number;body:Record<string,unknown>}|null=null;

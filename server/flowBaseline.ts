@@ -104,7 +104,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Waiting demand and weekly outcomes come from the request rows themselves.
   const waitingByDomain = new Map<string, { waiting: number; oldestMs: number }>();
-  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
+  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
   const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
@@ -209,12 +209,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
   // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
+  // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {
     totalCompanies: coverageRows.length,
     shownCompanies: coverage.length,
     atOrAboveOneAvailable: coverageRows.filter(row => row.availableReferrers >= 1).length,
     atOrAboveTwoAvailable: coverageRows.filter(row => row.availableReferrers >= 2).length,
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+    totalVerifiedReferrers: coverageRows.reduce((total, row) => total + row.verifiedReferrers, 0),
+    totalAvailableReferrers: coverageRows.reduce((total, row) => total + row.availableReferrers, 0),
+    totalPausedOrFull: coverageRows.reduce((total, row) => total + row.pausedOrFull, 0),
   };
 
   const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => {
@@ -254,15 +258,18 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
     })
     .map(request => request.companyDomain.trim().toLowerCase()));
-  // ADMIN-baseline-no-transition-scope: the row counts the same in-window real-ask cohort as the weekly table
-  // beside it (isRealAsk), not a second raw SQL predicate: operator domains (and their listed aliases), admin
-  // accounts, suspended users and suspended people are excluded. Every transition for an in-window ask happens
-  // after its creation, so loadTransitionsSince(windowStartMs) covers it.
+  // ADMIN-baseline-no-transition-scope, ADMIN-baseline-no-transition-buckets (D-9000): the row counts the
+  // same in-window real-ask cohort as the weekly table beside it (isRealAsk and the table's UTC-week bucket
+  // rule weekKeyFor(createdAt, weeks) !== null), not a second raw SQL predicate: operator domains (and their
+  // listed aliases), admin accounts, suspended users and suspended people are excluded, and an ask before the
+  // earliest UTC week bucket is never counted even when it falls inside the rolling 28 days. Every transition
+  // for an in-bucket ask happens after its creation, so loadTransitionsSince(windowStartMs) covers it because
+  // every bucket start is on or after windowStartMs.
   const transitionedIds = new Set(transitions.map(transition => transition.requestId));
   const asksWithoutTransition = requests
     .filter(request => {
       const domain = request.companyDomain.trim().toLowerCase();
-      return toMs(request.createdAt) >= windowStartMs && isRealAsk(request, domain) && !transitionedIds.has(request.id);
+      return weekKeyFor(toMs(request.createdAt), weeks) !== null && isRealAsk(request, domain) && !transitionedIds.has(request.id);
     })
     .length;
   const dataQuality = [
@@ -278,9 +285,11 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageAll: coverageRows,
     coverageSummary,
     demandSummary,
     demand,
+    demandAll: demandRows,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,
     referredWithin7DaysPct,

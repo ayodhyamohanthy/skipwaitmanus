@@ -43,6 +43,16 @@ describe("goal suggest company", () => {
     expect(screen.getByRole("link", { name: /Invite someone/ }).getAttribute("href")).toBe("/invite?mode=invite");
   });
 
+  it("sends an employee-role suggestion to work-email verification and returns to the page", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) } as Response)));
+    render(<SuggestCompany />);
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Working there now" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Submit for review/ }));
+    expect(await screen.findByText(/Quillmint is in review/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Fsuggest-company");
+  });
+
   it("blocks the commit while sending and posts exactly once with the exact payload", async () => {
     let release: () => void = () => undefined;
     const calls: { url: string; method?: string; credentials?: string; body?: string }[] = [];

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-billing-site-stamp",
   "branch": "agent/queue/money-check-billing-site-stamp",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1307",
   "dependsOn": [],
   "epic": "ROADMAP",

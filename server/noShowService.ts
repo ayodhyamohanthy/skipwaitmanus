@@ -64,7 +64,37 @@ export type NoShowStore = {
   recordActivity?(input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number }): void;
 };
 
-export type ServiceDeps = { store: NoShowStore; now?: () => Date };
+/**
+ * The operational notice for a filed report. A report is filed into a queue that is only ever read
+ * by someone who opens it, so the notice carries the two statements a reviewer needs - what each
+ * side said about turning up - rather than a pointer to go and look. Best effort by design: filing
+ * must succeed whether or not the notice can be sent.
+ */
+export type NoShowFiledNotice = {
+  reportId: number;
+  reference: string;
+  referralRequestId: number;
+  callId: number;
+  callStartsAt: Date;
+  reporterUserId: number;
+  reportedUserId: number;
+  /** Both names as the accounts hold them, so an ops alert names the people, not only the ids. */
+  reporterName: string | null;
+  reportedName: string | null;
+  reporterWasThere: boolean;
+  reporterAttendance: Attendance;
+  reportedAttendance: Attendance;
+  details: string | null;
+  suspended: boolean;
+  reviewDueAt: Date;
+};
+
+export type ServiceDeps = {
+  store: NoShowStore;
+  now?: () => Date;
+  /** One operational notice per filed report. Never allowed to fail the filing. */
+  notifyOperator?: (notice: NoShowFiledNotice) => Promise<unknown> | unknown;
+};
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -190,6 +220,7 @@ export async function fileNoShow(
   });
   const action = actionOnFiledReport(check);
   const otherName = (await deps.store.displayNameOf(reporterUserId)) ?? "";
+  const reportedName = (await deps.store.displayNameOf(check.reportedUserId)) ?? null;
   const notice = suspensionNotice({
     role: reporterUserId === call.seekerId ? "referrer" : "seeker",
     otherPartyName: otherName,
@@ -214,7 +245,69 @@ export async function fileNoShow(
     );
   }
   deps.store.recordActivity?.({ actorUserId: reporterUserId, action: "safety_report.no_show_filed", outcome: "success", resourceType: "safety_report", resourceId: report.id });
+  await notifyFiledReport(deps, {
+    reportId: report.id,
+    reference: report.reference,
+    referralRequestId: request.id,
+    callId: call.id,
+    callStartsAt: call.startsAt,
+    reporterUserId,
+    reportedUserId: check.reportedUserId,
+    reporterName: otherName || null,
+    reportedName,
+    reporterWasThere: input.reporterWasThere,
+    reporterAttendance: reporterUserId === call.seekerId ? call.seekerAttendance : call.referrerAttendance,
+    reportedAttendance: check.reportedUserId === call.seekerId ? call.seekerAttendance : call.referrerAttendance,
+    details,
+    suspended: action === "provisional_suspension",
+    reviewDueAt: reviewDueAt(now),
+  });
   return { ok: true, value: { reportId: report.id, reference: report.reference, suspended: action === "provisional_suspension" } };
+}
+
+/** Best effort: a report that was filed stays filed even when the notice cannot be sent. */
+async function notifyFiledReport(deps: ServiceDeps, notice: NoShowFiledNotice): Promise<void> {
+  if (!deps.notifyOperator) return;
+  try {
+    await deps.notifyOperator(notice);
+  } catch {
+    // The queue still holds the report; a failed notice is not a failed filing.
+  }
+}
+
+/** The reviewer's queue, as an absolute link: an ops alert is opened away from the site. */
+export function safetyQueueUrl(): string {
+  const configured = process.env.PUBLIC_BASE_URL || process.env.WORKOS_REDIRECT_URI || "";
+  try { return `${new URL(configured).origin}/admin-review`; } catch { return "https://skipwait.me/admin-review"; }
+}
+
+/**
+ * The words the operator receives. Both attendance statements are in the notice, not behind it, and
+ * the notice carries every fact a reviewer needs to open the right row: the report's id and
+ * reference, the reason, both accounts, and a link to the queue that actually exists.
+ */
+export function formatNoShowFiledNotice(notice: NoShowFiledNotice): { subject: string; text: string } {
+  const word = (attendance: Attendance) => attendance === "attended" ? "marked themselves as attending" : attendance === "missed" ? "marked themselves as not attending" : "had not marked their attendance";
+  const who = (userId: number, name: string | null) => name ? `${name} (user ${userId})` : `user ${userId}`;
+  return {
+    subject: `No-show report ${notice.reference} filed · ${notice.suspended ? "account suspended pending review" : "goes to review, nobody suspended"}`,
+    text: [
+      `Report ${notice.reportId} (reference ${notice.reference}) was filed and is waiting for a reviewer.`,
+      `Reason: ${NO_SHOW_REASON}.`,
+      `Reporter: ${who(notice.reporterUserId, notice.reporterName)}. Reported account: ${who(notice.reportedUserId, notice.reportedName)}.`,
+      `Call ${notice.callId} on referral request ${notice.referralRequestId}, scheduled ${notice.callStartsAt.toISOString()}.`,
+      "",
+      "Both statements, as recorded:",
+      `- The reporter (user ${notice.reporterUserId}) says they ${notice.reporterWasThere ? "did" : "did not"} turn up, and had ${word(notice.reporterAttendance)}.`,
+      `- The reported person (user ${notice.reportedUserId}) had ${word(notice.reportedAttendance)}.`,
+      notice.details ? `- The reporter's details: ${notice.details}` : "- The reporter gave no further details.",
+      "",
+      notice.suspended
+        ? `The reported account is suspended pending review; the review is due ${notice.reviewDueAt.toISOString()}.`
+        : "Nobody was suspended, because the other side had already said they attended. Both statements decide it.",
+      `Review the queue: ${safetyQueueUrl()} (report ${notice.reportId}).`,
+    ].join("\n"),
+  };
 }
 
 /**

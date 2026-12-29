@@ -5,6 +5,7 @@
 import { Link } from "wouter";
 import { PublicHeader } from "@/components/nav/PublicNav";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { HOW_IT_WORKS } from "@shared/landingContent";
 import { LandingFooter, LandingProofSections } from "./LandingProofSections";
 import { PublicProof } from "@/pages/goal/home/PublicProof";
@@ -14,7 +15,7 @@ export default function GoalHowItWorks() {
   useGoalPageTitle("howItWorks");
   return (
     <div className="g-scope min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-how-it-works">
-      <PublicHeader current="/how-it-works" width="wide" />
+      <PublicHeader current="/how-it-works" width="wide" signInHref={staticSignInHref("/how-it-works")} />
       {/* A11Y-public-one-main: the page's single main landmark, target of the skip link (#main-content). */}
       <main id="main-content" tabIndex={-1} className="outline-none">
         <section className="border-b border-g-hairline">

@@ -11,7 +11,9 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
+import { apiFetch } from "@/lib/apiFetch";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { seekerPasswordReturnTo, seekerSignInHref } from "@/lib/seekerPasswordReturn";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -25,7 +27,8 @@ export default function GoalForgotPassword() {
   const params = new URLSearchParams(useSearch());
   const referrerIntent = params.get("intent") === "referrer";
   const returnTo = safeReturnTo(params.get("returnTo"));
-  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : "/sign-in";
+  const seekerReturnTo = seekerPasswordReturnTo(params.get("returnTo"));
+  const signInHref = referrerIntent ? referrerSignInHref(returnTo) : seekerSignInHref(params.get("returnTo"));
   const online = useOnlineStatus();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -40,11 +43,11 @@ export default function GoalForgotPassword() {
     if (!valid || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/auth/password/forgot", {
+      const response = await apiFetch("/api/auth/password/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(referrerIntent ? { email: email.trim(), returnTo } : { email: email.trim() }),
+        body: JSON.stringify(referrerIntent ? { email: email.trim(), returnTo } : seekerReturnTo ? { email: email.trim(), returnTo: seekerReturnTo } : { email: email.trim() }),
       });
       const payload: unknown = await response.json().catch(() => ({}));
       if (!response.ok) { setError(serverWords(payload, "We could not send the link. Try again.")); return; }

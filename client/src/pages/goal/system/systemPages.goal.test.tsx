@@ -33,3 +33,11 @@ it.each([
   assertGoalPage(container,goal);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+// COPY-ask-words-live-pages (D-180, D-5830): the app-states error state uses referral-request wording.
+it('shows the app-states error state with referral-request wording', () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Something went wrong' }));
+  expect(screen.getByText('Nothing you did. Your referral requests and messages are safe.')).toBeTruthy();
+  expect(screen.queryByText(/asks and messages/)).toBeNull();
+});

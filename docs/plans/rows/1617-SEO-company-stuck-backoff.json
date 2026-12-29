@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seo-company-stuck-backoff",
   "branch": "agent/queue/seo-company-stuck-backoff",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1329",
   "dependsOn": [],
   "epic": "ROADMAP",

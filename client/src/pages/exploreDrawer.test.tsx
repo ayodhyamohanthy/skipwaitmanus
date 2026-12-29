@@ -330,6 +330,21 @@ describe("ask drawer", () => {
     expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
   });
 
+  it("links the insufficient-credits refusal to Plans while keeping the draft (D-1408)", async () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    stub({ send: () => ({ status: 402, body: { code: "insufficient_credits", error } }) });
+    const drawer = await openWipro();
+    fillLink(drawer);
+    fillReasons(drawer);
+    await within(drawer).findByText("ada-resume.pdf");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert.textContent).toContain(error);
+    expect(within(alert).getByRole("link", { name: /plans/i }).getAttribute("href")).toBe("/plans");
+    expect(screen.queryByText(/Referral request sent to/)).toBeNull();
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+  });
+
   it("keeps the form when the network drops, with the plain network copy", async () => {
     stub({ send: () => { throw new TypeError("Failed to fetch"); } });
     const drawer = await openWipro();

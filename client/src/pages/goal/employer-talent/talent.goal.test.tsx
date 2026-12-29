@@ -613,3 +613,23 @@ describe("talent balance recovery with a delayed account read (PR #1210 F4)", ()
     expect(balanceText()).toBe("3");
   });
 });
+
+// D-9450 (EMPLOYER-frame-talent-controls-target): the Search talent and Filter by location
+// inputs are 48px on phones (max-gdesk:h-12, like GoalTextInput) and the Top up link gets a
+// 44px phone hit box; desktop keeps the 40px controls.
+describe("phone targets on /employer/talent (D-9450)", () => {
+  it("gives the search inputs max-gdesk:h-12 and the top-up link a 44px phone box", async () => {
+    stub();
+    render(<GoalEmployerTalent />);
+    await screen.findByRole("listitem", { name: REF_A });
+    const search = screen.getByLabelText("Search talent");
+    const location = screen.getByLabelText("Filter by location");
+    expect(search.className).toContain("max-gdesk:h-12");
+    expect(search.className).toContain("h-(--g-control-h)");
+    expect(location.className).toContain("max-gdesk:h-12");
+    const topUp = screen.getByRole("link", { name: "Top up for talent unlocks" });
+    expect(topUp.className).toContain("max-gdesk:min-h-11");
+    expect(topUp.className).toContain("max-gdesk:inline-flex");
+    expect(topUp.getAttribute("href")).toBe("/employer/billing");
+  });
+});

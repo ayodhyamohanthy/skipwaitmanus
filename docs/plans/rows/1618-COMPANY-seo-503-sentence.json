@@ -6,8 +6,8 @@
   "tier": 2,
   "lane": "company-seo-503-sentence",
   "branch": "agent/queue/company-seo-503-sentence",
-  "status": "todo",
-  "syncedTo": "D-1329",
+  "status": "done",
+  "syncedTo": "D-1339",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

@@ -59,9 +59,9 @@ describe("D-018 baseline aggregation", () => {
 
     expect(baseline.weeks.map(week => week.weekStart)).toEqual(["2026-09-21", "2026-09-28", "2026-10-05", "2026-10-12"]);
     const [first, second, third, current] = baseline.weeks;
-    expect(first).toEqual({ weekStart: "2026-09-21", asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 });
+    expect(first).toEqual({ weekStart: "2026-09-21", asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 });
     expect(second).toMatchObject({ weekStart: "2026-09-28", asks: 1, withdrawn: 1 });
-    expect(third).toEqual({ weekStart: "2026-10-05", asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 });
+    expect(third).toEqual({ weekStart: "2026-10-05", asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 });
     // Week of Oct 12: accepted, passed, expired, declined and one ask nobody has decided yet —
     // the ask written on Sep 18 falls outside every bucket, and a passed ask is its own outcome,
     // not "waiting" (it does still show up in waiting demand below).
@@ -184,11 +184,37 @@ describe("D-018 baseline aggregation", () => {
     // so counting only those rows reads 0 while the D-037 supply bar is met by 3 companies.
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
     expect(baseline.coverage.filter(row => row.availableReferrers >= 3)).toHaveLength(0);
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
 
     // An empty baseline reports zeros, never a missing count.
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
-    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 });
+  });
+
+  it("returns the full sorted coverage list as coverageAll beside the unchanged top-12 coverage (D-1480)", async () => {
+    // Same 15-company fixture as D-729: 12 companies with one waiting ask and one available
+    // referrer, plus 3 companies with three available referrers and no waiting ask.
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    const floorDomains = ["floor1.example", "floor2.example", "floor3.example"];
+    const waitingReferrers = waitingDomains.map((domain, index) => referrer(100 + index, domain));
+    const floorReferrers = floorDomains.flatMap((domain, company) => [1, 2, 3].map(slot => referrer(200 + company * 10 + slot, domain)));
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => waitingDomains.map((domain, index) => request(index + 1, domain, "pending", Date.UTC(2026, 9, 12, 9))),
+      loadReferrerProfiles: async () => [...waitingReferrers, ...floorReferrers],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    // The top-12 slice and its summary are unchanged; coverageAll lists all 15 verified
+    // companies in the same sort order (the 12 waiting companies, then the three floor companies).
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
+    expect(baseline.coverageAll?.map(row => row.companyDomain)).toEqual([...waitingDomains, ...floorDomains]);
+    expect(baseline.coverageAll).toHaveLength(15);
+    expect(baseline.coverageAll?.find(row => row.companyDomain === "floor1.example")).toEqual({
+      companyDomain: "floor1.example", verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: 0,
+    });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
+
+    // The zero baseline carries the additive field as an empty list.
+    expect(emptyFlowBaseline(NOW, []).coverageAll).toEqual([]);
   });
 
   it("reports the D-064 1+ and 2+ available counts beside the 3+ bar across the full list before the top-12 slice (D-805)", async () => {
@@ -221,6 +247,9 @@ describe("D-018 baseline aggregation", () => {
       atOrAboveOneAvailable: 18,
       atOrAboveTwoAvailable: 3,
       atOrAboveThreeAvailable: 1,
+      totalVerifiedReferrers: 22,
+      totalAvailableReferrers: 22,
+      totalPausedOrFull: 0,
     });
   });
 
@@ -239,7 +268,7 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     expect(baseline.coverage[0]).toMatchObject({ companyDomain: "waiting01.example", availableReferrers: 3 });
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 4, atOrAboveThreeAvailable: 4 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 4, atOrAboveThreeAvailable: 4, totalVerifiedReferrers: 23, totalAvailableReferrers: 23, totalPausedOrFull: 0 });
   });
 
   it("reports waiting demand with the age of the oldest ask", async () => {
@@ -290,10 +319,15 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand).toHaveLength(12);
     expect(baseline.demand.map(row => row.companyDomain)).toEqual(domains.slice(3).reverse());
     expect(baseline.demandSummary).toEqual({ totalCompanies: 15, shownCompanies: 12 });
+    expect(baseline.demandAll).toHaveLength(15);
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(domains.slice().reverse());
+    expect(baseline.demandAll.map(row => row.companyDomain)).toEqual(expect.arrayContaining(["demand01.example", "demand02.example", "demand03.example"]));
 
     const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
     expect(none.demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(none.demandAll).toEqual([]);
     expect(emptyFlowBaseline(NOW).demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(emptyFlowBaseline(NOW).demandAll).toEqual([]);
   });
 
   it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {
@@ -769,6 +803,21 @@ describe("D-018 baseline aggregation", () => {
       const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
       expect(none.referredWithin7DaysPct).toBe(0);
     });
+
+    it("reports a measured zero for a week with real asks and no timely referral, and keeps a one-referral week at 1", async () => {
+      const zeroWeek = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      const week = zeroWeek.weeks.find(item => item.weekStart === "2026-10-05");
+      expect(week?.asks).toBe(1);
+      expect(week?.referredWithin7Days).toBe(0);
+
+      const oneReferred = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1), mkAsk(2)],
+        loadTransitionsSince: async () => [mark(1, CREATED + 5 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(oneReferred.weeks.find(item => item.weekStart === "2026-10-05")?.referredWithin7Days).toBe(1);
+    });
   });
 });
 
@@ -791,7 +840,7 @@ describe("D-828 listed company domain family", () => {
 
     expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
     expect(baseline.coverage).toEqual([{ companyDomain: "neutrinos.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 3 }]);
-    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 1, totalAvailableReferrers: 1, totalPausedOrFull: 0 });
     expect(baseline.demandSummary).toEqual({ totalCompanies: 1, shownCompanies: 1 });
     expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 3, waiting: 3, uncovered: 0 });
   });

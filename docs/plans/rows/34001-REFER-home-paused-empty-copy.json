@@ -1,0 +1,20 @@
+{
+  "id": "REFER-home-paused-empty-copy",
+  "title": "A paused employee who has never reviewed a request sees both the paused banner and the first-use promise that referral requests now reach them: make the first-use empty-state body reflect paused preferences and preserve Resume, the profile action and every other state (D-153, D-064, D-437)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-34000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/REFER-home-paused-empty-copy.md",
+  "lane": "refer-home-paused-empty-copy",
+  "branch": "agent/queue/refer-home-paused-empty-copy",
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/referrerHomeGoal.test.tsx",
+    "docs/plans/REFER-home-paused-empty-copy.md",
+    "docs/plans/rows/34001-REFER-home-paused-empty-copy.json"
+  ],
+  "note": "D-085/D-515 referrer-supply audit, Codex GPT-6 · e327, 30 December 2026. Reproduced with the existing home component fixtures: a paused never-reviewed employee with a complete empty queue sees both the paused banner and Referral requests for Wipro now reach you privately; active first-use and paused returning states are consistent. Three selected cases passed as an audit of current behavior (58 existing tests skipped), with one contradictory state; target is zero on the same cases. Existing D-153 authorizes the bounded copy correction. Change only Waiting's first-use body while paused; preserve active copy, profile href, pending rows, Resume behavior, loading/error/offline states and server policy. Red-first component tests cover paused first-use, Resume success and failure, and existing state regressions. Current main c870fd8138; checked through D-34000. All row files and 112 open PRs were checked; #4173 changes home outer landmarks only, while the reverify rows own separate notice/link behavior. Runtime repair and BrowserStack/live proof remain outstanding. No priority override or new product decision."
+}

@@ -16,13 +16,22 @@
 //   - The workflow runs for a push to main or a manual dispatch of main (GITHUB_REF).
 //   - The commit to judge (RELEASE_TARGET_SHA when it is a full 40-hex SHA, else
 //     GITHUB_SHA; --recovery uses RECOVERY_COMMIT) is on main.
-//   - Every CI run of that commit on main (push or workflow_dispatch; a pull_request run
-//     tests a merge ref, not this commit) is completed and succeeded in its newest attempt,
+//   - Every CI run of that commit on main (push, workflow_dispatch, or a merge_group run whose
+//     head_sha is this commit - a pull_request run tests a merge ref, not this commit) is completed
+//     and succeeded in its newest attempt,
 //     and in each one the jobs "typecheck", "unit + component + route tests" and
 //     "production build" succeeded on this commit. An older green run never hides a newer
 //     red one: a failed run must itself be re-run green. A commit whose runs were all cancelled or
 //     skipped may still release on a green CI run of a different commit on main carrying the identical
 //     tree sha - the same bytes, actually tested - and the pass names that run and that commit.
+//   - The journey lane actually ran. ci.yml runs the e2e shards for pull_request and schedule only
+//     (QUEUE-main-light, owner, 27 Dec 2026), so a push to main has no "Journeys" step at all. When the
+//     commit is a merge commit, its journeys evidence may come from the pull-request CI run of its second
+//     parent, and only when that run's Journeys step ran and passed in every shard, every main commit that
+//     landed between that run's merge base and this merge's first parent has its own green CI run, and the
+//     pass says in plain words that the tested tree differs by those commits - so their interaction with the
+//     merge is the one thing that run did not test. This is weaker than the same bytes tested, and the pass
+//     line says so rather than dressing it up.
 //   - Production does not already run a newer commit (a stale rerun would roll it back):
 //     refs/tags/api-runtime for the API, the live site's git-commit tag for the Web (the newest
 //     successful Pages runs only when the site cannot be read).
@@ -31,7 +40,10 @@
 //
 // --once never waits for CI: anything but green refuses at once. A GitHub API error (including a
 // malformed response) is the one thing it retries, like the waiting gate does: at most 5 attempts in a
-// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 2 minutes at the default), then it refuses.
+// row, RELEASE_GATE_INTERVAL_SECONDS apart (about 10 minutes at the default), then it refuses.
+// A spent GitHub rate limit is an answer, not a hiccup (D-5200): the client carries the HTTP status and the
+// reset time on its error, the gate stops in one evaluation when the reset is beyond its remaining budget,
+// and waits to the reset once (through the same clock) when the reset is inside it.
 //
 // --recovery (#751) is the one deliberate exception to the last rule, for rollback.yml run from
 // main: production may move back to an older commit, chosen on purpose. Everything else holds:
@@ -47,14 +59,19 @@
 // RELEASE_TARGET_SHA (the resolved API deploy target; when it is a full 40-hex SHA the
 // gate judges it instead of GITHUB_SHA),
 // RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
-// RELEASE_GATE_INTERVAL_SECONDS (30). Smaller values only make it refuse sooner.
+// RELEASE_GATE_INTERVAL_SECONDS (120). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { posix as posixPath } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 
 export const RELEASE_BRANCH = "main";
+// RELEASE-gate-still-running (29 Dec 2026): the gate exiting because its wait budget ran out on a run that had
+// not concluded is not a refusal, and the two read the same on a run page. A distinct code lets a person (and
+// the log line above it) tell "main is red" from "CI was still going". 75 is EX_TEMPFAIL.
+export const EXIT_STILL_RUNNING = 75;
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const UNIT_AGGREGATE = "unit + component + route tests";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", UNIT_AGGREGATE, "production build"]);
@@ -76,7 +93,17 @@ const UNIT_STEP = "Vitest";
 // Paths the CI classifier itself treats as documentation (scripts/classifyCiChange.mjs, CI-docs-light). Used
 // only to justify carrying an ancestor's suite evidence forward, never to skip anything here.
 const DOCS_ONLY_PATH = /^(docs\/.*|.*\.md)$/;
-const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// QUEUE-merge-group-evidence (28 Dec 2026, D-082 follow-up): with the merge queue on, the commit that lands
+// on main is the merge commit the queue built, and its CI run is a merge_group run whose head_branch is
+// gh-readonly-queue/main/pr-<n>-<base>, never main. Judging that commit by head_branch alone would call it
+// untested and refuse the deploy the queue had just made safe - the exact opposite of what the queue is for.
+// So the evidence rule is: a push or workflow_dispatch run on main, or a merge_group run whose head_sha IS
+// this commit (the queue runs the tree that lands, so the sha is the evidence). The branch check still
+// applies to the other two events, and a merge_group run on any other branch is not evidence either.
+const RELEASE_EVENTS = new Set(["push", "workflow_dispatch", "merge_group"]);
+// How many pull-request runs the same-tree search reads, newest first, before giving up (QUEUE-pr-same-tree).
+const PR_SAME_TREE_CANDIDATES = 20;
+const MERGE_QUEUE_BRANCH = /^gh-readonly-queue\//;
 // The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
 // decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
 const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
@@ -112,9 +139,16 @@ export function recoveryProblem({ system, commit, confirm, reason }) {
   return null;
 }
 
+/** Does this CI run test exactly this commit as it will land (or landed) on main? */
+export function releaseEvidence(r, sha) {
+  if (r.path !== CI_WORKFLOW || r.head_sha !== sha || !RELEASE_EVENTS.has(r.event)) return false;
+  if (r.event === "merge_group") return MERGE_QUEUE_BRANCH.test(r.head_branch ?? "");
+  return r.head_branch === RELEASE_BRANCH;
+}
+
 /** The CI runs that tested exactly this commit as main. */
 export function releaseRuns(sha, runs) {
-  return runs.filter(r => r.head_sha === sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && RELEASE_EVENTS.has(r.event));
+  return runs.filter(r => releaseEvidence(r, sha));
 }
 
 const runName = r => `CI run ${r.id} (attempt ${r.run_attempt}, ${r.event})`;
@@ -134,6 +168,24 @@ const SAME_TREE_CANDIDATES = 10;
 // ancestor existed a little further back. The window is how far back the search looks, never what it accepts - the
 // ancestor must still have run both lanes with only documentation changed since.
 const ANCESTOR_CANDIDATES = 25;
+// How many main commits the merge-commit journey rule walks back from the merge's first parent to the pull
+// request's merge base, checking that each has its own green CI run. Bounded for the same reason as the two
+// windows above: every step is an API read.
+//
+// Raised from 25 to 200 on 28 Dec 2026 (owner instruction: no blockers, no gating, speed important). The cap is
+// a cost bound on how far this gate reads, not a safety bound: every commit inside the window still has to
+// carry its own concluded green CI run, so nothing about which merge qualifies changes. At 25 it refused green
+// merges on a busy main - 28 Dec 2026: 57a1c0790, 4bf38852e and fae1ed06e were all refused with "more than 25
+// main commits landed between the pull request's merge base ... and ...", which blocked the deploy resolver's
+// own walk and left production behind a main whose merges were individually green. What bounds the work now is
+// the walk budget (#6364, RELEASE-walk-has-a-budget), which stops itself and names the candidates it never
+// reached instead of dying silently, so a cap that refuses on distance buys nothing the budget does not already
+// provide.
+const PR_INTERVENING_CAP = 200;
+// How many first-parent merges the docs-only carry walks back looking for a pull-request run that executed the
+// journeys. Same reason as the caps above: every step is an API read. Beyond it the gate refuses rather than
+// passing on evidence it did not read.
+const CARRY_CAP = 25;
 
 /**
  * Why the journey lane is not evidence for this commit, or null when it actually ran. A job's conclusion is
@@ -145,15 +197,23 @@ export function journeyProblem(jobs, sha, label) {
   const candidates = shards.length ? shards : jobs.filter(j => j.name === JOURNEY_JOB);
   if (!candidates.length) {
     const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
-    return { state: "red", reason: `${label} has no "${JOURNEY_JOB}" job, so nothing proves the journeys ran on ${sha}; found: ${found}` };
+    // No journey job at all is the lane not running, not a journey that failed: on a main push the e2e lane is
+    // switched off, which is exactly the shape this flag reports so the caller can look at the pull request.
+    return { state: "red", journeyUnmeasured: true, reason: `${label} has no "${JOURNEY_JOB}" job, so nothing proves the journeys ran on ${sha}; found: ${found}` };
   }
   for (const job of candidates) {
     if (job.status !== "completed") return { state: "pending", reason: `"${job.name}" in ${label} is ${job.status}` };
-    if (job.conclusion !== "success" || job.head_sha !== sha) return { state: "red", reason: `"${job.name}" in ${label} ${job.head_sha !== sha ? `ran on ${job.head_sha}` : `concluded ${job.conclusion ?? "without a result"}`}` };
+    if (job.conclusion !== "success" || job.head_sha !== sha) {
+      // A shard that concluded "skipped" never ran: on a main push the e2e lane is switched off at the job, and
+      // that is the shape that says so. It is not a journey that failed; it is the absence of any journey evidence,
+      // which is what lets the caller look for the pull-request run instead.
+      const unmeasured = job.head_sha === sha && job.conclusion === "skipped";
+      return { state: "red", ...(unmeasured ? { journeyUnmeasured: true } : {}), reason: `"${job.name}" in ${label} ${job.head_sha !== sha ? `ran on ${job.head_sha}` : `concluded ${job.conclusion ?? "without a result"}`}` };
+    }
     const step = job.steps.find(s => s.name === JOURNEY_STEP);
-    if (!step) return { state: "red", reason: `"${job.name}" in ${label} has no "${JOURNEY_STEP}" step, so nothing proves the journeys ran on ${sha}` };
+    if (!step) return { state: "red", journeyUnmeasured: true, reason: `"${job.name}" in ${label} has no "${JOURNEY_STEP}" step, so nothing proves the journeys ran on ${sha}` };
     if (step.status !== "completed") return { state: "pending", reason: `the "${JOURNEY_STEP}" step of "${job.name}" in ${label} is ${step.status}` };
-    if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${JOURNEY_STEP}" step was ${step.conclusion ?? "without a result"}, so no journey test ran on ${sha}; a green run that executed nothing is not evidence` };
+    if (step.conclusion !== "success") return { state: "red", ...(step.conclusion === "skipped" ? { journeyUnmeasured: true } : {}), reason: `"${job.name}" in ${label} concluded success but its "${JOURNEY_STEP}" step was ${step.conclusion ?? "without a result"}, so no journey test ran on ${sha}; a green run that executed nothing is not evidence` };
   }
   return null;
 }
@@ -179,6 +239,224 @@ export function unitProblem(jobs, sha, label) {
     if (step.conclusion !== "success") return { state: "red", reason: `"${job.name}" in ${label} concluded success but its "${UNIT_STEP}" step was ${step.conclusion ?? "without a result"}, so no unit test ran on ${sha}; a green run that executed nothing is not evidence` };
   }
   return null;
+}
+
+/**
+ * The journey evidence for a merge commit, taken from the pull-request CI run of its second parent.
+ *
+ * QUEUE-main-light (owner, 27 Dec 2026): ci.yml runs the e2e shards for pull_request and schedule only, so a push to
+ * main has no "Journeys" step at all and every release was refused with "no Journeys step" while the journeys were
+ * in fact running on every pull request. The owner chose this over putting four shards back on every push (his
+ * Actions billing is a live problem) and over forcing them by dispatch.
+ *
+ * It is weaker evidence than the same bytes tested, and the pass says so in plain words. Three conditions, and a
+ * failure of any one refuses:
+ *   (1) the pull-request run of the second parent has a "Journeys" step that ran and passed in every shard;
+ *   (2) every main commit between that run's merge base and this merge's first parent has its own green CI run;
+ *   (3) the pass states that the tested tree differs by those commits, so only their interaction is unproven.
+ * The merge base is GitHub's: merge-base(first parent, second parent), the point the branch last shared with main.
+ *
+ * It never decides anything on its own: the caller asks only after ciVerdict has found that this commit's own runs
+ * are green everywhere except the journey lane, which never ran there at all.
+ */
+export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
+  const parents = await gh.commitParents(sha);
+  if (parents.length !== 2) {
+    return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys` };
+  }
+  const [first, head] = parents;
+  const run = await prJourneyRun({ gh, head, jobsByRun });
+  if (run.state !== "green") return run;
+  const tested = run.run;
+  const label = `pull-request ${runName(tested)}`;
+  const base = await gh.mergeBase(first, head);
+  const chain = [];
+  for (let cur = first; cur !== base; ) {
+    if (chain.length >= PR_INTERVENING_CAP) {
+      return { state: "none", detail: `more than ${PR_INTERVENING_CAP} main commits landed between the pull request's merge base ${base} and ${first}, more than this gate reads; the journeys evidence would stand on a tree too far from the one that ran` };
+    }
+    chain.push(cur);
+    const up = await gh.commitParents(cur);
+    if (!up[0]) return { state: "none", detail: `the first-parent chain from ${first} does not reach the pull request's merge base ${base}, so the commits whose interaction is unproven cannot be named` };
+    cur = up[0];
+  }
+  const green = await greenMainRunsOf({ gh, chain });
+  if (green.state !== "green") return green;
+  const many = chain.length === 1 ? "" : "s";
+  const list = chain.map(c => c.slice(0, 9)).join(", ");
+  // GATE-journey-repair: if the accepted run needed more than one attempt, say which shard failed first and record it
+  // as data. This changes no verdict - a repair is still a pass, and refusing one is a separate decision.
+  const repairs = await journeyRepairRecords({ gh, run: tested, sha, head });
+  const repairLine = repairs.length
+    ? `; ${repairs.length} journey shard${repairs.length === 1 ? "" : "s"} failed in an earlier attempt of that run and passed in attempt ${tested.run_attempt} (${repairs.map(r => `attempt ${r.failed_attempt}: ${r.shard}`).join(", ")}), recorded as data on this pass and refusing nothing`
+    : "";
+  return {
+    state: "green",
+    prJourney: true,
+    repairs,
+    reason: `no CI run of ${sha} has a "Journeys" step, but the journeys ran and passed in every shard in ${label} on ${head}, the second parent of ${sha}; the ${chain.length} main commit${many} that landed between that run's merge base ${base} and this merge's first parent ${first} (${list}) ${chain.length === 1 ? "has its" : "each have their"} own green CI run. The journey evidence comes from a tree that differs from ${sha}'s by those ${chain.length} commit${many}, so their interaction with this merge is the one thing that run did not test${repairLine}`,
+  };
+}
+
+/**
+ * GATE-journey-repair (owner, 29 Dec 2026): a repaired journey red, recorded as data rather than prose.
+ *
+ * The gate already accepts a repaired red. Its own words: every run must have "succeeded in its newest attempt", and a
+ * refusal says "re-run that run until it passes". A re-run does not create a run id, it adds an attempt - so the
+ * verdict only ever sees the newest attempt, and a red that was re-run green leaves no trace anywhere. That is the
+ * same species of false green the "a green run that executed nothing is not evidence" rule exists to stop, one level
+ * up: the code is right, the record is not.
+ *
+ * This returns one structured record per journey shard that failed in an earlier attempt of the run the evidence came
+ * from and passed in the accepted one. It refuses nothing: a recorded repair is still a pass. The record exists so
+ * the rate can be counted across releases, which is what any decision about refusing a repaired red would have to
+ * stand on - the mechanism here is proven, the frequency is not measured.
+ *
+ * Scope: journey evidence only. The unit lane has the same hole and it is deliberately not closed here.
+ */
+export function journeyRepairs({ sha, head, run, jobsByAttempt, logs = new Map() }) {
+  const accepted = Number(run?.run_attempt ?? 1);
+  if (!(accepted > 1)) return [];
+  const records = [];
+  for (const attempt of [...jobsByAttempt.keys()].sort((a, b) => a - b)) {
+    if (attempt >= accepted) continue;
+    for (const job of jobsByAttempt.get(attempt) ?? []) {
+      if (!String(job?.name ?? "").startsWith(JOURNEY_JOB)) continue;
+      if (job.conclusion !== "failure") continue;
+      const step = job.steps.find(s => s.name === JOURNEY_STEP);
+      records.push({
+        commit: sha,
+        head,
+        run_id: run.id,
+        failed_attempt: attempt,
+        accepted_attempt: accepted,
+        shard: job.name,
+        step: step ? `${JOURNEY_STEP} ${step.conclusion ?? step.status}` : `${JOURNEY_STEP} step absent`,
+        assertion: firstFailingAssertion(logs.get(job.id)),
+      });
+    }
+  }
+  return records;
+}
+
+/** The first line of a journey log that names the failure itself, or null when the log could not be read. */
+export function firstFailingAssertion(log) {
+  if (typeof log !== "string" || !log.trim()) return null;
+  const lines = log.split("\n").map(l => l.replace(/\u001b\[[0-9;]*m/g, "").trim()).filter(Boolean);
+  const hit = lines.find(l => /^(Error|AssertionError|expect\()|^✘|Timed out [0-9]+ms waiting/i.test(l));
+  return hit ? hit.slice(0, 300) : null;
+}
+
+/** Read the earlier attempts of the accepted run and turn them into records. Never throws: a read that fails costs
+ *  the assertion, not the release. */
+async function journeyRepairRecords({ gh, run, sha, head }) {
+  if (!(Number(run?.run_attempt ?? 1) > 1)) return [];
+  const jobsByAttempt = new Map();
+  for (let attempt = 1; attempt < Number(run.run_attempt); attempt++) {
+    try {
+      jobsByAttempt.set(attempt, await gh.attemptJobs(run.id, attempt));
+    } catch {
+      continue;
+    }
+  }
+  const logs = new Map();
+  for (const jobs of jobsByAttempt.values()) {
+    for (const job of jobs) {
+      if (!String(job?.name ?? "").startsWith(JOURNEY_JOB) || job.conclusion !== "failure") continue;
+      const log = await gh.jobLog(job.id);
+      if (log) logs.set(job.id, log);
+    }
+  }
+  return journeyRepairs({ sha, head, run, jobsByAttempt, logs });
+}
+
+/** The newest pull-request CI run of one branch head, and whether its journeys actually ran. */
+async function prJourneyRun({ gh, head, jobsByRun }) {
+  const prRuns = (await gh.ciRunsOf(head)).filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.head_sha === head);
+  const open = prRuns.filter(r => r.status !== "completed").sort((a, b) => b.id - a.id)[0];
+  const decided = prRuns.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
+  if (!decided.length) {
+    if (open) return { state: "pending", reason: `the pull-request CI run ${open.id} of ${head} is ${open.status}; it is the only run that carries the journeys for this merge` };
+    return { state: "none", detail: `no pull-request CI run of ${head}, so nothing ran the journeys for it` };
+  }
+  const tested = decided.reduce((newest, r) => (r.id > newest.id ? r : newest));
+  const label = `pull-request ${runName(tested)}`;
+  if (tested.conclusion !== "success") return { state: "none", detail: `${label} on ${head} concluded ${tested.conclusion}, so it is not journey evidence` };
+  const jobs = jobsByRun.get(tested.id) ?? (await gh.ciJobs(tested.id));
+  const journeys = journeyProblem(jobs, head, label);
+  if (!journeys) return { state: "green", run: tested };
+  if (journeys.state === "pending") return { state: "pending", reason: journeys.reason };
+  return { state: "none", journeysSkipped: journeys.journeyUnmeasured === true, detail: `the journeys did not run in ${label}: ${journeys.reason}` };
+}
+
+/** Why the given main commits are not all green on their own CI, or green when they are. */
+async function greenMainRunsOf({ gh, chain }) {
+  for (const commit of chain) {
+    const runs = (await gh.ciRunsOf(commit)).filter(r => releaseEvidence(r, commit));
+    const running = runs.find(r => r.status !== "completed");
+    const done = runs.filter(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""));
+    if (!done.length) {
+      if (running) return { state: "pending", reason: `CI run ${running.id} of ${commit}, which landed on ${RELEASE_BRANCH} after the pull request's merge base, is ${running.status}` };
+      return { state: "none", detail: `${commit} landed on ${RELEASE_BRANCH} after the pull request's merge base and has no CI run of its own, so its interaction with this merge is unproven` };
+    }
+    const latest = done.reduce((newest, r) => (r.id > newest.id ? r : newest));
+    if (latest.conclusion !== "success") {
+      return { state: "none", detail: `${commit} landed on ${RELEASE_BRANCH} after the pull request's merge base and its CI run ${latest.id} concluded ${latest.conclusion}, so its interaction with this merge is unproven` };
+    }
+    if (running) return { state: "pending", reason: `CI run ${running.id} of ${commit} is ${running.status}` };
+  }
+  return { state: "green" };
+}
+
+/**
+ * The journeys evidence carried forward across a docs-only tail.
+ *
+ * CI-docs-light sends a documentation-only pull request down the "Docs-only change exits green" path, so its
+ * pull-request run reports the e2e shards green with the "Journeys" step skipped. Every docs-only merge that becomes
+ * main's head therefore has no run anywhere that executed a journey, and the pull-request rule above refuses it.
+ *
+ * Owner decision, 27 Dec 2026: carry the evidence forward instead. Walk back the first-parent chain to the newest
+ * merge whose pull-request run actually executed and passed the journeys, and accept only when
+ *   (1) every path changed between that merge and the release target is documentation by the same classifier the
+ *       docs-light path filter uses (scripts/classifyCiChange.mjs, isDocsOnlyPath) - so the code that ships is the
+ *       code whose journeys ran;
+ *   (2) every first-parent commit between them has its own green CI run.
+ * One non-documentation path in the tail keeps the gate red, with no exception. The walk is capped like the other
+ * searches, and the pass says plainly that the evidence is carried forward and why that is sound: a documentation-only
+ * diff cannot change what a journey does.
+ */
+export async function carriedJourneyEvidence({ gh, sha, jobsByRun }) {
+  const chain = [];
+  let cur = sha;
+  for (let hops = 0; hops <= CARRY_CAP; hops++) {
+    chain.push(cur);
+    const parents = await gh.commitParents(cur);
+    if (parents.length !== 2) return { state: "none", detail: `${cur} is not a merge commit, so the walk back for journeys evidence stops there` };
+    const [first, head] = parents;
+    const run = await prJourneyRun({ gh, head, jobsByRun });
+    if (run.state === "green") {
+      const files = await gh.compareFiles(cur, sha);
+      if (!files.length) return { state: "none", detail: `the compare from ${cur} to ${sha} returned no paths, so it cannot show that everything after the journeys ran is documentation` };
+      if (files.length >= 300) return { state: "none", detail: `the compare from ${cur} to ${sha} returned ${files.length} paths, at the API's cap, so it cannot prove the rest is documentation` };
+      const notDocs = files.filter(f => !isDocsOnlyPath(f));
+      if (notDocs.length) {
+        const more = notDocs.length === 1 ? "" : ` and ${notDocs.length - 1} more`;
+        return { state: "none", detail: `${notDocs[0]}${more} is not documentation, and it changed between ${cur} (where the journeys ran) and ${sha}` };
+      }
+      const green = await greenMainRunsOf({ gh, chain });
+      if (green.state !== "green") return green;
+      const many = chain.length === 1 ? "" : "s";
+      return {
+        state: "green",
+        carriedJourney: true,
+        reason: `no run of ${sha} executed the journeys - the tail is documentation only, which the CI classifier sends down the docs-only path - so the journeys evidence is carried forward from pull-request ${runName(run.run)} on ${head}, the second parent of ${cur}, where every shard ran and passed. All ${files.length} path${files.length === 1 ? "" : "s"} changed between ${cur} and ${sha} are documentation by the classifier the docs-light filter uses, and the ${chain.length} first-parent commit${many} in that tail each have their own green CI run. A documentation-only diff cannot change what a journey does; what this pass does not rest on is any code between those two commits, because there is none`,
+      };
+    }
+    if (run.state === "pending") return { state: "pending", reason: run.reason };
+    if (!run.journeysSkipped) return { state: "none", detail: run.detail };
+    cur = first;
+  }
+  return { state: "none", detail: `no merge in the last ${CARRY_CAP} first-parent steps back from ${sha} has a pull-request run that executed the journeys` };
 }
 
 /** green, red, pending (wait) or missing (wait for a run to appear), with the reason. */
@@ -256,6 +534,27 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
     // that tested them actually ran the tests.
     if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
     return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
+  }
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): main can move faster than a push CI run finishes, so the newest
+  // merge commit often has no completed run of its own yet and the resolver has to ship something ten merges old.
+  // The merge commit's tree IS the tree the pull request's merge ref tested, though, so when that tree sha is
+  // identical AND that run executed the journeys, the evidence is the same bytes, actually tested. A run whose
+  // journeys were skipped (the ui_relevant filter, a docs-only diff) is NOT evidence: journeyProblem is the same
+  // rule the main-run loop above applies, unchanged, so a green that ran nothing can never stand in here.
+  const prCandidates = (await gh.prRuns(PR_SAME_TREE_CANDIDATES))
+    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, PR_SAME_TREE_CANDIDATES);
+  for (const r of prCandidates) {
+    if ((await gh.commitTree(r.head_sha)) !== target) continue;
+    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
+    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to the pull request's merge ref ${r.head_sha}, which ${runName(r)} tested green with the journeys executed (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
   }
   return null;
 }
@@ -777,27 +1076,58 @@ export function schemaSkewProblem({ webSha, apiSha, webPaths, apiPaths, readText
   return `The web was NOT deployed (${SCHEMA_SKEW_LABEL}): it wanted to serve ${webSha}, and the live API ${apiSha} sends a field its Pages functions would reject - ${details}.${run}`;
 }
 
-/** The live API commit from /api/health/ready, with the same proof of readiness and retries as wait-api. */
-export async function readLiveApiCommit({ base = LIVE_SITE, attempts = 3, intervalMs = 2_000, fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+/** A wait label for the schema-skew refusal: "50 ms" under a second, "300 s" above. */
+function waitLabel(ms) {
+  const safe = Math.max(0, ms);
+  return safe < 1000 ? `${Math.round(safe)} ms` : `${Math.round(safe / 1000)} s`;
+}
+
+/**
+ * The live API commit from /api/health/ready, with the same proof of readiness and retries as wait-api.
+ * HTTP 503 is the readiness endpoint's honest "not ready yet": during a container roll the new instance
+ * answers 503 `state: "validating"` until its schema validation passes (DEPLOY-validating-503), so a web
+ * deploy must wait through that window rather than fail while the API is only rolling forward. The wait is
+ * bounded by waitMs; every other failure (a 200 not reporting ready, any other status, no full SHA, a dropped
+ * connection) fails closed after `attempts` tries, as before.
+ */
+export async function readLiveApiCommit({ base = LIVE_SITE, attempts = 3, intervalMs = 2_000, waitMs = 300_000, fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now } = {}) {
+  const startedAt = now();
   let last = "no attempt made";
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  let failures = 0;
+  for (;;) {
+    let res = null;
+    let body = null;
     try {
-      const res = await fetchImpl(`${base.replace(/\/$/, "")}/api/health/ready`, {
+      res = await fetchImpl(`${base.replace(/\/$/, "")}/api/health/ready`, {
         headers: { "cache-control": "no-cache", accept: "application/json" },
         signal: AbortSignal.timeout(20_000),
       });
-      const body = await res.json().catch(() => null);
-      if (res.status !== 200) throw new Error(`the health endpoint answered HTTP ${res.status}`);
-      if (body?.state !== "ready") throw new Error(`the API reports "${typeof body?.state === "string" && body.state ? body.state : "no state"}", not ready`);
-      const sha = typeof body?.commitSha === "string" ? body.commitSha.trim() : "";
-      if (!FULL_SHA.test(sha)) throw new Error("the health endpoint reports no full commit SHA");
-      return sha;
+      body = await res.json().catch(() => null);
     } catch (error) {
       last = error instanceof Error ? error.message : String(error);
-      if (attempt + 1 < attempts) await sleep(intervalMs);
     }
+    if (res?.status === 503) {
+      const state = typeof body?.state === "string" && body.state ? body.state : "no state";
+      const waited = now() - startedAt;
+      if (waited >= waitMs) throw new Error(`the live API commit could not be read (the health endpoint still answered HTTP 503 "${state}" after ${waitLabel(waited)})`);
+      await sleep(intervalMs);
+      continue;
+    }
+    if (res) {
+      try {
+        if (res.status !== 200) throw new Error(`the health endpoint answered HTTP ${res.status}`);
+        if (body?.state !== "ready") throw new Error(`the API reports "${typeof body?.state === "string" && body.state ? body.state : "no state"}", not ready`);
+        const sha = typeof body?.commitSha === "string" ? body.commitSha.trim() : "";
+        if (!FULL_SHA.test(sha)) throw new Error("the health endpoint reports no full commit SHA");
+        return sha;
+      } catch (error) {
+        last = error instanceof Error ? error.message : String(error);
+      }
+    }
+    failures += 1;
+    if (failures >= attempts) throw new Error(`the live API commit could not be read (${last})`);
+    await sleep(intervalMs);
   }
-  throw new Error(`the live API commit could not be read (${last})`);
 }
 
 function gitText(args) {
@@ -824,7 +1154,12 @@ async function runSchemaSkewCli(args) {
   if (!FULL_SHA.test(webSha)) { refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): no full web commit SHA to judge (got "${webSha}")`); return; }
   if (!apiSha) {
     try {
-      apiSha = await readLiveApiCommit({ base: env.LIVE_SITE_URL || LIVE_SITE, attempts: 3, intervalMs: minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000 });
+      apiSha = await readLiveApiCommit({
+        base: env.LIVE_SITE_URL || LIVE_SITE,
+        attempts: 3,
+        intervalMs: minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000,
+        waitMs: minutes(env.SCHEMA_SKEW_WAIT_SECONDS, 300) * 1000,
+      });
     } catch (error) {
       refuse(`The web was NOT deployed (${SCHEMA_SKEW_LABEL}): ${error instanceof Error ? error.message : String(error)}; the web deploy does not ship when it cannot compare the web build with the live API`);
       return;
@@ -877,6 +1212,23 @@ export async function evaluateRelease({ gh, sha, target, runId, recovery = false
       reason: `unmeasured: ${ci.reason}, and none of the last ${ANCESTOR_CANDIDATES} green main runs executed the suites on an ancestor whose only changes since are documentation${evidence?.detail ? ` (${evidence.detail})` : ""}; dispatch CI on ${RELEASE_BRANCH} for ${sha}, or release a commit whose own run ran the suites`,
     };
   }
+  // QUEUE-main-light (owner, 27 Dec 2026): a push to main carries no journey lane at all, so the journeys for a
+  // merge commit can only come from the pull-request run of its second parent. Weaker evidence than the same bytes
+  // tested, taken under the owner's three conditions and described as what it is in the pass line.
+  if (ci.journeyUnmeasured) {
+    const evidence = await prJourneyEvidence({ gh, sha, jobsByRun });
+    if (evidence?.state === "green") ci = evidence;
+    else if (evidence?.state === "pending") return evidence;
+    else if (evidence?.journeysSkipped) {
+      // CI-docs-light: a documentation-only pull request reports the shards green with the "Journeys" step skipped,
+      // so a docs-only merge at main's head has no run anywhere that executed a journey. Owner decision, 27 Dec:
+      // carry the evidence forward across that tail, and only across documentation.
+      const carried = await carriedJourneyEvidence({ gh, sha, jobsByRun });
+      if (carried?.state === "green") ci = carried;
+      else if (carried?.state === "pending") return carried;
+      else ci = { state: "red", reason: `${ci.reason}; ${evidence.detail}; ${carried?.detail ?? "and no earlier merge in the tail carries the journeys either"}` };
+    } else ci = { state: "red", reason: `${ci.reason}; ${evidence?.detail ?? `and no pull-request run of its second parent supplies the journeys either`}` };
+  }
   if (ci.state !== "green") return ci;
   if (recovery) {
     const drift = await schemaDrift(gh, sha, workflowSha);
@@ -903,6 +1255,7 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
   if (problem) return { ok: false, reason: problem };
   const start = now();
   let errors = 0;
+  let waitedForReset = false;
   for (;;) {
     let verdict;
     try {
@@ -911,17 +1264,50 @@ export async function runGate({ gh, sha, ref, event, target, runId, recovery = f
     } catch (error) {
       errors++;
       verdict = { state: "error", reason: `GitHub API error: ${error instanceof Error ? error.message : String(error)}` };
+      // RELEASE-gate-api-budget (28 Dec 2026): a rate limit is an answer, not a hiccup. The per-read retry already
+      // refuses to re-send a 403, but this loop then re-ran the whole evaluation up to five times - which is how one
+      // exhausted installation budget turned into "5 attempts in a row" and cost four more evaluations per gate.
+      const status = error?.status;
+      if (status === 403 || status === 429) {
+        const resetAt = typeof error?.resetAt === "number" && Number.isFinite(error.resetAt) ? error.resetAt : null;
+        const resetsAt = resetAt === null ? null : new Date(resetAt).toISOString();
+        const rateLimited = `${verdict.reason} (rate limited: not retried)`;
+        if (resetsAt === null) return { ok: false, reason: rateLimited };
+        // DEPLOY-gate-limit-status (28 Dec 2026, D-5200): a reset inside the gate's remaining wait budget is worth
+        // waiting for - sleep straight to it (through the same clock the gate waits on) and evaluate once more. A
+        // reset beyond the budget, or a spent limit still there after that one wait, refuses at once and names it.
+        const waitMs = Math.max(0, resetAt - now());
+        const budgetLeft = timeoutMs - (now() - start);
+        if (!waitedForReset && waitMs <= budgetLeft) {
+          waitedForReset = true;
+          log(`waiting: ${verdict.reason}; the limit resets at ${resetsAt}`);
+          await sleep(waitMs);
+          continue;
+        }
+        return { ok: false, reason: `${rateLimited}${verdict.reason.includes(resetsAt) ? "" : `; the limit resets at ${resetsAt}`}` };
+      }
       if (errors >= MAX_API_ERRORS) return { ok: false, reason: `${verdict.reason} (${errors} attempts in a row)` };
     }
-    if (verdict.state === "green") return { ok: true, reason: verdict.reason };
-    if (verdict.state === "red") return { ok: false, reason: verdict.reason };
+    if (verdict.state === "green") return { ok: true, reason: verdict.reason, waitedMs: now() - start };
+    if (verdict.state === "red") return { ok: false, reason: verdict.reason, waitedMs: now() - start };
     if (once && verdict.state !== "error") return { ok: false, reason: `${verdict.reason}; the re-check before a production step never waits for CI` };
     const waited = now() - start;
     if (verdict.state === "missing" && waited >= appearMs) {
       return { ok: false, reason: `${verdict.reason} after ${Math.round(waited / 1000)} s. If the commit skipped CI ([skip ci]), dispatch the CI workflow on main, then re-run this workflow` };
     }
-    if (waited >= timeoutMs) return { ok: false, reason: `timed out after ${Math.round(waited / 1000)} s: ${verdict.reason}` };
-    log(`waiting: ${verdict.reason}`);
+    // RELEASE-gate-still-running (29 Dec 2026): the budget used to expire mid-run and report "timed out", which
+    // reads exactly like a refusal. On 29 Dec the API gate gave up after 965 s on CI run 52465844921 while that
+    // run was still going (a main-push suite on this repo takes 17 to 26 minutes), so a commit with nothing wrong
+    // with it was recorded as refused and production stayed on bcb56a3a9. Two changes follow: the budget is now
+    // longer than a full suite, and expiring on a run that has not concluded says what happened - nothing was
+    // judged, the run was still going - with the elapsed wait and the run's own state at the moment of decision.
+    if (waited >= timeoutMs) {
+      const elapsed = Math.round(waited / 1000);
+      const budget = Math.round(timeoutMs / 1000);
+      if (verdict.state === "pending") return { ok: false, pending: true, reason: `still running after ${elapsed} s of its ${budget} s wait: ${verdict.reason}. Nothing was refused: that run had not concluded` };
+      return { ok: false, reason: `timed out after ${elapsed} s: ${verdict.reason}` };
+    }
+    log(`waiting: ${verdict.reason} (${Math.round(waited / 1000)} s of ${Math.round(timeoutMs / 1000)} s)`);
     await sleep(intervalMs);
   }
 }
@@ -938,6 +1324,9 @@ const parseRun = r => ({
   created_at: typeof r?.created_at === "string" ? r.created_at : null,
 });
 const parseJob = j => ({
+  // GATE-journey-repair: the id is what a failing attempt's log is read by. Null is fine: a record without an
+  // assertion still names the shard and the attempt.
+  id: typeof j?.id === "number" ? j.id : null,
   name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha"),
   // A job's own conclusion says nothing about whether its steps ran: a docs-only diff leaves the e2e shards
   // completed/success with every step skipped. The steps are the only place that difference is visible.
@@ -954,20 +1343,86 @@ const READ_BACKOFF_MS = [250, 1_000];
 // a 401 or a 422 is an answer, not a hiccup, and retrying it only wastes the gate's minutes.
 const retryable = status => status === undefined || status === 429 || status >= 500;
 
-export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+/**
+ * RELEASE-403-two-things (owner, 28 Dec 2026): a 403 is either a spent installation limit or a missing permission, and
+ * only the first clears on a reset. Tonight we had two 403s on /compare in the same hour from two different identities -
+ * a token with 4,171 reads left and the gate with none - and the refusal line could not tell them apart, so the reader
+ * is named and the body's own message decides which of the two it is.
+ */
+export function describeGitHubFailure({ status, message, headers, reader, path }) {
+  const header = name => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+  const remaining = header("x-ratelimit-remaining");
+  const reset = header("x-ratelimit-reset");
+  const body = typeof message === "string" ? message.trim() : "";
+  const exhausted = /rate limit/i.test(body) || remaining === "0";
+  if (status !== 403 && status !== 429) return `HTTP ${status} for ${path} as ${reader}${body ? ` (${body.slice(0, 160)})` : ""}`;
+  if (exhausted) {
+    const resetsAt = reset && /^\d+$/.test(reset) ? new Date(Number(reset) * 1000).toISOString() : null;
+    return `HTTP ${status} for ${path} as ${reader}: the limit is exhausted${resetsAt ? `, it resets at ${resetsAt}` : ""}${remaining !== null ? ` (x-ratelimit-remaining ${remaining})` : ""}`;
+  }
+  return `HTTP ${status} for ${path} as ${reader}: permission denied, not a limit${body ? ` (${body.slice(0, 160)})` : ""}`;
+}
+
+/**
+ * DEPLOY-gate-limit-status (28 Dec 2026, D-5200): the reset a spent GitHub limit names, in epoch milliseconds,
+ * or null. A rate-limit answer names it in x-ratelimit-reset (epoch seconds) or occasionally in its body; a
+ * permission 403 names none. The gate needs this time to decide between waiting for the reset and refusing.
+ */
+export function limitResetTime({ status, message, headers } = {}) {
+  if (status !== 403 && status !== 429) return null;
+  const header = name => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+  const body = typeof message === "string" ? message : "";
+  const exhausted = status === 429 || /rate limit/i.test(body) || header("x-ratelimit-remaining") === "0";
+  if (!exhausted) return null;
+  const reset = header("x-ratelimit-reset");
+  if (typeof reset === "string" && /^\d+$/.test(reset.trim())) {
+    const ms = Number(reset.trim()) * 1000;
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  const named = /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\b/.exec(body);
+  if (named) {
+    const ms = Date.parse(named[1]);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return null;
+}
+
+export function gitHubClient({ apiUrl, repo, token, reader = "the Actions installation token", fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const url = path => `${apiUrl.replace(/\/$/, "")}/repos/${repo}${path}`;
   const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "skipwait-release-gate", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  // RELEASE-gate-api-budget (28 Dec 2026): the gate asks the same compare question more than once in one process -
+  // the verdict, the merge base and the file list all read /compare/<base>...<head> - and a 403 from the installation
+  // rate limit is what has been refusing production deploys all night. A compare between two commits does not change
+  // inside one run, so one read answers every asker, and the count is reported so the next exhaustion can be
+  // attributed to a call rather than guessed at.
+  const compareCache = new Map();
+  const reads = { compare: 0, compareCached: 0, other: 0 };
+  const stats = () => ({ ...reads, total: reads.compare + reads.compareCached + reads.other });
   const once = async (path, missingOk) => {
     const res = await fetchImpl(url(path), { headers, signal: AbortSignal.timeout(20_000) });
     if (missingOk && res.status === 404) return null;
-    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${path.split("?")[0]}`), { status: res.status });
+    if (!res.ok) {
+      // The body and the headers are what separate a spent limit from a missing permission; both are read before the
+      // response is thrown away, and the reader is named because two identities can 403 the same endpoint in one hour.
+      let message = "";
+      try { message = (await res.text()).slice(0, 400); } catch { message = ""; }
+      const described = describeGitHubFailure({ status: res.status, message, headers: res.headers, reader, path: path.split("?")[0] });
+      // DEPLOY-gate-limit-status (D-5200): the reset time rides on the error with the HTTP status, so the gate can
+      // wait for it once when it is close instead of refusing the deploy minutes before the limit clears.
+      const resetAt = limitResetTime({ status: res.status, message, headers: res.headers });
+      throw Object.assign(new Error(described), { status: res.status, ...(resetAt === null ? {} : { resetAt }) });
+    }
     return res.json();
   };
   const get = async (path, { missingOk = false } = {}) => {
+    const isCompare = path.startsWith("/compare/");
+    if (isCompare && compareCache.has(path)) { reads.compareCached += 1; return compareCache.get(path); }
     let last;
     for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
       try {
-        return await once(path, missingOk);
+        const value = await once(path, missingOk);
+        if (isCompare) { compareCache.set(path, value); reads.compare += 1; } else { reads.other += 1; }
+        return value;
       } catch (error) {
         last = error;
         if (!retryable(error?.status)) break;
@@ -975,7 +1430,14 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
       }
     }
     const why = last instanceof Error ? last.message : String(last);
-    throw new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`);
+    // DEPLOY-gate-limit-status (D-5200): the status and reset time must survive the bounded-attempt wrapper, or the
+    // gate cannot tell a spent limit from a transient error and re-evaluates the whole release up to five times.
+    const status = last?.status;
+    const resetAt = last?.resetAt;
+    throw Object.assign(new Error(`${why} (gave up after ${READ_ATTEMPTS} attempts reading ${path.split("?")[0]})`), {
+      ...(typeof status === "number" ? { status } : {}),
+      ...(typeof resetAt === "number" && Number.isFinite(resetAt) ? { resetAt } : {}),
+    });
   };
   return {
     async compare(base, head) {
@@ -993,7 +1455,28 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     async commitTree(sha) {
       return text((await get(`/commits/${sha}`))?.commit?.tree?.sha, "commit tree sha");
     },
+    // The parents of a commit. The merge-commit journey rule needs the second parent: that is the pull request's
+    // head, and its pull-request run is where the journeys ran.
+    async commitParents(sha) {
+      return list((await get(`/commits/${sha}`))?.parents, "commit parents").map(p => text(p?.sha, "parent sha"));
+    },
+    // Every CI run of a commit, pull-request runs included. ciRuns() excludes them on purpose: a pull_request run
+    // tests a merge ref, so it is never evidence about this commit's own main-line verdict. The journey lane is the
+    // one place those runs are read, and this is the read.
+    async ciRunsOf(sha) {
+      return list((await get(`/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
+    // GitHub's merge base for a pair: the point the pull request's branch last shared with main.
+    async mergeBase(base, head) {
+      return text((await get(`/compare/${base}...${head}?per_page=1`))?.merge_base_commit?.sha, "merge base sha");
+    },
     // Green CI runs on main, newest first, for the same-tree search. The caller bounds how many it reads.
+    // Green pull-request CI runs, newest first, for the same-tree search (QUEUE-pr-same-tree-evidence). A
+    // pull_request run tests a merge ref, so it is never this commit's own verdict; it is only ever read as the
+    // evidence that the tree which landed was actually tested.
+    async prRuns(limit) {
+      return list((await get(`/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=${limit}`))?.workflow_runs, "workflow_runs").map(parseRun);
+    },
     async greenMainRuns(limit) {
       return list((await get(`/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}&exclude_pull_requests=true`))?.workflow_runs, "workflow_runs").map(parseRun);
     },
@@ -1005,6 +1488,25 @@ export function gitHubClient({ apiUrl, repo, token, fetchImpl = fetch, sleep = m
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);
     },
+    // GATE-journey-repair (29 Dec 2026): the jobs of an earlier attempt of the same run. A re-run keeps the run id and
+    // adds an attempt, so a verdict only ever sees the newest one - this is the only read that can show a repair.
+    async attemptJobs(runId, attempt) {
+      return list((await get(`/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`))?.jobs, "jobs").map(parseJob);
+    },
+    // One job's plain-text log, for the first failing assertion. A log that cannot be read is null rather than a
+    // thrown refusal: the repair is recorded either way, and a gate must not refuse over its own bookkeeping.
+    async jobLog(jobId) {
+      if (typeof jobId !== "number") return null;
+      try {
+        const res = await fetchImpl(url(`/actions/jobs/${jobId}/logs`), { headers, redirect: "follow", signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) return null;
+        return (await res.text()).slice(0, 200_000);
+      } catch {
+        return null;
+      }
+    },
+    /** RELEASE-gate-api-budget: what this process actually spent, so a refusal can name its own cost. */
+    stats,
     async apiRuntimeMarker() {
       const ref = await get("/git/ref/tags/api-runtime", { missingOk: true });
       if (ref === null) return null;
@@ -1092,7 +1594,7 @@ async function main() {
     recovery, intent, workflowSha: env.GITHUB_SHA ?? "",
     timeoutMs: minutes(env.RELEASE_GATE_TIMEOUT_MINUTES, 45) * 60_000,
     appearMs: minutes(env.RELEASE_GATE_APPEAR_MINUTES, 10) * 60_000,
-    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 30) * 1000,
+    intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     log: line => console.log(line),
   });
@@ -1100,6 +1602,11 @@ async function main() {
   // it asks for a measurement instead of waiting for a person. Only the waiting gate asks - a --once re-check runs
   // mid-deploy, where starting a run cannot help this deploy - and a recovery names its own commit.
   let reason = result.reason;
+  // RELEASE-gate-still-running (29 Dec 2026): a verdict that took twenty minutes to reach must say so, so the next
+  // reader can tell a gate that answered at once from one that waited out a suite. The state it decided on is in
+  // the reason already; this is the other half.
+  const waitedSeconds = Math.round((result.waitedMs ?? 0) / 1000);
+  if (waitedSeconds > 0 && !result.pending) reason = `${reason}; waited ${waitedSeconds} s`;
   if (!result.ok && !recovery && !once && /^unmeasured:/.test(reason)) {
     try {
       const asked = await requestMeasurement({ gh });
@@ -1108,14 +1615,27 @@ async function main() {
       reason = `${reason}. The gate could not ask for a measurement: ${error instanceof Error ? error.message : String(error)}; dispatch CI on ${RELEASE_BRANCH} by hand`;
     }
   }
-  const verdict = `RELEASE GATE ${result.ok ? "PASS" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${reason}`;
+  const verdict = `RELEASE GATE ${result.ok ? "PASS" : result.pending ? "STILL RUNNING" : "REFUSED"} (${recovery ? `${target} recovery` : target}): ${plain(sha) || "<no commit>"} — ${reason}`;
   const record = recovery
     ? `Recovery requested by ${plain(env.GITHUB_ACTOR)} (this attempt by ${plain(env.GITHUB_TRIGGERING_ACTOR || env.GITHUB_ACTOR)}), run ${plain(env.GITHUB_RUN_ID)} attempt ${plain(env.GITHUB_RUN_ATTEMPT)}: target ${plain(env.RECOVERY_COMMIT)}, workflow commit ${plain(env.GITHUB_SHA)}, reason: ${plain(env.RECOVERY_REASON)}`
     : null;
   if (record) console.log(record);
-  console.log(result.ok ? verdict : `::error::${verdict}`);
+  console.log(result.ok ? verdict : result.pending ? `::warning::${verdict}` : `::error::${verdict}`);
+  // RELEASE-gate-api-budget: the cost of this verdict, in GitHub reads. A 403 from the installation limit is what
+  // refused every production deploy on 28 Dec, and without this line nobody can say which call spent the budget.
+  const spent = gh.stats();
+  console.log(`[release-gate] GitHub reads: ${spent.total} total, ${spent.compare} compare, ${spent.compareCached} compare served from this process's own copy, ${spent.other} other`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${verdict}\n${record ? `${record}\n` : ""}`);
-  process.exit(result.ok ? 0 : 1);
+  // GATE-journey-repair: the machine-readable half. An HTML comment renders as nothing in the run summary and is one
+  // line of JSON to anything that reads it, so "how often do the journeys fail and get re-run green" becomes a count
+  // rather than an impression. Emitted only when there is a repair to record.
+  const repairs = Array.isArray(result.repairs) ? result.repairs : [];
+  if (repairs.length) {
+    console.log(`[release-gate] journey repair: ${repairs.map(r => `${r.shard} failed in attempt ${r.failed_attempt} of run ${r.run_id} and passed in attempt ${r.accepted_attempt}`).join("; ")}`);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `<!-- journey-repair ${JSON.stringify(repairs)} -->\n`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `journey_repairs=${JSON.stringify(repairs)}\n`);
+  }
+  process.exit(result.ok ? 0 : result.pending ? EXIT_STILL_RUNNING : 1);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

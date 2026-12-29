@@ -2,7 +2,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/ADMIN-baseline-no-transition-scope.md",
   "syncedTo": "D-1313",
-  "status": "todo",
+  "status": "done",
   "epic": "ROADMAP",
   "dependsOn": [],
   "id": "ADMIN-baseline-no-transition-scope",

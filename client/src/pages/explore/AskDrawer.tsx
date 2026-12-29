@@ -50,6 +50,9 @@ export type AskSentView = {
   requestId: number;
   roleTitle: string;
   waitingForCoverage: boolean;
+  /** D-1450: the response's own company domain and waiting-request coverage invitation code, when it returned one. */
+  companyDomain?: string | null;
+  coverageInviteCode?: string;
 };
 /** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
 export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
@@ -197,7 +200,7 @@ export function AskDrawer(props: AskDrawerProps) {
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
-          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="g-hit whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
         </p>
       ) : (
         <>

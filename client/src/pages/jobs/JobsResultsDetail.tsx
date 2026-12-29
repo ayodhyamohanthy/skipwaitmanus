@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft } from "lucide-react";
 import { GoalButton, GoalDetailPane, GoalJobTitleLink, GoalNextStep } from "@/components/goal";
 import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
+import { useCompany } from "@/lib/companyDirectory";
 import { CompanyPresence } from "@/pages/explore/CompanyPresence";
 import { demandHelpLine } from "@shared/companyDemand";
 import { jobPath } from "@shared/jobPath";
@@ -19,10 +20,13 @@ const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether 
 function Detail({ job }: Pick<Props, "job">) {
   const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
   const descriptionAnswered = useJobDescriptionAnswered(job.id);
+  // REFER-job-page-verify-context (D-9994, D-1012): the listed company's primary domain keeps the
+  // employee invitation on /verify?company=<domain> and gives a verified employee of that company the queue.
+  const company = useCompany(job.companySlug);
   return (
     <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
-        <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
+        <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] max-gdesk:min-w-11">{job.companyName}</a>,
         // Same 44 px centred box as the company link, so the facts line up beside it.
         ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined, levelLabel, job.jobFunction]
           .filter((fact): fact is string => Boolean(fact))
@@ -42,7 +46,7 @@ function Detail({ job }: Pick<Props, "job">) {
         {/* D-439/D-064: every company gets the employee work-email invitation; only a company with no
             referrer gets the share prompt, and it never claims a referrer exists or will answer. */}
         <aside aria-label="For employees" className="mt-6 border-t border-g-hairline pt-4">
-          <ReferrerVerifyLink className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
+          <ReferrerVerifyLink companyDomain={company.data?.domains[0]} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
             {demandHelpLine(job.companyName)}
           </ReferrerVerifyLink>
           <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
@@ -70,14 +74,21 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
     <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
+  // MOBILE-sheet-back (D-23500): this phone dialog needs no sheet hook. Opening a job already pushes one
+  // history entry (?job=<id>, useJobsResultsNavigation.select), and Back pops it, clears the selection and
+  // unmounts this dialog with the results page and its rows intact; a second marked entry would double-push.
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-g-scrim" />
-        {/* CONSENT-dock-offset: the consent sheet is fixed to the viewport bottom, so the body's reserve cannot move this
-            dock out from under it. The sheet publishes its measured height as --sw-consent-height and the dialog pays it
-            back here, which lifts the CTA clear of the card instead of leaving its top edge behind it. */}
-        <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface pb-[var(--sw-consent-height,0px)] font-g-sans text-g-ink motion-reduce:animate-none"
+        {/* CLS-jobs-dock (29 Dec 2026): this dialog used to pay the consent sheet's measured band back as bottom
+            padding (--sw-consent-height), so the CTA cleared a notice that sat over the viewport's bottom edge. Since
+            CONSENT-modal the notice hides while a modal dialog is open, so there is no band to pay - and paying it was
+            the shift QA measured: the band is 177px when the sheet mounts, the notice hides, the notice's own
+            measurement clears the band a frame later, the padding collapses and the dock drops 177px to the viewport
+            bottom (dock 443 -> 620 at 412x823, CLS 0.0993 of the page's 0.137). With no padding the dock is at the
+            bottom from the first frame and nothing below it moves. */}
+        <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink motion-reduce:animate-none"
           onCloseAutoFocus={event => { event.preventDefault(); focusJobResult(job.id); }}>
           <Dialog.Title className="sr-only">{job.title}</Dialog.Title>
           <Dialog.Description className="sr-only">Job summary and referral options at {job.companyName}.</Dialog.Description>

@@ -190,6 +190,12 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: null })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
   });
 
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain shows the jobs-list reason too.
+  it("shows the jobs-list reason on the company's own domain, not a silent posting match (D-9675)", () => {
+    const jobsList = preview("https://stripe.com/jobs", { employerConfidence: "ambiguous", companyDomain: undefined, companyName: undefined, reason: "This link is a jobs list, not one job posting.", recoveryAction: "Open the role you want, then paste its link." });
+    expect(jobLinkLine({ url: "https://stripe.com/jobs", preview: jobsList, company: { name: "Stripe", domains: ["stripe.com"] } })).toBe("This link is a jobs list, not one job posting. You can still send it; we check the company when you send.");
+  });
+
   it("shows nothing for an empty or invalid field, or a link it never fetched", () => {
     expect(jobLinkLine({ url: "", preview: null, company: WIPRO })).toBeNull();
     expect(jobLinkLine({ url: "not a link", preview: null, company: WIPRO })).toBeNull();
@@ -253,6 +259,16 @@ describe("the line builder (packet T3)", () => {
       reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
     });
     expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Software Engineer at Cisco");
+  });
+
+  it("shows the catalog role title for a SuccessFactors catalog-listed preview even though the page was not fetched (START-successfactors-catalog-preview)", () => {
+    const url = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial at Deloitte");
   });
 
   it("keeps today's unreadable answer for a Workday link with no catalog match (START-workday-catalog-preview control)", () => {

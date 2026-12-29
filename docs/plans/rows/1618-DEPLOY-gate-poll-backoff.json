@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "deploy-gate-poll-backoff",
   "branch": "agent/queue/deploy-gate-poll-backoff",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1332",
   "dependsOn": [],
   "epic": "ROADMAP",

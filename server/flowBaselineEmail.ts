@@ -20,6 +20,9 @@ export function formatSupplyReadingEmail(input?: object): string {
     "Supply reading (D-064)",
     `Generated: ${baseline.generatedAt}. Companies outside operator and sandbox domains only.`,
     coverage ? `Verified companies: ${coverage.totalCompanies}` : `Verified companies: ${baseline.coverage.length} listed; the full count was not reported`,
+    `Verified referrers: ${coverage?.totalVerifiedReferrers ?? NOT_REPORTED}`,
+    `Available now: ${coverage?.totalAvailableReferrers ?? NOT_REPORTED}`,
+    `Paused or full: ${coverage?.totalPausedOrFull ?? NOT_REPORTED}`,
     `Companies with 1+ / 2+ / 3+ available referrers: ${[coverage?.atOrAboveOneAvailable, coverage?.atOrAboveTwoAvailable, coverage?.atOrAboveThreeAvailable].map(count => count ?? NOT_REPORTED).join(" / ")}`,
   ];
   if (!demand) lines.push(`Companies with waiting demand: ${baseline.demand.length} listed; the full count was not reported`);
@@ -34,7 +37,7 @@ export function formatSupplyReadingEmail(input?: object): string {
   const latency = baseline.decisionLatency;
   lines.push(latency.sampleSize === 0 || latency.medianHours === null
     ? "Median time to first decision: no referrer decision in the window yet."
-    : `Median time to first decision: ${latency.medianHours} h (p90 ${latency.p90Hours === null ? NOT_REPORTED : `${latency.p90Hours} h`}, ${plural(latency.sampleSize, "ask", "asks")} with an accept or pass)`);
+    : `Median time to first decision: ${latency.medianHours} h (p90 ${latency.p90Hours === null ? NOT_REPORTED : `${latency.p90Hours} h`}, ${plural(latency.sampleSize, "ask", "asks")} with an accept, pass or decline)`);
   lines.push("Live panel: https://skipwait.me/admin/flow-health");
   return lines.join("\n");
 }

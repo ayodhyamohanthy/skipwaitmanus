@@ -13,6 +13,7 @@ import { ES_GUIDES, ES_LABELS } from "@/content/guidesEs";
 import { PT_BR_GUIDES, PT_BR_LABELS } from "@/content/guidesPtBr";
 import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
 const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
@@ -20,7 +21,7 @@ const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related
 /** Renders guide prose with its named page links as real anchors (GUIDES-inline-page-links). */
 function GuideInlineText({ text }: { text: string }) {
   return <>{guideInlineSegments(text).map((segment, index) => segment.kind === "link"
-    ? <a key={index} href={segment.href} className="text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
+    ? <a key={index} href={segment.href} className="g-hit text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
     : <span key={index}>{segment.text}</span>)}</>;
 }
 
@@ -55,7 +56,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const related = locale === "en" ? relatedGuides(guide) : LOCALIZED_GUIDES[locale].filter(candidate => candidate.route !== guide.route);
   const nextStep = guide.callout ? REFERRER_NEXT_STEP : SEEKER_NEXT_STEP[locale];
   return (
-    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referDoorHref() : undefined}>
+    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referDoorHref() : staticSignInHref(route.route)}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">
@@ -65,7 +66,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           {guide.callout ? (
             <p data-testid="guide-refer-callout" className="mt-4 text-g-body text-g-ink-2">
               {guide.callout.body}{" "}
-              <a href={guide.callout.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
+              <a href={guide.callout.href} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
             </p>
           ) : null}
           {/* I18N-language-control (D-1300, issue 5837): the shared control replaces the bespoke twin line. */}

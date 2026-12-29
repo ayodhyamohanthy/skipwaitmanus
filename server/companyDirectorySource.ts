@@ -20,9 +20,20 @@ export type CompanyDomainRecord = { companyId: number; domain: string; isPrimary
 import type { ReferrerCandidate } from "./referrerAvailability";
 export type { ReferrerCandidate } from "./referrerAvailability";
 
+/** One registered domain and the company that owns it, for a caller that holds domains rather than ids. */
+export type CompanyIdentityRow = { domain: string; slug: string; name: string; initials: string };
+
 export type CompanyDirectorySource = {
   loadCompanies(): Promise<CompanyRecord[]>;
   loadDomains(): Promise<CompanyDomainRecord[]>;
+  /**
+   * PERF-referral-access-2300 (owner, 28 Dec 2026): the targeted read for a caller that needs a name for a handful of
+   * domains. `resolveIdentities` used to answer it by reading both directory tables in full and sorting them - 875
+   * companies to turn one work-email domain into a name, 2.3 s for a 117-byte answer on /api/company-referrals/access.
+   * Optional so a source that predates it keeps working: `resolveIdentities` falls back to the two full reads rather
+   * than failing, and a test holds that fallback.
+   */
+  loadIdentities?(domains: readonly string[]): Promise<CompanyIdentityRow[]>;
   loadReferrerCandidates(domains: readonly string[]): Promise<ReferrerCandidate[]>;
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
 };
@@ -33,6 +44,14 @@ export function drizzleCompanySource(db: Db): CompanyDirectorySource {
   return {
     loadCompanies: () => db.select({ id: companies.id, slug: companies.slug, name: companies.name, initials: companies.initials, industry: companies.industry, location: companies.location, functions: companies.functions, blurb: companies.blurb, status: companies.status, sortOrder: companies.sortOrder, updatedAt: companies.updatedAt }).from(companies).orderBy(asc(companies.sortOrder), asc(companies.name)),
     loadDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary }).from(companyDomains).orderBy(asc(companyDomains.id)),
+    async loadIdentities(domains) {
+      if (domains.length === 0) return [];
+      // company_domains.domain is unique-indexed and companies.id is its primary key, so this is a lookup per domain.
+      return db.select({ domain: companyDomains.domain, slug: companies.slug, name: companies.name, initials: companies.initials })
+        .from(companyDomains)
+        .innerJoin(companies, eq(companies.id, companyDomains.companyId))
+        .where(inArray(companyDomains.domain, [...domains]));
+    },
     async loadReferrerCandidates(domains) {
       if (domains.length === 0) return [];
       return db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
@@ -60,6 +79,13 @@ export function seedCompanySource(): CompanyDirectorySource {
   return {
     loadCompanies: async () => records.map(record => ({ ...record })),
     loadDomains: async () => domains.map(domain => ({ ...domain })),
+    loadIdentities: async (wanted) => {
+      const byId = new Map(records.map(record => [record.id, record]));
+      return domains.filter(row => wanted.includes(row.domain)).flatMap(row => {
+        const record = byId.get(row.companyId);
+        return record ? [{ domain: row.domain, slug: record.slug, name: record.name, initials: record.initials }] : [];
+      });
+    },
     loadReferrerCandidates: async () => [],
     loadAllocatedSlotCounts: async () => new Map(),
   };

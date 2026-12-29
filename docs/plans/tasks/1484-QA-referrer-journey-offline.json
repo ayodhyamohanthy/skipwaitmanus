@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-referrer-journey-offline",
   "branch": "agent/queue/qa-referrer-journey-offline",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1292",
   "dependsOn": [],
   "owns": [

@@ -150,7 +150,7 @@ export default function GoalVerifiedHistory() {
     return frame(
       <>
         <GoalNextStep reason="Verify a work email to add your first company. Each company you prove appears here with the dates of that proof.">
-          <GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton>
+          <GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/verified-history")}`}>Verify your work email</Link></GoalButton>
         </GoalNextStep>
         <div className="mt-4">
           <GoalEmptyState title="No verified work history yet." body="Only companies you proved with a work-email code appear here." />
@@ -182,7 +182,7 @@ export default function GoalVerifiedHistory() {
           <GoalButton variant="ghost" busy={busy === "revoke"} busyLabel="Revoking…" onClick={() => { void revoke(); }}>Revoke link</GoalButton>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <a href={share.url} target="_blank" rel="noopener noreferrer" className="text-g-meta text-g-ink underline underline-offset-[3px]">Open the shared page</a>
+          <a href={share.url} target="_blank" rel="noopener noreferrer" className="g-hit text-g-meta text-g-ink underline underline-offset-[3px]">Open the shared page</a>
           <p role="status" className="text-g-meta text-g-ink-2">{copied ? "Link copied." : "Copy the link to share it. Revoking breaks it at once."}</p>
         </div>
         <p className="mt-2 text-g-meta text-g-ink-3">{VERIFIED_HISTORY_LINK_RULE_LINE}</p>

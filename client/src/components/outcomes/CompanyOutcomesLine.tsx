@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GoalNum } from "@/components/goal";
 import { REFERRAL_OUTCOMES_ENABLED } from "@shared/referralOutcomes";
 import { OUTCOME_LABEL, publicCountsFloor, publicCountsQualification } from "./outcomeCopy";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { readCompanyOutcomes } from "./outcomesApi";
 
 export function CompanyOutcomesLine({ slug, companyName }: { slug: string; companyName: string }) {
@@ -14,16 +15,21 @@ export function CompanyOutcomesLine({ slug, companyName }: { slug: string; compa
 }
 
 function ActiveCompanyOutcomesLine({ slug, companyName }: { slug: string; companyName: string }) {
+  // PERF-below-fold-reads (29 Dec 2026): this line sits below the hero and above nothing anyone clicks, so its read
+  // waits until the reader is near it. The hook answers true when IntersectionObserver is missing, so a browser
+  // without it loads the line exactly as before and the section is never permanently empty.
+  const [ref, inView] = useInViewOnce<HTMLDivElement>();
   const query = useQuery({
     queryKey: ["company-outcomes", slug],
     queryFn: () => readCompanyOutcomes(slug),
-    enabled: Boolean(slug),
+    enabled: Boolean(slug) && inView,
     staleTime: 60_000,
     retry: false,
   });
   const data = query.data;
-  if (!data || data.counts.length === 0) return null;
+  if (!data || data.counts.length === 0) return <div ref={ref} />;
   return (
+    <div ref={ref}>
     <section aria-label={`Reported outcomes at ${companyName}`} data-testid="company-outcomes-line" className="mt-3 space-y-1 text-g-meta text-g-ink-2">
       <p className="text-pretty">
         {`${publicCountsQualification} Reported at ${companyName}: `}
@@ -37,5 +43,6 @@ function ActiveCompanyOutcomesLine({ slug, companyName }: { slug: string; compan
       </p>
       <p className="text-pretty">{publicCountsFloor}</p>
     </section>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ const HOUR = 60 * 60 * 1000;
 const KEY = "swa_" + "a".repeat(64);
 const MESSAGE = "Thank you for opening the door for me.";
 const NOT_AVAILABLE = "This thank-you is not available to you";
-const NOT_HIRED = "A thank-you opens once your referrer marks the ask as hired";
+const NOT_HIRED = "A thank-you opens once your referrer marks the referral request as hired";
 const FALLBACK = "We could not send your thank-you right now. Try again.";
 const STATE: LandedJourneyState = {
   referralRequestId: 31,
@@ -173,7 +173,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     expect(agentEvents(app.events)).toEqual([expect.objectContaining({ outcome: "denied", detail: "request 31" })]);
   });
 
-  it("answers 409 before the referrer marks the ask as hired", async () => {
+  it("answers 409 before the referrer marks the referral request as hired", async () => {
     const app = makeApp({ recordError: new Error(NOT_HIRED) });
     const res = await postLanded(app.app);
     expect(res.status).toBe(409);

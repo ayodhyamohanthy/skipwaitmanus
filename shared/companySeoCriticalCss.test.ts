@@ -60,6 +60,29 @@ describe("company page first paint", () => {
   // `.text-g-title` is emitted for the h1 and has no rule in the app stylesheet either, so it paints as it does today.
   const KNOWN_UNSTYLED = ["text-g-title"];
 
+  // PERF-explore-company-lcp: the base element rules are the half a class pin cannot see, and they had already drifted
+  // once - the sheet's heading reset is h1-h6 and its list reset is ol,ul,menu, while the copy said h1-h5 and ol,ul.
+  // scripts/check-company-critical-css.mjs compares every inlined rule against the built sheet; this pins the shapes a
+  // reader can check without a build, including the two conditions the copy got wrong: the reduced-motion durations and
+  // the hover underline were both inlined unconditionally, so every visitor lost transitions and touch devices got a
+  // hover state the sheet never gives them.
+  it("carries the sheet's base element rules verbatim, conditions included", () => {
+    for (const rule of [
+      "h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}",
+      "h1,h2{font-family:var(--g-font-sans);font-weight:600}",
+      "ol,ul,menu{list-style:none}",
+      "*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}",
+      "a{color:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}",
+      "@media(prefers-reduced-motion:reduce){:root{--g-dur-hover:0s;--g-dur-menu:0s;--g-dur-drawer-in:0s;--g-dur-drawer-out:0s}}",
+      "@media(hover:hover){.hover\\:underline:hover{text-decoration-line:underline}}",
+    ]) expect(COMPANY_SEO_CRITICAL_CSS).toContain(rule);
+
+    // The duration block must appear only inside its media query: the character before it is the query's brace.
+    const durations = COMPANY_SEO_CRITICAL_CSS.indexOf(":root{--g-dur-hover:0s");
+    expect(durations).toBeGreaterThan(-1);
+    expect(COMPANY_SEO_CRITICAL_CSS.slice(0, durations).endsWith("@media(prefers-reduced-motion:reduce){")).toBe(true);
+  });
+
   it("carries a rule for every class the renderer can emit", () => {
     const documents = [seoDocument("ready"), seoDocument("empty"), seoDocument("unavailable")];
     const tokens = new Set<string>();

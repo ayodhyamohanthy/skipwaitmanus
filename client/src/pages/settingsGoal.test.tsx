@@ -127,7 +127,9 @@ describe("retired /settings route", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(GOAL_PAGE.goalLine);
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     expect(within(nav).getAllByRole("button").map(button => button.textContent)).toEqual(["Region", "Notifications", "App", "Privacy", "Account"]);
+    for (const button of within(nav).getAllByRole("button")) expect(button.className).toContain("max-gdesk:min-w-11");
     expect(within(nav).getByRole("button", { name: "Region" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Plans" }).className).toContain("max-gdesk:min-h-11");
     assertGoalPage(container, GOAL_PAGE);
     expect(primary(container)).toHaveLength(1);
     expect(within(nextStep(container) as HTMLElement).getByRole("link", { name: `See plans in ${browserPaymentRoute()}` })).toBeTruthy();
@@ -245,11 +247,31 @@ describe("Goal /settings: section content", () => {
     expect(screen.queryByText("You are signed in on this device.")).toBeNull();
   });
 
+  // AUTH-settings-password-reset-return (D-4251, D-1354): the Settings Account "Set or change password" link
+  // carries the Settings page through the forgot/reset flow so the seeker returns to Settings after signing in.
+  it("sends Set or change password through forgot-password with a return to Settings > Account", async () => {
+    stubApi();
+    renderAt("?section=account");
+    const link = await screen.findByRole("link", { name: "Set or change password" });
+    expect(link.getAttribute("href")).toBe("/forgot-password?returnTo=%2Fsettings%3Fsection%3Daccount");
+  });
+
+  // SETTINGS-inline-controls-targets: the account-deletion explainer link gets the sibling InlineLink's
+  // 44 px phone target, keeping its href and wording.
+  it("gives How account deletion works a 44 px phone target", async () => {
+    stubApi();
+    renderAt("?section=account");
+    const link = await screen.findByRole("link", { name: "How account deletion works" });
+    expect(link.getAttribute("href")).toBe("/account-deletion");
+    expect(link.className).toContain("max-gdesk:inline-flex");
+    expect(link.className).toContain("max-gdesk:min-h-11");
+  });
+
   it("keeps the account deletion confirm step in front of the request", async () => {
     const calls = stubApi({
       "GET /api/account/sessions": [SESSIONS([{ id: "a", device: "MacBook", lastActive: "2026-10-08T09:00:00.000Z", current: true }, { id: "b", device: "iPhone", lastActive: "2026-10-07T09:00:00.000Z", current: false }])],
-      "GET /api/privacy/requests": [ok({ requests: [] }), ok({ requests: [{ id: 1, kind: "erasure", status: "requested" }] })],
-      "POST /api/privacy/requests/erasure": [ok({ request: { alreadyRequested: false } })],
+      "GET /api/privacy/requests": [ok({ requests: [] })],
+      "POST /api/privacy/account/delete": [ok({ deleted: true })],
     });
     const view = renderAt("?section=account");
     expect((await screen.findByTestId("goal-verified-mark")).textContent).toBe("Verified · wipro.com");
@@ -261,13 +283,23 @@ describe("Goal /settings: section content", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere else" }));
     await waitFor(() => expect(calls.some(call => call.method === "POST" && call.path === "/api/account/sessions/revoke-others")).toBe(true));
 
-    fireEvent.click(screen.getByRole("button", { name: "Request account deletion" }));
-    expect(await screen.findByText("Request account deletion review?")).toBeTruthy();
+    expect(screen.queryByText(/review deletion requests rather than silently removing/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Request account deletion" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(await screen.findByText("Delete your account?")).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: "Delete my account" });
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    expect(calls.some(call => call.method === "POST" && call.path === "/api/privacy/account/delete")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "delete" } });
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
+    expect(confirm.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(confirm);
+    expect(await screen.findByText("Your account and its data have been deleted. You are signed out on this device.")).toBeTruthy();
+    const deletion = calls.filter(call => call.method === "POST" && call.path === "/api/privacy/account/delete");
+    expect(deletion).toHaveLength(1);
+    expect(deletion[0]?.body).toBe(JSON.stringify({ confirm: "DELETE" }));
     expect(calls.some(call => call.method === "POST" && call.path === "/api/privacy/requests/erasure")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Request review" }));
-    expect(await screen.findByText("Your account deletion request is now awaiting review.")).toBeTruthy();
-    expect(calls.filter(call => call.method === "POST" && call.path === "/api/privacy/requests/erasure")).toHaveLength(1);
-    expect(await screen.findByText(/Deletion request · requested/)).toBeTruthy();
     assertGoalPage(view.container, GOAL_PAGE);
   });
 });

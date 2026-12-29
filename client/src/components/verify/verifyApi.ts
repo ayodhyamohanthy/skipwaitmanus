@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readApiJson } from "@/lib/apiResponse";
+import { SUPPLY_REWARD_RULES } from "@shared/supplyReward";
 
 /** Work-email verification on the live endpoints: send a code, check it for an
  * enrollment receipt, then redeem that receipt so the referrer badge is real. */
@@ -15,11 +16,14 @@ const verifiedPayload = z.object({ verified: z.literal(true), receipt: z.string(
 const enrolledPayload = z.object({
   verified: z.literal(true),
   workEmailDomain: z.string().nullish(),
-  reward: z.object({ rewarded: z.boolean(), tokenCount: z.number().optional() }).optional(),
+  reward: z.object({ rewarded: z.boolean(), tokenCount: z.number().optional(), reason: z.string().optional() }).optional(),
 });
 
 /** D-055/D-064: the server-confirmed join-from-invite line; skipwait.me never pays referrers. */
 export const JOINED_FROM_INVITE_MESSAGE = "You joined from an invite. The person who invited you gets one referral after their next referral request reaches a referrer. skipwait.me never pays referrers.";
+
+/** D-473/D-064: under the live v2 supply reward the invitee's first decision unlocks the inviter's extra referral requests. */
+export const JOINED_FROM_INVITE_PENDING_MESSAGE = `You joined from an invite. Your first decision on a referral request unlocks ${SUPPLY_REWARD_RULES.requestsPerCompany} extra referral requests for the person who invited you. skipwait.me never pays referrers.`;
 
 /** status 0 = the request never got a response (offline, DNS, aborted). */
 export class VerifyRequestError extends Error {
@@ -73,11 +77,11 @@ export async function checkWorkEmailCode(email: string, code: string, getToken: 
 }
 
 /** Redeems the receipt; only this call puts the verified company on the profile. D-064: a coverage invite code rides the same body once. */
-export async function enrollWorkEmail(email: string, receipt: string, getToken: TokenSource, inviteCode?: string): Promise<{ rewarded: boolean }> {
+export async function enrollWorkEmail(email: string, receipt: string, getToken: TokenSource, inviteCode?: string): Promise<{ rewarded: boolean; pendingFirstDecision: boolean }> {
   const body: Record<string, string> = { email, receipt };
   if (inviteCode) body.inviteCode = inviteCode;
   const payload = await post("/api/company-referrals/verify-work-email", body, getToken, "We could not confirm this work email");
   const parsed = enrolledPayload.safeParse(payload);
   if (!parsed.success) throw new VerifyRequestError("We could not confirm this work email", 502);
-  return { rewarded: parsed.data.reward?.rewarded === true };
+  return { rewarded: parsed.data.reward?.rewarded === true, pendingFirstDecision: parsed.data.reward?.reason === "pending_first_decision" };
 }

@@ -63,6 +63,15 @@ describe("GoalLandingV9", () => {
     expect(GLOBAL_LANDING.h1Sr).toContain("not a promise for any one person");
   });
 
+  it("keeps the Ashby attribution in the heading after a job link completes it (HOME-hero-link-attribution)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "https://www.mongodb.com/careers/jobs/7001" } });
+    const h1 = container.querySelector("h1")?.textContent ?? "";
+    expect(h1).toContain("MongoDB.");
+    expect(h1).toContain(GLOBAL_LANDING.h1Sr);
+  });
+
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
     const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
@@ -70,7 +79,7 @@ describe("GoalLandingV9", () => {
     fireEvent.change(input, { target: { value: "Engineer" } });
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     // SEARCH-try-chips (D-758): a preset opens its destination instead of filling the literal label.
     expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");

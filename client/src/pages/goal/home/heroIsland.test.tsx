@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import GoalLandingV9 from "../../GoalLandingV9";
 import GoalMobileLanding from "./GoalMobileLanding";
 import { landingIsland, landingSnapshot } from "../../../../../scripts/prerender-public-pages";
 import { HERO_ISLAND_ID, heroIslandPresent } from "@/lib/heroIsland";
+import { mountHeroIslandWidgets } from "./heroIslandWidgets";
 
 /**
  * PERF-hero-static-island: the hero is the page's LCP element and it used to belong to React, so with
@@ -38,8 +39,11 @@ describe("hero static island", () => {
     expect(doc.getElementById("sw-island-globe-art")).not.toBeNull();
     expect(doc.getElementById("sw-island-wordmarks")).not.toBeNull();
     expect(doc.getElementById("sw-island-motion")).not.toBeNull();
+    expect(doc.getElementById("sw-island-try-chips")).not.toBeNull();
     // The control is hidden until the page can honour it, so the static island never carries a dead button.
     expect(doc.querySelector('[data-testid="landing-motion-toggle"]')).toBeNull();
+    // The presets appear only once the bar holds search words, so the static island carries no chips yet.
+    expect(doc.querySelector('[data-testid="landing-try-chips"]')).toBeNull();
   });
 
   it("renders no header and no hero when the island is on the page, so React cannot replace what painted", () => {
@@ -73,5 +77,57 @@ describe("hero static island", () => {
     expect(container.querySelector("h1")).toBeNull();
     expect(container.querySelector("header")).toBeNull();
     expect(container.querySelector("#main-content")).not.toBeNull();
+  });
+});
+
+describe("hero island Try: presets (SEARCH-try-chips, D-758)", () => {
+  afterEach(() => {
+    cleanup();
+    document.body.innerHTML = "";
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+  });
+
+  function mountIsland(): HTMLInputElement {
+    const island = document.createElement("div");
+    island.id = HERO_ISLAND_ID;
+    island.setAttribute("data-sw-island-canonical", "/");
+    island.innerHTML = landingIsland();
+    document.body.appendChild(island);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/landing/wordmarks") {
+        return new Response(JSON.stringify({ wordmarks: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response("", { status: 404 });
+    }));
+    act(() => { mountHeroIslandWidgets(); });
+    const input = island.querySelector<HTMLInputElement>("[data-sw-bar-input]");
+    if (!input) throw new Error("island bar input missing");
+    return input;
+  }
+
+  it("shows the four presets only for search words and opens each preset's destination", () => {
+    const input = mountIsland();
+    expect(document.querySelector('[data-testid="landing-try-chips"]')).toBeNull();
+    fireEvent.input(input, { target: { value: "engineer" } });
+    const chips = document.querySelector('[data-testid="landing-try-chips"]');
+    expect(chips).not.toBeNull();
+    expect(chips?.textContent).toContain("Try:");
+    expect(Array.from(chips?.querySelectorAll("button") ?? []).map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(chips!.querySelectorAll("button")[3]);
+    expect(window.location.pathname + window.location.search).toBe("/jobs?workMode=remote");
+    window.history.replaceState(null, "", "/");
+    fireEvent.click(chips!.querySelectorAll("button")[2]);
+    expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");
+  });
+
+  it("hides the presets for a job link or an empty field", () => {
+    const input = mountIsland();
+    fireEvent.input(input, { target: { value: "https://stripe.com/jobs/listing/12345" } });
+    expect(document.querySelector('[data-testid="landing-try-chips"]')).toBeNull();
+    fireEvent.input(input, { target: { value: "engineer" } });
+    expect(document.querySelector('[data-testid="landing-try-chips"]')).not.toBeNull();
+    fireEvent.input(input, { target: { value: "" } });
+    expect(document.querySelector('[data-testid="landing-try-chips"]')).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "start-workday-catalog-preview",
   "branch": "agent/queue/start-workday-catalog-preview",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1317",
   "dependsOn": [],
   "epic": "ROADMAP",

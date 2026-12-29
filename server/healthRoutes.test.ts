@@ -1,5 +1,5 @@
 import express from"express";import request from"supertest";import{describe,expect,it}from"vitest";import{registerHealthRoutes}from"./healthRoutes";
-const appFor=(state:{ready:boolean;error?:string})=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>state.ready,lastError:()=>state.error});return app};
+const appFor=(state:{ready:boolean;error?:string;attempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}})=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>state.ready,lastError:()=>state.error,lastAttempt:state.attempt});return app};
 describe("health planes",()=>{
  it("liveness is process-only",async()=>{const r=await request(appFor({ready:false,error:"private"})).get("/api/health/live");expect(r.status).toBe(200);expect(r.body).toEqual({ok:true,state:"live",service:"skipwait-api",commitSha:"abc123"})});
  it("readiness is opaque and never triggers schema work",async()=>{const r=await request(appFor({ready:false,error:"CREATE INDEX secret_table"})).get("/api/health/ready");expect(r.status).toBe(503);expect(r.body).toEqual({ok:false,state:"failed",service:"skipwait-api",commitSha:"abc123"});expect(JSON.stringify(r.body)).not.toMatch(/CREATE|INDEX|secret_table|http|mysql/i)});
@@ -46,4 +46,17 @@ describe("health planes",()=>{
   const bad=express();registerHealthRoutes(bad,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("mysql://secret")}});
   const b=await request(bad).get("/api/health/latency");expect(b.status).toBe(200);expect(b.body.dbRoundTripMs).toBeNull();expect(JSON.stringify(b.body)).not.toMatch(/mysql|secret/);
  });
+});
+
+// DEPLOY-validating-window (28 Dec 2026): the deploy's readiness poll prints whatever the not-ready body carries, and
+// the reason plus the connect time is what separates a cold database from contention with a draining instance. A ready
+// process and a failed one keep their existing shape, so this detail cannot drift into the state machine.
+it("carries the failed validation attempt while validating, and nothing else", async () => {
+  const attempt = { attempt: 4, reason: "db_unavailable", dbMs: 2100, connections: 41 };
+  const app = appFor({ ready: false, attempt: () => attempt });
+  const response = await request(app).get("/api/health/ready");
+  expect(response.status).toBe(503);
+  expect(response.body).toMatchObject({ state: "validating", attempt: 4, reason: "db_unavailable", dbMs: 2100, connections: 41 });
+  const ready = await request(appFor({ ready: true, attempt: () => attempt })).get("/api/health/ready");
+  expect(ready.body).not.toHaveProperty("attempt");
 });

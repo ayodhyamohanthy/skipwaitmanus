@@ -529,6 +529,30 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(job).toHaveBeenCalledWith(92);
   });
 
+  // JOBS-workday-work-mode (#5730): an unknown-mode Workday job starts a bounded background detail read; the
+  // response never waits on Workday, and a stated mode or a non-answer starts nothing.
+  it("starts the background Workday detail read for an unknown-mode job and answers without waiting", async () => {
+    const unknown = {
+      ...resultsBody.jobs[0], id: 95, workMode: "unknown" as const,
+      applyUrl: "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1",
+    };
+    const resolveWorkdayMode = vi.fn(() => new Promise<void>(() => {}));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => unknown }), enabled: () => true, resolveWorkdayMode });
+    const response = await request(app).get("/api/jobs/95");
+    expect(response.status).toBe(200);
+    expect(response.body.job.workMode).toBe("unknown");
+    expect(resolveWorkdayMode).toHaveBeenCalledWith(95, unknown.applyUrl);
+  });
+
+  it("does not start a detail read for a stated mode", async () => {
+    const resolveWorkdayMode = vi.fn();
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => resultsBody.jobs[0] }), enabled: () => true, resolveWorkdayMode });
+    expect((await request(app).get("/api/jobs/91")).status).toBe(200);
+    expect(resolveWorkdayMode).not.toHaveBeenCalled();
+  });
+
   it("rejects a non-numeric id before reading the store", async () => {
     const job = vi.fn(async () => null);
     const app = express();
@@ -1588,5 +1612,83 @@ describe("JOBS-short-role-word-substring (D-961): short role queries on /api/job
     const summary = test.statements.find(entry => entry.sql.includes("COUNT(*) AS total"));
     expect(summary!.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
     expect(summary!.sql).not.toContain("REGEXP_LIKE");
+  });
+});
+
+describe("ANALYTICS-search-executed-route: /api/jobs/results counts only a search that starts here", () => {
+  const NOW = Date.parse("2026-12-28T10:00:00.000Z");
+  const MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
+  function counting(overrides: Partial<JobExplorerRouteDeps> = {}) {
+    const countSearch = vi.fn(() => true);
+    const test = resultsApp({ countSearch, now: () => NOW, ...overrides });
+    return { ...test, countSearch };
+  }
+
+  it("counts a first-page query search once with its closed source and device labels", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("counts a first-page filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?workMode=remote").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("counts a first-page Employment-type-only filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("does not count an employmentType continuation page (offset=50)", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time&offset=50").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a modifier-only request (sort, locDefault, exact)", async () => {
+    for (const path of ["/api/jobs/results?sort=relevant", "/api/jobs/results?locDefault=1", "/api/jobs/results?exact=1"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([50, 100])("does not count a continuation page (offset=%i)", async offset => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get(`/api/jobs/results?q=engineer&offset=${offset}`).set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count the bare /jobs browse with no words and no filter", async () => {
+    for (const path of ["/api/jobs/results", "/api/jobs/results?q=%20%20"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not count the Explore paged read marked explore=1", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer&explore=1").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a crawler", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", "Slackbot-LinkExpanding 1.0");
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
   });
 });

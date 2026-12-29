@@ -10,7 +10,10 @@ import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { notificationListSchema, type NotificationItem } from "@/components/alerts/notifications";
 import { countNewSince, readAlertsLastSeen } from "@/components/alerts/lastSeen";
-import { readApiJson } from "@/lib/apiResponse";
+import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
+
+/** The same sentence the alerts page shows when the list could not be read (ALERTS-badge-error-overwrite). */
+const LOAD_ERROR = "We could not load your alerts";
 
 export function useAlertsNewCount(): number {
   // The count is decoration; the shell is not. useAuth throws when a shell renders without an
@@ -30,10 +33,14 @@ export function useAlertsNewCount(): number {
     queryFn: async (): Promise<NotificationItem[]> => {
       const token = await auth?.getToken();
       const response = await fetch("/api/notifications", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      const payload = await readApiJson<Record<string, unknown>>(response, "Could not load your alerts.");
-      if (!response.ok) return [];
+      const payload = await readApiJson<Record<string, unknown>>(response, LOAD_ERROR);
+      // ALERTS-badge-error-overwrite (D-2021): this key is shared with /alerts, so a failed or
+      // malformed read must stay an error here too; returning [] would overwrite the page's error
+      // with a quiet "No notifications yet." state.
+      if (!response.ok) throw new Error(serverFailureMessage(payload, LOAD_ERROR));
       const parsed = notificationListSchema.safeParse(payload);
-      return parsed.success ? parsed.data.notifications : [];
+      if (!parsed.success) throw new Error(LOAD_ERROR);
+      return parsed.data.notifications;
     },
   });
   return countNewSince(query.data ?? [], readAlertsLastSeen(userId));

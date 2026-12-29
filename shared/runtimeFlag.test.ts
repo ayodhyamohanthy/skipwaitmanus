@@ -53,6 +53,11 @@ describe("runtime flag override", () => {
 });
 
 describe("the static build map", () => {
+  // Slow by nature, not by accident: this case walks every .ts and .tsx under shared/ and client/src and reads each
+  // file, so it costs one full pass over the source. On a cold page cache that is tens of seconds - measured 29 Dec
+  // 2026, 79 s cold against 319 ms warm for the same case - and it can blow vitest's default 5 s timeout. Raising the
+  // timeout here is the workaround, not the fix: run it where the tree is already in memory. Do not narrow the walk to
+  // make it fast, because the names it finds are the whole point.
   it("carries every name the source asks runtimeFlag for, so none can be added without one", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
@@ -67,5 +72,16 @@ describe("the static build map", () => {
     }
     expect(names.size).toBeGreaterThan(0);
     expect([...names].sort()).toEqual([...RUNTIME_FLAG_NAMES].sort());
+  });
+});
+
+describe("the container environment allowlist", () => {
+  it("forwards every runtime flag to the container, so a Worker var reaches runtimeFlag", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("src/worker.ts", "utf8");
+    const body = source.match(/const CONTAINER_ENV_KEYS = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
+    const forwarded = new Set([...body.matchAll(/"([A-Z0-9_]+)"/g)].map(match => match[1] ?? ""));
+    expect(RUNTIME_FLAG_NAMES.length).toBeGreaterThan(0);
+    expect(RUNTIME_FLAG_NAMES.filter(name => !forwarded.has(name))).toEqual([]);
   });
 });

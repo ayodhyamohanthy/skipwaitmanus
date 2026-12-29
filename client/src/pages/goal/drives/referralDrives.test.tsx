@@ -130,12 +130,12 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     expect(cohost.getAttribute("href")).toContain(encodeURIComponent(`/drive/${SLUG}`));
   });
 
-  it("an unverified signed-in visitor sees /verify in the co-host section, never the standalone sign-in", async () => {
+  it("an unverified signed-in visitor sees the drive's /verify?returnTo link in the co-host section, never the standalone sign-in", async () => {
     access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
     mountDrive();
     await screen.findByText("Backend roles on our payments team");
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe(`/verify?returnTo=%2Fdrive%2F${SLUG}`);
     expect(verify.getAttribute("href")).not.toContain("intent=referrer");
     expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
@@ -196,6 +196,17 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     expect(alert.textContent).toContain("Only verified employees at Acme Labs can co-host this drive.");
     expect(alert.textContent).not.toContain("company_employee_required");
     expect(screen.getByRole("button", { name: "Co-host this drive" })).toBeTruthy();
+  });
+
+  it("a verify_work_email co-host refusal shows the Verify your work email link keeping this drive and never the raw code", async () => {
+    routes[CO_HOST_API_PATH] = json({ error: "verify_work_email" }, 403);
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    fireEvent.click(screen.getByRole("button", { name: "Co-host this drive" }));
+    const verify = await screen.findByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe(`/verify?returnTo=%2Fdrive%2F${SLUG}`);
+    expect(document.body.textContent).not.toContain("verify_work_email");
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
   });
 
   it("prefills the company request for an employee-shared role without a link and never invents a URL", async () => {
@@ -325,7 +336,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     const { container } = mountCreate();
     assertGoalPage(container, CREATE_GOAL_PAGE);
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
     expect(verify.getAttribute("href")).not.toContain("intent=referrer");
     expect(screen.queryByLabelText("Drive title")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -359,7 +370,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     expect(alert.textContent).toContain("Verify your work email before publishing a drive.");
     expect(alert.textContent).not.toContain("verify_work_email");
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
   });
 
   it("maps rate_limited, operation_conflict and work_email_code_required refusals to plain copy, never raw codes", async () => {

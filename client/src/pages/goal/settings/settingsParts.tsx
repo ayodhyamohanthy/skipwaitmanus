@@ -32,7 +32,7 @@ export function InlineError({ children }: { children: ReactNode }) {
 }
 
 export function InlineLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="underline underline-offset-2 hover:no-underline">{children}</Link>;
+  return <Link href={href} className="underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center max-gdesk:justify-center">{children}</Link>;
 }
 
 /** The one switch geometry the goal tree uses (GoalReferrerSetup's notification row).

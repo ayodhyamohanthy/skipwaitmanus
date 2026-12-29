@@ -1,0 +1,20 @@
+{
+  "id": "JOBS-phone-job-title",
+  "title": "On a phone every job page /jobs/<id>-<slug> replaces the server-rendered role title and og:title (<Role> at <Company> — skipwait.me) with the shell fallback Roles · skipwait.me after hydration, because JobsResultsPage skips applySeo on a job path and writes no title marker so GoalShell's applyShellTitle(\"Roles\") wins; desktop stays correct (D-1394)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-phone-job-title.md",
+  "tier": 2,
+  "lane": "jobs-phone-job-title",
+  "branch": "agent/queue/jobs-phone-job-title-20261228",
+  "status": "done",
+  "syncedTo": "D-1394",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsLayout.test.tsx",
+    "docs/plans/JOBS-phone-job-title.md",
+    "docs/plans/rows/1646-JOBS-phone-job-title.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay; D-545, D-153, D-437, D-434, D-200), 28 Dec 2026, main 468aa6e09. Live skipwait.me: SSR GET /jobs/691337-staff-software-engineer-network-primitives sends <title> and og:title Staff Software Engineer, Network Primitives at Stripe — skipwait.me. Playwright fresh signed-out contexts at 390x844: on commit title and og:title are the role title; settled after 4s they are Roles · skipwait.me (same on a second job link and with a query string); at 1280x800 both stay the role title; phone /jobs settles at Browse roles worth a referral · skipwait.me. Mechanism: phone /jobs renders DiscoveryFrame inside GoalAppShell pageTitle=Roles (client/src/pages/goal/discovery/DiscoveryFrame.tsx:31,43-45); GoalShell.tsx:256-260 captures versionAtRender=seoTitleVersion() and calls applyShellTitle(pageTitle, versionAtRender.current), which writes applyPageTitle(Roles) → Roles · skipwait.me and og:title (client/src/lib/pageTitle.ts:43-52,64-72); JobsResultsPage.tsx:200-208 skips applySeo on a job path on purpose to leave the worker's role title, canonical and JobPosting head alone and writes no title marker, so the shell fallback wins; desktop renders DiscoveryFrame PublicHeader branch without GoalAppShell so the title survives. Impact: phone tab/history/tab switcher/share sheet/screen reader lose the role and company on every phone job page (WCAG 2.4.2 page identity; D-545 head). Not covered: board rows, decisions, open PRs and GitHub issues checked on main 468aa6e09 name none; QUALITY-referrer-routes-identity and AUDIT-page-identity cover other routes. Fix per packet docs/plans/JOBS-phone-job-title.md: mark the title written on the job path (markTitleWritten from @/lib/pageTitle) before GoalShell's effect, keeping applySeo for /jobs unchanged; red-first test in client/src/pages/jobs/JobsResultsLayout.test.tsx for a job path in the phone GoalAppShell. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

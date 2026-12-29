@@ -1,0 +1,25 @@
+{
+  "id": "ANALYTICS-search-executed-route",
+  "title": "The search_executed funnel counter is written only by /api/jobs/results, so the one-box searches the landing bar hands to /explore?q= (GET /api/search; /api/jobs/results only when the answer fills the 20-job page) never increment it, while /api/jobs/results counts the bare /jobs browse and every continuation page (offset 50, 100) as another search — count each entered search once across both routes (D-054, D-937, D-1325, D-1365, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-search-executed-route.md",
+  "tier": 2,
+  "lane": "analytics-search-executed-route",
+  "branch": "agent/queue/analytics-search-executed-route",
+  "status": "done",
+  "syncedTo": "D-1393",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/searchRoutes.ts",
+    "server/jobExplorerRoutes.ts",
+    "shared/jobsResults.ts",
+    "client/src/pages/explore/SearchJobsPaged.tsx",
+    "server/searchRoutes.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "client/src/pages/explore/SearchJobsPaged.test.tsx",
+    "docs/plans/ANALYTICS-search-executed-route.md",
+    "docs/plans/rows/1646-ANALYTICS-search-executed-route.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 60491d1c9. shared/activationFunnel.ts:16-24 lists search_executed in FUNNEL_COUNTER_STEPS (:23); the only writer is server/jobExplorerRoutes.ts:35 default countSearch incrementFunnelStep('search_executed', source, device, at), called at :68-73 for every admitted non-crawler /api/jobs/results request after the Zod parse (:43) and per-IP limit (:47-63), before the store read. server/searchRoutes.ts:29-84 (GET /api/search) has no funnel counter (parse :30-31, limit :39-50, deps.search :52-66); grep finds search_executed only in shared/activationFunnel.ts, server/jobExplorerRoutes.ts and its closed-list test. The landing bar turns typed words into /explore?q= (client/src/pages/goal/home/useLandingBar.ts:157-159); Explore.tsx:216 calls useUniversalSearch (client/src/pages/explore/universalSearch.ts:43,147) which fetches /api/search; COMPANY_TYPEAHEAD_ENABLED (useCompanySearch.ts:17) is on in production (deploy-pages.yml:160, ci.yml:559). SEARCH_JOB_LIMIT=20 (shared/search.ts:26); UniversalSearchResults.tsx:172 mounts SearchJobsPaged (SearchJobsPaged.tsx:67-86 -> /api/jobs/results?sort=relevant&offset=0 via jobsResultsClient.ts:29-42) only when kind job-title && jobs.length >= 20 && !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace; a title with <20 hits, a company name or a link never calls /api/jobs/results. In the other direction /api/jobs/results counts every admitted non-crawler request: a bare /jobs browse (valid query, empty q, no filter; shared/jobsResults.ts:115-131) and each continuation page (offset 50, 100) add a row; /jobs has its own search form (JobsResultsFilters.tsx:267). ADMIN-funnel-drawer-counters (D-1365, PR #6161) shows the count as Searches run with the limit line 'Searches run counts admitted /api/jobs/results calls before the store read.' No row or open PR covers the gap (checked 28 Dec 2026). Fix per packet docs/plans/ANALYTICS-search-executed-route.md: count one search_executed on admitted non-crawler GET /api/search (after parse/limit, before deps.search, classifySource/classifyDevice, swallowed failure; 400/429/crawler none); add optional additive explore: '1' literal to jobsResultsQuerySchema (shared/jobsResults.ts:115) sent only by SearchJobsPaged through fetchJobsResultsPage, never in a public /jobs URL; count /api/jobs/results only when offset absent/0, explore != '1' and q non-empty or a filter (company/location/loc/workMode/level/function/posted/postedSalary/referrer/industry) is set; red-first tests in server/searchRoutes.test.ts (or existing suite), server/jobExplorerRoutes.test.ts and SearchJobsPaged.test.tsx; keep shared/activationFunnel.ts, FUNNEL_COUNTER_STEPS, the drawer steps, visitCounts, the admin panel and its copy unchanged; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-search-executed-route.md."
+}
