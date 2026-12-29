@@ -7,14 +7,14 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicHeader } from "./PublicNav";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
-import { LandingFooter } from "@/pages/goal/how-it-works/LandingProofSections";
+import { LandingFooter, LandingProofSections } from "@/pages/goal/how-it-works/LandingProofSections";
 import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
 import { GoalGuidePage } from "@/pages/goal/policy/GoalGuidePage";
 import CompanyClaim from "@/pages/CompanyClaim";
 import Status from "@/pages/Status";
 import CookieConsent from "@/components/CookieConsent";
 import { GUIDES, relatedGuides } from "@/content/guides";
-import { GOAL_FOOTER_COLS } from "@shared/landingContent";
+import { GOAL_FOOTER_COLS, GOAL_LANDING_FIGURES_HREF } from "@shared/landingContent";
 import { publicRoute } from "@shared/publicRoutes";
 
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: false, isLoaded: true }) }));
@@ -182,6 +182,14 @@ describe("public chrome phone touch targets (D-1121)", () => {
     const works = within(messageGuide).getAllByRole("link", { name: "How SkipWait works" });
     expect(works.length).toBeGreaterThan(0);
     for (const link of works) expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  // D-9996 (PUBLIC-reading-targets): /how-it-works' Jobvite figures source link is inline in LandingProofSections prose.
+  it("gives the /how-it-works Jobvite figures link a 44px phone hit box without changing its destination", () => {
+    render(<LandingProofSections />);
+    const link = screen.getByRole("link", { name: "jobvite.com" });
+    expect(link.getAttribute("href")).toBe(GOAL_LANDING_FIGURES_HREF);
+    expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
   });
 
   // D-9996 (PUBLIC-reading-targets): the phone-only prose hit rule and the remaining public reading links.

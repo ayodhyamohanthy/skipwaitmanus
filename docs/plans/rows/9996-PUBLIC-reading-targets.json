@@ -14,6 +14,7 @@
     "client/src/components/PolicyPageShell.tsx",
     "client/src/pages/goal/policy/GoalPolicyPage.tsx",
     "client/src/pages/goal/policy/GoalGuidePage.tsx",
+    "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
     "client/src/components/goal/GoalLanguageLinks.tsx",
     "client/src/pages/Support.tsx",
     "client/src/pages/CompanyClaim.tsx",
