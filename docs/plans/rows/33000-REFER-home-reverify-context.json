@@ -16,6 +16,7 @@
     "client/src/pages/referrerHome.test.tsx",
     "client/src/pages/referrerHomeGoal.test.tsx",
     "client/src/pages/goal/verify/verifyGoal.test.tsx",
+    "client/src/pages/verify.test.tsx",
     "client/src/pages/verifyGoal.test.tsx",
     "docs/plans/REFER-home-reverify-context.md",
     "docs/plans/rows/33000-REFER-home-reverify-context.json"
