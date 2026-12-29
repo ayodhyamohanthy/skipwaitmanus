@@ -57,6 +57,13 @@ describe("Public Emails template gallery", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("gives the gallery header's home link a 44px phone hit box", async () => {
+    render(<Emails />);
+    const home = await screen.findByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "inline-flex", "items-center"]));
+  });
+
   it("keeps code previews masked and switches email templates to in-app messages", async () => {
     render(<Emails />);
     const article = await screen.findByRole("article", { name: "Work-email code" });

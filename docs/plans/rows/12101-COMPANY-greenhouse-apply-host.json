@@ -3,7 +3,7 @@
   "title": "23 Greenhouse company pages say 'No jobs were returned by these checked careers sources.' while the catalog holds their jobs: their apply URLs are on a regional Greenhouse host (15: job-boards.eu.greenhouse.io 14, job-boards.anz.greenhouse.io 1), the embed path (1: boards.greenhouse.io/embed/job_app?for=gemini) or the employer's own careers host (7: www.pinterestcareers.com 134 jobs, app.careerpuck.com 149, instacart.careers 69, www.coupang.jobs 586, flix.careers 163, careers.godaddy, kao.voyse.io) and evidenceFromBoard plus the document schema accept only the company domain, the checked board path and the phenom payload host (server/companySeoSources.ts:158,178-188,236,245; shared/companySeo.ts:208-218,289-298) — widen those and add red-first pins (D-15000, D-1279, D-1277, D-430, D-153, D-437, D-434, D-200, D-085)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-15000",
   "dependsOn": [],
   "epic": "ROADMAP",

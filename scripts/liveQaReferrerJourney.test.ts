@@ -241,6 +241,12 @@ describe("sandbox request preflight with the demo seeker's free-only wallet (BUG
     expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
   });
 
+  it("creates the sandbox request for the demo seeker's D-393 TEST-site banded plan wallet (BUG-6791)", async () => {
+    const fake = api(2, { plan: "early_to_mid" });
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
+    expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
+  });
+
   it("still refuses a wallet that is not free-only before sending anything", async () => {
     const fake = api(1, { purchasedCreditsRemaining: 1, totalAvailable: 2, ledger: { balance: 2 } });
     await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).rejects.toThrow(/free-only/);
