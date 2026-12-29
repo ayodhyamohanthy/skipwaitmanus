@@ -560,6 +560,188 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       }
     });
 
+    // PERF-jobs-filters-sheet (29 Dec 2026, PR #6770): the catalogue's mobile filter sheet became a module loaded on
+    // tap, so Radix leaves the /jobs first-load graph. That is invisible when it works and very visible when it does
+    // not, and no headless instrument can say whether a real device kept the focus trap, the scroll lock and the focus
+    // return. A step rather than a collect: a regression here has to fail the run, not land in the unverified list.
+    // Written to pass on both implementations - Radix's Dialog.Trigger before the change and onCloseAutoFocus after it -
+    // so a red here means a regression rather than a build that does not carry the change.
+    if (!failure) {
+      await step(page, info, "jobs-filters-sheet", async () => {
+        let pageErrors = 0;
+        const onPageError = () => { pageErrors++; };
+        page.on("pageerror", onPageError);
+        try {
+          const landing = await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          // What the server answered for /jobs, recorded before anything else can move the page: the iOS session on run
+          // 52515255685 ended up on "/" with the home page rendered, and whether that was the server, the router or a
+          // client redirect cannot be told from a URL read after the fact. These three say which, and they cost nothing
+          // when the step passes.
+          const landingState = {
+            status: landing?.status() ?? 0,
+            url: landing?.url() ?? "",
+            snapshot: (landing?.headers()["x-skipwait-snapshot"] ?? "").trim(),
+          };
+          measured.taken.push(
+            { name: "jobs-filters.landing_status", value: landingState.status },
+            { name: "jobs-filters.landing_url", value: landingState.url || "no url" },
+            { name: "jobs-filters.landing_snapshot", value: landingState.snapshot || "none" },
+          );
+          // The control is found by what it does rather than by its label: Radix's Trigger sets aria-haspopup="dialog"
+          // before #6770 and the plain button sets it after, while the accessible name carries an active-filter badge
+          // ("Filters 2") that a strict name match would miss. The label and text are fallbacks, and a miss reports the
+          // candidates the page actually had instead of costing another device round trip to find out.
+          const filters = page.locator('[aria-haspopup="dialog"]').first()
+            .or(page.getByRole("button", { name: /filter/i }).first())
+            .or(page.getByText(/^Filters$/).first());
+          const found = await filters.waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false);
+          if (!found) {
+            const candidates = await page.evaluate(() => Array.from(document.querySelectorAll("button,a,[role=button],[aria-haspopup]")).map(node => {
+              const box = node.getBoundingClientRect();
+              return {
+                tag: node.tagName.toLowerCase(),
+                role: node.getAttribute("role"),
+                ha: node.getAttribute("aria-haspopup"),
+                label: (node.getAttribute("aria-label") || node.textContent || "").trim().slice(0, 24),
+                box: `${Math.round(box.width)}x${Math.round(box.height)}`,
+              };
+            }).filter(candidate => candidate.box !== "0x0"));
+            throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
+          }
+          const handle = await filters.elementHandle();
+          const closedState = handle
+            ? await handle.evaluate(node => ({ ha: node.getAttribute("aria-haspopup"), expanded: node.getAttribute("aria-expanded") }))
+            : { ha: null, expanded: null };
+          measured.taken.push(
+            { name: "jobs-filters.aria_haspopup", value: closedState.ha ?? "absent" },
+            { name: "jobs-filters.aria_expanded_closed", value: closedState.expanded ?? "absent" },
+          );
+          const closedShot = await page.screenshot({ path: info.outputPath("jobs-filters-closed.png"), fullPage: false, timeout: 20_000 })
+            .catch(() => null);
+          if (closedShot) await info.attach("jobs-filters-closed", { body: closedShot, contentType: "image/png" });
+
+          await filters.click({ timeout: STEP_TIMEOUT });
+          // CSS and text selectors, not the role engine: the provider's CDP proxy is slow to answer role queries, and the
+          // first version of this step timed out on one on both devices while the control was visibly on the page.
+          // aria-modal narrows it to the sheet: the cookie banner is also role=dialog on this page, with no box and no
+          // aria-modal, and matching it first is how this step would report a closed sheet that never closed.
+          const sheet = page.locator('[role="dialog"][aria-modal="true"]').first();
+          await sheet.waitFor({ state: "visible", timeout: 30_000 });
+          const openShot = await page.screenshot({ path: info.outputPath("jobs-filters-open.png"), fullPage: false, timeout: 20_000 })
+            .catch(() => null);
+          if (openShot) await info.attach("jobs-filters-open", { body: openShot, contentType: "image/png" });
+
+          const expandedOpen = handle ? await handle.evaluate(node => node.getAttribute("aria-expanded")) : null;
+          // Every control the sheet offers, by role, with the box the device actually renders: a control under 44pt that
+          // cannot be tapped is the same as a missing one on a phone.
+          const controls = await sheet.evaluate(root => {
+            const nodes = Array.from(root.querySelectorAll("button,[role=combobox],input[type=checkbox],[role=checkbox],select"));
+            return nodes.map(node => {
+              // A checkbox input is 16px by design; what a thumb hits is the label or row around it, so that box is the
+              // one measured. Otherwise every checkbox on every page would read as a touch-target failure.
+              const target = node.matches("input[type=checkbox],[role=checkbox]")
+                ? (node.closest("label") ?? node.parentElement ?? node)
+                : node;
+              const box = target.getBoundingClientRect();
+              return {
+                label: (node.getAttribute("aria-label") || node.textContent || node.getAttribute("name") || "").trim().slice(0, 32),
+                role: node.getAttribute("role") || node.tagName.toLowerCase(),
+                w: Math.round(box.width), h: Math.round(box.height),
+                visible: box.width > 0 && box.height > 0,
+              };
+            });
+          });
+          const visible = controls.filter(control => control.visible);
+          const small = visible.filter(control => control.w < 44 || control.h < 44);
+          measured.taken.push(
+            { name: "jobs-filters.aria_expanded_open", value: expandedOpen ?? "absent" },
+            { name: "jobs-filters.controls_visible", value: visible.length },
+            { name: "jobs-filters.controls_under_44", value: small.length, detail: small.map(c => `${c.label} ${c.w}x${c.h}`).join(" | ") || undefined },
+          );
+
+          // The scroll lock: try to move the background and see whether it moves.
+          const lockedState = await page.evaluate(() => {
+            const before = window.scrollY;
+            window.scrollTo(0, 600);
+            return {
+              before,
+              after: window.scrollY,
+              bodyOverflow: getComputedStyle(document.body).overflow,
+              htmlOverflow: getComputedStyle(document.documentElement).overflow,
+              locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
+            };
+          });
+          measured.taken.push(
+            { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
+            { name: "jobs-filters.scroll_lock_body_overflow", value: lockedState.bodyOverflow },
+            { name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" },
+          );
+
+          // Keyboard traversal, recorded as a trail rather than a boolean. On a real iPhone Tab only moves focus when
+          // Full Keyboard Access is on, so "focus never moved" is recorded as unmeasurable, never as a pass.
+          const trail: string[] = [];
+          for (let press = 0; press < 8; press += 1) {
+            await page.keyboard.press("Tab").catch(() => {});
+            const where = await page.evaluate(() => {
+              const active = document.activeElement as HTMLElement | null;
+              if (!active) return { label: "none", inSheet: false };
+              const dialog = active.closest('[role="dialog"]');
+              return {
+                label: `${active.tagName.toLowerCase()}${active.getAttribute("aria-label") ? `[${active.getAttribute("aria-label")}]` : ""}:${(active.textContent || "").trim().slice(0, 20)}`,
+                inSheet: Boolean(dialog),
+              };
+            });
+            trail.push(`${where.inSheet ? "in" : "out"}:${where.label}`);
+          }
+          const moved = new Set(trail.map(stepLabel => stepLabel.split(":").slice(1).join(":"))).size > 1;
+          const escaped = trail.filter(entry => entry.startsWith("out:")).length;
+          measured.taken.push(
+            { name: "jobs-filters.tab_trail", value: trail.join(" > ") },
+            { name: "jobs-filters.tab_focus_moved", value: moved ? "yes" : "no" },
+            { name: "jobs-filters.tab_outside_sheet", value: escaped },
+          );
+          if (!moved) measured.unverified.push("jobs-filters: keyboard traversal did not move focus on this device (Full Keyboard Access off), so the focus trap is unverified here");
+
+          await sheet.locator("button", { hasText: /Close filters/i }).first().click({ timeout: STEP_TIMEOUT });
+          await sheet.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
+          const closedAfter = await page.evaluate(() => {
+            const active = document.activeElement as HTMLElement | null;
+            const before = window.scrollY;
+            window.scrollTo(0, 600);
+            const moved = window.scrollY;
+            window.scrollTo(0, before);
+            return {
+              dialogGone: document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0,
+              focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
+              focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
+              scrollMoved: moved > 0,
+              bodyOverflow: getComputedStyle(document.body).overflow,
+            };
+          });
+          const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded")).catch(() => null);
+          measured.taken.push(
+            { name: "jobs-filters.dialog_closed", value: closedAfter.dialogGone ? "yes" : "no" },
+            { name: "jobs-filters.focus_after_close", value: closedAfter.focusLabel },
+            { name: "jobs-filters.focus_returned_to_filters", value: closedAfter.focusIsFilters ? "yes" : "no" },
+            { name: "jobs-filters.aria_expanded_after_close", value: expandedClosed ?? "absent" },
+            { name: "jobs-filters.scroll_restored", value: closedAfter.scrollMoved ? "yes" : "no" },
+            { name: "jobs-filters.page_errors", value: pageErrors },
+          );
+
+          const problems: string[] = [];
+          if (!closedAfter.dialogGone) problems.push("the sheet did not close");
+          if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
+          if (!closedAfter.scrollMoved) problems.push("the page could not scroll after the sheet closed, so the lock was not released");
+          if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
+          if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
+          if (pageErrors > 0) problems.push(`${pageErrors} page error(s)`);
+          if (problems.length) throw new Error(`jobs filters sheet: ${problems.join("; ")}`);
+        } finally {
+          page.off("pageerror", onPageError);
+        }
+      });
+    }
+
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
       await verifyRoleIdentity(page, "seeker", expectation);
