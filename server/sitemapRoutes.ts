@@ -5,7 +5,9 @@
 // shared/sitemap.ts. Failures here are loud: error log + the live note.
 //
 // SEARCH-job-pages-pages (D-545): /sitemap.xml is a sitemap index; page URLs and job URLs live
-// in independently managed child sitemaps (/sitemap-pages.xml and /sitemap-jobs.xml).
+// in independently managed child sitemaps (/sitemap-pages.xml and the jobs files).
+// JOBS-sitemap-split (D-60000): the jobs sitemap is split across child files (/sitemap-jobs.xml,
+// /sitemap-jobs-2.xml) so every eligible role is listed past the 50,000-URL single-file limit.
 import type { Express, Request, RequestHandler, Response } from "express";
 import { inArray } from "drizzle-orm";
 import {
@@ -21,7 +23,10 @@ import {
 import { catalogJobs } from "../drizzle/schema";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
 import { refusedSnapshotSource } from "./companySeoSources";
-import { SITEMAP_CHILD_PATHS, sitemapChildLocations, type SitemapChildPath } from "../shared/sitemapChildren";
+import {
+  SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS, SITEMAP_PAGES_CHILD_PATH,
+  sitemapChildLocations, sitemapIndexNote, type SitemapChildPath,
+} from "../shared/sitemapChildren";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { createJobExplorerStore, JOB_SITEMAP_MAX_URLS, JOB_SITEMAP_PAGE_SIZE } from "./jobExplorerStore";
@@ -37,8 +42,11 @@ export type SitemapRouteDeps = {
   listCompanySlugs: () => Promise<Array<{ slug?: string }>>;
   /** SEO-company-edge: production reads the publication store directly when enabled. */
   listCompanySeoPublications?: () => Promise<readonly CompanySeoPublication[]>;
-  /** SEARCH-job-pages-pages: open catalog roles with their titles; production reads the catalog. */
-  listJobsSitemap?: () => Promise<{ jobs: readonly SitemapJobRecord[]; note?: string }>;
+  /** SEARCH-job-pages-pages: open catalog roles with their titles; production reads the catalog.
+   * JOBS-sitemap-split (D-60000): `childIndex` is the 0-based page of the jobs sitemap being built
+   * (0 = /sitemap-jobs.xml, 1 = /sitemap-jobs-2.xml); production returns only that page's slice of
+   * at most JOB_SITEMAP_MAX_URLS roles, and the note reports any capped or missing roles honestly. */
+  listJobsSitemap?: (childIndex: number) => Promise<{ jobs: readonly SitemapJobRecord[]; note?: string }>;
   enabled?: boolean;
   now?: () => number;
 };
@@ -171,35 +179,54 @@ async function listStorePublications(nowMs: number): Promise<readonly CompanySeo
   throw new Error("Company SEO publication scan exceeded its page bound");
 }
 
-/** SEARCH-job-pages-pages: the eligible open catalog roles (same predicate as /api/jobs/results)
- * with the titles needed to build each role's own path. Titles are read by id only from the
- * same catalog table, so a missing row is omitted rather than getting an invented slug. */
-async function listStoreJobsSitemap(nowMs: number): Promise<{ jobs: SitemapJobRecord[]; note: string }> {
+/** SEARCH-job-pages-pages + JOBS-sitemap-split (D-60000): the eligible open catalog roles (same
+ * predicate as /api/jobs/results) with the titles needed to build each role's own path. `childIndex`
+ * picks the 0-based page of the jobs sitemap: the children share one deterministic newest-first
+ * order, each holds at most JOB_SITEMAP_MAX_URLS roles, and every eligible role appears in exactly
+ * one child until the child files' combined capacity is full. Titles are read by id only from the
+ * same catalog table, so a missing row is omitted rather than getting an invented slug, and the
+ * live note never says "ok" when the eligible catalog holds roles no child lists. */
+async function listStoreJobsSitemap(nowMs: number, childIndex = 0): Promise<{ jobs: SitemapJobRecord[]; note: string }> {
   if (!JOBS_RESULTS_V2) return { jobs: [], note: "unavailable" };
   const store = createJobExplorerStore({ now: () => new Date(nowMs) });
-  const first = await store.sitemapPage(0);
-  const total = Math.min(first.total, JOB_SITEMAP_MAX_URLS);
-  const found = [...first.jobs];
-  const pageBound = Math.ceil(total / JOB_SITEMAP_PAGE_SIZE);
-  for (let page = 1; page < pageBound && found.length < total; page += 1) {
-    const next = await store.sitemapPage(page);
-    if (next.jobs.length === 0) break;
-    found.push(...next.jobs);
+  const start = childIndex * JOB_SITEMAP_MAX_URLS;
+  const firstPage = Math.floor(start / JOB_SITEMAP_PAGE_SIZE);
+  const first = await store.sitemapPage(firstPage);
+  const eligible = first.total;
+  const capacity = SITEMAP_JOB_CHILD_PATHS.length * JOB_SITEMAP_MAX_URLS;
+  const listedTotal = Math.min(eligible, capacity);
+  const end = Math.min(start + JOB_SITEMAP_MAX_URLS, listedTotal);
+  const want = Math.max(0, end - start);
+  const found: Array<{ id: number; lastmod: string | null }> = [];
+  if (want > 0) {
+    const skip = start - firstPage * JOB_SITEMAP_PAGE_SIZE;
+    found.push(...first.jobs.slice(skip, skip + want));
+    const lastPage = Math.floor((end - 1) / JOB_SITEMAP_PAGE_SIZE);
+    for (let page = firstPage + 1; page <= lastPage && found.length < want; page += 1) {
+      const next = await store.sitemapPage(page);
+      if (next.jobs.length === 0) break;
+      found.push(...next.jobs);
+    }
+    found.length = Math.min(found.length, want);
   }
-  const capped = found.slice(0, total);
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const titles = new Map<number, string>();
-  for (let index = 0; index < capped.length; index += JOB_TITLE_LOOKUP_CHUNK) {
-    const ids = capped.slice(index, index + JOB_TITLE_LOOKUP_CHUNK).map(job => job.id);
+  for (let index = 0; index < found.length; index += JOB_TITLE_LOOKUP_CHUNK) {
+    const ids = found.slice(index, index + JOB_TITLE_LOOKUP_CHUNK).map(job => job.id);
     const rows = await db.select({ id: catalogJobs.id, title: catalogJobs.title }).from(catalogJobs).where(inArray(catalogJobs.id, ids));
     for (const row of rows) titles.set(row.id, row.title);
   }
-  const jobs = capped.flatMap(job => {
+  const jobs = found.flatMap(job => {
     const title = titles.get(job.id);
     return typeof title === "string" && title.trim().length > 0 ? [{ id: job.id, title, lastmod: job.lastmod }] : [];
   });
-  const note = jobs.length < total ? `titles_missing=${total - jobs.length}` : "ok";
+  const capped = eligible - listedTotal;
+  const titlesMissing = found.length - jobs.length;
+  const note = [
+    capped > 0 ? `capped=${capped}` : null,
+    titlesMissing > 0 ? `titles_missing=${titlesMissing}` : null,
+  ].filter(Boolean).join(", ") || "ok";
   return { jobs, note };
 }
 
@@ -249,7 +276,7 @@ function pagesSitemap(deps: SitemapRouteDeps): RequestHandler {
       companiesNote = enabled ? "seo-error" : "error";
       console.error(`[sitemap] companies read failed (${companiesNote}):`, error instanceof Error ? error.message : error);
     }
-    sendXml(res, buildSitemapXml(entries, `companies=${companyCount} (${companiesNote}), jobs=separate file (/sitemap-jobs.xml), source=api-container`));
+    sendXml(res, buildSitemapXml(entries, `companies=${companyCount} (${companiesNote}), jobs=separate files (${SITEMAP_JOB_CHILD_PATHS.join(", ")}), source=api-container`));
   };
 }
 
@@ -257,14 +284,16 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
   app.get("/sitemap.xml", (req: Request, res: Response) => {
     const origin = originOf(req);
     // SEARCH-sitemap-children: built from the shared list, the same one the routes below are registered from.
-    sendXml(res, buildSitemapIndexXml(sitemapChildLocations(origin), `pages=${SITEMAP_CHILD_PATHS[0]}, jobs=${SITEMAP_CHILD_PATHS[1]}, source=api-container`));
+    sendXml(res, buildSitemapIndexXml(sitemapChildLocations(origin), `${sitemapIndexNote()}, source=api-container`));
   });
 
-  const jobsSitemap: RequestHandler = async (req: Request, res: Response) => {
+  // JOBS-sitemap-split (D-60000): one handler per jobs child in the shared list; child 0 is
+  // /sitemap-jobs.xml (page 1) and child 1 is /sitemap-jobs-2.xml (the overflow past page 1).
+  const jobsSitemapFor = (childIndex: number): RequestHandler => async (req: Request, res: Response) => {
     const origin = originOf(req);
     const nowMs = (deps.now ?? Date.now)();
     try {
-      const read = await (deps.listJobsSitemap ?? (() => listStoreJobsSitemap(nowMs)))();
+      const read = await (deps.listJobsSitemap ?? ((index: number) => listStoreJobsSitemap(nowMs, index)))(childIndex);
       const entries = jobPageSitemapEntries(origin, read.jobs);
       sendXml(res, buildSitemapXml(entries, `jobs=${entries.length} (${read.note ?? "ok"}), source=api-container`));
     } catch (error) {
@@ -275,8 +304,9 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
   // A Record keyed by the shared child list: a child added without a handler is a type error here, and a
   // handler without a child is impossible, so the index and the routes cannot name different paths.
   const handlers: Record<SitemapChildPath, RequestHandler> = {
-    [SITEMAP_CHILD_PATHS[0]]: pagesSitemap(deps),
-    [SITEMAP_CHILD_PATHS[1]]: jobsSitemap,
+    [SITEMAP_PAGES_CHILD_PATH]: pagesSitemap(deps),
+    [SITEMAP_JOB_CHILD_PATHS[0]]: jobsSitemapFor(0),
+    [SITEMAP_JOB_CHILD_PATHS[1]]: jobsSitemapFor(1),
   };
   for (const child of SITEMAP_CHILD_PATHS) app.get(child, handlers[child]);
 }

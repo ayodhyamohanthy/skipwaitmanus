@@ -23,6 +23,10 @@ export interface JobExplorerRouteDeps {
 const ROUTE = "/api/jobs/results";
 const JOB_ROUTE = "/api/jobs/:id";
 const SITEMAP_ROUTE = "/api/jobs/sitemap";
+/** JOBS-sitemap-split (D-60000): /api/jobs/sitemap?page=N stays bounded to pages 0..100 (1,010,000
+ * eligible ids at JOB_SITEMAP_PAGE_SIZE = 10,000 per page); pages outside answer 400. The public
+ * sitemap children read the same ordered list with no page bound up to their combined URL capacity. */
+export const JOB_SITEMAP_JSON_MAX_PAGE = 100;
 const WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 const MAX_CLIENTS = 5_000;
@@ -104,7 +108,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
     res.set("Cache-Control", "no-store");
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     const page = Number(req.query.page ?? 0);
-    if (!Number.isInteger(page) || page < 0 || page > 100) return res.status(400).json({ error: "Invalid sitemap page" });
+    if (!Number.isInteger(page) || page < 0 || page > JOB_SITEMAP_JSON_MAX_PAGE) return res.status(400).json({ error: "Invalid sitemap page" });
     try {
       const result = await deps.store.sitemapPage(page);
       return res.set("Cache-Control", "public, max-age=3600").json({ total: result.total, page, pageSize: JOB_SITEMAP_PAGE_SIZE, jobs: result.jobs });
