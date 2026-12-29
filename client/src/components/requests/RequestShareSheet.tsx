@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import {
   REQUEST_SHARING_ENABLED, type RequestShareCreateResponse, type RequestShareOwnerMetadata, type RequestSharePreview,
 } from "@shared/requestSharing";
@@ -50,6 +51,7 @@ function EnabledRequestShareSheet({ requestId, companyName, getToken, onChanged 
   const { userId, getToken: authGetToken } = useAuth();
   const readToken = getToken ?? authGetToken;
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [loading, setLoading] = useState(false);
   const [metadata, setMetadata] = useState<RequestShareOwnerMetadata | null>(null);
   const [preview, setPreview] = useState<RequestSharePreview | null>(null);
