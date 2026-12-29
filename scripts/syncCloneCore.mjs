@@ -136,6 +136,31 @@ export function sideBranchForMain(firstLocalSha) {
 
 /** The line that marks the post-commit hook this tool writes; a hook without it belongs to someone else. */
 export const HOOK_MARKER = "# skipwait sync-clone post-commit hook (SYNC-auto-push, D-375)";
+export const LANE_HOOK_MARKER = "# skipwait lane attribution hook (PROCESS-lane-attribution)";
+export const LANE_HOOKS = Object.freeze(["pre-commit", "commit-msg"]);
+
+/**
+ * PROCESS-lane-attribution (29 Dec 2026): the two hooks that make a commit say which lane wrote it.
+ *
+ * The row says "a commit made by any lane carries its own identity", and a hook nobody installs is documentation.
+ * So --install-hook installs these in the folder it already owns, next to its post-commit hook.
+ *
+ * @param {{ existing: Record<string, string|null>, hooksPathSet: boolean, install: boolean }} facts
+ * @returns {{ action: "write"|"remove"|"none"|"report", reason: string }}
+ */
+export function planLaneHooks({ existing, hooksPathSet, install }) {
+  const names = LANE_HOOKS.filter(name => Object.hasOwn(existing, name));
+  const ours = name => typeof existing[name] === "string" && existing[name].includes(LANE_HOOK_MARKER);
+  const foreign = names.filter(name => existing[name] !== null && !ours(name));
+  if (!install) {
+    if (!names.some(ours)) return { action: "none", reason: "no lane attribution hook" };
+    if (foreign.length) return { action: "report", reason: `${foreign.join(" and ")} belongs to another tool and was left in place` };
+    return { action: "remove", reason: "removed" };
+  }
+  if (hooksPathSet) return { action: "report", reason: "core.hooksPath is set, so another tool owns this clone's hooks; point it at this repo's .githooks or add the lane guard to it by hand" };
+  if (foreign.length) return { action: "report", reason: `${foreign.join(" and ")} belongs to another tool and was left in place` };
+  return { action: "write", reason: "installed" };
+}
 
 /**
  * What --install-hook / --uninstall-hook does with the clone's post-commit hook.
@@ -163,6 +188,26 @@ const shq = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
  * commit never waits on the network, and skips the commits a rebase or a multi-commit cherry-pick replays.
  * @param {{ node: string, scripts: string[] }} where the node binary and candidate sync-clone.mjs paths, first that exists wins
  */
+/**
+ * PROCESS-lane-attribution (29 Dec 2026): the pre-commit and commit-msg hooks the installer writes next to its
+ * post-commit hook. They call the repo's own guard, so the rule lives in one place and the hook is three lines.
+ *
+ * @param {{ name: string, node: string, guard: string, marker: string }} input
+ */
+export function laneHookScript({ name, node, guard, marker }) {
+  if (!["pre-commit", "commit-msg"].includes(name)) throw new Error(`laneHookScript: unknown hook ${name}`);
+  if (typeof node !== "string" || !node || typeof guard !== "string" || !guard) throw new Error("laneHookScript: node and the guard path are required");
+  const purpose = name === "pre-commit"
+    ? "# Refuses a commit whose index carries a path this lane did not name. With nothing declared, an ordinary commit\n# passes untouched."
+    : "# Adds \"Lane: <agent-id>\" to the message when this clone knows its lane. It never refuses a commit.";
+  const args = name === "commit-msg" ? ' commit-msg "$1"' : " pre-commit";
+  return `#!/bin/sh
+${marker}
+${purpose}
+exec ${shq(node)} ${shq(guard)}${args}
+`;
+}
+
 export function hookScript({ node, scripts }) {
   if (typeof node !== "string" || !node || !Array.isArray(scripts) || !scripts.length) throw new Error("hookScript: node and at least one script path are required");
   return `#!/bin/sh

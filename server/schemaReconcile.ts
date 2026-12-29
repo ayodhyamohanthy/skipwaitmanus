@@ -2808,6 +2808,10 @@ export function formatSafeReconcileDiagnostic(error: unknown, opts: { attempt: n
 }
 
 let reconciled = false;
+// READY-product-probe (29 Dec 2026): the last validation run found a mismatch, or could not run at all. Readiness
+// no longer waits for the first validation - see isServingReady - so this flag is what demotes a process that has
+// already answered traffic and then learned its schema is wrong.
+let validationFailed = false;
 let lastError: string | null = null;
 let lastResults: ReconcileStatementResult[] = [];
 let inFlight: Promise<{ applied: string[]; skipped: string[] }> | null = null;
@@ -3065,12 +3069,13 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       }
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);
-      if (failed.length) lastError = `Schema validation failed (${failed.length} checks)`;
-      else reconciled = true;
+      if (failed.length) { lastError = `Schema validation failed (${failed.length} checks)`; validationFailed = true; }
+      else { reconciled = true; validationFailed = false; }
       lastResults = results;
       return { applied: [], skipped: checks.filter(check => check.ok).map(check => check.key) };
     } catch (error) {
       lastError = "Schema validation unavailable";
+      validationFailed = true;
       lastResults = [];
       logFailedReconcileAttempt(error, "validation_error", { dbMs: Date.now() - attemptStartedMs, connections: await observeConnections(db) });
       return { applied: [], skipped: [] };
@@ -3080,12 +3085,25 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
   try { return await run; } finally { if (inFlight === run) inFlight = null; }
 }
 export function isSchemaReconciled() { return reconciled; }
-// DEPLOY-validating-503 (28 Dec 2026): boot starts the recovery loop and never blocks on it, so between process
-// start and the first passing validation the app is answering with a schema nobody has confirmed. That is the
-// window a container roll hands traffic to, and it is not the same thing as "the schema failed": this flag says a
-// validation is still being retried, which is what a route gate may act on.
+/**
+ * READY-product-probe (29 Dec 2026): readiness is "this process can serve", not "a validation has finished".
+ *
+ * The validation is read-only and takes 11-13 s on a cold database, and gating readiness on it turned every
+ * container roll into an 11-13 s window where /api/health/ready answered 503 and product routes answered 503 with
+ * it. The window was the reconcile, not a fault. So a process is ready from the moment it can answer, and a
+ * validation that finds a mismatch demotes it afterwards: ready is the default, and only a failed run takes it away.
+ *
+ * What still holds the line: /api/health/ready also times a real directory read and a real company page read and
+ * goes non-ready when either misses its budget, so a process that cannot reach the database never reads as ready;
+ * and a failed validation keeps the 503 gate on product routes until a later run passes.
+ */
+export function isServingReady() { return !validationFailed; }
+// DEPLOY-validating-503 (28 Dec 2026, narrowed 29 Dec 2026 by READY-product-probe): a validation that failed is
+// being retried, and until one passes the process answers product routes with a schema nobody has confirmed. That
+// is not the same thing as "the first validation has not finished": waiting for that is what made every roll an
+// 11-13 s outage, so this flag now starts false at boot and only turns on once a run has actually found a problem.
 let bootRecoveryStarted = false;
-export function isSchemaReconcileValidating() { return bootRecoveryStarted && !reconciled; }
+export function isSchemaReconcileValidating() { return bootRecoveryStarted && validationFailed && !reconciled; }
 export function getLastReconcileError() { return lastError; }
 // Per-statement outcome of the most recent run (empty until one has happened;
 // the array is reset at the start of every run).

@@ -50,4 +50,4 @@
 
 ## Status
 
-- EMPLOYER-for-companies-form-targets: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 804d — 2026-12-28 — branch docs/ceo-review-employer-for-companies-form-targets-20261228
+- EMPLOYER-for-companies-form-targets: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 804d built it (`7bf041f79`: `GoalForCompanies.tsx:51` `INPUT` + `max-gdesk:h-12`; `forCompanies.goal.test.tsx` class pin) — takeover new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 391f, 2026-12-28: merged main `2c345498d`; focused vitest 10/10, `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; built-page measurement 390x844 and 320x780: the three controls 48px tall (316/246 wide), 1280x900: 40px unchanged, no horizontal overflow; required CI and landing pending — branch `agent/queue/employer-for-companies-form-targets`

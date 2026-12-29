@@ -282,6 +282,17 @@ describe("Careers jobs browsing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Paste a job link" }));
     expect(paste).toHaveBeenCalledExactlyOnceWith();
   });
+
+  // SEEKER-explore-company-controls-targets (D-9997): the phone Filters toggle is 42 px wide
+  // (GoalButton sets phone heights but no minimum width); the phone box gets a 44 px minimum width.
+  it("gives the mobile Filters toggle a 44px phone target (D-9997)", async () => {
+    stubCatalog(catalog);
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    expect(toggle.className).toContain("max-gdesk:min-w-11");
+    expect(toggle.className).toContain("gdesk:hidden");
+  });
 });
 
 describe("Company presence is independent of careers inventory", () => {

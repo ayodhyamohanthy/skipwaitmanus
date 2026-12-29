@@ -238,7 +238,8 @@ describe("D-433 old-company hand-back in the employment transaction", () => {
     }
     const leaverSummary = store.rows(notifications).filter(row => row.userId === LEAVER);
     expect(leaverSummary).toHaveLength(1);
-    expect(leaverSummary[0]).toMatchObject({ kind: "employment_handback_summary", eventKey: `employment-handback-summary:${OPERATION_ID}` });
+    expect(leaverSummary[0]).toMatchObject({ kind: "employment_handback_summary", category: "referral", eventKey: `employment-handback-summary:${OPERATION_ID}` });
+    expect(seekerNotices.every(notice => notice.category === "status")).toBe(true);
     expect(String(leaverSummary[0]?.body)).toContain("4 open requests went back to other verified employees at acme.test");
     expect(String(leaverSummary[0]?.body)).toContain("1 accepted request was reopened");
     expect(String(leaverSummary[0]?.body)).toContain("1 finished referral stayed in your private record");

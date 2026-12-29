@@ -457,10 +457,15 @@ describe("the waiting gate", () => {
     expect(c.now()).toBe(0);
   });
 
-  it("refuses when CI is still running at the timeout", async () => {
+  it("says a run was still going when its budget runs out, rather than calling it a refusal", async () => {
+    // RELEASE-gate-still-running (29 Dec 2026): on 29 Dec the gate gave up after 965 s on a CI run that was
+    // still in progress and printed REFUSED, which is the same word a red main gets. Different facts.
     const result = await runGate({ ...opts, ...clock(), gh: fake({ runs: [run({ status: "in_progress", conclusion: null })] }) });
     expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/timed out/);
+    expect(result.pending).toBe(true);
+    expect(result.reason).toMatch(/still running after \d+ s of its 2700 s wait/);
+    expect(result.reason).toMatch(/Nothing was refused: that run had not concluded/);
+    expect(result.reason).not.toMatch(/timed out/);
   });
 
   it("refuses when no CI run appears, and says how to start one for a [skip ci] commit", async () => {
@@ -705,16 +710,20 @@ describe("require-green-release.mjs as a process", () => {
     } finally { s.close(); }
   });
 
-  it("exits 1 for red CI, running CI past the timeout, and an unreachable API", async () => {
+  it("exits 1 for red CI and an unreachable API, and 75 for a run that was still going", async () => {
     const red = await serve(api([run({ conclusion: "failure" })], jobs({ "unit + component + route tests": { conclusion: "failure" } })));
     const running = await serve(api([run({ status: "in_progress", conclusion: null })], []));
     try {
       const a = await cli(red.base, "web");
       expect(a.code).toBe(1);
       expect(a.out).toContain("RELEASE GATE REFUSED (web)");
+      // RELEASE-gate-still-running: a budget that expires on a run still going is not a refusal, and the run page
+      // must not say it is. 75 is EX_TEMPFAIL, and the line names the elapsed wait and the run's state.
       const b = await cli(running.base, "api");
-      expect(b.code).toBe(1);
-      expect(b.out).toMatch(/timed out/);
+      expect(b.code).toBe(75);
+      expect(b.out).toContain("RELEASE GATE STILL RUNNING (api)");
+      expect(b.out).toMatch(/still running after \d+ s of its \d+ s wait/);
+      expect(b.out).not.toContain("RELEASE GATE REFUSED");
       const c = await cli("http://127.0.0.1:9", "api");
       expect(c.code).toBe(1);
     } finally { red.close(); running.close(); }
