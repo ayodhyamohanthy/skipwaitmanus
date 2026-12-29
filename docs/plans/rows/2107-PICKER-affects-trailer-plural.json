@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "picker-affects-trailer-plural",
   "branch": "agent/queue/picker-affects-trailer-plural",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1040",
   "dependsOn": [],
   "epic": "ROADMAP",
