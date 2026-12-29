@@ -991,6 +991,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).not.toContain("payment receipts and every purchase");
   });
 
+  it("documents the agent employer-tools routes and the truthful acting sentence (D-443, D-1078)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own employer account, anonymized talent list, opportunities and spend history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/opportunities`, `/employer/spend-history`");
+    expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, opportunities and spend history");
+    expect(line).toContain("`GET /api/agent/v1/employer/account` returns the grant owner's own employer account");
+    expect(line).toContain("`{ account: null }` when the person has no employer account");
+    expect(line).toContain("`GET /api/agent/v1/employer/talent` (`{ talent }` rows with `displayRef`, `headline`, `location`, `skills` and `isUnlocked`; optional `query` and `location` up to 120 characters each)");
+    expect(line).toContain("`GET /api/agent/v1/employer/opportunities` (`{ opportunities }`) and `GET /api/agent/v1/employer/spend-history` (`{ spend }`)");
+    expect(line).toContain("through the same store functions the person's `/api/employer/*` routes call");
+    expect(line).toContain("Any live grant may read, read-only and no-store");
+    expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
+    expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
+  });
+
   it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/subscription-cancel"));
     expect(line).toBeDefined();
