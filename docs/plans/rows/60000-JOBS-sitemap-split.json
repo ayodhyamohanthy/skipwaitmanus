@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/JOBS-sitemap-split.md",
   "lane": "jobs-sitemap-split",
-  "branch": "agent/queue/jobs-sitemap-split",
+  "branch": "agent/queue/jobs-sitemap-split-20261230",
   "owns": [
     "shared/sitemapChildren.ts",
     "shared/sitemapChildProxy.ts",
