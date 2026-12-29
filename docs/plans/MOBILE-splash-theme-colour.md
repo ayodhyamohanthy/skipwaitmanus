@@ -79,4 +79,4 @@ Rules:
 
 ## Status
 
-- MOBILE-splash-theme-colour: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7723 — 2026-12-29 — branch agent/queue/mobile-splash-theme-colour
+- MOBILE-splash-theme-colour: done — b6f1c4c7d7 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7723 — 2026-12-29 — branch agent/queue/mobile-splash-theme-colour: `client/index.html:6` meta and `client/public/manifest.webmanifest` `background_color`/`theme_color` all `#0a0a0a`; red-first pin in `server/mobilePwaAudit.test.ts` failed before (meta `#0000ff`) and passes 5/5 after; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green (built `dist/public/index.html` and `dist/public/manifest.webmanifest` carry `#0a0a0a`); local full Vitest 1906 files passed with 5 unrelated environment flakes (3 script tests fail identically on main; 2 route-limiter tests pass isolated); required CI, landing and live readback pending.
