@@ -44,4 +44,4 @@
 
 ## Status
 
-- EXPLORE-claim-row-separator: registered by the CEO review (D-43000), 30 Dec 2026 — row `docs/plans/rows/43000-EXPLORE-claim-row-separator.json`, `status: todo`, `syncedTo: D-43000`.
+- EXPLORE-claim-row-separator: in progress — Codex GPT-6 · e327 — 2026-12-30 — branch `agent/queue/explore-claim-row-separator`; red-first regression, responsive captures and exact-head gates next; BrowserStack/live proof unverified.
