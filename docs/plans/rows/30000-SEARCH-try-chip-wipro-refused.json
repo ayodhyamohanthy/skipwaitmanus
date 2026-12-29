@@ -1,0 +1,24 @@
+{
+  "id": "SEARCH-try-chip-wipro-refused",
+  "title": "The Try: preset row on /explore and the landing bar leads with Wipro — a company whose careers site SkipWait refuses to read on Wipro's own terms (D-1211), so the first suggested example always answers 'No matching jobs in India yet.' (GET /api/companies/wipro/jobs returns 0 jobs, source status failing, refused true) while the other three presets and readable companies like Razorpay (25 verified jobs) or PhonePe return jobs — replace the Wipro preset with a company whose jobs the catalog reads, with red-first pins (D-30000, D-1211, D-452, D-477, D-758, D-153, D-430, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-try-chip-wipro-refused.md",
+  "tier": 2,
+  "lane": "search-try-chip-wipro-refused",
+  "branch": "agent/queue/search-try-chip-wipro-refused",
+  "status": "done",
+  "syncedTo": "D-30000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/landingMeta.ts",
+    "shared/landingContent.test.ts",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
+    "client/src/pages/goal/home/heroIsland.test.tsx",
+    "client/src/pages/goal/home/landingBar.test.tsx",
+    "docs/plans/SEARCH-try-chip-wipro-refused.md",
+    "docs/plans/rows/30000-SEARCH-try-chip-wipro-refused.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey — search, request, pay), 29 Dec 2026, origin/main da417ab1fb; live https://skipwait.me web+API d234c8b52f (shared/landingMeta.ts, landingContent.ts, GlobalLandingHero.tsx, heroIslandWidgets.tsx and the four landing/landingContent tests are identical between live and main; Explore.tsx/explore.test.tsx differ only by the consent-band and Change-search merges and still render the same Try row at Explore.tsx:601-605 / explore.test.tsx:1108-1113); Playwright signed out at 390x844. Evidence: shared/landingMeta.ts:28-33 SEARCH_TRY_CHIPS = Wipro, Stripe, Engineer in Bengaluru, Remote roles (Wipro at :29, href /explore?q=Wipro), rendered by client/src/pages/Explore.tsx:601-605 under the search card and by client/src/pages/goal/home/GlobalLandingHero.tsx:292-300 and heroIslandWidgets.tsx:117-127 on the landing bar (shared/landingContent.ts:287 tryChips from SEARCH_TRY_CHIPS labels). Live /explore 390x844: clicking the first chip Wipro lands on /explore?location=India&q=Wipro and answers 'No matching jobs in India yet.' (directory: '1 company', Wipro); on / after typing 'engineer' the same row appears and clicking Wipro lands on /explore?q=Wipro&location=India with the same sentence. Why permanent: server/jobSources/sourceAdmission.ts:398-401 REFUSED_CAREER_HOSTS host wipro.com (Wipro's disclaimer forbids copying without prior written permission; D-1211, D-452 (4)); shared/jobSourceSeed.ts:127-132 wipro not seeded and cannot be readmitted without the refusal being withdrawn. Live GET /api/companies/wipro/jobs?limit=1: jobs [], source provider sitemap boardToken careers.wipro.com status failing refused true completeness unavailable syncedAt 2026-12-27T20:00:25.000Z; /explore/wipro says 'No listed jobs were found in the latest careers-source check.' with a Retry careers check button. Other presets live: Stripe lists Jobs at Stripe in India; Engineer in Bengaluru lists Matching jobs in Bengaluru; Remote roles reads 264 in India · 6,928 across all locations. Verified readable candidates: GET /api/companies/razorpay/jobs?limit=1 returns 25 jobs source verified and /explore?q=Razorpay&location=India lists Jobs at Razorpay in India; /explore?q=PhonePe&location=India lists Jobs at PhonePe in India. Tests pinning the dead preset: shared/landingContent.test.ts:52-57; client/src/pages/explore.test.tsx:1108-1113 (clicks Wipro and asserts 1 company); client/src/pages/GoalLandingV9.test.tsx:82; client/src/pages/goal/home/heroIsland.test.tsx:116; client/src/pages/goal/home/landingBar.test.tsx:79-88 (table row [\"Wipro\", \"/explore?q=Wipro\"]). Not covered: D-477/D-758 built the presets before the refusal; D-1211/D-997 affect /verify and source admission only; no row, packet or decision names the Try presets after the refusal; open #6519 changes Explore.tsx directory filtering only. Fix per packet docs/plans/SEARCH-try-chip-wipro-refused.md: replace the Wipro preset in shared/landingMeta.ts:28-33 with a verified readable company preset (e.g. Razorpay or PhonePe, checked live with GET /api/companies/<slug>/jobs and /explore?q=<name> first), keep the shape and the other three presets and D-176; red-first updates of the five pins above; no change to Wipro pages, directory, guides, /verify, search behaviour, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/SEARCH-try-chip-wipro-refused.md."
+}

@@ -46,7 +46,7 @@
 
 ## Status
 
-- REFER-job-page-verify-context: in progress — DeepSeek V4.1 Flash · d4ed; takeover GPT-6 Astra · 9d71 — 2026-12-29 — branch agent/queue/refer-job-page-verify-context — built (dddf9eac82) and merged with main (d169a4a665); focused vitest 116/116 pass under Node 22, `pnpm check` passes; landing pending
+- REFER-job-page-verify-context: done — 8db69ddd45 — GPT-6 Astra · 9d71 (takeover from DeepSeek V4.1 Flash · d4ed) — 2026-12-29 — branch agent/queue/refer-job-page-verify-context, PR #6855 merged. `JobsResultsDetail.tsx` passes `companyDomain={useCompany(job.companySlug).data?.domains[0]}` to `ReferrerVerifyLink`: on a job page an unverified colleague lands on `/verify?company=<domain>`, a verified employee of that company sees "Review referral requests" → `/queue`, another company keeps "Share a role" → `/post-opportunity`, and a 404/unlisted company and signed-out state keep today's destinations. Evidence: new `JobsResultsDetail.verifyLink.test.tsx` (5 cases) plus `JobsResultsPage.test.tsx`, `JobsResultsStates.test.tsx`, `referrerVerifyLink.test.tsx` — 116/116 pass under Node 22.24.0; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on merged head `d169a4a665`; required CI passed on the head before auto-merge. Live readback pending: deployed web and API at `4c46e56350` (15:44Z) is an ancestor of the merge and the deploy was catching up.
 
 ## Sources
 

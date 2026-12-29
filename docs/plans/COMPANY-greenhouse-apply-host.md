@@ -51,4 +51,4 @@
 
 ## Status
 
-- COMPANY-greenhouse-apply-host: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-15000.
+- COMPANY-greenhouse-apply-host: done — dd0297398d — DeepSeek V4.1 Flash · af02 — 2026-12-29 — branch agent/queue/company-greenhouse-apply-host: `evidenceFromBoard` and `createCompanySeoDocumentSchema` now accept regional Greenhouse hosts (`job-boards.<region>.greenhouse.io/<token>`), the embed path `boards.greenhouse.io/embed/job_app?for=<token>` and the employer's own careers host the payload carries for a real Greenhouse board (shared job-platform hosts incl. `*.greenhouse.io`/Workday stay excluded, another token or host dropped); red-first pins in both specs (5 fail before, 148/148 after; 636/636 across company SEO/sitemap suites); `pnpm check`, design-token audit, migration lint, deploy-trigger check, queue-json-canonical and sharedFileDrift green; required CI, landing and live readback pending.

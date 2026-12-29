@@ -128,3 +128,14 @@ describe("REFER-job-page-verify-context (D-9994): the job page's employee invita
     expect(link.getAttribute("href")).toBe("/refer");
   });
 });
+
+describe("JOBS-company-link-target (D-21000): the job page's company link has a 44 px phone target", () => {
+  it("gives the company link a 44 px minimum width on phones and keeps its company page href", async () => {
+    vi.stubGlobal("fetch", respond());
+    mount();
+    const link = await screen.findByRole("link", { name: "Synthetic Co" });
+    expect(link.getAttribute("href")).toBe("/explore/synthetic");
+    expect(link.className.split(/\s+/)).toContain("max-gdesk:min-w-11");
+    expect(link.className.split(/\s+/)).toContain("min-h-11");
+  });
+});

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "explore-results-change-search",
   "branch": "agent/queue/explore-results-change-search",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-14000",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -47,6 +47,16 @@ import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
+/** D-038-A (§4.10): the queue's own wording for the viewer's 48-hour decision deadline
+ * (MyCompanyInbox, ClaimedReview). Invalid or absent values render nothing. */
+export function decisionDueText(decisionDueAt: string | null | undefined, nowMs: number = Date.now()): string | null {
+  if (!decisionDueAt) return null;
+  const ms = Date.parse(decisionDueAt);
+  if (Number.isNaN(ms)) return null;
+  const hours = Math.ceil((ms - nowMs) / 3_600_000);
+  return hours <= 0 ? "Decision due now" : `Decide within ${hours} hour${hours === 1 ? "" : "s"}`;
+}
+
 // Pass reasons (D-052) built from the shared list, exactly as the kit decision
 // panels build them: `value` is the legacy decline reason the server routes on,
 // `code` the reason the referrer picked. Local, so this moved page does not
@@ -259,10 +269,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
   else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
-  // #831 F1: no decision deadline here. `GET /api/company-referrals/:id` serves
-  // buildClaimedAskDetailView, whose allow-list carries no decisionDueAt, so no
-  // client source can fill that line; the deadline payload belongs to the P0
-  // acceptance lane and is not promised until it is actually served.
+  // REFER-conversation-decision-deadline (D-038-A): the pending preview now serves decisionDueAt for the
+  // viewer's own claim or allocation; the queue's deadline line renders beside the heading below.
   else if (deciding) reason = referrerPendingCopy(request);
   else if (stage === "Accepted") reason = REFERRED_DEADLINE_ENABLED && request.referredDueAt
     ? `Submit it through ${company}’s official referral process, then mark it Referred by ${new Date(request.referredDueAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} so the seeker knows.`
@@ -271,6 +279,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   else if (stage === "Interviewing" || stage === "Offer" || stage === "Hired") reason = COORDINATE;
   else if (stage === "Requested") reason = referrerPendingCopy(request);
   else reason = "This request is closed. There is nothing more to do here.";
+
+  const decisionDue = deciding ? decisionDueText(request.decisionDueAt) : null;
 
   return (
     <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
@@ -288,6 +298,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 max-gdesk:min-h-11">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
           ) : null}
         </p>
+        {decisionDue ? <p data-testid="conversation-decision-due" className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{decisionDue}</GoalNum></p> : null}
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
         <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
         {accepted && request.status !== "closed" ? <AtsSubmitCard requestId={request.id} /> : null}

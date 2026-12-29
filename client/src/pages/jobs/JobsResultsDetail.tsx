@@ -26,7 +26,7 @@ function Detail({ job }: Pick<Props, "job">) {
   return (
     <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
-        <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
+        <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] max-gdesk:min-w-11">{job.companyName}</a>,
         // Same 44 px centred box as the company link, so the facts line up beside it.
         ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined, levelLabel, job.jobFunction]
           .filter((fact): fact is string => Boolean(fact))
@@ -74,6 +74,9 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
     <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
+  // MOBILE-sheet-back (D-23500): this phone dialog needs no sheet hook. Opening a job already pushes one
+  // history entry (?job=<id>, useJobsResultsNavigation.select), and Back pops it, clears the selection and
+  // unmounts this dialog with the results page and its rows intact; a second marked entry would double-push.
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
       <Dialog.Portal>

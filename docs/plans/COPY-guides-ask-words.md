@@ -50,4 +50,4 @@
 
 ## Status
 
-- COPY-guides-ask-words: todo — registration only (D-10001), no implementation yet.
+- COPY-guides-ask-words: done — dc300a058 — DeepSeek V4.1 Flash · 1a2b — 2026-12-29 — branch agent/queue/copy-guides-ask-words. Built: replaced the retired noun "ask" in the three guide sentences (`guides.ts:648` "That is the whole referral request.", `:654` "than a general request for help finding a job", `:861` "since each referral request uses someone's goodwill"), verbs and all other copy untouched; added the red-first pin in `client/src/pages/trustCluster.test.tsx` (failed on "whole ask" before the change, 12/12 tests pass after). Evidence: `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` pass on the branch merged with latest main; built pages carry the new sentences and no "whole ask"/"general ask"/"each ask"; required CI on the exact head is the proof of record. Live readback after release unverified.
