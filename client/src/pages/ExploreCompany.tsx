@@ -54,6 +54,35 @@ const CompanyAskDrawer = lazy(loadCompanyAskDrawer);
 // LCP and Ask stay first; the built company shell drops from 72 to 58 modulepreloads.
 const CompanyJobs = lazy(() => import("./explore/CompanyJobs").then(module => ({ default: module.CompanyJobs })));
 
+// EXPLORE-company-drawer-back (D-19000): an in-page drawer open adds one history entry, marked in
+// history.state. Back closes the drawer and keeps the company page; dismissing clears `open`/`post`
+// in that entry (reused on the next open), while a direct ?open/?post link is cleared in place.
+const DRAWER_ENTRY_FLAG = "companyAskDrawer";
+const historyStateRecord = (): Record<string, unknown> | null => {
+  const state: unknown = typeof window !== "undefined" ? window.history.state : null;
+  return state && typeof state === "object" ? state as Record<string, unknown> : null;
+};
+const onPushedDrawerEntry = () => historyStateRecord()?.[DRAWER_ENTRY_FLAG] === true;
+const pushedDrawerState = () => ({ ...(historyStateRecord() ?? {}), [DRAWER_ENTRY_FLAG]: true });
+const hasDrawerParams = (search: string) => {
+  const params = new URLSearchParams(search);
+  return params.has("open") || params.has("post");
+};
+/** The company door URL with only its drawer params changed; every other query value is kept. */
+const companyDoorDrawerHref = (pathname: string, search: string, open: { postId?: number } | null): string => {
+  const params = new URLSearchParams(search);
+  if (open) {
+    params.set("open", "1");
+    if (open.postId !== undefined && open.postId > 0) params.set("post", String(open.postId));
+    else params.delete("post");
+  } else {
+    params.delete("open");
+    params.delete("post");
+  }
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+};
+
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
 function BackLink() {
@@ -132,6 +161,20 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
   const [drawerMounted, setDrawerMounted] = useState(initialDrawerOpen);
   const [drawerRequest, setDrawerRequest] = useState<CompanyAskRequest | null>(null);
   const requestId = useRef(0);
+  // EXPLORE-company-drawer-back (D-19000): the control that opened the drawer gets focus back when it closes.
+  const drawerOpener = useRef<HTMLElement | null>(null);
+  const closeTimer = useRef<number | null>(null);
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const restoreDrawerFocus = () => {
+    const opener = drawerOpener.current;
+    drawerOpener.current = null;
+    if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus({ preventScroll: true });
+  };
   // Refs #2879: warm the drawer chunk after the page has settled, never on the critical first paint.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -148,35 +191,71 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
     if (!seoDocument) applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
   }, [company.name, company.slug, seoDocument]);
 
+  // EXPLORE-company-drawer-back (D-19000): dismissing clears only `open`/`post` in the current entry, in
+  // place (the entry an in-page open added is reused, never popped, so repeated cycles stay bounded and
+  // a direct ?open=1 link never calls Back on history this page does not know).
+  const leaveDrawerEntry = () => {
+    if (typeof window === "undefined") return;
+    const href = companyDoorDrawerHref(window.location.pathname, window.location.search, null);
+    if (onPushedDrawerEntry()) window.history.replaceState(pushedDrawerState(), "", href);
+    else if (window.location.search) window.history.replaceState(window.history.state, "", href);
+  };
+  const closeDrawerAfterTransition = () => {
+    setDrawerOpen(false);
+    clearCloseTimer();
+    // Radix keeps the closing content mounted for its 200 ms exit; focus returns to the opener after it.
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      restoreDrawerFocus();
+    }, 200);
+  };
   const handleOpenChange = (open: boolean) => {
-    setDrawerOpen(open);
-    if (!open && typeof window !== "undefined" && window.location.search) {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has("open") || url.searchParams.has("post")) {
-        url.searchParams.delete("open");
-        url.searchParams.delete("post");
-        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
-      }
+    if (open) {
+      setDrawerOpen(true);
+      return;
     }
+    leaveDrawerEntry();
+    closeDrawerAfterTransition();
   };
 
   const requestDrawer = (request: CompanyAskRequestInput) => {
+    clearCloseTimer();
+    if (!drawerOpen && typeof document !== "undefined" && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) drawerOpener.current = document.activeElement;
     requestId.current += 1;
     setDrawerRequest({ ...request, id: requestId.current });
     setDrawerMounted(true);
     setDrawerOpen(true);
+    if (typeof window === "undefined") return;
+    const postId = request.kind === "post" ? request.post.id : undefined;
+    const href = companyDoorDrawerHref(window.location.pathname, window.location.search, { postId });
+    const pushed = onPushedDrawerEntry();
+    // From the page: one new history entry, so Back closes the drawer and keeps the company page.
+    // Already on a drawer entry (ours, or a direct link): keep one entry and our marker.
+    if (!pushed && !hasDrawerParams(window.location.search)) window.history.pushState(pushedDrawerState(), "", href);
+    else window.history.replaceState(pushed ? pushedDrawerState() : window.history.state, "", href);
   };
 
   const openHeroAsk = () => {
-    if (typeof window !== "undefined" && window.location.search) {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has("post")) {
-        url.searchParams.delete("post");
-        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
-      }
-    }
     requestDrawer({ kind: "hero" });
   };
+
+  // EXPLORE-company-drawer-back (D-19000): Back closes the open drawer with no further navigation, and
+  // Forward reopens the entry the address names (`open`/`post` in its URL).
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onPopState = () => {
+      if (hasDrawerParams(window.location.search)) {
+        clearCloseTimer();
+        setDrawerMounted(true);
+        setDrawerOpen(true);
+        return;
+      }
+      closeDrawerAfterTransition();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+  useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
 
   const pickPublicJob = (job: CompanySeoJob, post?: PublicOpportunityPost) => {
     // WALL-job-marker (D-568): a live post for this job routes the ask through that post; otherwise the

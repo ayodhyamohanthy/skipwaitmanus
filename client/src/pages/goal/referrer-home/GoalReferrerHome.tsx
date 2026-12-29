@@ -110,6 +110,11 @@ function RequestTitle({ item }: { item: InboxRow }) {
 
 function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: number; onRetry: () => void }) {
   const company = view.company;
+  const emptyBody = view.isNew
+    ? view.paused
+      ? "New referral requests are paused. Resume when you are ready. Open conversations remain available."
+      : `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.`
+    : "Your queue is clear for now.";
   return (
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -130,7 +135,7 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
         // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
-          body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
+          body={emptyBody}
           action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (

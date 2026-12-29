@@ -3,7 +3,14 @@ const BUILD_ASSETS=[]/*__SW_ASSETS__*/;
 const SHELL=['/offline','/manifest.webmanifest','/brand/favicon.svg','/brand/icon-192.png','/brand/icon-512.png','/brand/icon-maskable.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(SHELL.concat(BUILD_ASSETS).map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('message',event=>{if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting()});
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==VERSION).map(key=>caches.delete(key)))).then(()=>caches.open(VERSION)).then(cache=>cache.keys().then(requests=>Promise.all(requests.map(request=>cache.match(request).then(response=>response&&!response.ok?cache.delete(request):undefined))))).then(()=>self.clients.claim())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>{
+  // DEPLOY-asset-prune (30 Dec 2026): a deploy stops serving the build it replaces, so a page open across it
+  // asks for a chunk URL that now answers 404. Wiping every other cache on activate also took away the chunks
+  // that page had already fetched and had been served from. Keep the one previous shell cache so an open page
+  // can still finish from its own build; every older cache is deleted, and the next activate retires it.
+  const keep=keys.filter(key=>key!==VERSION&&key.indexOf('skipwait-shell-')===0).slice(0,1);
+  return Promise.all(keys.filter(key=>key!==VERSION&&keep.indexOf(key)===-1).map(key=>caches.delete(key)));
+}).then(()=>caches.open(VERSION)).then(cache=>cache.keys().then(requests=>Promise.all(requests.map(request=>cache.match(request).then(response=>response&&!response.ok?cache.delete(request):undefined))))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET')return;
   const url=new URL(event.request.url);if(url.origin!==location.origin)return;
