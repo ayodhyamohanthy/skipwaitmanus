@@ -65,3 +65,4 @@
 ## Status
 
 - FLAGS-stale-comments: registered — DeepSeek V4.1 Flash · 439e — 2026-12-29 — branch docs/ceo-review-flags-stale-comments-20261229; decision D-22000.
+- FLAGS-stale-comments: in progress — DeepSeek V4.1 Flash · 439e — 2026-12-29 — branch agent/queue/flags-stale-comments.
