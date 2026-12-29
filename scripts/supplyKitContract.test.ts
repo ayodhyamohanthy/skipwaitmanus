@@ -89,4 +89,14 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toMatch(/SkipWait's own[^.]*excluded/i);
     expect(text).toMatch(/request's creation[^.]*first decision/i);
   });
+
+  // SUPPLY-kit-first-look-24h (D-50002, D-220, D-1014): the poster's first look is 24 hours in both
+  // kit places — the After-they-verify message and the §7 Posted roles row — never the retired 48 (D-022).
+  it("states the posted-role first look is 24 hours, not the retired 48", () => {
+    const text = kit();
+    expect(text).toContain("come to you first for 24 hours");
+    expect(text).toContain("go to the poster alone for 24 hours");
+    expect(text).not.toContain("first for 48 hours");
+    expect(text).not.toContain("alone for 48 hours");
+  });
 });

@@ -1104,6 +1104,38 @@ export const agentEmployerOpportunitiesResponseSchema = z.strictObject({ opportu
 export type AgentEmployerOpportunitiesResponse = z.infer<typeof agentEmployerOpportunitiesResponseSchema>;
 
 /**
+ * D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the body an agent sends to post the grant
+ * owner's own urgent (hiring_now) role — only the four fields the person's /employer/opportunities
+ * form sends. Every semantic rule (company domain, link ownership, approval, the D-022 posting
+ * allowance and the expiry clock) stays single-sourced in `readEmployerPosting` and
+ * `publishEmployerOpportunity`.
+ */
+export const agentEmployerOpportunityPostSchema = z.strictObject({
+  roleTitle: z.string().trim().min(1).max(180),
+  targetRoleUrl: z.string().trim().min(1).max(2048),
+  location: z.string().trim().max(180).optional(),
+  compensation: z.string().trim().max(80).optional(),
+});
+export type AgentEmployerOpportunityPostInput = z.infer<typeof agentEmployerOpportunityPostSchema>;
+
+/**
+ * D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the posted opportunity the agent route
+ * returns — the same `{ opportunity }` shape the person's `POST /api/employer/opportunities`
+ * answers (public row fields only, never an owner id, link or review field).
+ */
+export const agentEmployerOpportunityPostResponseSchema = z.strictObject({
+  opportunity: z.strictObject({
+    id: z.number().int().positive(),
+    companyDomain: z.string(),
+    kind: z.literal("hiring_now"),
+    roleTitle: z.string(),
+    location: z.string().nullable(),
+    compensation: z.string().nullable(),
+  }),
+});
+export type AgentEmployerOpportunityPostResponse = z.infer<typeof agentEmployerOpportunityPostResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
  * route returns it — the same rows `listEmployerSpendHistory` returns for the person's
  * `GET /api/employer/spend-history` (kind-specific fields and ISO dates), never another account's rows.
@@ -1618,6 +1650,12 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): posting the grant owner's own urgent role needs the `send` scope. */
+  employerPostScope: "Posting a role needs the send scope.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the role body is not the strict four-field shape. */
+  employerPostInvalid: "Check the role title and role link and try again.",
+  /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
+  employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
 } as const;
 
 /**
