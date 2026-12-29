@@ -332,6 +332,12 @@ describe("the reconcile trigger", () => {
     expect(wf).toMatch(/branches: \[main\]/);
   });
 
+  it("runs one reconcile at a time, so two of them cannot dispatch the same build twice", () => {
+    // Measured 29 Dec 2026: runs 52449547486 and 52449549608 started one second apart and each dispatched Deploy Web
+    // (52449611460 and 52449613807) for the same tree.
+    expect(wf).toMatch(/^concurrency:\n {2}group: deploy-reconcile\n {2}cancel-in-progress: true$/m);
+  });
+
   it("still reconciles on a clock as the backstop", () => {
     expect(wf).toMatch(/cron: "\*\/10 \* \* \* \*"/);
   });

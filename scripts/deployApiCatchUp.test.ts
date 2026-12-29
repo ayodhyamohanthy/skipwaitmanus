@@ -296,6 +296,24 @@ describe("the catch-up workflow", () => {
     // unconditional, which is what this assertion is about.
     expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI", "Deploy API \(Cloudflare Containers\)"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
   });
+  // DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): a workflow_run caused by the Actions bot's own token raises
+  // no run, so a reconcile that listens for a completed Deploy API run never hears the deploys this repo starts
+  // itself. The deploy has to raise it, and only after it has shipped a runtime change.
+  it("raises the reconcile itself once it has shipped a runtime deploy", () => {
+    const lines = API.split("\n");
+    const marker = lines.findIndex(l => /- name: Update deployed runtime marker/.test(l));
+    const raise = lines.findIndex(l => /- name: Raise the reconcile so the web follows this deploy/.test(l));
+    expect(marker).toBeGreaterThan(-1);
+    expect(raise).toBeGreaterThan(marker);
+    const step = lines.slice(raise, raise + 6).join("\n");
+    expect(step).toContain("if: steps.changes.outputs.classification == 'runtime'");
+    expect(step).toContain("run: gh workflow run deploy-reconcile.yml --ref main");
+    // One dispatch, and it is this one: a second would double every deploy's runner spend.
+    expect(lines.filter(l => /gh workflow run deploy-reconcile\.yml/.test(l))).toEqual([
+      "        run: gh workflow run deploy-reconcile.yml --ref main",
+    ]);
+  });
+
   it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
     // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
     // deploy-api.yml; the assertion script the deploy job runs must match the workflow it guards, or every
