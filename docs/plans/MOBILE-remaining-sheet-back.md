@@ -1,6 +1,6 @@
-# MOBILE-remaining-sheet-back: the remaining phone sheets still leave the screen on Back (D-49000)
+# MOBILE-remaining-sheet-back: the remaining phone sheets still leave the screen on Back (D-49501)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-49000.md) · `agent/queue/mobile-remaining-sheet-back` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-49501.md) · `agent/queue/mobile-remaining-sheet-back` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker on `/jobs` opens **Filters** on a phone and presses the phone's Back gesture expecting the filter sheet to close; today the sheet and the whole `/jobs` result list disappear and the previous page returns. The same happens on every other remaining modal sheet: an invite/share sheet, the both-roles verification sheet, feedback, cancel and suspend dialogs, and the profile dialogs. Back closes what is open; it should never throw away the screen underneath. [Mobile PWA Standard](../MOBILE-PWA-STANDARD.md) item 12.
 
