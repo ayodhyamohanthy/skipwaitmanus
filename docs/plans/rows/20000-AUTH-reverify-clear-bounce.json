@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/AUTH-reverify-clear-bounce.md",
   "lane": "auth-reverify-clear-bounce",
-  "branch": "agent/queue/auth-reverify-clear-bounce",
+  "branch": "agent/queue/auth-reverify-clear-bounce-20261229",
   "owns": [
     "server/db.ts",
     "server/referrerEmploymentStore.ts",
