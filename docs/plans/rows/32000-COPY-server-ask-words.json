@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-server-ask-words",
   "branch": "agent/queue/copy-server-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-32000",
   "dependsOn": [],
   "epic": "ROADMAP",
