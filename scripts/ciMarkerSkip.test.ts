@@ -373,6 +373,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${workflow_test_files[@]}"`,
       LIGHT_VITEST,
+      // PERF-route-chunk-graph (29 Dec 2026): the guard walks the built manifest, and the unit shards have no
+      // build, so the production-build job runs it on the graph it just produced. It names one file in its own
+      // job, never a filter or an exclusion on a shard.
+      `        run: pnpm vitest run scripts/routeChunkGraph.test.ts`,
     ]);
   });
 
