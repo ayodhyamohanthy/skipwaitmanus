@@ -48,3 +48,4 @@
 ## Status
 
 - SEEKER-explore-company-controls-targets: in progress — DeepSeek v4.1 Flash · 34cb — 2026-12-29 — branch agent/queue/seeker-explore-company-controls-targets
+- SEEKER-explore-company-controls-targets: done — bcbca53be — verified 2026-12-29 (verification re-sync) by DeepSeek V4.1 Flash · 9801 — merged PR #6740 (bcbca53be), required CI green on head; focused vitest 58/58 on the merged head and 3/58 fail on pre-change 98c24f3131 (the three new pins); live https://skipwait.me at ecee0351b0 (descends from bcbca53be), Playwright signed out: /explore Clear your location 57.5x48 at 390x844 and 55x48 at 320x568; /explore/stripe Filters 72.1x44 and consent label 358x44 at 390x844, label 288x60 at 320x568; overflow 0 on both routes and widths; no uncovered sub-44 phone target on either route; 1280x900 phone rules inactive (Clear 66x40, Filters hidden 0x0, consent label 896x20); design-token-audit, lint-deploy-migrations and check-deploy-triggers pass.
