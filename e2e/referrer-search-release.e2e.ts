@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import type { BrowserContext, Locator, Page } from "playwright/test";
@@ -26,6 +26,8 @@ const E2E_JWT_SECRET = process.env.E2E_JWT_SECRET || "e2e-only-session-secret-no
 const SEEDED_SESSION_EPOCH = "2000-01-01 00:00:00";
 /** The entry's own words for a count it could not read (client/src/pages/goal/referrer/FindCandidates.tsx). */
 const COUNT_UNAVAILABLE_COPY = "We could not load the candidate count";
+/** What e2e/releaseServerStatusLog.mjs writes for every response the journey's own server finishes at 5xx. */
+const STATUS_LOG_PREFIX = "[e2e-status] ";
 const PRIVACY_SENTENCE = "If you turn on “Let verified employees find me”, eligible verified employees can find the job-profile details you approve (role, level, experience, skills, location or remote preference, roles of interest and optional pitch, with job function and notice period used only for matching), excluding companies you select and employers linked to your verified work emails; you can turn discovery off at any time, search cards do not include your name, photo, email, current employer or resume, information you write may still identify you, and accepting an interest does not unlock your name or resume before that employee accepts your referral request.";
 
 function freePort(): Promise<number> {
@@ -54,7 +56,8 @@ async function startReleaseServer(): Promise<{ origin: string; child: ChildProce
     SKIPPIE_AGENT_ENABLED: "true", SKIPPIE_AGENT_USER_IDS: "all",
     CHARGEBEE_SITE: "e2e-placeholder", CHARGEBEE_API_KEY: "e2e-placeholder", CHARGEBEE_WEBHOOK_SECRET: "e2e-placeholder",
   });
-  const child = spawn(process.execPath, ["dist/index.js"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+  // The preload is what records the server's own 5xx; without it server.output() carries no status at all.
+  const child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "e2e/releaseServerStatusLog.mjs")).href, "dist/index.js"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout?.on("data", chunk => { log += String(chunk); });
   child.stderr?.on("data", chunk => { log += String(chunk); });
@@ -73,6 +76,38 @@ async function startReleaseServer(): Promise<{ origin: string; child: ChildProce
     throw new Error(`The RSEARCH release server did not start on ${origin}: ${log.slice(-1200)}`);
   }
   return { origin, child, output: () => log };
+}
+
+/** Every response this journey's own server finished at 5xx, as "503 GET /path". */
+function server5xx(server: { output: () => string }): string[] {
+  return server.output().split("\n")
+    .filter(line => line.startsWith(STATUS_LOG_PREFIX))
+    .map(line => line.slice(STATUS_LOG_PREFIX.length).trim())
+    .filter(line => Number(line.split(" ")[0]) >= 500);
+}
+
+/** A tiny server under the same preload, so the assertion below is proved to bite on a real 5xx. */
+async function startStatusProbeServer(): Promise<{ origin: string; child: ChildProcess; output: () => string }> {
+  const port = await freePort();
+  const source = `const { createServer } = require("node:http");
+createServer((req, res) => {
+  if (req.url === "/five") { res.statusCode = 503; res.end("unavailable"); return; }
+  res.statusCode = 200; res.end("ok");
+}).listen(${port}, "127.0.0.1", () => console.log("probe ready"));`;
+  const child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "e2e/releaseServerStatusLog.mjs")).href, "-e", source], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  child.stdout?.on("data", chunk => { log += String(chunk); });
+  child.stderr?.on("data", chunk => { log += String(chunk); });
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (child.exitCode !== null) break;
+    if (log.includes("probe ready")) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  if (!log.includes("probe ready")) {
+    child.kill("SIGTERM");
+    throw new Error(`the status probe server did not start: ${log.slice(-600)}`);
+  }
+  return { origin: `http://127.0.0.1:${port}`, child, output: () => log };
 }
 
 function localPool(): Pool {
@@ -399,6 +434,18 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       expect(await referrerPage.getByRole("link", { name: "Open the referral request" }).getAttribute("href")).toBe(`/conversation/${requestId}`);
       await capture(referrerPage, `referrer-accepted-${viewport.label}`);
 
+      // GATE-e2e-journeys, the row's closing condition: the server's own record of what it answered. The browser
+      // cannot report a 5xx whose page closed before the response event landed, and this journey closes its
+      // contexts at the end of every width, so this is the only record that survives that. Fails with the status,
+      // method and path, not a count.
+      const answered5xx = server5xx(server);
+      expect(answered5xx, `the ${viewport.label} referrer journey's own server answered 5xx: ${answered5xx.join(", ") || "none"}`).toEqual([]);
+      // The browser-side answer stays as well: it names a 5xx that reaches the page, this names one that did not.
+      expect(
+        aggregateAnswers.filter(answer => !answer.startsWith("failed:") && Number(answer) >= 500),
+        `aggregate responses the ${viewport.label} referrer page received`,
+      ).toEqual([]);
+
       await adaContext.close();
       await referrerContext.close();
     }
@@ -412,6 +459,26 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       writeFileSync(join(CAPTURE_DIR, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
     }
     await pool.end();
+    server.child.kill("SIGTERM");
+  }
+});
+
+test("RSEARCH-status-log: a 5xx the browser never reports still fails the journey's own assertion", async () => {
+  test.setTimeout(60_000);
+  const server = await startStatusProbeServer();
+  try {
+    const healthy = await fetch(`${server.origin}/ok`);
+    expect(healthy.status, "the probe's healthy route").toBe(200);
+    expect(server5xx(server), "a 2xx answer logs no 5xx").toEqual([]);
+
+    const refused = await fetch(`${server.origin}/five`);
+    expect(refused.status, "the probe's refusing route").toBe(503);
+    await expect.poll(() => server5xx(server).length, { timeout: 10_000 }).toBe(1);
+    expect(server5xx(server), "the server's own record names the status, method and path").toEqual(["503 GET /five"]);
+    // The journey's assertion above, shown biting: this is the red the row has been missing.
+    const answered5xx = server5xx(server);
+    expect(() => expect(answered5xx, `the probe server answered 5xx: ${answered5xx.join(", ")}`).toEqual([])).toThrow(/503 GET \/five/);
+  } finally {
     server.child.kill("SIGTERM");
   }
 });
