@@ -50,6 +50,19 @@ Both halves are tested against real git repositories in `scripts/laneCommit.test
 commit passes, a deliberately mixed index is refused with the unnamed path in the message, and a helper commit
 carries the trailer and exactly the named paths.
 
+## Before you push
+
+Run the tests for the files you touched, in a clone that has installed its dependencies:
+
+```
+pnpm install --frozen-lockfile
+npx vitest run <the files you touched>
+```
+
+That is the command CI's shard runs for a changed file (`pnpm vitest run --changed="$BASE_SHA"`), one file at a time, and it takes seconds. Three of the last four lane reds were the harness rather than the change: a component test with no `// @vitest-environment jsdom`, a mock that no longer matched, a file that resolved in the editor and not in the runner. Every one of them would have failed here first.
+
+The build is not a local gate, and do not claim one you did not run: `pnpm build` and `tsc --noEmit` need more memory than a small sandbox has, and the production build is CI's job. If a lane reports an environment limitation, it names the command it ran and what came back - "no @testing-library" is a different fact from "I did not run `pnpm install`".
+
 ## What this does not do
 
 It does not change how a pull request is merged, and it does not touch main. A lane still pushes its own branch and
