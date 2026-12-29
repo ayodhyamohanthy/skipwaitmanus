@@ -122,7 +122,7 @@ describe("directory company SEO navigation", () => {
     const noSource = { ...documentFor(), state: "empty" as const, jobs: [], sources: [], total: 0, indexable: false };
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? noSource : { company })));
     mount();
-    await screen.findByText("We can’t read Example Works’s job list yet. Its jobs may be on its own careers site.");
+    await screen.findByText("We can’t read Example Works’ job list yet. Its jobs may be on its own careers site.");
     expect(screen.queryByText("No listed jobs were found in the latest careers-source check.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
     expect(screen.getByRole("link", { name: /Open Example Works’s website/ }).getAttribute("href")).toBe("https://example.com");
