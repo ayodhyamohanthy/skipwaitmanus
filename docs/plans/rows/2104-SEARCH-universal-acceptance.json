@@ -1,0 +1,33 @@
+{
+  "id": "SEARCH-universal-acceptance",
+  "title": "P0: Finish SEARCH-universal's remaining D-463/D-506 acceptance: /explore's button says Search and its input and next step say what the box takes, a pasted job link up to 2,048 characters reaches the job-link path, and 320/390/1280 captures (D-1130, D-463, D-506, D-394)",
+  "row": "D-174",
+  "packet": "docs/plans/SEARCH-universal-acceptance.md",
+  "tier": 2,
+  "lane": "search-universal-acceptance",
+  "branch": "agent/queue/search-universal-acceptance",
+  "status": "todo",
+  "syncedTo": "D-1130",
+  "dependsOn": [],
+  "epic": "D-174",
+  "priority": "P0",
+  "priorityBy": "D-1130",
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore/**",
+    "client/src/pages/explore.test.tsx",
+    "shared/search.ts",
+    "shared/search.test.ts",
+    "server/search.ts",
+    "server/searchRoutes.ts",
+    "server/search.test.ts",
+    "scripts/live-qa-a11y.mjs",
+    "scripts/live-qa-network.mjs",
+    "design/goal-ui/captures/**",
+    "docs/plans/SEARCH-universal-acceptance.md",
+    "docs/plans/tasks/1404-SEARCH-universal-acceptance.json",
+    "docs/plans/SEARCH-universal.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "SEARCH-universal block ruling (D-200/D-942/D-986/D-1129; D-1130, D-463, D-506, D-394, D-441, D-508, D-153, D-437): SEARCH-universal's own branch pull request #2277 merged as 4a1cb1473 while four D-463/D-506 live acceptance legs stayed unmet on main ee6a703ec (explore button 'Find a job'/'Find your company' not 'Search'; input aria-label 'Search companies' not 'Job title, company or job link'; next step 'Search for your company, then request a referral.' not 'Search a job title, a company or paste a job link'; a pasted job link over 200 characters refused by /api/search 400 and the client line 'Use 200 characters or fewer to search.'; no 320/390/1280 captures), so the row stayed todo and the merged PR made the picker hand re-syncs, never a build. D-1130 closes SEARCH-universal done and moves those legs here. Starting work: agent/queue/search-universal-d463 commits 1ea61854c (input name) and 988971d23 (next step) are accepted for the first two copy items and may be carried onto this row's branch. D-508 keeps the landing box. No price, money, login, identity, privacy, legal-text, ranking-order, schema, migration, route, switch, environment key or dependency change."
+}
