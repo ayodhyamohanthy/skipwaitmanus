@@ -299,6 +299,23 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-27T12:50:00.000Z",
     status: "verified",
   },
+  // JOBS-workday-small-boards (owner, 29 Dec 2026): the rule this file already applies to Target and Workday - a board
+  // that needs many pages cannot be read when the host serves one 200 and then a challenge - also decides the boards
+  // that fit in a single page. BrowserStack's whole board is 18 postings, and the catalog's own client got all 18 in one
+  // 200 (total 18, 18 rows) before the host challenged every repeat. A one-page board is read whole by that single
+  // request, so it is seeded; the boards that would need 19 or 100 pages are not.
+  //
+  // Measured the same hour and deliberately absent for that reason: accenture.wd103 (2000 cap, ~100 pages),
+  // barclays.wd3 (370, ~19 pages), nvidia.wd5 (2000 cap), citi.wd5 (2000 cap, and its robots.txt disallows the site
+  // path its token names), target.wd5 and workday.wd5 (already recorded above).
+  {
+    companySlug: "browserstack",
+    provider: "workday",
+    boardToken: "browserstack.wd3.myworkdayjobs.com/External",
+    evidenceUrl: "https://www.browserstack.com/careers",
+    verifiedAt: "2026-12-29T10:45:00.000Z",
+    status: "verified",
+  },
 ];
 
 const seedBySlug = new Map<string, JobSourceSeed>(
