@@ -801,7 +801,7 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     // The three-step how-it-goes names the real steps, referral-only (D-180).
     const steps = screen.getByRole("region", { name: "How it goes" });
     expect(within(steps).getAllByRole("listitem").map(item => item.querySelector("p")?.textContent)).toEqual([
-      "Find your company",
+      "Search a job title, a company or paste a job link",
       "Paste the job link and say why you fit",
       "A verified employee accepts and refers",
     ]);
@@ -900,7 +900,10 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     await screen.findByTestId("goal-directory-summary");
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
-    expect(how.textContent).toContain("Search companies where verified employees can review requests.");
+    expect(how.textContent).toContain("Search a job title, a company or paste a job link");
+    expect(how.textContent).toContain("One box takes any of the three, and the results say whether a verified employee is at the company yet.");
+    expect(how.textContent).not.toContain("Search companies");
+    expect(how.textContent).not.toContain("Find your company");
     expect(how.textContent).toContain("You see their answer in My referrals.");
     expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
@@ -1357,6 +1360,43 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
   });
 });
 
+// EXPLORE-results-change-search (D-14000): after an /explore search the field sits below every result, so the
+// results offer a 44 px "Change search" control that scrolls the existing search card into view and focuses its input.
+describe("change search from the top of the results (EXPLORE-results-change-search, D-14000)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
+
+  it("a ready job-title answer offers Change search at the top, and activating it focuses the search input without changing the query", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
+    searchState.value = "?q=product+designer";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product designer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Designer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    const change = within(results).getByRole("button", { name: "Change search" });
+    expect(change.getAttribute("type")).toBe("button");
+    expect(change.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = within(results).getByRole("heading", { name: "Product Designer" });
+    expect(change.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).not.toBe(words());
+    fireEvent.click(change);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect((scrollIntoView.mock.contexts.at(-1) as Element).contains(words())).toBe(true);
+    expect(document.activeElement).toBe(words());
+    expect(words().value).toBe("product designer");
+    expect(go).not.toHaveBeenCalled();
+  });
+});
+
 // EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
 // so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
 describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
@@ -1610,5 +1650,27 @@ describe("PERF-explore-warm-budget: one directory pass for a query with no chip"
     // once; the number that pins the change is the no-chip pass count.
     expect(noChip).toBe(1);
     expect(withChip).toBeGreaterThan(noChip);
+  });
+});
+
+// CONSENT-first-step-band (D-10002): on a first-visit phone the pinned card covers the Search commit at
+// 320x640 and 360x640; the first step collapses its top spacing by the published band so the commit clears
+// the card on first load, and pays the band as its scroll margin and bottom padding when brought into view.
+describe("the /explore first step reserves the consent band", () => {
+  it("collapses the top spacing by the band and gives the first step the band's scroll margin and padding", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const screenRoot = document.querySelector('[data-skipwait-screen="find-a-referral"]');
+    expect(screenRoot?.className).toContain("max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]");
+    const bar = screen.getByTestId("search-dual-bar");
+    const step = bar.closest('section[aria-labelledby="goal-next-step-heading"]');
+    expect(step).toBeTruthy();
+    const reservation = step?.parentElement;
+    expect(reservation?.className).toContain("max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]");
+    expect(reservation?.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(reservation?.className).toContain("max-gdesk:pb-[var(--sw-consent-height,0px)]");
+    const commit = within(bar).getByRole("button", { name: "Search" });
+    expect(commit.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
   });
 });

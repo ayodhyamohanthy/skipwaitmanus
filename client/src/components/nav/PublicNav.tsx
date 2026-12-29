@@ -80,6 +80,7 @@ export function PublicHeader({
   current,
   width = "wide",
   signInHref = "/sign-in",
+  hideSignIn = false,
   account,
   links,
   className,
@@ -88,6 +89,8 @@ export function PublicHeader({
   current?: string;
   width?: "reading" | "wide";
   signInHref?: string;
+  /** Opt in to omitting the default Sign in link (for example /refer after a No answer, D-1131). */
+  hideSignIn?: boolean;
   account?: ReactNode;
   links?: readonly PublicNavLink[];
   className?: string;
@@ -131,14 +134,14 @@ export function PublicHeader({
               ))}
             </div>
           </details>
-          {account ?? (
+          {account ?? (hideSignIn ? null : (
             <a
               href={signInHref}
               className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:min-w-11 max-gdesk:justify-center max-[22.5rem]:text-g-meta gdesk:min-h-0"
             >
               Sign in
             </a>
-          )}
+          ))}
         </nav>
       </div>
     </header>

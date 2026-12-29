@@ -2,7 +2,7 @@
 // PRIVACY-self-serve-account-deletion (D-2023): the public page a store reviewer reads.
 import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import AccountDeletion from "./AccountDeletion";
 import { ERASURE_COMPLETE_EMAIL, SELF_SERVE_DELETE_CONFIRMATION } from "@shared/privacyErasure";
 
@@ -24,5 +24,14 @@ describe("AccountDeletion", () => {
     expect(text).toContain("support@skipwait.me");
     expect(screen.getByRole("link", { name: "Settings → Account" }).getAttribute("href")).toBe("/settings?section=account");
     expect(screen.getAllByRole("link", { name: /support/i }).some(link => link.getAttribute("href") === "/support")).toBe(true);
+  });
+
+  it("gives the breadcrumb Home link a 44px phone hit box without changing its destination", () => {
+    render(<AccountDeletion />);
+    const home = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toEqual(expect.arrayContaining([
+      "max-gdesk:inline-flex", "max-gdesk:min-h-11", "max-gdesk:min-w-11", "max-gdesk:items-center", "max-gdesk:justify-center",
+    ]));
   });
 });

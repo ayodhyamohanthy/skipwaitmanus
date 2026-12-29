@@ -58,7 +58,7 @@ export default function Support({ embedded = false }: { embedded?: boolean } = {
         <Icon className="h-5 w-5 text-black" />
         <h3 className="mt-4 text-base font-semibold text-black">{title}</h3>
         <p className="mt-2 flex-1 text-sm leading-6 text-[#505050]">{body}</p>
-        <Link href={href} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-bold text-black">{cta} <ArrowRight className="h-4 w-4" /></Link>
+        <Link href={href} className="mt-4 inline-flex min-h-10 max-gdesk:min-h-11 items-center gap-1 text-sm font-bold text-black">{cta} <ArrowRight className="h-4 w-4" /></Link>
       </article>)}
     </section>
 
