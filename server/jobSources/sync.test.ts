@@ -12,6 +12,7 @@ import {
   JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
+  boardGone,
   catalogFailureKind,
   boardCursorOffset,
   isPartialBoardCursor,
@@ -854,5 +855,25 @@ describe("a failed read leaves the reason on the row", () => {
     expect(out.failed).toBe(1);
     expect(store.calls.noteFetchFailure).toHaveLength(1);
     expect(store.calls.noteFetchFailure[0][1]).toBe("threw: socket hang up");
+  });
+});
+
+describe("JOBS-not-found-streak: only a board that does not exist counts as gone", () => {
+  const read = (status: number | undefined, reason = "http_error") => (status === undefined
+    ? { ok: false as const, reason }
+    : { ok: false as const, reason, status }) as unknown as Parameters<typeof boardGone>[0];
+
+  it("counts 404 and 410 from the provider's own API", () => {
+    expect(boardGone(read(404))).toBe(true);
+    expect(boardGone(read(410))).toBe(true);
+  });
+
+  it("does not count a throttle, a refusal, an outage or a body that is not the board's shape", () => {
+    expect(boardGone(read(429))).toBe(false);
+    expect(boardGone(read(403))).toBe(false);
+    expect(boardGone(read(503))).toBe(false);
+    expect(boardGone(read(500))).toBe(false);
+    expect(boardGone(read(undefined, "network_error"))).toBe(false);
+    expect(boardGone(read(undefined, "invalid_json"))).toBe(false);
   });
 });
