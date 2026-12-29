@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "company-seo-no-source-empty",
   "branch": "agent/queue/company-seo-no-source-empty",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-24000",
   "dependsOn": [],
   "epic": "ROADMAP",
