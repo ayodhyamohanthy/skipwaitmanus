@@ -572,7 +572,21 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const onPageError = () => { pageErrors++; };
         page.on("pageerror", onPageError);
         try {
-          await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          const landing = await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          // What the server answered for /jobs, recorded before anything else can move the page: the iOS session on run
+          // 52515255685 ended up on "/" with the home page rendered, and whether that was the server, the router or a
+          // client redirect cannot be told from a URL read after the fact. These three say which, and they cost nothing
+          // when the step passes.
+          const landingState = {
+            status: landing?.status() ?? 0,
+            url: landing?.url() ?? "",
+            snapshot: (landing?.headers()["x-skipwait-snapshot"] ?? "").trim(),
+          };
+          measured.taken.push(
+            { name: "jobs-filters.landing_status", value: landingState.status },
+            { name: "jobs-filters.landing_url", value: landingState.url || "no url" },
+            { name: "jobs-filters.landing_snapshot", value: landingState.snapshot || "none" },
+          );
           // The control is found by what it does rather than by its label: Radix's Trigger sets aria-haspopup="dialog"
           // before #6770 and the plain button sets it after, while the accessible name carries an active-filter badge
           // ("Filters 2") that a strict name match would miss. The label and text are fallbacks, and a miss reports the
@@ -592,7 +606,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
                 box: `${Math.round(box.width)}x${Math.round(box.height)}`,
               };
             }).filter(candidate => candidate.box !== "0x0"));
-            throw new Error(`no Filters control found on /jobs; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
+            throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
           const handle = await filters.elementHandle();
           const closedState = handle
