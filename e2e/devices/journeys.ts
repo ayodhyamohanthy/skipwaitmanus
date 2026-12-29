@@ -666,6 +666,50 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
     failedRequests = recordFailures(page);
+    // Where the /jobs bounce comes from is now the question, not whether it exists: five consecutive production GETs of
+    // /jobs at 20:04 all answered 200 with x-skipwait-snapshot: jobs and no fallback marker, so whatever the device sees
+    // is conditional. Three passes in this one session separate the candidates - a per-tab effect, a window, or
+    // something that happens once per session - and the document response's own headers say which document installed.
+    // A bounce here is recorded, not thrown: this step is the reading, and the journey's own step below still fails on it.
+    await step(page, info, "jobs-route-probe", async () => {
+      const readRoute = async (
+        target: Page,
+        label: string,
+        navigate: () => Promise<{ status(): number; url(): string; headers(): Record<string, string> } | null>,
+      ) => {
+        const response = await navigate();
+        const headers = response?.headers() ?? {};
+        const view = await target.evaluate(() => ({
+          path: location.pathname,
+          commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
+          filters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
+        })).catch(() => ({ path: "unreadable", commit: "", filters: false }));
+        const line = `status=${response?.status() ?? 0} url=${response?.url() ?? "none"}`
+          + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+          + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`
+          + ` path=${view.path} commit=${view.commit.slice(0, 12) || "none"} filters=${view.filters}`;
+        measured.taken.push({ name: `jobs-route.${label}`, value: line });
+        await target.screenshot({ path: info.outputPath(`jobs-route-${label}.png`), fullPage: false, timeout: 20_000 }).catch(() => null);
+        return line;
+      };
+      // 1. Cold: the first navigation this session makes, before any cookie or cache the journey would leave behind.
+      await readRoute(page, "cold_first_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      // 2. Warm: home first, then /jobs in the same tab - the shape that has bounced twice.
+      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      await readRoute(page, "warm_second_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      // 3. Fresh tab, same profile: if the warm pass bounces and this one does not, the effect belongs to the tab.
+      const tab = await page.context().newPage().catch(() => null);
+      if (!tab) {
+        measured.unverified.push("jobs-route: the provider did not open a second page, so the fresh-tab pass did not run");
+      } else {
+        try {
+          await readRoute(tab, "fresh_tab_first_navigation", () => tab.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+        } finally {
+          await tab.close().catch(() => {});
+        }
+      }
+    });
+
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
