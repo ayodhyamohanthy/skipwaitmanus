@@ -61,7 +61,7 @@ export type CompanyDirectoryRouteDeps = {
   listAdminCompanies?: (query?: string) => Promise<AdminCompany[]>;
   createCompany?: (input: AdminCompanyCreate) => Promise<AdminCompany>;
   updateCompany?: (id: number, patch: AdminCompanyUpdate) => Promise<AdminCompany>;
-  /** Flag company_response_signal (D-097): off until QA. */
+  /** Flag company_response_signal (D-097): COMPANY_RESPONSE_SIGNAL_ENABLED is "true" in wrangler.jsonc; false is the rollback. */
   responseSignalEnabled?: () => boolean;
   loadResponseSignal?: (domains: readonly string[]) => Promise<CompanyResponseSignal>;
   /** COMPANY-reply-signal (D-556): banded, dated reply signal; false answers 404. */
