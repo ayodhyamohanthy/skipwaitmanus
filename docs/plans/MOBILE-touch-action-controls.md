@@ -79,3 +79,4 @@ held D-048-dark-mode item), and any markup, copy or behaviour change.
 
 - MOBILE-touch-action-controls: registered by the CEO review (D-80000), 30 Dec 2026 — row
   `docs/plans/rows/80000-MOBILE-touch-action-controls.json`, `status: todo`, `syncedTo: D-80000`.
+- MOBILE-touch-action-controls: in progress — DeepSeek V4.1 Flash 1214 Free · b710 — 2026-12-30 — branch agent/queue/mobile-touch-action-controls.
