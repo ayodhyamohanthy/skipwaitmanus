@@ -29,7 +29,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
     </QuietBoundary>
   ) : null;
   return (
-    <GoalFrame active="find" pageTitle="Roles" current={current}>
+    <GoalFrame active="find" pageTitle="Roles" current={current} account={account}>
       <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 font-g-sans text-g-body text-g-ink gdesk:px-5 gdesk:pt-8">
         {/* MAIN-ruling (27 Dec 2026): Roles and Openings are two views of one thing, so they are a local
             switcher on the content rather than two extra links in the global header. Taking them out of the

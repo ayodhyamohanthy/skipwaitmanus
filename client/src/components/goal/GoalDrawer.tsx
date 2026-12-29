@@ -3,7 +3,7 @@
 // dialog (never vaul, never shadcn sheet/drawer).
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { GoalIconButton } from "./GoalIconButton";
 import { useIsDesktop } from "./useIsDesktop";
@@ -14,16 +14,26 @@ export { useIsDesktop } from "./useIsDesktop";
  *  so it docks from 1024px; narrower desktops keep the sheet that never scrolls the page sideways. */
 export const DOCKED_DRAWER_QUERY = "(min-width: 1024px)";
 
+/**
+ * FRAME-merge (29 Dec 2026): the public frame has no sidebar and no drawer column, so a docked 480px panel
+ * there has only the page to sit beside. At 1024 that leaves 544px for a column that is wider than that, so
+ * the panel would cover most of the page with nothing marking it as deliberate. The public frame therefore
+ * docks only from 1200px, where panel and page both fit, and keeps the same sheet below it.
+ */
+export const PUBLIC_FRAME_DOCKED_QUERY = "(min-width: 1200px)";
+export const PublicFrameDrawerContext = createContext(false);
+
 function useDockedDrawer(): boolean {
-  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia(DOCKED_DRAWER_QUERY).matches));
+  const query = useContext(PublicFrameDrawerContext) ? PUBLIC_FRAME_DOCKED_QUERY : DOCKED_DRAWER_QUERY;
+  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia(query).matches));
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia(DOCKED_DRAWER_QUERY);
-    const onChange = () => setDesktop(query.matches);
+    const media = window.matchMedia(query);
+    const onChange = () => setDesktop(media.matches);
     onChange();
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [query]);
   return desktop;
 }
 
@@ -58,9 +68,14 @@ export function GoalDrawer({ open, onOpenChange, title, context, closeLabel, chi
             className="g-scope animate-g-sheet-in fixed inset-x-0 bottom-0 top-2 z-50 flex flex-col rounded-t-[12px] bg-g-surface data-[state=closed]:animate-g-sheet-out motion-reduce:animate-none"
           >
             <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-[2px] bg-g-control-edge" />
-            <DrawerHeader title={title} context={context} closeLabel={closeLabel} onClose={() => onOpenChange(false)} desktop={false} />
-            <div className="flex-1 overflow-y-auto px-4 py-5 [display:grid] [gap:24px] [align-content:start]">{children}</div>
-            <div className="border-t border-g-hairline bg-g-surface px-4 pt-4 pb-5">{footer}</div>
+            {/* A sheet wider than a phone is a laptop window, and the component is drawn for 390: left alone,
+                the fields stretch to the window and read as unstyled. The column is capped and centred, and
+                the cap is wider than any phone, so at 390 nothing moves. */}
+            <div className="mx-auto flex min-h-0 w-full max-w-[600px] flex-1 flex-col">
+              <DrawerHeader title={title} context={context} closeLabel={closeLabel} onClose={() => onOpenChange(false)} desktop={false} />
+              <div className="flex-1 overflow-y-auto px-4 py-5 [display:grid] [gap:24px] [align-content:start]">{children}</div>
+              <div className="border-t border-g-hairline bg-g-surface px-4 pt-4 pb-5">{footer}</div>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       )}

@@ -59,9 +59,13 @@ describe("StateShell", () => {
     // FRAME-merge: the only test that proves this row. Values can be copied into a remounted input (shellDraft
     // does exactly that); node identity cannot. Focus goes with the node, and so does the browser's scroll.
     const { rerender } = render(<StateShell current="/explore"><DraftingChild /></StateShell>);
+    // A caret only exists inside the value: an empty input clamps setSelectionRange to 0, which would make
+    // this assertion pass or fail for the wrong reason. Type first, then place the caret inside the text.
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "product designer" } });
     const before = screen.getByLabelText("Search") as HTMLInputElement;
     before.focus();
     before.setSelectionRange(4, 4);
+    expect([before.selectionStart, before.selectionEnd]).toEqual([4, 4]);
     expect(document.activeElement).toBe(before);
 
     auth.isSignedIn = true;

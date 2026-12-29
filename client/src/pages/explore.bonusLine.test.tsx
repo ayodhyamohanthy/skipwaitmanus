@@ -28,7 +28,7 @@ vi.mock("@/components/goal", async importOriginal => ({
   GoalAppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 // PERF-phone-budget-2500-next: pages import GoalAppShell directly, so the stub is registered on its module too.
-vi.mock("@/components/goal/GoalAppShell", () => ({ GoalAppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
+vi.mock("@/components/goal/GoalFrame", () => ({ GoalFrame: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/components/demand/CompanyDemandList", () => ({ CompanyDemandList: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));

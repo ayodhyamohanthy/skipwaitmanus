@@ -31,6 +31,25 @@ vi.mock("@/components/goal/GoalShell", () => ({
       <main>{children}</main>
     </div>
   ),
+  // FRAME-merge (29 Dec 2026): GoalAppShell now renders GoalFrame, and GoalFrame's chrome imports these four
+  // from this module. The seam moved because the module's export surface grew, not because the shell's
+  // behaviour changed, so the stubs give this test the same two things the real parts give it - the account
+  // slot and the language picker inside a banner - and nothing else. Every assertion below is untouched.
+  useGoalShellModel: () => ({
+    items: [],
+    bottomBarHidden: true,
+    app: { enabled: false, backHref: null, pullLabel: null, onTabClick: () => {}, onBackClick: () => {} },
+  }),
+  GoalShellChrome: ({ p }: { p: { account?: { menu?: React.ReactNode }; languagePicker?: React.ReactNode } }) => (
+    <>
+      <div data-testid="account-slot">{p.account?.menu}</div>
+      <header>{p.languagePicker}</header>
+    </>
+  ),
+  GoalShellDrawer: () => null,
+  GoalShellBottomBar: () => null,
+  // GoalFrame reads the phone-keyboard rule from the same module; no keyboard is open in jsdom.
+  usePhoneKeyboardOpen: () => false,
 }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account menu</div> }));
 vi.mock("@/components/goal/GoalMoreMenu", () => ({ GoalMoreMenu: () => null }));

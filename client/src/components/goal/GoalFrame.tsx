@@ -22,6 +22,7 @@ import { useAuth } from "@/_core/auth";
 import { cn } from "@/lib/utils";
 import { PublicHeader } from "@/components/nav/PublicNav";
 import { GoalStaticFooter } from "./GoalStaticFrame";
+import { PublicFrameDrawerContext } from "./GoalDrawer";
 import { GoalAppChrome, GoalAppExtras } from "./GoalAppChrome";
 import { usePhoneKeyboardOpen } from "./GoalShell";
 import { useMobileAppShell } from "./mobileAppShell";
@@ -156,7 +157,18 @@ export function GoalFrame({
           {appChrome ? <GoalAppExtras active={active} path={path} /> : null}
           {children}
         </main>
-        <Fragment key="tail">{appChrome ? null : <GoalStaticFooter width={width} />}</Fragment>
+        <Fragment key="tail">
+          {appChrome ? null : (
+            <>
+              {/* A visitor can open the ask sheet on a public page too (/explore's "Request a referral"), and
+                  the public frame has no drawer column to dock it in, so on a desktop it sits over the page at
+                  the right edge; on a phone GoalDrawer portals its own sheet to the body and this renders
+                  nothing. Removing the slot instead is what made a signed-out /explore lose the sheet. */}
+              {drawer ? <PublicFrameDrawerContext.Provider value={true}><div data-goal-public-drawer="" className="fixed inset-y-0 right-0 z-30 flex items-start">{drawer}</div></PublicFrameDrawerContext.Provider> : null}
+              <GoalStaticFooter width={width} />
+            </>
+          )}
+        </Fragment>
       </div>
     </GoalFrameContext.Provider>
   );
