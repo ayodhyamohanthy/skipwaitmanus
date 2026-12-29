@@ -72,7 +72,7 @@ export function registerAskInviteRoutes(app: Express, deps: AskInviteRouteDeps):
     // This guard intentionally runs before identity resolution or any database access.
     if (!byorLinkEnabled()) return res.status(404).json({ error: "This link is not available" });
     const requestId = requestIdOf(req.params.id);
-    if (!requestId) return res.status(400).json({ error: "Invalid ask reference" });
+    if (!requestId) return res.status(400).json({ error: "Invalid referral request reference" });
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create an invite link" });
@@ -96,7 +96,7 @@ export function registerAskInviteRoutes(app: Express, deps: AskInviteRouteDeps):
     // As above, a disabled BYOR feature reveals neither identity nor request state.
     if (!byorLinkEnabled()) return res.status(404).json({ error: "This link is not available" });
     const requestId = requestIdOf(req.params.id);
-    if (!requestId) return res.status(400).json({ error: "Invalid ask reference" });
+    if (!requestId) return res.status(400).json({ error: "Invalid referral request reference" });
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to revoke an invite link" });
@@ -140,7 +140,7 @@ export function registerAskInviteRoutes(app: Express, deps: AskInviteRouteDeps):
     if (!byorLinkEnabled()) return res.status(404).json({ error: "This link is not available" });
     try {
       const identity = await deps.resolveIdentity(req);
-      if (!identity) return res.status(401).json({ error: "Sign in to claim this ask" });
+      if (!identity) return res.status(401).json({ error: "Sign in to claim this referral request" });
       const result = await (deps.claimAskInvite ?? claimAskInvite)(req.params.token, identity.account.id);
       noStore(res);
       return res.status(200).json({ outcome: result.outcome });
@@ -150,7 +150,7 @@ export function registerAskInviteRoutes(app: Express, deps: AskInviteRouteDeps):
       if (code === "company_email_required" || code === "referrer_unavailable") return res.status(403).json({ error: code });
       if (code === "link_used" || code === "link_expired" || code === "link_revoked" || code === "ask_unavailable") return res.status(409).json({ error: code });
       captureServerError(error, { area: "ask_invite_claim" });
-      return res.status(500).json({ error: "We could not claim that ask" });
+      return res.status(500).json({ error: "We could not claim that referral request" });
     }
   });
 }
