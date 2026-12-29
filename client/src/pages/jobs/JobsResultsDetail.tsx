@@ -78,10 +78,14 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-g-scrim" />
-        {/* CONSENT-dock-offset: the consent sheet is fixed to the viewport bottom, so the body's reserve cannot move this
-            dock out from under it. The sheet publishes its measured height as --sw-consent-height and the dialog pays it
-            back here, which lifts the CTA clear of the card instead of leaving its top edge behind it. */}
-        <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface pb-[var(--sw-consent-height,0px)] font-g-sans text-g-ink motion-reduce:animate-none"
+        {/* CLS-jobs-dock (29 Dec 2026): this dialog used to pay the consent sheet's measured band back as bottom
+            padding (--sw-consent-height), so the CTA cleared a notice that sat over the viewport's bottom edge. Since
+            CONSENT-modal the notice hides while a modal dialog is open, so there is no band to pay - and paying it was
+            the shift QA measured: the band is 177px when the sheet mounts, the notice hides, the notice's own
+            measurement clears the band a frame later, the padding collapses and the dock drops 177px to the viewport
+            bottom (dock 443 -> 620 at 412x823, CLS 0.0993 of the page's 0.137). With no padding the dock is at the
+            bottom from the first frame and nothing below it moves. */}
+        <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink motion-reduce:animate-none"
           onCloseAutoFocus={event => { event.preventDefault(); focusJobResult(job.id); }}>
           <Dialog.Title className="sr-only">{job.title}</Dialog.Title>
           <Dialog.Description className="sr-only">Job summary and referral options at {job.companyName}.</Dialog.Description>

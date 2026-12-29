@@ -267,6 +267,11 @@ export const ADMITTED_WORKDAY_TARGETS = [
  * its own title ("Senior Data Engineer (AWS) Job Details | Capgemini"), which is exactly what this reader parses.
  * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
+ * careers.snap.com, measured 22 Dec 2026: robots.txt is "# a file without rules allows all traffic" plus a sitemap
+ * line, so every path is allowed. Its sitemap lists 266 posting URLs in the form /careers/job?id=<reqId>, and that
+ * form answers 302 to /404 while /job?id=<reqId> answers 200 with the posting's own title. The careers-page reader
+ * cannot read this site at all (47 job pages read, none carrying schema.org JobPosting, no readable board), so the
+ * sitemap and the posting page are the surface, with the URL form rewritten per host in sitemapJobs.ts.
  */
 // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com came off this list.
 // Both were on it, both were seeded, and both are on REFUSED_CAREER_HOSTS below for their own terms of use - so the
@@ -274,8 +279,7 @@ export const ADMITTED_WORKDAY_TARGETS = [
 // different question from whether the employer permits automated reading at all. 40 live postings each were being
 // published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
 // list AND no refusal covers it.
-export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com"] as const;
-
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com"] as const;
 /**
  * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
  *

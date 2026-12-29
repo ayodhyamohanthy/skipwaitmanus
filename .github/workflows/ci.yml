@@ -385,6 +385,13 @@ jobs:
         # job to deploy-pages.yml, all three unit shards were green, and main went red in
         # scripts/requireGreenRelease.test.ts. A changed workflow now runs the tests that name it, and a changed
         # workflow no test names runs the full shard, loudly.
+        # CI-pr-boundary-audits (29 Dec 2026): the same hole for the import-graph audits. goalPagesBoundary,
+        # goalBoundary, jobsFiltersSheetBoundary and appWrapperBoundary read source text or walk imports with
+        # readFileSync instead of importing what they judge, so --changed can miss every one of them for a pull request
+        # that adds a module under pages or components: #6770 added one under pages/jobs, its three shards ran about 262
+        # of the suite's 35,313 tests and were green, and main went red on both goal audits. A new file changes the
+        # graph, and the graph is what these check, so no file-selection heuristic can predict them. All four now run
+        # whenever the diff touches client/src/pages or client/src/components; no other pull request pays anything.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         env:
           FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -418,6 +425,12 @@ jobs:
               mapfile -t workflow_test_files <<< "$workflow_tests"
               echo "Tests that read a changed workflow file: ${workflow_test_files[*]}"
               pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${workflow_test_files[@]}"
+            fi
+            boundary_audits=$(node scripts/ciChangedBoundaryTests.mjs --base "$BASE_SHA")
+            if [ -n "$boundary_audits" ]; then
+              mapfile -t boundary_audit_files <<< "$boundary_audits"
+              echo "Boundary audits a changed page or component needs: ${boundary_audit_files[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${boundary_audit_files[@]}"
             fi
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
