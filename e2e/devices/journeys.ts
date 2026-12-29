@@ -624,7 +624,10 @@ const NAV_RECORDER = () => {
   }
   addEventListener("pagehide", () => snapshot("pagehide"));
   addEventListener("popstate", () => snapshot("popstate"));
-  addEventListener("unload", () => snapshot("unload"));
+  // No unload listener: the app's Permissions-Policy forbids unload handlers, so registering one logged
+  // "Permissions policy violation: unload is not allowed in this document" on every document this init script touched -
+  // two console errors on /landed, which failed a step for a reason the recorder caused. pagehide is the event that
+  // carries the navigation type and it is already recorded above.
   snapshot("installed");
 };
 
@@ -666,6 +669,66 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
     failedRequests = recordFailures(page);
+    // A standing capture, not a one-off probe. The /jobs bounce is intermittent - five passes on two devices did not
+    // reproduce it, cold, warm or in a fresh tab, even with the deploy moving under the run - so the cheapest way to
+    // catch it is to record the route on every run and read it when it happens, instead of trying to provoke it. Each
+    // pass records the document response's status, resolved URL, both snapshot headers, the path the document installed
+    // at, the build and whether a Filters control is there; a pass that could not run records not-run and why.
+    // A bounce here is recorded, not thrown: this is the reading, and the journey's own step below still fails on it.
+    await step(page, info, "jobs-route-probe", async () => {
+      // Every pass records something, including the passes that could not run: a pass that did not run and a pass that
+      // passed must not look the same in the table.
+      const notRun = (label: string, reason: string) => {
+        measured.taken.push({ name: `jobs-route.${label}`, value: `not-run reason=${reason}` });
+      };
+      const readRoute = async (
+        target: Page,
+        label: string,
+        navigate: () => Promise<{ status(): number; url(): string; headers(): Record<string, string> } | null>,
+      ) => {
+        const response = await navigate();
+        const headers = response?.headers() ?? {};
+        const view = await target.evaluate(() => ({
+          path: location.pathname,
+          commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
+          filters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
+        })).catch(() => ({ path: "unreadable", commit: "", filters: false }));
+        const line = `status=${response?.status() ?? 0} url=${response?.url() ?? "none"}`
+          + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+          + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`
+          + ` path=${view.path} commit=${view.commit.slice(0, 12) || "none"} filters=${view.filters}`;
+        measured.taken.push({ name: `jobs-route.${label}`, value: line });
+        await target.screenshot({ path: info.outputPath(`jobs-route-${label}.png`), fullPage: false, timeout: 20_000 }).catch(() => null);
+        return line;
+      };
+      // 1. Cold: the first navigation this session makes, before any cookie or cache the journey would leave behind.
+      try {
+        await readRoute(page, "cold_first_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("cold_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
+      // 2. Warm: home first, then /jobs in the same tab - the shape that has bounced twice.
+      try {
+        await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await readRoute(page, "warm_second_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("warm_second_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
+      // 3. Fresh tab, same profile: if the warm pass bounces and this one does not, the effect belongs to the tab.
+      const tab = await page.context().newPage().catch(() => null);
+      if (!tab) {
+        notRun("fresh_tab_first_navigation", "the provider did not open a second page");
+      } else {
+        try {
+          await readRoute(tab, "fresh_tab_first_navigation", () => tab.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+        } catch (error) {
+          notRun("fresh_tab_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+        } finally {
+          await tab.close().catch(() => {});
+        }
+      }
+    });
+
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
@@ -711,9 +774,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
           }
         };
+        // The document response itself, with the two headers that name what answered it. A Pages function that falls
+        // back to the not-found shell answers without x-skipwait-snapshot; the fix being built tags that shell with
+        // x-skipwait-snapshot-fallback and which trigger fired, so a bounce names its own cause with no container logs.
+        const onDocumentResponse = (response: Response) => {
+          if (response.request().resourceType() !== "document") return;
+          const headers = response.headers();
+          navEvidence.documents.push(`${stamp()} response ${response.status()} ${response.url()}`
+            + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+            + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
+        };
         page.on("framenavigated", onNavigated);
         page.on("request", onDocument);
         page.on("requestfailed", onDocumentFailed);
+        page.on("response", onDocumentResponse);
         await page.addInitScript(NAV_RECORDER).catch(() => {});
         await page.evaluate(NAV_RECORDER).catch(() => {});
         // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
@@ -910,6 +984,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           page.off("framenavigated", onNavigated);
           page.off("request", onDocument);
           page.off("requestfailed", onDocumentFailed);
+          page.off("response", onDocumentResponse);
         }
       });
     }
@@ -926,9 +1001,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "seeker-landed", async () => {
       let pageErrors = 0;
       let consoleErrors = 0;
-      const onPageError = () => { pageErrors++; };
-      const onConsole = (message: { type(): string }) => {
-        if (message.type() === "error") consoleErrors++;
+      // Verbatim, because "2 console errors" is a count and the two lines are the diagnosis.
+      const consoleText: string[] = [];
+      const pageErrorText: string[] = [];
+      const onPageError = (error: Error) => {
+        pageErrors++;
+        if (pageErrorText.length < 3) pageErrorText.push(`${error?.message ?? error}`.slice(0, 160));
+      };
+      const onConsole = (message: { type(): string; text(): string; location(): { url?: string; lineNumber?: number } }) => {
+        if (message.type() !== "error") return;
+        consoleErrors++;
+        if (consoleText.length < 3) {
+          const where = message.location();
+          consoleText.push(`${message.text().slice(0, 160)} @${where?.url ? new URL(where.url).pathname : "unknown"}:${where?.lineNumber ?? "?"}`);
+        }
       };
       page.on("pageerror", onPageError);
       page.on("console", onConsole);
@@ -953,7 +1039,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           { name: "landed.console_errors", value: consoleErrors },
         );
         if (path !== "/landed" || !(width > 0 && height > 0 && overflow === 0) || pageErrors || consoleErrors) {
-          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`);
+          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`
+            + ` [console: ${consoleText.join(" | ") || "none"}] [page errors: ${pageErrorText.join(" | ") || "none"}]`);
         }
       } finally {
         page.off("pageerror", onPageError);

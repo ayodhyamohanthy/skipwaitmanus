@@ -94,8 +94,8 @@ describe("catalog jobs goal page", () => {
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
-    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
-    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?)/.test(String(url)))).toBe(true);
+    // Only public reads: the results, the selected job's description and (D-9994) the listed company's detail.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?|companies\/[a-z0-9-]+$)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
