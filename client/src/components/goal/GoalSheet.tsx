@@ -18,7 +18,7 @@ export function GoalSheet({ open, onOpenChange, title, description, trigger, chi
             title stay put, and a sheet that fits looks unchanged. */}
         <Dialog.Content
           data-testid="goal-sheet"
-          className="g-scope animate-g-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-0.5rem)] flex-col rounded-t-[12px] bg-g-surface px-4 pt-2 pb-5 data-[state=closed]:animate-g-sheet-out motion-reduce:animate-none"
+          className="g-scope animate-g-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-0.5rem)] flex-col rounded-t-[12px] bg-g-surface px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[state=closed]:animate-g-sheet-out motion-reduce:animate-none"
         >
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-8 shrink-0 rounded-[2px] bg-g-control-edge" />
           <Dialog.Title className="shrink-0 text-g-heading text-g-ink">{title}</Dialog.Title>

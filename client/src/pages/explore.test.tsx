@@ -145,6 +145,9 @@ beforeEach(() => {
   authState.isSignedIn = true;
   accessState.status = "unverified";
   sessionStorage.clear();
+  // EXPLORE-company-drawer-back (D-19000): the company door's drawer now writes `open`/`post` and
+  // its history marker to the real URL, so every test starts from a clean jsdom URL and state.
+  window.history.replaceState(null, "", "/");
   stubMatchMedia();
   go.mockReset();
 });

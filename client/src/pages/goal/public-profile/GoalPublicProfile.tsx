@@ -4,7 +4,7 @@
 // a private page says only that it is private, an unknown handle is not called
 // private, and a failed read says so and retries. The owner keeps the page's
 // one control - who can see it - and can preview exactly what a visitor gets.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalNextStep, useOnlineStatus } from "@/components/goal";
@@ -41,7 +41,9 @@ export default function GoalPublicProfile() {
   const online = useOnlineStatus();
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [viewAs, setViewAs] = useState<"you" | "visitor">("you");
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimer = useRef<number | null>(null);
+  const copyRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [visibilityError, setVisibilityError] = useState("");
 
@@ -79,18 +81,35 @@ export default function GoalPublicProfile() {
     return () => { document.head.removeChild(meta); };
   }, [profile?.visible, profile?.visibility]);
 
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
   const publicUrl = `https://skipwait.me/p/${profile?.handle ?? handle}`;
-  const copyLink = () => {
-    void navigator.clipboard?.writeText(publicUrl);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+  const copyLink = async () => {
+    const request = ++copyRequest.current;
+    if (copyTimer.current !== null) { window.clearTimeout(copyTimer.current); copyTimer.current = null; }
+    setCopyStatus("idle");
+    try {
+      const clipboard = navigator.clipboard;
+      if (!clipboard || typeof clipboard.writeText !== "function") throw new Error("Clipboard unavailable");
+      await clipboard.writeText(publicUrl);
+      if (request !== copyRequest.current) return;
+      setCopyStatus("copied");
+      copyTimer.current = window.setTimeout(() => {
+        copyTimer.current = null;
+        if (request === copyRequest.current) setCopyStatus("idle");
+      }, 1500);
+    } catch {
+      if (request === copyRequest.current) setCopyStatus("failed");
+    }
   };
   const share = () => {
     if (typeof navigator.share === "function") {
       void navigator.share({ title: `${profile?.displayName ?? "skipwait.me"} on skipwait.me`, url: publicUrl }).catch(() => undefined);
       return;
     }
-    copyLink();
+    void copyLink();
   };
 
   const saveVisibility = async (next: ProfileVisibility) => {
@@ -188,10 +207,16 @@ export default function GoalPublicProfile() {
         <div className="mt-8 max-w-[620px]">
           <GoalNextStep reason="Share this page with people you trust. You choose who can see it, and you can change that here.">
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <GoalButton variant="primary" touch="large" onClick={copyLink}>{copied ? "Link copied" : "Copy your link"}</GoalButton>
+              <GoalButton variant="primary" touch="large" onClick={() => { void copyLink(); }}>{copyStatus === "copied" ? "Link copied" : "Copy your link"}</GoalButton>
               {typeof navigator.share === "function" ? <GoalButton variant="outline" touch="large" onClick={share}>Share…</GoalButton> : null}
             </div>
-            <p role="status" className="sr-only">{copied ? "Your profile link is copied." : ""}</p>
+            <p role="status" className="sr-only">{copyStatus === "copied" ? "Your profile link is copied." : ""}</p>
+            {copyStatus === "failed" ? (
+              <div role="alert" className="mt-2 text-g-meta text-g-crimson">
+                <p>We couldn&apos;t copy your link. Select the link and copy it yourself.</p>
+                <code className="mt-1 block select-all break-all text-g-ink">{publicUrl}</code>
+              </div>
+            ) : null}
           </GoalNextStep>
         </div>
       ) : (

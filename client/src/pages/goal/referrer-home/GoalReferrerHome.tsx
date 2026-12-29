@@ -110,6 +110,11 @@ function RequestTitle({ item }: { item: InboxRow }) {
 
 function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: number; onRetry: () => void }) {
   const company = view.company;
+  const emptyBody = view.isNew
+    ? view.paused
+      ? "New referral requests are paused. Resume when you are ready. Open conversations remain available."
+      : `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.`
+    : "Your queue is clear for now.";
   return (
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -130,7 +135,7 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
         // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
-          body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
+          body={emptyBody}
           action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
@@ -182,8 +187,8 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
 
 // Goal-local re-verify sentence. The goal page keeps its own copy instead of importing the
 // kit page's formatter and regex-patching the retired noun out of it afterwards.
-function reverifyCopyGoal(company: string, daysLeft: number | null): string {
-  if (daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
+function reverifyCopyGoal(company: string, daysLeft: number | null, reverifyNow = false): string {
+  if (reverifyNow || daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
   return `Re-verify your ${company} email within ${daysLeft} ${daysLeft === 1 ? "day" : "days"} to keep receiving referral requests.`;
 }
 
@@ -198,8 +203,8 @@ export function reverifyHref(domain: string | null | undefined): string {
     : "/verify?returnTo=%2Freferrer-home";
 }
 
-function ReverifyNotice({ companyName, daysLeft, domain }: { companyName: string; daysLeft: number | null; domain?: string | null }) {
-  const message = reverifyCopyGoal(companyName, daysLeft);
+function ReverifyNotice({ companyName, daysLeft, reverifyNow = false, domain }: { companyName: string; daysLeft: number | null; reverifyNow?: boolean; domain?: string | null }) {
+  const message = reverifyCopyGoal(companyName, daysLeft, reverifyNow);
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
       <span role="status" className="flex items-center gap-2 text-g-meta text-g-ink">
@@ -390,7 +395,7 @@ export default function GoalReferrerHome() {
               )}
             </GoalNextStep>
 
-            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} domain={home.data?.access.domain} /> : null}
+            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} reverifyNow={view.reverifyNow} domain={home.data?.access.domain} /> : null}
             {view.paused ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
                 <p role="status" className="flex items-center gap-2 text-g-meta text-g-ink"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-g-amber" />New referral requests are paused. Open conversations remain available.</p>
