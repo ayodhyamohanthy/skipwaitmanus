@@ -57,4 +57,4 @@ login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- PICKER-affects-trailer-plural: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- PICKER-affects-trailer-plural: in progress — DeepSeek V4.1 Flash · af02 — 2026-12-29 — branch agent/queue/picker-affects-trailer-plural
