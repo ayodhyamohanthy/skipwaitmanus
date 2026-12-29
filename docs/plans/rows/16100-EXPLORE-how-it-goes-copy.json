@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "explore-how-it-goes-copy",
   "branch": "agent/queue/explore-how-it-goes-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-16100",
   "dependsOn": [],
   "epic": "ROADMAP",
