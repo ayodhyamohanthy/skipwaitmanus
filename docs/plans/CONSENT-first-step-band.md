@@ -55,4 +55,4 @@
 
 ## Status
 
-- CONSENT-first-step-band: todo — registration only (D-10002), no implementation yet.
+- CONSENT-first-step-band: in progress — DeepSeek V4.1 Flash 1214 · d4c8 — 2026-12-29 — branch agent/queue/consent-first-step-band
