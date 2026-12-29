@@ -55,6 +55,35 @@ describe("StateShell", () => {
     }
   });
 
+  it("keeps the very same node, its focus and its selection across the sign-in swap", () => {
+    // FRAME-merge: the only test that proves this row. Values can be copied into a remounted input (shellDraft
+    // does exactly that); node identity cannot. Focus goes with the node, and so does the browser's scroll.
+    const { rerender } = render(<StateShell current="/explore"><DraftingChild /></StateShell>);
+    const before = screen.getByLabelText("Search") as HTMLInputElement;
+    before.focus();
+    before.setSelectionRange(4, 4);
+    expect(document.activeElement).toBe(before);
+
+    auth.isSignedIn = true;
+    rerender(<StateShell current="/explore" active="find" pageTitle="Find"><DraftingChild /></StateShell>);
+
+    const after = screen.getByLabelText("Search") as HTMLInputElement;
+    expect(after).toBe(before);
+    expect(after.isConnected).toBe(true);
+    expect(document.activeElement).toBe(after);
+    expect([after.selectionStart, after.selectionEnd]).toEqual([4, 4]);
+    expect(screen.getByTestId("goal-shell")).toBeTruthy();
+  });
+
+  it("keeps the page's main node across the sign-in swap", () => {
+    const { rerender } = render(<StateShell current="/explore"><p>Body</p></StateShell>);
+    const before = document.getElementById("main-content");
+    expect(before).toBeTruthy();
+    auth.isSignedIn = true;
+    rerender(<StateShell current="/explore" active="find" pageTitle="Find"><p>Body</p></StateShell>);
+    expect(document.getElementById("main-content")).toBe(before);
+  });
+
   it("keeps what the person typed across the sign-in swap", () => {
     const { rerender } = render(<StateShell current="/explore"><DraftingChild /></StateShell>);
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "product designer" } });

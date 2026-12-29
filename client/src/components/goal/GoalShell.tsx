@@ -194,28 +194,25 @@ export function usePhoneKeyboardOpen(): boolean {
   return open;
 }
 
-export function GoalShell({
+
+/**
+ * SHELL-by-state (owner ruling, 27 Dec 2026, relayed by main): the app frame is one component with three
+ * parts - the chrome (rail + top bar), the page's one <main>, and the tail (drawer + phone bar) - so the
+ * chrome can be a sibling of the main instead of its parent. A sign-in changes which chrome is on screen;
+ * it no longer unmounts the page, so focus, scroll and node identity survive the moment a person commits.
+ *
+ * This hook is the read all three parts share: the route flags, the phone keyboard rule and the credits
+ * rule. It fetches nothing beyond the phone-app-shell and keyboard listeners.
+ */
+export function useGoalShellModel({
   active,
   verifiedReferrer,
-  pageTitle,
   credits,
   referralCountLinked = true,
-  account,
-  welcome,
-  languagePicker,
-  alertsHref,
-  giveReferralHref = REFER_DOOR_ROUTE,
-  hideBottomBar = false,
-  drawer,
   currentPath,
-  claimOfferSlot,
-  phoneClaimOfferSlot,
-  feedbackSlot,
-  warmPathsHref = null,
-  radarHref = null,
-  agentsHref = null,
-  children,
-}: GoalShellProps) {
+  hideBottomBar = false,
+}: Pick<GoalShellProps, "active" | "verifiedReferrer" | "credits" | "referralCountLinked" | "currentPath" | "hideBottomBar">) {
+
   const items = goalNavFor(verifiedReferrer);
   // DAILY-RETURN-alerts-centre (owner direction, 23 Dec 2026) put Alerts in the middle of the
   // navigation, for everyone: a signed-out person lands on the sign-in door, never a dead end.
@@ -247,6 +244,71 @@ export function GoalShell({
   const RadarIcon = GOAL_SIDEBAR_EXTRAS.radar.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
+  return {
+    items,
+    resolvedPath,
+    isAskRoute,
+    isReferrerHome,
+    isRadarRoute,
+    isWarmRoute,
+    isAgentsRoute,
+    isWallRoute,
+    isFindCurrent,
+    onReferrerSurface,
+    visibleCredits,
+    balanceError,
+    app,
+    keyboardOpen,
+    bottomBarHidden,
+    sidebarLinkClass,
+    AskIcon,
+    ReferIcon,
+    RadarIcon,
+    WarmIcon,
+    AgentsIcon,
+  };
+}
+
+export type GoalShellModel = ReturnType<typeof useGoalShellModel>;
+
+/** The app frame's chrome: the 240px rail and the top bar. A sibling of the page's main, never its parent. */
+export function GoalShellChrome({ p, model }: { p: GoalShellProps; model: GoalShellModel }) {
+  const {
+    active,
+    verifiedReferrer,
+    pageTitle,
+    account,
+    languagePicker,
+    alertsHref,
+    giveReferralHref = REFER_DOOR_ROUTE,
+    claimOfferSlot,
+    phoneClaimOfferSlot,
+    feedbackSlot,
+    warmPathsHref = null,
+    radarHref = null,
+    agentsHref = null,
+  } = p;
+  const referralCountLinked = p.referralCountLinked ?? true;
+  const {
+    resolvedPath,
+    isAskRoute,
+    isReferrerHome,
+    isRadarRoute,
+    isWarmRoute,
+    isAgentsRoute,
+    isWallRoute,
+    isFindCurrent,
+    onReferrerSurface,
+    visibleCredits,
+    balanceError,
+    sidebarLinkClass,
+    AskIcon,
+    ReferIcon,
+    RadarIcon,
+    WarmIcon,
+    AgentsIcon,
+  } = model;
+
   // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
   // that calls applySeo/applyPageTitle sets its own title; when it did not, the
   // shell's page name is the fallback. The version is captured during this
@@ -258,23 +320,7 @@ export function GoalShell({
     applyShellTitle(pageTitle, versionAtRender.current);
   }, [pageTitle]);
   return (
-    <div
-      data-testid="goal-shell"
-      data-mobile-app-shell={app.enabled ? "" : undefined}
-      data-goal-keyboard-open={keyboardOpen ? "" : undefined}
-      className={cn(
-        "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
-        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
-        "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
-        balanceError
-          ? bottomBarHidden
-            ? "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px),auto)]"
-            : "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px-56px),auto)_56px]"
-          : bottomBarHidden
-            ? "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px),auto)]"
-            : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
-      )}
-    >
+    <>
       {/* Desktop 240px labeled sidebar (D-477) */}
       <nav aria-label="Primary" className="max-gdesk:hidden gdesk:sticky gdesk:top-0 gdesk:h-screen gdesk:self-start gdesk:row-span-2 gdesk:col-start-1 gdesk:row-start-1 flex flex-col border-r border-g-hairline bg-g-surface-sunken px-3 py-4">
         <div className="max-gdesk:hidden flex h-10 items-center justify-between gap-2 px-3">
@@ -379,21 +425,21 @@ export function GoalShell({
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
         </span>
       </header>
+    </>
+  );
+}
 
-      {/* Main */}
-      {/* Main. Pinned to row 2 on phone: the bottom bar spans rows 2..-1
-          (sticky, self-end), so an auto-placed main would skip the occupied
-          rows and land in an implicit 4th row below a blank viewport. */}
-      <main id="main-content" tabIndex={-1} className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0 outline-none">
-        {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
-        {welcome}
-        {children}
-      </main>
+/** The drawer is the frame's third grid column: chrome, never part of the page. */
+export function GoalShellDrawer({ drawer }: { drawer?: ReactNode }) {
+  return <>{drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}</>;
+}
 
-      {/* Desktop drawer column (docked from 1024px; narrower desktops use the sheet) */}
-      {drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
+/** The phone bottom bar. Its own classes place it, so it can sit before or after the main. */
+export function GoalShellBottomBar({ active, radarHref = null, model }: { active: GoalNavId; radarHref?: string | null; model: GoalShellModel }) {
+  const { items, bottomBarHidden, app } = model;
+  return (
+    <>
 
-      {/* Phone bottom bar */}
       {!bottomBarHidden ? (
         <nav data-goal-bottom-bar="" aria-label="Primary" className="gdesk:hidden max-gdesk:sticky max-gdesk:bottom-0 max-gdesk:z-20 max-gdesk:col-start-1 max-gdesk:row-start-2 max-gdesk:row-end-[-1] max-gdesk:self-end flex h-14 items-stretch border-t border-g-hairline bg-g-surface">
           {items.map(item => (
@@ -415,6 +461,50 @@ export function GoalShell({
           <DeferredMount ms={800} fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
         </nav>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * The whole app frame in one component: the shape every app page already renders, kept so its own tests
+ * and the pages that want the app chrome whatever the sign-in state keep working. GoalFrame renders the
+ * same three parts around a main that outlives a sign-in.
+ */
+export function GoalShell(p: GoalShellProps) {
+  const model = useGoalShellModel(p);
+  const { app } = model;
+  const { drawer, welcome, children } = p;
+  return (
+
+    <div
+      data-testid="goal-shell"
+      data-mobile-app-shell={app.enabled ? "" : undefined}
+      data-goal-keyboard-open={keyboardOpen ? "" : undefined}
+      className={cn(
+        "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
+        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
+        "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
+        balanceError
+          ? bottomBarHidden
+            ? "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px),auto)]"
+            : "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px-56px),auto)_56px]"
+          : bottomBarHidden
+            ? "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px),auto)]"
+            : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
+      )}
+    >
+      <GoalShellChrome p={p} model={model} />
+
+
+      <main id="main-content" tabIndex={-1} className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0 outline-none">
+        {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
+        {welcome}
+        {children}
+      </main>
+
+      <GoalShellDrawer drawer={drawer} />
+      <GoalShellBottomBar active={p.active} radarHref={p.radarHref} model={model} />
     </div>
   );
 }
+

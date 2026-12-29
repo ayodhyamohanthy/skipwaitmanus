@@ -8,28 +8,14 @@
 //
 // While sign-in state loads, the public frame is what renders: that is what the prerendered HTML already
 // shows, so a visitor never sees one frame replaced by another on first paint.
+//
+// FRAME-merge (this row): the swap used to render two different component types at the same position, so
+// React unmounted the page body at sign-in - focus, scroll and node identity went with it, and only the
+// typed text survived, through shellDraft. GoalFrame now owns the grid, the <main> and the sign-in read,
+// and switches only the chrome, so this file is the name pages use for "the frame that follows the session".
 import type { ReactNode } from "react";
-import { useAuth } from "@/_core/auth";
-import { GoalAppShell } from "@/components/goal/GoalAppShell";
-import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
+import { GoalFrame } from "@/components/goal/GoalFrame";
 import type { GoalNavId } from "@/components/goal/nav";
-
-type ShellAuth = { isLoaded?: boolean; isSignedIn?: boolean };
-const SIGNED_OUT: ShellAuth = { isLoaded: false, isSignedIn: false };
-
-// Prerender-safe read. useAuth throws outside <AuthProvider>, and a prerendered page (and a page test that
-// renders one page on its own) has no provider: there the frame must still draw, so it draws the public one,
-// which is exactly what the prerendered HTML already shows. A signed-in person hydrates into the app frame.
-// The hook is still called unconditionally on every render, so hook order is stable.
-/* eslint-disable react-hooks/rules-of-hooks -- see above: the catch only covers the missing provider */
-function useShellAuth(): ShellAuth {
-  try {
-    return useAuth();
-  } catch {
-    return SIGNED_OUT;
-  }
-}
-/* eslint-enable react-hooks/rules-of-hooks */
 
 export function StateShell({
   current,
@@ -52,21 +38,9 @@ export function StateShell({
   account?: ReactNode;
   children: ReactNode;
 }) {
-  // Prerender-safe read: outside an AuthProvider (the prerender, and most page tests) this answers "signed
-  // out, not loaded" instead of throwing, so a prerendered page still draws its chrome and a signed-in person
-  // hydrates into the app frame. Tests that replace @/_core/auth with a hand-written mock usually expose only
-  // useAuth, so that is the fallback rather than a reason to touch 300 test files.
-  const { isLoaded, isSignedIn } = useShellAuth();
-  if (isLoaded && isSignedIn) {
-    return (
-      <GoalAppShell active={active ?? "find"} pageTitle={pageTitle ?? "skipwait.me"}>
-        {children}
-      </GoalAppShell>
-    );
-  }
   return (
-    <GoalStaticFrame current={current} width={width} signInHref={signInHref} account={account}>
+    <GoalFrame current={current} active={active} pageTitle={pageTitle} width={width} signInHref={signInHref} account={account}>
       {children}
-    </GoalStaticFrame>
+    </GoalFrame>
   );
 }

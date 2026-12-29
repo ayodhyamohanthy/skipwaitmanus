@@ -35,6 +35,28 @@ export type GoalStaticFrameProps = {
   account?: ReactNode;
 };
 
+/**
+ * The public frame's footer, on its own so GoalFrame can draw it as a sibling of the page's main.
+ * Same links, same column width, same touch targets as the frame it came from.
+ */
+export function GoalStaticFooter({ width = "reading", chromeLang }: { width?: "reading" | "wide"; chromeLang?: string }) {
+  const column = width === "wide" ? "max-w-[1120px] gdesk:px-8" : "max-w-3xl";
+  return (
+    <footer lang={chromeLang} className="border-t border-g-hairline">
+      <div className={cn("mx-auto px-5 py-8", column)}>
+        <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
+          {FRAME_FOOTER.map(item => (
+            <a key={item.href} href={item.href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <p className="mt-6 text-g-meta text-g-ink-3">skipwait.me</p>
+      </div>
+    </footer>
+  );
+}
+
 export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in", current, width = "reading", account }: GoalStaticFrameProps) {
   // SHELL-by-state (owner ruling, 27 Dec 2026): one public frame, at the page's own width, for every
   // route a signed-out visitor can reach. `width` is the only thing a page may vary, never the header.
@@ -49,18 +71,7 @@ export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/s
         </p>
       ) : null}
       <main id="main-content" tabIndex={-1} className={cn("mx-auto px-5 py-8 outline-none", column)}>{children}</main>
-      <footer lang={chromeLang} className="border-t border-g-hairline">
-        <div className={cn("mx-auto px-5 py-8", column)}>
-          <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
-            {FRAME_FOOTER.map(item => (
-              <a key={item.href} href={item.href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <p className="mt-6 text-g-meta text-g-ink-3">skipwait.me</p>
-        </div>
-      </footer>
+      <GoalStaticFooter width={width} chromeLang={chromeLang} />
     </div>
   );
 }

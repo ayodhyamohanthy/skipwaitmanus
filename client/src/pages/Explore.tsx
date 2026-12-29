@@ -15,7 +15,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalFrame } from "@/components/goal/GoalFrame";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
 import { GoalCompanyRow } from "@/components/goal/GoalListRow";
@@ -479,9 +479,10 @@ export default function Explore() {
   }
 
   return (
-    <GoalAppShell
+    <GoalFrame
       active="find"
       pageTitle="Find a referral"
+      current="/explore"
       drawer={company ? (
         <Suspense fallback={null}>
           <ExploreAskDrawer
@@ -618,7 +619,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-    </GoalAppShell>
+    </GoalFrame>
   );
 }
 
