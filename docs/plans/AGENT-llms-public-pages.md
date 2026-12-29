@@ -39,4 +39,4 @@ No change to the pages, routes, API, server, schema, migration, switch, environm
 
 ## Status
 
-- AGENT-llms-public-pages: todo — registered by the CEO review D-48000; no implementation yet.
+- AGENT-llms-public-pages: in progress — DeepSeek · 0d4e — 2026-12-30 — branch agent/queue/agent-llms-public-pages
