@@ -284,11 +284,90 @@ export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
   if (green.state !== "green") return green;
   const many = chain.length === 1 ? "" : "s";
   const list = chain.map(c => c.slice(0, 9)).join(", ");
+  // GATE-journey-repair: if the accepted run needed more than one attempt, say which shard failed first and record it
+  // as data. This changes no verdict - a repair is still a pass, and refusing one is a separate decision.
+  const repairs = await journeyRepairRecords({ gh, run: tested, sha, head });
+  const repairLine = repairs.length
+    ? `; ${repairs.length} journey shard${repairs.length === 1 ? "" : "s"} failed in an earlier attempt of that run and passed in attempt ${tested.run_attempt} (${repairs.map(r => `attempt ${r.failed_attempt}: ${r.shard}`).join(", ")}), recorded as data on this pass and refusing nothing`
+    : "";
   return {
     state: "green",
     prJourney: true,
-    reason: `no CI run of ${sha} has a "Journeys" step, but the journeys ran and passed in every shard in ${label} on ${head}, the second parent of ${sha}; the ${chain.length} main commit${many} that landed between that run's merge base ${base} and this merge's first parent ${first} (${list}) ${chain.length === 1 ? "has its" : "each have their"} own green CI run. The journey evidence comes from a tree that differs from ${sha}'s by those ${chain.length} commit${many}, so their interaction with this merge is the one thing that run did not test`,
+    repairs,
+    reason: `no CI run of ${sha} has a "Journeys" step, but the journeys ran and passed in every shard in ${label} on ${head}, the second parent of ${sha}; the ${chain.length} main commit${many} that landed between that run's merge base ${base} and this merge's first parent ${first} (${list}) ${chain.length === 1 ? "has its" : "each have their"} own green CI run. The journey evidence comes from a tree that differs from ${sha}'s by those ${chain.length} commit${many}, so their interaction with this merge is the one thing that run did not test${repairLine}`,
   };
+}
+
+/**
+ * GATE-journey-repair (owner, 29 Dec 2026): a repaired journey red, recorded as data rather than prose.
+ *
+ * The gate already accepts a repaired red. Its own words: every run must have "succeeded in its newest attempt", and a
+ * refusal says "re-run that run until it passes". A re-run does not create a run id, it adds an attempt - so the
+ * verdict only ever sees the newest attempt, and a red that was re-run green leaves no trace anywhere. That is the
+ * same species of false green the "a green run that executed nothing is not evidence" rule exists to stop, one level
+ * up: the code is right, the record is not.
+ *
+ * This returns one structured record per journey shard that failed in an earlier attempt of the run the evidence came
+ * from and passed in the accepted one. It refuses nothing: a recorded repair is still a pass. The record exists so
+ * the rate can be counted across releases, which is what any decision about refusing a repaired red would have to
+ * stand on - the mechanism here is proven, the frequency is not measured.
+ *
+ * Scope: journey evidence only. The unit lane has the same hole and it is deliberately not closed here.
+ */
+export function journeyRepairs({ sha, head, run, jobsByAttempt, logs = new Map() }) {
+  const accepted = Number(run?.run_attempt ?? 1);
+  if (!(accepted > 1)) return [];
+  const records = [];
+  for (const attempt of [...jobsByAttempt.keys()].sort((a, b) => a - b)) {
+    if (attempt >= accepted) continue;
+    for (const job of jobsByAttempt.get(attempt) ?? []) {
+      if (!String(job?.name ?? "").startsWith(JOURNEY_JOB)) continue;
+      if (job.conclusion !== "failure") continue;
+      const step = job.steps.find(s => s.name === JOURNEY_STEP);
+      records.push({
+        commit: sha,
+        head,
+        run_id: run.id,
+        failed_attempt: attempt,
+        accepted_attempt: accepted,
+        shard: job.name,
+        step: step ? `${JOURNEY_STEP} ${step.conclusion ?? step.status}` : `${JOURNEY_STEP} step absent`,
+        assertion: firstFailingAssertion(logs.get(job.id)),
+      });
+    }
+  }
+  return records;
+}
+
+/** The first line of a journey log that names the failure itself, or null when the log could not be read. */
+export function firstFailingAssertion(log) {
+  if (typeof log !== "string" || !log.trim()) return null;
+  const lines = log.split("\n").map(l => l.replace(/\u001b\[[0-9;]*m/g, "").trim()).filter(Boolean);
+  const hit = lines.find(l => /^(Error|AssertionError|expect\()|^✘|Timed out [0-9]+ms waiting/i.test(l));
+  return hit ? hit.slice(0, 300) : null;
+}
+
+/** Read the earlier attempts of the accepted run and turn them into records. Never throws: a read that fails costs
+ *  the assertion, not the release. */
+async function journeyRepairRecords({ gh, run, sha, head }) {
+  if (!(Number(run?.run_attempt ?? 1) > 1)) return [];
+  const jobsByAttempt = new Map();
+  for (let attempt = 1; attempt < Number(run.run_attempt); attempt++) {
+    try {
+      jobsByAttempt.set(attempt, await gh.attemptJobs(run.id, attempt));
+    } catch {
+      continue;
+    }
+  }
+  const logs = new Map();
+  for (const jobs of jobsByAttempt.values()) {
+    for (const job of jobs) {
+      if (!String(job?.name ?? "").startsWith(JOURNEY_JOB) || job.conclusion !== "failure") continue;
+      const log = await gh.jobLog(job.id);
+      if (log) logs.set(job.id, log);
+    }
+  }
+  return journeyRepairs({ sha, head, run, jobsByAttempt, logs });
 }
 
 /** The newest pull-request CI run of one branch head, and whether its journeys actually ran. */
@@ -1245,6 +1324,9 @@ const parseRun = r => ({
   created_at: typeof r?.created_at === "string" ? r.created_at : null,
 });
 const parseJob = j => ({
+  // GATE-journey-repair: the id is what a failing attempt's log is read by. Null is fine: a record without an
+  // assertion still names the shard and the attempt.
+  id: typeof j?.id === "number" ? j.id : null,
   name: text(j?.name, "job name"), status: text(j.status, "job status"), conclusion: textOrNull(j.conclusion, "job conclusion"), head_sha: text(j.head_sha, "job head_sha"),
   // A job's own conclusion says nothing about whether its steps ran: a docs-only diff leaves the e2e shards
   // completed/success with every step skipped. The steps are the only place that difference is visible.
@@ -1406,6 +1488,23 @@ export function gitHubClient({ apiUrl, repo, token, reader = "the Actions instal
     async ciJobs(runId) {
       return list((await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`))?.jobs, "jobs").map(parseJob);
     },
+    // GATE-journey-repair (29 Dec 2026): the jobs of an earlier attempt of the same run. A re-run keeps the run id and
+    // adds an attempt, so a verdict only ever sees the newest one - this is the only read that can show a repair.
+    async attemptJobs(runId, attempt) {
+      return list((await get(`/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`))?.jobs, "jobs").map(parseJob);
+    },
+    // One job's plain-text log, for the first failing assertion. A log that cannot be read is null rather than a
+    // thrown refusal: the repair is recorded either way, and a gate must not refuse over its own bookkeeping.
+    async jobLog(jobId) {
+      if (typeof jobId !== "number") return null;
+      try {
+        const res = await fetchImpl(url(`/actions/jobs/${jobId}/logs`), { headers, redirect: "follow", signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) return null;
+        return (await res.text()).slice(0, 200_000);
+      } catch {
+        return null;
+      }
+    },
     /** RELEASE-gate-api-budget: what this process actually spent, so a refusal can name its own cost. */
     stats,
     async apiRuntimeMarker() {
@@ -1527,6 +1626,15 @@ async function main() {
   const spent = gh.stats();
   console.log(`[release-gate] GitHub reads: ${spent.total} total, ${spent.compare} compare, ${spent.compareCached} compare served from this process's own copy, ${spent.other} other`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${verdict}\n${record ? `${record}\n` : ""}`);
+  // GATE-journey-repair: the machine-readable half. An HTML comment renders as nothing in the run summary and is one
+  // line of JSON to anything that reads it, so "how often do the journeys fail and get re-run green" becomes a count
+  // rather than an impression. Emitted only when there is a repair to record.
+  const repairs = Array.isArray(result.repairs) ? result.repairs : [];
+  if (repairs.length) {
+    console.log(`[release-gate] journey repair: ${repairs.map(r => `${r.shard} failed in attempt ${r.failed_attempt} of run ${r.run_id} and passed in attempt ${r.accepted_attempt}`).join("; ")}`);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `<!-- journey-repair ${JSON.stringify(repairs)} -->\n`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `journey_repairs=${JSON.stringify(repairs)}\n`);
+  }
   process.exit(result.ok ? 0 : result.pending ? EXIT_STILL_RUNNING : 1);
 }
 

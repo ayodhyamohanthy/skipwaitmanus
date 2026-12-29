@@ -53,6 +53,11 @@ describe("runtime flag override", () => {
 });
 
 describe("the static build map", () => {
+  // Slow by nature, not by accident: this case walks every .ts and .tsx under shared/ and client/src and reads each
+  // file, so it costs one full pass over the source. On a cold page cache that is tens of seconds - measured 29 Dec
+  // 2026, 79 s cold against 319 ms warm for the same case - and it can blow vitest's default 5 s timeout. Raising the
+  // timeout here is the workaround, not the fix: run it where the tree is already in memory. Do not narrow the walk to
+  // make it fast, because the names it finds are the whole point.
   it("carries every name the source asks runtimeFlag for, so none can be added without one", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
