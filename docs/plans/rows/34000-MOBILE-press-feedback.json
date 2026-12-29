@@ -3,7 +3,7 @@
   "title": "Touch feedback on everything tappable: client/src/index.css:36 disables -webkit-tap-highlight-color globally (landing :122) while no :active CSS rule exists in client/src and only four non-test files carry Tailwind active: utilities (OneTapShareActions:15, GoalButton:57 primary only, BandedPlanAction:26, Handoff:24), so across 246 <button and 235 <a openings most buttons, links, list rows and chips give no press state on touch-down — add a shared :active press state with red-first pins (D-34000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-34000",
   "dependsOn": [],
   "epic": "ROADMAP",

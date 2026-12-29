@@ -80,4 +80,24 @@ describe("comprehensive mobile-PWA audit safeguards", () => {
     expect(logoutPrivacy).toContain('"skipwait:employee-sign-in-email"');
     expect(logoutPrivacy).toContain('"skipwait:company-coverage-invite"');
   });
+
+  it("MOBILE-press-feedback (D-34000): gives enabled tappable controls a shared press state, keeps disabled buttons inert, and drops the press transition under reduced motion", () => {
+    const css = source("client/src/index.css");
+    const rule = css.match(/:where\(button:not\(:disabled\):active[^{]*\{[^}]*\}/)?.[0] ?? "";
+
+    // One shared rule covers enabled buttons, links and ARIA buttons/links, and never matches a disabled button.
+    expect(rule).toContain("button:not(:disabled):active");
+    expect(rule).toContain("a:active");
+    expect(rule).toContain('[role="button"]:active');
+    expect(rule).toContain('[role="link"]:active');
+    expect(rule).toContain("opacity");
+    expect(css).not.toMatch(/(^|[,\s{])button:active\b/m);
+    // The landing scope carries the press state too (including its <summary> rows).
+    expect(css).toMatch(/\.sw-landing\s+:where\([^{}]*:active/);
+    // The press applies at once; its transition runs only when motion is allowed, using the micro-interaction token.
+    expect(rule).not.toContain("transition");
+    const blockStart = css.indexOf("@media (prefers-reduced-motion: no-preference)", css.indexOf(rule));
+    const motion = blockStart === -1 ? "" : css.slice(blockStart, css.indexOf("\n}", blockStart) + 2);
+    expect(motion).toContain("transition: opacity var(--g-dur-hover)");
+  });
 });
