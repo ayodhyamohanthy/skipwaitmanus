@@ -1,9 +1,13 @@
 // GoalSheet (spec §4.10): the phone medium sheet (e.g. pass reasons at
 // ≤640px). Desktop callers use the popover variant instead.
+// MOBILE-sheet-back (D-23500): the shared sheet owns one marked history entry while open, so the
+// phone's back button and back gesture close the sheet instead of leaving the screen.
 import * as Dialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
+import { useSheetBackClose } from "./useSheetBackClose";
 
 export function GoalSheet({ open, onOpenChange, title, description, trigger, children }: { open: boolean; onOpenChange(open: boolean): void; title: string; description?: string; trigger?: ReactNode; children: ReactNode }) {
+  useSheetBackClose(open, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange} modal>
       {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
