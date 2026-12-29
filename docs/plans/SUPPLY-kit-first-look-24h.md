@@ -37,4 +37,4 @@
 
 ## Status
 
-- SUPPLY-kit-first-look-24h: in progress — DeepSeek V4.1 Flash · 83c9 — 2026-12-30 — branch agent/queue/supply-kit-first-look-24h
+- SUPPLY-kit-first-look-24h: done — ae38ee9ace — DeepSeek V4.1 Flash · 83c9 — 2026-12-30. `docs/SUPPLY_SPRINT.md:118` and `:241` now say 24 hours (D-220, D-1014); red-first case in `scripts/supplyKitContract.test.ts` fails before the edit and passes after (9/9).
