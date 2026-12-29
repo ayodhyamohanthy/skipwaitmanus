@@ -29,6 +29,20 @@ describe("comprehensive mobile-PWA audit safeguards", () => {
     expect(css).toContain("focus-visible");
   });
 
+  it("paints the browser chrome and the installed splash in the brand ink", () => {
+    const html = source("client/index.html");
+    const manifest = JSON.parse(source("client/public/manifest.webmanifest")) as {
+      theme_color?: string;
+      background_color?: string;
+    };
+    const meta = html.match(/<meta name="theme-color" content="([^"]+)" \/>/);
+
+    expect(meta?.[1]).toBe("#0a0a0a");
+    expect(manifest.theme_color).toBe("#0a0a0a");
+    expect(manifest.background_color).toBe(manifest.theme_color);
+    expect(meta?.[1]).toBe(manifest.theme_color);
+  });
+
   it("uses role-appropriate mobile keyboards and direct Enter actions in the Job Seeker and Referrer flows", () => {
     const onboarding = source("client/src/pages/goal/start/GoalStart.tsx");
     const workEmail = source("client/src/components/WorkEmailSignIn.tsx");
