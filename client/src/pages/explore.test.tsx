@@ -1357,6 +1357,43 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
   });
 });
 
+// EXPLORE-results-change-search (D-14000): after an /explore search the field sits below every result, so the
+// results offer a 44 px "Change search" control that scrolls the existing search card into view and focuses its input.
+describe("change search from the top of the results (EXPLORE-results-change-search, D-14000)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
+
+  it("a ready job-title answer offers Change search at the top, and activating it focuses the search input without changing the query", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
+    searchState.value = "?q=product+designer";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product designer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Designer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    const change = within(results).getByRole("button", { name: "Change search" });
+    expect(change.getAttribute("type")).toBe("button");
+    expect(change.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = within(results).getByRole("heading", { name: "Product Designer" });
+    expect(change.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).not.toBe(words());
+    fireEvent.click(change);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect((scrollIntoView.mock.contexts.at(-1) as Element).contains(words())).toBe(true);
+    expect(document.activeElement).toBe(words());
+    expect(words().value).toBe("product designer");
+    expect(go).not.toHaveBeenCalled();
+  });
+});
+
 // EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
 // so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
 describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {

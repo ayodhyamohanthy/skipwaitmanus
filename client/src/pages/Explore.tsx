@@ -382,6 +382,15 @@ export default function Explore() {
       setAskPendingJob(selection);
     }
   };
+  // EXPLORE-results-change-search (D-14000): the result's "Change search" control scrolls the search
+  // card into view and focuses its input; no state, query, results or URL changes.
+  const searchCardRef = useRef<HTMLDivElement | null>(null);
+  const changeSearch = () => {
+    const card = searchCardRef.current;
+    if (!card) return;
+    card.scrollIntoView({ block: "center" });
+    card.querySelector<HTMLInputElement>('[data-testid="goal-search-input"] input')?.focus({ preventScroll: true });
+  };
   const findCompany = () => {
     if (!query.trim() || invalidMessage) return;
     if (universalCommit) {
@@ -509,12 +518,12 @@ export default function Explore() {
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /></Suspense> : null}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
         {/* CONSENT-first-step-band (D-10002): on a first-visit phone the pinned consent card sits over the Search
             commit at 320x640 and 360x640, so the top spacing collapses by the published band (--sw-consent-height)
             to lift the first step clear on first load, and the block pays the band as its scroll margin and bottom
             padding when it is brought into view; a stored choice (0px band) leaves today's spacing exactly. */}
-        <div className="mt-6 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
+        <div ref={searchCardRef} className="mt-6 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
