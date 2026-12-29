@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-link-checking-hint",
   "branch": "agent/queue/ask-link-checking-hint",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-17100",
   "dependsOn": [],
   "epic": "ROADMAP",

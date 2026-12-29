@@ -334,7 +334,7 @@ export type AskComposer = {
   clearAfterClose(): void;
 };
 
-export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
+export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean; companyLookupPending?: boolean }): AskComposer {
   const { isLoaded, isSignedIn, userId, getToken, user: authUser } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const signInEmail = authUser?.primaryEmailAddress?.emailAddress ?? authUser?.emailAddresses?.[0]?.emailAddress ?? "";
@@ -706,7 +706,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
-  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted, jobLinkPreview);
+  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted, jobLinkPreview, previewState.pending || options?.companyLookupPending === true);
   const previewMismatch = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;

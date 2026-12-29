@@ -29,3 +29,7 @@ No switch, config, environment key, dependency, schema, migration, price, money,
 ## Rollback
 
 Revert the row's commit; the report returns to the recorded defaults with no runtime behaviour change either way.
+
+## Status
+
+- FLAGS-report-defaults: done — 637747ee39 — DeepSeek · d858 — 2026-12-29 — branch agent/queue/flags-report-defaults — takeover from the claim-only branch (DeepSeek V4.1 Flash · 22c1); `RUNTIME_FLAG_DEFAULTS` now matches every declaration (`REASONS_COACH_ENABLED: false`, `REFERRER_CONTINUITY_ENABLED: false`); red-first `server/flagsRoute.test.ts` cases fail on the pre-fix branch for both flags (`{ value: true, source: "constant" }` vs declared `false`) and pass after: every `RUNTIME_FLAG_NAMES` entry reports its declared default with source `constant` when env and build are unset, and every recorded default is pinned to its declaration; focused flags/config tests 85/85 (flagsRoute 8, runtimeFlag 20, configContract 57); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full vitest 35,411 passed with 7 unrelated failures (4 pass in isolation; the same 3 script tests fail identically on clean origin/main — macOS /private/var path prefix); `/api/flags` admin gate, `{ flags, commit }` payload, compile-time flags and production values unchanged; required CI and landing pending.
