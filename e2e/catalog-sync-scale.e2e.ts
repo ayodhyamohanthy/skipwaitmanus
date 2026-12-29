@@ -27,6 +27,10 @@ const lastFailureMigration = readFileSync(new URL("../drizzle/deploy/0188_job_so
 const deadStatusMigration = readFileSync(new URL("../drizzle/deploy/0189_job_source_dead_status.sql", import.meta.url), "utf8");
 // JOBS-full-read (25 Dec 2026): the sync reads and writes catalogJobs.lastFullReadAt; replay its migration here too.
 const lastFullReadMigration = readFileSync(new URL("../drizzle/deploy/0191_catalog_job_last_full_read.sql", import.meta.url), "utf8");
+// JOBS-not-found-streak (29 Dec 2026): the sync selects and writes companyJobSources.consecutiveNotFound, so this
+// isolated database replays its migration too. This file has no column guard, so a migration it misses surfaces as
+// "Unknown column" on every test here - which is what 0195 did on the pull request before this line existed.
+const notFoundStreakMigration = readFileSync(new URL("../drizzle/deploy/0195_job_source_not_found_streak.sql", import.meta.url), "utf8");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -69,6 +73,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(lastFailureMigration);
       await pool.query(deadStatusMigration);
       await pool.query(lastFullReadMigration);
+      await pool.query(notFoundStreakMigration);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
