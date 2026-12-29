@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "match-best-bets-posting",
   "branch": "agent/queue/match-best-bets-posting",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1347",
   "dependsOn": [],
   "epic": "ROADMAP",
