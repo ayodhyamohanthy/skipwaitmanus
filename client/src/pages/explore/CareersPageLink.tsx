@@ -5,6 +5,7 @@
 // link is an extra way in, never a placeholder, and the rest of the company page never waits on it.
 // Off (CAREERS_SITE_ENABLED false): no request and no link.
 import { useQuery } from "@tanstack/react-query";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import { CAREERS_SITE_ENABLED, careersSiteResponseSchema, type CareersSiteResponse } from "@shared/careersSite";
 import { readApiJson } from "@/lib/apiResponse";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -51,6 +52,15 @@ export function CareersPageLinkView({ companyName, careersUrl, className }: { co
 }
 
 export function CareersPageLink({ company, enabled = true, className }: { company: Company; enabled?: boolean; className?: string }) {
-  const query = useCareersSite(company, enabled);
-  return <CareersPageLinkView companyName={company.name} careersUrl={query.data?.careersUrl} className={className} />;
+  // PERF-below-fold-reads (29 Dec 2026): this link is a read for something nobody can click before they reach it, so
+  // the lookup waits until the reader is near - 200 px of approach, which is the flicker guard, because the answer is
+  // asked for before the section is on screen. The hook answers true when IntersectionObserver is missing, so a
+  // browser without it reads exactly as before and the link can never go missing for good.
+  const [ref, inView] = useInViewOnce<HTMLDivElement>();
+  const query = useCareersSite(company, enabled && inView);
+  return (
+    <div ref={ref}>
+      <CareersPageLinkView companyName={company.name} careersUrl={query.data?.careersUrl} className={className} />
+    </div>
+  );
 }

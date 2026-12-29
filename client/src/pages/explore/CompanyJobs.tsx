@@ -20,6 +20,7 @@ import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 import { useQuery } from "@tanstack/react-query";
 import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
+import { useInViewOnce } from "@/lib/useInViewOnce";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 import { WALL_JOB_MARKER_TEXT, matchWallJobPost } from "@shared/wallJobMarker";
 
@@ -89,10 +90,16 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   useEffect(() => { if (settled) onSettled?.(); }, [settled, onSettled]);
   // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
   // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
+  // PERF-below-fold-reads (29 Dec 2026): this read only feeds the wall marker inside the job rows, and the jobs
+  // section is below the hero at 390x844, so it waits until the reader is near the list instead of firing at 0.76 s
+  // on a cold load. The observed node is the section the rows render in, so the marker is never missing from a row
+  // the reader can already see; the hook answers true without an IntersectionObserver, so no browser is left without
+  // the marker for good.
+  const [jobsSectionRef, jobsSectionInView] = useInViewOnce<HTMLElement>();
   const companyOpportunities = useQuery({
     queryKey: companyOpportunityKeys.company(company.slug),
     queryFn: () => fetchCompanyOpportunities(company.slug),
-    enabled: Boolean(company.slug) && online,
+    enabled: Boolean(company.slug) && online && jobsSectionInView,
     staleTime: 60_000,
     retry: count => count < 1,
   });
@@ -209,7 +216,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
 
   return <>
   <WarmFirstSection company={{ slug: company.slug, name: company.name }} variant="company" />
-  <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
+  <section ref={jobsSectionRef} aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
     {/* COMPANY-seo-stale-copy (owner, 27 Dec 2026): a copy served past its validity says so here, in the jobs section
         and nowhere else, and it says it from the document itself rather than from whichever read filled the list - so a
