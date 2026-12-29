@@ -43,4 +43,4 @@
 
 ## Status
 
-- JOBS-company-link-target: in progress — DeepSeek · 8f25 — 2026-12-29 — branch agent/queue/jobs-company-link-target
+- JOBS-company-link-target: done — cedc58f3d2 — DeepSeek · 8f25 — 2026-12-29 — branch agent/queue/jobs-company-link-target — added max-gdesk:min-w-11 to the JobsResultsDetail.tsx company link class list (kept min-h-11, href, text and desktop layout); red-first pin in JobsResultsDetail.verifyLink.test.tsx failed before and passes after (6 tests, with JobsResultsPage.test.tsx 94/94); pnpm check, design-token-audit and pnpm build pass; live readback at 390x844, 320x568 and 1280x900 pending deploy (unverified live here)
