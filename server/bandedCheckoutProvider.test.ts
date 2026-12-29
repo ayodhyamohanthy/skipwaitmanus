@@ -13,10 +13,12 @@ function stubProvider() {
   return seen;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("banded plan hosted page", () => {
   it("opens a renewing monthly subscription to the one plan item price, keyed for idempotency", async () => {
+    // The rewrite is the live runtime's job, so state the runtime: billing.skipwait.me fronts live only.
+    vi.stubEnv("BILLING_ENV", "live");
     const seen = stubProvider();
     const page = await createBandedPlanPage(credentials, { itemPriceId: "skipwait_early_to_mid_monthly-INR", checkoutIntentId: "bp_abc", idempotencyKey: "bp_abc", billingCountry: "IN", email: "member@example.com", firstName: "Sam", ...urls });
     // BILLING-checkout-host: the provider URL is rewritten onto our billing domain before it reaches a browser.
@@ -35,6 +37,13 @@ describe("banded plan hosted page", () => {
     expect(form.get("redirect_url")).toBe(urls.redirectUrl);
     expect(form.get("cancel_url")).toBe(urls.cancelUrl);
     expect(Array.from(form.keys()).some(key => key.includes("discount") || key.includes("coupon"))).toBe(false);
+  });
+
+  it("keeps the provider's own host on the test runtime, where the public billing host does not front the site", async () => {
+    vi.stubEnv("BILLING_ENV", "test");
+    stubProvider();
+    const page = await createBandedPlanPage(credentials, { itemPriceId: "skipwait_early_to_mid_monthly-INR", checkoutIntentId: "bp_abc", idempotencyKey: "bp_abc", billingCountry: "IN", email: "member@example.com", firstName: "Sam", ...urls });
+    expect(page).toEqual({ hostedPageId: "hp_fixture", checkoutUrl: "https://fixture-test.chargebee.com/pages/v4/hp_fixture/checkout" });
   });
 
   it("leaves the billing country to the buyer on the global book", async () => {

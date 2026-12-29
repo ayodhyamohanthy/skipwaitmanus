@@ -1,0 +1,20 @@
+{
+  "id": "JOBS-sources-review",
+  "title": "Finish 17 source evidence dispositions with binary runtime admission and scoped NO reasons (D-524)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 3,
+  "lane": "jobs-sources-review",
+  "branch": "agent/queue/jobs-sources-review",
+  "status": "done",
+  "syncedTo": "D-524",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/JOBS-global-search.md",
+    "docs/plans/SEARCH-job-sources.md",
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet §4.1, D-524 unblock ruling: done only for the revised documentation review upon protected merge. All 17 dated evidence dispositions are preserved; 0 new sources admitted. Original yes/permanent-no acceptance is explicitly amended, not claimed passed. Runtime admission stays NO for every new interface now: scoped PERMANENT NO for proven forbidden/internal/auth-only proposals, NOT CLEARED for missing applicable proof. JOBS-sources-readers owes per-interface permission closure before any provider code/admission and stays TODO with its dependency. Existing supported behavior/global exclusions unchanged; Workday stays owner-only under D-503/D-469. Required CI and protected landing tracked on the ruling PR.",
+  "epic": "JOBS-global-search"
+}

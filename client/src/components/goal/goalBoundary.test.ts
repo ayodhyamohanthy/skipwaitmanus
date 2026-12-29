@@ -86,6 +86,10 @@ MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
 MOVED_SURFACES.add("pages/jobs/JobDescription.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
+// PERF-jobs-filters-sheet (29 Dec 2026): the phone filter sheet, split out of JobsResultsFilters so its Radix dialog
+// loads when the sheet is tapped instead of with the catalogue; GoalButton and goal tokens only, mounted only by the
+// moved JobsResultsFilters behind its own dynamic import.
+MOVED_SURFACES.add("pages/jobs/JobsFiltersSheet.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 // JOBS-numbered-pages (D-612): numbered /jobs page links, new and goal-native (GoalButton and goal tokens only),
 // mounted only by the moved JobsResultsPage.
@@ -138,6 +142,9 @@ MOVED_SURFACES.add("components/requests/CoverageInviteSheet.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// NO-SHOW-call-ui (D-1141, D-1318): new goal-native call panel (GoalButton, GoalTextInput and goal
+// tokens only), mounted only by the moved conversations after acceptance while the no-show ladder is on.
+MOVED_SURFACES.add("components/referral/ReferralCallPanel.tsx");
 // FIRSTVISIT-pricing-consistency (D-219, D-370 (6)): the per-request ledger history, new and goal-native
 // (GoalNum and goal tokens only), mounted only by the goal /billing page.
 MOVED_SURFACES.add("components/plans/BillingHistory.tsx");

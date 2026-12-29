@@ -32,6 +32,7 @@ function stubHome(wall: { thankYous: unknown[]; total: number }) {
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(now - 20 * DAY), referralCapacity: 3 } });
     if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: 100 } });
     if (path.includes("scope=new")) return ok({ requests: [], hasEverReviewed: true });
+    if (path.includes("scope=saved")) return ok({ requests: [] });
     if (path.includes("scope=completed")) return ok({ requests: [{ id: 40, companyDomain: "wipro.com", status: "closed", isClaimedByYou: true, unreadMessageCount: 1, createdAt: iso(now - 10 * DAY) }] });
     return ok({});
   }));

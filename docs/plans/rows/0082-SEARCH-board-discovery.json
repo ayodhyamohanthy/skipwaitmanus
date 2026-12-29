@@ -1,0 +1,33 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-board-discovery.md",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-504",
+  "dependsOn": [
+    "SEARCH-board-discovery-migration"
+  ],
+  "epic": "ROADMAP",
+  "id": "SEARCH-board-discovery",
+  "lane": "search-board-discovery",
+  "branch": "agent/queue/search-board-discovery-store",
+  "title": "Find the world's public careers boards ahead of searches: a monthly free read of the Common Crawl URL index for permitted board hosts plus Wikidata companies, queued as candidates that join only after the ownership proof (D-465)",
+  "owns": [
+    "server/boardDiscovery.ts",
+    "server/boardDiscovery.test.ts",
+    "server/boardDiscoveryStore.ts",
+    "server/boardDiscoveryStore.test.ts",
+    "shared/boardDiscovery.ts",
+    "shared/boardDiscovery.test.ts",
+    "drizzle/schema.ts",
+    "drizzle/meta/_journal.json",
+    "server/schemaReconcile.ts",
+    "server/scheduledJobRegistry.ts",
+    ".env.example",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md",
+    "docs/plans/SEARCH-board-discovery.md"
+  ],
+  "note": "Owner D-465 source scope and original ID/carrier/owns preserved under the December 4 D-200/D-223 ruling: GPT-6.1 Sol · a23a retains #2112 pure preparation plus contracts/parser/transport/durable store/Drizzle/SELECT-only readiness/orchestration. Separate SQL prerequisite supplies its missing migration carrier; verified production SQL precedes schema-dependent landing. Common Crawl URL/metadata only, durable 100 total requests/UTC month and source-wide fencing/backoff; Wikidata enumeration is source_unavailable/policy_disallowed with zero queries pending authoritative permission or an evidence-checked permissible free path. Pure Wikidata fixtures/schema may proceed; no global/full completion claim. Seven candidate providers need the additional-provider row before catalog admission. Original registry ownership remains; coordinate final mounting with integration under D-314. BOARD_DISCOVERY_ENABLED stays false; this is planning, not runtime or activation proof. D-475: PR #2112 landed pure contracts/parser before migration 0137 (#2123); moved to fresh carrier agent/queue/search-board-discovery-store to complete the 0137 Drizzle models, durable store, monthly budget/cursor and backoff."
+}

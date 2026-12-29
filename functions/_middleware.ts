@@ -22,6 +22,7 @@ import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySe
 import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages";
 import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
+import { signedInHintAction, signedInHintSetCookie } from "../shared/signedInHint";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
 export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
@@ -97,6 +98,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/proof/:token",
   "/pricing",
   "/privacy",
+  "/account-deletion",
   "/profile",
   "/queue",
   "/appeal/:token",
@@ -473,6 +475,10 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
 
   const response = await context.next();
   const headers = new Headers(response.headers);
+  // DEPLOY-sw-cache-header-middleware (D-2000): Cloudflare Pages applies client/public/_headers only to
+  // static responses, never to a Function's own response, so the two unversioned worker scripts must set
+  // their revalidate header here (the same rule _headers carries). Hashed /assets/* keep their immutable rule.
+  if (url.pathname === "/sw.js" || url.pathname === "/sw-prefetch.js") headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   // D-514: geolocation for this site only, so "Use my location" can ask after a tap; never for frames.
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
@@ -484,6 +490,14 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  // BUG-5898: production HTML is served here (Cloudflare Pages), not by the Express server whose
+  // signedInHintCookie sets the readable sw_signed_in=1 hint cookie. Apply the same rule so
+  // sw-prefetch.js starts the parallel /inbox reads on a first visit with a session cookie instead of
+  // falling back to the serial auth -> access -> bundle chain (12929 ms on slow 4G).
+  if (isHtml && (context.request.method === "GET" || context.request.method === "HEAD")) {
+    const hint = signedInHintSetCookie(signedInHintAction(context.request.headers.get("cookie")), url.protocol === "https:");
+    if (hint) headers.append("Set-Cookie", hint);
+  }
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
@@ -501,6 +515,23 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // already non-200 keeps its own status so real failures stay visible. Internal
   // built assets (/app-shell) are real files, not routes, and keep their 200.
   const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) && !isInternalAsset(url.pathname) ? 404 : response.status;
+  // DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ used to inherit the immutable policy the
+  // /assets/* rule sets, so a single request for a hash a colo did not have yet poisoned that colo for a year. IAD
+  // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
+  // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
+  // never be cached. A real asset keeps the long policy it earns.
+  if (status === 404 && url.pathname.startsWith("/assets/")) {
+    headers.set("Cache-Control", "private, no-store");
+    // DEPLOY-asset-404-body (30 Dec 2026): a missing chunk answered 404 with the 130 KB app shell as its body,
+    // because the single-page app serves that document for every path. A module loader does not read a status
+    // code first: it parses the body as JavaScript, so the browser reported an export or MIME failure at a chunk
+    // the page had every right to ask for, and every miss also cost 130 KB. A missing asset is a missing file:
+    // answer it with no body. Real assets keep their long policy above; this branch is only the miss.
+    headers.delete("content-type");
+    headers.delete("content-length");
+    headers.set("Content-Type", "text/plain; charset=utf-8");
+    return new Response(null, { status: 404, statusText: "Not Found", headers });
+  }
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.

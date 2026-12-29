@@ -1,4 +1,4 @@
-import React, { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import React, { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NoShowBanContext } from "@/lib/noShowBan";
 import { lazyWithReload } from "@/lib/lazyWithReload";
 import { AuthKitProvider as WorkOSAuthKitProvider, useAuth as useWorkOSAuth } from "@workos-inc/authkit-react";
@@ -14,6 +14,16 @@ import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 // a stale chunk reloads once (lib/lazyWithReload) instead of throwing "Failed to fetch dynamically imported module"
 // at a person on every route. This was the second-largest live family in Sentry: SKIPWAIT-WEBAPP-4S.
 const DeviceAutoPrompt = lazyWithReload(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
+
+/** PERF-phone-budget-2500-next: an optional saved-account prompt is not first paint; load it after the screen settles. */
+function DeferredDeviceAutoPrompt({ authLoaded, signedIn }: { authLoaded: boolean; signedIn: boolean }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 1200);
+    return () => clearTimeout(timer);
+  }, []);
+  return ready ? <Suspense fallback={null}><DeviceAutoPrompt authLoaded={authLoaded} signedIn={signedIn} /></Suspense> : null;
+}
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -160,7 +170,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
 
   // D-1141: the no-show warning travels with the session, from the server's own answer, so the copy
   // a person reads and the rule that would suspend them are the same read of the same switch.
-  return <CompatContext.Provider value={value}><NoShowBanContext.Provider value={serverUser?.noShowBan === true}>{children}</NoShowBanContext.Provider><Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></CompatContext.Provider>;
+  return <CompatContext.Provider value={value}><NoShowBanContext.Provider value={serverUser?.noShowBan === true}>{children}</NoShowBanContext.Provider><DeferredDeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {

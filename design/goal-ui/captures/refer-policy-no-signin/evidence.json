@@ -1,0 +1,275 @@
+[
+  {
+    "target": "before",
+    "width": 1280,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "before",
+    "width": 390,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "before",
+    "width": 320,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "after",
+    "width": 1280,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": false,
+      "headerSignInHref": null,
+      "signInLinks": [],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "after",
+    "width": 390,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": false,
+      "headerSignInHref": null,
+      "signInLinks": [],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "after",
+    "width": 320,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": false,
+      "headerSignInHref": null,
+      "signInLinks": [],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    },
+    "afterYes": {
+      "answer": "yes",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "Yes"
+    }
+  },
+  {
+    "target": "after-returnTo",
+    "width": 390,
+    "initial": {
+      "answer": "none",
+      "headerSignIn": true,
+      "headerSignInHref": "/sign-in?intent=referrer&returnTo=%2Fverify%3Fx%3D1",
+      "signInLinks": [
+        "/sign-in?intent=referrer&returnTo=%2Fverify%3Fx%3D1",
+        "/sign-in?intent=referrer&returnTo=%2Fverify%3Fx%3D1"
+      ],
+      "commit": true,
+      "passInstead": null,
+      "noGuidanceHidden": true,
+      "activeElement": "body"
+    },
+    "afterNo": {
+      "answer": "no",
+      "headerSignIn": false,
+      "headerSignInHref": null,
+      "signInLinks": [],
+      "commit": false,
+      "passInstead": "Pass. Nothing to sign up for, and nothing you owe anyone.",
+      "noGuidanceHidden": false,
+      "activeElement": "No"
+    }
+  }
+]

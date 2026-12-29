@@ -12,6 +12,7 @@ import { useAuth } from "@/_core/auth";
 import { resolveDeviceLocale, type DeviceLocaleSource } from "./device";
 import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18nStore";
 import { isVisibleLanguage, type LanguageCode } from "../../../shared/languages";
+import { fetchAccountPreferences } from "./accountPreferences";
 
 const MARKER_PREFIX = "sw:signup-language-sent:";
 
@@ -33,10 +34,9 @@ export function useLanguageSync() {
       try {
         const token = await getToken();
         const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const preferencesResponse = await fetch("/api/account/preferences", { credentials: "include", headers: authHeaders });
-        if (!preferencesResponse.ok) return;
-        const body = await preferencesResponse.json() as { preferences?: { language?: unknown } };
-        const accountLanguage = isVisibleLanguage(body?.preferences?.language) ? body.preferences.language : null;
+        const body = await fetchAccountPreferences(getToken);
+        if (!body) return;
+        const accountLanguage = isVisibleLanguage(body.preferences?.language) ? body.preferences.language : null;
         const localChoice = storedLocalChoice();
         if (cancelled) return;
         if (accountLanguage) {

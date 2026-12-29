@@ -5,10 +5,11 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
-import { parse as parseCookieHeader } from "cookie";
 import type { NextFunction, Request, Response } from "express";
-import { COOKIE_NAME } from "@shared/const";
+import { SIGNED_IN_HINT_COOKIE, signedInHintAction, signedInHintSetCookie } from "@shared/signedInHint";
 import { isSecureRequest } from "./cookies";
+
+export { SIGNED_IN_HINT_COOKIE };
 
 const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".map", ".webmanifest"]);
 const MIN_COMPRESS_BYTES = 1024;
@@ -47,11 +48,23 @@ export function sendCompressed(req: Request, res: Response, filePath: string): b
   let body = entry[encoding];
   if (!body) {
     try {
-      const raw = readFileSync(filePath);
-      body = encoding === "br"
-        ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
-        : gzipSync(raw, { level: 6 });
-      entry[encoding] = body;
+      // PERF-phone-budget-2500-next: the build writes quality-11 .br and .gz siblings beside each text
+      // asset, so a request serves the precompressed bytes without compressing on the event loop.
+      const prePath = `${filePath}.${encoding === "br" ? "br" : "gz"}`;
+      let precompressed: Buffer | null = null;
+      try {
+        const preStat = statSync(prePath);
+        if (preStat.isFile() && preStat.size > 0) precompressed = readFileSync(prePath);
+      } catch { /* no precompressed sibling: compress below */ }
+      if (precompressed) {
+        body = precompressed;
+      } else {
+        const raw = readFileSync(filePath);
+        body = encoding === "br"
+          ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
+          : gzipSync(raw, { level: 6 });
+        entry[encoding] = body;
+      }
     } catch {
       return false;
     }
@@ -78,13 +91,11 @@ function requestPathname(req: Request): { pathname: string; search: string } | n
   return { pathname: decoded, search };
 }
 
-/** The signed-in hint cookie the early prefetch script reads (never auth: the server still enforces the session). */
-export const SIGNED_IN_HINT_COOKIE = "sw_signed_in";
-
 /**
  * PERF-phone-budget-2500-next: marks the browser as signed in (or clears the mark) on HTML responses so the
  * early route-data prefetch starts on a first visit with a session cookie, exactly as the app's localStorage
- * mark does on a later visit. The cookie holds only "1" and never authenticates anything.
+ * mark does on a later visit. The cookie holds only "1" and never authenticates anything. The same rule runs
+ * in the Pages middleware (functions/_middleware.ts), which serves production HTML.
  */
 export function signedInHintCookie(req: Request, res: Response, next: NextFunction) {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
@@ -92,10 +103,8 @@ export function signedInHintCookie(req: Request, res: Response, next: NextFuncti
   if (!parsed) return next();
   const isHtml = parsed.pathname === "/" || !path.extname(parsed.pathname) || parsed.pathname.endsWith(".html");
   if (!isHtml) return next();
-  const cookies = parseCookieHeader(req.headers.cookie ?? "");
-  const options = { httpOnly: false, path: "/", sameSite: "lax" as const, secure: isSecureRequest(req) };
-  if (cookies[COOKIE_NAME]) res.cookie(SIGNED_IN_HINT_COOKIE, "1", { ...options, maxAge: 365 * 24 * 60 * 60 * 1000 });
-  else if (cookies[SIGNED_IN_HINT_COOKIE]) res.clearCookie(SIGNED_IN_HINT_COOKIE, options);
+  const hint = signedInHintSetCookie(signedInHintAction(req.headers.cookie), isSecureRequest(req));
+  if (hint) res.append("Set-Cookie", hint);
   next();
 }
 

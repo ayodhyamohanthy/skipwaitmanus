@@ -1,0 +1,20 @@
+{
+  "id": "QA-device-ask-confirmation-read",
+  "title": "The device journey reports the send confirmation as absent on every phone run because it asks for a heading the Explore drawer never renders: the sent view is a role=status region whose line 'Referral request sent to <company>.' is a <p> (AskDrawer.tsx:254-257; GoalDrawer Dialog.Title is the shorter 'Referral request sent') while only the desktop /ask page renders it as an <h1> (Ask.tsx:135) — measure the visible confirmation with a locator that matches it, correct the stale comment claiming the phone flow lands back on /explore, and add a red-first pin (D-2115, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-device-ask-confirmation-read.md",
+  "tier": 2,
+  "lane": "qa-device-ask-confirmation-read",
+  "branch": "agent/queue/qa-device-ask-confirmation-read",
+  "status": "done",
+  "syncedTo": "D-2115",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/devices/journeys.ts",
+    "scripts/deviceAskConfirmationRead.test.ts",
+    "docs/plans/QA-device-ask-confirmation-read.md",
+    "docs/plans/rows/2700-QA-device-ask-confirmation-read.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, device QA lane's own reading; D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main f455be020. e2e/devices/journeys.ts:684-688 reads the send confirmation with page.getByRole(\"heading\", { name: \"Referral request sent to Wipro.\", exact: true }) and pushes ask.confirmation_heading visible/absent, with a comment claiming the phone flow has no confirmation and landed back on /explore (run 51286994802). The phone journey sends from the company-page drawer (CompanyAskDrawer -> AskDrawer): on success AskDrawer.tsx:254 passes the shorter title \"Referral request sent\" (GoalDrawer.tsx:75 Dialog.Title, an h2) and AskDrawer.tsx:256-257 renders the line inside <div role=\"status\"><p className=\"text-g-heading text-g-ink\">Referral request sent to <company>.</p> — a <p>, not a heading. Only the desktop /ask page renders it as <h1> (Ask.tsx:135, pinned in client/src/pages/ask.test.tsx:346); the drawer tests use text (client/src/pages/explore.test.tsx:1002, client/src/components/requests/bothRolesSheet.test.tsx:419,447, e2e/mobile-v2-release.e2e.ts:268, e2e/mobile-app-shell-release.e2e.ts:240). Nightly run 52186703604 (27 Dec 23:15Z, build skipwait-devices-52186703604, page build cacfe9dda): measurements-ios-large.json reads ask.confirmation_heading=absent, ask.coverage_status=covered, ask.focus_stops=10, ask.focus_visible_ring=10, ask.focus_order=Referral request sentReferral request se > ... (focusWalk at journeys.ts:693 right after the send) — the sent view was on screen; measurements-ios-small.json also reads ask.confirmation_heading=absent. Cost: the real-device lane is the owner's default proof and this reading cannot tell a visible confirmation from a missing one, and the comment states a false product fact. Not covered: ASK-drawer-waiting-heading (row 1434, done) is copy for a waiting heading; QA-device-hit-checks, QA-device-accept-stability-ios, QA-device-cloud and SUSPENDED-signin-ios-form name other device steps; no row, packet, decision or open PR names ask.confirmation_heading or journeys.ts:684-688. Fix per packet docs/plans/QA-device-ask-confirmation-read.md: replace the heading-only locator at journeys.ts:687 with the exact text getByText('Referral request sent to Wipro.') (scoped to the dialog or role=status region so both /ask h1 and the drawer p count), rename the measured key truthfully, assert visible within the 5 s timeout (or if kept reported, record whether the visible confirmation is present), correct the stale 51286994802 comment; red-first scripts/deviceAskConfirmationRead.test.ts pins the journey source and the drawer role=status markup, keeping the existing device journey source tests green; no product, sent-view, copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/QA-device-ask-confirmation-read.md."
+}

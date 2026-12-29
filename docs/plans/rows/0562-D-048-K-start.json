@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-start",
+  "title": "Delete the old start design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-start",
+  "branch": "agent/queue/d048-k-start",
+  "status": "done",
+  "syncedTo": "D-359",
+  "dependsOn": [
+    "D-048-release-platform"
+  ],
+  "owns": [
+    "client/src/pages/Onboarding.tsx",
+    "client/src/pages/goal/start/**",
+    "client/src/pages/startGoal.test.tsx",
+    "client/src/pages/onboarding.url.test.tsx",
+    "server/mobilePwaAudit.test.ts",
+    "client/src/components/onboarding/**"
+  ],
+  "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: start. Built by D-048-p3-start; released by D-048-release-platform. Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. D-349 launch mode waived the soak. Final evidence: PR #1282 merged as `ac2eb04bb0e3f0c9a2011eda439eaa41ded3a7d4`; current main CI, API deploy and Pages deploy passed; `EXPECTED_SHA=ac2eb04bb0e3f0c9a2011eda439eaa41ded3a7d4 bash scripts/verify-live-release.sh` returned CONVERGED; live `/start` at 1280/390 rendered `data-testid=goal-start`, zero overflow/errors; workers.dev returned 404. D-359 full edit scope allowed the named mobile audit and capture proof paths.",
+  "epic": "D-048-p3"
+}

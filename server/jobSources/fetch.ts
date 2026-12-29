@@ -72,9 +72,10 @@ export async function fetchGuardedJobBoardJson(
 }
 
 /**
- * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse or Lever board, read with the
- * same validator rules as the board itself (D-452 (4): conditional reads). The path is one board
- * token and one posting id and the URL carries no query, so nothing a caller typed can be fetched.
+ * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse, Lever or SmartRecruiters board,
+ * read with the same validator rules as the board itself (D-452 (4): conditional reads). The path
+ * is one board token and one posting id and the URL carries no query, so nothing a caller typed
+ * can be fetched.
  */
 export async function fetchGuardedJobPostingJson(
   url: string,
@@ -82,6 +83,7 @@ export async function fetchGuardedJobPostingJson(
 ): Promise<GuardedJobBoardJsonResult> {
   return fetchConditionalJson(url, opts, (host, path, search) => !search && (
     host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs\/[1-9]\d{0,18}$/i.test(path)
+      : host === "api.smartrecruiters.com" ? /^\/v1\/companies\/[a-z0-9][a-z0-9._-]{0,119}\/postings\/[a-z0-9][a-z0-9-]{0,63}$/i.test(path)
       : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+\/[a-z0-9-]+$/i.test(path)));
 }
 

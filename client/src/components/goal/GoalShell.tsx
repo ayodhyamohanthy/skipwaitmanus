@@ -2,7 +2,9 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { DeferredMount } from "@/components/DeferredMount";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { cn } from "@/lib/utils";
 import { applyShellTitle, seoTitleVersion } from "@/lib/pageTitle";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
@@ -341,7 +343,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <Suspense fallback={null}><GoalMoreMenu variant="rail" radarHref={radarHref} /></Suspense>
+          <DeferredMount ms={1200}><GoalMoreMenu variant="rail" radarHref={radarHref} /></DeferredMount>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -399,11 +401,11 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <DeferredMount ms={800}><AlertsTabBadge /></DeferredMount> : null}</span>
             </a>
           ))}
           {/* MOBILE-tab-bar-cls (issue 5412): hold the fifth equal column from first paint, so the four tabs never narrow when the lazy More chunk arrives. */}
-          <Suspense fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
+          <DeferredMount ms={800} fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
         </nav>
       ) : null}
     </div>

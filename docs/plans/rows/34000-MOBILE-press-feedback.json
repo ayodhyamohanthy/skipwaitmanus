@@ -1,0 +1,20 @@
+{
+  "id": "MOBILE-press-feedback",
+  "title": "Touch feedback on everything tappable: client/src/index.css:36 disables -webkit-tap-highlight-color globally (landing :122) while no :active CSS rule exists in client/src and only four non-test files carry Tailwind active: utilities (OneTapShareActions:15, GoalButton:57 primary only, BandedPlanAction:26, Handoff:24), so across 246 <button and 235 <a openings most buttons, links, list rows and chips give no press state on touch-down — add a shared :active press state with red-first pins (D-34000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-34000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/MOBILE-press-feedback.md",
+  "lane": "mobile-press-feedback",
+  "branch": "agent/queue/mobile-press-feedback",
+  "owns": [
+    "client/src/index.css",
+    "server/mobilePwaAudit.test.ts",
+    "docs/plans/MOBILE-press-feedback.md",
+    "docs/plans/rows/34000-MOBILE-press-feedback.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — mobile PWA standard item 13, touch feedback), 30 Dec 2026, origin/main b23d661cb. Evidence: docs/MOBILE-PWA-STANDARD.md:83-87 item 13 requires every button, list row and chip to show a press state within about 100 ms of touch-down and calls a globally disabled -webkit-tap-highlight-color without our own active state a fail; :114-115 records item 13 failing on 23 Dec 2026. Code: client/src/index.css:36 sets -webkit-tap-highlight-color: transparent on button, a, input, textarea, select and :122 repeats it on .sw-landing; no :active CSS rule exists in client/src; the only Tailwind active: utilities are six occurrences in four non-test files (OneTapShareActions.tsx:15 active:scale-[.97], GoalButton.tsx:57 primary only with ghost :58 and outline :59 none, BandedPlanAction.tsx:26, Handoff.tsx:24; inert states only cancel); client/src non-test files hold 246 <button and 235 <a openings. Tests: server/mobilePwaAudit.test.ts pins overscroll-behavior-y, touch-action and focus-visible but nothing about press states or tap-highlight. Not covered: no row, packet or decision names tap-highlight, touch feedback, press state or active state (docs/plans/rows, docs/decisions, 30 Dec 2026); no open PR changes client/src/index.css for press states (only #4852 for the cookie button 44px box) and none is titled press/tap/feedback; MOBILE-sheet-back (D-23500) is Back handling, MOBILE-splash-theme-colour (D-17000, merged #6885) is theme colours, A11Y touch-target rows are target size. Fix: shared :active press-state rule in client/src/index.css using --g-* tokens within 100-150 ms, reduced-motion drops the transition, disabled keeps disabled look, existing primary active: utilities stay; red-first pins in server/mobilePwaAudit.test.ts; no other colour, copy, layout, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/MOBILE-press-feedback.md."
+}

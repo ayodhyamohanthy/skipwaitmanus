@@ -14,7 +14,7 @@ import { AUTH_ME_PREFETCH_MAX_AGE_MS, REQUESTS_PREFETCH_MAX_AGE_MS, takePrefetch
 const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
 // PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
 const PREFETCH = readFileSync(path.resolve(__dirname, "../../../public/sw-prefetch.js"), "utf8");
-const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
+const TEMPLATE = RAW_TEMPLATE.replace(/<script src="\/sw-prefetch\.js"[^>]*><\/script>/, `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const MINE = "/api/company-referrals/mine";
 const INTERESTS = "/api/open-referrals/seeker/interests";
@@ -96,7 +96,7 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
     expect(explore.started[HOLDER]).toBeUndefined();
   });
 
-  it("leaves the existing employer billing, referrer-home and inbox starts unchanged", () => {
+  it("leaves the existing employer billing and referrer-home starts unchanged, and starts the inbox's one verdict-and-lists call", () => {
     const billing = boot("https://skipwait.me/employer/billing", { signedIn: true });
     expect(billing.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/employer/account", "/api/employer/spend-history"]);
     expect(billing.started.__swEmployerBilling).toBeDefined();
@@ -104,8 +104,10 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
     const home = boot("https://skipwait.me/referrer-home", { hint: true, signedIn: true });
     expect(home.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/referrer/home-bundle"]);
     expect(home.started[HOLDER]).toBeUndefined();
+    // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): /inbox's one ungated call carries the access verdict
+    // and, for a verified referrer whose session passed the gate, both employee inbox lists.
     const inbox = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
-    expect(inbox.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/referrer/home-bundle?parts=inbox"]);
+    expect(inbox.calls.map(call => call.url)).toEqual([AUTH_ME, "/api/company-referrals/access?inbox=1"]);
     expect(inbox.started[HOLDER]).toBeUndefined();
   });
 

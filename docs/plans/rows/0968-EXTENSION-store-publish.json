@@ -1,0 +1,20 @@
+{
+  "id": "EXTENSION-store-publish",
+  "title": "Chrome Web Store developer registration ($5 one-time fee) and uploading the verified Refer me extension zip (D-031, D-428, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXTENSION-refer-me.md",
+  "tier": 3,
+  "lane": "extension-store-publish",
+  "branch": "agent/queue/extension-store-publish",
+  "status": "owner",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "EXTENSION-refer-me"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/EXTENSION-refer-me.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+}

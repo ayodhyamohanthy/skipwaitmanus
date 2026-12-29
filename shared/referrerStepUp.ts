@@ -25,6 +25,11 @@ export const WORK_EMAIL_CODE_REQUIRED = "work_email_code_required" as const;
 export const WORK_EMAIL_CODE_REQUIRED_ERROR = "Confirm your work email with a code to continue.";
 export const workEmailCodeRequiredBody = () => ({ error: WORK_EMAIL_CODE_REQUIRED_ERROR, code: WORK_EMAIL_CODE_REQUIRED });
 
+/** The gate could not read its own inputs (D-057 §0b.5). This is not a refusal: the person's code is confirmed. */
+export const REFERRER_GATE_UNAVAILABLE = "referrer_gate_unavailable" as const;
+export const REFERRER_GATE_UNAVAILABLE_ERROR = "We could not check your work-email confirmation just now. Nothing was changed. Try again.";
+export const gateUnavailableBody = () => ({ error: REFERRER_GATE_UNAVAILABLE_ERROR, code: REFERRER_GATE_UNAVAILABLE });
+
 export const stepUpErrorCodes = [
   "not_verified_referrer",
   "step_up_email_mismatch",

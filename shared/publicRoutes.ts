@@ -15,6 +15,9 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingMeta";
 import { GROUP_PLAN_PAGES_ENABLED } from "./groupPlanPages";
 import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
+import { EXPLORE_ROUTE_META, QUEUE_ROUTE_META, REFERRER_HOME_ROUTE_META } from "./signedInRouteMeta";
+import { SITE_ORIGIN } from "./siteOrigin";
+export { SITE_ORIGIN };
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -35,12 +38,10 @@ export type PublicRoute = {
   readonly lang?: "hi" | "es" | "pt-BR";
 };
 
-export const SITE_ORIGIN = "https://skipwait.me";
-
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/", title: LANDING_TITLE, description: LANDING_SUMMARY, changefreq: "daily", priority: "1.0" },
   { route: "/jobs", title: "Browse roles worth a referral", description: "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.", changefreq: "daily", priority: "0.9" },
-  { route: "/explore", title: "Explore companies", description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.", changefreq: "weekly", priority: "0.7" },
+  { ...EXPLORE_ROUTE_META, changefreq: "weekly", priority: "0.7" },
   { route: "/wall", title: "Referrals offered by verified employees", description: "Roles and referral drives verified employees offer to refer for. Filter by company, role or location, see the poster's rules, and request a referral.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/refer", title: "Give a referral", seoTitle: "Give a referral: does your company allow it? | skipwait.me", description: "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven't worked with. Referrers are never paid.", changefreq: "monthly", priority: "0.6" },
@@ -92,6 +93,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/support", title: "Support", description: "Most questions are answered by a screen you already have access to. Money, verification, or data questions reach an administrator.", changefreq: "monthly", priority: "0.3" },
   { route: "/status", title: "Service status", description: "Current skipwait.me service status for search, sign-in, requests, email codes and payments, with 30 days of incidents, readable without JavaScript.", changefreq: "hourly", priority: "0.3" },
   { route: "/privacy", title: "Privacy & trust", description: "How skipwait.me keeps a referral private: company-matched visibility, documents that stay private, and the controls your account gives you.", changefreq: "monthly", priority: "0.3" },
+  { route: "/account-deletion", title: "Delete your account", description: "Delete your SkipWait account and its data yourself from Settings: what is deleted, what is kept, and how to get help if you cannot sign in.", changefreq: "monthly", priority: "0.3" },
   { route: "/terms", title: "Terms of Service", description: "What skipwait.me does, what you agree to when you use it, and what we will never promise.", changefreq: "monthly", priority: "0.3" },
   { route: "/refunds", title: "Refunds & Cancellation", description: "Credits are reserved, not spent, until a Referrer acts. Subscriptions stop at the end of the cycle you already paid for.", changefreq: "monthly", priority: "0.3" },
   { route: "/cancellations", title: "Cancellation Policy", description: "How to cancel a referral request, a paid plan, or a credit purchase, and when any money comes back.", changefreq: "monthly", priority: "0.3" },
@@ -114,7 +116,7 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/reset-password", title: "Reset password", description: "Choose a new password for your skipwait.me account. A reset link works for one hour, once.", changefreq: "monthly", priority: "0.1" },
   { route: "/offline", title: "Offline", description: "When skipwait.me is offline: reconnect, then retry. What stays saved on your device while the connection is down.", changefreq: "monthly", priority: "0.1" },
   // QUALITY-newer-routes-identity (D-1054): released entry routes added after QUALITY-public-agent-read.
-  { route: "/company/claim", title: "Claim your company", description: "See aggregate referral activity for your company: asks answered, usual first-reply time and verified employees. Free to claim, with no seeker names or resumes.", changefreq: "monthly", priority: "0.2" },
+  { route: "/company/claim", title: "Claim your company", description: "See aggregate referral activity for your company: referral requests answered, usual first-reply time and verified employees. Free to claim, no seeker names.", changefreq: "monthly", priority: "0.2" },
   { route: "/circles", title: "Circles", description: "Create or join a private circle for alumni, a cohort or a laid-off team. Members see aggregate company coverage only, never who works where or is job-hunting.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/find-candidates", title: "Find candidates", description: "Verified employees search opted-in people at their own company by job facts and send one interest for a role. Anonymous cards: no name, photo, email or resume.", changefreq: "monthly", priority: "0.2" },
   { route: "/referrer/wall-link", title: "Public link", description: "One opt-in, revocable public page listing the roles you refer for at your company. Off by default; nothing is posted for you.", changefreq: "monthly", priority: "0.2" },
@@ -143,7 +145,7 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/warm-paths", title: "Warm paths", description: "See who you already know at companies on skipwait.me and copy a message to send yourself. Your list is read in this browser and never uploaded.", changefreq: "monthly", priority: "0.1" },
   { route: "/work", title: "My work", description: "Add a case study, project, article or code, then pin your best so it leads your profile. You choose who sees each piece.", changefreq: "monthly", priority: "0.1" },
   { route: "/wallet", title: "Wallet", description: "Your wallet now opens Plans, where you can see your referral balance and plan options.", changefreq: "monthly", priority: "0.1" },
-  { route: "/request", title: "Start a request", description: "Open the ask form with the job link you shared. We keep only the hand-off fields and take you to the request form.", changefreq: "monthly", priority: "0.1" },
+  { route: "/request", title: "Start a request", description: "Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.", changefreq: "monthly", priority: "0.1" },
   { route: "/thread", title: "Inbox", description: "Your referral conversations and updates, the same inbox as /inbox.", changefreq: "monthly", priority: "0.1" },
   { route: "/invite", title: "Invite", description: "Send your personal invite link or name a company you want on skipwait.me. They choose whether to verify and help.", changefreq: "monthly", priority: "0.1" },
   { route: "/admin-review", title: "Admin review", description: "Decide what's waiting: reports, enrollments and company submissions, with the evidence and a required note saved with each decision.", changefreq: "monthly", priority: "0.1" },
@@ -164,8 +166,8 @@ export const ENTRY_ROUTES: readonly PublicRoute[] = [
   { route: "/employer/opportunities", title: "Sponsor a role", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", changefreq: "monthly", priority: "0.1" },
   { route: "/employer/talent", title: "Meet opt-in talent", description: "Search people who opted in by skill, headline or place. You only ever see people who chose to be found.", changefreq: "monthly", priority: "0.1" },
   // QUALITY-referrer-routes-identity (D-PENDING): the referrer journey's review, home and setup pages.
-  { route: "/queue", title: "Referral queue", description: "Review private referral requests for your company: read the role, the note and the resume, then accept or pass privately. Names stay hidden until you accept.", changefreq: "monthly", priority: "0.2" },
-  { route: "/referrer-home", title: "Referrer home", description: "Your referral requests waiting for review, your monthly capacity and your private record. Verified employees choose who to help; referrers are never paid.", changefreq: "monthly", priority: "0.2" },
+  { ...QUEUE_ROUTE_META, changefreq: "monthly", priority: "0.2" },
+  { ...REFERRER_HOME_ROUTE_META, changefreq: "monthly", priority: "0.2" },
   { route: "/referrer-setup", title: "Referrer setup", description: "Choose the roles and levels you can review, a monthly request limit and whether to get new-request emails. Change or pause them at any time.", changefreq: "monthly", priority: "0.2" },
 ];
 
@@ -186,7 +188,17 @@ export type Breadcrumb = { label: string; path: string };
  * `Home > Page` for every public route. The public tree is flat, so the trail
  * never invents a section that does not exist as a page of its own.
  */
-/** The localized landing a locale's breadcrumb "home" crumb points to. Wave C flips pt-BR to "/pt-br". */
+/**
+ * The localized landing a locale's breadcrumb "home" crumb points to. Wave C flips pt-BR to "/pt-br".
+ *
+ * I18N-hi-breadcrumb-home (owner, 27 Dec 2026): Hindi deliberately falls through to "/". Hindi has
+ * guides under /hi/* and no landing at /hi, so the crumb labelled होम on a Hindi guide lands on the
+ * English home. That mismatch is left in place on purpose, and every fix available is worse than it:
+ * there is no Hindi home to point at, building one is scope nobody asked for, and relabelling the crumb
+ * in English on a Hindi page trades a wrong destination for a wrong word. Do not "fix" this by
+ * returning "/hi" - that route 404s, and a 404 is worse than an English page. It resolves itself if a
+ * Hindi landing is ever built, which is the only change that should move this line.
+ */
 export function localeHomeFor(lang: PublicRoute["lang"]): string {
   if (lang === "es") return "/es";
   if (lang === "pt-BR") return "/pt-br";

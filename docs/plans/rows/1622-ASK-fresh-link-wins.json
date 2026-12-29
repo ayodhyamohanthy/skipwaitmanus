@@ -1,0 +1,24 @@
+{
+  "id": "ASK-fresh-link-wins",
+  "title": "A job link pasted on the landing hero (or followed from the search no-match line) opens /ask?jobUrl=<link> showing the earlier job from a saved ask prefill — the old company heading, link and role preview under the new address — because readAskPrefill returns any saved skipwait-ask-prefill (one-hour TTL) before ?jobUrl=, and only /jobs and /start save the prefill for the link they hand over (D-1146, D-1101, D-781, D-508, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-fresh-link-wins.md",
+  "tier": 2,
+  "lane": "ask-fresh-link-wins",
+  "branch": "agent/queue/ask-fresh-link-wins",
+  "status": "done",
+  "syncedTo": "D-1347",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/home/GlobalLandingHero.tsx",
+    "client/src/pages/explore/universalSearch.ts",
+    "client/src/pages/Explore.tsx",
+    "client/src/components/home/BestBets.tsx",
+    "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+    "client/src/pages/goal/home/landingBarHandoff.test.tsx",
+    "docs/plans/ASK-fresh-link-wins.md",
+    "docs/plans/rows/1622-ASK-fresh-link-wins.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1146, D-1101, D-781, D-508, D-153, D-437, D-434, D-200), 27 Dec 2026, main e1601ab83, live web and API d0864f95fe3a. Live repro 390x844 signed out on skipwait.me: /jobs?q=product+manager&loc=India -> Details on Manager | Oracle Program/Product Management | Bengaluru | Oracle (Deloitte) -> Request a referral -> /ask?jobUrl=https%3A%2F%2Fsouthasiacareers.deloitte.com%2Fjob%2FBengaluru-Manager-Oracle-ProgramProduct-Management-Bengaluru-Oracle%2F61883844%2F shows 'Get referred at Deloitte.' and the Deloitte link (saves skipwait-ask-prefill); then a new tab on https://skipwait.me/ with https://jobs.lever.co/meesho/9205b29b-1f94-46b9-93b9-585cb0aebcd9 typed into 'Job title or job link' and Enter lands on /ask?jobUrl=<Meesho> showing 'Get referred at Deloitte.', 'Deloitte · Bengaluru Manager Oracle Programproduct Management Bengaluru Oracle', Job link = the Deloitte link, 'Matches Deloitte's careers site', 'From the posting: a role at Deloitte'; reloading the Meesho address inside the hour repeats it. Cause: readAskPrefill (client/src/lib/askPrefill.ts:94-115) returns a stored unexpired skipwait-ask-prefill (localStorage, one-hour ASK_PREFILL_TTL_MS) before the query and only falls back to readExtensionJobUrl(search) (shared/extensionHandoff.ts:43-48, called at askPrefill.ts:114); Ask.tsx:70 reads it once and the composer fills from it. Handovers that skip the save: GlobalLandingHero.tsx:237 commits a ready link as setLocation(requestFormHref(url)) (useLandingBar.ts:104-110 submits to onRequest; :152-154 requestFormHref is only the URL; useGlobalPaste at GlobalLandingHero.tsx:257-263 fills the same bar); searchNoMatchLine (universalSearch.ts:66-73) returns /ask?jobUrl=<text> for a pasted link with no match, rendered as a plain Link href at Explore.tsx:810 and navigated at Explore.tsx:394; BestBets.tsx:68-70 and GoalReferralDrive.tsx:49 build /ask?jobUrl= hrefs too. Handovers that save it and so show the right job: prepareJobsResultsReferral (jobsResultsClient.ts:50-74) calls saveAskPrefill({companySlug:null, targetRoleUrl, note:''}) at :70 ('replace any older tab-scoped prefill so the job the seeker picked on /jobs is the one that fills the form'); GoalStart.begin (GoalStart.tsx:160-169) does the same (START-fresh-link-wins, D-1146). Not covered: START-fresh-link-wins (D-1146, row 1489) is the /start handoff only and owns GoalStart.tsx; EXPLORE-drawer-job-link, LANDING-search-typed-words and ASK-link-typed-words are done and cover other inputs; no row or open PR names a stored prefill beating a fresh /ask?jobUrl= handover from the landing bar or the search no-match line. Fix per packet: save the ask prefill for the link at the landing bar commit (GlobalLandingHero.tsx:237), at the search no-match link (Explore.tsx:394,810, link onClick and the navigated path), and at BestBets.tsx:68-70 and GoalReferralDrive.tsx:49; keep readAskPrefill precedence and its pinned tests (askPrefill.test.ts:173-186, a saved session prefill still beats an extension ?jobUrl=); red-first test in client/src/pages/goal/home/landingBarHandoff.test.tsx; existing /jobs, /start, drawer and sign-in-return pins stay green; no new storage key and no schema, migration, switch, env key, dependency, API, server, price, money, login, identity, privacy, legal or ranking change."
+}

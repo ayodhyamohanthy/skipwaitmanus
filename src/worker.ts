@@ -5,6 +5,8 @@ import { Container, getContainer } from "@cloudflare/containers";
 const CONTAINER_ENV_KEYS = [
   // READY-exercises-product: the readiness probe latency budget rides the release.
   "READY_PRODUCT_BUDGET_MS",
+  // PERF-company-access-2s: the slow pooled-connection wait threshold the server logs (warn-only).
+  "SLOW_POOL_ACQUIRE_MS",
   // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
   // the banned identities table never holds an address in the clear. Rotating it invalidates every
   // stored ban hash, so it is a container secret, not a switch.
@@ -15,6 +17,7 @@ const CONTAINER_ENV_KEYS = [
   // RELEASE-nine-switches (owner, 23 Dec 2026): each of these reverses alone from its own Worker var.
   "ERASURE_COMPLETION_ENABLED", "AGENT_PAYMENT_GRANTS_ENABLED", "WEB_PUSH_ENABLED",
   "REASONS_COACH_ENABLED", "REFERRER_CONTINUITY_ENABLED", "REFERRER_EMPLOYMENT_CHANGE_ENABLED",
+  "JOIN_COVERAGE_NOTICE_ENABLED",
   "DEMO_TEST_BILLING_ENABLED", "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "BONUS_PAGES_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "REFERRER_PREFERENCE_ROUTING_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
   "BUILT_IN_FORGE_API_KEY", "BUILT_IN_FORGE_API_URL", "BILLING_ENV", "BILLING_LEDGER_READ_TOKEN", "CHARGEBEE_API_KEY",
@@ -45,6 +48,9 @@ const CONTAINER_ENV_KEYS = [
   "ATS_CREDENTIALS_KEY",
   "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
   "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
+  // NO-SHOW-ban (D-1141): the suspended demo identity's derived hash is read by the reviewer door in this container,
+  // like the other four demo hashes; its plaintext stays workflow-only.
+  "REVIEWER_SUSPENDED_PASSWORD_HASH",
 ] as const;
 
 /**
@@ -77,6 +83,7 @@ import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
 import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
+import { SNAPSHOT_FORMAT } from "../shared/pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -145,9 +152,14 @@ export default {
     const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
     // PERF-jobs-cold-snapshot: a stored copy answers a first visitor in a country before the edge cache, which
     // by definition has nothing for them. Only a fresh copy is used, and its age travels on the response.
+    // PERF-snapshot-format-key (owner, 29 Dec 2026): the stored copy is keyed by the page format, not by the
+    // release. Keying by release meant every deploy started a new key space and orphaned the hourly warm - measured
+    // 29 Dec: the seven-country warm at 19:25 was unreachable by 19:40. The format moves only when the page's shape
+    // changes, so a copy survives an ordinary deploy and cannot cross a format change; the ninety-minute window
+    // still does the staleness work. The edge cache below stays keyed by release, because it is a per-build cache.
     const snapshot = await servePageSnapshot(request, {
       store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
-      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      buildId: SNAPSHOT_FORMAT,
       now: () => Date.now(),
       waitUntil: promise => ctx.waitUntil(promise),
     }).catch(() => null);
@@ -163,8 +175,9 @@ export default {
     // a copy from a previous build is never served.
     if (env.PAGE_SNAPSHOTS) {
       const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-      const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
-      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId, now: () => Date.now() }));
+      // PERF-snapshot-format-key: written under the same format key the reader asks for, so a visitor's own page
+      // fills the copy the next visitor in their country reads.
+      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId: SNAPSHOT_FORMAT, now: () => Date.now() }));
     }
     return served;
   },
@@ -195,7 +208,9 @@ export default {
       ctx.waitUntil((async () => {
         if (!env.PAGE_SNAPSHOTS) return;
         const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-        const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+        // PERF-snapshot-format-key: the warm writes under the format key the reader asks for, so the copies it
+        // renders are still reachable after the next deploy instead of being orphaned by it.
+        const buildId = SNAPSHOT_FORMAT;
         // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
         const origin = "https://skipwait.me";
         const fetchPage = (url: string) => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } }));

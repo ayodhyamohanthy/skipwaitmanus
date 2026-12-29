@@ -65,6 +65,15 @@ export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
  */
 export const QUIET_SOURCE_RETIRE_MS = ABSENCE_RETIRE_AFTER_MS;
 
+/**
+ * JOBS-not-found-streak (29 Dec 2026): consecutive reads that answered "this board does not exist" before the source is
+ * called dead and its postings come off the site. Three, the same streak the freshness watchdog uses, so the product
+ * carries one threshold rather than two. Only 404 and 410 count (see `boardGone` in sync.ts): a throttle, a 5xx or an
+ * unparseable body resets the count, because those are conditions that may clear and three not-founds separated by
+ * them are not the same evidence.
+ */
+export const JOB_SOURCE_NOT_FOUND_DEAD_AFTER = 3;
+
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
 import { boardCursorOffset, boardPassCompletion, boardPassOf, formatBoardPass, publicationReadWhole, type BoardPassEnd } from "./boardCursor";
@@ -330,8 +339,13 @@ function storedLocationsOf(text: string): string[] | null {
  * The same holds for the place Ashby states in `address.postalAddress`: the stored country is the board's, not the
  * parser's, so a re-parse of the location label must not replace or clear it. Lever states the mode too, but not
  * the place, so only its mode is held.
+ *
+ * JOBS-workday-work-mode (#5730): Workday's reader derives the mode from the posting's own location label and its
+ * detail endpoint may source it further ("Remote Home-Based"), while `parseGreenhouseLocation` reads a label with
+ * no mode word as "onsite" - so the generic re-parse would rewrite a sourced Workday mode to onsite or unknown on
+ * every 304. The Workday row's mode belongs to its reader and detail endpoint, never to this re-parse.
  */
-const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever"]);
+const BOARD_STATES_MODE: ReadonlySet<string> = new Set(["ashby", "lever", "workday"]);
 /** Ashby states the country in `address.postalAddress`; its stored places are the board's, not the parser's. */
 const BOARD_STATES_PLACES: ReadonlySet<string> = new Set(["ashby"]);
 
@@ -755,11 +769,13 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
+          // JOBS-not-found-streak: a board that answered is not on a streak, whatever it answered before.
+          consecutiveNotFound: 0,
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
     },
-    async markFetchFailed(expected, now = new Date(), failure) {
+    async markFetchFailed(expected, now = new Date(), failure, boardGone = false) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         // OPS-dead-source-holds: a dead row is a person's judgement and a sweep may not undo it. The lock makes this
@@ -767,10 +783,30 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         // nothing, so the failure can never win the race. Before this guard, three rows marked dead at 09:0x read back
         // as `failing` at 11:22 with a failure string written after the mark.
         if (!locked || locked.status === "unverified" || locked.status === "dead") return;
+        // JOBS-not-found-streak: only a board that answered "no such board" advances the streak; any other failure
+        // resets it, so a throttle between two 404s cannot carry the streak forward.
+        const streak = boardGone ? (locked.consecutiveNotFound ?? 0) + 1 : 0;
+        if (streak >= JOB_SOURCE_NOT_FOUND_DEAD_AFTER) {
+          // The board is gone. Closing and the dead mark are one transaction on purpose: postings off the site with
+          // the source still sweepable would be half the rule, and a dead mark without the close would leave a person
+          // reading a page that lists roles nobody can apply to.
+          const open = await tx.select({ id: catalogJobs.id }).from(catalogJobs)
+            .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt)));
+          for (let start = 0; start < open.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+            await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+              .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt),
+                inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
+          }
+          await tx.update(companyJobSources).set({
+            status: "dead", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+          }).where(eq(companyJobSources.id, locked.id));
+          return;
+        }
         // Failure never changes successful freshness, jobs, count or validator.
         // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
-        await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
-          .where(eq(companyJobSources.id, locked.id));
+        await tx.update(companyJobSources).set({
+          status: "failing", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
       });
     },
     async noteFetchFailure(expected, failure, now = new Date()) {

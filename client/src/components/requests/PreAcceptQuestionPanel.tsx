@@ -1,8 +1,8 @@
 // CLARIFY-ui (D-475): pre-accept anonymous 1-question / 1-reply micro-clarification.
 // A verified referrer on the fence may ask one factual question (280 chars); the
 // seeker may send one reply (500 chars); both stay anonymous and no name, resume
-// or document unlocks. The switch PRE_ACCEPT_QUESTION_ENABLED stays false until
-// CLARIFY-release: with it off this renders nothing and makes no request.
+// or document unlocks. PRE_ACCEPT_QUESTION_ENABLED is true
+// (shared/preAcceptQuestion.ts); while it is false this renders nothing and makes no request.
 //
 // Plain goal-token elements only: this file avoids the goal primitive barrel,
 // so it stays outside the phase-3 goal boundary allow-list, and it never renders

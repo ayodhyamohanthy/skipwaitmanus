@@ -14,7 +14,7 @@
 // Every step asserts the page rendered and the journey reached its end state. The first break takes a screenshot,
 // attaches it to the test and fails - the run never carries on to a later step that would only report noise.
 import { expect } from "playwright/test";
-import type { Page, TestInfo } from "playwright/test";
+import type { Frame, Page, Request, TestInfo } from "playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -24,13 +24,22 @@ import { deviceRunMarker, sweepDeviceRun } from "../../scripts/deviceJourneyClea
 import { RESUME } from "../../scripts/live-qa-journeys.mjs";
 import {
   clearanceMeasurements, clearanceVerdict, closeKeyboard, controlClearance, focusWalk, nextStepReading, offlineNavigation,
-  pageAudit, performance, report, tapTargets, watchPerformance,
+  pageAudit, performance, recordFailures, report, tapTargets, watchPerformance,
 } from "./measure";
 import type { Measurement, MeasurementSet } from "./measure";
 import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, type NoShowExpectation } from "./noShowExpectation";
+import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
 const STEP_TIMEOUT = 45_000;
+
+/**
+ * The failed requests of the step now running, attached once per journey from `recordFailures(page)` and read by
+ * `step`, which is where a break is reported. The error line then names the request the browser saw fail, instead of
+ * only what the page said about it: on the ios-small send-ask break the page showed two error banners and named no
+ * request at all, and the artifact could not say whether the POST was never sent or sent and never answered.
+ */
+let failedRequests: ReturnType<typeof recordFailures> | null = null;
 
 /**
  * DEVICE-driver (owner, 24 Dec 2026): an HTTP call the journey makes as the signed-in browser must not run inside
@@ -137,6 +146,11 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
     await run();
   } catch (error) {
     await capture(page, info, name);
+    // What the browser saw fail during this step, read before anything else: a request that never answered and a
+    // request that answered 500 are different defects, and the page's own copy cannot tell them apart.
+    failedRequests?.stop();
+    const failed = failedRequests?.read() ?? [];
+    failedRequests = null;
     // The screenshot is the proof; this line is the diagnosis when the artifact is not to hand: what the device
     // actually showed at the break, and where it was.
     const seen = await page.locator("body").innerText({ timeout: 5_000 })
@@ -149,7 +163,8 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .map(meta => `${meta.getAttribute("name") ?? meta.getAttribute("property")}=${(meta.getAttribute("content") ?? "").slice(0, 40)}`)
       .slice(0, 4).join(" | ")).catch(() => "");
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
-      + ` [page build: ${build || "no commit meta on the page"}]`);
+      + ` [page build: ${build || "no commit meta on the page"}]`
+      + ` [failed requests: ${failed.map(entry => entry.value).join(" ; ")}]`);
   }
 }
 
@@ -173,6 +188,64 @@ async function signOut(page: Page): Promise<void> {
     } catch { /* no cache storage */ }
   }).catch(() => {});
   await page.context().clearCookies();
+}
+
+const REVIEWER_FORM_LABEL = "Review account email";
+const REVIEWER_FORM_ATTEMPTS = 3;
+const REVIEWER_FORM_RETRY_GAP_MS = 1_000;
+
+/**
+ * SUSPENDED-signin-ios-form: on the iPhone the suspended journey's navigation after signOut ended at the home page
+ * instead of /reviewer-sign-in (runs 51806660160 and 52049318795: the step failed at getByLabel('Review account email')
+ * with the device on https://skipwait.me/), while the same device signed in through the same form in the same run's
+ * ask-and-accept journey and /reviewer-sign-in answers 200 with its own shell. The product did not redirect; the
+ * navigation did not arrive. Open the form by waiting for the form itself, and when the page lands anywhere else or a
+ * redirect moved it, navigate again (bounded) before the journey fails. The redirect chain is named in the error so a
+ * product redirect still reads differently from an incomplete journey navigation.
+ */
+export async function openReviewerSignInForm(
+  page: Page,
+  { attempts = REVIEWER_FORM_ATTEMPTS, timeoutMs = STEP_TIMEOUT, gapMs = REVIEWER_FORM_RETRY_GAP_MS } = {},
+): Promise<void> {
+  const redirects: string[] = [];
+  const broken: string[] = [];
+  type ResponseLike = { status(): number; url(): string; headers(): Record<string, string> };
+  const onResponse = (response: ResponseLike) => {
+    const status = response.status();
+    if (status >= 300 && status < 400) {
+      redirects.push(`${status} ${new URL(response.url()).pathname} -> ${response.headers()["location"] ?? "no location"}`);
+    }
+    if (status >= 400) broken.push(`${status} ${new URL(response.url()).pathname}`);
+  };
+  page.on("response", onResponse as never);
+  try {
+    let lastError = "";
+    let landed = "";
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+        landed = page.url();
+        const pathname = new URL(landed).pathname.replace(/\/+$/, "") || "/";
+        // A redirect or a missed arrival cannot show the form on another path: retry at once rather than waiting out
+        // the whole form timeout on the wrong page.
+        if (pathname === "/reviewer-sign-in") {
+          // Wait for the form itself, not the document: it is client-rendered, so a document that answered is not proof.
+          const visible = await page.getByLabel(REVIEWER_FORM_LABEL)
+            .waitFor({ state: "visible", timeout: timeoutMs })
+            .then(() => true).catch(() => false);
+          if (visible) return;
+        }
+      } catch (error) {
+        lastError = (error as Error)?.message ?? String(error);
+      }
+      if (attempt < attempts) await page.waitForTimeout(gapMs);
+    }
+    throw new Error(`the reviewer sign-in form did not appear after ${attempts} attempts at /reviewer-sign-in (the device showed ${landed || page.url()})`
+      + `${lastError ? ` [last error: ${lastError.slice(0, 200)}]` : ""}`
+      + ` [redirects: ${redirects.join(" | ") || "none"}] [broken requests: ${broken.slice(0, 6).join(" | ") || "none"}]`);
+  } finally {
+    page.off("response", onResponse as never);
+  }
 }
 
 /** The same `/reviewer-sign-in` form a person uses (D-393 demo accounts), never an API shortcut. */
@@ -225,10 +298,125 @@ async function signIn(page: Page, role: "seeker" | "referrer"): Promise<void> {
   }
 }
 
+/**
+ * What the page held at the moment a click gave up, not what it held before the click.
+ *
+ * The two are not the same and the difference has cost this lane two days: a probe taken before the tap showed the
+ * sign-in button on top, enabled and pointer-events auto (run 51284223795), while Playwright's own hit test during the
+ * tap reported <main>, the next-step <section> and the lead paragraph intercepting for 30 s. Both can be true if the
+ * soft keyboard opens and moves the page between the measurement and the tap, so the payload has to come from the
+ * failure itself.
+ */
+async function clickPointReport(page: Page, name: string): Promise<string> {
+  return page.evaluate(label => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+      return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+    };
+    const matches = [...document.querySelectorAll("button")].filter(element => (element.textContent ?? "").trim() === label);
+    const view = window.visualViewport;
+    const buttons = matches.map((button, index) => {
+      const box = button.getBoundingClientRect();
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      const hit = document.elementFromPoint(x, y);
+      return `#${index} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} hit=${describe(hit)} self=${hit === button || button.contains(hit)}`;
+    });
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return (style.position === "fixed" || style.position === "sticky") && box.width > 20 && box.height > 20;
+    }).slice(0, 4).map(element => {
+      const box = element.getBoundingClientRect();
+      return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+    });
+    return `scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} visual=${view ? `${Math.round(view.width)}x${Math.round(view.height)} top=${Math.round(view.offsetTop)}` : "none"} active=${describe(document.activeElement)} buttons=${matches.length} [${buttons.join(" | ")}] overlays=[${overlays.join(" | ") || "none"}]`;
+  }, name).catch(() => "unreadable");
+}
+
+/**
+ * Why a row was not there: the difference between "not visible" and "not rendered" is the whole question when a queue
+ * link times out, and the two need different answers. Reports every anchor whose href contains the path, whether it
+ * exists at all, its box, its computed visibility and pointer-events, what the hit test finds at its centre, the fixed
+ * or sticky boxes that could be covering it, and the nearest list region's text.
+ */
+/**
+ * Whether a service worker answered the navigation, and out of which cache.
+ *
+ * The bounce has the shape of a service-worker navigation fallback: one document request for /jobs, a document born at
+ * "/", no /jobs document ever installing, /jobs' chunks requested and then dying, and the home shell with One Tap over
+ * it. This says whether that is what happened rather than leaving it as a shape: the controller at the moment of the
+ * reading, the registrations, the navigation timing's workerStart (non-zero only when a worker handled the navigation)
+ * and every cache key, with any cache entry that answers the /jobs URL.
+ */
+async function serviceWorkerReport(page: Page): Promise<string> {
+  return page.evaluate(async (jobsUrl: string) => {
+    const timing = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const worker = navigator.serviceWorker;
+    const controller = worker?.controller?.scriptURL ?? "none";
+    const registrations = worker ? await worker.getRegistrations().catch(() => []) : [];
+    const scopes = registrations.map(registration => registration.scope).slice(0, 3).join(",");
+    let cacheReport = "no cache api";
+    try {
+      const keys = await caches.keys();
+      const hits: string[] = [];
+      for (const key of keys) {
+        const cache = await caches.open(key);
+        for (const url of [jobsUrl, location.href]) {
+          const match = await cache.match(url).catch(() => undefined);
+          if (match) hits.push(`${key} answers ${new URL(match.url).pathname}`);
+        }
+      }
+      cacheReport = `caches=[${keys.join(",") || "none"}] entries=[${hits.join(" | ") || "none"}]`;
+    } catch (error) {
+      cacheReport = `cache unreadable (${(error as Error)?.message ?? error})`;
+    }
+    return `controller=${controller} registrations=${registrations.length} scopes=${scopes || "none"}`
+      + ` workerStart=${timing ? Math.round(timing.workerStart) : "no navigation entry"}`
+      + ` deliveryType=${timing?.deliveryType ?? "none"} at=${location.pathname} ${cacheReport}`;
+  }, `${ORIGIN}/jobs`).catch(() => "unreadable");
+}
+
+async function rowReport(page: Page, hrefPart: string): Promise<string> {
+  return page.evaluate((part: string) => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+      return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+    };
+    const anchors = [...document.querySelectorAll("a[href]")].filter(anchor => (anchor.getAttribute("href") ?? "").includes(part));
+    const rows = anchors.map((anchor, index) => {
+      const box = anchor.getBoundingClientRect();
+      const style = getComputedStyle(anchor as HTMLElement);
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      const hit = document.elementFromPoint(x, y);
+      return `#${index} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}`
+        + ` visibility=${style.visibility} display=${style.display} opacity=${style.opacity} pointerEvents=${style.pointerEvents}`
+        + ` hit=${describe(hit)} self=${hit === anchor || anchor.contains(hit)}`;
+    });
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return (style.position === "fixed" || style.position === "sticky") && box.width > 20 && box.height > 20;
+    }).slice(0, 4).map(element => {
+      const box = element.getBoundingClientRect();
+      return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+    });
+    const listRegion = [...document.querySelectorAll("main,ul,ol,[role=list],[role=main]")]
+      .map(element => ({ element, box: element.getBoundingClientRect() }))
+      .filter(entry => entry.box.width > 0 && entry.box.height > 0)
+      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+    const regionText = listRegion ? (listRegion.element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 220) : "no list region";
+    return `path=${location.pathname} anchors=${anchors.length} [${rows.join(" | ") || "none"}] overlays=[${overlays.join(" | ") || "none"}] scrollY=${Math.round(scrollY)} region="${regionText}"`;
+  }, hrefPart).catch(() => "unreadable");
+}
+
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
-  await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-  // The page is a client-rendered form: on a real device it can still be mounting when the navigation resolves.
-  await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+  await openReviewerSignInForm(page);
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
   await page.getByLabel("Password", { exact: true }).fill(password(role));
   // A real Android device keeps the soft keyboard open after the password is filled, and the click's hit test then
@@ -237,13 +425,33 @@ async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> 
   // submits through the form's own onSubmit and needs no hit test. The click stays as the fallback, after the
   // keyboard is put away, so a device whose Enter does not submit is still driven the way a person would.
   const home = role === "seeker" ? "/plans" : "/referrer-home";
+  // A sign-in that does not arrive has to say where it went instead: on 24 Dec the referrer sign-in timed out on
+  // waitForURL with nothing recorded, so the next run would have been another guess.
+  const whereItLanded = async () => {
+    const state = await page.evaluate(() => ({
+      headings: [...document.querySelectorAll("h1,h2")].map(heading => (heading.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 3),
+      inputs: document.querySelectorAll("input").length,
+      ready: document.readyState,
+    })).catch(() => null);
+    return `${page.url()} headings=[${state?.headings.join(" | ") || "none"}] inputs=${state?.inputs ?? "?"} ready=${state?.ready ?? "?"}`;
+  };
   const arrived = (timeout: number) => page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout })
     .then(() => true).catch(() => false);
   await page.getByLabel("Password", { exact: true }).press("Enter");
   if (!(await arrived(8_000))) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
-    await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
-    await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    try {
+      await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+    } catch (error) {
+      // A capture on the way out costs nothing when the click works and answers everything when it does not.
+      const atFailure = await clickPointReport(page, "Sign in to review");
+      throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+    }
+    try {
+      await page.waitForURL(url => url.origin === ORIGIN && url.pathname === home, { timeout: STEP_TIMEOUT });
+    } catch (error) {
+      throw new Error(`${(error as Error)?.message ?? error} [the ${role} sign-in landed on: ${await whereItLanded()}]`);
+    }
   }
   await expect(page.locator("main").first()).toBeVisible({ timeout: STEP_TIMEOUT });
 }
@@ -264,6 +472,43 @@ async function verifyRoleIdentity(page: Page, role: "seeker" | "referrer", expec
  * asserted the ready form (job link, reasons, resume and cost for the seeker; the accept group for the
  * referrer); a loading, empty, failed or offline screen cannot prove absence.
  */
+/**
+ * What a radio or checkbox is doing when Playwright cannot check it. The Android accept step times out on a radio whose
+ * locator resolves, which on a real device means the input is covered, disabled, visually replaced by a custom control,
+ * or outside the scrollable area - four causes and four fixes, so the payload names which.
+ */
+async function controlReport(page: Page, label: string): Promise<string> {
+  return page.evaluate(wanted => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element as HTMLElement);
+      const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      return `${element.tagName.toLowerCase()} "${text}" ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)} pos=${style.position} vis=${style.visibility} opacity=${style.opacity}`;
+    };
+    const inputs = [...document.querySelectorAll('input[type="radio"],input[type="checkbox"]')] as HTMLInputElement[];
+    const named = inputs.filter(input => {
+      const labelText = (input.closest("label")?.textContent ?? input.getAttribute("aria-label") ?? "").trim();
+      return !wanted || labelText.includes(wanted);
+    });
+    const input = named[0] ?? null;
+    if (!input) return `no input matching "${wanted}"; inputs on the page=${inputs.length}`;
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    const centre = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const hit = document.elementFromPoint(centre.x, centre.y);
+    const labelElement = input.closest("label");
+    const labelBox = labelElement?.getBoundingClientRect();
+    const labelHit = labelBox ? document.elementFromPoint(Math.round(labelBox.x + labelBox.width / 2), Math.round(labelBox.y + labelBox.height / 2)) : null;
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const s = getComputedStyle(element);
+      const b = element.getBoundingClientRect();
+      return (s.position === "fixed" || s.position === "sticky") && b.width > 20 && b.height > 20;
+    }).slice(0, 3).map(element => describe(element));
+    return `input=${describe(input)} disabled=${input.disabled} checked=${input.checked} display=${style.display} appearance=${style.appearance} pointerEvents=${style.pointerEvents} hitAtCentre=${describe(hit)} hitIsInput=${hit === input || input.contains(hit)} label=${labelElement ? describe(labelElement) : "none"} labelHit=${describe(labelHit)} labelHitIsLabel=${Boolean(labelHit && labelElement && (labelHit === labelElement || labelElement.contains(labelHit)))} scrollY=${Math.round(scrollY)} viewport=${innerWidth}x${innerHeight} overlays=[${overlays.join(" | ") || "none"}]`;
+  }, label).catch(() => "unreadable");
+}
+
 async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expectation: NoShowExpectation, ready: boolean): Promise<void> {
   const online = await page.evaluate(() => navigator.onLine).catch(() => false);
   const visible = await page.getByTestId(`no-show-consequence-${role}`).isVisible().catch(() => false);
@@ -271,7 +516,120 @@ async function checkNoShowWarning(page: Page, role: "seeker" | "referrer", expec
   if (!verdict.ok) throw new Error(`${role} no-show warning: ${verdict.reason}`);
 }
 
+/**
+ * Issue #5446 (SEARCH-universal, D-1217): the /explore search field. Production builds with
+ * VITE_COMPANY_TYPEAHEAD=true render a role="combobox" input whose accessible name is "Job title, company or job
+ * link" (type="text", no searchbox role), while the non-typeahead build keeps the searchbox and type="search"
+ * input. Ask for the combobox by its accessible name first and keep the other two as fallbacks; the old
+ * placeholder-only regex (/job title, a company/i) matched neither build, so every real-device run read
+ * search.field=absent and the search step never ran.
+ */
+export function exploreSearchField(page: Page) {
+  return page.getByRole("combobox", { name: /job title, company or job link/i })
+    .or(page.getByRole("searchbox"))
+    .or(page.locator('input[type="search"]')).first();
+}
+
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
+
+/**
+ * QA-device-access-isolated (owner, 28 Dec 2026): the in-page figure for /api/company-referrals/access is 2.5-2.9 s on
+ * both platforms, but it is taken on a screen that fires 79-145 requests, so on its own it cannot say whether the
+ * endpoint is slow or the call is fifteenth in a queue. This reads the same endpoint twice from the page's own context -
+ * the device session's cookie jar, nothing else in flight - and records the durations beside the resource-timing entries
+ * the page itself recorded, so the isolated figure and the in-page figure sit next to each other without arithmetic.
+ * The status is recorded too: a 401 or 403 read is the gate answering, not the work, and must never be reported as a
+ * fast endpoint.
+ */
+async function isolatedAccessRead(page: Page): Promise<Measurement[]> {
+  const isolated = await page.evaluate(async () => {
+    const once = async () => {
+      const started = performance.now();
+      const response = await fetch("/api/company-referrals/access", { credentials: "include", cache: "no-store" });
+      const body = await response.text();
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: body.length,
+        timing: response.headers.get("server-timing") ?? "no server-timing header",
+      };
+    };
+    const first = await once();
+    const second = await once();
+    // The shape main asked for once the named Server-Timing marks are live: the same route with the two sections the
+    // page normally asks for, so the marks say which part of the route carries the time. Read once, and read the header
+    // rather than the clock: the marks are the server's own account of where the time went.
+    const searchInbox = await (async () => {
+      const started = performance.now();
+      const response = await fetch("/api/company-referrals/access?referrerSearch=1&inbox=1", { credentials: "include", cache: "no-store" });
+      const body = await response.text();
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: body.length,
+        timing: response.headers.get("server-timing") ?? "no server-timing header",
+      };
+    })();
+    const inPage = performance.getEntriesByType("resource")
+      .filter(entry => entry.name.includes("/api/company-referrals/access"))
+      .map(entry => Math.round(entry.duration));
+    return { first, second, searchInbox, inPage };
+  });
+  return [
+    { name: "isolated_ms", value: `${isolated.first.ms} ms (${isolated.first.status}, ${isolated.first.bytes} bytes)` },
+    { name: "isolated_warm_ms", value: `${isolated.second.ms} ms (${isolated.second.status}, ${isolated.second.bytes} bytes)` },
+    { name: "isolated_server_timing", value: isolated.first.timing },
+    { name: "search_inbox_ms", value: `${isolated.searchInbox.ms} ms (${isolated.searchInbox.status}, ${isolated.searchInbox.bytes} bytes)` },
+    { name: "search_inbox_server_timing", value: isolated.searchInbox.timing },
+    { name: "in_page_ms", value: isolated.inPage.length ? isolated.inPage.join(", ") : "no resource entry for the call" },
+  ];
+}
+
+/**
+ * The route recorder, installed into every document this step touches and into the one it navigates to.
+ *
+ * The WebKit lane read all 34 preloaded chunks and found nothing in the /jobs page that produces a document at "/",
+ * and the cancelled imports rule out an unmount. That leaves a browser-level return to the previous history entry, or a
+ * navigation the harness made. This says which: every history call, every popstate, and a pagehide snapshot carrying the
+ * navigation type ("navigate", "reload", "back_forward") and the history length. sessionStorage survives a same-origin
+ * navigation, so the record written by the /jobs document is still readable from the home document afterwards.
+ */
+const NAV_LOG_KEY = "sw-nav-log";
+const NAV_RECORDER = () => {
+  const KEY = "sw-nav-log";
+  const target = window as unknown as { __swNavRecorder?: boolean };
+  if (target.__swNavRecorder) return;
+  target.__swNavRecorder = true;
+  const write = (entry: Record<string, unknown>) => {
+    try {
+      const prior = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Record<string, unknown>[];
+      prior.push({ ms: Math.round(performance.now()), ...entry });
+      sessionStorage.setItem(KEY, JSON.stringify(prior.slice(-40)));
+    } catch {
+      /* a recorder that cannot write never hides the failure it was installed for */
+    }
+  };
+  const navigation = () => {
+    const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    return entry?.type ?? "none";
+  };
+  const snapshot = (event: string) => write({ event, path: location.pathname, navType: navigation(), historyLength: history.length });
+  for (const name of ["pushState", "replaceState", "back", "go"] as const) {
+    const original = (history as unknown as Record<string, unknown>)[name];
+    if (typeof original !== "function") continue;
+    (history as unknown as Record<string, unknown>)[name] = function (this: History, ...args: unknown[]) {
+      write({ call: `history.${name}`, args: args.map(value => String(value).slice(0, 40)), at: location.pathname });
+      return (original as (...rest: unknown[]) => unknown).apply(this, args);
+    };
+  }
+  addEventListener("pagehide", () => snapshot("pagehide"));
+  addEventListener("popstate", () => snapshot("popstate"));
+  // No unload listener: the app's Permissions-Policy forbids unload handlers, so registering one logged
+  // "Permissions policy violation: unload is not allowed in this document" on every document this init script touched -
+  // two console errors on /landed, which failed a step for a reason the recorder caused. pagehide is the event that
+  // carries the navigation type and it is already recorded above.
+  snapshot("installed");
+};
 
 /**
  * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
@@ -310,6 +668,67 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+    failedRequests = recordFailures(page);
+    // A standing capture, not a one-off probe. The /jobs bounce is intermittent - five passes on two devices did not
+    // reproduce it, cold, warm or in a fresh tab, even with the deploy moving under the run - so the cheapest way to
+    // catch it is to record the route on every run and read it when it happens, instead of trying to provoke it. Each
+    // pass records the document response's status, resolved URL, both snapshot headers, the path the document installed
+    // at, the build and whether a Filters control is there; a pass that could not run records not-run and why.
+    // A bounce here is recorded, not thrown: this is the reading, and the journey's own step below still fails on it.
+    await step(page, info, "jobs-route-probe", async () => {
+      // Every pass records something, including the passes that could not run: a pass that did not run and a pass that
+      // passed must not look the same in the table.
+      const notRun = (label: string, reason: string) => {
+        measured.taken.push({ name: `jobs-route.${label}`, value: `not-run reason=${reason}` });
+      };
+      const readRoute = async (
+        target: Page,
+        label: string,
+        navigate: () => Promise<{ status(): number; url(): string; headers(): Record<string, string> } | null>,
+      ) => {
+        const response = await navigate();
+        const headers = response?.headers() ?? {};
+        const view = await target.evaluate(() => ({
+          path: location.pathname,
+          commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
+          filters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
+        })).catch(() => ({ path: "unreadable", commit: "", filters: false }));
+        const line = `status=${response?.status() ?? 0} url=${response?.url() ?? "none"}`
+          + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+          + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`
+          + ` path=${view.path} commit=${view.commit.slice(0, 12) || "none"} filters=${view.filters}`;
+        measured.taken.push({ name: `jobs-route.${label}`, value: line });
+        await target.screenshot({ path: info.outputPath(`jobs-route-${label}.png`), fullPage: false, timeout: 20_000 }).catch(() => null);
+        return line;
+      };
+      // 1. Cold: the first navigation this session makes, before any cookie or cache the journey would leave behind.
+      try {
+        await readRoute(page, "cold_first_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("cold_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
+      // 2. Warm: home first, then /jobs in the same tab - the shape that has bounced twice.
+      try {
+        await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await readRoute(page, "warm_second_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("warm_second_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
+      // 3. Fresh tab, same profile: if the warm pass bounces and this one does not, the effect belongs to the tab.
+      const tab = await page.context().newPage().catch(() => null);
+      if (!tab) {
+        notRun("fresh_tab_first_navigation", "the provider did not open a second page");
+      } else {
+        try {
+          await readRoute(tab, "fresh_tab_first_navigation", () => tab.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+        } catch (error) {
+          notRun("fresh_tab_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+        } finally {
+          await tab.close().catch(() => {});
+        }
+      }
+    });
+
 
     // Before anything else: which build is this device looking at? EXPECTED_PAGE_COMMIT gates the run when set, so a
     // reading can never be taken on a preview build and reported as production.
@@ -326,6 +745,250 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       }
     });
 
+    // PERF-jobs-filters-sheet (29 Dec 2026, PR #6770): the catalogue's mobile filter sheet became a module loaded on
+    // tap, so Radix leaves the /jobs first-load graph. That is invisible when it works and very visible when it does
+    // not, and no headless instrument can say whether a real device kept the focus trap, the scroll lock and the focus
+    // return. A step rather than a collect: a regression here has to fail the run, not land in the unverified list.
+    // Written to pass on both implementations - Radix's Dialog.Trigger before the change and onCloseAutoFocus after it -
+    // so a red here means a regression rather than a build that does not carry the change.
+    if (!failure) {
+      await step(page, info, "jobs-filters-sheet", async () => {
+        let pageErrors = 0;
+        const onPageError = () => { pageErrors++; };
+        page.on("pageerror", onPageError);
+        // What the app did to the route, recorded from inside the page and from the runner at the same time: the code
+        // read found nothing in /jobs that moves the route to "/", so the next reading has to come from the browser -
+        // a history call, a document navigation, a browser back, or a navigation this runner made.
+        const navEvidence = { started: Date.now(), events: [] as string[], documents: [] as string[] };
+        const stamp = () => `${Date.now() - navEvidence.started}ms`;
+        const onNavigated = (frame: Frame) => {
+          if (frame === page.mainFrame()) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
+        };
+        const onDocument = (request: Request) => {
+          if (request.resourceType() === "document" && Date.now() - navEvidence.started <= 3_000) {
+            navEvidence.documents.push(`${stamp()} document ${request.method()} ${request.url()}`);
+          }
+        };
+        const onDocumentFailed = (request: Request) => {
+          if (request.resourceType() === "document") {
+            navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
+          }
+        };
+        // The document response itself, with the two headers that name what answered it. A Pages function that falls
+        // back to the not-found shell answers without x-skipwait-snapshot; the fix being built tags that shell with
+        // x-skipwait-snapshot-fallback and which trigger fired, so a bounce names its own cause with no container logs.
+        const onDocumentResponse = (response: Response) => {
+          if (response.request().resourceType() !== "document") return;
+          const headers = response.headers();
+          navEvidence.documents.push(`${stamp()} response ${response.status()} ${response.url()}`
+            + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+            + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
+        };
+        page.on("framenavigated", onNavigated);
+        page.on("request", onDocument);
+        page.on("requestfailed", onDocumentFailed);
+        page.on("response", onDocumentResponse);
+        await page.addInitScript(NAV_RECORDER).catch(() => {});
+        await page.evaluate(NAV_RECORDER).catch(() => {});
+        // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
+        const signedInFlag = await page.evaluate(() => {
+          try { return localStorage.getItem("sw-signed-in") ?? "absent"; } catch { return "unreadable"; }
+        }).catch(() => "unreadable");
+        measured.taken.push({ name: "jobs-filters.signed_in_flag", value: signedInFlag });
+        try {
+          const landing = await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          // What the server answered for /jobs, recorded before anything else can move the page: the iOS session on run
+          // 52515255685 ended up on "/" with the home page rendered, and whether that was the server, the router or a
+          // client redirect cannot be told from a URL read after the fact. These three say which, and they cost nothing
+          // when the step passes.
+          const landingState = {
+            status: landing?.status() ?? 0,
+            url: landing?.url() ?? "",
+            snapshot: (landing?.headers()["x-skipwait-snapshot"] ?? "").trim(),
+          };
+          measured.taken.push(
+            { name: "jobs-filters.landing_status", value: landingState.status },
+            { name: "jobs-filters.landing_url", value: landingState.url || "no url" },
+            { name: "jobs-filters.landing_snapshot", value: landingState.snapshot || "none" },
+          );
+          // The control is found by what it does rather than by its label: Radix's Trigger sets aria-haspopup="dialog"
+          // before #6770 and the plain button sets it after, while the accessible name carries an active-filter badge
+          // ("Filters 2") that a strict name match would miss. The label and text are fallbacks, and a miss reports the
+          // candidates the page actually had instead of costing another device round trip to find out.
+          const filters = page.locator('[aria-haspopup="dialog"]').first()
+            .or(page.getByRole("button", { name: /filter/i }).first())
+            .or(page.getByText(/^Filters$/).first());
+          const found = await filters.waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false);
+          if (!found) {
+            const candidates = await page.evaluate(() => Array.from(document.querySelectorAll("button,a,[role=button],[aria-haspopup]")).map(node => {
+              const box = node.getBoundingClientRect();
+              return {
+                tag: node.tagName.toLowerCase(),
+                role: node.getAttribute("role"),
+                ha: node.getAttribute("aria-haspopup"),
+                label: (node.getAttribute("aria-label") || node.textContent || "").trim().slice(0, 24),
+                box: `${Math.round(box.width)}x${Math.round(box.height)}`,
+              };
+            }).filter(candidate => candidate.box !== "0x0"));
+            // The route left before the sheet could be measured: the app is not on /jobs at all. On iOS Safari this is
+            // the known WebKit bounce (seen twice, on the second navigation in the session, both times about 1.8 s into
+            // boot with the home hero and the Google sign-in sheet), and it is not a deploy regression. The step still
+            // fails - an iOS reading does not exist while it lasts - but the line says which of the two it is, so a
+            // post-deploy run is not read as a bad deploy.
+            const navLog = await page.evaluate(key => {
+              try { return sessionStorage.getItem(key) ?? "[]"; } catch { return "unreadable"; }
+            }, NAV_LOG_KEY).catch(() => "unreadable");
+            measured.taken.push(
+              { name: "jobs-filters.nav_log", value: navLog.slice(0, 900) },
+              { name: "jobs-filters.framenavigated", value: navEvidence.events.join(" ; ").slice(0, 600) || "none" },
+              { name: "jobs-filters.document_requests", value: navEvidence.documents.join(" ; ").slice(0, 600) || "none" },
+            );
+            const serviceWorker = await serviceWorkerReport(page);
+            measured.taken.push({ name: "jobs-filters.service_worker", value: serviceWorker });
+            const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
+            if (leftTheRoute) {
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
+            }
+            throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
+          }
+          const handle = await filters.elementHandle();
+          const closedState = handle
+            ? await handle.evaluate(node => ({ ha: node.getAttribute("aria-haspopup"), expanded: node.getAttribute("aria-expanded") }))
+            : { ha: null, expanded: null };
+          measured.taken.push(
+            { name: "jobs-filters.aria_haspopup", value: closedState.ha ?? "absent" },
+            { name: "jobs-filters.aria_expanded_closed", value: closedState.expanded ?? "absent" },
+          );
+          const closedShot = await page.screenshot({ path: info.outputPath("jobs-filters-closed.png"), fullPage: false, timeout: 20_000 })
+            .catch(() => null);
+          if (closedShot) await info.attach("jobs-filters-closed", { body: closedShot, contentType: "image/png" });
+
+          await filters.click({ timeout: STEP_TIMEOUT });
+          // CSS and text selectors, not the role engine: the provider's CDP proxy is slow to answer role queries, and the
+          // first version of this step timed out on one on both devices while the control was visibly on the page.
+          // aria-modal narrows it to the sheet: the cookie banner is also role=dialog on this page, with no box and no
+          // aria-modal, and matching it first is how this step would report a closed sheet that never closed.
+          const sheet = page.locator('[role="dialog"][aria-modal="true"]').first();
+          await sheet.waitFor({ state: "visible", timeout: 30_000 });
+          const openShot = await page.screenshot({ path: info.outputPath("jobs-filters-open.png"), fullPage: false, timeout: 20_000 })
+            .catch(() => null);
+          if (openShot) await info.attach("jobs-filters-open", { body: openShot, contentType: "image/png" });
+
+          const expandedOpen = handle ? await handle.evaluate(node => node.getAttribute("aria-expanded")) : null;
+          // Every control the sheet offers, by role, with the box the device actually renders: a control under 44pt that
+          // cannot be tapped is the same as a missing one on a phone.
+          const controls = await sheet.evaluate(root => {
+            const nodes = Array.from(root.querySelectorAll("button,[role=combobox],input[type=checkbox],[role=checkbox],select"));
+            return nodes.map(node => {
+              // A checkbox input is 16px by design; what a thumb hits is the label or row around it, so that box is the
+              // one measured. Otherwise every checkbox on every page would read as a touch-target failure.
+              const target = node.matches("input[type=checkbox],[role=checkbox]")
+                ? (node.closest("label") ?? node.parentElement ?? node)
+                : node;
+              const box = target.getBoundingClientRect();
+              return {
+                label: (node.getAttribute("aria-label") || node.textContent || node.getAttribute("name") || "").trim().slice(0, 32),
+                role: node.getAttribute("role") || node.tagName.toLowerCase(),
+                w: Math.round(box.width), h: Math.round(box.height),
+                visible: box.width > 0 && box.height > 0,
+              };
+            });
+          });
+          const visible = controls.filter(control => control.visible);
+          const small = visible.filter(control => control.w < 44 || control.h < 44);
+          measured.taken.push(
+            { name: "jobs-filters.aria_expanded_open", value: expandedOpen ?? "absent" },
+            { name: "jobs-filters.controls_visible", value: visible.length },
+            { name: "jobs-filters.controls_under_44", value: small.length, detail: small.map(c => `${c.label} ${c.w}x${c.h}`).join(" | ") || undefined },
+          );
+
+          // The scroll lock: try to move the background and see whether it moves.
+          const lockedState = await page.evaluate(() => {
+            const before = window.scrollY;
+            window.scrollTo(0, 600);
+            return {
+              before,
+              after: window.scrollY,
+              bodyOverflow: getComputedStyle(document.body).overflow,
+              htmlOverflow: getComputedStyle(document.documentElement).overflow,
+              locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
+            };
+          });
+          measured.taken.push(
+            { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
+            { name: "jobs-filters.scroll_lock_body_overflow", value: lockedState.bodyOverflow },
+            { name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" },
+          );
+
+          // Keyboard traversal, recorded as a trail rather than a boolean. On a real iPhone Tab only moves focus when
+          // Full Keyboard Access is on, so "focus never moved" is recorded as unmeasurable, never as a pass.
+          const trail: string[] = [];
+          for (let press = 0; press < 8; press += 1) {
+            await page.keyboard.press("Tab").catch(() => {});
+            const where = await page.evaluate(() => {
+              const active = document.activeElement as HTMLElement | null;
+              if (!active) return { label: "none", inSheet: false };
+              const dialog = active.closest('[role="dialog"]');
+              return {
+                label: `${active.tagName.toLowerCase()}${active.getAttribute("aria-label") ? `[${active.getAttribute("aria-label")}]` : ""}:${(active.textContent || "").trim().slice(0, 20)}`,
+                inSheet: Boolean(dialog),
+              };
+            });
+            trail.push(`${where.inSheet ? "in" : "out"}:${where.label}`);
+          }
+          const moved = new Set(trail.map(stepLabel => stepLabel.split(":").slice(1).join(":"))).size > 1;
+          const escaped = trail.filter(entry => entry.startsWith("out:")).length;
+          measured.taken.push(
+            { name: "jobs-filters.tab_trail", value: trail.join(" > ") },
+            { name: "jobs-filters.tab_focus_moved", value: moved ? "yes" : "no" },
+            { name: "jobs-filters.tab_outside_sheet", value: escaped },
+          );
+          if (!moved) measured.unverified.push("jobs-filters: keyboard traversal did not move focus on this device (Full Keyboard Access off), so the focus trap is unverified here");
+
+          await sheet.locator("button", { hasText: /Close filters/i }).first().click({ timeout: STEP_TIMEOUT });
+          await sheet.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
+          const closedAfter = await page.evaluate(() => {
+            const active = document.activeElement as HTMLElement | null;
+            const before = window.scrollY;
+            window.scrollTo(0, 600);
+            const moved = window.scrollY;
+            window.scrollTo(0, before);
+            return {
+              dialogGone: document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0,
+              focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
+              focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
+              scrollMoved: moved > 0,
+              bodyOverflow: getComputedStyle(document.body).overflow,
+            };
+          });
+          const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded")).catch(() => null);
+          measured.taken.push(
+            { name: "jobs-filters.dialog_closed", value: closedAfter.dialogGone ? "yes" : "no" },
+            { name: "jobs-filters.focus_after_close", value: closedAfter.focusLabel },
+            { name: "jobs-filters.focus_returned_to_filters", value: closedAfter.focusIsFilters ? "yes" : "no" },
+            { name: "jobs-filters.aria_expanded_after_close", value: expandedClosed ?? "absent" },
+            { name: "jobs-filters.scroll_restored", value: closedAfter.scrollMoved ? "yes" : "no" },
+            { name: "jobs-filters.page_errors", value: pageErrors },
+          );
+
+          const problems: string[] = [];
+          if (!closedAfter.dialogGone) problems.push("the sheet did not close");
+          if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
+          if (!closedAfter.scrollMoved) problems.push("the page could not scroll after the sheet closed, so the lock was not released");
+          if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
+          if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
+          if (pageErrors > 0) problems.push(`${pageErrors} page error(s)`);
+          if (problems.length) throw new Error(`jobs filters sheet: ${problems.join("; ")}`);
+        } finally {
+          page.off("pageerror", onPageError);
+          page.off("framenavigated", onNavigated);
+          page.off("request", onDocument);
+          page.off("requestfailed", onDocumentFailed);
+          page.off("response", onDocumentResponse);
+        }
+      });
+    }
+
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
       await verifyRoleIdentity(page, "seeker", expectation);
@@ -338,9 +1001,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "seeker-landed", async () => {
       let pageErrors = 0;
       let consoleErrors = 0;
-      const onPageError = () => { pageErrors++; };
-      const onConsole = (message: { type(): string }) => {
-        if (message.type() === "error") consoleErrors++;
+      // Verbatim, because "2 console errors" is a count and the two lines are the diagnosis.
+      const consoleText: string[] = [];
+      const pageErrorText: string[] = [];
+      const onPageError = (error: Error) => {
+        pageErrors++;
+        if (pageErrorText.length < 3) pageErrorText.push(`${error?.message ?? error}`.slice(0, 160));
+      };
+      const onConsole = (message: { type(): string; text(): string; location(): { url?: string; lineNumber?: number } }) => {
+        if (message.type() !== "error") return;
+        consoleErrors++;
+        if (consoleText.length < 3) {
+          const where = message.location();
+          consoleText.push(`${message.text().slice(0, 160)} @${where?.url ? new URL(where.url).pathname : "unknown"}:${where?.lineNumber ?? "?"}`);
+        }
       };
       page.on("pageerror", onPageError);
       page.on("console", onConsole);
@@ -365,7 +1039,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           { name: "landed.console_errors", value: consoleErrors },
         );
         if (path !== "/landed" || !(width > 0 && height > 0 && overflow === 0) || pageErrors || consoleErrors) {
-          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`);
+          throw new Error(`/landed: route matched=${path === "/landed"}, ${width}x${height}, ${overflow}px overflow, ${pageErrors} page errors, ${consoleErrors} console errors`
+            + ` [console: ${consoleText.join(" | ") || "none"}] [page errors: ${pageErrorText.join(" | ") || "none"}]`);
         }
       } finally {
         page.off("pageerror", onPageError);
@@ -388,8 +1063,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // Run 51295190412 landed on /explore with an empty search field and no results: the query in the URL did not
       // survive the page's own render, and the journey then waited 30 seconds for a row that was never going to mount.
       // So the search is typed the way a person types it, and the field is read back before the result is expected.
-      const searchField = page.getByPlaceholder(/job title, a company/i).or(page.getByRole("searchbox"))
-        .or(page.locator('input[type="search"]')).first();
+      const searchField = exploreSearchField(page);
       const fieldUp = await searchField.isVisible({ timeout: 15_000 }).catch(() => false);
       measured.taken.push({ name: "search.field", value: fieldUp ? "visible" : "absent" });
       for (const attempt of fieldUp ? [1, 2] : []) {
@@ -402,6 +1076,39 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: `search.attempt_${attempt}`, value: `field=${held || "empty"} url_q=${query ?? "none"}` });
         if (held.trim() || query) break;
       }
+      // The /explore capture is the evidence for how the route looks: on 28 Dec 2026 it rendered with its
+      // utility classes unapplied (h1 at 16px, buttons at zero padding, the nav overlapping the content) while every
+      // journey step still passed, because a journey asserts what it taps, not how the page looks. The image cannot be
+      // argued with, and the three numbers beside it are what turn the image into a finding rather than an impression.
+      // A capture that cannot be taken is recorded as such rather than failing the journey: the layout numbers below
+      // still say whether the page was styled, and a red run over a screenshot tool would hide the journey's result.
+      let exploreShotState = "captured";
+      try {
+        const exploreShot = await page.screenshot({ path: info.outputPath("explore.png"), fullPage: true, timeout: 20_000 })
+          .catch(() => page.screenshot({ path: info.outputPath("explore-viewport.png"), fullPage: false, timeout: 20_000 }));
+        await info.attach("explore", { body: exploreShot, contentType: "image/png" });
+      } catch {
+        exploreShotState = "unavailable";
+      }
+      const exploreLayout = await page.evaluate(() => {
+        const heading = document.querySelector("h1");
+        const button = Array.from(document.querySelectorAll("button"))
+          .find((candidate) => candidate.offsetParent !== null);
+        return {
+          path: location.pathname,
+          h1Px: heading ? Number.parseFloat(getComputedStyle(heading).fontSize) : null,
+          buttonPadding: button ? getComputedStyle(button).padding : null,
+          sheets: document.styleSheets.length,
+        };
+      });
+      measured.taken.push(
+        { name: "explore.path", value: exploreLayout.path },
+        { name: "explore.layout_h1_px", value: exploreLayout.h1Px ?? "none" },
+        { name: "explore.layout_button_padding", value: exploreLayout.buttonPadding ?? "none" },
+        { name: "explore.layout_stylesheets", value: exploreLayout.sheets },
+        { name: "explore.layout_screenshot", value: exploreShotState },
+      );
+
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
@@ -429,6 +1136,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     });
     await collect("explore", () => performance(page));
     await collect("explore", () => tapTargets(page, minimumTarget));
+    // The isolated read of the call that is slowest in-page on every screen, taken here because the device is signed in
+    // and nothing else on this step is in flight.
+    await collect("access", () => isolatedAccessRead(page));
 
     await step(page, info, "send-ask", async () => {
       // The sheet's "Request a referral" already opens the composer, so the company page's own button is only needed when
@@ -492,7 +1202,20 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
       measured.taken.push(...clearanceMeasurements("ask.send_keyboard_closed", await controlClearance(page, "Send referral request")));
       sendTapped = true;
-      await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      // Every device in the full run stopped at or just after this button: Android times out clicking it, ios-small
+      // waits 45 s for a response that never comes, ios-large gets through. The payload is captured on the way out, the
+      // same way the sign-in capture is, so the next run says which of those it is.
+      // A person taps Send with the keyboard up; the automation needs the layout to hold still first. The sign-in form
+      // learned the same lesson (#5199): blur the focused field, let the keyboard go, then act. The capture below stays,
+      // because making the click work must not hide the layout problem it was found in (issue #5219).
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+      await page.waitForTimeout(400);
+      try {
+        await page.getByRole("button", { name: "Send referral request", exact: true }).click();
+      } catch (error) {
+        const atFailure = await clickPointReport(page, "Send referral request");
+        throw new Error(`${(error as Error)?.message ?? error} [at the failure: ${atFailure}]`);
+      }
       const response = await sent;
       const body = await response.json().catch(() => null);
       if (![200, 201].includes(response.status()) || !Number.isSafeInteger(body?.requestId)) {
@@ -501,11 +1224,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       requestId = body.requestId as number;
       coverageStatus = typeof body?.coverageStatus === "string" ? body.coverageStatus : "unknown";
       measured.taken.push({ name: "ask.coverage_status", value: coverageStatus });
-      // The send's own proof is the 201 with a request id, read above. The confirmation is a heading on the desktop flow
-      // and not on the phone's (run 51286994802 spent a referral, created the request, and landed back on /explore), so
-      // the heading is reported rather than required - asserting it would fail a send that worked.
-      const confirmation = page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true });
-      measured.taken.push({ name: "ask.confirmation_heading", value: (await confirmation.isVisible({ timeout: 5_000 }).catch(() => false)) ? "visible" : "absent" });
+      // The visible confirmation, not a heading: after a successful send the phone's Explore drawer keeps the sent
+      // view open and renders "Referral request sent to <company>." as a <p> inside its role="status" region
+      // (AskDrawer), beside its shorter dialog title "Referral request sent"; the desktop /ask page renders the same
+      // sentence as an <h1> inside its role="status" region (Ask.tsx). Measure the sentence where both flows render
+      // it, and require it: the locator must match what the rendered page fulfils (D-2115), and a 201 whose sent view
+      // never appears is a real break. So `absent` means the sent view never showed the confirmation within 5 s.
+      const confirmation = page.getByRole("status").getByText("Referral request sent to Wipro.", { exact: true }).first();
+      const confirmationVisible = await confirmation.waitFor({ state: "visible", timeout: 5_000 }).then(() => true).catch(() => false);
+      measured.taken.push({ name: "ask.confirmation", value: confirmationVisible ? "visible" : "absent" });
+      if (!confirmationVisible) {
+        throw new Error("the send answered 201 with a request id, but the sent view never showed \"Referral request sent to Wipro.\" in its status region within 5 s");
+      }
     });
 
     // The composer's own numbers, taken before the send navigates away from it.
@@ -530,6 +1260,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: "invite.refusal_status", value: String(refusal.status) });
         measured.taken.push({ name: "invite.refusal_error", value: refusal.error });
         measured.taken.push({ name: "invite.skipped", value: "ask_covered" });
+        // From the branch: the refusal is also why this row has no landing reading, which is a row, not a break.
+        measured.taken.push({ name: "invite.token_in_url", value: "no reading" });
+        measured.unverified.push("invite link landing: the mint was refused, so there was no link to land on");
         if (refusal.status !== 409 || refusal.error !== "ask_not_waiting") {
           throw new Error(`a covered ask must refuse a link with 409 ask_not_waiting, and this one answered ${refusal.status} ${refusal.error}`);
         }
@@ -560,10 +1293,76 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
+      // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
+      // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
+      // stale page-load prefetch has - and the card is read twice: immediately, and again after a three-second settle,
+      // so a loading state that resolves to a number can never be reported as a guard that holds.
+      // Two things that run taught, both encoded here: the route is registered on the CONTEXT (a page-level route saw
+      // zero requests on both platforms, run 52137347548), and the stale navigation happens before anything else in
+      // this step reads the endpoint, so no warm cache can satisfy the parse-time prefetch.
+      const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
+      if (staleHome) {
+        const readHomeCard = async () => {
+          const card = page.getByText("Referral requests waiting", { exact: true }).first();
+          await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+          return card.evaluate(element => {
+            const checking = document.querySelector('[data-testid="goal-count-checking"]');
+            let node: HTMLElement | null = element as HTMLElement;
+            for (let depth = 0; depth < 4 && node; depth += 1) {
+              const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+              const digits = /(\d+)/.exec(text.replace("Referral requests waiting", "").trim());
+              if (digits) return `${text.slice(0, 50)} -> value ${digits[1]}${checking ? " (checking state present)" : ""}`;
+              node = node.parentElement;
+            }
+            return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
+          }).catch(() => "unreadable");
+        };
+        let staleRouteHits = 0;
+        let staleRouteNote = "route never fired";
+        const staleBundlePattern = "**/api/referrer/home-bundle*";
+        await page.context().route(staleBundlePattern, async route => {
+          const response = await route.fetch();
+          const body = await response.json().catch(() => null);
+          const realRows = Array.isArray(body?.inboxNew?.requests) ? body.inboxNew.requests.length : -1;
+          if (body?.inboxNew) body.inboxNew.requests = [];
+          if (body?.inboxSaved) body.inboxSaved.requests = [];
+          staleRouteHits += 1;
+          staleRouteNote = `served ${realRows} real row(s) as 0`;
+          await route.fulfill({
+            status: response.status(),
+            headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+            body: JSON.stringify(body ?? {}),
+          }).catch(error => { staleRouteNote = `fulfil failed: ${String((error as Error)?.message ?? error).slice(0, 60)}`; });
+        });
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const staleImmediate = await readHomeCard();
+        await page.waitForTimeout(3_000);
+        const staleSettled = await readHomeCard();
+        measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
+        measured.taken.push({ name: "home.rendered_count_stale_bundle", value: `immediate: ${staleImmediate}` });
+        measured.taken.push({ name: "home.rendered_count_stale_settled", value: `settled after 3s: ${staleSettled}` });
+        await page.context().unroute(staleBundlePattern).catch(() => {});
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        measured.taken.push({ name: "home.rendered_count_confirmed", value: `settled after reload: ${await readHomeCard()}` });
+      }
       await page.goto(`${ORIGIN}/inbox`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+      // QA-device-queue-route: on the iPhone 16 Pro Max (run 52200703922, build ec9e09781) the referrer's /inbox answered
+      // with the referrer home - "Review the referral requests waiting for you. Open referral queue" and a counter of 3 -
+      // so the row was one tap deeper than this step assumed and the locator below never saw it. Take the route a person
+      // takes when the home offers it: tap the queue. /inbox stays the fallback for a referrer whose inbox does list rows.
+      const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
+      if (await queue.isVisible().catch(() => false)) await queue.click();
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
-      await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
-      await queued.click();
+      // QA-device-queue-row: this row has timed out three times without saying whether the link was rendered and covered
+      // or never rendered at all. The failure now carries the difference.
+      try {
+        await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
+        await queued.click();
+      } catch (error) {
+        const region = await rowReport(page, `/conversation/${requestId}`);
+        throw new Error(`${(error as Error)?.message ?? error} [queue row: ${region}]`);
+      }
       // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
       // waiting for the URL timed out on a page that had already opened the request. The conversation's own action is
       // the proof it opened; the address is then read from the page itself.
@@ -580,9 +1379,36 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // both ways. Checked inside the ready acceptance step, before Accept.
       const referrerReady = await group.isVisible().catch(() => false);
       await checkNoShowWarning(page, "referrer", expectation, referrerReady);
-      await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
-      await group.getByRole("group", { name: "How do you know this person?" })
-        .getByRole("radio", { name: "I know their work" }).check({ timeout: STEP_TIMEOUT });
+      try {
+        await group.getByRole("checkbox").check({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [checkbox: ${await controlReport(page, "")}]`);
+      }
+      // THE LABEL IS WHAT A PERSON TAPS, ONCE THE PANEL STOPS MOVING (#5322 sibling; run 51957595273). On the S23 Ultra
+      // the accept group scrolls the page about 260px in the half second after it appears - the input's box went
+      // 33,173 -> 33,43 -> 33,-48 -> 33,-90, sampled every 120ms - and `check()` on the 16x16 input never sees it hold
+      // still, so it times out at 45s on a control that is visible, enabled and topmost at its centre. Clicking the
+      // LABEL resolves there, and the input reads checked=true at once and still true a second later (same run, same
+      // device). So: wait for the panel to stop moving, click the label, and assert the input ends checked. The
+      // assertion is unchanged - only the tap is the one a person makes.
+      const vouch = group.getByRole("group", { name: "How do you know this person?" });
+      const vouchRadio = vouch.getByRole("radio", { name: "I know their work" });
+      try {
+        // QA-device-accept-stability-ios (D-1319): the box is read by a synchronous evaluate and compared in Node.
+        // The first version polled an async locator.evaluate with a sleep inside; over the iOS bridge that promise
+        // comes back as {} (runs 52076315226, 52081756675), so the poll could never equal "still" on iPhone.
+        await expect(vouchRadio).toBeVisible({ timeout: STEP_TIMEOUT });
+        await waitForStillBox(() => page.evaluate(selector => {
+          const radio = document.querySelector<HTMLInputElement>(selector);
+          if (!radio) return null;
+          const rect = radio.getBoundingClientRect();
+          return `${Math.round(rect.x)},${Math.round(rect.y)}`;
+        }, ACCEPT_VOUCH_RADIO_SELECTOR), { timeoutMs: STEP_TIMEOUT });
+        await vouch.getByText("I know their work", { exact: true }).click({ timeout: STEP_TIMEOUT });
+        await expect(vouchRadio).toBeChecked({ timeout: STEP_TIMEOUT });
+      } catch (error) {
+        throw new Error(`${(error as Error)?.message ?? error} [radio: ${await controlReport(page, "I know their work")}]`);
+      }
       await group.getByRole("button", { name: "Accept", exact: true }).click({ timeout: STEP_TIMEOUT });
       // The end state of an accepted request: the referrer can now mark it referred.
       // #5484: on a phone the after-success install offer (D-486) opens over the accepted conversation and makes the
@@ -705,15 +1531,22 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
-      await page.goto(`${ORIGIN}/reviewer-sign-in`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      await expect(page.getByLabel("Review account email")).toBeVisible({ timeout: STEP_TIMEOUT });
+      await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
-      await page.getByRole("button", { name: "Sign in to review", exact: true }).click();
+      const refusal = page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/);
+      // QA-device-hit-checks (24 Dec 2026): on a real Android device the open soft keyboard shrinks the visual viewport
+      // after the password is filled and the click's hit test lands on the paragraph behind the button (run 52049318795
+      // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
+      // stays as the fallback after the keyboard is put away.
+      await page.getByLabel("Password", { exact: true }).press("Enter");
+      if (!(await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
+        await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+      }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
-      await expect(page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/))
-        .toBeVisible({ timeout: STEP_TIMEOUT });
+      await expect(refusal).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/Rule: did not turn up to an agreed call/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible({ timeout: STEP_TIMEOUT });
       await expect(page.getByText(/You can appeal until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: STEP_TIMEOUT });

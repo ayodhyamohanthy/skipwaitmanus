@@ -34,6 +34,7 @@ function stubHome(options: { serverHome?: ServerHome | "down"; fresh?: unknown[]
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(now - 20 * DAY), referralCapacity: 3 } });
     if (path.endsWith("/referrer-impact/me")) return options.impactDown ? { ok: false, status: 500, json: async () => ({ error: "down" }) } : ok({ summary: { reviewed: 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: 100 } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [], hasEverReviewed: true });
+    if (path.includes("scope=saved")) return ok({ requests: [] });
     if (path.includes("scope=completed")) return ok({ requests: options.completed ?? [] });
     return ok({});
   }));
@@ -108,7 +109,7 @@ describe("deriveReferrerHome", () => {
   const base: ReferrerHomeData = {
     access: { verified: true, domain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
     preferences: { referralCapacity: 3, preferAreas: [], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false },
-    verifiedAt: iso(Date.now() - 20 * DAY), profileCapacity: 3, impact: null, fresh: [], completed: [], hasEverReviewed: true, thankYous: null, monthlyCapacity: null,
+    verifiedAt: iso(Date.now() - 20 * DAY), profileCapacity: 3, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: true, thankYous: null, monthlyCapacity: null,
   };
 
   it("keeps monthly history separate from allocated slots", () => {

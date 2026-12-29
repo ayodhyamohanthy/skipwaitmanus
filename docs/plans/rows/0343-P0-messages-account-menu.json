@@ -1,0 +1,23 @@
+{
+  "id": "P0-messages-account-menu",
+  "title": "P0: signed-in Messages keeps the shared account menu and Sign out in every page state (automated bug #1708)",
+  "row": "D-212",
+  "packet": "docs/plans/P0-account-menu-pages.md",
+  "tier": 1,
+  "lane": "p0-messages-account-menu",
+  "branch": "agent/queue/p0-messages-account-menu",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/Messages.tsx",
+    "client/src/pages/goal/messages/GoalMessages.tsx",
+    "client/src/pages/goal/messages/messagesAccountMenu.test.tsx",
+    "client/src/pages/goal/messages/messagesGoal.test.tsx",
+    "client/src/pages/goal/messages/messagesSignInButton.test.tsx",
+    "design/goal-ui/captures/messages/**",
+    "docs/plans/P0-account-menu-pages.md"
+  ],
+  "note": "D-019 P0, D-409/D-412 follow-through. Live run 46065479203 fails the menu check at 1280/390; GoalMessages has no app shell. Preserve DM privacy/idempotency and signed-out behavior; reuse the existing menu. Issue #1708 closes only after a passing live run, not on PR merge.",
+  "epic": "D-212"
+}

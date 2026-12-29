@@ -157,3 +157,62 @@ describe("admin catalog sync routes", () => {
     }
   });
 });
+
+// CATALOG-sync-test-site (27 Dec 2026): the routes take ?environment=test because the demo path sells on the
+// TEST site while the process pair in production is live. The guard that matters is not that the selector
+// works, it is that the name the operator types is compared against the site that was actually resolved.
+describe("admin catalog sync: the environment selector", () => {
+  const stubTestPair = () => {
+    vi.stubEnv("BILLING_ENV", "live");
+    vi.stubEnv("CHARGEBEE_SITE", "skipwait-test");
+    vi.stubEnv("CHARGEBEE_API_KEY", "test-key");
+  };
+
+  it("resolves the test pair and refuses the live name, so the typed site is the site that is written to", async () => {
+    stubTestPair();
+    const { app, fake } = appWith();
+    const dryRun = await request(app).get("/api/admin/billing/catalog-sync?environment=test");
+    expect(dryRun.status).toBe(200);
+    expect(dryRun.body).toMatchObject({ site: "skipwait-test", environment: "test" });
+
+    // The inversion this exists to prevent: the process site is live, so typing "skipwait" here would be
+    // accepted by a check against the process site and write to the test site. It must be refused.
+    const wrong = await request(app).post("/api/admin/billing/catalog-sync/apply?environment=test").send({ planHash: dryRun.body.planHash, confirmSite: "skipwait" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.code).toBe("site_mismatch");
+    expect(fake.creates()).toEqual([]);
+
+    const right = await request(app).post("/api/admin/billing/catalog-sync/apply?environment=test").send({ planHash: dryRun.body.planHash, confirmSite: "skipwait-test" });
+    expect(right.status).toBe(200);
+    expect(fake.creates().length).toBeGreaterThan(0);
+  });
+
+  it("cannot reach the live site from a test-configured process, on either route", async () => {
+    vi.stubEnv("BILLING_ENV", "test");
+    const { app, fake } = appWith();
+    const read = await request(app).get("/api/admin/billing/catalog-sync?environment=live");
+    expect(read.status).toBe(403);
+    expect(read.body).toMatchObject({ code: "environment_not_allowed" });
+    const write = await request(app).post("/api/admin/billing/catalog-sync/apply?environment=live").send({ planHash: "a".repeat(64), confirmSite: "skipwait" });
+    expect(write.status).toBe(403);
+    expect(write.body).toMatchObject({ code: "environment_not_allowed" });
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("refuses an environment it does not know and records what was asked for beside what was used", async () => {
+    stubTestPair();
+    const { app, recordActivity } = appWith();
+    const bad = await request(app).get("/api/admin/billing/catalog-sync?environment=staging");
+    expect(bad.status).toBe(400);
+    expect(bad.body).toMatchObject({ code: "invalid_environment" });
+
+    const dryRun = await request(app).get("/api/admin/billing/catalog-sync?environment=test");
+    const applied = await request(app).post("/api/admin/billing/catalog-sync/apply?environment=test").send({ planHash: dryRun.body.planHash, confirmSite: "skipwait-test" });
+    expect(applied.status).toBe(200);
+    const rows = recordActivity.mock.calls.map(args => (args as unknown as Array<{ metadata: Record<string, unknown> }>)[0]);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.metadata).toMatchObject({ site: "skipwait-test", environment: "test", requestedEnvironment: "test" });
+    }
+  });
+});

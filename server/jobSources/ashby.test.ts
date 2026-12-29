@@ -113,6 +113,16 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(bare.rawLocation).toBe("Remote");
   });
 
+  it("keeps the board's stated state next to its country for a remote posting", () => {
+    const [kept] = parseAshbyJobs({ jobs: [{
+      id: "remote-ca", title: "Engineer", jobUrl: "https://example.com/jobs/3", applyUrl: "https://example.com/jobs/3/apply",
+      location: "Remote", workplaceType: "Remote",
+      address: { postalAddress: { addressCountry: "Canada", addressRegion: "Ontario" } },
+    }] });
+    expect(kept.locations).toEqual(["Ontario, Canada"]);
+    expect(kept.rawLocation).toBe("Remote");
+  });
+
   it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
     for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
       const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };

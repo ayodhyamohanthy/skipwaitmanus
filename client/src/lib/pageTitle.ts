@@ -2,7 +2,7 @@
 // PERF-phone-budget-2500-next: split from lib/seo.ts so the shell and signed-in pages do not pull the
 // public route registry (shared/publicRoutes.ts, ~24 KB raw) into every route graph. applySeo still
 // owns the public-route head (canonical, hreflang, breadcrumb JSON-LD) and re-exports these helpers.
-import { publicBrandHost } from "@shared/publicOrigin";
+import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
 
 /** The title names the host the page is read on; the wordmark in the page body stays as it is. */
 export function hostBrand() {
@@ -66,4 +66,28 @@ export function applyShellTitle(pageName: string, versionAtRender: number) {
   if (titleWriteVersion !== versionAtRender) return;
   if (!pageName || pageName === "skipwait.me") return;
   applyPageTitle(pageName);
+}
+
+/**
+ * Head for a signed-in, noindex route that is not in the public route registry: the same title, description,
+ * canonical and robots the registry-driven applySeo writes, without importing the whole registry. The route
+ * strings come from shared/signedInRouteMeta.ts, which shared/publicRoutes.ts also reads.
+ */
+export function applySignedInSeo(input: { title: string; description: string; path: string; robots?: string }) {
+  if (typeof document === "undefined") return;
+  const origin = typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
+  const value = pageTitle(input.title);
+  document.title = value;
+  upsertMeta("name", "description", input.description);
+  upsertMeta("property", "og:description", input.description);
+  upsertMeta("property", "og:title", value);
+  upsertMeta("property", "og:url", `${origin}${input.path}`);
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
+  link.href = `${origin}${input.path}`;
+  if (input.robots) upsertMeta("name", "robots", input.robots);
+  else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
+  document.documentElement.lang = "en";
+  document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
+  titleWriteVersion += 1;
 }

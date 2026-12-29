@@ -1,0 +1,21 @@
+{
+  "id": "D-048-fix-referrer-home-private-copy",
+  "title": "/referrer-home goal page: the first-time empty state says referral requests reach you privately (D-176 port), not that people can find verified referrers",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-fix-referrer-home-private-copy.md",
+  "tier": 2,
+  "lane": "d048-referrer-home",
+  "branch": "agent/queue/d048-fix-referrer-home-private-copy",
+  "status": "done",
+  "syncedTo": "D-295",
+  "dependsOn": [
+    "D-048-p3-referrer-home",
+    "D-048-fix-referrer-home-ux"
+  ],
+  "owns": [
+    "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+    "client/src/pages/referrerHomeGoal.test.tsx"
+  ],
+  "note": "Corrective fix row, release-blocking for D-048-R4 (PR #1020). The distinct CEO did not sign off effdfdde because of finding B1: GoalReferrerHome.tsx:85 restates the pre-D-176 availability claim ('People can find verified referrers'), which kit commit 7ee6da33 replaced with private delivery. Port only that decided wording and add one red-first regression pin (packet section 2); no flag flip, shared helper, or admin/money/auth change. dependsOn names the two done rows whose output this edits in the same files (PICKER-owns-scope). E1-E4 from the R4 review stay open, are not part of this row, and are not reported resolved (packet section 4).",
+  "epic": "D-048-p3"
+}

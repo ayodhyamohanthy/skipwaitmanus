@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -50,7 +51,7 @@ function fixture(status: Status = "todo"): Fixture {
     "| D-001 | 2026-11-23 | Fixture decision | fixture | Affects tasks: none. | adopted |", "",
   ].join("\n");
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "fixture/repo", tasks }));
+  writeSplit({ version: 1, repo: "fixture/repo", tasks }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), registerRaw);
   git("add", "docs");
   git("commit", "-m", "fixture");

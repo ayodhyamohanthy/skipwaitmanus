@@ -77,7 +77,7 @@ describe("the unified landing field", () => {
 
 describe("the landing's Try: presets (D-758)", () => {
   it.each([
-    ["Wipro", "/explore?q=Wipro"],
+    ["Razorpay", "/explore?q=Razorpay"],
     ["Stripe", "/explore?q=Stripe"],
     ["Engineer in Bengaluru", "/explore?q=Engineer&location=Bengaluru"],
     ["Remote roles", "/jobs?workMode=remote"],
@@ -85,7 +85,7 @@ describe("the landing's Try: presets (D-758)", () => {
     const { type, last } = mount();
     type("engineer");
     const chips = screen.getByTestId("landing-try-chips");
-    expect(within(chips).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(within(chips).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(chips).getByRole("button", { name: label }));
     expect(last()).toBe(href);
   });
@@ -261,7 +261,7 @@ describe("a pasted link's company in the heading (D-508 (2))", () => {
     const { container, type } = mount();
     expect(heading(container)).toBe(GLOBAL_LANDING.h1Sr);
     type("https://stripe.com/jobs/listing/product-designer/5512345");
-    expect(heading(container)).toBe("Stripe.");
+    expect(heading(container)).toBe(`Stripe. ${GLOBAL_LANDING.h1Sr}`);
     expect(slot(container)?.getAttribute("data-shown")).toBe("stripe");
     expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe("stripe");
     expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')).toBeNull();
@@ -272,7 +272,7 @@ describe("a pasted link's company in the heading (D-508 (2))", () => {
   it("never lends a logo to a look-alike handle on a shared host: the name is plain text", () => {
     const { container, type } = mount();
     type(GREENHOUSE);
-    expect(heading(container)).toBe("stripe.");
+    expect(heading(container)).toBe(`stripe. ${GLOBAL_LANDING.h1Sr}`);
     expect(slot(container)?.getAttribute("data-shown")).toBe("stripe");
     expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
     expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe("stripe");
@@ -285,13 +285,22 @@ describe("a pasted link's company in the heading (D-508 (2))", () => {
   it("names a company it has no logo for by its own site, and a job board's link by no company at all", () => {
     const { container, type } = mount();
     type("https://careers.google.com/jobs/results/123456-software-engineer/");
-    expect(heading(container)).toBe("google.com.");
+    expect(heading(container)).toBe(`google.com. ${GLOBAL_LANDING.h1Sr}`);
     expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe("google.com");
     type("https://www.linkedin.com/jobs/view/4012345678");
-    expect(heading(container)).toBe("that company.");
+    expect(heading(container)).toBe(`that company. ${GLOBAL_LANDING.h1Sr}`);
     expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')?.className).toContain("sw-company-name-quiet");
     expect(container.querySelector('[data-testid="landing-globe-pick"]')?.textContent).toBe("LinkedIn job");
     expect(container.querySelector('[data-testid="landing-bar-link-ready"]')?.textContent).toBe("Link ready");
+  });
+
+  it("keeps the Ashby attribution in the heading whenever a link completes it (HOME-hero-link-attribution)", () => {
+    const { container, type } = mount();
+    for (const link of ["https://stripe.com/jobs/listing/product-designer/5512345", GREENHOUSE, "https://careers.google.com/jobs/results/123456-software-engineer/", "https://www.linkedin.com/jobs/view/4012345678"]) {
+      type(link);
+      expect(heading(container)).toContain(GLOBAL_LANDING.h1Sr);
+      expect(container.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    }
   });
 
   it("gives the slot back to its neutral default when the bar is emptied", () => {

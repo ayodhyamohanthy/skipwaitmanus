@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "process-api-schema-skew-guard",
   "branch": "agent/queue/process-api-schema-skew-guard",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1258",
   "dependsOn": [],
   "owns": [

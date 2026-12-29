@@ -136,7 +136,8 @@ describe("My asks pending states", () => {
     stubRequests(asks, { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: null });
     renderPage();
     const lead = await screen.findByText(/All 3 slots are in use\./);
-    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw an ask.");
+    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw a request.");
+    expect(lead.closest('[role="status"]')?.textContent).not.toContain("withdraw an ask");
     expect(screen.queryByRole("link", { name: "See plans" })).toBeNull();
   });
 
@@ -206,7 +207,8 @@ describe("My asks pending states", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let release: (() => void) | undefined;
     vi.stubGlobal("fetch", vi.fn((url: string) => {
-      if (String(url).includes("/api/credits/summary")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) });
+      // The shell's deferred chrome (credits, alerts) must not overwrite this page's pending release.
+      if (!String(url).includes("/company-referrals/mine")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 }, notifications: [], unreadCount: 0 }) });
       return new Promise(resolve => { release = () => resolve({ ok: true, status: 200, json: async () => ({ requests: [] }) }); });
     }));
     renderPage();

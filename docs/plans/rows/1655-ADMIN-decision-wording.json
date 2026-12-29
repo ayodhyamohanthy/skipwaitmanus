@@ -1,0 +1,24 @@
+{
+  "id": "ADMIN-decision-wording",
+  "title": "The D-018 baseline's decision-latency sentence (panel detail and Monday supply email) says 'asks with an accept or pass' and the flow-health 'Decisions recorded' card says 'Approved or declined' while both counts include every referrer decision action — approve, review, pass and decline (D-757/D-859, COMPANY-response-review-action, COMPANY-response-decline-action): say 'accept, pass or decline' and 'Accepted, passed or declined' (D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-decision-wording.md",
+  "tier": 2,
+  "lane": "admin-decision-wording",
+  "branch": "agent/queue/admin-decision-wording",
+  "status": "done",
+  "syncedTo": "D-1409",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "server/flowBaselineEmail.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "server/flowBaselineEmail.test.ts",
+    "client/src/pages/adminFlowHealth.test.tsx",
+    "docs/plans/ADMIN-decision-wording.md",
+    "docs/plans/rows/1655-ADMIN-decision-wording.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 4785dde29. Evidence: shared/referral.ts:29 REFERRAL_DECISION_ACTIONS = [approve, review, pass, decline]; server/flowBaseline.ts:27,149 filters the first-decision latency sample by that set so decisionLatency.sampleSize counts all four; server/flowHealthFunnel.ts:17 FLOW_HEALTH_DECISION_ACTIONS = [approve, review, pass, decline] drives decisionsRecorded (:83-85). Yet client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:59 renders '${n} asks with an accept or pass.' beside Median time to first decision, server/flowBaselineEmail.ts:40 writes '${n} ask(s) with an accept or pass' in the Monday D-064 supply reading, and client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:107 renders 'Approved or declined, factually recorded.' beside Decisions recorded. Pinned stale today: flowHealth.goal.test.tsx:776 expects '18 asks with an accept or pass.', server/flowBaselineEmail.test.ts:52 expects '1 ask with an accept or pass', docs/plans/ADMIN-supply-reading-email.md:24 quotes the phrase. Drift: D-757/D-859, COMPANY-response-review-action and COMPANY-response-decline-action added review and decline to the decision sets/counts but not the wording. Not covered: board rows (docs/plans/rows/ on main 4785dde29) and open PRs checked 28 Dec 2026 name none of this wording; open PR #6091 (ADMIN-baseline-paid-plans-copy) fixes a different stale line in the same panel. Fix per packet docs/plans/ADMIN-decision-wording.md: GoalFlowBaselinePanel.tsx:59 -> '${n} asks with an accept, pass or decline.'; flowBaselineEmail.ts:40 -> same phrase with plural(); GoalAdminFlowHealth.tsx:107 -> 'Accepted, passed or declined, factually recorded.'; update pins flowHealth.goal.test.tsx:776 and flowBaselineEmail.test.ts:52 and add a red-first assertion for the flow-health card detail; keep counts, predicates, action sets, labels, API and every other metric unchanged. No schema, migration, route, API shape, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-decision-wording.md."
+}

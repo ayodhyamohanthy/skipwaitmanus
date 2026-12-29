@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { readApiJson } from "@/lib/apiResponse";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { withTimeBound } from "@/lib/abortSignals";
 import { BEST_BETS_ENABLED, BEST_BETS_PATH, bestBetsResponseSchema, type BestBet } from "@shared/bestBets";
 
@@ -71,11 +73,14 @@ function askHref(bet: BestBet): string {
 
 function BetRow({ bet }: { bet: BestBet }) {
   const where = bet.location ?? (bet.workMode === "remote" ? "Remote" : null);
+  const href = askHref(bet);
+  // ASK-fresh-link-wins: the bet the seeker follows beats any older saved ask prefill on /ask.
+  const remember = () => { saveAskPrefill({ companySlug: null, targetRoleUrl: bet.applyUrl, note: "" }); };
   return <li className="border-t border-g-hairline py-3 first:border-t-0 first:pt-0">
-    <h3 className="text-g-label text-g-ink"><Link href={askHref(bet)} className="underline-offset-2 hover:underline">{bet.title}</Link></h3>
+    <h3 className="text-g-label text-g-ink"><GoalJobTitleLink title={bet.title} companyName={bet.companyName} applyUrl={bet.applyUrl} /></h3>
     <p className="mt-1 text-g-meta text-g-ink-2">{bet.companyName}{where ? ` · ${where}` : ""}</p>
     <p className="mt-1 text-g-meta text-g-ink-2">{bet.reason}</p>
-    <div className="mt-2"><GoalButton variant="outline" asChild><a href={askHref(bet)}>Ask for a referral</a></GoalButton></div>
+    <div className="mt-2"><GoalButton variant="outline" asChild><a href={href} onClick={remember}>Ask for a referral</a></GoalButton></div>
   </li>;
 }
 

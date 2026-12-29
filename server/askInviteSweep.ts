@@ -48,10 +48,10 @@ export async function listDueAskInviteLinks(nowMs: number, limit: number): Promi
     .limit(Math.max(0, Math.min(ASK_INVITE_SWEEP_BATCH, Math.floor(limit))));
 }
 
-async function writeInviteNotice(tx: LedgerTx, userId: number | null, requestId: number, linkId: number, suffix: string, title: string, body: string): Promise<void> {
+async function writeInviteNotice(tx: LedgerTx, userId: number | null, requestId: number, linkId: number, suffix: string, title: string, body: string, category: "referral" | "status"): Promise<void> {
   if (userId === null) return;
   const eventKey = `ask-invite:${linkId}:${suffix}`;
-  await tx.insert(notifications).values({ userId, category: "status", kind: "ask_invite_expired", title, body, eventKey, refId: requestId })
+  await tx.insert(notifications).values({ userId, category, kind: "ask_invite_expired", title, body, eventKey, refId: requestId })
     .onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
@@ -84,15 +84,15 @@ export async function expireAskInviteLink(candidate: AskInviteSweepCandidate, no
 
     if (reason === "link_expired") {
       const notice = inviteLinkExpiredNotice();
-      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "link-expired", notice.title, notice.body);
+      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "link-expired", notice.title, notice.body, "status");
     } else if (reason === "reservation_expired") {
       const seekerNotice = inviteReservationExpiredSeekerNotice();
       const claimerNotice = inviteReservationExpiredClaimerNotice();
-      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "reservation-expired:seeker", seekerNotice.title, seekerNotice.body);
-      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "reservation-expired:claimer", claimerNotice.title, claimerNotice.body);
+      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "reservation-expired:seeker", seekerNotice.title, seekerNotice.body, "status");
+      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "reservation-expired:claimer", claimerNotice.title, claimerNotice.body, "referral");
     } else if (link.status === "claimed") {
       const notice = reservedInviteClosedNotice();
-      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "ask-closed:claimer", notice.title, notice.body);
+      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "ask-closed:claimer", notice.title, notice.body, "referral");
     }
 
     await tx.insert(operationalActivityLogs).values({ actorUserId: null, action: "ask_invite.expired", outcome: "success", resourceType: "ask_invite", resourceId: String(link.id), metadata: JSON.stringify({ requestId: ask.id, linkId: link.id, outcome: reason }) });

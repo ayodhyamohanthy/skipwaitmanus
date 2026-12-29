@@ -163,6 +163,8 @@ describe("verified employee opportunity post", () => {
     expect(alert.textContent).toContain("Nothing changed on your account.");
     expect(screen.queryByText("Verify your work email first.")).toBeNull();
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    // Let any automatic retry settle to the retryable error before flipping the server answer.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy());
     access = VERIFIED;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByLabelText("Role or job title")).toBeTruthy();

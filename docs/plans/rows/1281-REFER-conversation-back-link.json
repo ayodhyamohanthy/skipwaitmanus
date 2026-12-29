@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-conversation-back-link.md",
+  "syncedTo": "D-853",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "REFER-conversation-back-link",
+  "title": "A referrer opening a conversation without from=inbox gets a back link and the All requests button pointing at the seeker /requests page: return referrers to /queue when from=inbox is absent (D-716, D-838)",
+  "lane": "refer-conversation-back-link",
+  "branch": "agent/queue/refer-conversation-back-link",
+  "owns": [
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/referralConversation.test.tsx",
+    "docs/plans/REFER-conversation-back-link.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-853 CEO review (D-515 stand-in, referrer journey focus; D-716, D-467, D-549, D-838, D-153, D-437, D-434, D-085): client/src/pages/ReferralConversation.tsx:23 computes returnPath as from=inbox ? /inbox : /requests for both roles and passes it to ReferrerConversation, whose back link (:141-143) and only commit on passed/stepped-back/colleague-held/closed states (:236-237) use it; /requests is the seeker My referrals page (MyRequests.tsx:152,280) with no referrer redirect; referrer tests in referralConversation.outcomes.test.tsx:70 and ReferrerConversation.packet.test.tsx:34 pass returnPath /queue. Referrer links without from=inbox: pre-accept question reply email to the referrer (server/preAcceptQuestionStore.ts:441,526-529, copy says choose Accept or Pass), outcome-capture email link (shared/outcomeCapture.ts:142, server/outcomeCapture.ts:148), FindCandidates.tsx:379 accepted-interest link. Fixture on main 22e0c47bd (temp Vitest test): referrer at /conversation/601 without query -> All requests href /requests; with ?from=inbox -> Inbox href /inbox. Live 20 Dec 2026: API f3d46a346, web aa70aba2f; cited files identical to both live SHAs. Fix: derive returnPath from role and query: from=inbox keeps /inbox both roles; referrer role without it -> /queue; seeker and signed-out gate keep /requests; keep ConversationSignInGate and every email/link URL unchanged; red-first tests in referralConversation.test.tsx (referrer no query -> /queue back link and passed/stepped-back CTA; with from=inbox -> /inbox; seeker no query -> /requests). No server, schema, migration, API, route, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+}

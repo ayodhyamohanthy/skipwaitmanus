@@ -1,0 +1,23 @@
+{
+  "id": "REACH-migration",
+  "title": "Apply additive reach receipt, daily-count and minimized distinct-witness storage before runtime (Base)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-migration",
+  "branch": "agent/queue/reach-migration",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [
+    "REACH-contracts"
+  ],
+  "owns": [
+    "drizzle/deploy/*_reach_telemetry.sql",
+    "e2e/reach-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Merged PR #1882 as e3818548; exact-head CI 46680529517 and production Deploy API 46681873995 passed. Source/PR/main SQL SHA-256 matches d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc. Migration only; no runtime or collection activation.",
+  "epic": "ROADMAP"
+}

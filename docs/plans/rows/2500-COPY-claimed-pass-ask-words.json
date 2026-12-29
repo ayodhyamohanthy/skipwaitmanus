@@ -1,0 +1,21 @@
+{
+  "id": "COPY-claimed-pass-ask-words",
+  "title": "On /referrer?request=<id> the recorded decision screen after Decline respectfully still says 'Your name was never shown. Their ask is open again to other verified employees.', the retired internal noun 'ask' that D-180 removed from user-facing copy (ClaimedReview.tsx:269, pinned by referrer.otp.test.tsx:249) while every sibling pass screen says referral request -> replace the sentence with referral wording and update the pinned tests (D-2022, D-180, D-173, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COPY-claimed-pass-ask-words.md",
+  "tier": 2,
+  "lane": "copy-claimed-pass-ask-words",
+  "branch": "agent/queue/copy-claimed-pass-ask-words",
+  "status": "done",
+  "syncedTo": "D-2022",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/referrer/ClaimedReview.tsx",
+    "client/src/pages/referrer.otp.test.tsx",
+    "client/src/components/referrer/claimedReview.test.tsx",
+    "docs/plans/COPY-claimed-pass-ask-words.md",
+    "docs/plans/rows/2500-COPY-claimed-pass-ask-words.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-180, D-173, D-153, D-437, D-434, D-200), 28 Dec 2026, main 8dce0364d. Defect: docs/BRIEF.md:18 (D-173/D-180) says no page may use the noun 'ask' (D-180: user-facing surfaces, seeker and referrer, use referral vocabulary), yet the claimed-review recorded decision screen still says it. (1) ClaimedReview.tsx:269 DecisionRecorded: {approved ? 'You can now continue privately with this Job Seeker.' : 'Your name was never shown. Their ask is open again to other verified employees.'}; heading at :268 'You passed privately.'. (2) How a referrer reaches it: GoalReferrer.tsx:493 setDecision(approved ? 'approved' : 'passed') after a successful POST /api/company-referrals/:id/review decline; :503 renders <DecisionRecorded decision={decision} ...>. Server passReferralRequestTx (server/db.ts:3796-3811) reopens the request for colleagues, so this sentence is what tells the passing referrer. (3) Live: https://skipwait.me/ meta git-commit f6ed86889b546caf6c10bb8d6c42d1f9b8a2afb2; /referrer loads assets/GoalReferrer-CeGHwlMN.js, which contains the sentence verbatim. (4) Sibling pass screens already use referral words: GoalEmailReviewAction.tsx:471,479 'Passed privately.' / 'This referral request remains open to other verified colleagues.'; ReferrerConversation.tsx:222,232 'You passed privately.' / 'The request stays active for other verified employees. Your identity was never revealed.'; MyCompanyInbox.tsx:297 'Passed privately. The job seeker gets a short private note - never your name.'. Pinned tests to update: referrer.otp.test.tsx:249 expects the old sentence after Decline respectfully; claimedReview.test.tsx:217-221 renders the passed DecisionRecorded but asserts only 'You passed privately.' and the /inbox link. Not covered (main 8dce0364d; rows and open PRs checked): COPY-referral-words (row 1063, done) fixed two Skippy chat lines; COPY-ask-words-public (row 1221, done) owned /sign-in, /guidelines and /ask; COPY-ask-words-request-path (row 1900, done, PR #6369) owned /skippy, /request, /requests and the /ask company-cap sentence only; inboxRows.tsx:36-38 already rewrites 'New ask for you to review' to 'New referral request to review'; no row, packet, decision or open PR names ClaimedReview.tsx:269 or 'Their ask is open again'. Fix per packet docs/plans/COPY-claimed-pass-ask-words.md: replace the passed sentence in ClaimedReview.tsx:269 with referral wording saying the same thing (e.g. 'Your name was never shown. Their referral request is open again to other verified employees.'), keep the approved sentence, heading, actions and layout unchanged; red-first updates in referrer.otp.test.tsx:249 and claimedReview.test.tsx asserting the new sentence and the absence of the old noun string; keep every other test green; verbs such as 'ask for context' and internal identifiers stay. No behaviour, route, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/COPY-claimed-pass-ask-words.md."
+}

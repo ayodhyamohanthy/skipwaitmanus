@@ -71,6 +71,7 @@ describe("ReferrerBonusTracker (REFERRER-why-bonus)", () => {
     expect(screen.getByText(/Wipro's own referral programme:/).textContent).toContain("₹50,000");
     expect(screen.getByText(REFERRAL_BONUS_HONESTY)).toBeTruthy();
     expect(screen.getByRole("link", { name: "www.wipro.com" }).getAttribute("href")).toBe(SOURCE);
+    expect(screen.getByRole("link", { name: "www.wipro.com" }).classList.contains("g-hit")).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith("/api/referrer/bonus-tracker", expect.objectContaining({ credentials: "include", headers: expect.objectContaining({ Authorization: "Bearer test-token" }) }));
   });
 
@@ -117,6 +118,7 @@ describe("ReferrerBonusSetup (REFERRER-why-bonus)", () => {
     mount(<ReferrerBonusSetup companyName="Wipro" verified />);
     expect(await screen.findByText(/Wipro's own referral programme:/)).toBeTruthy();
     expect(screen.getByText(REFERRAL_BONUS_HONESTY)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "www.wipro.com" }).classList.contains("g-hit")).toBe(true);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByText("Bonus due")).toBeNull();
   });

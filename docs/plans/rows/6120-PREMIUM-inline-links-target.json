@@ -1,0 +1,20 @@
+{
+  "id": "PREMIUM-inline-links-target",
+  "title": "On /premium the Back link (32.7x44 at 390x844 and 320x640) and the footer Terms link (41.9x44) are under the owner's 44x44 phone target rule: GoalPremium.tsx:14 LINK = \"inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4\" gives 44px height but no 44px width and no g-hit/::after, while the same 33x44 shape on /jobs Roles was fixed with g-hit in SEEKER-touch-targets (D-1193) — add g-hit to the LINK class (Back, Contact Support, Refund policy, Terms) and a red-first pin in premiumGoal.test.tsx (D-6101, D-1193, D-1350, D-1368, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PREMIUM-inline-links-target.md",
+  "tier": 2,
+  "lane": "premium-inline-links-target",
+  "branch": "agent/queue/premium-inline-links-target",
+  "status": "done",
+  "syncedTo": "D-6101",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/premium/GoalPremium.tsx",
+    "client/src/pages/premiumGoal.test.tsx",
+    "docs/plans/PREMIUM-inline-links-target.md",
+    "docs/plans/rows/6120-PREMIUM-inline-links-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay — /premium pay surface; D-1193, D-1350, D-1368, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main 22e3c08b7; live read on web 74870ff7. client/src/pages/goal/premium/GoalPremium.tsx:14 defines const LINK = 'inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4'; :82 renders <Link href={back} className={LINK}>Back</Link> and :96 renders the footer links Contact Support, Refund policy and Terms with the same LINK class. min-h-11 gives a 44px height; nothing gives a 44px minimum width and there is no g-hit class or ::after hit expansion. Live measurements on 28 Dec 2026 (https://skipwait.me/premium, web 74870ff7, headless Chromium, signed out, 390x844 and 320x640): at both widths Back is 32.7x44, Terms is 41.9x44, Contact Support is 113x44 and Refund policy is 91.5x44; all four have g-hit false and ::after content none; Back and Terms are under 44px wide; the page has no horizontal overflow. docs/design/DEVICE_PRINCIPLES.md §1 rule 2 requires every interactive target to be at least 44x44 CSS px on a phone. SEEKER-touch-targets (D-1193) fixed the same shape on /jobs: the Roles link was 33x44 and now carries g-hit (client/src/pages/goal/discovery/DiscoveryFrame.tsx:49 className='g-hit inline-flex min-h-11 items-center ...'), which expands the hit area to 44x44 through .g-hit::after (client/src/index.css:493-494). Existing tests do not pin the hit area: client/src/pages/premiumGoal.test.tsx checks the Contact Support href at :53 and the page's next step, but no assertion names the LINK class, g-hit, or a 44px width for Back or Terms. Not covered (28 Dec 2026, origin/main 22e3c08b7, docs/plans/rows/, docs/decisions/ and open PR files checked): SEEKER-touch-targets (D-1193, row 1505, done) covered /explore demand links, /jobs Roles, the cookie notice Privacy link, /pricing links and /sign-in Terms/Privacy links; EXPLORE-results-touch-targets (D-1368, done) covered /explore 'See all' and the drawer 'How charging works'; EXPLORE-role-filter-targets (D-2600, done) covered the company page's role filter input and clear filter button; PLANS-billing-link and BILLING-cancel-renewal-target are other controls; no row, packet, decision or open PR names the /premium LINK class or its Back/Terms links. Fix per packet docs/plans/PREMIUM-inline-links-target.md: in GoalPremium.tsx:14 add g-hit to the LINK class (or give each of the four links a 44px phone hit box), keeping the visual layout, text, hrefs and desktop sizes unchanged; red-first test in client/src/pages/premiumGoal.test.tsx asserting the Back and Terms links carry g-hit (or a 44px phone hit class) — fails before; keep every existing premium test green; no change to copy, routes, prices, money, login rule, identity, privacy, legal text, schema, migration, switch, environment key, dependency or ranking order. Packet docs/plans/PREMIUM-inline-links-target.md."
+}

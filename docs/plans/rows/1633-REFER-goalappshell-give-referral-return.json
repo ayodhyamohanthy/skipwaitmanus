@@ -1,0 +1,20 @@
+{
+  "id": "REFER-goalappshell-give-referral-return",
+  "title": "The GoalAppShell Refer / Give a referral link is bare /refer on /queue?request=<n>, /queue, /post-opportunity and the referrer /conversation/:id: D-1340 passed giveReferralHref only in AppShell, so GoalShell falls back to REFER_DOOR_ROUTE and drops the page's return target the header Sign in keeps (D-1340, D-1356, D-1362, D-948, D-1378)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-goalappshell-give-referral-return.md",
+  "tier": 2,
+  "lane": "refer-goalappshell-give-referral-return",
+  "branch": "agent/queue/refer-goalappshell-give-referral-return",
+  "status": "done",
+  "syncedTo": "D-1378",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/goal/goalAppShell.giveReferral.test.tsx",
+    "docs/plans/REFER-goalappshell-give-referral-return.md",
+    "docs/plans/rows/1633-REFER-goalappshell-give-referral-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main a761ffdd6; live https://skipwait.me deployed 2af99eadf read ~18:20Z, signed out, 1280x840 and 390x844 (same at both widths, after hydration). AppShell.tsx:114 passes giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined} to GoalShell (D-1340); GoalAppShell.tsx:61-92 GoalShell call passes no giveReferralHref, so GoalShell.tsx:208 defaults to REFER_DOOR_ROUTE (/refer) for the rail Refer (:304) and phone Give a referral - Work email only (:364), both data-testid goal-give-referral. GoalAppShell renders /queue (MyCompanyInbox.tsx:347, active=queue), /post-opportunity (GoalPostOpportunity.tsx:201, active=queue) and the referrer /conversation/:id (ReferrerConversation.tsx:190,248, referrerSurface). Live: give links -> /refer on /queue?request=7, /queue, /post-opportunity, /conversation/12 and /conversation/12?from=inbox, while the header Sign in -> /refer?returnTo=%2Freferrer-setup and body links keep their page (/queue?request=7 gate Use company email -> /refer?returnTo=%2Fqueue on deployed (predates D-1356); /post-opportunity Verify work email -> /refer?returnTo=%2Fpost-opportunity; /conversation/12 -> /refer?returnTo=%2Fconversation%2F12; from=inbox -> /refer?returnTo=%2Fconversation%2F12%3Ffrom%3Dinbox). On main a761ffdd6 referrerPageReturnTo (referrerSignIn.ts:113-118) keeps /queue?request=<n> so GoalAppShell's header Sign in (GoalAppShell.tsx:34,76) and the queue gate (MyCompanyInbox.tsx:124-125,364,366) carry /refer?returnTo=%2Fqueue%3Frequest%3D7, while the give link still opens bare /refer -> door -> /referrer-setup (referDoorSignInReturnTo fallback) and drops the request. Not covered: D-1340 named AppShell only, D-1356 named the queue gate and referrerPageReturnTo only, D-1362 is the /verify branch in referrerDoorReturnTo, D-948 set GoalShell's default to REFER_DOOR_ROUTE; rows and 100+ open PRs checked 28 Dec 2026. Fix per packet docs/plans/REFER-goalappshell-give-referral-return.md: pass giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined} in GoalAppShell's GoalShell call using the existing referrerDoorHref (:34) and onReferrerSurface (:39), matching AppShell.tsx:114; red-first pins in new goalAppShell.giveReferral.test.tsx (/queue?request=7 give equals header Sign in at /refer?returnTo=%2Fqueue%3Frequest%3D7, /queue and /post-opportunity at /refer?returnTo=%2Freferrer-setup, referrer /conversation/12?from=inbox at /refer?returnTo=%2Freferrer-setup, non-referrer /ask stays /refer, verified referrer keeps today's Refer link); no change to referrerSignIn.ts, AppShell.tsx, GoalShell.tsx, the door, copy, server, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order."
+}

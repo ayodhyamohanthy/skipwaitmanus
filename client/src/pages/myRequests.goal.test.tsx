@@ -146,7 +146,7 @@ describe("My referrals on the goal shell", () => {
     expect(pill[0].getAttribute("href")).toBe("/plans");
     // My referrals is the current destination; the account menu identifies the signed-in account.
     expect(screen.getAllByRole("link", { name: "My referrals" }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
-    expect(screen.getAllByRole("button", { name: "Account menu" })[0].textContent).toBe("AB");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Account menu" })[0].textContent).toBe("AB"));
     // The list comes from one endpoint; the balance from the credits summary. Nothing else is fetched.
     const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) => String(url));
     expect(urls).toContain("/api/company-referrals/mine");

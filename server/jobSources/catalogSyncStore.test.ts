@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Response } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
@@ -661,6 +661,23 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     expect((await store.applyFetch(lever, { notModified: true }, NOW)).applied).toBe(true);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune"]', workMode: "remote" });
   });
+
+  // JOBS-workday-work-mode (#5730): the Workday reader derives the mode from the label and its detail endpoint may
+  // source it further; the generic re-parse would rewrite that sourced mode (e.g. "Remote Home-Based" -> onsite).
+  it("keeps a Workday row's sourced mode when its location label names no mode", async () => {
+    const row = storedJob(1, {
+      rawLocation: "1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia", locations: '["Malaysia"]', workMode: "remote",
+    });
+    const workday = { ...source, provider: "workday" as const };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...workday, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [seedRow(row)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.applyFetch(workday, { notModified: true }, NOW)).applied).toBe(true);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ workMode: "remote" });
+  });
 });
 
 // JOBS-absence-by-pass (owner, 24 Dec 2026): the pass stamp rides in the cursor value, so the reader carries it across
@@ -856,5 +873,107 @@ describe("a board nothing reads any more (JOBS-quiet-source)", () => {
     const store = await createDrizzleCatalogSyncStore();
     expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 0, postings: 0 });
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ closedAt: null });
+  });
+});
+
+describe("JOBS-not-found-streak: a board that answers 404 three times in a row is gone", () => {
+  const notFound = "lasting: http_error (status 404) - CRAWL_NOT_FOUND";
+  const throttle = "throttled: http_error (status 429)";
+  const outage = "passing: http_error (status 503)";
+
+  /** The row as the sweep holds it: the store locks against this snapshot, so it has to follow each write. */
+  const snapshot = (row: { status: CatalogSourceRow["status"]; consecutiveNotFound: number }): CatalogSourceRow => ({
+    id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken,
+    status: row.status, evidenceUrl: source.evidenceUrl, lastFetchedAt: source.lastFetchedAt,
+    etag: source.etag, lastCount: source.lastCount, consecutiveNotFound: row.consecutiveNotFound,
+  });
+
+  const streakFixture = () => createInMemoryDrizzle([
+    [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE, consecutiveNotFound: 0 }]],
+    [catalogJobs, [
+      { id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Original engineer", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
+      { id: 3, companyId: 3, sourceId: 7, externalId: "removed", title: "Previously open", lastSeenAt: BEFORE, lastFullReadAt: BEFORE, closedAt: null },
+    ]],
+  ]);
+
+  const readSource = async (fixture: ReturnType<typeof streakFixture>) => {
+    const [row] = await fixture.db.select().from(companyJobSources).where(eq(companyJobSources.id, 7));
+    return row;
+  };
+  const openJobs = (fixture: ReturnType<typeof streakFixture>) => fixture.db.select().from(catalogJobs)
+    .where(and(eq(catalogJobs.sourceId, 7), isNull(catalogJobs.closedAt)));
+
+  it("closes every open posting and marks the source dead on the third consecutive not-found", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
+    const afterOne = await readSource(fixture);
+    expect(afterOne.status).toBe("failing");
+    expect(afterOne.consecutiveNotFound).toBe(1);
+    expect((await openJobs(fixture)).length).toBe(2);
+
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, notFound, true);
+    const afterTwo = await readSource(fixture);
+    expect(afterTwo.status).toBe("failing");
+    expect(afterTwo.consecutiveNotFound).toBe(2);
+    expect((await openJobs(fixture)).length).toBe(2);
+
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 2 }), NOW, notFound, true);
+    const afterThree = await readSource(fixture);
+    expect(afterThree.status).toBe("dead");
+    expect(afterThree.consecutiveNotFound).toBe(3);
+    expect(afterThree.lastFailure).toContain("404");
+    expect(await openJobs(fixture)).toEqual([]);
+  });
+
+  it("a throttle streak of the same length closes nothing and leaves the status alone", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    for (let attempt = 0; attempt < 3; attempt += 1) await store.noteFetchFailure(source, throttle, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.status).toBe("verified");
+    expect(row.consecutiveNotFound).toBe(0);
+    expect(row.lastFailure).toContain("429");
+    expect((await openJobs(fixture)).length).toBe(2);
+  });
+
+  it("a 5xx between two 404s restarts the streak, so the board is not called dead on three not-founds that are not consecutive", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, outage, false);
+    expect((await readSource(fixture)).consecutiveNotFound).toBe(0);
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 0 }), NOW, notFound, true);
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, notFound, true);
+
+    const row = await readSource(fixture);
+    expect(row.status).toBe("failing");
+    expect(row.consecutiveNotFound).toBe(2);
+    expect((await openJobs(fixture)).length).toBe(2);
+  });
+
+  it("a successful read clears the streak, so an old 404 cannot be counted against a board that came back", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
+    await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, notFound, true);
+    expect((await readSource(fixture)).consecutiveNotFound).toBe(2);
+
+    const back = toUpsert(source, {
+      externalId: "9", title: "Back again", rawLocation: null, locations: [], workMode: "unknown",
+      department: null, applyUrl: "https://careers.example.test/jobs/9", snippet: null, publishedAt: null,
+    });
+    await store.applyFetch(snapshot({ status: "failing", consecutiveNotFound: 2 }), { notModified: false, jobs: [back], etag: '"next"' }, NOW);
+
+    expect((await readSource(fixture)).consecutiveNotFound).toBe(0);
   });
 });

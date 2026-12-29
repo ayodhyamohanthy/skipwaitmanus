@@ -5,8 +5,8 @@ import { createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, 
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import { buildCompanySeoDirectory, createCompanySeoDemand, createCompanySeoPresence, type CompanySeoDirectoryView } from "./companySeoDirectory";
-import { createCompanySeoService, type CompanySeoServiceDeps } from "./companySeoService";
-import { createCompanySeoSources, type CompanySeoCatalog } from "./companySeoSources";
+import { createCompanySeoService, snapshotInputOf, type CompanySeoServiceDeps } from "./companySeoService";
+import { createCompanySeoSources, evidenceFromBoard, type CompanySeoCatalog } from "./companySeoSources";
 import { createCompanySeoStore, type CompanySeoRowAdapter, type CompanySeoStoreRow } from "./companySeoStore";
 import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
@@ -332,7 +332,12 @@ describe("directory company documents", () => {
     expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200 });
     await settle();
     failing.setClock(T0 + 6 * HOUR);
-    expect(await failing.service.lookup(dir("cedar-labs"))).toMatchObject({ status: 200, document: { state: "unavailable", jobs: [] } });
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): at the boundary the copy is no longer current, but it is still the
+    // page we have. It is served marked and never indexable rather than answered as unavailable - a slightly old
+    // company page is the right page, a 503 for one we hold is not.
+    const stale = documentOf(await failing.service.lookup(dir("cedar-labs")));
+    expect(stale).toMatchObject({ listingsStale: true, indexable: false });
+    expect(stale.jobs.length).toBeGreaterThan(0);
     expect((await failing.service.publications(null)).publications).toHaveLength(0);
   });
 
@@ -420,13 +425,25 @@ describe("worldwide company documents", () => {
     const events: { event: string; outcome: string }[] = [];
     const h = harness({ board: nowMs => heldBoard(nowMs, [], "degraded"), answerWaitMs: 20, record: event => events.push(event) });
     const refreshes = () => events.filter(event => event.event === "refresh" && event.outcome === "error").length;
+    // SEO-company-stuck-backoff (D-1329): a failed refresh backs the domain off, so the next attempt advances the clock.
+    const nextAttempt = async () => { h.setClock(h.at() + 5 * MIN); await h.service.lookup(world("northwind.com")); await settle(); };
     await h.service.lookup(world("northwind.com")); await settle();
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(0);
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(1);
-    await h.service.lookup(world("northwind.com")); await settle();
+    await nextAttempt();
     expect(refreshes()).toBe(1);
+  });
+
+  it("names the provider class on a refresh that failed, as a closed enum and never a token", async () => {
+    const events: { event: string; outcome: string; kind?: string; reason?: string; provider?: string }[] = [];
+    // A workday token with no site: the failure is real, and the event says which class failed.
+    const h = harness({ source: greenhouseSource({ provider: "workday", boardToken: "salesforce.wd12.myworkdayjobs.com" }), record: event => events.push(event) });
+    await h.service.lookup(dir("cedar-labs"));
+    await settle();
+    expect(events).toContainEqual({ event: "refresh", outcome: "unavailable:unsupported_source", kind: "directory", reason: "unsupported_source", provider: "workday" });
+    expect(JSON.stringify(events)).not.toContain("myworkdayjobs");
   });
 
   it("caps cold identity checks per minute across all visitors", async () => {
@@ -539,5 +556,159 @@ describe("page open", () => {
     expect(answer).toMatchObject({ kind: "document", status: 200 });
     expect(documentOf(answer)).toMatchObject({ state: "unavailable", name: "Cedar Labs", indexable: false });
     expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
+  });
+});
+
+describe("refresh backoff (#5733, D-1329)", () => {
+  const target = { kind: "directory" as const, identity: { kind: "directory" as const, slug: "cedar-labs", domain: "cedar-labs.com" }, company: directory().bySlug.get("cedar-labs")! };
+  const options = { reserveFirst: true, maxAgeMs: 0 };
+  const failingSource = () => greenhouseSource({ status: "failing" });
+  const freshJobs: NormalizedCatalogJob[] = [{
+    externalId: "g-1", title: "Platform engineer", rawLocation: null, locations: ["Remote"], workMode: "remote", department: "Engineering",
+    applyUrl: "https://job-boards.greenhouse.io/cedarlabs/jobs/g-1", snippet: "fresh", publishedAt: iso(T0 - HOUR),
+  }];
+
+  it("backs off a failing domain after one source read and answers deferred until the base wait passes", async () => {
+    const h = harness({ source: failingSource() });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
+  });
+
+  it("doubles the wait on successive failures and caps it at 30 minutes", async () => {
+    const h = harness({ source: failingSource() });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    let clock = T0;
+    let calls = 1;
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+    for (const wait of [60_000, 120_000, 240_000, 480_000, 960_000, 1_800_000, 1_800_000]) {
+      clock += wait - 1;
+      h.setClock(clock);
+      expect(await h.service.refresh(target, options)).toBe("deferred");
+      expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+      clock += 1;
+      h.setClock(clock);
+      expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+      await settle();
+      calls += 1;
+      expect(h.catalog.getSource).toHaveBeenCalledTimes(calls);
+    }
+  });
+
+  it("a successful refresh clears the backoff and a later failure starts again at the base wait", async () => {
+    let healthy = false;
+    const h = harness({ source: failingSource(), fresh: () => healthy ? freshJobs : null });
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000);
+    healthy = true;
+    expect(await h.service.refresh(target, options)).toBe("published");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("published");
+    await settle();
+    healthy = false;
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+    await settle();
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000 + 60_000 - 1);
+    expect(await h.service.refresh(target, options)).toBe("deferred");
+    h.setClock(T0 + 60_000 + 60_000);
+    expect(await h.service.refresh(target, options)).toBe("unavailable:source_failing");
+  });
+
+  it("a page open while backed off answers unavailable without calling the source or waiting the answer wait", async () => {
+    const h = harness({ source: failingSource(), answerWaitMs: 500 });
+    expect(await h.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 200, document: { state: "unavailable", indexable: false } });
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    const started = Date.now();
+    const answer = await h.service.lookup(dir("cedar-labs"));
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(answer).toMatchObject({ kind: "document", status: 200, document: { state: "unavailable", indexable: false } });
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps serving a stored copy while backed off, with no source read", async () => {
+    const memory = memoryStore();
+    const first = harness({ memory });
+    expect(documentOf(await first.service.lookup(dir("cedar-labs"))).state).toBe("ready");
+    const later = harness({ memory, source: failingSource(), answerWaitMs: 500 });
+    later.setClock(T0 + 20 * MIN);
+    expect(documentOf(await later.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    await settle();
+    expect(later.catalog.getSource).toHaveBeenCalledTimes(1);
+    later.setClock(T0 + 20 * MIN + 30_000);
+    const started = Date.now();
+    expect(documentOf(await later.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    expect(Date.now() - started).toBeLessThan(200);
+    await settle();
+    expect(later.catalog.getSource).toHaveBeenCalledTimes(1);
+  });
+});
+
+// JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy is a publication. #6163 stopped the catalog route
+// serving a refused host and the read guard stops the company-page reader producing a new copy, but a copy written
+// before either keeps serving: the live wipro document held 80 rows with indexable true, generated two days after
+// the refusal, and the company page painted their titles and apply links from it. The refusal now covers the copy.
+describe("a refused host is never published from a stored copy", () => {
+  const refusedCopy = async (memory: ReturnType<typeof memoryStore>) => {
+    const evidence = evidenceFromBoard({
+      domain: "wipro.com", name: "Wipro", provider: "sitemap", boardUrls: ["https://careers.wipro.com/sitemap.xml"], checkedAtMs: T0 - 10 * MIN,
+      jobs: [{ externalId: "w-1", title: "LEAD ADMINISTRATOR L1", locations: ["Bengaluru"], level: 4, jobFunction: "Engineering",
+        publishedAt: iso(T0 - 2 * HOUR), applyUrl: "https://careers.wipro.com/job/Bengaluru-LEAD-ADMINISTRATOR-L1/171360" }],
+    });
+    if (!evidence) throw new Error("fixture evidence");
+    const generation = await memory.store.reserveRefresh("wipro.com", T0 - 10 * MIN);
+    const written = await memory.store.upsertSuccessful({
+      domain: "wipro.com", generation, companyId: 9, nowMs: T0 - 10 * MIN,
+      payload: snapshotInputOf({ kind: "directory", slug: "wipro", domain: "wipro.com" }, evidence, T0 - 10 * MIN),
+    });
+    if (written !== "published") throw new Error(`fixture ${written}`);
+  };
+  const wiproView = () => buildCompanySeoDirectory([company(9, "wipro", "Wipro")], [domain(9, "wipro.com", true)]);
+  const wiproSource = (): StoredJobSource => ({
+    id: 71, companyId: 9, provider: "sitemap", boardToken: "careers.wipro.com", evidenceUrl: "https://careers.wipro.com/sitemap.xml",
+    status: "verified", lastFetchedAt: new Date(T0 - 10 * MIN), etag: null, lastCount: 1,
+  });
+  const wiproJob = (): StoredCatalogJob => catalogJob(1, {
+    companyId: 9, sourceId: 71, externalId: "w-1", title: "LEAD ADMINISTRATOR L1",
+    applyUrl: "https://careers.wipro.com/job/Bengaluru-LEAD-ADMINISTRATOR-L1/171360",
+  });
+
+  it("serves the empty noindex shape instead of the stored rows, and overwrites the stored copy", async () => {
+    const memory = memoryStore();
+    await refusedCopy(memory);
+    const h = harness({ memory, view: wiproView, source: wiproSource(), jobs: [wiproJob()] });
+    const doc = documentOf(await h.service.lookup(dir("wipro")));
+    expect(doc).toMatchObject({ state: "empty", indexable: false, jobs: [], sources: [], total: 0, name: "Wipro" });
+    expect(JSON.stringify(doc)).not.toContain("careers.wipro.com");
+    await settle();
+    expect(memory.rows.get("wipro.com")?.payload).toMatchObject({ state: "empty", total: 0, jobs: [] });
+  });
+
+  it("keeps the refused copy out of the sitemap feed", async () => {
+    const memory = memoryStore();
+    await refusedCopy(memory);
+    const h = harness({ memory, view: wiproView });
+    expect((await h.service.publications(null)).publications).toEqual([]);
+  });
+
+  it("still publishes the one admitted sitemap host", async () => {
+    const h = harness({
+      view: () => buildCompanySeoDirectory([company(10, "capgemini", "Capgemini")], [domain(10, "capgemini.com", true)]),
+      source: { id: 72, companyId: 10, provider: "sitemap", boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml",
+        status: "verified", lastFetchedAt: new Date(T0 - 10 * MIN), etag: null, lastCount: 1 },
+      jobs: [catalogJob(1, { companyId: 10, sourceId: 72, applyUrl: "https://careers.capgemini.com/job/1" })],
+    });
+    expect(documentOf(await h.service.lookup(dir("capgemini")))).toMatchObject({
+      state: "ready", indexable: true, total: 1, sources: [{ provider: "sitemap", boardUrl: "https://careers.capgemini.com/sitemap.xml" }],
+    });
   });
 });

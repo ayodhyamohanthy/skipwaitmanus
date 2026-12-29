@@ -1,7 +1,7 @@
 // SEARCH-job-pages-pages (D-545, D-503): a real path per open catalog role, server-rendered from the
 // employer's own posting facts so a crawler or a plain fetch reads the role instead of the app shell.
-// The app still mounts over it for people. Every failure falls back to today's response; nothing here
-// can break the page.
+// The app still mounts over it for people. Every failure answers a status that tells the truth - 404 for a
+// role that is gone, 503 for one we could not read just now - and never a 200 with no job on it.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
 import { demandHelpLine } from "../../shared/companyDemand";
 import { REFERRER_MONEY_SENTENCE } from "../../shared/moneyCopy";
@@ -101,6 +101,13 @@ export function jobPageSnippet(job: Pick<JobsResultsJob, "snippet" | "companyNam
   return `${boundary > 0 ? head.slice(0, boundary).trimEnd() : head}${tail}`;
 }
 
+/** JOBS-smartrecruiters-description (D-1256): when the posting's full description was read, the JobPosting
+ * description is that text (the same blocks the page shows), not the stored snippet. Without it D-871's one
+ * snippet string stands, so the markup never claims text the page does not show and never ends mid-word. */
+function jobPostingDescriptionText(blocks: readonly JobDescriptionBlock[]): string {
+  return blocks.map(block => block.type === "list" ? block.items.join("\n") : block.text).join("\n\n");
+}
+
 /** PERF-job-page-description-lcp (D-1214): the full description blocks as escaped text nodes, with the
  * same goal classes the React JobDescription uses, so the served HTML paints the LCP paragraph early and
  * the React repaint is not a larger element. Provider text is never interpreted as markup. */
@@ -163,19 +170,21 @@ function applicantCountries(addresses: readonly PostalAddress[]): Array<Record<s
 
 /** D-871: a JobPosting block only when at least one location resolves to a country; every jobLocation
  * carries addressCountry, a remote role also names the applicant countries, and directApply is false. */
-export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | null {
+export function jobPageJsonLd(job: JobsResultsJob, description: JobDescriptionResponse | null = null): Record<string, unknown> | null {
   const addresses = postalAddresses(job.locations);
   // SEO-remote-jobposting (owner, 26 Dec 2026): a 100% remote posting is not a posting with an unknown location, it is
-  // one whose location is "anywhere we may hire", and the schema has a shape for it. Google Search Central, JobPosting
-  // structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of the time,
-  // you must use jobLocationType"; "The jobLocation property isn't required if applicantLocationRequirements is
-  // present"; "At least one country is required". The country is the posting's own - the board's stated country, kept
-  // in locations or rawLocation by the reader - and a posting that names none still emits nothing, because a country we
-  // cannot source is a claim we cannot support. D-871 is unchanged for every posting that is not remote.
-  const remoteAddresses = addresses.length === 0 && job.workMode === "remote"
-    ? postalAddresses([...(job.rawLocation ? [job.rawLocation] : []), ...job.locations])
-    : [];
-  if (addresses.length === 0 && remoteAddresses.length === 0) return null;
+  // one whose location is "anywhere the employer may hire", and the schema has a shape for it. Google Search Central,
+  // JobPosting structured data, fetched 26 Dec 2026: "For jobs in which the employee may or must work remotely 100% of
+  // the time, you must use jobLocationType"; "At least one country is required". The country is the posting's own:
+  // the Ashby reader keeps the board's stated address country in `locations` instead of collapsing it to "Remote", so
+  // this block (TELECOMMUTE plus applicantLocationRequirements) is emitted for those postings. A posting whose
+  // locations resolve to no country still emits nothing, because a country we cannot source is a claim we cannot
+  // support. D-871 is unchanged for every posting that is not remote.
+  if (addresses.length === 0) return null;
+  // JOBS-workday-work-mode (#5730): a mode nobody stated is not a located role. A block with jobLocation and no
+  // jobLocationType tells Google the job is onsite at that place, which `unknown` does not support; the visible
+  // page already says "Work mode not stated". Remote keeps TELECOMMUTE, onsite and hybrid keep the located block.
+  if (job.workMode === "unknown") return null;
   const canonical = jobPageCanonicalUrl(job);
   const posted = dayOf(job.publishedAt);
   const salary = job.postedSalary;
@@ -186,12 +195,10 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
     url: canonical,
     identifier: { "@type": "PropertyValue", name: "skipwait.me", value: String(job.id) },
     hiringOrganization: { "@type": "Organization", name: job.companyName, url: `${SITE}/explore/${encodeURIComponent(job.companySlug)}` },
-    description: jobPageSnippet(job),
+    description: description?.state === "available" ? jobPostingDescriptionText(description.blocks) : jobPageSnippet(job),
     directApply: false,
+    jobLocation: addresses.map(address => ({ "@type": "Place", address })),
   };
-  // A remote posting carries no jobLocation: the spec does not require it when applicantLocationRequirements is there,
-  // and a place we cannot name is what D-871 refused to invent in the first place.
-  if (addresses.length > 0) posting.jobLocation = addresses.map(address => ({ "@type": "Place", address }));
   if (posted) posting.datePosted = posted;
   // SEO-job-posting-required-fields (owner, 24 Dec 2026): validThrough is when skipwait.me stops
   // showing this posting - lastSeenAt plus our own absence window - never the employer's closing date,
@@ -203,7 +210,7 @@ export function jobPageJsonLd(job: JobsResultsJob): Record<string, unknown> | nu
   if (validThrough) posting.validThrough = validThrough;
   if (job.workMode === "remote") {
     posting.jobLocationType = "TELECOMMUTE";
-    posting.applicantLocationRequirements = applicantCountries(addresses.length > 0 ? addresses : remoteAddresses);
+    posting.applicantLocationRequirements = applicantCountries(addresses);
   }
   if (job.employmentType) posting.employmentType = EMPLOYMENT_TYPE_SCHEMA[job.employmentType];
   if (salary && salary.currency && salary.period && (salary.min !== null || salary.max !== null)) {
@@ -248,6 +255,14 @@ const JOB_PAGE_CRITICAL_CSS = [
   '.text-g-ink-2{color:var(--g-ink-2)}',
   '.list-decimal{list-style-type:decimal}',
   '.list-disc{list-style-type:disc}',
+  // STYLE-job-failure-page (owner, 29 Dec 2026): the shell-less not-found document has no shell to inherit a
+  // stylesheet from, so it needs the layout the snapshot paints with. Copied verbatim from the app stylesheet,
+  // like every rule above.
+  '.mx-auto{margin-inline:auto}',
+  '.max-w-\\[696px\\]{max-width:696px}',
+  '.px-4{padding-inline:calc(var(--spacing)*4)}',
+  '.py-6{padding-block:calc(var(--spacing)*6)}',
+  '.underline{text-decoration-line:underline}',
 ].join("");
 
 /** Inline the snapshot's critical CSS in place of the render-blocking app stylesheet link, and load the sheet
@@ -267,7 +282,7 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
   const canonical = jobPageCanonicalUrl(job);
   const title = escapeHtml(jobPageTitle(job));
   const descriptionText = escapeHtml(jobPageDescription(job));
-  const jsonLd = jobPageJsonLd(job);
+  const jsonLd = jobPageJsonLd(job, description);
   const html = shell
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${descriptionText}" />`)
@@ -283,21 +298,6 @@ export function renderJobPage(shell: string, job: JobsResultsJob, description: J
     + (description === null ? "" : `<script type="application/json" data-skipwait-job-description>${safeJson(description)}</script>`);
   const headScripts = preloads + (jsonLd === null ? "" : `<script type="application/ld+json" data-skipwait-jsonld="job-posting">${safeJson(jsonLd)}</script>`);
   return withCriticalJobStyles(html).replace("</head>", () => `${headScripts}</head>`);
-}
-
-function notFoundDocument(shell: string | null): string {
-  const body = `<main data-skipwait-snapshot="job-not-found"><h1>Job not found</h1><p>This role is closed or no longer listed. Search open roles or browse companies.</p><p><a href="/jobs">Browse jobs</a> · <a href="/explore">Browse companies</a></p></main>`;
-  const title = "Job not found — skipwait.me";
-  const description = "This role is closed or no longer listed on skipwait.me.";
-  if (shell && /<div id="root">\s*<\/div>/.test(shell) && /<title>[^<]*<\/title>/.test(shell)) {
-    return shell
-      .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
-      .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
-      .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, () => `<meta name="robots" content="noindex" />`)
-      .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => "")
-      .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${body}</div>`);
-  }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"></head><body>${body}</body></html>`;
 }
 
 async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPageRead<{ job: JobsResultsJob }>> {
@@ -373,26 +373,79 @@ async function readDescription(api: Fetcher | undefined, url: string, outcome?: 
   return null;
 }
 
-const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
-const HOME_CANONICAL = /href="https:\/\/skipwait\.me\/?"/i;
+type FailurePage = { body: string; title: string; description: string; robots: string | null };
 
-/** A job URL's fallback never claims the home page's canonical. */
-function withoutHomeCanonical(html: string): string {
-  return html.replace(CANONICAL_TAG, tag => (HOME_CANONICAL.test(tag) ? "" : tag));
+/** One failure document: built on the shell when it can be read, and on the snapshot's own rules when it cannot. */
+function failureDocument(shell: string | null, page: FailurePage): string {
+  if (shell && /<div id="root">\s*<\/div>/.test(shell) && /<title>[^<]*<\/title>/.test(shell)) {
+    const html = shell
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${page.title}</title>`)
+      .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${page.description}" />`)
+      .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => "")
+      .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${page.body}</div>`);
+    // A 503 carries no robots meta: the status already says "temporary", and noindex is a permanent-removal signal.
+    return page.robots === null
+      ? html.replace(/<meta name="robots" content="[^"]*"\s*\/?>\s*/, "")
+      : html.replace(/<meta name="robots" content="[^"]*"\s*\/?>/, () => `<meta name="robots" content="${page.robots}" />`);
+  }
+  // STYLE-job-failure-page (owner, 29 Dec 2026): the same failure that painted /explore/<slug> as bare browser HTML
+  // on 28 Dec - black serif text, blue underlined links - lived here too, in the branch that answers when the shell
+  // could not be read. The markup carries the product's own classes and the document carries the snapshot's rules.
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${page.robots === null ? "" : `<meta name="robots" content="${page.robots}">`}<title>${page.title}</title><meta name="description" content="${page.description}"><style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style></head><body>${page.body}</body></html>`;
 }
 
-/** Serves today's page, says it is a fallback and keeps a hiccup from being cached as the home page. */
-async function fallback(context: Parameters<PagesFunction<Env>>[0], message: string): Promise<Response> {
+function notFoundDocument(shell: string | null): string {
+  return failureDocument(shell, {
+    body: `<main data-skipwait-snapshot="job-not-found" class="mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink"><h1>Job not found</h1><p class="mt-3">This role is closed or no longer listed. Search open roles or browse companies.</p><p class="mt-3"><a href="/jobs" class="underline text-g-ink-2">Browse jobs</a> · <a href="/explore" class="underline text-g-ink-2">Browse companies</a></p></main>`,
+    title: "Job not found — skipwait.me",
+    description: "This role is closed or no longer listed on skipwait.me.",
+    robots: "noindex",
+  });
+}
+
+/** STATUS-job-page-read (29 Dec 2026): the words the app already uses in place of a role it could not load, on a page. */
+function unavailableDocument(shell: string | null, retryHref: string): string {
+  return failureDocument(shell, {
+    body: `<main data-skipwait-snapshot="job-unavailable" class="mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink"><h1>We could not load this role</h1><p class="mt-3">It may still be open. This is our side, not your link. Try again in a moment.</p><p class="mt-3"><a href="${escapeHtml(retryHref)}" class="underline text-g-ink-2">Try again</a> · <a href="/jobs" class="underline text-g-ink-2">Browse jobs</a> · <a href="/explore" class="underline text-g-ink-2">Browse companies</a></p></main>`,
+    title: "We could not load this role — skipwait.me",
+    description: "This role did not load just now. It may still be open on skipwait.me.",
+    robots: null,
+  });
+}
+
+/** How long a reader or a crawler is told to wait before asking for this role again. */
+const JOB_PAGE_RETRY_AFTER_S = 60;
+/** Which failure this was, in the response's own header, so a page that failed is diagnosable from outside. */
+type JobPageFailure = "read" | "wrong-job" | "shell" | "render";
+
+/**
+ * STATUS-job-page-read (29 Dec 2026): a role we could not read is not a role that is gone.
+ *
+ * Until now every failure after the API read - a 5xx, a timeout, a wrong id, an unreadable shell, a payload this
+ * build cannot parse - served today's response, which is the SPA shell with HTTP 200. A crawler was told the URL
+ * exists and handed no job; a person following a shared link got a blank shell. Measured 28 Dec on production: two
+ * sitemap job URLs answered 200 with the generic title and no Description heading, and the same URLs rendered their
+ * roles minutes later, so the mechanism was the defect, not the job.
+ *
+ * A job that genuinely does not exist is still a 404, decided above from the API's own 404. Every failure that may
+ * pass answers 503 with Retry-After: a crawler retries it later instead of dropping the URL, and a person gets the
+ * product's own "could not load this role" page with a retry link to this exact URL. No canonical is left behind, so
+ * a job URL never claims the home page, and the description read's single retry (shared/publicPageRead.ts) has
+ * already run before this branch is reached.
+ */
+async function unavailable(shell: string | null, request: Request, failure: JobPageFailure, message: string): Promise<Response> {
   console.error(message);
-  const response = await context.next();
-  const headers = new Headers(response.headers);
-  headers.set("cache-control", "no-store");
-  headers.set("x-skipwait-snapshot-fallback", "1");
-  if (context.request.method === "HEAD") return new Response(null, { status: response.status, statusText: response.statusText, headers });
-  const html = await response.text().catch(() => null);
-  headers.delete("content-length");
-  headers.delete("content-encoding");
-  return new Response(html === null ? null : withoutHomeCanonical(html), { status: response.status, statusText: response.statusText, headers });
+  const url = new URL(request.url);
+  const html = unavailableDocument(shell, `${url.pathname}${url.search}`);
+  const headers = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "retry-after": String(JOB_PAGE_RETRY_AFTER_S),
+    // Kept from the old fallback so every existing check of "this was not the job page" still reads it.
+    "x-skipwait-snapshot-fallback": "1",
+    "x-skipwait-job-page-failure": failure,
+  };
+  return new Response(request.method === "HEAD" ? null : html, { status: 503, headers });
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -415,14 +468,14 @@ export const onRequest: PagesFunction<Env> = async context => {
     return new Response(notFoundDocument(shell), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
   if (!read.ok) {
-    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read.status ?? "error"}`);
+    return unavailable(shell, context.request, "read", `[job-page] could not read ${segment}: shell=${shellResponse?.status ?? "error"} job=${read.status ?? "error"}`);
   }
   const job = read.data.job;
   if (job.id !== parsed.id) {
-    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=wrong-id`);
+    return unavailable(shell, context.request, "wrong-job", `[job-page] wrong job for ${segment}: shell=${shellResponse?.status ?? "error"} job=${job.id}`);
   }
   if (shell === null) {
-    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=200`);
+    return unavailable(null, context.request, "shell", `[job-page] no shell for ${segment}: shell=${shellResponse?.status ?? "error"} job=200`);
   }
   const canonicalSegment = jobPathSegment(job);
   if (segment !== canonicalSegment) {
@@ -433,7 +486,7 @@ export const onRequest: PagesFunction<Env> = async context => {
   const description = descriptionRead && descriptionRead.jobId === job.id ? descriptionRead : null;
   const html = renderJobPage(shell, job, description);
   if (html === null) {
-    return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
+    return unavailable(shell, context.request, "render", `[job-page] shell is not the expected template for ${segment}`);
   }
   return new Response(context.request.method === "HEAD" ? null : html, {
     status: 200,

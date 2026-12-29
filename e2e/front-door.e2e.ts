@@ -5,7 +5,7 @@
 // the flaky assertion into an assertion nobody makes.
 import { expect, test } from "./fixtures";
 
-const ORIGIN = "http://127.0.0.1:4312";
+const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 
 test("signed-out front door: the landing search lands on the search screen 390x664", async ({ context, page }, info) => {
   test.setTimeout(60_000);

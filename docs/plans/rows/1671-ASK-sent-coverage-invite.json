@@ -1,0 +1,25 @@
+{
+  "id": "ASK-sent-coverage-invite",
+  "title": "After a seeker sends a referral request that waits for company coverage, both sent screens offer only the private one-time ask-invite link (AskInviteSheet) and never the company-coverage invitation (CoverageInviteSheet, /referrer?company=<domain>&source=coverage&invite=<code>) that the Share Hub says earns 3 extra referral requests, although the POST /api/company-referrals response already carries the request's coverageInviteCode (server/db.ts:3513-3516, replay :3320, through server/privateReferralRoutes.ts:1250) and /requests already shows that action (MyRequests.tsx:145, D-1004): sendAskResponseSchema/parseSentAsk (client/src/components/ask/askApi.ts:9-36) drop the code, AskSentView (AskDrawer.tsx:44-53) has no field and SentInviteOffer (SentInviteOffer.tsx:13-32) mounts only AskInviteSheet (D-064, D-473, D-1004, D-429, D-153, D-1450)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-sent-coverage-invite.md",
+  "tier": 2,
+  "lane": "ask-sent-coverage-invite",
+  "branch": "agent/queue/ask-sent-coverage-invite",
+  "status": "done",
+  "syncedTo": "D-1450",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/ask/askApi.ts",
+    "client/src/components/ask/askApi.test.ts",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/SentInviteOffer.tsx",
+    "client/src/pages/explore/askDrawer.invite.test.tsx",
+    "client/src/pages/explore/askPageSentInvite.test.tsx",
+    "docs/plans/ASK-sent-coverage-invite.md",
+    "docs/plans/rows/1671-ASK-sent-coverage-invite.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply focus: companies seekers ask for most — D-064), 28 Dec 2026, main d9a5f7e76; code read and existing pins. server/db.ts:3513-3516 inserts a companyCoverageInvitations row for a non-fast-track waiting request and returns coverageInviteCode: inviteCode; replay :3320 reads and returns the existing code; server/privateReferralRoutes.ts:1250 answers POST /api/company-referrals with ...withParsedJobFunction(result) (adds only jobFunction), so the code reaches the client. client/src/components/ask/askApi.ts:9-23 sendAskResponseSchema and :30/:32-36 SentAsk/parseSentAsk omit coverageInviteCode; AskSentView (AskDrawer.tsx:44-53) ends at waitingForCoverage; useAskComposer.tsx:1066-1076 builds setSent without a code; SentInviteOffer.tsx:13-32 renders only AskInviteSheet (AskInviteSheet.tsx:117,127,149,171: one-time link, works once, seven days; it creates askInviteLinks and never a companyCoverageInvitations row), mounted by Ask.tsx:139 and AskDrawer.tsx:257 (RequestShareSheet :258 is the request-share link). MyRequests.tsx:145 renders CoverageInviteSheet when waitingForInvite && request.coverageInviteCode, projected by GET /api/company-referrals/mine (privateReferralRoutes.ts:1760, db.ts:2348-2353); CoverageInviteSheet.tsx:16-18,63,79-82 builds /referrer?company=<domain>&source=coverage&invite=<code> and states the shared/supplyReward.ts:6-15 terms (3 extra referral requests after first decision, 3 companies/month, 90 days, non-refundable, no cash value); GoalShareHub.tsx:123-126 promises that reward for company invitations, says it excludes the personal friend link, and links only to /requests. Pins: askPageSentInvite.test.tsx:71-90, askDrawer.invite.test.tsx:73-88, coverageInviteSheet.test.tsx, askApi.test.ts. Not covered: board rows on main d9a5f7e76 and 119 open PRs checked 28 Dec 2026 name none; REFER-coverage-invite-sender (D-1004) closed /requests only and its packet line 28 records this drop; AGENT-ACT-coverage-invite (D-1295) is the agent projection; ASK-drawer-waiting-heading (D-1346) is the waiting copy. Fix per packet docs/plans/ASK-sent-coverage-invite.md: keep optional trimmed coverageInviteCode in sendAskResponseSchema/SentAsk/parseSentAsk (missing/null/blank -> undefined), add optional coverageInviteCode to AskSentView and pass created.coverageInviteCode in setSent, and render lazy CoverageInviteSheet in SentInviteOffer when the code is present beside the unchanged private-link offer, with distinct labels and the CoverageInviteSheet reward terms; no code -> no coverage action; covered or fast-track -> neither. Red-first askApi.test.ts, askDrawer.invite.test.tsx, askPageSentInvite.test.tsx; keep existing private-link pins green. No server, response-shape, route, schema, migration, switch, env key, dependency, price, money/credit, supply-reward, ask-invite, RequestShareSheet, /requests, login, identity, privacy, legal or ranking-order change."
+}

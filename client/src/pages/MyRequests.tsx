@@ -5,7 +5,7 @@
 // (owner, Nov 24 2026) removed the Oct 21 sample rows, so every seeker with no
 // asks gets the same honest empty state.
 import { LockKeyhole, Plus } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
@@ -27,7 +27,7 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { askView } from "@/components/requests/askView";
-import { companyIdentity } from "@/components/inbox/inboxThreads";
+import { companyIdentityOf as companyIdentity } from "@shared/companies";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
 import { seekerPassedCopy } from "@/components/thread/threadModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
@@ -36,6 +36,7 @@ import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToRef
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
+import { hasPrefetchedRequests } from "@/lib/requestsPrefetch";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
@@ -279,7 +280,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   // under the seeker; a later refetch, such as opening its tab, never blanks the page again.
   const inboxSettling = openToReferralsEnabled && !inboxQuery.isFetched;
   const loading = isSignedIn && (requestsQuery.isPending || inboxSettling || (requestsQuery.isError && requestsQuery.isFetching));
-  const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // PERF-phone-budget-2500-next: the early answers sw-prefetch.js started resolve straight away; holding the
+  // skeleton for its minimum visible time would only delay the ready page on a slow phone.
+  const earlyRead = useRef(hasPrefetchedRequests()).current;
+  const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyRead ? 0 : 300 });
 
   const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
 
@@ -330,7 +334,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slotsNotice = full ? (
     <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
       {full.lead} {full.next}
-      {slots?.nextPlan ? <> <Link href="/plans" className="text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
+      {slots?.nextPlan ? <> <Link href="/plans" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
     </p>
   ) : null;
 
@@ -408,7 +412,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
               {REFERRAL_CIRCLES_ENABLED ? (
                 <p className="mt-2">
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </p>
               ) : null}
             </section>
@@ -448,7 +452,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               {REFERRAL_CIRCLES_ENABLED ? (
                 <>
                   <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </>
               ) : null}
             </p>

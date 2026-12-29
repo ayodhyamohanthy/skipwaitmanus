@@ -14,36 +14,62 @@
     var homeHint = false;
     try { homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1"; } catch (e) {}
     var path = location.pathname;
-    var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
     // PERF-phone-budget-2500-next: auth.me gates every signed-in route's render; starting it with the HTML
     // overlaps it with the entry download instead of waiting for the app to mount. It answers null when
     // signed out, so every visitor can start it.
     window.__swAuthMe = { at: Date.now(), response: fetch("/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D", { credentials: "include" }) };
+    var referrerSurface = /^\/(?:queue|referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$)|drives\/new(?:\/|$)|verified-history(?:\/|$))/.test(path);
     if (signedIn) {
-      // The shell's credits pill is aria-busy while it loads and the claim-offer check reads the same URL;
-      // two early answers let both resolve with the page instead of after the app mounts.
-      window.__swCredits = { at: Date.now(), responses: [
-        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" }),
-        fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
-      ] };
-      // The private trust-score card is aria-busy while it loads; start its read with the HTML too.
-      window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
+      // The shell's credits pill is aria-busy while it loads; one early answer lets the shared balance query
+      // resolve with the page instead of after the app mounts. A referrer surface hides the pill (D-055) and
+      // the claim-offer check, so it has no consumer. The claim-offer check runs later on seeker routes and
+      // asks the server itself when this early answer was already taken.
+      if (!referrerSurface) {
+        window.__swCredits = { at: Date.now(), responses: [
+          fetch("/api/credits/summary?role=job_seeker", { credentials: "include" })
+        ] };
+      }
+      // The private trust-score card waits for this answer on the signed-in screens that show it above a
+      // blocking state; the referrer home card is lazy below the fold and asks when it mounts.
+      if (path === "/ask" || path === "/requests") {
+        window.__swTrust = { at: Date.now(), response: fetch("/api/trust/score-summary", { credentials: "include" }) };
+      }
     }
     if ((homeHint || signedIn) && path === "/referrer-home") {
       window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
-    } else if ((homeHint || cookieSignedIn) && path === "/inbox") {
-      // PERF-phone-budget-2500-next: the server's signed-in hint cookie means a session cookie exists, so the
-      // inbox bundle starts directly (the server reads no inbox for an unverified account, BUG-2077) and the
-      // seeker's own list starts beside it; the localStorage-only mark keeps the access-first chain (BUG-2089).
-      window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+      // The shell's access check reads GET /api/company-referrals/access separately; start it with the HTML so
+      // the shell never waits for it after the app mounts.
+      if (cookieSignedIn) window.__swQueue = { at: Date.now(), access: fetch("/api/company-referrals/access", { credentials: "include" }) };
+    } else if ((homeHint || signedIn) && path === "/inbox") {
+      // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): one ungated request carries the access verdict and,
+      // when the session gate says a verified referrer whose session needs no work-email code, the two employee
+      // inbox lists. A seeker's browser never asks the referrer-only inbox endpoint (403), and a referrer pays
+      // one round trip for the verdict and both lists instead of a verdict and then a gated bundle. The inbox
+      // reads this answer once for its verdict and its rows; a later refetch asks the server normally.
       if (cookieSignedIn) window.__swInboxMine = { at: Date.now(), response: fetch("/api/company-referrals/mine", { credentials: "include" }) };
-    } else if (path === "/inbox" && signedIn) {
-      // BUG-2089: on a signed-in device with no referrer bundle yet, ask the ungated access check first and start
-      // the gated bundle only when the server says a verified referrer whose session needs no work-email code.
-      window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-        .catch(function () { return null; }) };
+      var inboxVerdict = fetch("/api/company-referrals/access?inbox=1", { credentials: "include" }).then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (body) { return { status: r.status, ok: r.ok, body: body }; });
+      });
+      var inboxResponse = function (status, body) {
+        return {
+          ok: status >= 200 && status < 300, status: status, url: "",
+          headers: { get: function () { return "application/json"; } },
+          json: function () { return Promise.resolve(body); },
+          text: function () { return Promise.resolve(JSON.stringify(body)); }
+        };
+      };
+      window.__swQueue = { at: Date.now(), access: inboxVerdict.then(function (a) {
+        return a.body ? inboxResponse(a.status, a.body) : inboxResponse(503, { error: "We could not check your work-email verification." });
+      }).catch(function () { return inboxResponse(503, { error: "We could not check your work-email verification." }); }) };
+      window.__swInboxBundle = { at: Date.now(), response: inboxVerdict.then(function (a) {
+        var body = a.body;
+        if (!a.ok || !body || body.verifiedCompanyAccess !== true || !body.workEmailDomain || body.codeRequired === true) return null;
+        return inboxResponse(200, {
+          access: body,
+          inboxNew: body.inboxNew === undefined ? null : body.inboxNew,
+          inboxCompleted: body.inboxCompleted === undefined ? null : body.inboxCompleted
+        });
+      }).catch(function () { return null; }) };
     } else if (path === "/queue" && signedIn) {
       // PERF-phone-budget-2500-next: /queue's access verdict and its two lists start with the HTML instead of
       // after auth.me and the access check, one round trip after another.

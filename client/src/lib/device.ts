@@ -7,5 +7,12 @@ export function resolveDeviceLocale(source?:DeviceLocaleSource):string{
  for(const value of source?.languages??[]){const locale=canonicalLocale(value);if(locale)return locale}
  return canonicalLocale(source?.language)||CONTENT_LANGUAGE;
 }
-export function initializeDevicePreferences(source:DeviceLocaleSource|undefined,root:Pick<HTMLElement,"lang">){deviceLocale=resolveDeviceLocale(source);root.lang=CONTENT_LANGUAGE;return{deviceLocale,contentLanguage:CONTENT_LANGUAGE}}
+/**
+ * I18N-lang-writer (owner, 27 Dec 2026): this used to set the document's lang to CONTENT_LANGUAGE as well, on the
+ * theory that the UI copy was English. It is not, and this runs at boot from main.tsx before React mounts, so on
+ * /es, /pt-br and the Hindi guides it reset a correct document to "en" and a screen reader announced a Spanish
+ * page as English. A device preference for Intl date and number formatting says nothing about the document's
+ * language: the route declares that, the server sends it, and a writer with no answer about it writes nothing.
+ */
+export function initializeDevicePreferences(source:DeviceLocaleSource|undefined){deviceLocale=resolveDeviceLocale(source);return{deviceLocale,contentLanguage:CONTENT_LANGUAGE}}
 export const getDeviceLocale=()=>deviceLocale;

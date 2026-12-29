@@ -1,5 +1,8 @@
 import { lazy } from "react";
-import { needsReload } from "@/lib/staleChunkError";
+import { isEmptyNamespaceRead, needsReload } from "@/lib/staleChunkError";
+// The predicate moved to staleChunkError so the error boundary can ask it without importing this module; the
+// re-export keeps the callers that already reach it here working.
+export { isEmptyNamespaceRead };
 
 // SENTRY-dec3: a tab opened before a deploy asks for page files the new deploy replaced ("Failed to fetch
 // dynamically imported module", 88 events on /referrer-home). The fix is a fresh page, so reload once on its own
@@ -81,11 +84,35 @@ export function staleChunkReloadStarted(): boolean {
 }
 
 /**
+ * BOUNDARY-diagnostic (owner, 27 Dec 2026): which mechanism spent the tab's one reload, and whether one was spent at
+ * all. The guard is one flag shared by the lazy wrapper and the boundary, so a boolean alone collapses three
+ * different situations into "spent": the wrapper reloaded and the page came back stale (the edge still served the old
+ * file), the boundary reloaded and caught a second error, and a genuine render bug on a tab that happened to reload
+ * earlier. Recording who spent it separates them, and costs one extra value read at the same moment as the flag.
+ */
+export type StaleReloadCause = "wrapper" | "boundary" | "retry";
+
+let reloadedBy: StaleReloadCause | null = null;
+
+/** What the boundary reports: was the reload spent, and by whom. Read once, at the moment the error is caught. */
+export function staleChunkReloadSnapshot(): { spent: boolean; by: StaleReloadCause | null } {
+  let sessionSpent = reloadedInThisPageAt > 0;
+  if (!sessionSpent) {
+    try {
+      sessionSpent = (browserDeps.storage()?.getItem(RELOAD_KEY) ?? null) !== null;
+    } catch {
+      sessionSpent = false;
+    }
+  }
+  return { spent: sessionSpent, by: sessionSpent ? reloadedBy : null };
+}
+
+/**
  * Starts one reload for a stale page file and returns true, or returns false when this tab session has already
  * had its one. The session flag is the whole guard: a chunk the deploy genuinely does not serve fails again
  * after the reload, and that second failure must reach the error screen rather than reload on a timer.
  */
-export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps): boolean {
+export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps, cause: StaleReloadCause = "wrapper"): boolean {
   // BUG-5301: while offline a failed chunk fetch is the network, not a stale page file; a reload would land on
   // the browser's offline error page and blank the page.
   if ((deps.online ?? browserOnline)() === false) return false;
@@ -100,23 +127,9 @@ export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps
     // Storage exists but threw (quota, policy): the in-memory flag below still limits this page to one reload.
   }
   reloadedInThisPageAt = deps.now() || 1;
+  reloadedBy = cause;
   deps.reload();
   return true;
-}
-
-/**
- * A module whose namespace came back empty.
- *
- * SENTRY-empty-namespace (owner, 22 Dec 2026, QA on the 390 signed-out walk): the console carried
- * "TypeError: Cannot read properties of undefined (reading 'DeviceAutoPrompt')" once per load while every asset
- * returned 200 - the import resolved with an empty namespace after a deploy, so the caller's
- * `.then(module => module.DeviceAutoPrompt)` read a property of undefined. That is a stale page file wearing a
- * TypeError's clothes: the module graph is poisoned and one reload fixes it, which is exactly what a reload does
- * for the "Failed to fetch" shape. A genuine bug in a module's own top-level code reaches the same catch, so it
- * costs one reload and then the error screen - the same trade the fetch shape already makes.
- */
-export function isEmptyNamespaceRead(error: unknown): boolean {
-  return error instanceof TypeError && /Cannot read properties of undefined \(reading '/.test(error.message);
 }
 
 /** React.lazy, plus one automatic reload when the page's file is gone after a deploy. */

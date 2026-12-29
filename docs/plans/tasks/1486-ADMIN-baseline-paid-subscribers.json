@@ -1,0 +1,23 @@
+{
+  "id": "ADMIN-baseline-paid-subscribers",
+  "title": "The D-018 baseline counts cancelled and lapsed banded-plan wallets as paying subscribers: a banded wallet's plan never resets to free after its term ends (D-018, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-paid-subscribers.md",
+  "tier": 2,
+  "lane": "admin-baseline-paid-subscribers",
+  "branch": "agent/queue/admin-baseline-paid-subscribers",
+  "status": "todo",
+  "syncedTo": "D-1315",
+  "dependsOn": [],
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.ts",
+    "server/flowBaseline.test.ts",
+    "server/flowBaselineSource.test.ts",
+    "shared/flowBaseline.ts",
+    "docs/plans/ADMIN-baseline-paid-subscribers.md",
+    "docs/plans/tasks/1486-ADMIN-baseline-paid-subscribers.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, money and funnel numbers focus; D-018, D-153, D-437, D-434, D-200): code read 27 Dec 2026 (main 91dc60d58): server/flowBaseline.ts:233 computes paidWallets = wallets.filter(wallet => wallet.plan !== \"free\"), reported as subscribers.paid (:242) and byPlan (:235) under the panel title \"Paying subscribers\" / \"Paid plans — Any plan other than Free\" (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:76-78). loadSubscriberWallets selects only plan, trialEndsAt and subscriptionCurrentTermEnd (server/flowBaselineSource.ts:18,64), no subscriptionStatus or term start. A banded wallet never leaves its plan: the cancellation branch of applySubscriptionEvent keeps plan: expectedPlan, subscriptionStatus \"cancelled\" and the term dates (server/db.ts:7571-7592; PAY-cancel-keeps-term, owner 22 Dec 2026), the banded branch of reconcileSeekerWalletTx returns early (server/creditCycles.ts:182-193) and its CyclePatch carries only allowance, credits and cycle key (server/creditLedger.ts:30), so the paidPlanLapsed reset to plan \"free\" (:211-215) is only reached for kit catalog plans; cancelBandedSubscriptionTx (server/bandedGrants.ts:456-459) has no production caller. Entitlements already treat it as ended: activeBand requires subscriptionCurrentTermEnd > now (server/bandedSpend.ts:14-24) and isPaidPlanActive does the same for catalog plans (shared/planEntitlements.ts:133-137). Reproduced 27 Dec 2026 in Vitest against buildFlowBaseline: one active mid_to_senior wallet plus one early_to_mid wallet whose term ended 5 days earlier report paid 2 and both plans in byPlan. paid_wallet_without_term (:258) does not catch it because the term end is present in the past. Supersedes the unlanded D-1271 registration in PR #5631 (open, CONFLICTING, its decision-id check fails on the taken D-1271); PR #5631 can be closed once this lands. Fix per packet docs/plans/ADMIN-baseline-paid-subscribers.md: select subscriptionStatus and subscriptionCurrentTermStart in loadSubscriberWallets; add one exported predicate in shared/flowBaseline.ts (banded = active/non_renewing/cancelled and termStart <= now < termEnd, catalog = isPaidPlanActive) and count paid and byPlan from it; keep paid_wallet_without_term over stored non-free wallets with null term end; red-first tests in server/flowBaseline.test.ts (cancelled banded past term end not counted, cancelled banded inside term counted, active banded counted, lapsed catalog not counted, null term end flagged and not counted) and server/flowBaselineSource.test.ts (query selects the fields), updating the existing subscribers fixture at :493-508 to pass subscriptionStatus. No schema, migration, switch, environment key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-baseline-paid-subscribers.md."
+}

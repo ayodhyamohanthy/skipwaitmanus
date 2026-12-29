@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
@@ -21,8 +20,13 @@ import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER, type ReferDoorAnswer } from "@shar
  * sign-in through referrerSignInHref() (D-030). Referrers still never see a
  * personal email, social or password option here.
  */
-export function PolicyCheck() {
-  const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
+export function PolicyCheck({
+  answer,
+  onAnswer,
+}: {
+  answer: ReferDoorAnswer | null;
+  onAnswer(answer: ReferDoorAnswer): void;
+}) {
   // D-973: a signed-out referrer entry hands the door a safe same-origin return target; the
   // prerender has no window, and safeReturnTo inside referrerSignInHref rejects anything unsafe.
   // REFER-door-arrival-return (D-1269): a valid arrival request wins over returnTo, so Yes and
@@ -30,7 +34,7 @@ export function PolicyCheck() {
   const returnTo = typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search);
 
   const choose = (next: ReferDoorAnswer) => {
-    setAnswer(next);
+    onAnswer(next);
     recordReferDoorAnswer(next);
   };
 

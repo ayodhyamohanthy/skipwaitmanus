@@ -33,6 +33,7 @@ function stubSetup(preferences: Record<string, unknown> = PREFS) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (String(url).endsWith("/referrer-preferences")) return ok({ preferences });
+    if (String(url).includes("/api/company-referrals/inbox")) return ok({ requests: [] });
     return ok({});
   }));
 }
@@ -242,5 +243,27 @@ describe("ReferrerSetup", () => {
     renderSetup();
     expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
+  });
+
+  it("gives every role and level chip a 44px phone target", async () => {
+    stubSetup();
+    renderSetup();
+    expect(await screen.findByText("Which roles can you judge?")).toBeTruthy();
+    const chips = screen.getAllByRole("button").filter(button => button.hasAttribute("aria-pressed"));
+    expect(chips).toHaveLength(14);
+    for (const chip of chips) {
+      expect(chip.className, chip.textContent ?? "").toContain("max-gdesk:min-h-11");
+      expect(chip.className, chip.textContent ?? "").toContain("min-h-9");
+    }
+  });
+
+  it("gives the wizard's capacity slider a 44px phone box (D-1364)", async () => {
+    stubSetup({ ...PREFS, preferAreas: ["Design"] });
+    renderSetup();
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("How many referral requests can you review each month?")).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Monthly referral capacity" }).className).toContain("max-gdesk:h-11");
   });
 });

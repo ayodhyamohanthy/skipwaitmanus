@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-preference-routing",
+  "title": "Notify referrers whose saved areas and levels match first, falling back to everyone; waiting hand-off prefers a match (switch off)",
+  "tier": 1,
+  "lane": "firstvisit-routing",
+  "branch": "agent/queue/firstvisit-preference-routing",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/db.ts",
+    "server/referrerAvailability.ts",
+    "server/db.preferenceRouting.test.ts",
+    ".env.example",
+    "wrangler.jsonc",
+    "src/worker.ts"
+  ],
+  "note": "Packet §2.5. preferAreas/preferLevels are stored and never read."
+}

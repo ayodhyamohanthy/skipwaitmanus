@@ -11,7 +11,7 @@ import { fetchBillingState } from "./employerBillingData";
 const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../../index.html"), "utf8");
 // PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
 const PREFETCH = readFileSync(path.resolve(__dirname, "../../../../public/sw-prefetch.js"), "utf8");
-const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
+const TEMPLATE = RAW_TEMPLATE.replace(/<script src="\/sw-prefetch\.js"[^>]*><\/script>/, `<script>${PREFETCH}</script>`);
 const SIGNED_IN = "sw-signed-in";
 const ACCOUNT = "/api/employer/account";
 const SPEND = "/api/employer/spend-history";
@@ -79,13 +79,15 @@ describe("index.html starts the billing read early (PERF-employer-routes-lcp)", 
     }
   });
 
-  it("leaves the existing referrer-home and inbox starts unchanged", () => {
+  it("leaves the referrer-home start unchanged and starts the inbox's one access verdict-and-lists call", () => {
     const home = boot("https://skipwait.me/referrer-home", { hint: true, signedIn: true });
     expect(home.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle"]);
     expect(home.started.__swHomeBundle).toBeDefined();
     expect(home.started[HOLDER]).toBeUndefined();
+    // PERF-phone-budget-2500-next (BUG-5926): /inbox starts one ungated verdict-and-lists call instead of the
+    // gated home-bundle; the inbox bundle holder is fed from that same answer.
     const inbox = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
-    expect(inbox.calls.map(call => call.url)).toEqual(["/api/referrer/home-bundle?parts=inbox"]);
+    expect(inbox.calls.map(call => call.url)).toEqual(["/api/company-referrals/access?inbox=1"]);
     expect(inbox.started.__swInboxBundle).toBeDefined();
     expect(inbox.started[HOLDER]).toBeUndefined();
   });

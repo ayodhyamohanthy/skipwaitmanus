@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-credit-refund-bugs",
+  "title": "A completed referral and a withdrawal after a pass must not refund; ledger follows D-034/D-147/D-038",
+  "tier": 1,
+  "lane": "firstvisit-credit-bugs",
+  "branch": "agent/queue/firstvisit-credit-refund-bugs",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/db.ts",
+    "server/creditLedger.ts",
+    "server/db.creditRefundRules.test.ts",
+    "server/db.referralPassReopen.test.ts",
+    "server/db.personalLinkAsk.test.ts",
+    "server/heldAsk.test.ts"
+  ],
+  "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3; the D-147 decline-keeps-spent rule now also blocks the pre-D-147 unclaimed-pass refund in withdraw and expiry, so the three pre-D-147 tests (referralPassReopen, personalLinkAsk, heldAsk) join owns with the new server/db.creditRefundRules.test.ts."
+}

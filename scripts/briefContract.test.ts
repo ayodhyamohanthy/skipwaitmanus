@@ -51,7 +51,7 @@ describe("the owner's `build` command (D-083)", () => {
   it("the brief names the picker and the task list", () => {
     const brief = readFileSync(path.join(root, BRIEF), "utf8");
     expect(brief).toContain("node scripts/next-task.mjs --claim");
-    expect(brief).toContain("docs/plans/assignments.json");
+    expect(brief).toContain("docs/plans/rows/");
   });
 });
 

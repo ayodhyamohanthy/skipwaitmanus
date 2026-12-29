@@ -365,11 +365,22 @@ describe("D-351: three unit-test shards under the one required check", () => {
     const vitestLines = runnable.split("\n").filter(invokesVitest);
     // CI-changed-script-tests (D-1225): on a branch push, the tests that run a changed script as a process
     // (scripts/ciChangedScriptTests.mjs) run after --changed in the same shard; they add files, never a filter.
+    // CI-pr-workflow-tests (29 Dec 2026): the same shape for a changed workflow file, whose readers --changed
+    // cannot see because nothing imports a YAML (scripts/ciChangedWorkflowTests.mjs). It adds files too.
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
+      `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${workflow_test_files[@]}"`,
+      // CI-pr-boundary-audits (29 Dec 2026): the import-graph audits run on a pull request that touches pages or
+      // components, because --changed cannot select a test that reads the graph instead of importing it. An explicit
+      // file list, like the two above: it adds files and never filters or excludes.
+      `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${boundary_audit_files[@]}"`,
       LIGHT_VITEST,
+      // PERF-route-chunk-graph (29 Dec 2026): the guard walks the built manifest, and the unit shards have no
+      // build, so the production-build job runs it on the graph it just produced. It names one file in its own
+      // job, never a filter or an exclusion on a shard.
+      `        run: pnpm vitest run scripts/routeChunkGraph.test.ts`,
     ]);
   });
 

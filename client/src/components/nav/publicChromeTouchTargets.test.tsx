@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 // D-1121: class contracts only; actual 320/390 hit rectangles and desktop parity need browser proof.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import React from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicHeader } from "./PublicNav";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
-import { LandingFooter } from "@/pages/goal/how-it-works/LandingProofSections";
+import { LandingFooter, LandingProofSections } from "@/pages/goal/how-it-works/LandingProofSections";
 import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
 import { GoalGuidePage } from "@/pages/goal/policy/GoalGuidePage";
+import CompanyClaim from "@/pages/CompanyClaim";
+import Status from "@/pages/Status";
 import CookieConsent from "@/components/CookieConsent";
 import { GUIDES, relatedGuides } from "@/content/guides";
-import { GOAL_FOOTER_COLS } from "@shared/landingContent";
+import { GOAL_FOOTER_COLS, GOAL_LANDING_FIGURES_HREF } from "@shared/landingContent";
 import { publicRoute } from "@shared/publicRoutes";
+
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: false, isLoaded: true }) }));
 
 vi.mock("@microsoft/clarity", () => ({ default: { consentV2: vi.fn() } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => false }));
@@ -153,6 +159,61 @@ describe("public chrome phone touch targets (D-1121)", () => {
         "g-hit", "max-gdesk:inline-block", "max-gdesk:max-w-full", "gdesk:after:hidden",
       ]));
     }
+  });
+
+  // D-9990 (GUIDES-inline-links-target): guide prose inline links and the employee-guide callout get a 44px phone hit area.
+  it("gives the guide prose inline links and the employee-guide callout a 44px phone hit area", () => {
+    const renderGuide = (routePath: string) => {
+      const guide = GUIDES.find(candidate => candidate.route === routePath);
+      const route = publicRoute(routePath);
+      if (!guide || !route) throw new Error(`Missing registered guide ${routePath}`);
+      return render(<GoalGuidePage guide={guide} route={route} />);
+    };
+    renderGuide("/for-employees");
+    const policy = screen.getByTestId("goal-policy");
+    const join = within(policy).getAllByRole("link", { name: "Join as a referrer" });
+    expect(join.length).toBeGreaterThan(0);
+    for (const link of join) expect(link.className.split(/\s+/)).toContain("g-hit");
+    const callout = within(screen.getByTestId("guide-refer-callout")).getByRole("link", { name: "See the door before the work email" });
+    expect(callout.className.split(/\s+/)).toContain("g-hit");
+    cleanup();
+    renderGuide("/referral-request-message-template");
+    const messageGuide = screen.getByTestId("goal-policy");
+    const works = within(messageGuide).getAllByRole("link", { name: "How SkipWait works" });
+    expect(works.length).toBeGreaterThan(0);
+    for (const link of works) expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  // D-9996 (PUBLIC-reading-targets): /how-it-works' Jobvite figures source link is inline in LandingProofSections prose.
+  it("gives the /how-it-works Jobvite figures link a 44px phone hit box without changing its destination", () => {
+    render(<LandingProofSections />);
+    const link = screen.getByRole("link", { name: "jobvite.com" });
+    expect(link.getAttribute("href")).toBe(GOAL_LANDING_FIGURES_HREF);
+    expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
+  });
+
+  // D-9996 (PUBLIC-reading-targets): the phone-only prose hit rule and the remaining public reading links.
+  it("defines a phone-only 44px hit box for anchors inside policy reading prose", () => {
+    const css = readFileSync(path.resolve(__dirname, "../../index.css"), "utf8");
+    expect(css).toMatch(/@media \(width < 40\.0625rem\) \{\s*\.g-prose-hit a \{ position: relative; \}\s*\.g-prose-hit a::after \{ content: ""; position: absolute; left: 50%; top: 50%; width: max\(100%, var\(--g-touch\)\); height: max\(100%, var\(--g-touch\)\); transform: translate\(-50%, -50%\); \}\s*\}/);
+  });
+
+  it("gives the Status view's breadcrumb Home and footer links the 44px phone hit box without changing hrefs", () => {
+    const { container } = render(<Status />);
+    const home = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+    const footerLinks = Array.from(container.querySelectorAll("footer a"));
+    expect(footerLinks.map(link => link.getAttribute("href"))).toEqual(["/status", "/llms.txt", "/sitemap.xml", "/support"]);
+    for (const link of footerLinks) expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  it("gives CompanyClaim's referrer-verification link a 44px phone hit box without changing its destination", () => {
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    render(<CompanyClaim />);
+    const link = screen.getByRole("link", { name: "Verify your work email" });
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    expect(link.className.split(/\s+/)).toContain("g-hit");
   });
 
   it.each([
