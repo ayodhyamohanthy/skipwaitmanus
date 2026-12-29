@@ -503,7 +503,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
   type Reply = { status: number; body: unknown };
   // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows,
   // and the D-393/D-458 sandbox top-up that replenishes the demo seeker's free bucket at request creation.
-  function sandbox(options: { free?: number; purchased?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
+  function sandbox(options: { free?: number; purchased?: number; plan?: string; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
     const rows: Row[] = [...(options.leftovers ?? [])];
     const ledger: { id: number; kind: string; credits: number; bucket: string; reference: { type: string; id: string }; createdAt: string }[] = [];
     let free = options.free ?? 3;
@@ -516,7 +516,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const entry = (kind: string, credits: number, ref: string) => ledger.push({ id: ledger.length + 1, kind, credits, bucket: "cycle", reference: { type: "referral_request", id: ref }, createdAt: "2026-12-03T00:00:00.000Z" });
     const api = {
       get: async (target: string): Promise<Reply> => {
-        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free + purchased, ledger: { balance: free + purchased } } } };
+        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: options.plan ?? "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: purchased, promoCreditsRemaining: 0, totalAvailable: free + purchased, ledger: { balance: free + purchased } } } };
         if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
         if (target === "/api/company-referrals/mine") return { status: 200, body: { requests: rows.map(({ key: _key, ...row }) => row) } };
         if (target.startsWith("/api/credits/ledger")) return { status: 200, body: { entries: ledger } };
@@ -608,6 +608,19 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(cleanup.withdrawn).toEqual([900]);
     expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
     expect(server.rows.filter(row => row.status === "pending").map(row => row.id)).toEqual([41, 42, 43]);
+  });
+
+  it("creates and withdraws the demo request when the demo seeker holds a D-393 Chargebee TEST-site plan (BUG-6791)", async () => {
+    const server = sandbox({ plan: "early_to_mid" });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0005" });
+    expect(created.problems).toEqual([]);
+    expect(created.id).toBe(900);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.withdrawn).toEqual([900]);
+    expect(cleanup.remaining).toEqual([]);
+    expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
   });
 
   it("sends nothing when the demo seeker's wallet is not free-only", async () => {

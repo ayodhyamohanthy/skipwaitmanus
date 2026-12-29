@@ -970,3 +970,60 @@ new row is needed for a dark switch.
   `"true"`) but deleting the env var is the documented rollback to the default. `server/flagsRoute.test.ts:96` pins
   only the key set, not the default values. D-12100 registers Tier 2 row `FLAGS-report-defaults` (todo) to align
   `RUNTIME_FLAG_DEFAULTS` with the declarations (or derive them) and add the red-first constant-source test.
+
+### 5.27 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 135 commits after §5.26 (D-481)
+
+Recounted on main `2d2317cc28`, 135 commits after §5.26's `0a090fef7e` (1,021 after §5.24's `70f17fbd0`), over the
+same switch set as §5.11–§5.26 — the `= false` constants in `shared/`, `server/` and `client/src/`, the
+`wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches,
+`server/billingSettings.ts`, every `*_ENABLED`/`ENABLE` env name read in code, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch file or switch value changed in these 135 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts` and `client/index.html` over
+  `0a090fef7e..2d2317cc28` is empty; the source diff adds or flips no switch (the only `VITE_*` line is a test's
+  existing `vi.stubEnv("VITE_COMPANY_CLAIM", "true")`), the 22 `*_ENABLED`/`ENABLE` env names read in code are the
+  same 22, and no new `= false` constant or env read was added. The four client route flags
+  (`shared/clientRouteFlags.ts:5,7,9,11`: `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`,
+  `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"`
+  (`wrangler.jsonc:147`). The new files in the range are tests, captures, docs, the two rows `COMPANY-ashby-apply-path-case`
+  and `EXPLORE-results-change-search` (D-15000, D-14000) and the `FLAGS-report-defaults` registration; none is a switch.
+- **Off in production and deliberately off — the same sets as §5.26.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on — the deliberate hide §5.14 records). Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner),
+  `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`, `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/joinCoverageNotice.ts:8`, `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged:
+  `CREDIT_PACKS_ON_SALE` (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER`
+  (`:264`), `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6373`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in
+  the Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate
+  client hide), and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`.
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note). The `%VITE_*%`
+  placeholders in `client/index.html` are only `VITE_GIT_COMMIT_SHA` and the two Umami keys wired from `vars.*`
+  (`deploy-pages.yml:202-203`); `ANALYTICS-umami-consent` is `done` and `ANALYTICS-umami-release` is `owner`
+  (D-4702).
+- **Finishing rows — verified on main `2d2317cc28`.** Statuses are unchanged from §5.26: `FREE-credits-card-gate`
+  is `done` and `FREE-credits-card-release` is `owner` (D-1259); `AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` and
+  `JOIN-coverage-notice-release` are `owner`; `PAYFORWARD-ui-release`, `D-057-referrer-continuity.employment-release`
+  and `FLAGS-report-defaults` are `todo`. `FLAGS-report-defaults` (D-12100, row 12200) is the one open finding from
+  §5.26: `shared/flagReport.ts:16-17` still records `REASONS_COACH_ENABLED: true` and
+  `REFERRER_CONTINUITY_ENABLED: true` against declarations that resolve `false`; no commit in this range touches
+  `shared/flagReport.ts` and the row's branch `agent/queue/flags-report-defaults` was claimed on 29 Dec for its
+  build.
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED` (`shared/referralPacket.ts:7`),
+  `ATS_RECEIPT_PROOF_ENABLED` (`shared/atsReferralProof.ts:7`), `RESUME_AUTOFILL_ENABLED`
+  (`shared/resumeAutofill.ts:6`) and `PRE_ACCEPT_QUESTION_ENABLED` (`shared/preAcceptQuestion.ts:7`) (all `= true`).

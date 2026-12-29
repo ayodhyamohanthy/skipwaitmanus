@@ -293,8 +293,31 @@ describe("catalog jobs goal page", () => {
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(row));
+    // PERF-jobs-detail-rows: the rows leave the layout while the sheet is open, so the control that comes back is
+    // a fresh node with the same id - the intent is that focus returns to this row's Details button, not that the
+    // DOM node survives.
+    const returned = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    await waitFor(() => expect(document.activeElement).toBe(returned));
+    expect((document.activeElement as HTMLElement).id).toMatch(/^jobs-result-details-/);
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
+  });
+
+  it("renders no result rows behind an open phone sheet, and renders them when it closes (PERF-jobs-detail-rows)", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    expect(screen.getAllByRole("button", { name: /^Details for / }).length).toBeGreaterThan(1);
+    row.focus(); await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    // Behind a fixed inset-0 sheet nothing is visible, so nothing is built or laid out. Read the DOM, not the
+    // accessibility tree: the dialog marks everything outside it aria-hidden, so a role query cannot tell a
+    // rendered row from an unrendered one.
+    const rowsInDom = () => document.querySelectorAll('[data-testid="goal-list-row"]').length;
+    expect(rowsInDom()).toBe(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(rowsInDom()).toBeGreaterThan(1));
   });
 
   it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {
