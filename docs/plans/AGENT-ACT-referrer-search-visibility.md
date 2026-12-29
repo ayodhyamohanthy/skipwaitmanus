@@ -74,3 +74,4 @@
 ## Status
 
 - AGENT-ACT-referrer-search-visibility: registered — DeepSeek · 8f25 — 2026-12-29 — branch docs/ceo-review-agent-act-referrer-search-visibility-20261229 (decision D-16000)
+- AGENT-ACT-referrer-search-visibility: in progress — DeepSeek V4.1 Flash · 5b2a — 2026-12-30 — branch agent/queue/agent-act-referrer-search-visibility — takeover from 47fc: the agent `GET`/`PUT /api/agent/v1/referrer-search/visibility` routes (same store, referrer-search-v1 strict body and idempotency key, any live grant reads, `send` scope writes, audit outcome + consent boolean only), shared response schemas, `AGENT_ERROR` sentences and the llms.txt/llms-full.txt docs and pins built in 52ee61c241; merged origin/main c4deab5c30 resolving the llms and seekerAgentDeps conflicts; focused tests 109/109 pass (seekerAgentReferrerSearchVisibility 14, llmsTxt 87, referrerSearchRoutes 8), pnpm check passes; remaining gate and PR pending (live release lights 7 hold landing).
