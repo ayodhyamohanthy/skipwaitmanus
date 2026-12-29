@@ -1,13 +1,13 @@
 {
   "id": "COPY-guides-ask-words",
-  "title": "Three live guide sentences still call the referral request an \"ask\" that D-180 retired: /how-to-ask-for-a-referral says \"That is the whole ask.\" (guides.ts:648) and \"a general ask for help finding a job\" (:654), and /referral-vs-cold-application says \"each ask uses someone's goodwill\" (:861) — while the 28 Dec sweep COPY-ask-words-live-pages fixed only guides.ts:65 and :608 and no test guards guide prose against the noun — replace the three with referral-request wording and add a red-first pin (D-10000, D-180, D-173, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "title": "Three live guide sentences still call the referral request an \"ask\" that D-180 retired: /how-to-ask-for-a-referral says \"That is the whole ask.\" (guides.ts:648) and \"a general ask for help finding a job\" (:654), and /referral-vs-cold-application says \"each ask uses someone's goodwill\" (:861) — while the 28 Dec sweep COPY-ask-words-live-pages fixed only guides.ts:65 and :608 and no test guards guide prose against the noun — replace the three with referral-request wording and add a red-first pin (D-10001, D-180, D-173, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/COPY-guides-ask-words.md",
   "tier": 2,
   "lane": "copy-guides-ask-words",
   "branch": "agent/queue/copy-guides-ask-words",
   "status": "todo",
-  "syncedTo": "D-10000",
+  "syncedTo": "D-10001",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

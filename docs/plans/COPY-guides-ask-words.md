@@ -1,6 +1,6 @@
-# COPY-guides-ask-words: three live guide sentences still call the referral request an "ask" (D-10000)
+# COPY-guides-ask-words: three live guide sentences still call the referral request an "ask" (D-10001)
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-10000.md) · `agent/queue/copy-guides-ask-words` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-10001.md) · `agent/queue/copy-guides-ask-words` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker reads the guide pages before sending a referral request. The guide `/how-to-ask-for-a-referral` still says "That is the whole ask." and "a general ask for help finding a job", and `/referral-vs-cold-application` still says "each ask uses someone's goodwill". D-180 (owner, Oct 24 2026) made referral the only user-facing word, and the 28 Dec sweep fixed two other guide lines but missed these three.
 
@@ -50,4 +50,4 @@
 
 ## Status
 
-- COPY-guides-ask-words: todo — registration only (D-10000), no implementation yet.
+- COPY-guides-ask-words: todo — registration only (D-10001), no implementation yet.
