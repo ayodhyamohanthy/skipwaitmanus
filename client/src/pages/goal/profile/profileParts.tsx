@@ -7,6 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CircleAlert, ExternalLink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GoalButton, GoalIconButton } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { WORK_KINDS, WORK_VISIBILITY_LABELS, workKindLabel, type WorkItem, type WorkKind } from "@/components/profile/workItems";
 import type { ProfileVisibility } from "@/components/profile/profileVisibility";
 import { readApiJson } from "@/lib/apiResponse";
@@ -94,6 +95,7 @@ export function TextField({ id, label, help, readOnly, ...rest }: { id: string; 
 
 /** Phone: bottom sheet over a scrim. Desktop: a centred 480px panel. */
 export function GoalDialog({ title, eyebrow, onClose, children }: { title: string; eyebrow?: string; onClose(): void; children: ReactNode }) {
+  useSheetBackClose(true, onClose);
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }} modal>
       <Dialog.Portal>
