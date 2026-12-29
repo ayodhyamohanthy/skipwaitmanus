@@ -205,6 +205,7 @@ import { registerHealthRoutes } from "../healthRoutes";
 import { schemaValidatingGate } from "../schemaValidatingGate";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { AssistantPlanRequiredError } from "../planGates";
+import { registerFlagsRoute } from "../flagsRoute";
 
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -721,6 +722,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerLanguageFunnelRoutes(app, { resolveIdentity });
   // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.
   registerOpenReferralMetricsRoutes(app, { resolveIdentity, record: db.recordOperationalActivity });
+  registerFlagsRoute(app);
   registerChargebeeRoutes(app, {
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
