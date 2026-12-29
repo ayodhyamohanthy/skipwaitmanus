@@ -147,6 +147,54 @@ export async function listRecentPayments(credentials: ChargebeeCredentials, inpu
   return payments;
 }
 
+/**
+ * D-212 follow-up (owner, 28 Dec 2026): Chargebee's own failed webhook deliveries in
+ * [since, until], read only. An event carries `webhook_status = "failed"` only when
+ * Chargebee attempted a delivery and our endpoint did not accept it, so this is the
+ * evidence that a 401 on the webhook path was a real provider delivery and not an
+ * internet scanner probing the path. The status test is applied here in code, so a
+ * provider that ignored the query parameter could not turn a clean read into a pass.
+ */
+export const providerWebhookEventSchema = z.object({
+  id: z.string().min(1).max(80),
+  event_type: z.string().min(1).max(80),
+  occurred_at: providerDate,
+  webhook_status: z.string().max(40).optional(),
+});
+const webhookEventListSchema = z.object({
+  next_offset: z.string().max(1000).optional(),
+  list: z.array(z.object({ event: providerWebhookEventSchema })),
+});
+export const PROVIDER_WEBHOOK_PAGE_SIZE = 100;
+export const PROVIDER_WEBHOOK_MAX_PAGES = 5;
+
+export type ProviderFailedWebhookDelivery = { eventId: string; eventType: string; occurredAt: Date };
+
+/**
+ * The events Chargebee tried to deliver and we refused, in [since, until], newest first.
+ * If more pages remain at the cap this throws, so the money check reports an incomplete
+ * read instead of concluding that no delivery failed.
+ */
+export async function listFailedWebhookDeliveries(credentials: ChargebeeCredentials, input: { since: Date; until: Date; maxPages?: number }): Promise<ProviderFailedWebhookDelivery[]> {
+  const after = Math.floor(input.since.getTime() / 1000);
+  const before = Math.floor(input.until.getTime() / 1000);
+  const pages = Math.max(1, Math.min(input.maxPages ?? PROVIDER_WEBHOOK_MAX_PAGES, PROVIDER_WEBHOOK_MAX_PAGES));
+  const failed: ProviderFailedWebhookDelivery[] = [];
+  let offset: string | undefined;
+  for (let page = 0; page < pages; page += 1) {
+    const query = new URLSearchParams({ "occurred_at[after]": String(after), "occurred_at[before]": String(before), limit: String(PROVIDER_WEBHOOK_PAGE_SIZE), "sort_by[desc]": "occurred_at" });
+    if (offset) query.set("offset", offset);
+    const body = await chargebeeRequest(credentials, { method: "GET", path: "/events", query, timeoutMs: 10_000 }, webhookEventListSchema);
+    for (const entry of body.list) {
+      if (entry.event.webhook_status === "failed") failed.push({ eventId: entry.event.id, eventType: entry.event.event_type, occurredAt: entry.event.occurred_at });
+    }
+    if (!body.next_offset) break;
+    if (page + 1 >= pages) throw new Error(`provider_webhook_read_truncated: Chargebee's event read stopped at ${pages} page(s) with more pages remaining; a failed delivery may be unseen`);
+    offset = body.next_offset;
+  }
+  return failed;
+}
+
 /** A short-lived download link for the invoice PDF. The caller redirects; nobody stores or logs it. */
 export async function invoicePdfUrl(credentials: ChargebeeCredentials, invoiceId: string): Promise<string> {
   const body = await chargebeeRequest(credentials, { method: "POST", path: `/invoices/${idPath(invoiceId)}/pdf` }, z.object({ download: z.object({ download_url: z.string().url() }) }));

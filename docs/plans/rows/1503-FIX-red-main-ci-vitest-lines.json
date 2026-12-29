@@ -1,0 +1,19 @@
+{
+  "id": "FIX-red-main-ci-vitest-lines",
+  "title": "Red main 3ba98a6c: the CI shape test read a vitest file named in the journeys path pattern as a vitest command",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-red-main-ci-vitest-lines.md",
+  "tier": 2,
+  "lane": "fix-red-main-ci-vitest-lines",
+  "branch": "agent/queue/fix-red-main-ci-vitest-lines",
+  "status": "done",
+  "syncedTo": "D-1180",
+  "dependsOn": [],
+  "owns": [
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/FIX-red-main-ci-vitest-lines.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Main CI unit shard red on every run since #5181 (3ba98a6c7, CI-ui-relevant) added vitest\\.config|vitest\\.setup to the journeys path pattern: scripts/ciMarkerSkip.test.ts counted every ci.yml line containing 'vitest' as a vitest command. The test now counts invocations only and pins that predicate; ci.yml unchanged. Registered with its fix because main kept re-running after red, so the picker opened no fix-main lock; no owner-direct label or bypass.",
+  "epic": "ROADMAP"
+}

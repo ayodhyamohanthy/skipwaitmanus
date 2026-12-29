@@ -1,0 +1,27 @@
+{
+  "id": "PREP-contracts-backend",
+  "title": "Post-Refer 3-Bullet Insider Prep Note: structured non-confidential interview context contract and message delivery (INSIDER_PREP_NOTE_ENABLED = false) (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "prep-contracts-backend",
+  "branch": "agent/queue/prep-contracts-backend",
+  "status": "done",
+  "syncedTo": "D-533",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/insiderPrepNote.ts",
+    "shared/insiderPrepNote.test.ts",
+    "server/insiderPrepNote.ts",
+    "server/insiderPrepNote.test.ts",
+    "server/_core/index.ts",
+    "scripts/e2e-server.mjs",
+    "scripts/e2eServerBase.test.ts",
+    "scripts/migrationGateCleanup.test.ts",
+    "AGENTS.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(f). Optional 3-bullet insider prep note (first-screen focus, what to highlight, public team resource) for accepted/referred requests only."
+}

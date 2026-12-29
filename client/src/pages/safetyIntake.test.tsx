@@ -60,7 +60,7 @@ describe("SuggestCompany flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Working there now/ }));
     fireEvent.click(submit());
     expect(await screen.findByText(/Acme Corp is in review/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fsuggest-company");
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(JSON.parse(String(posts[posts.length - 1]?.[1]?.body))).toEqual({ companyName: "Acme Corp", website: "https://acme.com", role: "employee" });
   });

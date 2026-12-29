@@ -17,6 +17,10 @@ import { describe, expect, it } from "vitest";
  */
 const root = fileURLToPath(new URL("../", import.meta.url));
 const workflow = readFileSync(join(root, ".github/workflows/deploy-api.yml"), "utf8");
+// RELEASE-target-journey-tested (owner decision, 27 Dec 2026): the resolver moved out of the workflow's inline
+// shell into scripts/releaseTarget.mjs, which reads the newest green main runs through gh.greenMainRuns.
+const resolver = readFileSync(join(root, "scripts/releaseTarget.mjs"), "utf8");
+const greenRelease = readFileSync(join(root, "scripts/require-green-release.mjs"), "utf8");
 
 /** The resolve-target job's own lines: from its key to the next job key at the same indent. */
 function resolveTargetJob() {
@@ -36,8 +40,12 @@ describe("resolve-target anchors on the live tip", () => {
 
   it("takes the newest commit CI reports as passed instead of walking back a fixed depth", () => {
     const job = resolveTargetJob();
-    expect(job).toContain("actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
-    expect(job).toContain("workflow_runs");
+    // RELEASE-walk-has-a-budget: the walk carries its own deadline so an exhausted walk names what it did not
+    // reach instead of being killed silently. The cap and the rule are unchanged.
+    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
+    expect(resolver).toContain("gh.greenMainRuns(cap)");
+    expect(greenRelease).toContain("/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}");
+    expect(greenRelease).toContain("workflow_runs");
     // A fixed depth was the defect: 60 commits was shallower than the CI lag, so the walk found nothing and
     // fell back to this run's own sha (run 50705848703, 21 Dec 2026).
     expect(job).not.toContain("rev-list --first-parent -n");

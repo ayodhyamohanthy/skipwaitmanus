@@ -93,9 +93,9 @@ describe("requests view model", () => {
       const entitlements = resolvePlanEntitlements(plan === "free" ? null : { plan, subscriptionStatus: "active", subscriptionCurrentTermEnd: termEnd }, new Date(now));
       return { ...base, nextPlan: nextSlotPlanAmong(entitlements, ["start", "momentum", "land_focus", "land_sprint"]) };
     };
-    expect(slotsFullCopy(onSale("free", 3), true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw an ask, or get more slots with Start (8)." });
+    expect(slotsFullCopy(onSale("free", 3), true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw a request, or get more slots with Start (8)." });
     expect(slotsFullCopy(onSale("free", 3), false)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer or get more slots with Start (8)." });
-    expect(slotsFullCopy(onSale("momentum", 15), true).next).toBe("Wait for an answer, withdraw an ask, or get more slots with Land Focus (30).");
-    expect(slotsFullCopy(slots("free", 3), true).next).toBe("Wait for an answer or withdraw an ask.");
+    expect(slotsFullCopy(onSale("momentum", 15), true).next).toBe("Wait for an answer, withdraw a request, or get more slots with Land Focus (30).");
+    expect(slotsFullCopy(slots("free", 3), true).next).toBe("Wait for an answer or withdraw a request.");
   });
 });

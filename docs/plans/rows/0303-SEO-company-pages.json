@@ -1,0 +1,34 @@
+{
+  "id": "SEO-company-pages",
+  "title": "Public 'Get referred at <Company>' pages with live jobs, honest referrer line and invite, in the sitemap (v1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-company-pages.md",
+  "tier": 2,
+  "lane": "seo-company-pages",
+  "branch": "agent/queue/seo-company-pages",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "SEO-company-backend",
+    "SEO-company-edge",
+    "SEO-company-web",
+    "SEARCH-worldwide-open-request",
+    "SEARCH-worldwide-jobs-release"
+  ],
+  "owns": [
+    "shared/companySeo.ts (release switch only)",
+    "e2e/company-seo.e2e.ts",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "design/goal-ui/captures/seo-company-pages/**",
+    "AGENTS.md",
+    "docs/BUGFREE_GATE.md",
+    "docs/DEPLOY.md",
+    "docs/PRD.md",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/SEO-company-pages.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-537 (Dec 17): SEO-company-backend returns to todo on fresh carrier agent/queue/seo-company-backend-complete because its routes/refresh are absent on main; this release row waits on that runtime, switch stays false.",
+  "epic": "ROADMAP"
+}

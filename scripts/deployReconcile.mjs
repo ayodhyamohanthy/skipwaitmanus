@@ -16,7 +16,8 @@
  * A missed tick costs a delay, never a deploy: the next tick reconciles from scratch, and it does nothing when a
  * deploy for the target is already queued or running.
  */
-import { readFileSync } from "node:fs";
+import { describeGitHubFailure } from "./require-green-release.mjs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
 import { liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
@@ -24,23 +25,45 @@ const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const deployTarget = process.env.DEPLOY_TARGET || "api";
+export const MAX_CONSECUTIVE_WEB_FAILURES = 4;
 const healthUrl = process.env.SKIPWAIT_HEALTH_URL || "https://skipwait.me/api/health";
 const webUrl = process.env.SKIPWAIT_WEB_URL || "https://skipwait.me/";
 const workflow = process.env.DEPLOY_WORKFLOW || (deployTarget === "web" ? "deploy-pages.yml" : "deploy-api.yml");
 const branch = process.env.DEPLOY_REF || "main";
 const dryRun = process.env.DRY_RUN === "1";
+// RELEASE-gate-api-budget (28 Dec 2026): reconcile used to walk up to thirty commits, one runs read each, and the
+// workflow runs it twice - up to sixty-two reads a run, five times what a whole waiting release gate now costs, and
+// every one of them competing for the same installation limit that refused tonight's deploys. Main's head answers
+// the question almost every time, the walk is capped at five, and the answer is written where the second target in
+// the same workflow run reads it instead of asking again.
+const WALK_LIMIT = 5;
+// Only when the workflow names a place to share it: a second target in the same run reads the first one's answer,
+// and nothing else - a test, a local run - ever inherits an answer it did not ask for.
+const sharePath = process.env.DEPLOY_RECONCILE_SHARE || "";
+const reads = { total: 0 };
 
 function say(message) {
   console.error(`deploy-reconcile: ${message}`);
 }
 
 async function gh(path, init = {}) {
+  reads.total += 1;
   const res = await fetch(`${api}${path}`, {
     ...init,
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", ...(init.headers ?? {}) },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path} answered ${res.status}`);
+  if (!res.ok) {
+    // RECONCILE-403-names-itself (28 Dec 2026): this client threw on the status alone, so a 403 from an exhausted
+    // installation read exactly like a permission failure and the reconcile log could not say which. Run 52304355908
+    // failed on `GET /repos/.../commits?sha=main` with nothing but "answered 403". The gate's describer already knows
+    // the difference; the same words belong here.
+    let body = "";
+    try { body = await res.text(); } catch { body = ""; }
+    throw new Error(describeGitHubFailure({
+      status: res.status, message: body, headers: res.headers, reader: "the reconcile job's workflow token", path,
+    }));
+  }
   return res.status === 204 ? null : res.json();
 }
 
@@ -69,14 +92,38 @@ async function compareCommits(base, head) {
 
 /** The newest commit on the branch whose own CI run completed successfully. */
 async function newestGreen() {
-  const commits = await gh(`/repos/${repo}/commits?sha=${branch}&per_page=30`);
-  for (const commit of commits) {
+  // The second target in this workflow run reads what the first one found: the answer cannot change inside a run of a
+  // few seconds, and asking twice is exactly the cost this is here to remove.
+  try {
+    if (!sharePath) throw new Error("no shared answer path");
+    const remembered = JSON.parse(readFileSync(sharePath, "utf8"));
+    if (typeof remembered?.sha === "string" && Date.now() - Number(remembered.at) < 10 * 60_000) {
+      say(`newest green main commit ${remembered.sha.slice(0, 9)} (read once by the other target in this run)`);
+      return remembered.sha;
+    }
+  } catch { /* no answer from this run yet */ }
+  // Main's head is the answer almost every time, so it is read first and alone: one read for the head and its
+  // neighbours, then one runs read for the head itself.
+  const commits = await gh(`/repos/${repo}/commits?sha=${branch}&per_page=${WALK_LIMIT}`);
+  const seen = new Set();
+  let walked = 0;
+  for (const commit of commits.slice(0, WALK_LIMIT)) {
+    if (!commit?.sha || seen.has(commit.sha)) continue;
+    seen.add(commit.sha);
+    walked += 1;
     const runs = await gh(`/repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=30`);
     const ci = (runs.workflow_runs ?? []).filter(run => run.name === "CI");
     if (!ci.length) continue;
     if (ci.some(run => run.status !== "completed")) continue;
-    if (ci.every(run => run.conclusion === "success")) return commit.sha;
+    if (ci.every(run => run.conclusion === "success")) {
+      if (sharePath) { try { writeFileSync(sharePath, JSON.stringify({ sha: commit.sha, at: Date.now() })); } catch { /* a shared answer is an optimisation, not a requirement */ } }
+      if (walked > 1) say(`main's head is not green; the newest green is ${commit.sha.slice(0, 9)}, ${walked - 1} commit(s) back`);
+      return commit.sha;
+    }
   }
+  // A commit more than five behind the head is not "the newest green" in any useful sense: if nothing in five is
+  // green, the queue has not caught up, and saying so is the honest answer rather than reading on.
+  say(`no green main commit in the last ${WALK_LIMIT}; the queue has not caught up`);
   return null;
 }
 
@@ -123,6 +170,23 @@ async function webDeployAlreadyHandled(sha, now) {
   const all = runs.workflow_runs ?? [];
   const queue = deployQueueBlocked(all, now);
   if (queue.blocked) return queue.reason;
+  // DEPLOY-web-reconcile-bounded (29 Dec 2026): the half-hour guard below bounds one target; this bounds the chain.
+  // Same shape as the deploy re-arm (scripts/rearmFailedWebDeploy.mjs): a streak of consecutive failed Deploy Web
+  // runs since the last success stops the reconcile dispatching again, so a target the web cannot reach costs a
+  // bounded number of runs and then waits for a person instead of retrying forever on every reconcile tick.
+  const streak = [...all]
+    .filter(run => run?.status === "completed")
+    .sort((a, b) => (Date.parse(b?.created_at ?? "") || 0) - (Date.parse(a?.created_at ?? "") || 0));
+  let failures = 0;
+  for (const run of streak) {
+    const conclusion = String(run?.conclusion ?? "");
+    if (conclusion === "success") break;
+    if (conclusion === "cancelled" || conclusion === "skipped") continue;
+    failures += 1;
+  }
+  if (failures >= MAX_CONSECUTIVE_WEB_FAILURES) {
+    return `${failures} Deploy Web runs have failed since the last success and the limit is ${MAX_CONSECUTIVE_WEB_FAILURES}; leaving it to a person`;
+  }
   const failedRecently = all.some(run => {
     if (run.head_sha !== sha || run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
@@ -184,6 +248,14 @@ async function reconcileWeb() {
 }
 
 async function main() {
+  try {
+    await reconcile();
+  } finally {
+    say(`GitHub reads: ${reads.total} total`);
+  }
+}
+
+async function reconcile() {
   if (!token || !repo) {
     say("missing GITHUB_TOKEN or GITHUB_REPOSITORY; nothing to reconcile");
     return;

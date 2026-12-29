@@ -108,13 +108,74 @@ export function mergeGroupCollisions({ entries = [], others = [] } = {}) {
 
 const API = process.env.GITHUB_API_URL || "https://api.github.com";
 
-async function github(path, token) {
-  const res = await fetch(`${API}${path}`, {
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} reading ${path}`);
-  return res.json();
+/**
+ * QUEUE-read-is-not-a-verdict (owner, 28 Dec 2026): this check failed a pull request with
+ * "decisionIdCollision: GitHub answered 403 reading /repos/.../pulls/6484" - an API refusal reported as a verdict about
+ * the code. A 403 or 429 that says the limit is exhausted, a 5xx, or a connection that drops is not a result: it is
+ * retried with backoff, and only a run of them is reported, saying which it was. A 403 that says the permission is
+ * missing is not retried - that never clears by waiting - and neither is any other 4xx.
+ */
+export const READ_ATTEMPTS = 4;
+export const READ_BACKOFF_MS = [500, 1500, 4000];
+/**
+ * QUEUE-reset-is-not-a-burst (owner, 28 Dec 2026): an exhausted hourly limit does not clear in six seconds, so a ladder
+ * of four attempts over six seconds cannot succeed against it - it turns one honest refusal into four spent reads and
+ * the same refusal, which is the opposite of what a scarce pool wants. An exhausted limit is its own case: if the
+ * response names a reset within a wait a CI job can afford, wait to it and try once; otherwise fail at once with the
+ * reset named. Only a burst, a 5xx, a dropped connection or a 429 with no reset header gets the ladder.
+ */
+export const MAX_RESET_WAIT_MS = 5 * 60_000;
+export const RESET_MARGIN_MS = 2_000;
+
+const headerOf = (headers, name) => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]) ?? null;
+const exhausted = (status, message, headers) =>
+  (status === 403 || status === 429) && (/rate limit/i.test(message) || headerOf(headers, "x-ratelimit-remaining") === "0");
+
+export async function github(path, token, { fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now } = {}) {
+  const read = async () => {
+    const response = await fetchImpl(`${API}${path}`, {
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(30_000),
+    });
+    let body = "";
+    if (!response.ok) { try { body = (await response.text()).slice(0, 300); } catch { body = ""; } }
+    return { response, body };
+  };
+  const failure = (status, body, headers) => {
+    const limit = exhausted(status, body, headers);
+    const reset = headerOf(headers, "x-ratelimit-reset");
+    const resetsAt = reset && /^\d+$/.test(reset) ? Number(reset) * 1000 : null;
+    const why = limit ? "the limit is exhausted" : (status === 403 ? "permission denied, not a limit" : "");
+    const when = limit && resetsAt !== null ? `, it resets at ${new Date(resetsAt).toISOString()}` : "";
+    return Object.assign(new Error(`GitHub answered ${status} reading ${path}${why ? `: ${why}` : ""}${when}${body ? ` (${body.replace(/\s+/g, " ").slice(0, 160)})` : ""}`), { status, limit, resetsAt });
+  };
+
+  for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+    let outcome;
+    try {
+      outcome = await read();
+    } catch (error) {
+      if (attempt === READ_ATTEMPTS - 1) throw new Error(`GitHub could not be read for ${path} (${error instanceof Error ? error.message : String(error)})`);
+      await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+      continue;
+    }
+    const { response, body } = outcome;
+    if (response.ok) return response.json();
+    const error = failure(response.status, body, response.headers);
+    if (error.limit && error.resetsAt !== null) {
+      // An exhausted limit with a reset: wait once if that is affordable, otherwise say when it resets and stop.
+      const wait = error.resetsAt - now();
+      if (wait > MAX_RESET_WAIT_MS || wait < 0) throw error;
+      await sleep(wait + RESET_MARGIN_MS);
+      const retried = await read();
+      if (retried.response.ok) return retried.response.json();
+      throw failure(retried.response.status, retried.body, retried.response.headers);
+    }
+    if (!error.limit && response.status !== 429 && response.status < 500) throw error;
+    if (attempt === READ_ATTEMPTS - 1) throw error;
+    await sleep(READ_BACKOFF_MS[Math.min(attempt, READ_BACKOFF_MS.length - 1)]);
+  }
+  throw new Error(`GitHub could not be read for ${path}`);
 }
 
 /** Every page of a list endpoint, so a long open-pull list cannot hide the pull request that matters. */

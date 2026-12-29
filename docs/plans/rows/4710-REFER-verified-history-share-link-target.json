@@ -1,0 +1,20 @@
+{
+  "id": "REFER-verified-history-share-link-target",
+  "title": "On /verified-history the active share link's 'Open the shared page' link (GoalVerifiedHistory.tsx:185) is an inline <a> with text-g-meta text-g-ink underline underline-offset-[3px] and no g-hit/min-h-11, so its phone target is 20px tall, under the owner's 44x44 rule — while the same panel's Copy link and Revoke link buttons are GoalButtons (44px phone), the share URL input and expiry select are min-h-11, and sibling inline links on referrer pages carry g-hit; give the link a 44px phone hit area and a red-first pin (D-4701, D-1350, D-1368, D-1193, D-1422, D-553, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verified-history-share-link-target.md",
+  "tier": 2,
+  "lane": "refer-verified-history-share-link-target",
+  "branch": "agent/queue/refer-verified-history-share-link-target",
+  "status": "done",
+  "syncedTo": "D-4701",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx",
+    "client/src/pages/goal/verified-history/verifiedHistory.test.tsx",
+    "docs/plans/REFER-verified-history-share-link-target.md",
+    "docs/plans/rows/4710-REFER-verified-history-share-link-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064), 28 Dec 2026, origin/main 58af47bc3. Evidence: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px; client/src/index.css:426 --g-touch: 44px; :493-494 .g-hit gives a 44px ::after hit area. client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx:185 renders <a href={share.url} target=\"_blank\" rel=\"noopener noreferrer\" className=\"text-g-meta text-g-ink underline underline-offset-[3px]\">Open the shared page</a> — text-g-meta is 13px/20px (client/src/index.css:378); it carries no g-hit, min-h-11 or max-gdesk: sizing. The same panel's Copy link (:181) and Revoke link (:182) buttons are GoalButtons (max-gdesk:h-11); the share URL input (:178) and the expiry select (:204) are min-h-11; the 'Create share link' button (:209) is a GoalButton. Sibling inline links on referrer pages carry g-hit (for example GoalReferrerHome.tsx:214 'Open your inbox' and :378 'Edit referral settings'). /verified-history is a referrer surface (GoalVerifiedHistory.tsx:1-5), linked from /referrer-home (GoalReferrerHome.tsx:416) and the account menu; the 'Open the shared page' link renders only when a share link is active (:169-190). Not covered (28 Dec 2026, origin/main 58af47bc3, rows and open PR files checked): VERIFIED-history (D-553) built the page; REFER-verify-gate-return (D-1436) added the returnTo; REFER-page-header-return (D-1375) and REFER-verify-page-links-return (D-3100) cover return links; REFER-journey-touch-targets (D-1350) measured /verified-history but its fixture was the empty state (no active share link), so the 'Open the shared page' link was not measured; no row, packet, decision or open PR names it for target sizes; no open PR touches GoalVerifiedHistory.tsx. Fix per packet docs/plans/REFER-verified-history-share-link-target.md: in GoalVerifiedHistory.tsx:185, add g-hit to the 'Open the shared page' link (or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center) so its phone hit area is 44px, keeping the href, target, rel, text and desktop box unchanged; red-first test in client/src/pages/goal/verified-history/verifiedHistory.test.tsx (the 'Open the shared page' link carries g-hit, failing before; keep the existing verified-history tests green); pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest on the file, pnpm build and required CI on the exact head; local fixture probe at 390x844 and a 1280x900 capture; no change to the server, API shape, copy, routes, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order; no desktop layout change. Packet docs/plans/REFER-verified-history-share-link-target.md."
+}

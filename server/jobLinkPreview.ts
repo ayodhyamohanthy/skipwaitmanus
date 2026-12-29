@@ -6,7 +6,7 @@ import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDo
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
 import type { EmployerSuggestion } from "./employerSuggestion";
-import { permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { isPermittedJobBoardHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
 export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; catalogListed?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
@@ -40,7 +40,9 @@ export async function fetchPublicJobLink(input:string, options:PublicJobLinkFetc
   let current=new URL(input);
   for(let redirect=0;redirect<8;redirect++){
     if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");
-    if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current))throw Error("hosted_redirect_blocked");
+    // ASK-preview-permitted-board-redirect: a company link may redirect onto its own permitted board
+    // (e.g. transperfect.com -> transperfect.recruitee.com), which is a D-465 reader; forbidden hosts stay blocked.
+    if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current)&&!isPermittedJobBoardHost(current.hostname))throw Error("hosted_redirect_blocked");
     const dispatcher=await pinnedDispatcher(current.hostname);
     const response=await undiciFetch(current,{dispatcher,redirect:"manual",signal:AbortSignal.timeout(timeoutMs),headers:{"user-agent":"skipwait.me job preview","accept":"text/html,application/xhtml+xml"}});
     if(response.status>=300&&response.status<400){const location=response.headers.get("location");if(!location)throw Error("bad_redirect");current=new URL(location,current);continue}
@@ -324,8 +326,16 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
     const uncheckedSource = verifiedSource && !reachable;
     const uncheckedHosted = routedHostedLink && !reachable;
     // EXTENSION-jobs-list: name a jobs list for what it is instead of blaming the link the seeker just clicked.
+    // ASK-jobs-list-known-employer: a jobs index on a recognised employer (own domain or verified board) gets the
+    // same jobs-list answer as an unrecognised one — a board root or /jobs page is never a posting.
     const listingPage = looksLikeJobsIndexUrl(canonicalUrl);
-    const value: JobLinkPreview = trustedDomain ? {
+    const listingAnswer: JobLinkPreview = {
+      canonicalUrl, status: reachable ? "fresh" : "unreachable",
+      employerConfidence: reachable ? "ambiguous" : "unreachable", ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
+      reason: "This link is a jobs list, not one job posting.",
+      recoveryAction: "Open the role you want, then paste its link.",
+    };
+    const value: JobLinkPreview = listingPage ? listingAnswer : trustedDomain ? {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reviewed || verifiedSource ? "verified" : "direct-domain",
       companyDomain: trustedDomain, ...(companyName ? { companyName } : {}),
@@ -338,10 +348,8 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
     } : {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reachable ? "ambiguous" : "unreachable", ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
-      reason: listingPage ? "This link is a jobs list, not one job posting."
-        : reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
-      recoveryAction: listingPage ? "Open the role you want, then paste its link."
-        : reachable ? "Choose the company that posted it." : "Check the link and try again.",
+      reason: reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
+      recoveryAction: reachable ? "Choose the company that posted it." : "Check the link and try again.",
     };
     cache.set(canonicalUrl, value, value.status === "fresh" ? 120000 : 15000);
     return value;

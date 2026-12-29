@@ -1,0 +1,21 @@
+{
+  "id": "REFER-setup-dialog-gate",
+  "title": "The /referrer setup dialog opens for a code_required session and lets it reach Finish with no code field: gate GoalSetupDialog on useReferrerAccess with GoalWorkEmailStepUp, retryable error and loading states (D-057, D-245, D-936)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-setup-dialog-gate.md",
+  "tier": 2,
+  "lane": "refer-setup-dialog-gate",
+  "branch": "agent/queue/refer-setup-dialog-gate",
+  "status": "done",
+  "syncedTo": "D-969",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "docs/plans/REFER-setup-dialog-gate.md",
+    "docs/plans/tasks/1297-REFER-setup-dialog-gate.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-969 CEO review (D-515 stand-in, referrer journey setup; D-057, D-245, D-936, D-945, D-950, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main d9d5eb90d): GoalReferrer.tsx:450 opens GoalSetupDialog for every signed-in account and :460 renders it regardless of useReferrerAccess; :347 opens it at step 1 for a signed-in ?setup=work-email link; GoalSetupDialog :145 calls fetchCapacitySettings, whose capacitySettingsData.ts:46-56 reads /api/company-referrals/access and judges isVerifiedReferrer (shared/referrerAccess.ts:69) ignoring codeRequired, while GET /api/referrer-preferences is not session-gated (server/profileRoutes.ts:112-120), so Step 1 shows Verified · company and Step 2 shows the capacity form; Finish (:174) calls saveReferrerPreferences (:152) -> PUT /api/referrer-preferences, which server/referrerSessionGate.ts:123,285-292 refuses with 403 workEmailCodeRequiredBody() (shared/referrerStepUp.ts:25-26) and the dialog shows only the alert sentence (:218) with no code field and no GoalWorkEmailStepUp; the page workspace shows the step-up behind the modal (:438); referrerGoal.test.tsx:139-152 covers verified and unverified but has no code_required test. Fix per packet docs/plans/REFER-setup-dialog-gate.md: read useReferrerAccess in GoalSetupDialog and gate the dialog body (checking loading with GoalSkeletonRows, error retryable GoalErrorState with access.retry, code_required GoalWorkEmailStepUp, unverified keeps existing /verify flow, verified keeps the steps/capacity/Finish), enable the fetchCapacitySettings query only for unverified/verified, keep the header button, ?setup=work-email initial step, focus trap, Escape, capacity control, save and copy unchanged; red-first tests in client/src/pages/referrerGoal.test.tsx for code_required step-up with no step/PUT/settings fetch, checking, error, and existing verified/unverified tests green. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-dialog-gate.md."
+}

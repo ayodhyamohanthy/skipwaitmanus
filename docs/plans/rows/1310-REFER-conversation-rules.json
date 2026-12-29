@@ -1,0 +1,23 @@
+{
+  "id": "REFER-conversation-rules",
+  "title": "A rules request opened from the inbox or a review link shows no rules or answers on the conversation page and offers no rule-named decline: carry the rules and answers on ThreadRequest and render PostRulesReview and PostRulesDeclineChoices on the conversation page (D-517)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-conversation-rules.md",
+  "tier": 2,
+  "lane": "refer-conversation-rules",
+  "branch": "agent/queue/refer-conversation-rules",
+  "status": "done",
+  "syncedTo": "D-886",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "client/src/pages/referralConversation.test.tsx",
+    "docs/plans/REFER-conversation-rules.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-886 CEO review (D-515 stand-in, referrer journey focus; D-517, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 1d6299e32): D-517 (4) says decline may name the rule not followed and the seeker sees it; the queue detail pane shows the poster rules beside the seeker answers and offers the rule-named decline choices (client/src/pages/MyCompanyInbox.tsx:572,611 PostRulesReview + PostRulesDeclineChoices), but the inbox Review the request next step links to /conversation/<id>?from=inbox (client/src/pages/goal/inbox/GoalInbox.tsx:62, client/src/components/inbox/inboxThreads.ts:140), where client/src/pages/conversation/ReferrerConversation.tsx:239-246 renders Accept & connect / Pass privately and PreAcceptQuestionPanel with no PostRulesReview, and its phone GoalSheet and desktop GoalPassReasons pass flows (:305-350) list only PASS_REASON_OPTIONS with no PostRulesDeclineChoices and no declineRuleIndex on onPass (:115); client/src/pages/ReferralConversation.tsx:162 calls decideReview(request.id, declined, reason, fetchToken, passReason) with no declineRuleIndex; client/src/lib/threadApi.ts:54-66 previewSchema has no rules, ruleAnswers or rulesStillMatch and ThreadRequest (:97-136) has no such fields, so the server preview fields are stripped, and decideReview (:226-235) sends no declineRuleIndex; server/db.ts:3697-3701 getUnclaimedCompanyReferralPreview already returns rules, ruleAnswers, rulesVersion, rulesStillMatch for the poster rules request and server/db.ts:3438-3440,5416 / server/privateReferralRoutes.ts:1810 already accept declineRuleIndex and write the rule-named decline line. Fix: parse rules, ruleAnswers and rulesStillMatch on previewSchema and carry them on ThreadRequest; extend decideReview with an optional declineRuleIndex; render PostRulesReview when deciding and PostRulesDeclineChoices in both pass flows; wire onDeclineRule in ReferralConversation; red-first conversation tests. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

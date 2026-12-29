@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-ask",
+  "title": "D-048 phase 3: the ask page (/ask), live in place (#431)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-find",
+  "branch": "agent/instinct/w2-ask",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed in place as d3da2497 (#431), no flag, no independent review (D-149); its sign-in regression is P0-ask-link-signin. Landed, but not yet goal-focused (D-150): D-048-p3-live-review-find redesigns it to the doctrine and checks the rest.",
+  "epic": "D-048-p3"
+}

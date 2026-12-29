@@ -16,6 +16,7 @@ import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@
 import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { seekerForgotPasswordHref } from "@/lib/seekerPasswordReturn";
 import { EMAIL_SIGN_IN_LINK_ENABLED, PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
@@ -315,7 +316,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
             </button>
           </div>
           <div className="mt-1">
-            <Link href="/forgot-password" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+            <Link href={seekerForgotPasswordHref(returnTo)} className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
               Forgot password?
             </Link>
           </div>

@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-funnel-conversion-coverage-copy",
+  "title": "The activation funnel's Request conversion note still says 'Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers' after D-1483 replaced that capped read with keyset paging over every in-window event (server/db.ts:4927), so it names a cap that no longer exists and omits the real limits (30-day window; account-id-less events cannot be matched) (D-054, D-1154, D-1420, D-1483, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-funnel-conversion-coverage-copy.md",
+  "tier": 2,
+  "lane": "admin-funnel-conversion-coverage-copy",
+  "branch": "agent/queue/admin-funnel-conversion-coverage-copy",
+  "status": "done",
+  "syncedTo": "D-1551",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-funnel-conversion-coverage-copy.md",
+    "docs/plans/rows/1721-ADMIN-funnel-conversion-coverage-copy.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 3deef9155. GoalAdminFlowHealth.tsx:45 (RequestConversion :35-46) says 'Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers.' server/db.ts:4927 getReferralFlowHealth now calls readActivationAuthEventsSince(db, activationSince) (D-1483, PR #6294 merge db6c2b092); server/activationFunnelReads.ts reads ACTIVATION_SIGN_IN_ACTIONS success rows with createdAt >= since in ascending-id keyset pages until a short page, with no 5,000 cap. Real limits: shared/activationFunnel.ts:240-245,262 filters auth events at >= since (30-day window); :267,281-295,389 builds firstSignInByAccount only from event.actorUserId (D-1154 :290: email-keyed/anonymous events count in Signed in but never establish an account match). flowHealth.goal.test.tsx:640-643 pins the newest-5,000/'successful auth events'/'before filtering'/partial wording. Board rows and open PRs checked 28 Dec 2026 name the sentence nowhere; D-1483 explicitly left panel copy unchanged. Fix per packet docs/plans/ADMIN-funnel-conversion-coverage-copy.md: replace the sentence at GoalAdminFlowHealth.tsx:45 with the truthful limits (only sign-ins inside the last 30 days are observed; a sign-in event without an account id (email-only or anonymous) counts in Signed in but cannot be matched to a request), keep the first two sentences and the rest of RequestConversion; update the :640-643 red-first pins to expect the new caveat and no 'newest 5,000'/'before filtering for seekers'; no change to activationFunnelReads.ts, db.ts, shared/activationFunnel.ts, builder, counts, API shape, rest of panel, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/ADMIN-funnel-conversion-coverage-copy.md."
+}

@@ -5,6 +5,7 @@
 // (idempotency key, slot and per-company caps, sign-in hand-off with a saved
 // prefill). The parent owns where the composer lives and what closing means.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { reportFunnelStep } from "@/lib/funnelStep";
 import { companyDirectoryKeys } from "@/lib/companyDirectory";
 import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
 import { emptyPostRuleAnswers, isPostRulesComplete, serializePostRuleAnswers, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -13,7 +14,7 @@ import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
+import { askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parsePlanLimit, parseSentAsk, parseSlotCapReached } from "@/components/ask/askApi";
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
@@ -145,12 +146,12 @@ function readAskTopUpSelection(
   let value: unknown;
   try { value = JSON.parse(raw); } catch {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const parsed = askTopUpSelectionSchema.safeParse(value);
   if (!parsed.success) {
     clear();
-    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your referral request details are still here; check your selections before sending." };
   }
   const saved = parsed.data;
   if (saved.userId !== userId || saved.savedAt > now + 60_000 || now - saved.savedAt > ASK_PREFILL_TTL_MS) {
@@ -699,13 +700,13 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, discoverySelection, directoryCompany, isAskPage]);
 
-  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
+  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted, jobLinkPreview);
   const previewMismatch = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
@@ -1045,6 +1046,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         announceSendProblem(pins);
         return;
       }
+      // ASK-insufficient-credits-link (D-1408): no referral requests available at the seeker's level. The
+      // server's sentence stays verbatim, and since it names Plans, link the page it names.
+      const insufficientCredits = parseInsufficientCredits(response.status, payload);
+      if (insufficientCredits) {
+        const words = insufficientCredits.error;
+        setSendError(<>{words} <Link href="/plans" className="underline decoration-g-control-edge underline-offset-[3px]">See Plans</Link></>);
+        announceSendProblem(words);
+        return;
+      }
       const created = response.ok ? parseSentAsk(payload) : null;
       if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
@@ -1071,6 +1081,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         roleTitle: sentRoleTitle,
         // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
         waitingForCoverage: created.waitingForCoverage,
+        // D-1450: the server's own waiting-request company invitation, shown beside the personal link.
+        companyDomain: created.companyDomain,
+        coverageInviteCode: created.coverageInviteCode,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
@@ -1113,6 +1126,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     try {
       await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
+      // FUNNEL-drawer-open: a saved draft is the strongest abandonment signal we have - they asked us to keep it and
+      // did not send - so it is counted here, after the row is written, never on a failed save.
+      reportFunnelStep("ask_drafted_from_search");
       setDraftState("saved");
     } catch (reason) {
       setDraftState("idle");
@@ -1128,7 +1144,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!savedResume.ok) return;
     const selectionsSaved = saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, savedResume.doc, pickedWork);
     if (!selectionsSaved) {
-      setSendError("We could not save your selected resume or work. Your ask is still here. Try again.");
+      setSendError("We could not save your selected resume or work. Your referral request is still here. Try again.");
       return;
     }
     if (!saveAskPrefill({

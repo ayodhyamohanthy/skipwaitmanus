@@ -1,0 +1,20 @@
+{
+  "id": "INVITE-listed-company-send-noop",
+  "title": "On /invite (Request a company) a typed company name that exactly matches a listed directory company makes Send company request a silent dead tap: submit returns early when listed (GoalInvite.tsx:57-63) without setting an error or any state, so no request is filed, no sentence appears and the button stays enabled, while the datalist suggestions (:86-87) offer exactly the listed names and the existing test only asserts zero POSTs (goalInvite.test.tsx:99-110) (D-1506, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/INVITE-listed-company-send-noop.md",
+  "tier": 2,
+  "lane": "invite-listed-company-send-noop",
+  "branch": "agent/queue/invite-listed-company-send-noop-20261228",
+  "status": "done",
+  "syncedTo": "D-1506",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/invite/GoalInvite.tsx",
+    "client/src/pages/goal/invite/goalInvite.test.tsx",
+    "docs/plans/INVITE-listed-company-send-noop.md",
+    "docs/plans/rows/1689-INVITE-listed-company-send-noop.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the seeker demand panel on /invite), 28 Dec 2026, main 4ed110eb1. Defect: RequestPanel in client/src/pages/goal/invite/GoalInvite.tsx computes const listed = findListedCompanyByName(companies, name, \"exact\") (:57; client/src/lib/companyDirectory.ts:137-141 matches trimmed input case-insensitively) and submit (:58-63) does event.preventDefault(); if (listed || request.isPending) return; if (name.length < 2) { setTooShort(true); return; } request.mutate({ name, jobFunction }); so with a listed company the tap sets nothing: request stays idle, tooShort is untouched, the error alert (:97) never renders and the Send company request button (:98) stays enabled — no request, no sentence, no focus move. The only hint is the note at :96 rendered before the tap ('Wipro already has a door on skipwait.me.' + Open it link to /explore/<slug>), and the datalist at :87 offers companies.map(item => <option value={item.name} />) (:86 list=goal-launch-companies), i.e. exactly the listed names that trigger the early return. Existing test goalInvite.test.tsx:99-110 fills wipro, checks the note/link, clicks Send and only asserts suggestionPosts length 0, pinning the silence. Not covered (28 Dec 2026, main 4ed110eb1, rows and every open PR checked): D-048-p3-invite built the panel; REFER-invite-copy-target (D-1470) is the invite-mode copy button; REFER-invite-mode-shell-entry (D-1391) is the shell on /invite?mode=invite. Fix per packet docs/plans/INVITE-listed-company-send-noop.md: in RequestPanel add listedTapped state cleared in the company input onChange beside setTooShort(false) (:86) and on a successful submit; in submit split the guard to if (listed) { setListedTapped(true); return; } if (request.isPending) return; still no request.mutate; when listed && listedTapped render one role=alert sentence naming the company and pointing to Open it (e.g. 'Wipro already has a door on skipwait.me. Use “Open it” above to go to its page.'); keep the existing note, Open it link, error alert and every other state. Red-first goalInvite.test.tsx: no alert before the tap with wipro typed; after clicking Send the alert reads the sentence (fails before) and suggestionPosts stays 0; typing Acme Labs clears the alert; existing listed/unlisted/directory-error/duplicate/error cases stay green. No change to datalist, findListedCompanyByName, requestCompany API, copy of the note, /invite?mode=invite, GoalButton, shell, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order. Packet docs/plans/INVITE-listed-company-send-noop.md."
+}

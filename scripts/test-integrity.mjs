@@ -17,8 +17,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { slugOf } from "./nextTaskCore.mjs";
 import { pullRequestBody, testIntegrityViolations } from "./testIntegrityCore.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 
-const ASSIGNMENTS = "docs/plans/assignments.json";
 const git = args => execFileSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 }).trim();
 
 function ensureOriginMainHistory() {
@@ -41,7 +41,7 @@ function readEvent() {
 
 /** The task's owns from origin/main, matched by branch slug as the scope check does; [] when no row matches. */
 function taskOwns() {
-  const doc = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
+  const doc = readRowRegisterAt(git(["rev-parse", "origin/main"]));
   const tasks = Array.isArray(doc?.tasks) ? doc.tasks : [];
   const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
   const task = tasks.find(t => typeof t?.branch === "string" && slugOf(t.branch) === slugOf(branch));

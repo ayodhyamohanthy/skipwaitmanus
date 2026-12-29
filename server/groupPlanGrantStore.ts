@@ -19,7 +19,7 @@ import { PLAN_FAMILY_IDS, REFERRAL_LEVELS, type PlanFamilyId, type ReferralLevel
 import { writeLedgerRow } from "./creditLedger";
 import { decodeGroupPlanAllocation, type GroupPlanDb } from "./groupPlanStore";
 import {
-  groupCycleIdentity, groupGrantLedgerKey, groupWithdrawalLedgerKey,
+  groupCycleIdentity, groupGrantLedgerKey, groupWithdrawalLedgerKey, netPurchasedSpentUnits,
   type GroupGrantAllocationFacts, type GroupGrantBalanceFacts, type GroupGrantComponentFacts,
   type GroupGrantEvent, type GroupGrantPlan, type GroupGrantReason, type GroupGrantReceiptFacts,
   type GroupGrantSiblingFacts, type GroupGrantWalletFacts, type GroupGrantWithdrawalPlan,
@@ -119,9 +119,9 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
         for (const receipt of receiptRows) {
           let spentUnits = 0;
           if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-            const spends = await tx.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-              .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-            spentUnits = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+            const ledgerRows = await tx.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+              .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+            spentUnits = netPurchasedSpentUnits(ledgerRows);
           }
           if (!REFERRAL_LEVELS.includes(receipt.level as ReferralLevel)) throw new GroupPlanGrantError("conflict");
           receipts.push({ id: Number(receipt.id), componentId: receipt.componentId, providerTermKey: receipt.providerTermKey,

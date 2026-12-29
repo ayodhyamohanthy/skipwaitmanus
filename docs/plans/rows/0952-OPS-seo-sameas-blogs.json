@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-sameas-blogs",
+  "title": "Entity SEO: add Hashnode and Medium profiles to Organization sameAs",
+  "tier": 3,
+  "lane": "ops-seo-sameas-blogs",
+  "branch": "agent/instinct/seo-sameas-blogs",
+  "dependsOn": [],
+  "owns": [
+    "client/index.html",
+    "scripts/prerenderOutput.test.ts"
+  ],
+  "note": "Coordinator request Dec 6 2026 from Manicule audit."
+}

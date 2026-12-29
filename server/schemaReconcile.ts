@@ -1054,7 +1054,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // registered with evidence and the catalog rows fetched from them. Both
   // start empty; the sync job writes nothing while JOB_CATALOG_ENABLED is
   // false.
-  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`lastFailure\` varchar(500) NULL, \`status\` enum('verified','unverified','failing','dead') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
+  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`lastFailure\` varchar(500) NULL, \`consecutiveNotFound\` int NOT NULL DEFAULT 0, \`status\` enum('verified','unverified','failing','dead') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, \`employmentType\` enum('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryMin\` int NULL, \`salaryMax\` int NULL, \`salaryCurrency\` char(3) CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryPeriod\` enum('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin NULL, \`dedupeKey\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`), FULLTEXT INDEX \`catalog_jobs_title_fulltext\`(\`title\`), INDEX \`catalog_jobs_dedupe_idx\`(\`dedupeKey\`))` },
   { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
   // 0135: declaration only. Startup checks the complete contract and never runs DDL.
@@ -1651,6 +1651,8 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   // 0136: declaration/readiness only; reconciliation never executes DDL.
   { table: "companyJobSources", column: "etag", definition: "VARCHAR(255) NULL" },
   { table: "companyJobSources", column: "lastFailure", definition: "VARCHAR(500) NULL" },
+  // JOBS-not-found-streak (0195): additive, defaulted, so a row that predates it is correct without a backfill.
+  { table: "companyJobSources", column: "consecutiveNotFound", definition: "INT NOT NULL DEFAULT 0" },
   // JOBS-search-scale-migration (0155): nullable search fields; legacy rows stay NULL.
   { table: "catalogJobs", column: "employmentType", definition: "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL" },
   { table: "catalogJobs", column: "salaryMin", definition: "INT NULL" },
@@ -2798,21 +2800,31 @@ export function redactReconcileLogText(text: string): string {
 
 export type ReconcileFailureReason = "validation_error" | "db_unavailable" | "db_error" | "schema_mismatch";
 
-export function formatSafeReconcileDiagnostic(error: unknown, opts: { attempt: number; nextDelayMs?: number | null; reason: ReconcileFailureReason }): string {
+export function formatSafeReconcileDiagnostic(error: unknown, opts: { attempt: number; nextDelayMs?: number | null; reason: ReconcileFailureReason; dbMs?: number | null; connections?: number | null }): string {
   const code = reconcileErrorCode(error) ?? (opts.reason === "db_unavailable" ? "DB_UNAVAILABLE" : "UNKNOWN");
   const message = error instanceof Error ? error.message : String(error ?? opts.reason);
   const described = error === null || error === undefined ? opts.reason : describeReconcileError(error);
   return redactReconcileLogText(
-    `attempt=${opts.attempt} reason=${opts.reason} code=${code} nextDelayMs=${opts.nextDelayMs ?? "none"} message=${message} detail=${described}`,
+    `attempt=${opts.attempt} reason=${opts.reason} code=${code} nextDelayMs=${opts.nextDelayMs ?? "none"} dbMs=${opts.dbMs ?? "none"} connections=${opts.connections ?? "unknown"} message=${message} detail=${described}`,
   );
 }
 
 let reconciled = false;
+// READY-product-probe (29 Dec 2026): the last validation run found a mismatch, or could not run at all. Readiness
+// no longer waits for the first validation - see isServingReady - so this flag is what demotes a process that has
+// already answered traffic and then learned its schema is wrong.
+let validationFailed = false;
 let lastError: string | null = null;
 let lastResults: ReconcileStatementResult[] = [];
 let inFlight: Promise<{ applied: string[]; skipped: string[] }> | null = null;
 let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
 let recoveryAttempts = 0;
+// DEPLOY-validating-window (28 Dec 2026): the forty second window a container roll hands traffic to was four failed
+// attempts with no reason attached, so the only way to describe it was to infer it from the backoff schedule. These
+// numbers are what separate a cold database from contention with the instance the rollout is still draining.
+export type ReconcileAttempt = { attempt: number; reason: ReconcileFailureReason; dbMs: number | null; connections: number | null; atMs: number };
+let lastAttempt: ReconcileAttempt | null = null;
+export function getLastReconcileAttempt(): ReconcileAttempt | null { return lastAttempt; }
 let recoveryBaseDelayMs = 1000;
 let recoveryMaxDelayMs = 30000;
 
@@ -2820,9 +2832,28 @@ function computeBackoffDelayMs(failedAttempt: number): number {
   return Math.min(recoveryBaseDelayMs * 2 ** Math.min(Math.max(failedAttempt - 1, 0), 5), recoveryMaxDelayMs);
 }
 
-function logFailedReconcileAttempt(error: unknown, reason: ReconcileFailureReason): void {
+function logFailedReconcileAttempt(error: unknown, reason: ReconcileFailureReason, timing?: { dbMs?: number | null; connections?: number | null }): void {
   recoveryAttempts += 1;
-  console.error("[schema-validation]", formatSafeReconcileDiagnostic(error, { attempt: recoveryAttempts, nextDelayMs: computeBackoffDelayMs(recoveryAttempts), reason }));
+  lastAttempt = { attempt: recoveryAttempts, reason, dbMs: timing?.dbMs ?? null, connections: timing?.connections ?? null, atMs: Date.now() };
+  console.error("[schema-validation]", formatSafeReconcileDiagnostic(error, { attempt: recoveryAttempts, nextDelayMs: computeBackoffDelayMs(recoveryAttempts), reason, dbMs: lastAttempt.dbMs, connections: lastAttempt.connections }));
+}
+
+/**
+ * How many connections the database server is holding right now, read from this process. During a roll the instance
+ * being drained keeps its pool open until it exits, so a new instance that cannot connect while this number is high is
+ * contending with the old one, which is a different fix from a cold or unhealthy database. Null when it cannot be read.
+ */
+async function observeConnections(db: unknown): Promise<number | null> {
+  try {
+    const handle = db as { execute?: (query: unknown) => Promise<unknown> } | null;
+    if (!handle?.execute) return null;
+    const result = await handle.execute(sql`SELECT COUNT(*) AS n FROM information_schema.PROCESSLIST`);
+    const rows = (result as Array<Array<{ n: number | string }>>)[0];
+    const n = Number(rows?.[0]?.n);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
 }
 
 type SchemaDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -2959,21 +2990,23 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
   if (reconciled) return { applied: [], skipped: [] };
   if (inFlight) return inFlight;
   let db: Awaited<ReturnType<typeof getDb>>;
+  const connectStartedMs = Date.now();
   try {
     db = await getDb();
   } catch (error) {
     // Preserve the throw contract (admin trigger answers 500) while emitting
     // the single per-attempt diagnostic through the centralized serializer.
     // The recovery loop's catch skips re-logging via the marker below.
-    logFailedReconcileAttempt(error, "db_error");
+    logFailedReconcileAttempt(error, "db_error", { dbMs: Date.now() - connectStartedMs, connections: null });
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { __reconcileLogged: true });
   }
   if (!db) {
-    logFailedReconcileAttempt(null, "db_unavailable");
+    logFailedReconcileAttempt(null, "db_unavailable", { dbMs: Date.now() - connectStartedMs, connections: null });
     console.error("[schema-validation] DB-unavailable: no database handle (DATABASE_URL unset or connect failed)");
     return { applied: [], skipped: [] };
   }
   const run = (async () => {
+    const attemptStartedMs = Date.now();
     const results: ReconcileStatementResult[] = [];
     lastError = null;
     try {
@@ -3038,14 +3071,15 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       }
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);
-      if (failed.length) lastError = `Schema validation failed (${failed.length} checks)`;
-      else reconciled = true;
+      if (failed.length) { lastError = `Schema validation failed (${failed.length} checks)`; validationFailed = true; }
+      else { reconciled = true; validationFailed = false; }
       lastResults = results;
       return { applied: [], skipped: checks.filter(check => check.ok).map(check => check.key) };
     } catch (error) {
       lastError = "Schema validation unavailable";
+      validationFailed = true;
       lastResults = [];
-      logFailedReconcileAttempt(error, "validation_error");
+      logFailedReconcileAttempt(error, "validation_error", { dbMs: Date.now() - attemptStartedMs, connections: await observeConnections(db) });
       return { applied: [], skipped: [] };
     }
   })();
@@ -3053,6 +3087,25 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
   try { return await run; } finally { if (inFlight === run) inFlight = null; }
 }
 export function isSchemaReconciled() { return reconciled; }
+/**
+ * READY-product-probe (29 Dec 2026): readiness is "this process can serve", not "a validation has finished".
+ *
+ * The validation is read-only and takes 11-13 s on a cold database, and gating readiness on it turned every
+ * container roll into an 11-13 s window where /api/health/ready answered 503 and product routes answered 503 with
+ * it. The window was the reconcile, not a fault. So a process is ready from the moment it can answer, and a
+ * validation that finds a mismatch demotes it afterwards: ready is the default, and only a failed run takes it away.
+ *
+ * What still holds the line: /api/health/ready also times a real directory read and a real company page read and
+ * goes non-ready when either misses its budget, so a process that cannot reach the database never reads as ready;
+ * and a failed validation keeps the 503 gate on product routes until a later run passes.
+ */
+export function isServingReady() { return !validationFailed; }
+// DEPLOY-validating-503 (28 Dec 2026, narrowed 29 Dec 2026 by READY-product-probe): a validation that failed is
+// being retried, and until one passes the process answers product routes with a schema nobody has confirmed. That
+// is not the same thing as "the first validation has not finished": waiting for that is what made every roll an
+// 11-13 s outage, so this flag now starts false at boot and only turns on once a run has actually found a problem.
+let bootRecoveryStarted = false;
+export function isSchemaReconcileValidating() { return bootRecoveryStarted && validationFailed && !reconciled; }
 export function getLastReconcileError() { return lastError; }
 // Per-statement outcome of the most recent run (empty until one has happened;
 // the array is reset at the start of every run).
@@ -3063,6 +3116,7 @@ export function getLastReconcileResults() { return lastResults; }
 // (validating/failed) and flips to 200 once reconciled. SELECT-only — the
 // retry chooses WHEN validation runs, never WHAT it runs.
 export function startSchemaReconcileRecovery(options?: { baseDelayMs?: number; maxDelayMs?: number }) {
+  bootRecoveryStarted = true;
   if (reconciled || recoveryTimer) return;
   recoveryBaseDelayMs = options?.baseDelayMs ?? 1000;
   recoveryMaxDelayMs = options?.maxDelayMs ?? 30000;

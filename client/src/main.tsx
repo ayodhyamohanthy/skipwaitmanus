@@ -50,12 +50,34 @@ function scheduleIdle(task: () => void): void {
   if (typeof idle === "function") idle(task, { timeout: 2000 });
   else setTimeout(task, 1200);
 }
-let clientSentryActive = false;
+// PERF-phone-budget-2500-next: the Cloudflare Web Analytics beacon (field data,
+// docs/DESIGN-BENCHMARK-AUDIT.md section 12) used to be a module script in index.html, so a slow phone
+// fetched its 32 KB cross-origin script beside the route chunks. Attach it only after the page has
+// loaded and the browser is idle; a fast page still records its field view, the route graph is free of it.
+const CLOUDFLARE_BEACON_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
+const CLOUDFLARE_BEACON_CONFIG = '{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}';
+function loadCloudflareBeacon(): void {
+  if (typeof document === "undefined" || document.querySelector(`script[src="${CLOUDFLARE_BEACON_SRC}"]`)) return;
+  const script = document.createElement("script");
+  script.type = "module";
+  script.src = CLOUDFLARE_BEACON_SRC;
+  script.setAttribute("data-cf-beacon", CLOUDFLARE_BEACON_CONFIG);
+  document.head.appendChild(script);
+}
+function scheduleCloudflareBeacon(): void {
+  if (typeof window === "undefined") return;
+  if (document.readyState === "complete") scheduleIdle(loadCloudflareBeacon);
+  else window.addEventListener("load", () => scheduleIdle(loadCloudflareBeacon), { once: true });
+}
+scheduleCloudflareBeacon();
+// PERF-sentry-dynamic-import: initClientSentry now imports the SDK itself, so its ~91KB is fetched here rather
+// than evaluated with the entry. Nothing waits on it: captures raised first are buffered and delivered on init.
 scheduleIdle(() => {
-  clientSentryActive = initClientSentry();
-  if (import.meta.env.DEV) {
-    console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
-  }
+  void initClientSentry().then(active => {
+    if (import.meta.env.DEV) {
+      console.info(`[Sentry] client reporting ${active ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
+    }
+  });
 });
 // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
 // letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).

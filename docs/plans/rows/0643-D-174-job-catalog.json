@@ -1,0 +1,30 @@
+{
+  "id": "D-174-job-catalog",
+  "title": "Company jobs from verified Greenhouse boards: contracts, migration 0120, adapter, refresh and GET /api/companies/:slug/jobs with filters (switch off)",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 1,
+  "lane": "d174-jobs",
+  "branch": "agent/queue/d174-job-catalog",
+  "status": "done",
+  "dependsOn": [
+    "D-090-BYOR"
+  ],
+  "note": "D-193 packet section 5.5. No code anywhere fetches a company's jobs today; the D-174 journey's jobs step needs this. Level = assignJobLevel on (title, snippet, applyUrl), the same fields that price the request. JOB_CATALOG_ENABLED stays false until QA.",
+  "epic": "D-174",
+  "owns": [
+    "shared/jobCatalog.ts",
+    "shared/jobCatalog.test.ts",
+    "server/jobSources/**",
+    "server/jobCatalogRoutes.ts",
+    "server/jobCatalogRoutes.test.ts",
+    "drizzle/deploy/0120_job_catalog.sql",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "shared/scheduledJobs.ts",
+    "server/scheduledJobRegistry.ts",
+    "server/scheduledJobsContract.test.ts",
+    "server/jobLinkPreview.ts",
+    "server/_core/index.ts (switch only)"
+  ]
+}

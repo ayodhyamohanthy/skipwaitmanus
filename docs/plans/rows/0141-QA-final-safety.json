@@ -1,0 +1,26 @@
+{
+  "id": "QA-final-safety",
+  "title": "Live QA 'safety' mode: report a user, block/unblock both ways, suggest a company, admin decisions; sandbox rows excluded from admin totals",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "qa-final-safety",
+  "branch": "agent/queue/qa-final-safety",
+  "status": "done",
+  "syncedTo": "D-535",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-safety.mjs",
+    "scripts/liveQaSafety.mjs",
+    "scripts/liveQaSafety.test.ts",
+    ".env.example",
+    "server/configContract.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/FINAL-open-all.md",
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-481, packet §2.2. D-535 (Dec 16 2026): built the manual-dispatch safety Live QA mode: demo seeker QA-marked report at /report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request (P0-block-delivery), QA-named company suggestion idempotent at 1280/390, redacted captures; 20 focused tests. Administrator dismiss/reject requires the optional REVIEWER_ADMIN_PASSWORD admin demo and fails closed without it; QA-admin-demo-access owns the missing production admin QA credential. D-535 registered SAFETY-sandbox-admin-exclusion (Tier 1, failing-test-first) for sandbox rows counting in admin totals/demand votes; the mode reports sandbox_suggestion_counted_in_demand until it lands. Exact-head required CI, a live dispatch and canonical proof remain unverified.",
+  "epic": "FINAL-open-all"
+}

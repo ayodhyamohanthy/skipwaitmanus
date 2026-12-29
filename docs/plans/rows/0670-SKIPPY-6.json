@@ -1,0 +1,16 @@
+{
+  "id": "SKIPPY-6",
+  "title": "Skippy step 6: agents request a send, the seeker approves each one; limits under a grant lock; 'Sent via the seeker's assistant' for referrers (flag off)",
+  "row": "D-201",
+  "packet": "docs/plans/SKIPPY-next.md",
+  "tier": 1,
+  "lane": "skippy-agents",
+  "branch": "agent/queue/skippy-agent-send",
+  "status": "done",
+  "syncedTo": "D-378",
+  "dependsOn": [
+    "SKIPPY-fix",
+    "D-178.grant"
+  ],
+  "note": "D-141, D-142. One additive migration at the next free number at landing (0108 is reserved for ROW20-CD), recorded in plan §5. The ask goes through db.createCompanyReferralRequest with selectedCompany and idempotency key agent-draft-<id>. D-221 (Oct 26): limits, re-quote and the shortfall path are stated in D-219 terms (referral level and spend source; a shortfall links to the banded extra referrals once sold, never to paused packs), with referral wording (D-180). D-366 re-sync (2026-11-22): referrals, never credits, in user-facing text."
+}

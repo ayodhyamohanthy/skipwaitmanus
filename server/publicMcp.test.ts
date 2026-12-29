@@ -352,6 +352,18 @@ describe("createPublicCompanyJobsReader", () => {
     expect(result).toEqual({ state: "listed", jobs: [{ title: "New", locations: ["Remote"], applyUrl: "https://jobs.example.com/1", publishedAt: "2026-12-01T00:00:00.000Z" }] });
   });
 
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the agent read must not see postings a person cannot. The
+  // catalog route and this reader share a store, so a refusal applied in only one of them leaks through the other.
+  it("answers unavailable for a source whose host is refused on its own terms", async () => {
+    const refused = {
+      findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug } : null)),
+      getSourceForCompany: vi.fn(async () => ({ id: 5, companyId: 10, provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", status: "verified" as const, lastFetchedAt: null })),
+      listCatalogJobs: vi.fn(async () => [row({ id: 1 })]),
+    };
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: refused as never })("acme", 5)).toEqual({ state: "unavailable" });
+    expect(refused.listCatalogJobs).not.toHaveBeenCalled();
+  });
+
   it("answers unknown_company, and unavailable when switched off, unverified or without a source", async () => {
     expect(await createPublicCompanyJobsReader({ enabled: true, store: store("verified") as never })("nope", 5)).toEqual({ state: "unknown_company" });
     expect(await createPublicCompanyJobsReader({ enabled: false, store: store("verified") as never })("acme", 5)).toEqual({ state: "unavailable" });

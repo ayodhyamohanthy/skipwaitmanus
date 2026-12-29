@@ -60,7 +60,7 @@ export const HELP_ANSWERS: ReadonlyArray<HelpAnswer> = [
   { category: "Plans & referrals", question: "Does paying move me up the queue?", answer: "Never. Every referral request is shown on equal terms." },
   { category: "Plans & referrals", question: "How do I cancel?", answer: "Open Plans and manage your subscription there. You keep access until the period ends." },
   { category: "Account & privacy", question: "Who can see my resume?", answer: "Only a referrer who accepted your referral request." },
-  { category: "Account & privacy", question: "How do I delete my account?", answer: "Settings lets you download your data or request account deletion. A deletion request is recorded and its status shows in Settings; records are not removed instantly." },
+  { category: "Account & privacy", question: "How do I delete my account?", answer: "Open Settings → Account and choose Delete account. Type DELETE to confirm; deletion happens right away and cannot be undone. You can read what is deleted and kept at /account-deletion." },
   // Review 6566372499 follow-up: the conversation's Report link is a bare
   // /report that binds no thread or request, so this names a generic entry.
   { category: "Safety", question: "Someone asked me for money.", answer: "Don't pay. File a report from the Report page (the other person isn't told who reported them), or contact support." },
@@ -100,6 +100,9 @@ export const REPORT_REASONS: ReadonlyArray<readonly [label: string, hint: string
   ["Fake job or scam", "Suspicious links, fees, or personal data requests"],
   ["Pretending to work at a company", ""],
   ["Spam or repeated requests", ""],
+  // NO-SHOW-ban (D-1141): the one reason the call panel exists for, worded as the panel words it,
+  // so a seeker who comes to /report instead of the call panel finds the same path.
+  ["Report a missed call", "They did not join a call you both confirmed. Report it from the call panel on the referral."],
   ["Something else", ""],
 ];
 

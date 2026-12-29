@@ -32,6 +32,10 @@ export interface CompanyJobsProps {
   onPasteJobLink?: () => void;
   bootstrap?: CompanySeoDocument;
   onPickPublicJob?: (job: CompanySeoJob, post?: PublicOpportunityPost) => void;
+  /** FIRSTVISIT-company-before-you-ask-cls: the jobs area's height is decided once the first list has landed - or once
+   *  its read has failed, or answered empty. A block below this area waits for that, so it never paints above a list
+   *  that is about to arrive. A failure and an empty list both count as settled: the block must render either way. */
+  onSettled?: () => void;
 }
 /**
  * COMPANY-seo-stale-copy (owner, 27 Dec 2026): what a copy we hold says when the last check found nothing. It is not
@@ -39,6 +43,11 @@ export interface CompanyJobsProps {
  * it is written once here rather than in each branch that can render it.
  */
 const STALE_EMPTY_LINE = "Our last check found no open roles on their careers site.";
+// JOBS-refused-copy (owner, 28 Dec 2026): a source we are refused, or one the catalog has retired, is not a board we
+// read and found empty - we do not read it at all. The page says that plainly, keeps the ask (a reader there still
+// wants a referral) and points at the employer's own site, which the careers link below already offers. The reason is
+// never named: whose terms say what is our business, not the reader's.
+const refusedLine = (name: string) => `We don’t list ${name}’s openings. You can still ask for a referral, and their own careers site has the roles.`;
 
 const EMPTY_FILTERS: CompanyJobsFilters = { location: "", level: "", function: "" };
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
@@ -57,7 +66,7 @@ export function CompanyJobs(props: CompanyJobsProps) {
   return <CompanyJobsContent key={props.company.slug} {...props} />;
 }
 
-function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onPickPublicJob }: CompanyJobsProps) {
+function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onPickPublicJob, onSettled }: CompanyJobsProps) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [keyword, setKeyword] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -75,6 +84,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const [preferenceDismissed, setPreferenceDismissed] = useState(false);
   const preferLocation = !filters.location && !preferenceDismissed ? preferredLocation : "";
   const query = useCompanyJobs(company.slug, filters, online, !awaitingDefault, preferLocation);
+  // Settled is "the first answer is in", not "there are jobs": a failed read and an empty list both decide the height.
+  const settled = !query.isPending;
+  useEffect(() => { if (settled) onSettled?.(); }, [settled, onSettled]);
   // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
   // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
   const companyOpportunities = useQuery({
@@ -101,6 +113,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   // Z7 (owner, 22 Dec 2026): a company whose source is registered but not verified yet is not the same as one with no
   // source at all, and the page says which it is.
   const sourceUnverified = first?.source?.status === "unverified";
+  const sourceRefused = first?.source?.refused === true || first?.source?.status === "dead";
   const viewed = useRef(false);
   const companyPath = `/explore/${encodeURIComponent(company.slug)}`;
   const facets = first?.facets ?? knownFacets;
@@ -164,9 +177,11 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     // facts, and this branch used to say the second for both. "We have not managed to look" is a lie about a board we read
     // and found empty, so a stale document in state "empty" says what the last check found and nothing more. The marker
     // above carries when that check was; this line carries what it found, and neither repeats the other.
-    body = sourceUnverified
-      ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
-      : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
+    body = sourceRefused
+      ? <p data-testid="company-jobs-refused" className="mt-4 text-g-meta text-g-ink-2">{refusedLine(company.name)}</p>
+      : sourceUnverified
+        ? <p className="mt-4 text-g-meta text-g-ink-2">We have {company.name}’s careers source registered but not verified yet, so its openings are not listed here.</p>
+        : <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
@@ -208,7 +223,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
         hold says what our own last check found whether or not a live read answers. The empty case is not the unreadable one -
         "we could not read" is a different sentence in the body, and this line must never stand in for it. */}
     {staleCopy?.state === "empty" && shownJobs.length === 0
-      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{STALE_EMPTY_LINE}</p>
+      ? <p data-testid="company-jobs-stale-empty" className="mt-2 text-g-meta text-g-ink-2">{sourceRefused ? refusedLine(company.name) : STALE_EMPTY_LINE}</p>
       : null}
     <CompanyPresence part="line" presence={company.referrerPresence} name={company.name} path={companyPath} />
     {initial ? <>
@@ -219,7 +234,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </> : null}
     <MeanwhileCompanies company={company} title={keyword} location={filters.location || preferred} ready={!query.isPending && !query.isPlaceholderData} />
     {showFilters ? <div className="mt-3">
-      <GoalButton variant="outline" className="gdesk:hidden" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
+      <GoalButton variant="outline" className="gdesk:hidden max-gdesk:min-w-11" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
       <div id={`${id}-filters`} className={`${filtersOpen ? "grid" : "hidden gdesk:grid"} min-w-0 grid-cols-1 gap-2 gdesk:grid-cols-4 max-gdesk:mt-2`}>
         <label className="min-w-0"><span className="sr-only">Title or team</span><input type="search" aria-label="Title or team" placeholder="Title or team" value={keyword} className={SELECT_CLASS} onChange={event => { setKeyword(event.target.value); trackClarityEvent("journey_jobs_filtered"); }} /></label>
         <label className="min-w-0"><span className="sr-only">Location</span><select aria-label="Location" className={SELECT_CLASS} value={filters.location || (preferLocation && located?.preferred === preferLocation ? located.place ?? "" : "")} onChange={event => changeFilter("location", event.target.value)}><option value="">All locations</option>{Object.entries(facets?.locations ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => <option key={value} value={value}>{value} ({count})</option>)}</select></label>

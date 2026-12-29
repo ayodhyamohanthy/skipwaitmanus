@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-supply-bar-count.md",
+  "syncedTo": "D-729",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ADMIN-supply-bar-count",
+  "title": "Admin baseline D-037 supply-bar count reads only the top 12 coverage rows: count all verified companies and disclose the table slice",
+  "lane": "admin-supply-bar-count",
+  "branch": "agent/queue/admin-supply-bar-count",
+  "owns": [
+    "shared/flowBaseline.ts",
+    "server/flowBaseline.ts",
+    "server/flowBaseline.test.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-supply-bar-count.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-729 CEO review (money and funnel numbers; D-018, D-037, D-153, D-437, D-528, D-085): GoalFlowBaselinePanel.tsx:22,58 computes corridorReady = baseline.coverage.filter(row => row.availableReferrers >= 3).length and presents it as Companies at or above 3 available referrers for the D-037 3-company supply bar, while buildFlowBaseline sorts coverage by waitingAsks desc, availableReferrers desc, domain and slices to MAX_COMPANY_ROWS = 12 (server/flowBaseline.ts:23,170-173). Fixture on main a221aa7cc (12 companies with 1 waiting ask and 1 available referrer plus 3 companies with 3 available and 0 waiting) returns coverage.length 12 with zero 3-referrer companies, panel count 0, true count 3. Add additive optional coverageSummary { totalCompanies, shownCompanies, atOrAboveThreeAvailable } to shared/flowBaseline.ts (zeros in emptyFlowBaseline; optional so older API answers parse); compute it in server/flowBaseline.ts from the full sorted list before slicing and return beside unchanged coverage; panel uses baseline.coverageSummary?.atOrAboveThreeAvailable ?? fallback and adds a top 12 of N verified companies note when truncated. Red-first server/flowBaseline.test.ts fixture (0 vs actual 3 before; summary { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 } after; empty zeros) and client flowHealth.goal.test.tsx (renders 3 and slice note; old response without coverageSummary still parses). Admin copy change: build PR carries D-528 Gauge/Agent evidence lines and 1280/390 captures. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+}

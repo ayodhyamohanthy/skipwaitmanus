@@ -1,0 +1,24 @@
+{
+  "id": "ADMIN-coverage-full-list",
+  "title": "The admin flow-health panel's 'Verified coverage by company' table is sliced to the top 12 verified companies by waiting demand and no surface lists the rest (shared/flowBaseline.ts:51-70 has coverage and coverageSummary only; server/flowBaseline.ts:26,207-209 slices coverageRows), so the D-064 shortlist instruction to copy each shortlist company's 'Verified' and 'Available now' row (docs/SUPPLY_SPRINT.md:25,62) has no readable row once a verified company with no or low waiting demand falls below the cut — the D-729 fixture hides 3 companies with 3 available referrers and no waiting ask (server/flowBaseline.test.ts:170-192), while D-1351's demandAll lists only companies with waiting demand: return the full sorted coverageAll beside the unchanged top-12 coverage and render it in the panel (D-064, D-018, D-729, D-805, D-1335, D-1351, D-153, D-437, D-1480)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-coverage-full-list.md",
+  "tier": 2,
+  "lane": "admin-coverage-full-list",
+  "branch": "agent/queue/admin-coverage-full-list",
+  "status": "done",
+  "syncedTo": "D-1480",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/flowBaseline.ts",
+    "server/flowBaseline.ts",
+    "server/flowBaseline.test.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/SUPPLY_SPRINT.md",
+    "docs/plans/ADMIN-coverage-full-list.md",
+    "docs/plans/rows/1681-ADMIN-coverage-full-list.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064), 28 Dec 2026, main d7aa315af; code read and existing pins. shared/flowBaseline.ts:51-57 defines coverage rows (top-12 slice) and :59-70 coverageSummary (company counts plus D-1335 referrer totals); :76-83 demand and :84-92 D-1351's optional demandAll; emptyFlowBaseline :335-339 sets demandAll: []; no coverageAll exists. server/flowBaseline.ts:26 MAX_COMPANY_ROWS = 12; :207 builds and :208 sorts coverageRows by waitingAsks desc, availableReferrers desc, domain; :209 slices coverage to 12; :213-222 computes coverageSummary over the full list; :224-234 demandRows/demand/demandSummary; :288 demandAll: demandRows; the returned object :284-293 carries only the sliced coverage. GoalFlowBaselinePanel.tsx:24-25 fullDemand = baseline.demandAll ?? baseline.demand; :67-79 renders baseline.coverage in 'Verified coverage by company' with the :74-76 top-12 slice note; :102-111 renders fullDemand. Fixture server/flowBaseline.test.ts:170-192 (12 waiting companies + floor1.example/floor2.example/floor3.example with 3 available referrers and no waiting ask): coverage equals the 12 waiting domains, availableReferrers >= 3 rows = 0, coverageSummary totalCompanies 15, 21 verified/available, 3 at-or-above-3; :194-228 18-company fixture hides the same way. Panel pins flowHealth.goal.test.tsx:186-200,202-217,230-247 (slice note), :270-287 (D-1351 demandAll renders all rows). docs/SUPPLY_SPRINT.md:25 instructs copying each shortlist company's row from 'Waiting demand by company' and 'Verified coverage by company' and still says the waiting-demand table lists at most 12 (stale after D-1351); :62 fill-in reads panel Verified/Available now; :255-257 definitions; shortlist :42-58 has 15 companies with blank Waiting requests / Verified available cells. Not covered: board rows on main d7aa315af and open PRs checked 28 Dec 2026 name no coverageAll; ADMIN-demand-full-list (D-1351) packet :27 leaves coverage tables out of scope; ADMIN-supply-bar-count (D-729), ADMIN-supply-reading-totals (D-1335), ADMIN-supply-reading-email (D-1219), ADMIN-supply-domain-family (D-828), ADMIN-coverage-gaps-summary (D-820) are done. Fix per packet docs/plans/ADMIN-coverage-full-list.md: add optional coverageAll array (same row shape as coverage) to flowBaselineSchema and emptyFlowBaseline, return coverageAll: coverageRows beside unchanged top-12 coverage and coverageSummary, render the panel coverage table from coverageAll ?? baseline.coverage with the slice note only for older answers lacking coverageAll, and correct docs/SUPPLY_SPRINT.md:25 so both tables are described as complete; red-first server/flowBaseline.test.ts (15-row coverageAll order, coverage stays 12, summary unchanged, empty coverageAll []) and flowHealth.goal.test.tsx (15 rows rendered by coverageAll, old answer keeps top-12 note); no schema, migration, API route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

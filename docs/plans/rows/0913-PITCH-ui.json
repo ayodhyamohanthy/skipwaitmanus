@@ -1,0 +1,29 @@
+{
+  "id": "PITCH-ui",
+  "title": "Dignified Zero-Begging Pitch Builder: interactive 3-slot composer helper and 3/3 readiness meter in /ask and AskDrawer (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "pitch-ui",
+  "branch": "agent/queue/pitch-ui",
+  "status": "done",
+  "syncedTo": "D-556",
+  "dependsOn": [
+    "PITCH-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/ask/PitchBuilder.tsx",
+    "client/src/components/ask/pitchBuilder.test.tsx",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-476 (2)(a). Goal UI primitives only, preserves single black primary commit, never overwrites user text without an explicit tap.",
+  "priority": "P1",
+  "priorityBy": "D-556"
+}
