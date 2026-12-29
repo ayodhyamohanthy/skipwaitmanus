@@ -22,7 +22,7 @@ QA-test-inbox-signin: unblock — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-2
 
 QA-device-cloud: in progress — ZCode · fb72 — 2026-12-25 — branch agent/queue/qa-device-cloud-20261224. Build-ahead of QA-device-hit-checks (D-315). Run 51732267554 (main `72f050400`) failed on both phones in the shared device instrument: the iPhone dropped the clearance read's object argument because the read was a named `function` declaration (the arrow reads on the same phone returned their values), and the S23's accept step could not see "Mark as referred" because the after-success install sheet ("Keep SkipWait one tap away", D-486) was open and the page behind it aria-hidden. `readControlClearance` is now an arrow function like the other device reads, and the accept step records the sheet, dismisses it with its own Not now/Done button, then asserts the next step. The next post-deploy device run is the proof; unverified until then.
 
-QA-device-cloud: requests journey proven on real devices; blocked on the owner's provider confirmation and the suspended demo secret — DeepSeek V4.1 Flash 1214 · 1b28 — 2026-12-25 — branch agent/architect/qa-device-cloud-20261224 (takeover). Two post-deploy `quick` runs passed `seeker asks for a referral and the referrer accepts it` on both real phones. [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (main `a1bb7c001`; page build `72f050400` read twice 20 s apart, 06:13:40–06:14:00 UTC; API deploy [51737650969](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737650969) rolled the API `72f050400` → `80b579d9c`, deployed 06:18:46 UTC and verified 06:27:10 UTC): iPhone 16 Pro Max Safari (`ios-large`) ✓ 5.0m; Samsung Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`, build `skipwait-devices-51737662633`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`; page build `80b579d9c`; API deploy [51739608205](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739608205) rolled `80b579d9c` → `cdcfb8e90`, deployed 06:34:16 UTC and verified 06:42:25 UTC): iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the newer `suspended account notice` journey (P0-device-no-show-state, D-1165): repository secret `REVIEWER_SUSPENDED_PASSWORD` is absent, so the test fails before any sign-in. This branch makes the lane fail closed before provider contact when any required demo password is missing (`missingDeviceSecrets` in `scripts/browserstack-devices.mjs`, first step in `.github/workflows/live-qa-devices-live.yml`), masks all demo passwords, passes the run's `DEVICE_BUILD_NAME` into the Android SDK config, and reads sessions through `/automate/builds.json` → `/automate/builds/{id}/sessions.json` (the old `/sessions.json?build=` answered HTTP 404 on every run, so the job summary printed no sessions; iOS session ids for these two runs were not recorded before the fix). Leg 1 is met; leg 2 (native share/paste and passkey prompt) still needs the owner's provider confirmation and manual dispatch. Owner-parked on the queue (D-377, D-373 (6)): status `owner`, fresh carrier `agent/queue/qa-device-cloud-20261225`, the `QA-device-hit-checks` dependency dropped as satisfied. The suspended binding gap: `REVIEWER_SUSPENDED_PASSWORD_HASH` is read by `server/_core/reviewerLogin.ts` but is not forwarded by `src/worker.ts` or `deploy-api.yml`, not derived by `scripts/build-deploy-secrets.mjs` or `reviewer-qa-passwords.yml`, and not declared in `.env.example` — a finding for a follow-up row outside this row's owns, so the D-1165 suspended-account journey stays red until a session wires it and the owner sets the secrets.
+QA-device-cloud: requests journey proven on real devices; blocked on the owner's provider confirmation and the suspended demo secret — DeepSeek V4.1 Flash 1214 · 1b28 — 2026-12-25 — branch agent/architect/qa-device-cloud-20261224 (takeover). Two post-deploy `quick` runs passed `seeker asks for a referral and the referrer accepts it` on both real phones. [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (main `a1bb7c001`; page build `72f050400` read twice 20 s apart, 06:13:40–06:14:00 UTC; API deploy [51737650969](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737650969) rolled the API `72f050400` → `80b579d9c`, deployed 06:18:46 UTC and verified 06:27:10 UTC): iPhone 16 Pro Max Safari (`ios-large`) ✓ 5.0m; Samsung Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`, build `skipwait-devices-51737662633`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`; page build `80b579d9c`; API deploy [51739608205](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739608205) rolled `80b579d9c` → `cdcfb8e90`, deployed 06:34:16 UTC and verified 06:42:25 UTC): iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the newer `suspended account notice` journey (P0-device-no-show-state, D-1165): repository secret `REVIEWER_SUSPENDED_PASSWORD` is absent, so the test fails before any sign-in. This branch makes the lane fail closed before provider contact when any required demo password is missing (`missingDeviceSecrets` in `scripts/browserstack-devices.mjs`, first step in `.github/workflows/live-qa-devices-live.yml`), masks all demo passwords, passes the run's `DEVICE_BUILD_NAME` into the Android SDK config, and reads sessions through `/automate/builds.json` → `/automate/builds/{id}/sessions.json` (the old `/sessions.json?build=` answered HTTP 404 on every run, so the job summary printed no sessions; iOS session ids for these two runs were not recorded before the fix). Leg 1 is met; leg 2 (native share/paste and passkey prompt) still needs the owner's provider confirmation and manual dispatch. Owner-parked on the queue (D-377, D-373 (6)): status `owner`, fresh carrier `agent/queue/qa-device-cloud-20261225`, the `QA-device-hit-checks` dependency dropped as satisfied. Correction (D-40000, 30 Dec 2026): that suspended binding gap is closed — `REVIEWER_SUSPENDED_PASSWORD_HASH` is forwarded by `src/worker.ts:53`, derived by `scripts/build-deploy-secrets.mjs:74-75` on a protected reset, passed by `.github/workflows/deploy-api.yml:272,346,436,491` and checked by `.github/workflows/reviewer-qa-passwords.yml:83,117`, declared in `.env.example:94,107` and pinned in `server/configContract.test.ts:137-149` (commit `925d611b4f`, 27 Dec 2026, D-1141), and the repository secret `REVIEWER_SUSPENDED_PASSWORD` is present (Actions secrets list, 30 Dec 2026; value never read). The suspended-account journey is still red on both phones (run 52580924289, 29 Dec 18:01Z) for the separate reason D-2020 names — the live `suspended@reviewer.skipwait.me` identity is not suspended, so sign-in lands signed in as Demo — and the fix is the owner's production fixture `scripts/seed-suspended-reviewer.ts --apply`, parked at `owner` on `SUSPENDED-signin-ios-form` (D-2020, row 1571).
 
 QA-device-cloud: live acceptance pending — GPT-6.1 Sol · 0c54 (2026-12-22), verification re-sync of [PR #2553](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2553) (merged `44027de6b`; final-head `917ece347` CI [49095101673](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49095101673) passed); 90/90 focused device-runner tests pass on integrated baseline `5d95622a6`. The real-device workflow has no runs at this check; Android/iOS request, native share/paste and per-role passkey-prompt proof remain unverified. Provider no-charge/privacy confirmation is still required before dispatch; no workflow dispatch, provider-settings change or spend by this session. Queue row remains `todo`.
 
@@ -1072,3 +1072,71 @@ finishing-row statuses are unchanged from §5.27.
 - **Ruling.** Register Tier 2 row `FLAGS-stale-comments` (D-22000, row 22000, todo) to correct the 20 comment sites to
   the live switch values, comment-only, with no runtime, switch, config, test contract, money, login, identity,
   privacy, legal or ranking change.
+
+### 5.29 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 131 commits after §5.28; the QA-device-cloud suspended precondition corrected (D-481, D-40000)
+
+Recounted on main `e9905f70c7`, 131 commits after §5.28's `da417ab1fb` (153 after §5.27's `2d2317cc28`), over the same
+switch set as §5.11–§5.28 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch value changed in the 131 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
+  `shared/runtimeFlag.ts`, `shared/flagReport.ts` and `client/index.html` over `da417ab1fb..e9905f70c7` carries two
+  changes: `shared/flagReport.ts` (the FLAGS-report-defaults fix below) and `client/index.html`'s theme-color
+  (`#0000ff` → `#0a0a0a`, MOBILE-splash-theme-colour, D-17000). No new `= false` constant, env switch read, `runtimeFlag`
+  declaration or `VITE_*` flag was added in the range.
+- **`FLAGS-report-defaults` (D-12100) landed and is done.** Commit `637747ee39` (merged `64052901fd`) corrected
+  `REASONS_COACH_ENABLED` and `REFERRER_CONTINUITY_ENABLED` in `shared/flagReport.ts:20-26` to `false`, matching
+  their declarations (`shared/reasonsCoach.ts:13`, `shared/referrerContinuity.ts:11`), and pinned the map against the
+  declarations in `server/flagsRoute.test.ts`; row `12200-FLAGS-report-defaults.json` is `done`.
+  `FLAGS-stale-comments` (D-22000, row 22000) landed in the range too: `0c56003198` (merged `5c81dcb211`) corrected the
+  20 stale switch-state comments and `982b159a8a` marked row 22000 `done`; neither changed a switch.
+- **Off in production and deliberately off — the same sets as §5.28.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`,
+  `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate client hide),
+  and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`. `JOIN_COVERAGE_NOTICE_ENABLED`
+  is absent from `wrangler.jsonc` and the Pages env, so it resolves its `false` default; its row
+  `JOIN-coverage-notice-release` is at `owner` (D-2700).
+- **Client flags.** The client-read flags absent from `deploy-pages.yml` are `VITE_ASK_LEVEL_COST` (deliberate off,
+  D-132-audit), `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note) and `VITE_JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/runtimeFlag.ts:47`; its only reader is server-side, `server/privateReferralRoutes.ts:402`, and the same
+  owner row covers that switch). The `%VITE_*%` placeholders in `client/index.html` are only `VITE_GIT_COMMIT_SHA` and
+  the two Umami keys wired from `vars.*` (`deploy-pages.yml:202-203`); `ANALYTICS-umami-consent` is `done` and
+  `ANALYTICS-umami-release` is `owner` (D-4702).
+- **Finishing rows — verified on main `e9905f70c7`.** `FREE-credits-card-gate` is `done`; `FREE-credits-card-release`,
+  `AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live`, `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` are `todo`;
+  `FLAGS-report-defaults` and `FLAGS-stale-comments` are `done`.
+- **The finding this recount corrected is the `QA-device-cloud` owner precondition.** The row note and its status
+  line above still named "repository secret `REVIEWER_SUSPENDED_PASSWORD` (absent) and the missing suspended binding
+  path" and a follow-up row outside the own. On main `e9905f70c7` the wiring is present: `src/worker.ts:53` forwards
+  `REVIEWER_SUSPENDED_PASSWORD_HASH`, `scripts/build-deploy-secrets.mjs:74-75` derives it on a protected reset,
+  `.github/workflows/deploy-api.yml:272,346,436,491` passes the password only on reset,
+  `.github/workflows/reviewer-qa-passwords.yml:83,117` passes and checks it, `.env.example:94,107` declares both, and
+  `server/configContract.test.ts:137-149` pins the forwarding and that the plaintext stays workflow-only (commit
+  `925d611b4f`, 27 Dec 2026, D-1141); the repository secret `REVIEWER_SUSPENDED_PASSWORD` is present (Actions secrets
+  list, 30 Dec 2026; value never read). The suspended-account journey stays red on every device run for the separate
+  reason D-2020 named: the live identity is not suspended, so reviewer sign-in succeeds and lands at `/` (iPhone) and
+  `/explore?location=United+States` (Galaxy) signed in as Demo — run 52580924289 (29 Dec 18:01Z, head `f6cc4d1adb`),
+  1 failed 1 passed per phone. The fix is the owner's production fixture `scripts/seed-suspended-reviewer.ts --apply`,
+  parked at `owner` on `SUSPENDED-signin-ios-form` (D-2020, row 1571). D-40000 corrects the row note and the status
+  line above; the row stays `owner`, `syncedTo` `D-1246` → `D-40000`; leg 2 (BrowserStack privacy/no-charge
+  confirmation and the manual `free_confirmed` dispatch) is unchanged.

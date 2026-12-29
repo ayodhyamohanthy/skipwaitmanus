@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-try-chip-wipro-refused",
   "branch": "agent/queue/search-try-chip-wipro-refused",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-30000",
   "dependsOn": [],
   "epic": "ROADMAP",
