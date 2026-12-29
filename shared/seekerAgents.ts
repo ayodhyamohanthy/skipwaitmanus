@@ -447,6 +447,99 @@ export const agentTalentHideRemoveResultSchema = z.strictObject({
 export type AgentTalentHideRemoveResultView = z.infer<typeof agentTalentHideRemoveResultSchema>;
 
 /**
+ * D-443 (2), D-1953 (AGENT-ACT-talent-consent): the grant owner's own employer talent-discovery
+ * consent and access history through the same server/db.ts store the person's tRPC
+ * `talentConsent` procedures call. The state is the store's own preview fields plus `active`,
+ * `selectedFields`, `history` rows (fields parsed, dates ISO) and the hide list; access history is
+ * the person's own unlock rows. Grant, revoke and revoke-employer need the `send` scope; reads need
+ * no scope. The response never carries another person's rows, a policy text body or a field value
+ * beyond the stored field names.
+ */
+export const AGENT_TALENT_CONSENT_UNAVAILABLE = "Your talent-discovery consent is unavailable right now. Try again in a moment.";
+const agentTalentFieldSchema = z.enum(["headline", "location", "skills", "experience", "expertise"]);
+
+export const agentTalentConsentHistoryRowSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  policyVersion: z.string().min(1).max(32),
+  disclosedFields: z.array(agentTalentFieldSchema),
+  source: z.string().min(1).max(80),
+  grantedAt: z.iso.datetime().nullable(),
+  revokedAt: z.iso.datetime().nullable(),
+  revocationReason: z.string().max(255).nullable(),
+});
+export type AgentTalentConsentHistoryRow = z.infer<typeof agentTalentConsentHistoryRowSchema>;
+
+export const agentTalentConsentStateSchema = z.strictObject({
+  policyVersion: z.string().min(1).max(32),
+  availableFields: z.array(agentTalentFieldSchema),
+  audience: z.string().min(1).max(160),
+  purpose: z.string().min(1).max(255),
+  retentionDays: z.number().int().positive(),
+  contactFlow: z.string().min(1).max(255),
+  paidUnlockInvolved: z.boolean(),
+  unlockCreditCost: z.number().int().nonnegative(),
+  unlockDays: z.number().int().positive(),
+  active: z.boolean(),
+  selectedFields: z.array(agentTalentFieldSchema),
+  history: z.array(agentTalentConsentHistoryRowSchema),
+  hides: z.array(agentTalentHideSchema),
+});
+export type AgentTalentConsentStateView = z.infer<typeof agentTalentConsentStateSchema>;
+
+export const agentTalentAccessHistoryRowSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  employerUserId: z.number().int().positive().max(2_147_483_647),
+  employerCompanyName: z.string().min(1).max(160),
+  consentPolicyVersion: z.string().min(1).max(32),
+  disclosedFields: z.array(agentTalentFieldSchema),
+  unlockedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  revokedAt: z.iso.datetime().nullable(),
+  revocationReason: z.string().max(255).nullable(),
+});
+export type AgentTalentAccessHistoryRow = z.infer<typeof agentTalentAccessHistoryRowSchema>;
+
+export const agentTalentAccessHistorySchema = z.strictObject({
+  history: z.array(agentTalentAccessHistoryRowSchema),
+});
+export type AgentTalentAccessHistoryView = z.infer<typeof agentTalentAccessHistorySchema>;
+
+export const agentTalentConsentGrantSchema = z.strictObject({
+  policyVersion: z.string().max(32),
+  disclosedFields: z.array(agentTalentFieldSchema).min(1),
+});
+export type AgentTalentConsentGrantInput = z.infer<typeof agentTalentConsentGrantSchema>;
+
+export const agentTalentConsentRevokeSchema = z.strictObject({
+  reason: z.string().max(255).optional(),
+});
+export type AgentTalentConsentRevokeInput = z.infer<typeof agentTalentConsentRevokeSchema>;
+
+export const agentTalentConsentRevokeEmployerSchema = z.strictObject({
+  employerUserId: z.number().int().positive(),
+});
+export type AgentTalentConsentRevokeEmployerInput = z.infer<typeof agentTalentConsentRevokeEmployerSchema>;
+
+export const agentTalentConsentGrantResultSchema = z.strictObject({
+  consent: z.strictObject({
+    active: z.literal(true),
+    consentId: z.number().int().positive().max(2_147_483_647),
+    disclosedFields: z.array(agentTalentFieldSchema),
+  }),
+});
+export type AgentTalentConsentGrantResultView = z.infer<typeof agentTalentConsentGrantResultSchema>;
+
+export const agentTalentConsentRevokeResultSchema = z.strictObject({
+  active: z.literal(false),
+});
+export type AgentTalentConsentRevokeResultView = z.infer<typeof agentTalentConsentRevokeResultSchema>;
+
+export const agentTalentConsentRevokeEmployerResultSchema = z.strictObject({
+  revoked: z.literal(true),
+});
+export type AgentTalentConsentRevokeEmployerResultView = z.infer<typeof agentTalentConsentRevokeEmployerResultSchema>;
+
+/**
  * D-443 (2), D-734 (AGENT-ACT-company-alerts): the grant owner's own watched-company alerts,
  * through the same store the person's own `/api/seeker-alerts` routes use. The view is a strict
  * whitelist — `id`, `companyDomain`, `paused`, `notifiedAt`, `createdAt` only, never `userId`;
@@ -1339,6 +1432,8 @@ export const AGENT_ERROR = {
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
   talentHidesScope: "This agent cannot manage your hidden companies",
+  /** D-443 (2), AGENT-ACT-talent-consent: opting in, opting out or revoking an employer needs the `send` scope. */
+  talentConsentScope: "This agent cannot change your talent-discovery consent",
   /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
