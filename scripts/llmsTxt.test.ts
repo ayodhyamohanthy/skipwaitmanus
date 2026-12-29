@@ -40,6 +40,13 @@ describe("llms.txt (D-443)", () => {
     for (const link of links) for (const prefix of privatePrefixes) expect(link.startsWith(prefix)).toBe(false);
   });
 
+  it("links the public developers and account-deletion pages in both agent briefs (D-48000)", () => {
+    for (const brief of [text, fullText]) {
+      expect(brief).toContain("- [Developers](https://skipwait.me/developers): connect an AI assistant with MCP or build with the skipwait.me API; personal tokens, your approval on every request, same rules and costs as people");
+      expect(brief).toContain("- [Delete your account](https://skipwait.me/account-deletion): delete your SkipWait account and its data yourself from Settings; what is deleted, what is kept, and where to get help if you cannot sign in");
+    }
+  });
+
   it("never claims a guaranteed or bought referral, and says an assistant acts only under the person's own live grant", () => {
     expect(text).toContain("No referral or interview is guaranteed.");
     expect(text).toContain("only under that person's own live grant");
@@ -959,6 +966,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
   });
 
+  it("documents the agent referrer-search visibility routes and the truthful Find-me sentence in both files (D-443, D-16000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own \"Let verified employees find me\" visibility through the grant surface (any live grant reads it; the `send` scope changes it; the same rules as the person)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-search/visibility"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-search/visibility`");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/visibility` returns the grant owner's own visibility view (any live grant; the same `{ visibility, policyVersion }` shape the person's `/api/referrer-search/visibility` returns, with policy version `referrer-search-v1`)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-search/visibility` needs the `send` scope");
+      expect(line).toContain("the same strict policy-versioned body with an `idempotencyKey`");
+      expect(line).toContain("uses the same store, replay and conflict rules as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the consent boolean, never the profile, excluded companies or note text");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1009,6 +1032,27 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
     expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
+  });
+
+  it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("posting that person's own urgent role through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`POST /api/agent/v1/employer/opportunities` posts the grant owner's own urgent (`hiring_now`) role under their approved employer account and needs the `send` scope");
+      expect(line).toContain("the body is only `roleTitle` (up to 180 characters), `targetRoleUrl` (up to 2,048) and optional `location` (up to 180) and `compensation` (up to 80)");
+      expect(line).toContain("the same `readEmployerPosting` rules, D-022 posting allowance, expiry clock and `publishEmployerOpportunity` store as the person's `POST /api/employer/opportunities` apply, debiting no credits");
+      expect(line).toContain("`201` no-store `{ opportunity }`");
+      expect(line).toContain("`403 Employer access is required` for a non-employer or unapproved employer");
+      expect(line).toContain("`400` with the store's own refusal sentence");
+      expect(line).toContain("`503` when the store is unavailable");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("`403` `Posting a role needs the send scope.` without the `send` scope");
+      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    }
   });
 
   it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {

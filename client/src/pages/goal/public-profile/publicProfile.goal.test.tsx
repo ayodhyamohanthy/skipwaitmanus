@@ -5,7 +5,7 @@
 // page says only that it is private (never a name, headline or piece), a
 // missing handle is not called private, a failed read says so and retries, and
 // the owner keeps the page's one real control - who can see it.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -72,7 +72,18 @@ beforeEach(() => {
   server.calls = []; server.profile = VISITOR; server.profileReply = null; server.putReply = null;
   Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
 });
-afterEach(() => { cleanup(); document.head.querySelectorAll('meta[name="robots"]').forEach(tag => tag.remove()); });
+afterEach(() => { cleanup(); Reflect.deleteProperty(navigator, "clipboard"); document.head.querySelectorAll('meta[name="robots"]').forEach(tag => tag.remove()); });
+
+function setClipboard(value: unknown) {
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value });
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+const OWNER_PROFILE_URL = "https://skipwait.me/p/asha-r";
 
 describe("goal /p/:handle", () => {
   it("renders the released page without a surface override", async () => {
@@ -229,5 +240,107 @@ describe("goal /p/:handle", () => {
     render(<PublicProfile />);
     await screen.findByRole("heading", { level: 2, name: "Who can see this page" });
     expect(document.body.textContent ?? "").not.toMatch(/\bcredits?\b|\bask\b/i);
+  });
+
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target", async () => {
+    render(<PublicProfile />);
+    await screen.findByRole("heading", { level: 1, name: "See Asha R.'s work." });
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
+  // PUBLIC-profile-copy-feedback (D-019/D-153): the owner's copy control reports success only after the clipboard write resolves.
+  describe("owner copy link feedback", () => {
+    const ownerProfile = () => { server.profile = { ...VISITOR, isOwner: true, visibility: "link" }; };
+
+    it("shows manual-copy guidance when the clipboard is missing", async () => {
+      Reflect.deleteProperty(navigator, "clipboard");
+      ownerProfile();
+      render(<PublicProfile />);
+      const button = await screen.findByRole("button", { name: "Copy your link" });
+      fireEvent.click(button);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toMatch(/couldn't copy your link/i);
+      expect(alert.textContent).toContain(OWNER_PROFILE_URL);
+      expect(button.textContent).toBe("Copy your link");
+      expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+      expect(screen.queryByText("Your profile link is copied.")).toBeNull();
+    });
+
+    it("shows manual-copy guidance when the clipboard write is rejected", async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+      setClipboard({ writeText });
+      ownerProfile();
+      render(<PublicProfile />);
+      fireEvent.click(await screen.findByRole("button", { name: "Copy your link" }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(OWNER_PROFILE_URL));
+      expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't copy your link/i);
+      expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+      expect(screen.queryByText("Your profile link is copied.")).toBeNull();
+    });
+
+    it("waits for the clipboard write to resolve before announcing success", async () => {
+      const pending = deferred<void>();
+      const writeText = vi.fn(() => pending.promise);
+      setClipboard({ writeText });
+      ownerProfile();
+      render(<PublicProfile />);
+      fireEvent.click(await screen.findByRole("button", { name: "Copy your link" }));
+      expect(writeText).toHaveBeenCalledWith(OWNER_PROFILE_URL);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+      expect(screen.queryByText("Your profile link is copied.")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      await act(async () => { pending.resolve(); await pending.promise; });
+      expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy();
+      expect(screen.getByText("Your profile link is copied.")).toBeTruthy();
+    });
+
+    it("confirms a resolved copy and clears the confirmation after 1.5 seconds", async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      ownerProfile();
+      render(<PublicProfile />);
+      await screen.findByRole("button", { name: "Copy your link" });
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByRole("button", { name: "Copy your link" }));
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.getByRole("button", { name: "Link copied" })).toBeTruthy();
+        expect(screen.getByText("Your profile link is copied.")).toBeTruthy();
+        await act(async () => { vi.advanceTimersByTime(1500); });
+        expect(screen.getByRole("button", { name: "Copy your link" })).toBeTruthy();
+        expect(screen.queryByText("Your profile link is copied.")).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("clears the failed-copy notice on a successful retry", async () => {
+      const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+      setClipboard({ writeText });
+      ownerProfile();
+      render(<PublicProfile />);
+      fireEvent.click(await screen.findByRole("button", { name: "Copy your link" }));
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Copy your link" }));
+      expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText("Your profile link is copied.")).toBeTruthy();
+    });
+  });
+
+  // PUBLIC-frame-brand-target (D-13000): the owner's You | Visitor tabs are 36px tall; on a phone they get 44px.
+  it("gives the ViewAsToggle tabs a 44px phone height and keeps the 36px desktop height", async () => {
+    server.profile = { ...VISITOR, isOwner: true, visibility: "link" };
+    render(<PublicProfile />);
+    await screen.findByRole("heading", { level: 2, name: "Who can see this page" });
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(tab.className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-9", "max-gdesk:min-h-11"]));
+    }
   });
 });
