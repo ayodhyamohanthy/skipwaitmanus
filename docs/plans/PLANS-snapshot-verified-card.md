@@ -75,3 +75,5 @@ public page.
 
 - PLANS-snapshot-verified-card: registered by the CEO review (D-90000), 30 Dec 2026 — row
   `docs/plans/rows/90000-PLANS-snapshot-verified-card.json`, `status: todo`, `syncedTo: D-90000`.
+- PLANS-snapshot-verified-card: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2135 — 2026-12-30 — branch agent/queue/plans-snapshot-verified-card
+- PLANS-snapshot-verified-card: done — eb8fd6b9ab — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2135 — 2026-12-30 — branch agent/queue/plans-snapshot-verified-card — /plans snapshot now states the verified-card condition and no carry-forward from `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (shared/planFamily.ts) and `FREE_PLAN`; red-first pin failed on `with a verified card` before and 45/45 pass after; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 35,665 passed (only the known macOS `/private/var` helper tests and load flakes, all pass in isolation); live readback pending deploy.
