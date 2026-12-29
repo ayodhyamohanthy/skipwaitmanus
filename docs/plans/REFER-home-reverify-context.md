@@ -47,3 +47,4 @@
 ## Status
 
 - REFER-home-reverify-context: in progress — DeepSeek V4.1 Flash · fc41 — 2026-12-30 — branch agent/queue/refer-home-reverify-context
+- REFER-home-reverify-context: done — bd30486e40 — DeepSeek V4.1 Flash · fc41 — 2026-12-30 — branch agent/queue/refer-home-reverify-context: ReverifyNotice carries company=<work domain>&returnTo=%2Freferrer-home (returnTo alone when no domain is known), the two signed-in unverified links carry returnTo=%2Freferrer-home, and /verify offers the signed-in account's own work domain from the existing /api/company-referrals/access read (listed card or unlisted own-domain row, selected, accepting only that domain); red-first 12 failed/93 passed before, 149/149 after and 11 related suites 138/138; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; exact-head CI gates the merge; live readback pending deploy.
