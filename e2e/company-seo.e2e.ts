@@ -380,7 +380,10 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
 
   await page.goto(`/explore/${slugs.empty}`);
   await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.empty}` })).toBeVisible();
-  await expect(page.getByText("No listed jobs were found in the latest careers-source check.")).toBeVisible();
+  // EXPLORE-empty-source-copy (D-31750): the empty fixture has no source (sources: []), so the hydrated page keeps
+  // the server-rendered no-source sentence and offers no dead Retry.
+  await expect(page.getByText(`We can’t read ${names.empty}’s job list yet. Its jobs may be on its own careers site.`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry careers check" })).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
   for (const slug of [slugs.failing, slugs.stale]) {
