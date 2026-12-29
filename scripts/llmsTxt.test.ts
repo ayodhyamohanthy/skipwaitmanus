@@ -1034,6 +1034,27 @@ describe("llms.txt (D-443)", () => {
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
   });
 
+  it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("posting that person's own urgent role through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`POST /api/agent/v1/employer/opportunities` posts the grant owner's own urgent (`hiring_now`) role under their approved employer account and needs the `send` scope");
+      expect(line).toContain("the body is only `roleTitle` (up to 180 characters), `targetRoleUrl` (up to 2,048) and optional `location` (up to 180) and `compensation` (up to 80)");
+      expect(line).toContain("the same `readEmployerPosting` rules, D-022 posting allowance, expiry clock and `publishEmployerOpportunity` store as the person's `POST /api/employer/opportunities` apply, debiting no credits");
+      expect(line).toContain("`201` no-store `{ opportunity }`");
+      expect(line).toContain("`403 Employer access is required` for a non-employer or unapproved employer");
+      expect(line).toContain("`400` with the store's own refusal sentence");
+      expect(line).toContain("`503` when the store is unavailable");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("`403` `Posting a role needs the send scope.` without the `send` scope");
+      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    }
+  });
+
   it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/subscription-cancel"));
     expect(line).toBeDefined();
