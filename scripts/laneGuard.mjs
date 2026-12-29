@@ -61,6 +61,15 @@ function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8" });
 }
 
+/** The lane id this clone recorded at install time, or "" when none was recorded. */
+export function recordedLaneId(cwd = process.cwd()) {
+  try {
+    return execFileSync("git", ["config", "--get", "lane.id"], { cwd, encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
 export function stagedPaths(cwd = process.cwd()) {
   const out = git(["diff", "--cached", "--name-only", "-z"], cwd);
   return out.split("\u0000").filter(Boolean);
@@ -100,7 +109,10 @@ function main() {
   if (mode === "commit-msg") {
     const file = rest[0];
     if (!file) return 0;
-    const lane = process.env.LANE_ID || process.env.INSTINCT_AGENT_ID || "";
+    // PROCESS-lane-attribution (29 Dec 2026): the id comes from the environment when a lane sets it, and otherwise
+    // from the clone itself. `scripts/sync-clone.mjs --install-hook` records it once as `lane.id`, so a plain
+    // `git commit -m` in a synced clone carries the trailer with no helper and no environment at commit time.
+    const lane = process.env.LANE_ID || process.env.INSTINCT_AGENT_ID || recordedLaneId();
     const before = readFileSync(file, "utf8");
     const after = withLaneTrailer(before, lane);
     if (after !== before) writeFileSync(file, after);
