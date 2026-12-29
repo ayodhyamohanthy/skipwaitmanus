@@ -1027,3 +1027,48 @@ row or a recorded deliberate-off decision**. No new switch was added and no new 
   (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED` (`shared/referralPacket.ts:7`),
   `ATS_RECEIPT_PROOF_ENABLED` (`shared/atsReferralProof.ts:7`), `RESUME_AUTOFILL_ENABLED`
   (`shared/resumeAutofill.ts:6`) and `PRE_ACCEPT_QUESTION_ENABLED` (`shared/preAcceptQuestion.ts:7`) (all `= true`).
+
+### 5.28 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 157 commits after §5.26; 20 stale switch-state comments (D-481, D-22000)
+
+Recounted on main `da417ab1fb`, 157 commits after §5.26's `0a090fef7e` (22 after §5.27's `2d2317cc28`), over the same
+switch set as §5.11–§5.27 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `*_ENABLED`/`ENABLE` env name read in code, every `VITE_*` flag the client reads and the `%VITE_*%` placeholders
+in `client/index.html`. There is still **no switched-off feature without a finishing row or a recorded deliberate-off
+decision**; no switch file changed in `0a090fef7e..da417ab1fb` (`wrangler.jsonc`, `.env.example`,
+`.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/runtimeFlag.ts`, `shared/flagReport.ts`,
+`server/flagsRoute.ts`, `shared/clientRouteFlags.ts` and `client/index.html` diff empty), and the off set and
+finishing-row statuses are unchanged from §5.27.
+
+- **The defect this recount found is 20 stale switch-state comments in 17 files.** Each uses the present tense to say
+  a released switch is off while `wrangler.jsonc` / `deploy-pages.yml` / the constant resolves it on:
+  - `shared/planFamily.ts:93-100` — "behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
+    (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is required today" — `wrangler.jsonc:121`
+    is `"true"` since `RELEASE-nine-switches` (`2dee7b0a9`), `shared/planFamily.ts:102` is
+    `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true`, and `shared/moneyCopy.ts:28` renders "with a verified card".
+  - `shared/moneyCopy.ts:27` — "the free allowance; the card condition is off in production" — same switch on.
+  - `server/_core/index.ts:290` — "Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables
+    it" — `wrangler.jsonc:117` sets `"true"` (forwarded by `src/worker.ts:18`); the web surface stays hidden only by
+    `VITE_REASONS_COACH_ENABLED: "false"` (`deploy-pages.yml:191`); `:360` says `WEB_PUSH_ENABLED=false` while
+    `wrangler.jsonc:116` and `deploy-pages.yml:185` are `"true"`; `:418` says `REQUEST_SHARING_ENABLED=false` while
+    `shared/requestSharing.ts:4` is `true`; `:438` says `PRE_ACCEPT_QUESTION_ENABLED=false` while
+    `shared/preAcceptQuestion.ts:7` is `true`.
+  - `server/boardDiscovery.ts:502` (`BOARD_DISCOVERY_ENABLED` is `true` at `shared/boardDiscovery.ts:10`),
+    `server/jobDescriptionRoutes.ts:4` (`JOB_FULL_DESCRIPTION_ENABLED` `true` at `shared/jobDescription.ts:6`),
+    `server/jobExplorerRoutes.ts:1` (`JOBS_RESULTS_V2` `true` at `shared/jobsResults.ts:18`),
+    `client/src/components/auth/DeviceAutoPrompt.tsx:18` (`DEVICE_AUTO_PROMPT_ENABLED` `true` at
+    `shared/deviceAutoPrompt.ts:4`), `client/src/components/requests/PreAcceptQuestionPanel.tsx:4-5`
+    (`PRE_ACCEPT_QUESTION_ENABLED` `true`), `shared/companyResponseSignal.ts:1` and `server/companyDirectoryRoutes.ts:64`
+    (`COMPANY_RESPONSE_SIGNAL_ENABLED` `"true"` at `wrangler.jsonc:128`, `VITE_COMPANY_RESPONSE_SIGNAL` `"true"` at
+    `deploy-pages.yml:174`), `shared/shareWinCard.ts:1` (`VITE_SHARE_WIN_CARD` `"true"` at `deploy-pages.yml:172`),
+    `server/agentPaymentGrants.ts:690`, `server/agentSendApproval.ts:52` and
+    `client/src/pages/goal/agents/AgentSpendGrantControls.tsx:44` (`AGENT_PAYMENT_GRANTS_ENABLED` `"true"` at
+    `wrangler.jsonc:115`, `VITE_AGENT_PAYMENT_GRANTS_ENABLED` `"true"` at `deploy-pages.yml:184`),
+    `server/atsReferralProof.ts:3-4` (`ATS_RECEIPT_PROOF_ENABLED` `true` at `shared/atsReferralProof.ts:7`),
+    `client/src/pages/conversation/ChatMoneyGuard.tsx:3-4` (`CHAT_MONEY_GUARD_ENABLED` `true` at
+    `shared/chatMoneyGuard.ts:3`) and `server/_core/passkeyLogin.ts:12` (`PASSKEY_SIGNIN_ENABLED = true` at `:36`).
+- **Same class as the flag reader.** `shared/flagReport.ts:4-6` records that two readers were misled by a comment that
+  restated deployment config; D-12100 and D-1505 corrected the related notes. These comments were not covered.
+- **Ruling.** Register Tier 2 row `FLAGS-stale-comments` (D-22000, row 22000, todo) to correct the 20 comment sites to
+  the live switch values, comment-only, with no runtime, switch, config, test contract, money, login, identity,
+  privacy, legal or ranking change.
