@@ -305,9 +305,18 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   // 200 (total 18, 18 rows) before the host challenged every repeat. A one-page board is read whole by that single
   // request, so it is seeded; the boards that would need 19 or 100 pages are not.
   //
-  // Measured the same hour and deliberately absent for that reason: accenture.wd103 (2000 cap, ~100 pages),
-  // barclays.wd3 (370, ~19 pages), nvidia.wd5 (2000 cap), citi.wd5 (2000 cap, and its robots.txt disallows the site
-  // path its token names), target.wd5 and workday.wd5 (already recorded above).
+  // The five that are absent, recorded so nobody spends another day on them and nobody mistakes them for pending.
+  // Unreachable by this method - the host refuses the catalog client on the very FIRST request (429 `cf-mitigated:
+  // challenge`), measured 29 Dec 2026, so this is not us being too fast and it will not clear by waiting:
+  //   accenture.wd103.myworkdayjobs.com/AccentureCareers   429 on request 1, every request
+  //   nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite 429 on request 1, every request
+  //   citi.wd5.myworkdayjobs.com/2                         429 on request 1, and robots.txt disallows the site path its
+  //                                                        token names (`Disallow: /2/`), so it is refused twice over
+  //   target.wd5.myworkdayjobs.com/targetcareers           429 on request 1 (and one cold 200 then a challenge, 27 Dec)
+  // Different in kind, and recorded separately: barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays served 20
+  // of its 370 postings before the challenge closed, so it is a host that will serve a page and then shut. A 20-of-370
+  // seed would look like coverage and be a fifth of a board, so it is not seeded either.
+  // workday.wd5 is already recorded above as the same one-page-then-challenge shape.
   {
     companySlug: "browserstack",
     provider: "workday",
