@@ -1112,7 +1112,7 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     fireEvent.click(within(tries).getByRole("button", { name: "Razorpay" }));
     expect(words().value).toBe("Razorpay");
     // The launch fixture holds five companies; Razorpay is not one of them, so the directory states that honestly.
-    expect(screen.getByText("No matching companies yet")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("No matching companies yet")).toBeTruthy());
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     expect(words().value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
