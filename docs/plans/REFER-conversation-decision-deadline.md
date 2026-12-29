@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-conversation-decision-deadline: todo — registered by CEO review (D-25000) — 29 Dec 2026.
+- REFER-conversation-decision-deadline: in progress — DeepSeek V4.1 Flash · f4f0 — 29 Dec 2026 — branch agent/queue/refer-conversation-decision-deadline — implementing per packet; tests and build pending.
