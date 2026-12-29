@@ -104,6 +104,42 @@ describe("the lane guard", () => {
     expect(git(["status", "--porcelain"])).not.toContain("mine.txt");
   });
 
+  // PROCESS-lane-attribution (29 Dec 2026): the row says "a commit made by any lane carries its own identity", and
+  // a hook nobody installs is documentation. This is the only test that proves the sentence: a fresh clone, synced
+  // by the installer, making a plain `git commit -m` with no helper and no lane environment, and the trailer is
+  // there anyway.
+  it("a fresh clone synced by the installer carries the trailer on a plain git commit, with no helper and no environment", () => {
+    const { dir, git } = repo();
+    // A lane clone on a normal machine has no core.hooksPath of its own. This sandbox sets one for every command
+    // through GIT_CONFIG_PARAMETERS, so the clean environment below drops that too - otherwise git skips .git/hooks
+    // and the test would pass or fail on the sandbox rather than on the installer.
+    const clean = () => {
+      const env: Record<string, string> = { ...process.env } as Record<string, string>;
+      for (const key of ["LANE_ID", "INSTINCT_AGENT_ID", "AGENT_ID", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"]) delete env[key];
+      return env;
+    };
+    const spawn = (args: string[], env: Record<string, string>) => {
+      try {
+        return { code: 0, out: execFileSync(args[0], args.slice(1), { cwd: dir, encoding: "utf8", env, stdio: "pipe" }) };
+      } catch (error) {
+        const failed = error as { status?: number; stdout?: string; stderr?: string };
+        return { code: failed.status ?? 1, out: `${failed.stdout ?? ""}${failed.stderr ?? ""}` };
+      }
+    };
+
+    const installed = spawn(["node", join(root, "scripts/sync-clone.mjs"), "--install-hook"], { ...clean(), LANE_ID: "agent-01FRESHCLONE" });
+    expect(installed.out).toContain("lane attribution on");
+    expect(installed.code).toBe(0);
+    expect(git(["config", "--get", "lane.id"]).trim()).toBe("agent-01FRESHCLONE");
+
+    write(dir, "one.txt", "one\n");
+    git(["add", "one.txt"]);
+    // No lane id in the environment and no helper - just git. Auto-push is off so the test stays off the network.
+    const committed = spawn(["git", "commit", "-m", "plain commit"], { ...clean(), SKIPWAIT_AUTO_SYNC: "off" });
+    expect(committed.code).toBe(0);
+    expect(git(["log", "-1", "--format=%(trailers:key=Lane,valueonly)"])).toContain("agent-01FRESHCLONE");
+  });
+
   it("laneCommit refuses a mixed index rather than quietly dropping the rest", () => {
     const { dir, git } = repo();
     write(dir, "mine.txt", "mine\n");

@@ -30,7 +30,13 @@ The lane id can come from `LANE_ID` or `INSTINCT_AGENT_ID` instead of `--lane`.
 `.githooks/pre-commit` refuses a commit whose staged set contains a path that `LANE_PATHS` does not name.
 `.githooks/commit-msg` appends the trailer when `LANE_ID` is known.
 
-Install them in a clone:
+A clone that has been synced by `node scripts/sync-clone.mjs --install-hook` already has them: that installer now
+writes `pre-commit` and `commit-msg` next to the post-commit hook it already owned, and records the lane id as
+`lane.id` in the clone's own config, so a plain `git commit -m` carries the trailer with no helper and no
+environment at commit time. A lane that knows its id at install time passes it once: `LANE_ID=<agent-id> node
+scripts/sync-clone.mjs --install-hook`.
+
+Without the installer, point a clone at the tracked hooks:
 
 ```
 git config core.hooksPath .githooks
@@ -48,3 +54,7 @@ carries the trailer and exactly the named paths.
 
 It does not change how a pull request is merged, and it does not touch main. A lane still pushes its own branch and
 the queue still lands it. This is only about what a commit says about itself.
+
+The installer never writes over another tool's hook, and it refuses to install into a hooks folder another tool owns
+(`core.hooksPath` set). When no lane id is known at install time the hooks are still installed and every commit is
+made without a trailer, which is the honest outcome rather than a wrong name.
