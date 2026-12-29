@@ -34,6 +34,28 @@ afterEach(() => {
   }
 });
 
+/** Every flag's declared default: the value passed to `runtimeFlag("NAME", <default>)` in the source. */
+let declaredDefaults: Promise<Map<string, boolean>> | undefined;
+function declaredFlagDefaults(): Promise<Map<string, boolean>> {
+  declaredDefaults ??= (async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path);
+      return /\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
+    });
+    const defaults = new Map<string, boolean>();
+    for (const file of [...walk("shared"), ...walk("client/src")]) {
+      for (const match of readFileSync(file, "utf8").matchAll(/runtimeFlag\("([A-Z0-9_]+)",\s*(true|false)\)/g)) {
+        defaults.set(match[1] as string, match[2] === "true");
+      }
+    }
+    return defaults;
+  })();
+  return declaredDefaults;
+}
+
 describe("GET /api/flags: who may read the switches", () => {
   it("refuses a signed-out request", async () => {
     const server = await serve(undefined);
@@ -94,5 +116,35 @@ describe("the flags the route reports", () => {
 
   it("keeps a recorded default for every runtime flag, so a new flag fails here instead of going stale", () => {
     expect(Object.keys(RUNTIME_FLAG_DEFAULTS).sort()).toEqual([...RUNTIME_FLAG_NAMES].sort());
+  });
+
+  it("reports every runtime flag's declared default as constant when neither the env nor the build sets it", async () => {
+    const declared = await declaredFlagDefaults();
+    const globalEnv = globalThis as { __viteFlagEnv?: Record<string, string | undefined> };
+    const savedViteFlagEnv = globalEnv.__viteFlagEnv;
+    // With no build value inlined, buildFlagValue reads this map; an empty one is the env-less Worker.
+    globalEnv.__viteFlagEnv = {};
+    try {
+      for (const name of RUNTIME_FLAG_NAMES) {
+        set(name, undefined);
+        set(`VITE_${name}`, undefined);
+      }
+      const flags = readFlags();
+      for (const name of RUNTIME_FLAG_NAMES) {
+        const expected = declared.get(name);
+        expect(expected, `${name} declared default`).toBeTypeOf("boolean");
+        expect(flags[name], name).toEqual({ value: expected, source: "constant" });
+      }
+    } finally {
+      if (savedViteFlagEnv === undefined) delete globalEnv.__viteFlagEnv;
+      else globalEnv.__viteFlagEnv = savedViteFlagEnv;
+    }
+  });
+
+  it("pins every recorded default to the flag's own declaration, so a default change updates both", async () => {
+    const declared = await declaredFlagDefaults();
+    for (const name of RUNTIME_FLAG_NAMES) {
+      expect(RUNTIME_FLAG_DEFAULTS[name], name).toBe(declared.get(name));
+    }
   });
 });
