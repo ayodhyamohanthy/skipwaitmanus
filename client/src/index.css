@@ -34,7 +34,9 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-button, a { touch-action: manipulation; }
+/* MOBILE-touch-action-controls (D-80000; docs/MOBILE-PWA-STANDARD.md item 9): every control row turns off
+   double-tap zoom on the same set the no-select rule names; pinch-zoom for reading stays available. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { touch-action: manipulation; }
 /* MOBILE-no-select-callout (D-41000; docs/MOBILE-PWA-STANDARD.md item 16): controls and rows give no
    text selection or long-press callout on a phone; inputs, editable text and prose stay selectable. */
 button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
