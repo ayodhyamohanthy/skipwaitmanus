@@ -83,6 +83,7 @@ import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
 import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
+import { SNAPSHOT_FORMAT } from "../shared/pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -151,9 +152,14 @@ export default {
     const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
     // PERF-jobs-cold-snapshot: a stored copy answers a first visitor in a country before the edge cache, which
     // by definition has nothing for them. Only a fresh copy is used, and its age travels on the response.
+    // PERF-snapshot-format-key (owner, 29 Dec 2026): the stored copy is keyed by the page format, not by the
+    // release. Keying by release meant every deploy started a new key space and orphaned the hourly warm - measured
+    // 29 Dec: the seven-country warm at 19:25 was unreachable by 19:40. The format moves only when the page's shape
+    // changes, so a copy survives an ordinary deploy and cannot cross a format change; the ninety-minute window
+    // still does the staleness work. The edge cache below stays keyed by release, because it is a per-build cache.
     const snapshot = await servePageSnapshot(request, {
       store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
-      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      buildId: SNAPSHOT_FORMAT,
       now: () => Date.now(),
       waitUntil: promise => ctx.waitUntil(promise),
     }).catch(() => null);
@@ -169,8 +175,9 @@ export default {
     // a copy from a previous build is never served.
     if (env.PAGE_SNAPSHOTS) {
       const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-      const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
-      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId, now: () => Date.now() }));
+      // PERF-snapshot-format-key: written under the same format key the reader asks for, so a visitor's own page
+      // fills the copy the next visitor in their country reads.
+      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId: SNAPSHOT_FORMAT, now: () => Date.now() }));
     }
     return served;
   },
@@ -201,7 +208,9 @@ export default {
       ctx.waitUntil((async () => {
         if (!env.PAGE_SNAPSHOTS) return;
         const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-        const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+        // PERF-snapshot-format-key: the warm writes under the format key the reader asks for, so the copies it
+        // renders are still reachable after the next deploy instead of being orphaned by it.
+        const buildId = SNAPSHOT_FORMAT;
         // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
         const origin = "https://skipwait.me";
         const fetchPage = (url: string) => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } }));
