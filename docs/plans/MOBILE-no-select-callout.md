@@ -65,3 +65,4 @@ scroll, the dark-mode hold, and every other `MOBILE-PWA-STANDARD.md` item.
 
 - MOBILE-no-select-callout: registered by the CEO review (D-41000), 30 Dec 2026 — row
   `docs/plans/rows/41000-MOBILE-no-select-callout.json`, `status: todo`, `syncedTo: D-41000`.
+- MOBILE-no-select-callout: in progress — DeepSeek · 0d4e — 2026-12-30 — branch agent/queue/mobile-no-select-callout
