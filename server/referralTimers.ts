@@ -49,7 +49,7 @@ async function remindClaim(tx: LedgerTx, candidate: TimerCandidate): Promise<voi
   if (!candidate.claimEventId || !candidate.claimCreatedAt) return;
   const eventKey = `claim-reminder:${candidate.id}:${candidate.claimEventId}`.slice(0, 120);
   const notice = decisionReminderNotice(candidate.companyDomain);
-  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "referral", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
 async function remindAllocation(tx: LedgerTx, candidate: TimerCandidate): Promise<void> {
@@ -57,13 +57,13 @@ async function remindAllocation(tx: LedgerTx, candidate: TimerCandidate): Promis
   // request-scoped key collided with the first holder's reminder and would stay silent).
   const eventKey = `allocation-reminder:${candidate.slotId ?? candidate.id}`.slice(0, 120);
   const notice = decisionReminderNotice(candidate.companyDomain);
-  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "referral", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
 async function remindReferred(tx: LedgerTx, candidate: TimerCandidate): Promise<void> {
   if (!candidate.acceptEventId || !candidate.acceptCreatedAt || candidate.reminderDay === undefined) return;
   const eventKey = `referred-reminder:${candidate.id}:${candidate.acceptEventId}:${candidate.reminderDay}`.slice(0, 120);
-  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: "Did you submit the referral?", body: `When you have referred them in ${candidate.companyDomain}'s system, tap Referred so they know. If you can't, you can step back with no fault.`, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "referral", kind: "ask_update", refId: candidate.id, title: "Did you submit the referral?", body: `When you have referred them in ${candidate.companyDomain}'s system, tap Referred so they know. If you can't, you can step back with no fault.`, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
 const defaultDeps: ReferralTimersDeps = {

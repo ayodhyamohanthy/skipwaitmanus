@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { SUPPLY_REWARD_RULES } from "@shared/supplyReward";
 
 export type CoverageInviteSheetProps = {
@@ -24,6 +25,7 @@ export function coverageInviteUrl(origin: string, companyDomain: string, code: s
  */
 export function CoverageInviteSheet({ companyName, companyDomain, coverageInviteCode }: CoverageInviteSheetProps) {
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const code = typeof coverageInviteCode === "string" ? coverageInviteCode.trim() : "";
@@ -74,7 +76,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
               <Dialog.Close asChild><GoalIconButton icon={X} aria-label="Close company invite sheet" /></Dialog.Close>
             </header>
 
-            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-5">
+            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <ul className="grid gap-2 text-g-meta text-g-ink-2">
                 <li>Bring a verified employee at {companyName}: earn {SUPPLY_REWARD_RULES.requestsPerCompany} extra referral requests once they make their first decision (once per company, up to {SUPPLY_REWARD_RULES.monthlyCompaniesCap} companies a month; valid {SUPPLY_REWARD_RULES.expiryDays} days, non-refundable).</li>
                 <li>No monetary value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</li>

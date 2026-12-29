@@ -36,6 +36,17 @@ describe("referrer access contract", () => {
     expect(referrerAccessResponseSchema.parse({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, referrerSearchAvailable: true })).toEqual({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, referrerSearchAvailable: false });
   });
 
+  // D-31000: the server's work-email freshness verdict rides the answer only when sent and is never true unverified.
+  it("round-trips the re-verify verdict, keeps it absent when unsent, and never reads it true unverified", () => {
+    const required: ReferrerAccessResponse = { ...verified, reverifyRequired: true };
+    expect(referrerAccessResponseSchema.parse(JSON.parse(JSON.stringify(required)))).toEqual(required);
+    const current: ReferrerAccessResponse = { ...verified, reverifyRequired: false };
+    expect(referrerAccessResponseSchema.parse(current)).toEqual(current);
+    expect(referrerAccessResponseSchema.parse(verified)).toEqual(verified);
+    expect(referrerAccessResponseSchema.safeParse({ ...verified, reverifyRequired: "yes" }).success).toBe(false);
+    expect(referrerAccessResponseSchema.parse({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, reverifyRequired: true })).toEqual({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null, reverifyRequired: false });
+  });
+
   it("rejects a payload that does not say whether access is verified, instead of reading it as not verified", () => {
     expect(referrerAccessResponseSchema.safeParse({}).success).toBe(false);
     expect(referrerAccessResponseSchema.safeParse({ requests: [] }).success).toBe(false);

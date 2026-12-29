@@ -5,6 +5,7 @@
 // derived from timestamps, so nothing personal can leak into this view.
 import { BarChart3, CreditCard, UsersRound } from "lucide-react";
 import type { FlowBaseline } from "@shared/flowBaseline";
+import { billingPlanLabel } from "@shared/billingCatalog";
 import { REVERSE_TRIAL, REVERSE_TRIAL_ON_OFFER } from "@shared/planCatalog";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, hours, number } from "./goalOpsParts";
@@ -49,7 +50,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             <OpsTable
               label="Baseline by UTC week"
               head={["Week of", "Asks", "Accepted", "Passed", "Expired", "Declined", "Withdrawn", "Waiting", "No coverage", "Referred ≤7d"]}
-              rows={[...baseline.weeks].reverse().map(week => [week.weekStart, number(week.asks), number(week.accepted), number(week.passed), number(week.expired), number(week.declined), number(week.withdrawn), number(week.waiting), number(week.uncovered), number(week.referredWithin7Days ?? 0)])}
+              rows={[...baseline.weeks].reverse().map(week => [week.weekStart, number(week.asks), number(week.accepted), number(week.passed), number(week.expired), number(week.declined), number(week.withdrawn), number(week.waiting), number(week.uncovered), week.referredWithin7Days === undefined ? "—" : number(week.referredWithin7Days)])}
             />
             <p className="mt-2 text-g-meta text-g-ink-2">Outcome is the ask&rsquo;s state now, grouped by the week it was created. &ldquo;Waiting&rdquo; means no referrer has decided it yet; a passed ask still counts in waiting demand below, because it is open to that company again. &ldquo;No coverage&rdquo; counts asks at a company with no verified referrer today.</p>
           </>
@@ -88,7 +89,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             </div>
             {baseline.subscribers.byPlan.length ? (
               <ul className="mt-4 flex flex-wrap gap-2">
-                {baseline.subscribers.byPlan.map(row => <li key={row.plan} className="border border-g-hairline px-2.5 py-1"><span className="text-g-meta text-g-ink-2">{row.plan.replace(/_/g, " ")}</span> <GoalNum>{number(row.count)}</GoalNum></li>)}
+                {baseline.subscribers.byPlan.map(row => <li key={row.plan} className="border border-g-hairline px-2.5 py-1"><span className="text-g-meta text-g-ink-2">{billingPlanLabel(row.plan)}</span> <GoalNum>{number(row.count)}</GoalNum></li>)}
               </ul>
             ) : <p className="mt-4 text-g-meta text-g-ink-2">No paid plan is active yet.</p>}
           </OpsPanel>

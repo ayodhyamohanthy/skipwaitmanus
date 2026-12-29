@@ -67,8 +67,10 @@ describe("pinned fast link on /ask", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask at Wipro without the link" }));
     expect(await screen.findByText(/Asking at Wipro without the private link\./)).toBeTruthy();
     expect(window.location.search).not.toContain("fast=");
+    const restore = screen.getByRole("button", { name: "Put the link back" });
+    expect(restore.className.split(/\s+/)).toEqual(expect.arrayContaining(["max-gdesk:inline-flex", "max-gdesk:min-h-11", "max-gdesk:items-center"]));
 
-    fireEvent.click(screen.getByRole("button", { name: "Put the link back" }));
+    fireEvent.click(restore);
     expect(await screen.findByText("This link is for netskope.com roles, not Wipro.")).toBeTruthy();
     expect(window.location.search).toContain(`fast=${CODE}`);
   });

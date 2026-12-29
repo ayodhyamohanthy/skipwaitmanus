@@ -4,10 +4,40 @@ import { isClarityConfigured } from "@/lib/clarityConfig";
 import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
 import { COOKIE_COPY } from "@shared/cookieCopy";
 import { useLandingLocaleCode } from "@/lib/landingLocaleCode";
-import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
+import { applyAnalyticsConsent, readCookieConsent, saveCookieConsent as persistCookieConsent, type CookieConsentChoice } from "@/lib/cookieConsent";
+
+/**
+ * Stores the visitor's choice and applies it, then tells the inline Umami loader in client/index.html
+ * (which reads the same stored choice itself) so an Accept all or withdrawal made after load starts or
+ * stops the analytics script (D-4702).
+ */
+function saveCookieConsent(choice: CookieConsentChoice): void {
+  persistCookieConsent(choice);
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new Event("skipwait:cookie-consent-change"));
+  }
+}
 
 export { applyAnalyticsConsent, readCookieConsent, saveCookieConsent };
 export type { CookieConsentChoice };
+
+/**
+ * D-4702: true only when this build carries both Umami build-time values, so the cookie notice offers
+ * the analytics choice as it does for Clarity and Mixpanel. Mirrors clarityConfig.ts: the bundle reads
+ * import.meta.env and the Node prerender reads process.env; a blank or placeholder value counts as absent.
+ */
+function umamiValue(key: "VITE_ANALYTICS_ENDPOINT" | "VITE_ANALYTICS_WEBSITE_ID"): string | null {
+  const metaValue = import.meta.env?.[key];
+  const nodeValue = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[key];
+  const value = typeof metaValue === "string" ? metaValue : nodeValue;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.indexOf("%") !== 0 ? trimmed : null;
+}
+
+function isUmamiConfigured(): boolean {
+  return umamiValue("VITE_ANALYTICS_ENDPOINT") !== null && umamiValue("VITE_ANALYTICS_WEBSITE_ID") !== null;
+}
 
 // Both choices wear GoalButton's ink-outline recipe at the large phone height
 // (variant="outline" touch="large"), class for class: the page under the banner
@@ -179,11 +209,29 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     Promise.all(loading).then(settle, settle);
     return () => { live = false; clearTimeout(failsafe); };
   }, [facesSettled]);
-  // D-490 A5 / D-715: no analytics project id built in (Clarity or Mixpanel) -> an essential-cookies notice, not a choice.
-  const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured();
+  // D-490 A5 / D-715 / D-4702: no analytics project id built in (Clarity, Mixpanel or Umami) -> an essential-cookies notice, not a choice.
+  const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured() && !isUmamiConfigured();
   const dialogLabel = essentialOnly ? "Cookie notice" : "Cookie choices";
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
+
+  // BUG-1948 / CONSENT-modal (owner, 29 Dec 2026): an open modal sheet hides the page behind it and traps focus and
+  // taps, so the notice steps aside until it closes instead of covering the sheet's controls. The class rule that was
+  // meant to do this keys on an aria-hidden ancestor, and Radix does not mark one on this route, so the sheet's Close
+  // button sat under the notice. A dialog is up when the DOM carries an aria-modal dialog (the notice is role=dialog
+  // too, but never aria-modal) or when a modal has locked the body's scroll.
+  const [modalOpen, setModalOpen] = useState(false);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const read = () => setModalOpen(
+      document.body.dataset.scrollLocked === "1" || document.querySelector('[role="dialog"][aria-modal="true"]') !== null,
+    );
+    read();
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(read);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "data-scroll-locked"] });
+    return () => observer.disconnect();
+  }, []);
 
 
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
@@ -195,6 +243,11 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [place, setPlace] = useState<CookiePlace>("default");
   const [lift, setLift] = useState(0);
   const [measureRun, setMeasureRun] = useState(0);
+  // CONSENT-nav-clear (owner, 29 Dec 2026): the phone tab bar is sticky, not fixed, so it rises off the viewport's
+  // bottom edge as the page scrolls and a static offset cannot stay above it. Measured at 390 on /jobs: the bar sits
+  // at 788-844 at the top of the page and at 651-707 at the end of the list, where the notice's fixed 56px offset put
+  // the band over all five labels. This is the bar's live top, read from its own box, so the notice rides above it.
+  const [navClear, setNavClear] = useState(0);
 
   // CONSENT-overlap (owner, 26 Dec 2026): the pinned sheet sits over the foot of the page, and on a job page the foot
   // of the first screen is the "Request referral" button - the one control the product exists for was behind it. The
@@ -217,6 +270,17 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       const hasBottomBar = Boolean(document.querySelector("[data-goal-bottom-bar]"));
       const box = node.getBoundingClientRect();
       const height = Math.ceil(box.height);
+      // The bar's own box, not a guessed height: a sticky bar's top is wherever the scroll left it. The page's own
+      // spacer lifts the bar off the viewport's bottom edge at the end of a list, leaving the band's space under it;
+      // there the notice belongs in that space. When the bar is flush with the bottom edge, the notice goes above it.
+      const bar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
+      let clear = 0;
+      if (bar && !isWideWindow()) {
+        const barBox = bar.getBoundingClientRect();
+        const under = Math.ceil(window.innerHeight - barBox.bottom - height - LIFT_GAP);
+        clear = under >= 0 ? under : Math.max(0, Math.ceil(window.innerHeight - barBox.top + LIFT_GAP));
+      }
+      setNavClear(current => (current === clear ? current : clear));
       document.body.style.paddingBottom = !hasBottomBar && height > 0 ? `${height + LIFT_GAP}px` : "";
       // The dock needs the whole band the sheet covers, not the sheet's own height: the sheet sits above the
       // viewport's bottom edge (its own bottom offset and the safe-area inset), so a reserve of height + gap left
@@ -241,11 +305,14 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     const mutations = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(schedule);
     mutations?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-goal-bottom-bar"] });
     window.addEventListener("resize", schedule);
+    // The sticky bar moves on scroll, so the placement is measured again there too, one frame per burst.
+    window.addEventListener("scroll", schedule, { passive: true });
     return () => {
       observer?.disconnect();
       mutations?.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule);
       document.body.style.paddingBottom = "";
       document.documentElement.style.removeProperty("--sw-consent-height");
     };
@@ -349,7 +416,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     <>
       {/* The floating notice reserves its height at the end of the page so the footer stays reachable. */}
       {place === "flow" ? null : <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />}
-      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
+      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}${modalOpen ? " hidden" : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : navClear > 0 ? { bottom: `${navClear}px` } : undefined}>
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" essentialOnly={essentialOnly} />
         <CookieActions className={CHOICE_CLASS} rowClassName="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>

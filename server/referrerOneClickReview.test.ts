@@ -121,4 +121,31 @@ describe("Referrer one-click review actions", () => {
     expect(mails[0].html).toContain("remains visible to other verified employees");
     expect(mails[0].html).not.toContain("open again");
   });
+  // D-517 (4), D-10000: a decline of a rules request closes it and names the poster's rule on the seeker's side.
+  // The email review link takes the same oneClickReviewReferralRequest result, so its seeker email must say the
+  // poster declined and name the rule, never that the request is still visible to other employees.
+  it("emails the rule the poster named after a rules decline from the email review link", async () => {
+    const mails: Array<{ to: string; subject: string; html: string }> = [];
+    const passDeps = {
+      getUserEmailById: async () => "seeker@example.com",
+      sendEmail: async (input: { to: string; subject: string; html: string }) => { mails.push(input); },
+    };
+    const declined = appFor({ ...passDeps, oneClickReviewReferralRequest: async () => ({ status: "declined", companyDomain: "acme.com", declineReason: "role_not_a_fit", declineMessage: "Meet every must-have in the job post", jobSeekerId: 1, revision: 5, replayed: false }) });
+    const response = await request(declined.app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: 0 });
+    expect(response.status).toBe(200); expect(response.body).toEqual({ status: "declined", declineReason: "role_not_a_fit" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mails).toHaveLength(1); expect(mails[0].to).toBe("seeker@example.com");
+    expect(mails[0].html).toContain("The poster declined your request");
+    expect(mails[0].html).toContain("Meet every must-have in the job post");
+    expect(mails[0].html).not.toContain("remains visible to other verified employees");
+
+    mails.length = 0;
+    const plain = appFor({ ...passDeps, oneClickReviewReferralRequest: async () => ({ status: "passed", companyDomain: "acme.com", declineReason: "timing", jobSeekerId: 1, revision: 5, replayed: false }) });
+    const passed = await request(plain.app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "declined", declineReason: "timing" });
+    expect(passed.status).toBe(200); expect(passed.body).toEqual({ status: "passed", declineReason: "timing" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mails).toHaveLength(1);
+    expect(mails[0].html).toContain("remains visible to other verified employees");
+    expect(mails[0].html).not.toContain("The poster declined your request");
+  });
 });

@@ -1,6 +1,6 @@
 # AGENT-ACT-giving-card: an agent cannot read or change the person's giving-card settings (D-443, D-557)
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2301.md) · `agent/queue/agent-act-giving-card` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-90000.md) · `agent/queue/agent-act-giving-card` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer opens `/referrer/impact` and uses the **GIVING CARD** section to see their giving card and choose whether it is shared publicly and where it appears (on their referral link, in their LinkedIn share line, beside their name for seekers). The page sends `GET` and `PUT /api/giving-card/me` with their session. An assistant acting under that person's own grant can read their verified history, change preferences and turn off push notifications, but has no route to read or change the giving-card settings — even though the store, strict schemas and owner response already exist.
 
@@ -35,7 +35,7 @@
 - **`server/seekerAgentGivingCard.test.ts`** (new, red first; follow `server/seekerAgentVerifiedHistory.test.ts` / `seekerAgentPushNotifications.test.ts`): a live grant reads the owner's settings, card counts and `shareUrl`; `PUT` saves and reads back; missing/extra/wrong-type fields → 400 `givingCardInvalid` without saving; a `lookup`/`draft`-only grant reads but `PUT` → 403 `givingCardScope`; unverified work email → 403 `givingCardVerifiedOnly` and no save; the grant owner's scope holds (another person's settings never returned or changed); agent switch off → 404 before identity; revoked/expired/paused/over-cap grants refused as sibling routes refuse them; missing dep/store failure → 503 `givingCardUnavailable`; audit events carry no card counts or share URL; the person routes and their messages stay unchanged.
 - **`client/public/llms.txt`** — `:51` adds reading and changing the person's own giving-card settings through the grant surface; `:67` adds `GET /api/agent/v1/giving-card` and `PUT /api/agent/v1/giving-card` to the route line and a paragraph (any live grant reads the owner's own settings, card counts and share URL; `PUT` needs `send`, replaces the same strict four-boolean settings as **Save giving card** on `/referrer/impact`, requires a verified work email, never reaches another person's card and never writes the public card).
 - **`scripts/llmsTxt.test.ts`** — pin the new acting sentence, route line paths and paragraph (no giving-card pin exists today; follow the verified-history pin style).
-- **`docs/plans/AGENT-ACT-giving-card.md`** and its row file **`docs/plans/rows/2810-AGENT-ACT-giving-card.json`** — row state only.
+- **`docs/plans/AGENT-ACT-giving-card.md`** and its row file **`docs/plans/rows/90000-AGENT-ACT-giving-card.json`** — row state only.
 
 **Not in scope:** the public giving-card routes (`/api/giving-card/link|vanity|profile|request`), `buildGivingCard`, `GivingCardSettings.tsx`, the person `/api/giving-card/me` behaviour and copy, MCP tools, scopes (no new scope), schema, migrations, switches, environment keys, dependencies, prices, money, login rule, identity, privacy, legal text and ranking order.
 

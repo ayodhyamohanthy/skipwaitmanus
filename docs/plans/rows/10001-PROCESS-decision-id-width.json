@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-decision-id-width",
+  "title": "P0 Allow the next allocated decision ID D-10000 through both register tests so every lane can land new decisions (D-1275, D-1289)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-decision-id-width.md",
+  "tier": 2,
+  "lane": "process-decision-id-width",
+  "branch": "agent/queue/process-decision-id-width",
+  "status": "done",
+  "syncedTo": "D-1289",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/decisionFileShape.test.ts",
+    "scripts/decisionsTable.test.ts",
+    "docs/plans/PROCESS-decision-id-width.md",
+    "docs/plans/rows/10001-PROCESS-decision-id-width.json"
+  ],
+  "note": "29 Dec 2026 IST, main b014664f8e. Shard 1 failed on five-digit IDs in #6724 and #6730. The allocator now assigns D-10000. Three runs each of the file and legacy table variants failed only the four-digit ceiling. Cover both boundaries and align the two assertions with the picker. See the packet for reproduction and acceptance."
+}

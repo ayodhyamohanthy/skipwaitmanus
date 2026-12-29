@@ -105,7 +105,7 @@ describe("POST /api/landed/journey", () => {
 
   it.each([
     ["This thank-you is not available to you", 404],
-    ["A thank-you opens once your referrer marks the ask as hired", 409],
+    ["A thank-you opens once your referrer marks the referral request as hired", 409],
     ["Database unavailable", 503],
   ])("maps %s to HTTP %s", async (message, status) => {
     const { app, activity } = setup({ recordLandedJourney: async () => { throw new Error(message); } });

@@ -1,10 +1,10 @@
-// Seeker win card (owner-approved Oct 21, flag VITE_SHARE_WIN_CARD, off until QA). Copy is verbatim from
+// Seeker win card (owner-approved Oct 21, flag VITE_SHARE_WIN_CARD, on in production in deploy-pages.yml). Copy is verbatim from
 // design/goal-ui/content.json "shareWin" (sync pinned in shareWinCard.test.ts).
 // PRIVACY BY TYPE: the builders accept only a role title, a company name and a status. There is no field
 // through which a referrer's name, id or message could reach the card, and nothing here posts anywhere.
 export const SHARE_WIN_COPY = {
   heading: "Share the win?",
-  intro: "Your ask was accepted at {company}. Tell people if you want to – it is always your choice.",
+  intro: "Your referral request was accepted at {company}. Tell people if you want to – it is always your choice.",
   badgeAccepted: "Accepted",
   badgeReferred: "Referred",
   quote: "Someone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.",

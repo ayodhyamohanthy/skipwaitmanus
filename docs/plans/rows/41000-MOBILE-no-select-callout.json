@@ -1,0 +1,20 @@
+{
+  "id": "MOBILE-no-select-callout",
+  "title": "No text selection or long-press callout on controls and rows: client/src/index.css has no user-select or -webkit-touch-callout declaration (only ::selection at :44), Tailwind select-none appears 34 times in 16 non-test files (mostly ui primitives; the shared components/ui/button.tsx has none), and across 246 <button and 234 <a openings most buttons, links, chips and rows let a phone long-press pop the selection and callout menu — add a shared rule for controls and rows while inputs and prose stay selectable, with red-first pins (D-41000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-41000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/MOBILE-no-select-callout.md",
+  "lane": "mobile-no-select-callout",
+  "branch": "agent/queue/mobile-no-select-callout",
+  "owns": [
+    "client/src/index.css",
+    "server/mobilePwaAudit.test.ts",
+    "docs/plans/MOBILE-no-select-callout.md",
+    "docs/plans/rows/41000-MOBILE-no-select-callout.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — mobile PWA standard item 16, no web-page tells), 30 Dec 2026, origin/main c870fd8138. Evidence: docs/MOBILE-PWA-STANDARD.md:98-101 item 16 requires no text selection or long-press callout on controls and rows (user-select off on chrome, prose stays selectable) and names the long-press selection menu on a row as the clearest tell that this is a page and not an app; :121-122 records item 16 partly failing on 23 Dec 2026 because user-select and callout behaviour are set nowhere. Code: client/src/index.css:36 sets -webkit-tap-highlight-color: transparent on button, a, input, textarea, select, :37 sets touch-action: manipulation on button, a, :44 sets ::selection; no user-select or -webkit-touch-callout declaration exists anywhere in client/src or client/index.html; Tailwind select-none appears 34 times across 16 non-test files (components/ui calendar, command, context-menu, dropdown-menu, label, menubar, scroll-area, select, slider; AccountMenu, CookieConsent, GoalButton primary only, InstallBar, Handoff, ReferrerSampleRows decorative, WarmButton) and client/src/components/ui/button.tsx has none; client/src non-test files hold 246 <button and 234 <a openings. Tests: server/mobilePwaAudit.test.ts:27-29 pins overscroll-behavior-y, touch-action and focus-visible only; nothing pins user-select, touch-callout or a prose-stays-selectable rule. Not covered: no row, packet, decision or open PR names user-select, -webkit-touch-callout, long-press selection or callout (docs/plans/rows, docs/decisions, 30 Dec 2026); MOBILE-press-feedback (D-34000) is the :active press state and owns the same two files for that rule only; MOBILE-splash-theme-colour (D-17000) is theme colours; MOBILE-sheet-back (D-23500) is Back handling; item 10 assetlinks landed 8317a653c1 and item 14's manual-toggle default is the held D-048-dark-mode packet (row 0434). Fix: shared rule in client/src/index.css for button, a, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], summary setting -webkit-user-select: none; user-select: none; -webkit-touch-callout: none, and the landing scope .sw-landing :where(button,a,summary), while input, textarea, select, [contenteditable] and prose (p, headings, list text) stay selectable; red-first pins in server/mobilePwaAudit.test.ts (user-select none rule covers buttons and links, -webkit-touch-callout none on the same scope, landing scope covered, body/input/textarea not set to none); no other colour, token, copy, layout, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/MOBILE-no-select-callout.md."
+}

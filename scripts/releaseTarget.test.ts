@@ -224,3 +224,137 @@ describe("a commit whose own CI has not concluded may borrow an identical tree",
     expect(result.gap[0].why).toMatch(/concluded without success/);
   });
 });
+
+describe("main's head is read first, and the walk stays as the fallback", () => {
+  const counted = (gh: Record<string, unknown>, counter: { calls: number }) => new Proxy(gh, {
+    get(target, property) {
+      const value = (target as Record<string, unknown>)[property as string];
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => { counter.calls += 1; return (value as (...a: unknown[]) => unknown).apply(target, args); };
+    },
+  });
+
+  it("takes the head on fewer reads than the walk needs for the same answer", async () => {
+    const fixture = {
+      green: [mainRun(30, TIP), mainRun(20, ANCESTOR)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR]: [mainRun(20, ANCESTOR)] },
+      jobs: { 31: journeyJobs(TIP_HEAD) },
+    };
+    const headFirst = { calls: 0 };
+    const viaHead = await journeyTestedMainTarget({ gh: counted(fake({ ...fixture, recentRuns: [mainRun(30, TIP)] }), headFirst), deployed: DEPLOYED, isAncestor: descendant });
+    expect(viaHead.target).toBe(TIP);
+    // The saving is in the size of the list, not in the number of calls: the fake returns whatever limit it is asked
+    // for, so it cannot model paging. What it can prove is that the head is decided in a handful of calls and without
+    // the walk's 25-candidate list being built at all.
+    expect(headFirst.calls).toBeLessThanOrEqual(14);
+  });
+
+  it("falls back to the walk when the head's own run concluded red, rather than deploying nothing", async () => {
+    const gh = fake({
+      green: [mainRun(20, ANCESTOR)],
+      recentRuns: [{ ...mainRun(30, TIP), conclusion: "failure" }, mainRun(20, ANCESTOR)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD], [ANCESTOR]: [DEPLOYED, ANCESTOR_HEAD] },
+      prRuns: { [TIP]: [{ ...mainRun(30, TIP), conclusion: "failure" }], [ANCESTOR_HEAD]: [prRun(21, ANCESTOR_HEAD)] },
+      jobs: { 21: journeyJobs(ANCESTOR_HEAD) },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(ANCESTOR);
+    expect(got.gap.some(g => g.sha === TIP && /concluded without success/.test(g.why))).toBe(true);
+  });
+
+  it("says how many reads the walk spent when it runs out of budget", async () => {
+    const gh = fake({ green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, DEPLOYED)], recentRuns: [mainRun(30, TIP), mainRun(20, ANCESTOR)] });
+    let clock = 0;
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant, budgetMs: 1_000, now: () => (clock += 600) });
+    expect(got.refused).toMatch(/and \d+ GitHub reads/);
+  });
+});
+
+// RELEASE-walk-reads-once (29 Dec 2026): the walk re-reads the same commits for candidate after candidate. On 28 Dec
+// that cost 223 reads for 11 candidates and the walk spent its 90s budget 16 candidates short of the fix production
+// was waiting for. These pin the sharing, not the timing: the same commit is read once inside one walk.
+describe("a walk reads each object once", () => {
+  it("reads a candidate that also appears in the previous candidate's chain only once", async () => {
+    const gh = fake({
+      green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, OLDER)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD], [ANCESTOR]: [OLDER, ANCESTOR_HEAD], [OLDER]: [DEPLOYED, DEPLOYED_HEAD] },
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR_HEAD]: [prRun(21, ANCESTOR_HEAD)] },
+      jobs: { 31: journeyJobs(TIP_HEAD), 21: journeyJobs(ANCESTOR_HEAD) },
+      mergeBaseOf: { [TIP_HEAD]: OLDER },
+    });
+    const parentReads: string[] = [];
+    const counting = new Proxy(gh, {
+      get(target, property) {
+        const value = (target as Record<string, unknown>)[property as string];
+        if (property !== "commitParents") return value;
+        return (sha: string) => { parentReads.push(sha); return (value as (s: string) => unknown)(sha); };
+      },
+    }) as unknown as Parameters<typeof journeyTestedMainTarget>[0]["gh"];
+    const got = await journeyTestedMainTarget({ gh: counting, deployed: DEPLOYED, isAncestor: descendant });
+    // The tip is stepped over for the gate's own reason, and its first parent is the next candidate: one read of it.
+    expect(got.target).toBeNull();
+    expect(parentReads.filter(sha => sha === ANCESTOR)).toHaveLength(1);
+  });
+});
+
+// RELEASE-walk-reads-once (29 Dec 2026): the walk re-reads the same commits for candidate after candidate. On 28 Dec
+// that cost 223 reads for 11 candidates and the walk spent its 90s budget 16 candidates short of the fix production
+// was waiting for. These pin the sharing, not the timing: the same commit is read once inside one walk.
+describe("a walk reads each object once", () => {
+  it("reads a candidate that also appears in the previous candidate's chain only once", async () => {
+    const gh = fake({
+      green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, OLDER)],
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD], [ANCESTOR]: [OLDER, ANCESTOR_HEAD], [OLDER]: [DEPLOYED, DEPLOYED_HEAD] },
+      prRuns: { [TIP_HEAD]: [prRun(31, TIP_HEAD)], [ANCESTOR_HEAD]: [prRun(21, ANCESTOR_HEAD)] },
+      jobs: { 31: journeyJobs(TIP_HEAD), 21: journeyJobs(ANCESTOR_HEAD) },
+      mergeBaseOf: { [TIP_HEAD]: OLDER },
+    });
+    const parentReads: string[] = [];
+    const counting = new Proxy(gh, {
+      get(target, property) {
+        const value = (target as Record<string, unknown>)[property as string];
+        if (property !== "commitParents") return value;
+        return (sha: string) => { parentReads.push(sha); return (value as (s: string) => unknown)(sha); };
+      },
+    }) as unknown as Parameters<typeof journeyTestedMainTarget>[0]["gh"];
+    const got = await journeyTestedMainTarget({ gh: counting, deployed: DEPLOYED, isAncestor: descendant });
+    // The tip is stepped over for the gate's own reason, and its first parent is the next candidate: one read of it.
+    expect(got.target).toBeNull();
+    expect(parentReads.filter(sha => sha === ANCESTOR)).toHaveLength(1);
+  });
+});
+
+// MERGE-QUEUE-evidence (29 Dec 2026): the queue tests the merged tree and then advances main to that commit, so a
+// merge_group run of the commit itself is evidence about its own bytes. Without this the resolver would refuse every
+// queue merge - the pull request's tree differs by whatever entered the queue ahead of it - and enabling the queue
+// would freeze production instead of fixing it.
+describe("a merge-queue run is evidence about the commit it tested", () => {
+  const queued = (id: number, head: string): Run => ({ ...mainRun(id, head), event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6711-abc" });
+
+  it("takes the tip when its own merge_group run executed the journeys", async () => {
+    const gh = fake({
+      green: [],
+      // The tip is a candidate through its push run; its evidence is the merge_group run of the same commit.
+      recentRuns: [mainRun(42, TIP)],
+      prRuns: { [TIP]: [queued(40, TIP)] },
+      jobs: { 40: journeyJobs(TIP) },
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(TIP);
+    expect(got.run).toContain("CI run 40");
+  });
+
+  it("refuses the same run when the journey lane was skipped", async () => {
+    const gh = fake({
+      green: [],
+      recentRuns: [mainRun(43, TIP)],
+      prRuns: { [TIP]: [queued(41, TIP)] },
+      jobs: { 41: journeyJobs(TIP, { conclusion: "skipped" }) },
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBeNull();
+  });
+});

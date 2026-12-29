@@ -32,14 +32,14 @@ function SeekerOrReferrerRow({ role, verifiedCompany }: { role: ProfileRole; ver
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-g-hairline pt-4">
         <span className="min-w-0"><strong className="block text-g-label text-g-ink">Resume</strong><small className="block text-g-meta text-g-ink-2">Shared only after you choose and a referral request is accepted.</small></span>
-        <Link href="/ask" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Attach it to a referral request</Link>
+        <Link href="/ask" className="g-hit text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Attach it to a referral request</Link>
       </div>
     );
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-g-hairline pt-4">
       <span className="min-w-0"><strong className="block text-g-label text-g-ink">Company</strong><small className="block text-g-meta text-g-ink-2">{verifiedCompany ? `${verifiedCompany} · verified by work email` : "No verified company yet."}</small></span>
-      {verifiedCompany ? null : <Link href="/verify" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
+      {verifiedCompany ? null : <Link href="/verify?returnTo=%2Fprofile" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
     </div>
   );
 }
@@ -157,9 +157,9 @@ export default function GoalProfile() {
             <PrivacyRow title="Block and report available" hint="Leave a conversation without losing access to support." />
           </div>
           <div className="mt-3 grid gap-2 text-g-meta">
-            {profile?.handle ? <Link href={`/p/${profile.handle}`} className="text-g-ink underline underline-offset-[3px] hover:no-underline">View your public page and who can see it</Link> : null}
-            <button type="button" className="text-left text-g-ink underline underline-offset-[3px] hover:no-underline" onClick={() => setLinkOpen(true)}>{profile?.handle ? "Change your profile link" : "Choose your profile link"}</button>
-            <Link href="/safety" className="text-g-ink underline underline-offset-[3px] hover:no-underline">Review safety boundaries</Link>
+            {profile?.handle ? <Link href={`/p/${profile.handle}`} className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">View your public page and who can see it</Link> : null}
+            <button type="button" className="g-hit text-left text-g-ink underline underline-offset-[3px] hover:no-underline" onClick={() => setLinkOpen(true)}>{profile?.handle ? "Change your profile link" : "Choose your profile link"}</button>
+            <Link href="/safety" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">Review safety boundaries</Link>
           </div>
         </section>
       </div>
@@ -167,10 +167,10 @@ export default function GoalProfile() {
 
     {loaded ? (
       <nav aria-label="More for your profile" className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-g-meta text-g-ink-2">
-        <Link href="/verify" className="underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
-        <Link href="/work" className="underline underline-offset-[3px] hover:text-g-ink">Your work</Link>
-        <Link href="/onboarding" className="underline underline-offset-[3px] hover:text-g-ink">Setup guide</Link>
-        <Link href="/settings" className="underline underline-offset-[3px] hover:text-g-ink">Settings</Link>
+        <Link href="/verify?returnTo=%2Fprofile" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
+        <Link href="/work" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Your work</Link>
+        <Link href="/onboarding" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Setup guide</Link>
+        <Link href="/settings" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Settings</Link>
       </nav>
     ) : null}
 

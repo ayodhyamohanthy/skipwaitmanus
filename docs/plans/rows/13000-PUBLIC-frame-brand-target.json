@@ -1,0 +1,32 @@
+{
+  "id": "PUBLIC-frame-brand-target",
+  "title": "Six page frames render the SkipWait brand home link 26 px tall on a phone, under the owner's 44x44 target rule: /developer-console (GoalDeveloperConsole.tsx:285, measured live 252.6x26 at 390x844, 320x568 and 1280x900), /request-share/:token (RequestShare.tsx:37), /r/:token (AskInviteLink.tsx:88), /appeal/:token (Appeal.tsx:51), /p/:handle (PublicProfileFrame.tsx:13) and /fast/:linkCode, /refer/:companySlug/:vanityAlias, /share-card/:token (LinkFrame.tsx:16-17), all with no min-h-*/g-hit/max-gdesk — plus the /developer-console signed-in account link (:286, text-g-meta 20 px, no min-h) and the /p/:handle owner ViewAsToggle tabs (publicProfileParts.tsx:40, min-h-9 = 36 px) — while the admin (D-7000) and employer (D-9450) frames already fixed the same link — give all six frames a 44 px phone hit box with g-hit and the two controls their phone height, with red-first pins (D-13000, D-7000, D-9450, D-1121, D-9996, D-9600, D-1470, D-1350, D-1368, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PUBLIC-frame-brand-target.md",
+  "tier": 2,
+  "lane": "public-frame-brand-target",
+  "branch": "agent/queue/public-frame-brand-target",
+  "status": "done",
+  "syncedTo": "D-13000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
+    "client/src/pages/goal/developers/developersGoal.test.tsx",
+    "client/src/pages/RequestShare.tsx",
+    "client/src/pages/requestShare.test.tsx",
+    "client/src/pages/AskInviteLink.tsx",
+    "client/src/pages/AskInviteLink.test.tsx",
+    "client/src/pages/Appeal.tsx",
+    "client/src/pages/Appeal.test.tsx",
+    "client/src/pages/goal/public-profile/PublicProfileFrame.tsx",
+    "client/src/pages/goal/public-profile/publicProfileParts.tsx",
+    "client/src/pages/goal/public-profile/publicProfile.goal.test.tsx",
+    "client/src/pages/goal/links/LinkFrame.tsx",
+    "client/src/pages/goal/links/goalLinks.test.tsx",
+    "client/src/pages/shareCard.test.tsx",
+    "docs/plans/PUBLIC-frame-brand-target.md",
+    "docs/plans/rows/13000-PUBLIC-frame-brand-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, 44x44 phone target rule), 29 Dec 2026, origin/main 0823811349; live https://skipwait.me/developer-console Playwright signed out (live 84190acd9d) at 390x844, 320x568 and 1280x900. Evidence: rule docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px; .g-hit (client/src/index.css:493-494, --g-touch: 44px at :426). GoalDeveloperConsole.tsx:285 renders <Link href=\"/developers\" className=\"inline-flex items-center gap-2\"><img src={BRAND_LOCKUP_SRC} alt=\"skipwait.me\" className=\"h-[26px] w-auto\" /><span className=\"font-g-mono text-g-meta text-g-ink-2\">developers</span></Link>; measured live on /developer-console: 252.6x26 at all three widths, overflow 0, the only visible sub-44 target at 390x844 and 320x568 (skipping closed-<details> menu items and counting g-hit; the four 24-px-wide header links are inside the closed phone menu). Same 26 px lockup anchor code-read on five frames: RequestShare.tsx:37 PageFrame for /request-share/:token; AskInviteLink.tsx:88 PageFrame for /r/:token; Appeal.tsx:51 PageFrame for /appeal/:token; PublicProfileFrame.tsx:13 for /p/:handle (GoalBrandMark same h-[26px] at GoalBrandMark.tsx:38); LinkFrame.tsx:16-17 for /fast/:linkCode, /refer/:companySlug/:vanityAlias and /share-card/:token (App.tsx:215-217); none has min-h-*, g-hit or max-gdesk. Also under 44: GoalDeveloperConsole.tsx:286 signed-in account link (min-w-0 truncate text-g-meta, no min-h-11; text-g-meta 13px/20px at index.css:378) and publicProfileParts.tsx:37-44 ViewAsToggle tabs (min-h-9 = 36 px, no g-hit, owner-only on /p/:handle). Sibling frames already fixed: AdminGoalFrame.tsx:23 and AdminMoneyGoalFrame.tsx:16 carry g-hit (D-7000), EmployerGoalFrame.tsx:26 carries max-gdesk:min-h-11 (D-9450), sign-in and landing header links measured 44 tall live (165.3x44 at /sign-in, 146x44 at /); GoalEmails.tsx:47 (26 px) is already in PUBLIC-reading-targets (D-9996). Not covered: D-1121 PUBLIC-chrome-touch-targets covered PublicNav/GoalStaticFrame/landing footer/breadcrumbs/guide related-reading/cookie bar; D-9996 covers policy/guide/support/status pages, GoalEmails, GoalAppStates, not these frames; D-7000 and D-9450 are admin and employer frames only; D-9600 fixed GoalDevelopers.tsx two inline links, not GoalDeveloperConsole.tsx's header; D-1470 is /invite copy button; no row, packet, decision or open PR names these six header links, GoalDeveloperConsole.tsx:285-286, PublicProfileFrame.tsx:13 or ViewAsToggle min-h-9 (checked docs/plans/rows/, docs/decisions/ and open PR changed files). Fix per packet docs/plans/PUBLIC-frame-brand-target.md: g-hit on the brand link in all six frames, phone hit class on the /developer-console account link, max-gdesk:min-h-11 on the ViewAsToggle tabs, red-first pins in developersGoal.test.tsx, requestShare.test.tsx, AskInviteLink.test.tsx, Appeal.test.tsx, publicProfile.goal.test.tsx, goalLinks.test.tsx/shareCard.test.tsx; pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest, pnpm build, required CI; live readback at 390/320/1280 overflow 0; no copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PUBLIC-frame-brand-target.md."
+}

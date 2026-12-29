@@ -1,4 +1,4 @@
-// Company responsiveness signal (owner-approved build Oct 21, flag company_response_signal, off until QA).
+// Company responsiveness signal (owner-approved build Oct 21, flag COMPANY_RESPONSE_SIGNAL_ENABLED / VITE_COMPANY_RESPONSE_SIGNAL, on in production since COMPANY-response-release).
 // Aggregate only, never ranked or sortable, never for sale. Under MIN_SIGNAL_N referrers or answered asks
 // this month, every figure is hidden and the page says "Not enough data yet".
 export const MIN_SIGNAL_N = 3;
