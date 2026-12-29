@@ -36,8 +36,12 @@ const transitionProjections = Object.freeze({
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const count = z.number().int().min(0).max(3);
+// BUG-6791: the fixed demo seeker may hold a Chargebee TEST-site banded plan from a D-393 demo checkout (any band,
+// never a real card). The sandbox request still spends only the topped-up free cycle bucket (D-393/D-458), so a
+// free wallet or a demo-test banded plan with nothing purchased or promo is the safe sandbox wallet.
+const SANDBOX_PLAN_IDS = ["free", "early_to_mid", "mid_to_senior", "senior_to_executive"];
 const freeSummary = z.object({
-  plan: z.literal("free"), monthlyAllowance: z.literal(3), monthlyCreditsRemaining: count,
+  plan: z.enum(SANDBOX_PLAN_IDS), monthlyAllowance: z.literal(3), monthlyCreditsRemaining: count,
   purchasedCreditsRemaining: z.literal(0), promoCreditsRemaining: z.literal(0), totalAvailable: count,
   ledger: z.object({ balance: count }),
 }).refine(summary => summary.totalAvailable === summary.monthlyCreditsRemaining && summary.totalAvailable === summary.ledger.balance);
@@ -110,7 +114,7 @@ export function walletTotal(body) {
   return typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total : null;
 }
 
-/** Only the consistent calendar free allowance may fund this sandbox journey. */
+/** Only the consistent calendar free allowance (a free or D-393 demo-test banded plan, nothing purchased) may fund this sandbox journey. */
 export function freeWallet(body) {
   const parsed = freeWalletProjection.safeParse(body);
   if (!parsed.success) return null;
