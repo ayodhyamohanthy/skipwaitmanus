@@ -1,6 +1,6 @@
 # ASK-link-checking-hint: the /ask job-link field says "Pick the company for this link…" while its preview is still loading
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-16100.md) · `agent/queue/ask-link-checking-hint` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-17100.md) · `agent/queue/ask-link-checking-hint` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** On `/ask`, while SkipWait is reading a pasted or followed job link, the line under "Job link" tells the seeker to leave the page, search the company by name on Find, pick it there and paste the link again — for 0.3–1.8 s on a cold load and ~1.2 s after pasting a hosted board link. Then it flips to the real answer ("Matches MongoDB’s careers site", "From the posting: Software Engineer at Cloudflare"). `/start` shows a neutral "Checking the link…" for the same wait; `/ask` should too.
 
@@ -53,8 +53,8 @@
 
 - Code on origin/main `6db061d697`: `client/src/pages/explore/findModel.ts:71,84-93`; `client/src/pages/explore/useAskComposer.tsx:639,707-709`; `client/src/pages/explore/jobLinkPrefill.ts:117-118,180,187-204`; `client/src/pages/Ask.tsx:72,81,83,89-107,255`; `client/src/pages/explore/AskDrawer.tsx:327`; `client/src/pages/goal/start/GoalStart.tsx:230`; `client/src/lib/companyDirectory.ts:73-75`.
 - Live https://skipwait.me (web `afadb20a86` / API `354040c90f`) at 390x844, Playwright signed out: the measurements in Evidence above; the cited client files are identical between that web build and origin/main `6db061d697`.
-- Related rows and decisions: D-16100, D-437, D-153, D-434, D-200, D-085, D-515, D-9675, D-1359, D-1193, D-1368.
+- Related rows and decisions: D-17100, D-437, D-153, D-434, D-200, D-085, D-515, D-9675, D-1359, D-1193, D-1368.
 
 ## Status
 
-- ASK-link-checking-hint: todo — registered by CEO review (D-16100) — 2026-12-29.
+- ASK-link-checking-hint: todo — registered by CEO review (D-17100) — 2026-12-29.
