@@ -111,4 +111,4 @@ a runtime fix. The builder owes the following acceptance.
 
 ## Status
 
-- `PUBLIC-profile-copy-feedback`: in progress — DeepSeek V4.1 Flash 1214 · 5f84 — 2026-12-30 — branch agent/queue/public-profile-copy-feedback
+- `PUBLIC-profile-copy-feedback`: done — c112e0e945 — DeepSeek V4.1 Flash 1214 · 5f84 — 2026-12-30 — branch agent/queue/public-profile-copy-feedback. `GoalPublicProfile.tsx` awaits `navigator.clipboard.writeText` in a guarded async handler, announces copied only after resolution (1.5 s timer preserved), and on a missing or rejected clipboard shows an alert with the selectable canonical link; retry clears prior feedback. Red-first 5 new pins: 4 failed before (missing, rejected, pending, retry) and the full profile suite passes 23/23 after (`profileWork.test.tsx` 44/44); `pnpm check`, token audit, migration lint, deploy-trigger check and `pnpm build` pass. Exact-head CI, BrowserStack/live copy proof and 1280/390/320 pixel inspection pending.
