@@ -101,5 +101,6 @@ Rules:
 
 ## Status
 
+- EXPLORE-company-drawer-back: in progress — DeepSeek · 7f73 — 2026-12-29 — branch agent/queue/explore-company-drawer-back
 - EXPLORE-company-drawer-back: registered by the CEO review (D-19000), 29 Dec 2026 — row
   `docs/plans/rows/19000-EXPLORE-company-drawer-back.json`, `status: todo`, `syncedTo: D-19000`.
