@@ -1,6 +1,6 @@
 # AGENT-ACT-pitch-card: an agent acting for a seeker cannot read the shaped pitch-card prefill the `/ask` panel builds from (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-48000.md) · `agent/queue/agent-act-pitch-card` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-49000.md) · `agent/queue/agent-act-pitch-card` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker tells their assistant "start my pitch card for this role from my profile". The `/ask` page and the Explore ask drawer build a device-only pitch card from a strictly shaped prefill of the seeker's own real facts (skills, current company, target roles, location). The route's own comment says it is the agent read path under the person's own grant (D-443), but the route is session-only and no agent route exists, so the assistant can read the raw profile row but not the shaped prefill the panel validates against.
 
@@ -61,9 +61,9 @@
 
 ## Sources
 
-- D-48000, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515, D-556.
+- D-49000, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515, D-556.
 - `server/pitchCardRoutes.ts:1-12,69-101`; `shared/pitchCard.ts:12,108-119`; `server/_core/index.ts:408`; `server/seekerAgentRoutes.ts` (163 `/api/agent/v1/*` routes; smart-pitch at `:3981-4010`); `client/src/pages/Ask.tsx:333`; `client/src/pages/explore/AskDrawer.tsx:415`; `client/src/components/pitch-card/PitchCardPanel.tsx:41-80`; `client/public/llms.txt:51,67`; `client/public/llms-full.txt:47,50`; `scripts/llmsTxt.test.ts:1392-1419`; live reads 30 Dec 2026 (`https://skipwait.me/api/health/ready` `e9905f70c7`; `/api/pitch-card`; `/api/agent/v1/pitch-card`); origin/main `0cc14672bb`.
 
 ## Status
 
-- AGENT-ACT-pitch-card: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-pitch-card-20261230 (decision D-48000)
+- AGENT-ACT-pitch-card: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-pitch-card-20261230 (decision D-49000)
