@@ -3,7 +3,7 @@
   "title": "An agent acting for an approved employer cannot post an urgent (hiring_now) role: /employer/opportunities posts one by hand (GoalEmployerOpportunities.tsx:112,130 'Post an urgent role' -> postEmployerOpportunityFromGoal employerData.ts:87,99 -> POST /api/employer/opportunities server/employerRoutes.ts:219 -> publishEmployerOpportunity server/db.ts:8623, spending no credits), but the grant surface has only GET /api/agent/v1/employer/opportunities (server/seekerAgentRoutes.ts:6836, employerTools dep :1037-1043, seekerAgentDeps.ts:1217-1232), POST /api/agent/v1/employer/opportunities answers 404 live and is pinned absent (server/seekerAgentEmployerTools.test.ts:471), the person's POST answers 401 'Sign in to use the employer tools' for a grant bearer, llms.txt:67 and AGENT-ACT-employer-tools.md:149-162 list six person-only employer actions without naming posting a role, and no decision keeps posting a role person-only — add POST /api/agent/v1/employer/opportunities (send scope, same publishEmployerOpportunity store and readEmployerPosting/D-022 allowance, typed errors, outcome-only audit), document it in llms.txt and llms-full.txt and move that one 404 pin, with red-first tests (D-45000, D-443, D-178, D-141, D-1078, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-45000",
   "dependsOn": [],
   "epic": "ROADMAP",
