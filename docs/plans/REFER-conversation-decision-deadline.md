@@ -1,6 +1,6 @@
 # REFER-conversation-decision-deadline: the referrer conversation page never shows the 48-hour decision deadline
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-18000.md) · `agent/queue/refer-conversation-decision-deadline` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-25000.md) · `agent/queue/refer-conversation-decision-deadline` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A referrer opens a pending request they claimed or were allocated from the queue and lands on `/conversation/<id>` to decide (Accept & connect / Pass privately). The request lapses to colleagues after 48 hours, and the queue row and `/referrer?request=<id>` both say "Decide within N hours" — the conversation page says nothing, because its pending view reads the preview, which carries no deadline.
 
@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-conversation-decision-deadline: todo — registered by CEO review (D-18000) — 29 Dec 2026.
+- REFER-conversation-decision-deadline: todo — registered by CEO review (D-25000) — 29 Dec 2026.
