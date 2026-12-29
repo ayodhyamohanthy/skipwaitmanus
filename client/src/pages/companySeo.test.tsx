@@ -118,6 +118,26 @@ describe("directory company SEO navigation", () => {
     expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
   });
 
+  it("tells the truth and offers no dead retry when a company has no careers source (D-31750)", async () => {
+    const noSource = { ...documentFor(), state: "empty" as const, jobs: [], sources: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? noSource : { company })));
+    mount();
+    await screen.findByText("We can’t read Example Works’ job list yet. Its jobs may be on its own careers site.");
+    expect(screen.queryByText("No listed jobs were found in the latest careers-source check.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Open Example Works’s website/ }).getAttribute("href")).toBe("https://example.com");
+    expect(screen.getByRole("button", { name: /Ask for a referral/ })).toBeTruthy();
+  });
+
+  it("keeps the checked-sources sentence and retry when an empty page has a real source", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+    expect(screen.queryByText(/We can’t read/)).toBeNull();
+  });
+
   it("shows the present presence line and no explainer on an empty-state company page", async () => {
     const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false, presence: "present" as const };
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
@@ -209,26 +229,16 @@ describe("directory company SEO navigation", () => {
     expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
   });
 
-  // COMPANY-seo-no-source-empty (D-24000): an empty document with no careers source (109 of the 875 directory
-  // companies) has no check to retry - the honest no-source sentence and the route to ask for the company replace
-  // a retry that would only return the same empty document.
-  it("says we do not read the careers site and offers no retry when an empty document has no source", async () => {
+  // COMPANY-seo-no-source-empty (D-24000): the no-source empty state (D-31750 landed the sentence and the hidden
+  // retry) also offers the route to ask for the company, like unsupported_source.
+  it("offers the route to ask for the company when an empty document has no source (D-24000)", async () => {
     const noSource = { ...documentFor(), state: "empty" as const, jobs: [], sources: [], total: 0, indexable: false };
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? noSource : { company })));
     mount();
-    await screen.findByText("We don’t read Example Works’s careers site yet, so we can’t say which jobs are open.");
+    await screen.findByText("We can’t read Example Works’ job list yet. Its jobs may be on its own careers site.");
     expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
     expect(screen.queryByText("No listed jobs were found in the latest careers-source check.")).toBeNull();
-  });
-
-  it("keeps the checked-source sentence and the retry when an empty board has a source", async () => {
-    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
-    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
-    mount();
-    await screen.findByText("No listed jobs were found in the latest careers-source check.");
-    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Request this company" })).toBeNull();
   });
 
   it("cannot bleed a bootstrap or selected drawer into another company", async () => {
