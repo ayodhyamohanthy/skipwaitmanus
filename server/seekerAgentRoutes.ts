@@ -173,6 +173,10 @@ import {
   type AgentEmployerAccount,
   agentEmployerTalentResponseSchema,
   agentEmployerOpportunitiesResponseSchema,
+  agentEmployerOpportunityPostSchema,
+  agentEmployerOpportunityPostResponseSchema,
+  type AgentEmployerOpportunityPostInput,
+  type AgentEmployerOpportunityPostResponse,
   agentEmployerSpendResponseSchema,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
@@ -1035,7 +1039,9 @@ export type SeekerAgentRouteDeps = {
    * list, opportunities and spend history through the same owner-scoped store functions the
    * person's `/api/employer/*` read routes call (`getEmployerAccount`,
    * `listAnonymizedSeekerProfiles`, `listEmployerOpportunities`, `listEmployerSpendHistory`,
-   * `isEmployer`), always on the grant owner's user id. Read-only; unlocking a profile, buying
+   * `isEmployer`), always on the grant owner's user id. D-45000
+   * (AGENT-ACT-employer-post-role) adds `publishOpportunity`, the same `publishEmployerOpportunity`
+   * store the person's `POST /api/employer/opportunities` calls. Unlocking a profile, buying
    * unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS
    * connections stay person-only. Optional so an older caller answers 503 until wired.
    */
@@ -1045,6 +1051,7 @@ export type SeekerAgentRouteDeps = {
     opportunities: (userId: number) => Promise<AgentEmployerOpportunitySourceRow[]>;
     spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
     isEmployer: (userId: number) => Promise<boolean>;
+    publishOpportunity: (userId: number, input: AgentEmployerOpportunityPostInput) => Promise<AgentEmployerOpportunityPostResponse["opportunity"]>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -6879,6 +6886,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     return { kind: row.kind, creditsAdded: row.creditsAdded, pack: row.pack, createdAt: isoOf(row.createdAt) ?? "" };
   };
+  // The store's own posting refusals (`readEmployerPosting`, `employerPostingDomain`,
+  // `validateOpportunityTargetUrl`, `checkPostingAllowance`) are plain sentences a person can act
+  // on. Only those answer 400 with the store's own words; any other throw (a missing database, a
+  // query or DNS failure) answers the typed 503 so internal error text never reaches the caller.
+  const employerPostingRefusal = (message: string): boolean =>
+    /^(?:Add the (?:role you are hiring for|link to the role you are hiring for)$|Keep the (?:role title|pay line) under \d+ characters$|Your employer account is not linked to a company domain yet\b|Use a public HTTPS job link under 2,048 characters$|Paste the public link to the job posting$|Opportunity links (?:must use HTTPS|cannot include credentials|cannot use a custom port|must use a public internet host)$|The job link (?:must belong to your verified company|redirected outside your verified company)$|This hosted job link could not be matched exactly to your verified company$|You can keep \d+ openings live at once\. Let one close before adding another\.$|You have reached today's posting limit of \d+\. Try again tomorrow\.$)/.test(message);
 
   app.get("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_account_read";
@@ -6950,6 +6963,59 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  // D-45000 (AGENT-ACT-employer-post-role): the grant owner's own urgent (hiring_now) role through
+  // the same `publishEmployerOpportunity` store the person's `POST /api/employer/opportunities`
+  // calls — the approved employer account names the company, the link must sit on its domains and
+  // the D-022 posting allowance and expiry clock apply. Posting debits no credits; buying unlock
+  // credits and sponsorship stay person-only. Needs the `send` scope; the audit event names only
+  // the outcome, never a role title, link, location, compensation or company domain.
+  app.post("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_opportunity_posted";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerPostScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerPostScope });
+    }
+    const parsed = agentEmployerOpportunityPostSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerPostInvalid });
+    }
+    if (!deps.employerTools?.publishOpportunity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+    try {
+      if (!(await deps.employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+    try {
+      const opportunity = await deps.employerTools.publishOpportunity(grant.userId, parsed.data);
+      const view = agentEmployerOpportunityPostResponseSchema.parse({ opportunity });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === AGENT_ERROR.employerAccessRequired) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+      if (employerPostingRefusal(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
     }
   });
 

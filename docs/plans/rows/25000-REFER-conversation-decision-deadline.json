@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-conversation-decision-deadline",
   "branch": "agent/queue/refer-conversation-decision-deadline-20261230",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-25000",
   "dependsOn": [],
   "epic": "ROADMAP",
