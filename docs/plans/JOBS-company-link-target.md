@@ -43,4 +43,4 @@
 
 ## Status
 
-- JOBS-company-link-target: todo — registered by CEO review (D-21000) — 2026-12-29.
+- JOBS-company-link-target: in progress — DeepSeek · 8f25 — 2026-12-29 — branch agent/queue/jobs-company-link-target
