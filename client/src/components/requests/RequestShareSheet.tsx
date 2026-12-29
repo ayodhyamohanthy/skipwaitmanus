@@ -173,7 +173,7 @@ function EnabledRequestShareSheet({ requestId, companyName, getToken, onChanged 
               </div>
               <Dialog.Close asChild><GoalIconButton icon={X} aria-label="Close share sheet" /></Dialog.Close>
             </header>
-            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-5">
+            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <ul className="grid gap-2 text-g-meta text-g-ink-2">
                 <li>Only the company and role are public.</li>
                 <li>Your name, resume, note and files stay private until a verified employee accepts your request.</li>
