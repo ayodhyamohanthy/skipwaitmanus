@@ -267,6 +267,11 @@ export const ADMITTED_WORKDAY_TARGETS = [
  * its own title ("Senior Data Engineer (AWS) Job Details | Capgemini"), which is exactly what this reader parses.
  * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
+ * careers.snap.com, measured 22 Dec 2026: robots.txt is "# a file without rules allows all traffic" plus a sitemap
+ * line, so every path is allowed. Its sitemap lists 266 posting URLs in the form /careers/job?id=<reqId>, and that
+ * form answers 302 to /404 while /job?id=<reqId> answers 200 with the posting's own title. The careers-page reader
+ * cannot read this site at all (47 job pages read, none carrying schema.org JobPosting, no readable board), so the
+ * sitemap and the posting page are the surface, with the URL form rewritten per host in sitemapJobs.ts.
  */
 // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com came off this list.
 // Both were on it, both were seeded, and both are on REFUSED_CAREER_HOSTS below for their own terms of use - so the
@@ -274,7 +279,30 @@ export const ADMITTED_WORKDAY_TARGETS = [
 // different question from whether the employer permits automated reading at all. 40 live postings each were being
 // published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
 // list AND no refusal covers it.
-export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com"] as const;
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com"] as const;
+/**
+ * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
+ *
+ * www.careers.ford.com, measured 22 Dec 2026: robots.txt allows the site and names its sitemap; the search page
+ * /en/search-jobs is server-rendered and reports 810 results over 54 pages, about 15 postings a page, with title, city
+ * and posting URL in the list itself; a posting page answers 200 with a schema.org JobPosting block and no challenge.
+ * India roles are among them (Chennai, India). The read is limited to the search pages and, when a date is wanted,
+ * the posting pages - no apply, no account, no form. If Ford's robots changes to disallow the search path, the
+ * admission is withdrawn rather than grandfathered.
+ */
+//
+// jobs.intuit.com, measured 22 Dec 2026 23:02-23:40 IST: Radancy's other template. /search-jobs answers 200 and
+// server-renders its list - data-total-results="599", data-total-pages="40", rows carrying the posting path
+// (/job/mountain-view/sr-staff-software-engineer/27595/102181804480), the title and a job-location element. No
+// challenge, no login, no form; the read is the search pages only. Intuit's live board is the same family as Ford's
+// with a different markup shape, which the reader now names per host instead of hardcoding one template.
+export const ADMITTED_RADANCY_HOSTS = ["www.careers.ford.com", "jobs.intuit.com"] as const;
+export type AdmittedRadancyHost = (typeof ADMITTED_RADANCY_HOSTS)[number];
+
+/** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+export function radancyHostAdmitted(host: string): boolean {
+  return (ADMITTED_RADANCY_HOSTS as readonly string[]).includes(host);
+}
 export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
 
 let admittedSitemapHosts: readonly string[] = ADMITTED_SITEMAP_HOSTS;
@@ -423,6 +451,8 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
   // JOBS-sitemap: the same per-host rule, asked about the host the sitemap lives on.
   if (key === "sitemap") return typeof host === "string" && sitemapHostAdmitted(host.toLowerCase());
+  // JOBS-radancy: the same per-host rule again.
+  if (key === "radancy") return typeof host === "string" && radancyHostAdmitted(host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";

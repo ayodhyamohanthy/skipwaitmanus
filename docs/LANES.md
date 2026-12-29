@@ -60,9 +60,29 @@ npx vitest run <the files you touched>
 
 That is the command CI's shard runs for a changed file (`pnpm vitest run --changed="$BASE_SHA"`), and once the dependencies are installed it takes seconds: 3.2 s for a three-case component file, measured on 29 Dec. Three of that day's four lane reds were the harness rather than the change - a component test with no `// @vitest-environment jsdom`, a mock that no longer matched, a file that resolved in the editor and not in the runner - and every one of them would have failed here first.
 
-**The install is the part with a cost, so start it early.** `pnpm install --frozen-lockfile` in a fresh clone took one lane more than 25 minutes on 29 Dec: 96 of roughly 1,500 packages in the first eight. Starting it at 11:11 with a run window to 11:46 made the gate worse than the red it was meant to prevent. Install at the start of the run, not at the end. If it has not finished when you need to push, say so and push: a named missing local run is a fact the next reader can use, and a missed window is not.
+**Work in `/tmp`, not in `/workspace`, and the install stops being slow.** `/workspace` is an S3-backed volume with a 1 GB policy quota; `/tmp` is on the node's own disk with 493 GB free. On 29 Dec one lane spent more than 25 minutes on `pnpm install --frozen-lockfile` in `/workspace` (96 of roughly 1,500 packages in the first eight), which made the gate worse than the red it was meant to prevent. The same install in `/tmp`, against a store the earlier run had filled, finished in 11.4 seconds. The install was never the cost; the volume was. Archive the checkout into `/tmp` and run the install, the shard and any build there. "Start the install early" is advice about the symptom, not the rule. If a full install still does not finish, say which command you ran and what it returned and push anyway: a named missing local run is a fact the next reader can use, and a missed window is not.
+
+### A red that comes from the base is not the change's red
+
+Before sending a red back to a lane, check whether the failing test exists on the branch's base and whether main has
+changed the behaviour since. A branch cut two days ago can fail a test main has already rewritten, and the lane spends
+a round learning nothing. Two reads answer it: `git diff --stat <base> origin/main -- <the test> <the component it
+exercises>` - empty on both means the pair is identical, so the failure belongs to the change - and `git log --oneline
+<base>..origin/main -- <the file>`, which says what main changed and whether it is the behaviour the test asserts.
+
+### A syntax error is cheaper to catch than to gate
+
+The whole tree does not fit in a small sandbox: `tsc --noEmit` dies at the default heap and is killed even at 6GB.
+Scope it instead. A tsconfig that extends the project's, sets `"include": []` and lists only the files you touched
+typechecks in about 20 seconds, and catches the mechanical break - a dropped brace from a conflict resolution, a
+`matchAll` the target forbids - before CI spends a round on it. Measured 29 Dec: a deliberate stray brace came back as
+`error TS1128: Declaration or statement expected` in 4.5 seconds, the same error class that reached CI that afternoon.
+The app tsconfig includes only `client/src`, `shared` and `server`, so this says nothing about `e2e/` files; for those
+the gate is the check.
 
 The build is not a local gate, and do not claim one you did not run: `pnpm build` and `tsc --noEmit` need more memory than a small sandbox has, so the production build stays CI's job. If a lane reports an environment limitation, it names the command it ran and what came back - "no @testing-library" is a different fact from "I did not run `pnpm install`".
+
+Two numbers that are not the same number, because a lane has called both a green shard: 293 tests across 15 files is a selection, not the suite, so report the files and tests it ran and never "the shard is green". And a `tsc` name-resolution check proves that names resolve and the syntax parses - no types, no behaviour - so say "name resolution" when that is what ran, not "typecheck".
 
 ## What this does not do
 

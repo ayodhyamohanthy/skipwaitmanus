@@ -1388,4 +1388,35 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).not.toContain("and is delivered when one can");
     expect(fullText).toContain("No referral or interview is guaranteed.");
   });
+
+  // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
+  // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
+  it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
+    const agentRoutes = (body: string): string[] => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      return line!.slice(at + "authenticated REST surface `/api/agent/v1/*` (".length, end)
+        .split(", ").map(token => token.replace(/`/g, "").trim()).filter(Boolean);
+    };
+    const shortRoutes = agentRoutes(text);
+    const fullRoutes = new Set(agentRoutes(fullText));
+    expect(shortRoutes.length).toBeGreaterThan(100);
+    for (const route of shortRoutes) expect(fullRoutes.has(route), `llms-full.txt is missing agent route ${route}`).toBe(true);
+
+    for (const sentence of [
+      "The wall-link routes cover",
+      "The impact-card routes cover",
+      "The follow routes cover",
+      "The connected-assistants routes cover",
+      "The both-roles-prompt routes cover",
+      "The personal-invite routes cover",
+      "Device push notifications:",
+    ]) {
+      expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
+      expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
+    }
+  });
 });
