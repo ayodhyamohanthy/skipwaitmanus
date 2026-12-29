@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import type { BrowserContext, Locator, Page } from "playwright/test";
@@ -24,6 +24,10 @@ const CAPTURE_DIR = process.env.RSEARCH_CAPTURE_DIR ? join(ROOT, process.env.RSE
 const WIDTHS = [{ label: "1280", width: 1280, height: 900 }, { label: "390", width: 390, height: 844 }] as const;
 const E2E_JWT_SECRET = process.env.E2E_JWT_SECRET || "e2e-only-session-secret-not-used-anywhere-else";
 const SEEDED_SESSION_EPOCH = "2000-01-01 00:00:00";
+/** The entry's own words for a count it could not read (client/src/pages/goal/referrer/FindCandidates.tsx). */
+const COUNT_UNAVAILABLE_COPY = "We could not load the candidate count";
+/** What e2e/releaseServerStatusLog.mjs writes for every response the journey's own server finishes at 5xx. */
+const STATUS_LOG_PREFIX = "[e2e-status] ";
 const PRIVACY_SENTENCE = "If you turn on “Let verified employees find me”, eligible verified employees can find the job-profile details you approve (role, level, experience, skills, location or remote preference, roles of interest and optional pitch, with job function and notice period used only for matching), excluding companies you select and employers linked to your verified work emails; you can turn discovery off at any time, search cards do not include your name, photo, email, current employer or resume, information you write may still identify you, and accepting an interest does not unlock your name or resume before that employee accepts your referral request.";
 
 function freePort(): Promise<number> {
@@ -52,7 +56,8 @@ async function startReleaseServer(): Promise<{ origin: string; child: ChildProce
     SKIPPIE_AGENT_ENABLED: "true", SKIPPIE_AGENT_USER_IDS: "all",
     CHARGEBEE_SITE: "e2e-placeholder", CHARGEBEE_API_KEY: "e2e-placeholder", CHARGEBEE_WEBHOOK_SECRET: "e2e-placeholder",
   });
-  const child = spawn(process.execPath, ["dist/index.js"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+  // The preload is what records the server's own 5xx; without it server.output() carries no status at all.
+  const child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "e2e/releaseServerStatusLog.mjs")).href, "dist/index.js"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout?.on("data", chunk => { log += String(chunk); });
   child.stderr?.on("data", chunk => { log += String(chunk); });
@@ -71,6 +76,38 @@ async function startReleaseServer(): Promise<{ origin: string; child: ChildProce
     throw new Error(`The RSEARCH release server did not start on ${origin}: ${log.slice(-1200)}`);
   }
   return { origin, child, output: () => log };
+}
+
+/** Every response this journey's own server finished at 5xx, as "503 GET /path". */
+function server5xx(server: { output: () => string }): string[] {
+  return server.output().split("\n")
+    .filter(line => line.startsWith(STATUS_LOG_PREFIX))
+    .map(line => line.slice(STATUS_LOG_PREFIX.length).trim())
+    .filter(line => Number(line.split(" ")[0]) >= 500);
+}
+
+/** A tiny server under the same preload, so the assertion below is proved to bite on a real 5xx. */
+async function startStatusProbeServer(): Promise<{ origin: string; child: ChildProcess; output: () => string }> {
+  const port = await freePort();
+  const source = `const { createServer } = require("node:http");
+createServer((req, res) => {
+  if (req.url === "/five") { res.statusCode = 503; res.end("unavailable"); return; }
+  res.statusCode = 200; res.end("ok");
+}).listen(${port}, "127.0.0.1", () => console.log("probe ready"));`;
+  const child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "e2e/releaseServerStatusLog.mjs")).href, "-e", source], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  child.stdout?.on("data", chunk => { log += String(chunk); });
+  child.stderr?.on("data", chunk => { log += String(chunk); });
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (child.exitCode !== null) break;
+    if (log.includes("probe ready")) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  if (!log.includes("probe ready")) {
+    child.kill("SIGTERM");
+    throw new Error(`the status probe server did not start: ${log.slice(-600)}`);
+  }
+  return { origin: `http://127.0.0.1:${port}`, child, output: () => log };
 }
 
 function localPool(): Pool {
@@ -175,11 +212,32 @@ async function captureElement(locator: Locator, name: string): Promise<void> {
 
 const overflowOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * One failure line per violation, then a block per node: target, html, axe's failure summary, the checks'
+ * measured data and the related nodes. A selector alone cannot say whether a target was too small or
+ * something was covering it, and that ambiguity cost a night. Keep this shape identical in all six copies.
+ */
 async function a11yViolations(page: Page): Promise<string[]> {
   const report = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   // QA-a11y-precision (#2014): a phone target-size finding caused only by the fixed bottom bar is remeasured clear of it.
   const measured = await remeasureBottomBarTargets(page, report.violations, AxeBuilder);
-  return measured.violations.map(violation => `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`);
+  const checks = (node: { any?: unknown[]; all?: unknown[]; none?: unknown[] }) =>
+    [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])] as Array<{ id?: string; data?: unknown; relatedNodes?: Array<{ target?: unknown[] }> }>;
+  return measured.violations.map(violation => [
+    `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`,
+    ...violation.nodes.map(node => {
+      const own = checks(node);
+      const related = [...new Set(own.flatMap(check => (check.relatedNodes ?? []).map(item => (item.target ?? []).join(" ")).filter(Boolean)))];
+      const data = own.filter(check => check.data !== undefined).map(check => `${check.id}: ${JSON.stringify(check.data)}`);
+      return [
+        `  target: ${node.target.join(" ")}`,
+        `  html: ${node.html}`,
+        `  why: ${(node.failureSummary ?? "").replace(/\s+/g, " ").trim()}`,
+        ...(data.length ? [`  data: ${data.join(" ; ")}`] : []),
+        ...(related.length ? [`  related: ${related.join(" | ")}`] : []),
+      ].join("\n");
+    }),
+  ].join("\n"));
 }
 
 test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and seeker accept at 1280 and 390", async ({ newContext }) => {
@@ -259,9 +317,25 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       // does not trip the per-IP window between widths. CI uses UTC; the product rate limiter has its own unit suite.
       await pool.execute("DELETE FROM workEmailOtpRateLimits WHERE limiterKey LIKE 'stepup-%'");
       stepUp(await sessionCookie(referrerContext), referrerEmail);
+      // D-057 §0b.5: the gate's own verdict, asserted before the page. A refusal must name itself here
+      // instead of surfacing as copy drift three assertions later.
+      const accessVerdict = await referrerContext.request.get(`${origin}/api/company-referrals/access?referrerSearch=1`);
+      expect(accessVerdict.status(), "the stepped-up referrer's /access").toBe(200);
+      const verdictBody = (await accessVerdict.json()) as { verifiedCompanyAccess?: boolean; codeRequired?: boolean; referrerSearchAvailable?: boolean };
+      expect(verdictBody.verifiedCompanyAccess, "the referrer is verified at its seeded company").toBe(true);
+      expect(verdictBody.codeRequired, "the referrer's own step-up proof passes the session gate").not.toBe(true);
+      expect(verdictBody.referrerSearchAvailable, "the entry mounts for this viewer").toBe(true);
 
       const referrerPage = await referrerContext.newPage();
       await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
+      // The count's own answers, so a red names the status that refused it instead of only the copy it produced.
+      const aggregateAnswers: string[] = [];
+      referrerPage.on("response", response => {
+        if (response.url().includes("/api/referrer-search/aggregate")) aggregateAnswers.push(String(response.status()));
+      });
+      referrerPage.on("requestfailed", request => {
+        if (request.url().includes("/api/referrer-search/aggregate")) aggregateAnswers.push(`failed:${request.failure()?.errorText ?? "unknown"}`);
+      });
       const latestConsent = new Map<number, number>();
       for (const row of (await pool.execute<RowDataPacket[]>("SELECT canonicalPersonId, consent FROM referrerSearchConsents ORDER BY id"))[0]) latestConsent.set(Number(row.canonicalPersonId), Number(row.consent));
       const activeConsentCount = Array.from(latestConsent.values()).filter(value => value === 1).length;
@@ -269,7 +343,18 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       await referrerPage.goto(`${origin}/referrer-home`);
       const entry = referrerPage.getByTestId("find-candidates-entry");
       await expect(entry).toBeVisible({ timeout: 25_000 });
-      await expect(entry).toContainText(`${activeConsentCount} people want to work at your company`, { timeout: 15_000 });
+      // A slow count is not a failure and a failed one is not copy drift. Wait for the count, and if the entry
+      // says the read failed, fail on that sentence rather than on the copy it did not print.
+      const expectedCount = `${activeConsentCount} people want to work at your company`;
+      const countDeadline = Date.now() + 25_000;
+      let entryText = "";
+      while (Date.now() < countDeadline) {
+        entryText = await entry.innerText();
+        if (entryText.includes(expectedCount)) break;
+        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed (aggregate: ${aggregateAnswers.join(", ") || "no response seen"}): ${entryText.replace(/\s+/g, " ").trim()}\nserver log tail:\n${server.output().split("\n").slice(-8).join("\n")}`);
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      expect(entryText, "the entry prints the consented count").toContain(expectedCount);
       expect(await entry.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
       results.push({ state: "referrer-home", width: viewport.width, overflow: await overflowOf(referrerPage), a11y: await a11yViolations(referrerPage) });
       await capture(referrerPage, `referrer-home-${viewport.label}`);
@@ -349,6 +434,18 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       expect(await referrerPage.getByRole("link", { name: "Open the referral request" }).getAttribute("href")).toBe(`/conversation/${requestId}`);
       await capture(referrerPage, `referrer-accepted-${viewport.label}`);
 
+      // GATE-e2e-journeys, the row's closing condition: the server's own record of what it answered. The browser
+      // cannot report a 5xx whose page closed before the response event landed, and this journey closes its
+      // contexts at the end of every width, so this is the only record that survives that. Fails with the status,
+      // method and path, not a count.
+      const answered5xx = server5xx(server);
+      expect(answered5xx, `the ${viewport.label} referrer journey's own server answered 5xx: ${answered5xx.join(", ") || "none"}`).toEqual([]);
+      // The browser-side answer stays as well: it names a 5xx that reaches the page, this names one that did not.
+      expect(
+        aggregateAnswers.filter(answer => !answer.startsWith("failed:") && Number(answer) >= 500),
+        `aggregate responses the ${viewport.label} referrer page received`,
+      ).toEqual([]);
+
       await adaContext.close();
       await referrerContext.close();
     }
@@ -361,6 +458,72 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       mkdirSync(CAPTURE_DIR, { recursive: true });
       writeFileSync(join(CAPTURE_DIR, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
     }
+    await pool.end();
+    server.child.kill("SIGTERM");
+  }
+});
+
+test("RSEARCH-status-log: a 5xx the browser never reports still fails the journey's own assertion", async () => {
+  test.setTimeout(60_000);
+  const server = await startStatusProbeServer();
+  try {
+    const healthy = await fetch(`${server.origin}/ok`);
+    expect(healthy.status, "the probe's healthy route").toBe(200);
+    expect(server5xx(server), "a 2xx answer logs no 5xx").toEqual([]);
+
+    const refused = await fetch(`${server.origin}/five`);
+    expect(refused.status, "the probe's refusing route").toBe(503);
+    await expect.poll(() => server5xx(server).length, { timeout: 10_000 }).toBe(1);
+    expect(server5xx(server), "the server's own record names the status, method and path").toEqual(["503 GET /five"]);
+    // The journey's assertion above, shown biting: this is the red the row has been missing.
+    const answered5xx = server5xx(server);
+    expect(() => expect(answered5xx, `the probe server answered 5xx: ${answered5xx.join(", ")}`).toEqual([])).toThrow(/503 GET \/five/);
+  } finally {
+    server.child.kill("SIGTERM");
+  }
+});
+
+test("RSEARCH-release: a candidate count that cannot be read is named, and the retry recovers it", async ({ newContext }) => {
+  test.setTimeout(180_000);
+  const server = await startReleaseServer();
+  const origin = server.origin;
+  const pool = localPool();
+  try {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 8);
+    const company = await seedCompany(pool, suffix, "count");
+    const referrerContext = await newContext();
+    const referrerEmail = `rita.${suffix}.count@${company.domain}`;
+    const referrer = await seedPerson(referrerContext, origin, pool, "Rita Count", referrerEmail);
+    await pool.execute(
+      "INSERT INTO profiles (userId, accountType, company, workEmailDomain, workEmailVerifiedAt, isOnboarded, referralCapacity, paused) VALUES (?, 'referrer', ?, ?, ?, 1, 3, 0) ON DUPLICATE KEY UPDATE accountType='referrer', company=VALUES(company), workEmailDomain=VALUES(workEmailDomain), workEmailVerifiedAt=VALUES(workEmailVerifiedAt), isOnboarded=1, paused=0",
+      [referrer.userId, company.name, company.domain, new Date()],
+    );
+    await pool.execute("DELETE FROM workEmailOtpRateLimits WHERE limiterKey LIKE 'stepup-%'");
+    stepUp(await sessionCookie(referrerContext), referrerEmail);
+
+    const page = await referrerContext.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The count's own request fails once; every later attempt is the real read. The gate is untouched, so this
+    // journey proves the failure is named and retryable rather than that the read was blocked.
+    let attempts = 0;
+    await page.route("**/api/referrer-search/aggregate", async route => {
+      attempts += 1;
+      if (attempts === 1) { await route.abort("failed"); return; }
+      await route.fallback();
+    });
+    await page.goto(`${origin}/referrer-home`);
+    const entry = page.getByTestId("find-candidates-entry");
+    await expect(entry).toBeVisible({ timeout: 25_000 });
+    // Named, and not the descriptive sentence that used to stand in for a failed read.
+    await expect(entry).toContainText(COUNT_UNAVAILABLE_COPY, { timeout: 20_000 });
+    await expect(entry).not.toContainText("Opted-in people chose to be found");
+    // Retrying is possible, and it recovers the real answer for this run.
+    await entry.getByRole("button", { name: "Try again" }).click();
+    await expect(entry).not.toContainText(COUNT_UNAVAILABLE_COPY, { timeout: 20_000 });
+    await expect(entry).toContainText(/people want to work at your company|No opted-in candidates at your company yet/, { timeout: 20_000 });
+    expect(attempts, "the retry asked the server again").toBeGreaterThan(1);
+    await referrerContext.close();
+  } finally {
     await pool.end();
     server.child.kill("SIGTERM");
   }

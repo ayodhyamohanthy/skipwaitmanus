@@ -21,7 +21,7 @@ const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related
 /** Renders guide prose with its named page links as real anchors (GUIDES-inline-page-links). */
 function GuideInlineText({ text }: { text: string }) {
   return <>{guideInlineSegments(text).map((segment, index) => segment.kind === "link"
-    ? <a key={index} href={segment.href} className="text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
+    ? <a key={index} href={segment.href} className="g-hit text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
     : <span key={index}>{segment.text}</span>)}</>;
 }
 
@@ -66,7 +66,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           {guide.callout ? (
             <p data-testid="guide-refer-callout" className="mt-4 text-g-body text-g-ink-2">
               {guide.callout.body}{" "}
-              <a href={guide.callout.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
+              <a href={guide.callout.href} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
             </p>
           ) : null}
           {/* I18N-language-control (D-1300, issue 5837): the shared control replaces the bespoke twin line. */}

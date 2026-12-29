@@ -272,6 +272,16 @@ export async function sendConversationMessage(requestId: number, body: string, g
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
 }
 
+/**
+ * REFER-clarify-claim-event (D-4600): claim a pending ask for review, so the released pre-accept question panel
+ * (which reads can_ask only while this referrer holds a current claim event) is reachable. The server's
+ * claim:${userId} operation is idempotent (a replay for an already-claimed or allocated ask); a refusal such as
+ * the 5-claim cap throws its own message.
+ */
+export async function claimReferralRequest(requestId: number, getToken: TokenGetter) {
+  return authedFetch(`/api/company-referrals/${requestId}/claim`, getToken, { method: "POST" });
+}
+
 export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) {
   const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",

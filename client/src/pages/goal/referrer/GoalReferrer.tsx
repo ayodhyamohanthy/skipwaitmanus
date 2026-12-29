@@ -379,7 +379,7 @@ export default function GoalReferrer() {
   const workEmailHandoff = pendingWorkEmailHandoff();
   const employeeSignInEmail = workEmailHandoff === WORK_EMAIL_PENDING_LANDING ? "" : workEmailHandoff;
   const [setupStep, setSetupStep] = useState<number | null>(null);
-  const [decision, setDecision] = useState<"" | "approved" | "passed">("");
+  const [decision, setDecision] = useState<"" | "approved" | "passed" | "declined">("");
   // REFER-claimed-review-passed-state (D-4250): this account's own pass on the linked request, read back on a reload or revisit.
   const [passedState, setPassedState] = useState<{ stillOpen: boolean } | null>(null);
   const [deciding, setDeciding] = useState(false);
@@ -505,17 +505,17 @@ export default function GoalReferrer() {
     go(safeReturnTo || "/inbox");
   }, [claimedRequest, employeeEnrollmentReady, workEmailHandoff, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view, workEmailError]);
 
-  const decide = async (approved: boolean) => {
+  const decide = async (approved: boolean, declineRuleIndex?: number | null) => {
     if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), ...(!approved && declineRuleIndex !== undefined ? { declineRuleIndex } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
       if (approved) {
         const confirmed = readConfirmedAcceptance(result);
         if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
         countConfirmedVouch(confirmed);
       }
-      setDecision(approved ? "approved" : "passed");
+      setDecision(approved ? "approved" : (result as { status?: string } | null)?.status === "declined" ? "declined" : "passed");
     } catch (error) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
@@ -544,7 +544,7 @@ export default function GoalReferrer() {
   if (claimedRequest?.status !== undefined && isPostApprovalReferralStatus(claimedRequest.status)) return <DecisionRecorded decision="approved" request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={(approved, declineRuleIndex) => { void decide(approved, declineRuleIndex); }} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">

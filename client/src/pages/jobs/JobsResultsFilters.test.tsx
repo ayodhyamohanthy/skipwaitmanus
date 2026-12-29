@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React, { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -118,5 +118,27 @@ describe("D-1029: a chosen Location filter replaces a ranked loc", () => {
   it("does not count loc as an active filter", () => {
     render(<Harness desktop={false} initial={{ q: "dev", location: undefined, loc: "Bengaluru", industry: undefined }} />);
     expect(screen.getByRole("button", { name: "Filters" }).textContent).toBe("Filters");
+  });
+});
+
+// PERF-jobs-filters-sheet: the mobile sheet's Radix dialog is a separate module imported on tap, so the
+// catalogue's first-load graph no longer carries @radix-ui/react-dialog (assets/Combination-*.js).
+describe("PERF-jobs-filters-sheet: the mobile sheet loads on tap", () => {
+  it("opens the sheet from the Filters button, renders the filters inside it, and returns focus on close", async () => {
+    const user = userEvent.setup();
+    render(<Harness desktop={false} />);
+    const trigger = screen.getByRole("button", { name: "Filters" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(trigger);
+    const sheet = await screen.findByRole("dialog", { name: "Filter jobs" });
+    expect(within(sheet).getByRole("group", { name: "Filter jobs" })).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Close filters" })).toBeTruthy();
+
+    await user.click(within(sheet).getByRole("button", { name: "Close filters" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });

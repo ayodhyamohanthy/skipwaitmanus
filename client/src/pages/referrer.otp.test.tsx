@@ -300,6 +300,63 @@ describe("Referrer work-email OTP verification", () => {
     window.history.pushState({}, "", "/");
   });
 
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request opened at /referrer?request=<id> shows the
+  // poster's rules beside the seeker's answers and sends the chosen declineRuleIndex to the existing /review route.
+  it("shows the poster's rules on the claimed review and sends declineRuleIndex for the chosen rule (D-7100)", async () => {
+    window.history.pushState({}, "", "/referrer?request=902");
+    const rules = [
+      { kind: "check", text: "Meet every must-have in the job post" },
+      { kind: "ask", text: "Tell me in one line why this role" },
+    ];
+    const ruleAnswers = [
+      { kind: "check", met: true },
+      { kind: "ask", answer: "I have shipped two payments platforms." },
+    ];
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
+      if (url.endsWith("/902") && !init?.method) return { ok: true, json: async () => ({ request: { id: 902, status: "pending", candidateName: "Avery", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", rules, ruleAnswers, rulesStillMatch: true, attachments: [] } }) };
+      if (url.endsWith("/902/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "declined", line: "Didn't follow: Tell me in one line why this role", ruleIndex: 1, replayed: false }) };
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Decline respectfully" })).toBeTruthy());
+    expect(screen.getByTestId("post-rules-review").textContent).toContain("Meet every must-have in the job post");
+    expect(screen.getByTestId("post-rules-review").textContent).toContain("I have shipped two payments platforms.");
+    fireEvent.click(screen.getByRole("button", { name: "Didn't follow: Tell me in one line why this role" }));
+    await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
+    const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/902/review"));
+    expect(JSON.parse(String(review?.[1]?.body))).toEqual({ decision: "declined", declineRuleIndex: 1 });
+    // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("sends declineRuleIndex null when Not a fit for this role is chosen on a rules request (D-7100)", async () => {
+    window.history.pushState({}, "", "/referrer?request=903");
+    const rules = [{ kind: "check", text: "Meet every must-have in the job post" }];
+    const ruleAnswers = [{ kind: "check", met: true }];
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
+      if (url.endsWith("/903") && !init?.method) return { ok: true, json: async () => ({ request: { id: 903, status: "pending", candidateName: "Avery", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", rules, ruleAnswers, rulesStillMatch: true, attachments: [] } }) };
+      if (url.endsWith("/903/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "declined", line: "Not a fit for this role", ruleIndex: null, replayed: false }) };
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<Referrer />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Not a fit for this role" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Not a fit for this role" }));
+    await waitFor(() => expect(screen.getByText("You passed privately.")).toBeTruthy());
+    const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/903/review"));
+    expect(JSON.parse(String(review?.[1]?.body))).toEqual({ decision: "declined", declineRuleIndex: null });
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
+    window.history.pushState({}, "", "/");
+  });
+
   it("shows the coverage invitation banner and the company next step for a signed-out invite link, keeping the deep link on the door (D-973, D-2200)", async () => {
     resetReferrerState();
     stubReferrerFetch();

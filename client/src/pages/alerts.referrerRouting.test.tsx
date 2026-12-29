@@ -114,4 +114,37 @@ describe("Alerts center routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Weekly summary" }));
     await waitFor(() => expect(go).toHaveBeenCalledWith("/settings"));
   });
+
+  it("opens a verified referrer's referral-category decision reminder in /inbox, never /requests (ALERTS-referrer-status-destination)", async () => {
+    userState.user = GMAIL_SESSION;
+    const reminder = { id: 6, category: "referral", kind: "ask_update", refId: 77, title: "A referral request is waiting for your decision", body: "Accept or pass when you can.", readAt: null, createdAt: new Date(now - 60000).toISOString() };
+    const fetchMock = vi.fn(async (url: string) => String(url) === ACCESS_PATH ? VERIFIED_ACCESS : String(url).endsWith("/read") ? ok({ success: true }) : list([reminder]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderAlerts();
+    fireEvent.click(await screen.findByRole("button", { name: /A referral request is waiting for your decision, unread/ }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/inbox"));
+    expect(go).not.toHaveBeenCalledWith("/requests");
+  });
+
+  it("opens the Find-candidates weekly note on /referrer/find-candidates (ALERTS-referrer-status-destination)", async () => {
+    userState.user = GMAIL_SESSION;
+    const note = { id: 7, category: "referral", kind: "referrer_search_weekly_note", title: "3 new people match roles at Acme", body: "Open Find candidates in your referrer home to review them anonymously.", readAt: null, createdAt: new Date(now - 60000).toISOString() };
+    const fetchMock = vi.fn(async (url: string) => String(url) === ACCESS_PATH ? VERIFIED_ACCESS : String(url).endsWith("/read") ? ok({ success: true }) : list([note]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderAlerts();
+    fireEvent.click(await screen.findByRole("button", { name: /3 new people match roles at Acme, unread/ }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/referrer/find-candidates"));
+    expect(go).not.toHaveBeenCalledWith("/inbox");
+  });
+
+  it("keeps a seeker's own status notice on /requests even with a verified work email", async () => {
+    userState.user = GMAIL_SESSION;
+    const status = { id: 8, category: "status", kind: "ask_update", title: "Referral request accepted", body: "A verified employee accepted your request.", readAt: null, createdAt: new Date(now - 60000).toISOString() };
+    const fetchMock = vi.fn(async (url: string) => String(url) === ACCESS_PATH ? VERIFIED_ACCESS : String(url).endsWith("/read") ? ok({ success: true }) : list([status]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderAlerts();
+    fireEvent.click(await screen.findByRole("button", { name: /Referral request accepted, unread/ }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/requests"));
+    expect(go).not.toHaveBeenCalledWith("/inbox");
+  });
 });

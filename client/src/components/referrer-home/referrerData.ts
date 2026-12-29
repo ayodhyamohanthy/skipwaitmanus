@@ -229,7 +229,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
   if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly, saved] = await Promise.all([
     fetchReferrerPreferences(getToken),
-    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
+    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new referral requests."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),
@@ -259,6 +259,16 @@ const handleSchema = z.object({ profile: z.object({ handle: z.string().nullish()
 /** The public profile handle (/p/:handle), or null when unset or unavailable. */
 export async function fetchProfileHandle(getToken: TokenSource): Promise<string | null> {
   return profileHandleOf(await getOptional("/api/profile/me", getToken, handleSchema));
+}
+
+/**
+ * REFER-verify-waiting-requests (D-9999): the number of referral requests already assigned to the
+ * signed-in referrer and waiting for review (the same scope=new inbox read the home uses).
+ * A failed read throws, so the caller shows nothing extra rather than a zero (D-086, D-437).
+ */
+export async function fetchReferrerInboxCount(getToken: TokenSource): Promise<number> {
+  const inbox = await getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load your waiting referral requests.");
+  return inbox.requests.length;
 }
 
 /** The verified company's directory name and initials ("Wipro", "W"); the raw domain otherwise. */

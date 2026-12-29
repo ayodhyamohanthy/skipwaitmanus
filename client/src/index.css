@@ -313,7 +313,9 @@ input, textarea { caret-color: var(--g-ink); }
   /* One column: the globe leads, sized by the screen's height so the heading and the bar stay on the first screen. */
   .sw-landing .sw-hero { padding-top: 8px; }
   .sw-landing .sw-hero-grid { gap: 8px; }
-  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(260px, calc(100vh - 520px))); width: min(100%, max(260px, calc(100svh - 520px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the phone globe shrinks by the consent band the pinned card publishes, so
+     the search form clears the card on a first visit; with a stored choice (no band) the floor is today's value. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100vh - 520px - var(--sw-consent-height, 0px)))); width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100svh - 520px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-globe-pick { left: 0; top: 0; width: 100%; }
   .sw-landing .sw-bar { margin-inline: 0; }
   .sw-landing .sw-bar-keys { display: none; }
@@ -322,7 +324,10 @@ input, textarea { caret-color: var(--g-ink); }
 }
 @media (max-width: 600px) {
   .sw-landing { --sw-heading-size: clamp(32px, 10.26vw, 54px); }
-  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(190px, calc(100vh - 416px))); width: min(100%, max(190px, calc(100svh - 416px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the 133px pinned card's band comes out of the 416px budget, and the floor
+     drops from 190px towards 120px only while that band is set, so the form clears the card at 320x640, 360x640,
+     375x667 and 390x844; a stored choice (0px band) keeps today's size exactly. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100vh - 416px - var(--sw-consent-height, 0px)))); width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
@@ -492,6 +497,12 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .g-num { font-family: var(--g-font-mono); font-weight: 500; font-size: min(1em, 13px); letter-spacing: 0; word-spacing: -0.2em; white-space: nowrap; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 .g-hit { position: relative; }
 .g-hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+/* PUBLIC-reading-targets (D-9996): every inline anchor inside policy reading prose gets the same centred 44px
+   phone hit box as .g-hit without moving the text, changing colour/underline or touching the desktop layout. */
+@media (width < 40.0625rem) {
+  .g-prose-hit a { position: relative; }
+  .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+}
 
 /* Referrer impact card (slice C, flag off). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
@@ -540,3 +551,10 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .share-win-ghost{background:transparent;color:var(--g-ink);border:1px solid var(--g-hairline)}
 .share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--g-ink);outline-offset:3px}
 .share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--g-ink);font-family:var(--g-font-mono)}
+
+/* CONSENT-first-step-band (D-10002): on a tall phone the /pricing step grid closes its 24px gaps by the consent
+   band the pinned card publishes, so See plans and prices clears the card on first load at 390x844; shorter
+   screens keep the button below the first screen. A stored choice (0px band) keeps today's 24px gaps. */
+@media (max-width: 640px) and (min-height: 825px) {
+  [data-goal-page="pricing"] .goal-pricing-grid { row-gap: max(0px, calc(1.5rem - var(--sw-consent-height, 0px))); }
+}

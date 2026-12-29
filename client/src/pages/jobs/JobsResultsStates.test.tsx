@@ -25,6 +25,8 @@ function routed(results: (url: string) => Promise<Response> | Response) {
     const url = String(input);
     if (url.includes("/description")) return jsonResponse({ error: "Job not found" }, 404);
     if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+    // REFER-job-page-verify-context (D-9994): the detail panel also reads the listed company's primary domain.
+    if (url.startsWith("/api/companies/")) return jsonResponse({ error: "Unknown company" }, 404);
     return results(url);
   });
 }

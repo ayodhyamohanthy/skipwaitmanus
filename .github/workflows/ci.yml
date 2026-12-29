@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      e2e_files:
+        description: "Journey files to run instead of a shard, comma separated (e2e/front-door.e2e.ts,...). Measures a spec that has no shard yet, on the runner, config and database a shard uses."
+        required: false
+        default: ""
   # QUEUE-main-light (owner, 27 Dec 2026): the journey suite leaves the per-push path and keeps a cadence. Pull-request
   # runs test the merge ref, which is the tree main has if that PR merges alone; they do not test two PRs merged one
   # after the other, and semantic conflicts between separately-green changes are the one class only a main run catches.
@@ -380,6 +385,18 @@ jobs:
         # CI-pr-unit-changed-scripts (D-1242, issue #5350): a changed script under scripts/ that no test maps to
         # (no test imports it and no test runs it as a child process) cannot be attributed to any test, so the job
         # runs the full shard instead of a fast green. An unreadable base fails the selection step under set -e.
+        # CI-pr-workflow-tests (29 Dec 2026): the same hole, one file type over. A test that reads a workflow file
+        # with readFileSync never imports it, so --changed selects nothing for a workflow-only change: #6752 added a
+        # job to deploy-pages.yml, all three unit shards were green, and main went red in
+        # scripts/requireGreenRelease.test.ts. A changed workflow now runs the tests that name it, and a changed
+        # workflow no test names runs the full shard, loudly.
+        # CI-pr-boundary-audits (29 Dec 2026): the same hole for the import-graph audits. goalPagesBoundary,
+        # goalBoundary, jobsFiltersSheetBoundary and appWrapperBoundary read source text or walk imports with
+        # readFileSync instead of importing what they judge, so --changed can miss every one of them for a pull request
+        # that adds a module under pages or components: #6770 added one under pages/jobs, its three shards ran about 262
+        # of the suite's 35,313 tests and were green, and main went red on both goal audits. A new file changes the
+        # graph, and the graph is what these check, so no file-selection heuristic can predict them. All four now run
+        # whenever the diff touches client/src/pages or client/src/components; no other pull request pays anything.
         if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         env:
           FULL_SUITE: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -392,6 +409,11 @@ jobs:
               echo "Changed scripts no test maps to: $unmapped; running the full shard."
               FULL_SUITE=true
             fi
+            unmapped_workflows=$(node scripts/ciChangedWorkflowTests.mjs --base "$BASE_SHA" --unmapped)
+            if [ -n "$unmapped_workflows" ]; then
+              echo "Changed workflow files no test reads: $unmapped_workflows; running the full shard."
+              FULL_SUITE=true
+            fi
           fi
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
@@ -402,6 +424,18 @@ jobs:
               mapfile -t spawned_tests <<< "$spawned"
               echo "Tests that run a changed script as a process: ${spawned_tests[*]}"
               pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${spawned_tests[@]}"
+            fi
+            workflow_tests=$(node scripts/ciChangedWorkflowTests.mjs --base "$BASE_SHA")
+            if [ -n "$workflow_tests" ]; then
+              mapfile -t workflow_test_files <<< "$workflow_tests"
+              echo "Tests that read a changed workflow file: ${workflow_test_files[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${workflow_test_files[@]}"
+            fi
+            boundary_audits=$(node scripts/ciChangedBoundaryTests.mjs --base "$BASE_SHA")
+            if [ -n "$boundary_audits" ]; then
+              mapfile -t boundary_audit_files <<< "$boundary_audits"
+              echo "Boundary audits a changed page or component needs: ${boundary_audit_files[*]}"
+              pnpm vitest run --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} "${boundary_audit_files[@]}"
             fi
           fi
       # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
@@ -510,6 +544,13 @@ jobs:
         # classifier's docs_only answer is pinned to its exact readers by scripts/ciMarkerSkip.test.ts.
         if: ${{ steps.build.outcome == 'success' }}
         run: node scripts/check-company-critical-css.mjs
+      # PERF-route-chunk-graph: the guard walks the built manifest, and the unit shards have no build, so it runs
+      # here on the graph this job just produced. A shared module gaining an import that pulls a landing copy deck
+      # into every route is invisible to the declaration tests in scripts/routePreload.test.ts; this is the test
+      # that sees the graph.
+      - name: No route reaches a landing copy deck
+        if: ${{ steps.build.outcome == 'success' }}
+        run: pnpm vitest run scripts/routeChunkGraph.test.ts
 
   # GATE-e2e-journeys (D-212, docs/plans/GATE-delivery.md): the core journeys in
   # a real browser against the built server and a real MySQL, on every pull
@@ -532,7 +573,10 @@ jobs:
     # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
     # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
     # aggregate and the production build - not to re-prove journeys the pull request already proved.
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' }}
+    # CI-e2e-measure (29 Dec 2026): a dispatch runs the same job, so a spec named in `e2e_files` is timed on the
+    # runner, config and database a shard uses. The job-level `if` cannot see `matrix` (it is evaluated before the
+    # matrix expands), so the shard-1 restriction lives on the steps that do the work.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -674,17 +718,52 @@ jobs:
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Build
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         env:
           MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
-        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
-        run: node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+        #
+        # CI-e2e-measure (29 Dec 2026): a dispatch may name files instead of a shard, so a journey written before it has
+        # a shard can be timed on the same runner, config and database a shard uses. Its per-file seconds are printed for
+        # e2e/shard-times.json. The run keeps the journey status: a spec that fails on its first real run is information,
+        # and its timing is still reported rather than lost with the failure.
+        env:
+          E2E_FILES: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_files || '' }}
+        run: |
+          set -uo pipefail
+          if [ -n "${E2E_FILES//[[:space:]]/}" ]; then
+            mapfile -t files < <(printf '%s' "$E2E_FILES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$')
+            echo "Measuring ${#files[@]} file(s) named by the dispatch: ${files[*]}"
+            # The json reporter writes to PLAYWRIGHT_JSON_OUTPUT_NAME, so playwright's own output stays in the log:
+            # the first attempt at this sent it to the same file as the report and lost the reason for the failure.
+            status=0
+            PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/journeys.json pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json "${files[@]}" || status=$?
+            PLAYWRIGHT_STATUS=$status node -e '
+              const fs = require("node:fs");
+              const raw = fs.existsSync("/tmp/journeys.json") ? fs.readFileSync("/tmp/journeys.json", "utf8") : "";
+              if (!raw.trim().startsWith("{")) { console.log("no json report was written; playwright exited " + process.env.PLAYWRIGHT_STATUS); process.exit(0); }
+              const report = JSON.parse(raw);
+              const seconds = {};
+              const walk = suite => {
+                for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) for (const result of test.results ?? []) {
+                  const file = String(spec.file ?? "").startsWith("e2e/") ? spec.file : `e2e/${spec.file}`;
+                  seconds[file] = (seconds[file] ?? 0) + (result.duration ?? 0) / 1000;
+                }
+                for (const child of suite.suites ?? []) walk(child);
+              };
+              for (const suite of report.suites ?? []) walk(suite);
+              console.log("Per-file seconds for e2e/shard-times.json:");
+              for (const [file, value] of Object.entries(seconds).sort()) console.log(`  "${file}": ${value.toFixed(2)},`);
+            '
+            exit $status
+          fi
+          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
       # NO-SHOW-ban (D-1141): the warning's own proof, on the runner and browser the journeys already use.
       # One spec, two widths, one server started with NO_SHOW_BAN_ENABLED=true - no extra job, no matrix.
       # The spec asserts the server really is in that state before it looks for the warning, so a page

@@ -52,6 +52,20 @@ vi.mock("./explore/useCompanySearch", async importOriginal => ({
 
 // CLS-explore-responsiveness (28 Dec 2026): D-104's section is on for the reservation test and off for every
 // other journey here, which is how it ships to a build that has not turned it on.
+// PERF-explore-warm-budget (#6645): count the directory filter passes, so the reuse is pinned by a test
+// rather than by the comment that claims it. Every other journey in this file still gets the real function.
+const filterCalls = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./explore/findModel", async importOriginal => {
+  const actual = await importOriginal<typeof import("./explore/findModel")>();
+  return {
+    ...actual,
+    filterCompanies: (companies: Parameters<typeof actual.filterCompanies>[0], filter: Parameters<typeof actual.filterCompanies>[1]) => {
+      filterCalls.count += 1;
+      return actual.filterCompanies(companies, filter);
+    },
+  };
+});
+
 vi.mock("@/lib/flags", async importOriginal => ({
   ...(await importOriginal<typeof import("@/lib/flags")>()),
   get COMPANY_RESPONSE_SIGNAL() { return flags.responseSignal; },
@@ -530,7 +544,11 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
-    expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
+    // FIRSTVISIT-company-before-you-ask-cls: the guidance block waits for the jobs area to settle, and this stub never
+    // answers the careers-site jobs read - so the page is in the "read never answers" state and the block arrives on its
+    // bound. The assertion is unchanged; only the wait is longer, because a page that cannot settle is exactly the page
+    // the bound exists for.
+    expect(await screen.findByText(/Find a role on the company’s own careers site/, undefined, { timeout: 8000 })).toBeTruthy();
     await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
     expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
     expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();
@@ -1339,6 +1357,43 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
   });
 });
 
+// EXPLORE-results-change-search (D-14000): after an /explore search the field sits below every result, so the
+// results offer a 44 px "Change search" control that scrolls the existing search card into view and focuses its input.
+describe("change search from the top of the results (EXPLORE-results-change-search, D-14000)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
+
+  it("a ready job-title answer offers Change search at the top, and activating it focuses the search input without changing the query", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
+    searchState.value = "?q=product+designer";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product designer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Designer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    const change = within(results).getByRole("button", { name: "Change search" });
+    expect(change.getAttribute("type")).toBe("button");
+    expect(change.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = within(results).getByRole("heading", { name: "Product Designer" });
+    expect(change.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).not.toBe(words());
+    fireEvent.click(change);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect((scrollIntoView.mock.contexts.at(-1) as Element).contains(words())).toBe(true);
+    expect(document.activeElement).toBe(words());
+    expect(words().value).toBe("product designer");
+    expect(go).not.toHaveBeenCalled();
+  });
+});
+
 // EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
 // so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
 describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
@@ -1563,5 +1618,56 @@ describe("PERF-explore-one-search: one query, one search, one directory read", (
     expect(first.companies.map(item => item.slug)).toEqual(ALL_OPEN.companies.map(item => item.slug));
     expect(second.companies).toEqual(first.companies);
     expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual([]);
+  });
+});
+
+// PERF-explore-warm-budget (#6645): with no function chip active, `queryMatches` asks the question `shown`
+// already answered, so the directory is filtered and sorted once for a query, not twice. This measures the
+// passes instead of trusting the comment: a chip keeps its own pass, so only the no-chip case is pinned.
+describe("PERF-explore-warm-budget: one directory pass for a query with no chip", () => {
+  it("filters once per query with no chip, and once more when a chip narrows the directory", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
+
+    const beforeNoChip = filterCalls.count;
+    fireEvent.change(search, { target: { value: "tcs" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    const noChip = filterCalls.count - beforeNoChip;
+
+    fireEvent.change(search, { target: { value: "" } });
+    const beforeChip = filterCalls.count;
+    fireEvent.click(screen.getByRole("button", { name: "Product", pressed: false }));
+    fireEvent.change(search, { target: { value: "tcs" } });
+    const withChip = filterCalls.count - beforeChip;
+
+    // Measured both ways on 28 Dec: without the reuse this is 2 (shown's pass plus queryMatches' own),
+    // and with it 1. The chip count is left as an inequality because a chip click re-renders more than
+    // once; the number that pins the change is the no-chip pass count.
+    expect(noChip).toBe(1);
+    expect(withChip).toBeGreaterThan(noChip);
+  });
+});
+
+// CONSENT-first-step-band (D-10002): on a first-visit phone the pinned card covers the Search commit at
+// 320x640 and 360x640; the first step collapses its top spacing by the published band so the commit clears
+// the card on first load, and pays the band as its scroll margin and bottom padding when brought into view.
+describe("the /explore first step reserves the consent band", () => {
+  it("collapses the top spacing by the band and gives the first step the band's scroll margin and padding", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const screenRoot = document.querySelector('[data-skipwait-screen="find-a-referral"]');
+    expect(screenRoot?.className).toContain("max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]");
+    const bar = screen.getByTestId("search-dual-bar");
+    const step = bar.closest('section[aria-labelledby="goal-next-step-heading"]');
+    expect(step).toBeTruthy();
+    const reservation = step?.parentElement;
+    expect(reservation?.className).toContain("max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]");
+    expect(reservation?.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(reservation?.className).toContain("max-gdesk:pb-[var(--sw-consent-height,0px)]");
+    const commit = within(bar).getByRole("button", { name: "Search" });
+    expect(commit.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
   });
 });

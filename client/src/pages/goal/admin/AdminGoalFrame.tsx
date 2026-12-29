@@ -20,13 +20,13 @@ export function AdminGoalFrame({ screen, current, children }: { screen: string; 
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 gdesk:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center"><GoalBrandMark /></a>
+            <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex shrink-0 items-center"><GoalBrandMark /></a>
             <span className="truncate text-g-meta text-g-ink-3 max-gdesk:hidden">Internal operations</span>
           </div>
-          <nav aria-label="Admin" className="flex min-w-0 items-center gap-3 text-g-meta text-g-ink-2 gdesk:gap-4">
+          <nav aria-label="Admin" className="flex min-w-0 items-center gap-3 text-g-meta text-g-ink-2 gdesk:gap-4 max-gdesk:flex-wrap max-gdesk:gap-y-1">
             {ADMIN_DOORS.map(door => (
               <a key={door.href} href={door.href} aria-current={door.href === current ? "page" : undefined}
-                className={door.href === current ? "text-g-ink underline decoration-g-ink underline-offset-[6px]" : "hover:text-g-ink"}>
+                className={`max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center max-gdesk:whitespace-nowrap ${door.href === current ? "text-g-ink underline decoration-g-ink underline-offset-[6px]" : "hover:text-g-ink"}`}>
                 {door.label}
               </a>
             ))}
