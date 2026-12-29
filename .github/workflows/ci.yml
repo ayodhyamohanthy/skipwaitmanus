@@ -561,9 +561,9 @@ jobs:
     # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
     # aggregate and the production build - not to re-prove journeys the pull request already proved.
     # CI-e2e-measure (29 Dec 2026): a dispatch runs the same job, so a spec named in `e2e_files` is timed on the
-    # runner, config and database a shard uses. Shard 1 only, because the input replaces the shard plan rather than
-    # adding to it.
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && matrix.shard == 1) }}
+    # runner, config and database a shard uses. The job-level `if` cannot see `matrix` (it is evaluated before the
+    # matrix expands), so the shard-1 restriction lives on the steps that do the work.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -705,15 +705,15 @@ jobs:
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Build
-        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
-        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         env:
           MIGRATION_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/e2e-server.mjs prepare
       - name: Journeys
-        if: ${{ github.event_name == 'workflow_dispatch' || (steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         # Measured-duration shard, not round robin: the plan puts 599 s of journeys into six ~100 s lists.
         #
         # CI-e2e-measure (29 Dec 2026): a dispatch may name files instead of a shard, so a journey written before it has
