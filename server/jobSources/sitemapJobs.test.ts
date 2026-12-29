@@ -262,6 +262,20 @@ describe("a sitemap posting carries the date its page states", () => {
     expect(parseSitemapJobPage(page('<meta itemprop="datePosted" content="2026-12-13">'))?.postedAt).toBe("2026-12-13");
   });
 
+  // JOBS-sitemap-jsonld (28 Dec 2026): jobs.citi.com is a TalentBrew/Radancy site. Its posting pages carry no
+  // itemprop meta and no header spans; the date and the city live in the schema.org JobPosting block, measured on
+  // https://jobs.citi.com/job/mumbai/banking-business-analytics-sr-analyst-assistant-vice-president/287/105127899488
+  it("reads the date and the place from a JobPosting block when the page carries no itemprop meta", () => {
+    const html = `<html><head><title>Banking - Business Analytics Sr Analyst - Assistant Vice President | Citi Careers</title>
+<script type="application/ld+json">{"@type":"JobPosting","datePosted":"2026-12-27","jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Mumbai","addressRegion":"Maharashtra","streetAddress":""}}}</script></head><body></body></html>`;
+    expect(parseSitemapJobPage(html)).toEqual({
+      title: "Banking - Business Analytics Sr Analyst - Assistant Vice President",
+      country: null,
+      location: "Mumbai, Maharashtra",
+      postedAt: "2026-12-27",
+    });
+  });
+
   it("publishes no date rather than a guess when the page states none", () => {
     const facts = parseSitemapJobPage(page(""));
     expect(facts?.postedAt).toBeNull();

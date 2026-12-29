@@ -328,6 +328,17 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-27T12:50:00.000Z",
     status: "verified",
   },
+  // JOBS-sitemap-citi (28 Dec 2026): Citi's own job site, read through the sitemap reader that already serves
+  // careers.capgemini.com. 2,811 /job/ URLs against the 2,717 the eightfold careers page displays, robots disallowing
+  // only /search-jobs/, and each posting page carrying the role in <title> plus a schema.org JobPosting block.
+  {
+    companySlug: "citi",
+    provider: "sitemap",
+    boardToken: "jobs.citi.com",
+    evidenceUrl: "https://jobs.citi.com/sitemap.xml",
+    verifiedAt: "2026-12-28T05:30:00.000Z",
+    status: "verified",
+  },
 ];
 
 const seedBySlug = new Map<string, JobSourceSeed>(
