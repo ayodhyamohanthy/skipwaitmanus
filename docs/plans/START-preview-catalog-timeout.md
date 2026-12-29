@@ -55,4 +55,4 @@
 
 ## Status
 
-- START-preview-catalog-timeout: todo — CEO review registration (D-41001, row 41001, PR pending) — GPT-6 Astra · cb2f — 30 Dec 2026.
+- START-preview-catalog-timeout: in progress — Kimi k3.1 pro · 6381 — 2026-12-30 — branch agent/queue/start-preview-catalog-timeout.
