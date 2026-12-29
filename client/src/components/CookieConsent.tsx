@@ -215,6 +215,24 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
+  // BUG-1948 / CONSENT-modal (owner, 29 Dec 2026): an open modal sheet hides the page behind it and traps focus and
+  // taps, so the notice steps aside until it closes instead of covering the sheet's controls. The class rule that was
+  // meant to do this keys on an aria-hidden ancestor, and Radix does not mark one on this route, so the sheet's Close
+  // button sat under the notice. A dialog is up when the DOM carries an aria-modal dialog (the notice is role=dialog
+  // too, but never aria-modal) or when a modal has locked the body's scroll.
+  const [modalOpen, setModalOpen] = useState(false);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const read = () => setModalOpen(
+      document.body.dataset.scrollLocked === "1" || document.querySelector('[role="dialog"][aria-modal="true"]') !== null,
+    );
+    read();
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(read);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "data-scroll-locked"] });
+    return () => observer.disconnect();
+  }, []);
+
 
   // BUG-2387: after each layout in a floating place, move on if that place covers the page's first step.
   // CONSENT-visible (owner, 24 Dec 2026): on a phone the notice no longer yields at all. Measured on the live
@@ -379,7 +397,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     <>
       {/* The floating notice reserves its height at the end of the page so the footer stays reachable. */}
       {place === "flow" ? null : <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />}
-      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
+      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}${modalOpen ? " hidden" : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" essentialOnly={essentialOnly} />
         <CookieActions className={CHOICE_CLASS} rowClassName="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
