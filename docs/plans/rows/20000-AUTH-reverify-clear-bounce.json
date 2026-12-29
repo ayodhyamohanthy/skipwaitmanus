@@ -3,7 +3,7 @@
   "title": "A bounced work email stays stale after the referrer home's Re-verify link succeeds: the /verify work-email code redeems its receipt through completeWorkEmailOtpEnrollment (server/db.ts:2424), which renews workEmailVerifiedAt but leaves workEmailBouncedAt and workEmailConfirmSentAt set while saveVerifiedWorkEmail (:2484) and renewVerifiedWorkEmail (:2505) clear both — so isReferrerWorkEmailFresh (shared/reverify.ts:35-42) stays false, isOpenReferrer (server/referrerAvailability.ts:83) is false, the D-018 verified-coverage filter (server/flowBaseline.ts:87,91) drops the referrer and the waiting-ask hand-off (server/db.ts:2470,4786) delivers nothing: clear both markers in the OTP enrollment upsert, in provisionWorkEmailIdentity (server/db.ts:621) and in the D-057 employment patch (server/referrerEmploymentStore.ts:127) with red-first pins (D-20000, D-494, D-529, D-724, D-174, D-064, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-20000",
   "dependsOn": [],
   "epic": "ROADMAP",

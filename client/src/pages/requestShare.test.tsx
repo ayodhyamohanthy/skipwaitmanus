@@ -68,6 +68,16 @@ describe("public request-share landing", () => {
     expect(fetchMock.mock.calls.every(([, init]) => (init as RequestInit | undefined)?.method !== "POST")).toBe(true);
   });
 
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target with its href and label unchanged", async () => {
+    stub();
+    renderPage();
+    await screen.findByRole("heading", { name: "Senior Designer" });
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it("sends a permitted same-company viewer to the real queue decision with replace navigation", async () => {
     h.auth.isSignedIn = true;
     h.auth.userId = 7;
