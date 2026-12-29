@@ -51,4 +51,4 @@
 
 ## Status
 
-- COMPANY-greenhouse-apply-host: registered — Claude Sonnet 4.5 · b607 — 2026-12-29 — branch docs/ceo-review-company-greenhouse-custom-domain-jobs-20261229; decision D-15000.
+- COMPANY-greenhouse-apply-host: in progress — DeepSeek V4.1 Flash · af02 — 2026-12-29 — branch agent/queue/company-greenhouse-apply-host
