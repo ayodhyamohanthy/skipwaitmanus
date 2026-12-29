@@ -77,7 +77,7 @@ describe("the unified landing field", () => {
 
 describe("the landing's Try: presets (D-758)", () => {
   it.each([
-    ["Wipro", "/explore?q=Wipro"],
+    ["Razorpay", "/explore?q=Razorpay"],
     ["Stripe", "/explore?q=Stripe"],
     ["Engineer in Bengaluru", "/explore?q=Engineer&location=Bengaluru"],
     ["Remote roles", "/jobs?workMode=remote"],
@@ -85,7 +85,7 @@ describe("the landing's Try: presets (D-758)", () => {
     const { type, last } = mount();
     type("engineer");
     const chips = screen.getByTestId("landing-try-chips");
-    expect(within(chips).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(within(chips).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(chips).getByRole("button", { name: label }));
     expect(last()).toBe(href);
   });

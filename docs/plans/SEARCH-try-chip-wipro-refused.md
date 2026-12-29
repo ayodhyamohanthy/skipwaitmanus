@@ -45,4 +45,6 @@
 
 ## Status
 
+- SEARCH-try-chip-wipro-refused: in progress — DeepSeek V4.1 Flash · d31d — 2026-12-29 — branch agent/queue/search-try-chip-wipro-refused
+- SEARCH-try-chip-wipro-refused: done — cd2d374600 — DeepSeek V4.1 Flash · d31d — 2026-12-30 — branch agent/queue/search-try-chip-wipro-refused: replaced the Wipro Try: preset with Razorpay in shared/landingMeta.ts; red-first pins failed before (8 failed / 140 passed across the five files) and pass after (148/148); pnpm check, design-token audit, migration lint, deploy-trigger check, scope check and pnpm build pass; full local vitest 35,473 passed with 7 unrelated host/parallel failures (3 scripts process tests on the macOS /private/var path prefix; 4 server tests that pass in isolation); CI on the exact head gates the merge.
 - SEARCH-try-chip-wipro-refused: registered — CEO review (D-30000) — 29 Dec 2026.

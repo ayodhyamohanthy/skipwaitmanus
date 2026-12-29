@@ -1108,10 +1108,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
-    fireEvent.click(within(tries).getByRole("button", { name: "Wipro" }));
-    expect(words().value).toBe("Wipro");
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(tries).getByRole("button", { name: "Razorpay" }));
+    expect(words().value).toBe("Razorpay");
+    // The launch fixture holds five companies; Razorpay is not one of them, so the directory states that honestly.
+    await waitFor(() => expect(screen.getByText("No matching companies yet")).toBeTruthy());
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     expect(words().value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
