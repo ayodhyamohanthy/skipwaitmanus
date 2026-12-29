@@ -46,4 +46,4 @@
 
 ## Status
 
-- EXPLORE-results-change-search: todo — registered by CEO review (D-14000) — 2026-12-29.
+- EXPLORE-results-change-search: in progress — ZCode DeepSeek Flash · 4638 — 2026-12-29 — branch agent/queue/explore-results-change-search.
