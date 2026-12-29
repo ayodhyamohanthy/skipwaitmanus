@@ -15,6 +15,7 @@ import { FitPacket } from "@/components/referrer-review/FitPacket";
 import { Handoff } from "@/components/referrer-review/Handoff";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -58,7 +59,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED, clarifyKey }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -73,6 +74,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   onDecide: (approved: boolean, declineRuleIndex?: number | null) => void;
   /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
   handoffEnabled?: boolean;
+  /** REFER-claimed-review-clarify (D-23000): GoalReferrer's claim state, so the panel remounts and rereads can_ask after the claim resolves. */
+  clarifyKey?: string;
 }) {
   const candidate = request.candidateName || "Candidate";
   const note = request.candidateMessage ?? "";
@@ -117,6 +120,10 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               {/* REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request may be declined naming the rule
                   the seeker did not follow, as the queue, the conversation and the email review offer. */}
               <PostRulesDeclineChoices rules={request.rules ?? null} working={deciding || handedOff} onDecline={index => onDecide(false, index)} />
+              {/* REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question on the claimed
+                  review page the "waiting for you" email lands on; remounts with GoalReferrer's claim state so it
+                  reads can_ask after the claim resolves. Only a pending request mounts it or reads it. */}
+              {request.status === "pending" ? <PreAcceptQuestionPanel key={`${request.id}:${clarifyKey ?? "idle"}`} requestId={request.id} viewer="referrer" /> : null}
               {/* D-585: the optional note follows the two decision actions so the vouch choice and
                   approve/decline controls stay within the first phone screen. */}
               <label className="mt-4 grid gap-2 text-g-label text-g-ink">
