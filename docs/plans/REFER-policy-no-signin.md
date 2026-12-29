@@ -21,3 +21,7 @@ No duplicate: D-909 chose the header destination, D-1121 covers touch targets, a
 1. Red first in `referDoor.test.tsx`: initial links; No shows the pass guidance and removes **every** sign-in href, accessible action and keyboard target across the document, including Site. Change by keyboard to Yes and Not sure; check both destinations, safe/unsafe return targets, focus, guidance, event counts and no fetch. In `goalStaticFrame.test.tsx` pin opt-in omission and unchanged default and employee links for other pages.
 2. Run `pnpm vitest run client/src/pages/referDoor.test.tsx client/src/components/goal/goalStaticFrame.test.tsx client/src/pages/loginRule.test.tsx`, `pnpm quality:gate` and the [full gate](../BRIEF.md#how-to-ship), including exact-head required CI.
 3. Capture before/after at 1280, 390 and 320 under `design/goal-ui/captures/refer-policy-no-signin/`. Repeat on the exact deployed web SHA at `https://skipwait.me/refer` for direct and return visits. Check touch, keyboard, screen reader, supported languages, slow/offline after load, no-JS markup and layout. Record DOM, focus and screenshot evidence, Gauge and Agent scores. No outreach. Implementation and live acceptance remain pending.
+
+## Status
+
+- REFER-policy-no-signin: in progress — DeepSeek V4.1 Flash · 3f0e — 2026-12-29 — branch agent/queue/refer-policy-no-signin

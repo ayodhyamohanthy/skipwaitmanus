@@ -382,6 +382,15 @@ export default function Explore() {
       setAskPendingJob(selection);
     }
   };
+  // EXPLORE-results-change-search (D-14000): the result's "Change search" control scrolls the search
+  // card into view and focuses its input; no state, query, results or URL changes.
+  const searchCardRef = useRef<HTMLDivElement | null>(null);
+  const changeSearch = () => {
+    const card = searchCardRef.current;
+    if (!card) return;
+    card.scrollIntoView({ block: "center" });
+    card.querySelector<HTMLInputElement>('[data-testid="goal-search-input"] input')?.focus({ preventScroll: true });
+  };
   const findCompany = () => {
     if (!query.trim() || invalidMessage) return;
     if (universalCommit) {
@@ -509,8 +518,8 @@ export default function Explore() {
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /></Suspense> : null}
-        <div className="mt-6 max-gdesk:mt-5">
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
+        <div ref={searchCardRef} className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar

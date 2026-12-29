@@ -71,6 +71,26 @@ export async function readWithOneRetry(read, { onRetry = () => {} } = {}) {
   }
 }
 
+/**
+ * DEPLOY-web-target-503-retry (D-212, incident #4462): the live API answers HTTP 503 from /api/health/ready while
+ * its container starts or the schema reconcile validates, so one 503 read is not proof the API cannot be reached.
+ * Read the health answer up to `attempts` times, `intervalMs` apart (6 attempts over 15 s by default), retrying
+ * only a 503. A 401, a non-ready 200 or a missing SHA still refuses at once, and a persistent 503 refuses after
+ * the bound with the same message. Fail closed stays the rule: no target is written without a ready release.
+ */
+export async function readLiveApiWithRetry({ read, attempts = 6, intervalMs = 3_000, sleep = sleepMs, onRetry = () => {} } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const { status, body } = await read();
+    try {
+      return liveApiCommit({ status, body });
+    } catch (error) {
+      if (status !== 503 || attempt >= attempts) throw error;
+      onRetry(error, attempt, attempts);
+      await sleep(intervalMs);
+    }
+  }
+}
+
 /** Why a web recovery request is not a deliberate, well-formed one, or null. */
 export function webRecoveryProblem({ system, commit, confirm, reason } = {}) {
   if (!WEB_SYSTEMS.includes(system)) return `the web recovery runs only for target web or all (got "${system ?? ""}")`;
@@ -366,11 +386,19 @@ async function main() {
       // that wait, the purge never ran and the page served 19:38Z assets while main was many commits ahead. The API
       // catch-up is now the only resolver that decides forward motion; the web follows it, and the API wait becomes a
       // check that passes by construction instead of a deadline to beat.
-      const apiRes = await readWithOneRetry(
-        () => fetch(`${LIVE_SITE}/api/health/ready?cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } }),
-        { onRetry: () => console.log("web target: the live API read timed out; retrying it once") },
-      );
-      const apiSha = liveApiCommit({ status: apiRes.status, body: await apiRes.json().catch(() => null) });
+      const apiSha = await readLiveApiWithRetry({
+        read: async () => {
+          const apiRes = await readWithOneRetry(
+            () => fetch(`${LIVE_SITE}/api/health/ready?cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } }),
+            { onRetry: () => console.log("web target: the live API read timed out; retrying it once") },
+          );
+          return { status: apiRes.status, body: await apiRes.json().catch(() => null) };
+        },
+        attempts: Math.max(1, Math.floor(minutes(env.RELEASE_WEB_TARGET_RETRY_ATTEMPTS, 6))),
+        intervalMs: minutes(env.RELEASE_WEB_TARGET_RETRY_INTERVAL_SECONDS, 3) * 1000,
+        sleep: sleepMs,
+        onRetry: (error, attempt, attempts) => console.log(`web target: the live API ${error instanceof Error ? error.message : String(error)} (attempt ${attempt} of ${attempts}); retrying`),
+      });
       // The no-backwards rule stays: an API commit the served page does not descend from would regress the page.
       if (live !== apiSha && !gitIsAncestor(live, apiSha)) throw new Error(`the live API runs ${apiSha}, which the served page ${live} does not descend from; serving it would go backwards`);
       sha = apiSha;

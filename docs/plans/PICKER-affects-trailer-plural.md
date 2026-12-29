@@ -57,4 +57,4 @@ login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- PICKER-affects-trailer-plural: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- PICKER-affects-trailer-plural: done — 24ef8a71a7 — DeepSeek V4.1 Flash · af02 — 2026-12-29 — branch agent/queue/picker-affects-trailer-plural: new pin in `scripts/registerShape.test.ts` fails on the 60 register rows on main whose last trailer is singular `Affects task:` and passes after normalizing them to `Affects tasks:` in `docs/DECISIONS.md` (`parseDecisionRegister` affects null 159 → 99, incl. D-1027/D-1030/D-1023; prose mentions in D-942/D-949 stay untouched); 70 queue/register/decision test files green (2546 passed, 2 skipped); `pnpm check`, design-token audit, migration lint, deploy-trigger check, queue-json-canonical and sharedFileDrift green; no runtime, API, schema, switch, env or dependency change; required CI and landing pending.

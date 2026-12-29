@@ -305,7 +305,71 @@ function streetAddressOf(html: string): string | null {
   return null;
 }
 
-export function parseSitemapJobPage(html: string): SitemapJobFacts | null {
+/**
+ * JOBS-embedded-record (owner, 29 Dec 2026): a growing class of boards publishes no schema.org markup and no ATS header
+ * spans - it serializes the posting as a record inside the page and renders it with script. Measured 29 Dec 2026:
+ *   careers.snap.com      /job?id=R0047877: itemprop 0, streetAddress 0, addressLocality 0, application/ld+json 0,
+ *                         datePosted 0; the record carries "offices":[{"location":"Los Angeles, California",...}]
+ *                         and "primary_location":"Los Angeles".
+ *   careers.walmart.com   /us/en/jobs/R-1075582: same absences, record carries
+ *                         "primaryLocation":{"city":"DAYTON","stateCode":"TX","country":"United States",...}.
+ * Both state the place; neither states it where the generic parser looks. This reads the place from either shape, in the
+ * page's own words, and returns null when neither is present - a place is never inferred from the apply URL, because a
+ * plausible-but-wrong city is worse than no city at all. The reader is shape-based rather than host-based so that a host
+ * joining this class is a dispatch line, not a second parser.
+ */
+export const SNAP_CAREER_HOST = "careers.snap.com";
+
+/** "DAYTON" -> "Dayton": Walmart's record uppercases its city. */
+function titleCasePlace(text: string): string {
+  return text.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
+
+export function embeddedPlaceOf(html: string): { location: string | null; country: string | null } {
+  const text = String(html ?? "");
+  // Shape 1: a primaryLocation object with a city (usually with a state code and a country).
+  const primary = /"primaryLocation"\s*:\s*\{([^{}]{0,800})\}/.exec(text)?.[1] ?? "";
+  if (primary) {
+    const city = /"city"\s*:\s*"([^"]{1,80})"/.exec(primary)?.[1]?.trim() ?? "";
+    const stateCode = /"stateCode"\s*:\s*(?:"([^"]{1,10})"|null)/.exec(primary)?.[1]?.trim() ?? "";
+    const country = /"country"\s*:\s*"([^"]{1,80})"/.exec(primary)?.[1]?.trim() ?? "";
+    if (city) return { location: `${titleCasePlace(city)}${stateCode ? `, ${stateCode}` : ""}`, country: country || null };
+  }
+  // Shape 2: an offices array whose first entry names the place, with primary_location as the fallback.
+  const office = /"offices"\s*:\s*\[\s*\{[^{}]{0,400}"location"\s*:\s*"([^"]{1,120})"/.exec(text)?.[1]?.trim() ?? "";
+  const primaryLocation = /"primary_location"\s*:\s*"([^"]{1,120})"/.exec(text)?.[1]?.trim() ?? "";
+  const place = office || primaryLocation;
+  if (place) {
+    const country = /"country"\s*:\s*"([^"]{1,80})"/.exec(text)?.[1]?.trim() ?? "";
+    return { location: decodeEntities(place), country: country || null };
+  }
+  return { location: null, country: null };
+}
+
+/**
+ * JOBS-embedded-record (owner, 29 Dec 2026): Snap's posting page, read from the record it serializes. The posted date
+ * stays null: the record carries "startDate" and "lastUpdateDateTime", neither of which is a posting date, and a crawl
+ * time dressed as one would be a claim about freshness we cannot support.
+ */
+export function snapJobPageFacts(html: string): SitemapJobFacts | null {
+  const text = String(html ?? "");
+  const rawTitle = /<title[^>]*>([^<]{1,300})<\/title>/i.exec(text)?.[1]?.trim() ?? "";
+  const recordTitle = /"title"\s*:\s*"([^"]{1,200})"/.exec(text)?.[1]?.trim() ?? "";
+  const title = decodeEntities((rawTitle || recordTitle).replace(/\s+-\s+[^-]{1,60}Careers\s*$/i, "").trim());
+  if (!title) return null;
+  const place = embeddedPlaceOf(text);
+  return { title, country: place.country, location: place.location, postedAt: null };
+}
+
+/**
+ * @param host the board host the page was read from. A host in the serialized-record class is parsed by its own
+ * extractor; every other host takes the generic rules below, unchanged.
+ */
+export function parseSitemapJobPage(html: string, host?: string): SitemapJobFacts | null {
+  // JOBS-embedded-record (owner, 29 Dec 2026): Snap is the first caller of the shared reader. Walmart's record shape is
+  // supported by `embeddedPlaceOf` and covered by a test, but no host branch is added for it: that board is parked on a
+  // geographic-priority decision, and a live board should not depend on a held patch.
+  if (host && host.toLowerCase() === SNAP_CAREER_HOST) return snapJobPageFacts(html);
   const text = String(html ?? "");
   // A host with no " Job Details | Employer" suffix carries the posting's name in og:title too, so that is the
   // fallback when <title> names the site rather than the role.
@@ -460,7 +524,7 @@ export async function fetchSitemapJobBoard(
     if (!facts) {
       const page = await readJobPage(url, host, opts.fetchImpl);
       if (page === null) continue;
-      const parsed = parseSitemapJobPage(page.text);
+      const parsed = parseSitemapJobPage(page.text, host);
       if (!parsed) continue;
       facts = parsed;
       readFrom = page.url;
