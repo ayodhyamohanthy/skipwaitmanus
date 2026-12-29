@@ -1062,12 +1062,31 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       page.on("pageerror", onPageError);
       try {
         await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-        const filters = page.getByRole("button", { name: /^Filters/ }).first();
-        await filters.waitFor({ state: "visible", timeout: STEP_TIMEOUT });
-        const closedState = await filters.evaluate(node => ({
-          ha: node.getAttribute("aria-haspopup"),
-          expanded: node.getAttribute("aria-expanded"),
-        }));
+        // The control is found by what it does rather than by its label: Radix's Trigger sets aria-haspopup="dialog"
+        // before #6770 and the plain button sets it after, while the accessible name carries an active-filter badge
+        // ("Filters 2") that a strict name match would miss. The label and text are fallbacks, and a miss reports the
+        // candidates the page actually had instead of costing another device round trip to find out.
+        const filters = page.locator('[aria-haspopup="dialog"]').first()
+          .or(page.getByRole("button", { name: /filter/i }).first())
+          .or(page.getByText(/^Filters$/).first());
+        const found = await filters.waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false);
+        if (!found) {
+          const candidates = await page.evaluate(() => Array.from(document.querySelectorAll("button,a,[role=button],[aria-haspopup]")).map(node => {
+            const box = node.getBoundingClientRect();
+            return {
+              tag: node.tagName.toLowerCase(),
+              role: node.getAttribute("role"),
+              ha: node.getAttribute("aria-haspopup"),
+              label: (node.getAttribute("aria-label") || node.textContent || "").trim().slice(0, 24),
+              box: `${Math.round(box.width)}x${Math.round(box.height)}`,
+            };
+          }).filter(candidate => candidate.box !== "0x0"));
+          throw new Error(`no Filters control found on /jobs; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
+        }
+        const handle = await filters.elementHandle();
+        const closedState = handle
+          ? await handle.evaluate(node => ({ ha: node.getAttribute("aria-haspopup"), expanded: node.getAttribute("aria-expanded") }))
+          : { ha: null, expanded: null };
         measured.taken.push(
           { name: "jobs-filters.aria_haspopup", value: closedState.ha ?? "absent" },
           { name: "jobs-filters.aria_expanded_closed", value: closedState.expanded ?? "absent" },
@@ -1077,19 +1096,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         if (closedShot) await info.attach("jobs-filters-closed", { body: closedShot, contentType: "image/png" });
 
         await filters.click({ timeout: STEP_TIMEOUT });
-        const sheet = page.getByRole("dialog", { name: /Filter jobs/i }).first();
+        // CSS and text selectors, not the role engine: the provider's CDP proxy is slow to answer role queries, and the
+        // first version of this step timed out on one on both devices while the control was visibly on the page.
+        // aria-modal narrows it to the sheet: the cookie banner is also role=dialog on this page, with no box and no
+        // aria-modal, and matching it first is how this step would report a closed sheet that never closed.
+        const sheet = page.locator('[role="dialog"][aria-modal="true"]').first();
         await sheet.waitFor({ state: "visible", timeout: 30_000 });
         const openShot = await page.screenshot({ path: info.outputPath("jobs-filters-open.png"), fullPage: false, timeout: 20_000 })
           .catch(() => null);
         if (openShot) await info.attach("jobs-filters-open", { body: openShot, contentType: "image/png" });
 
-        const expandedOpen = await filters.evaluate(node => node.getAttribute("aria-expanded"));
+        const expandedOpen = handle ? await handle.evaluate(node => node.getAttribute("aria-expanded")) : null;
         // Every control the sheet offers, by role, with the box the device actually renders: a control under 44pt that
         // cannot be tapped is the same as a missing one on a phone.
         const controls = await sheet.evaluate(root => {
           const nodes = Array.from(root.querySelectorAll("button,[role=combobox],input[type=checkbox],[role=checkbox],select"));
           return nodes.map(node => {
-            const box = node.getBoundingClientRect();
+            // A checkbox input is 16px by design; what a thumb hits is the label or row around it, so that box is the
+            // one measured. Otherwise every checkbox on every page would read as a touch-target failure.
+            const target = node.matches("input[type=checkbox],[role=checkbox]")
+              ? (node.closest("label") ?? node.parentElement ?? node)
+              : node;
+            const box = target.getBoundingClientRect();
             return {
               label: (node.getAttribute("aria-label") || node.textContent || node.getAttribute("name") || "").trim().slice(0, 32),
               role: node.getAttribute("role") || node.tagName.toLowerCase(),
@@ -1149,7 +1177,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         );
         if (!moved) measured.unverified.push("jobs-filters: keyboard traversal did not move focus on this device (Full Keyboard Access off), so the focus trap is unverified here");
 
-        await page.getByRole("button", { name: /Close filters/i }).first().click({ timeout: STEP_TIMEOUT });
+        await sheet.locator("button", { hasText: /Close filters/i }).first().click({ timeout: STEP_TIMEOUT });
         await sheet.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
         const closedAfter = await page.evaluate(() => {
           const active = document.activeElement as HTMLElement | null;
@@ -1158,14 +1186,14 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           const moved = window.scrollY;
           window.scrollTo(0, before);
           return {
-            dialogGone: document.querySelectorAll('[role="dialog"]').length === 0,
+            dialogGone: document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0,
             focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
             focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
             scrollMoved: moved > 0,
             bodyOverflow: getComputedStyle(document.body).overflow,
           };
         });
-        const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded"));
+        const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded")).catch(() => null);
         measured.taken.push(
           { name: "jobs-filters.dialog_closed", value: closedAfter.dialogGone ? "yes" : "no" },
           { name: "jobs-filters.focus_after_close", value: closedAfter.focusLabel },
