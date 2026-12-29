@@ -96,6 +96,33 @@ describe("buildFallbackReport", () => {
     expect(report.fallbackReason).not.toContain("\n");
   });
 
+  // DEPLOY-red-repaired (29 Dec 2026): the deadlock this rule caused. Main was red at 77215b2d6, #6755 fixed it
+  // and main has been green since, but every deploy still failed here because the red sits inside target..tip - and
+  // a deploy that fails after its gate passed stops the catch-up dispatching again, so production could not move.
+  it("does not fail on a red that a later commit has already repaired", () => {
+    const RED = sha("77215b2d6");
+    const GREEN = sha("384f509a9");
+    const report = buildFallbackReport({
+      target: TARGET, tip: TIP, gap: 5, range: [RED, GREEN, TIP],
+      runs: [redRun(RED, 100), redRun(GREEN, 200, "success")],
+      redDetails: {},
+    });
+    expect(report.fallbackRed).toBe(false);
+    expect(report.fallbackReason).toBe("");
+    expect(report.summary + report.lines.join("\n")).toContain("repaired by the later green CI run 200");
+  });
+
+  it("is not repaired by a green that ran before the red", () => {
+    const GREEN = sha("111111111");
+    const RED = sha("77215b2d6");
+    const report = buildFallbackReport({
+      target: TARGET, tip: TIP, gap: 5, range: [GREEN, RED, TIP],
+      runs: [redRun(GREEN, 50, "success"), redRun(RED, 100)],
+      redDetails: {},
+    });
+    expect(report.fallbackRed).toBe(true);
+  });
+
   it("says newer main CI is still queued or running when no run ahead of target concluded red", () => {
     const report = buildFallbackReport({
       target: TARGET, tip: TIP, gap: 9, range: RANGE,
