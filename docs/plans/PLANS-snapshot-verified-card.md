@@ -75,3 +75,4 @@ public page.
 
 - PLANS-snapshot-verified-card: registered by the CEO review (D-90000), 30 Dec 2026 — row
   `docs/plans/rows/90000-PLANS-snapshot-verified-card.json`, `status: todo`, `syncedTo: D-90000`.
+- PLANS-snapshot-verified-card: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2135 — 2026-12-30 — branch agent/queue/plans-snapshot-verified-card
