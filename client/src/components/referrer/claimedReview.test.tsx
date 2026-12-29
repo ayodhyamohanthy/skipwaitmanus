@@ -222,6 +222,14 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
 
+  // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+  it("records a closed rules decline as a closed request, not an open one (D-9998)", () => {
+    render(<DecisionRecorded decision="declined" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
+    expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
+  });
+
   // D-1820 (REFER-claimed-review-note): the claimed review shows the seeker's own note before acceptance, as the
   // queue (Why me), the conversation (Referral request) and the email review (Note) do; the API already sends it.
   it("shows the seeker's multi-line note before acceptance, above the fit packet, with the files still locked", () => {

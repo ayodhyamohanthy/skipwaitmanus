@@ -47,7 +47,9 @@ const ReviewReadySchema = z.object({
 });
 
 const ReviewDecisionSchema = z.object({
-  status: z.enum(["approved", "passed"]),
+  // REFER-email-review-rules-decline-status (D-9980, D-517 (4)): a rules request's decline is closed by the server
+  // and answered with status "declined"; a plain request's decline reopens it and is answered "passed".
+  status: z.enum(["approved", "passed", "declined"]),
   declineReason: z.string().optional().nullable(),
   // REFER-honest-vouch: an acceptance answers with the answer actually stored (a replay keeps the first one).
   vouchBasis: vouchBasisSchema.nullish(),
@@ -59,7 +61,7 @@ type DeclineReason = "role_not_a_fit" | "cannot_support" | "timing";
 // D-057 (§0b.8b): `code_required` — the review link answered 403 work_email_code_required,
 // so a signed-in person confirms their work email in place (the ordinary access verdict's
 // step-up), never the standalone code sign-in, and the same link is retried afterwards.
-type State = "loading" | "review" | "approved" | "passed" | "error" | "code_required";
+type State = "loading" | "deciding" | "review" | "approved" | "passed" | "declined" | "error" | "code_required";
 
 /** REFER-email-review-job-link (D-5700): only a safe http(s) job posting URL becomes a link; anything else renders nothing. */
 function safeJobPostingUrl(value: string | null | undefined): string | null {
@@ -262,7 +264,8 @@ export default function GoalEmailReviewAction() {
   const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) => {
     if (!params?.linkToken) return;
     if (decision === "approved" && !vouchBasis) return;
-    setState("loading");
+    // REFER-email-review-deciding-state (D-5600): the choice was pressed, so the page says it is being recorded.
+    setState("deciding");
     setDecisionFailed(false);
     try {
       const token = await getTokenRef.current();
@@ -298,7 +301,7 @@ export default function GoalEmailReviewAction() {
         countConfirmedVouch(readConfirmedAcceptance(payload));
         setSavedVouch(parsed.data.vouchBasis ?? null);
       }
-      setState(parsed.data.status === "approved" ? "approved" : "passed");
+      setState(parsed.data.status === "approved" ? "approved" : parsed.data.status === "declined" ? "declined" : "passed");
       if (parsed.data.status === "approved") notifyInstallSuccess();
     } catch (reason) {
       setDecisionFailed(true);
@@ -355,6 +358,18 @@ export default function GoalEmailReviewAction() {
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">One code keeps this review link on your account. No decision is recorded until you press a confirmation button.</p>
         <div className="mt-4">
           <GoalEmailReviewStepUpIsland onVerified={resumeAfterStepUp} returnTo={reviewPath} />
+        </div>
+      </GoalFrame>
+    );
+  }
+
+  if (state === "deciding") {
+    return (
+      <GoalFrame>
+        {/* REFER-email-review-deciding-state (D-5600): a press was recorded as sent; never the initial-load copy. */}
+        <div role="status">
+          <h1 className="text-g-display">Recording your decision…</h1>
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your choice has been sent. No second press is needed.</p>
         </div>
       </GoalFrame>
     );
@@ -482,6 +497,9 @@ export default function GoalEmailReviewAction() {
   }
 
   const accepted = state === "approved";
+  // REFER-email-review-rules-decline-status (D-9980): a rules decline (status "declined") closed the request and the
+  // job seeker was told the rule the referrer named or "Not a fit for this role"; a plain pass (status "passed") reopens it.
+  const closedByDecline = state === "declined";
   return (
     <GoalFrame>
       <div role="status">
@@ -495,6 +513,10 @@ export default function GoalEmailReviewAction() {
         ) : null}
         {accepted ? (
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">You can now continue privately with this Job Seeker.</p>
+        ) : closedByDecline ? (
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">
+            This referral request is closed. The job seeker was told the rule you named (or “Not a fit for this role”).
+          </p>
         ) : (
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">
             This referral request remains open to other verified colleagues.

@@ -635,6 +635,39 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         measured.taken.push({ name: `search.attempt_${attempt}`, value: `field=${held || "empty"} url_q=${query ?? "none"}` });
         if (held.trim() || query) break;
       }
+      // The /explore capture is the evidence for how the route looks: on 28 Dec 2026 it rendered with its
+      // utility classes unapplied (h1 at 16px, buttons at zero padding, the nav overlapping the content) while every
+      // journey step still passed, because a journey asserts what it taps, not how the page looks. The image cannot be
+      // argued with, and the three numbers beside it are what turn the image into a finding rather than an impression.
+      // A capture that cannot be taken is recorded as such rather than failing the journey: the layout numbers below
+      // still say whether the page was styled, and a red run over a screenshot tool would hide the journey's result.
+      let exploreShotState = "captured";
+      try {
+        const exploreShot = await page.screenshot({ path: info.outputPath("explore.png"), fullPage: true, timeout: 20_000 })
+          .catch(() => page.screenshot({ path: info.outputPath("explore-viewport.png"), fullPage: false, timeout: 20_000 }));
+        await info.attach("explore", { body: exploreShot, contentType: "image/png" });
+      } catch {
+        exploreShotState = "unavailable";
+      }
+      const exploreLayout = await page.evaluate(() => {
+        const heading = document.querySelector("h1");
+        const button = Array.from(document.querySelectorAll("button"))
+          .find((candidate) => candidate.offsetParent !== null);
+        return {
+          path: location.pathname,
+          h1Px: heading ? Number.parseFloat(getComputedStyle(heading).fontSize) : null,
+          buttonPadding: button ? getComputedStyle(button).padding : null,
+          sheets: document.styleSheets.length,
+        };
+      });
+      measured.taken.push(
+        { name: "explore.path", value: exploreLayout.path },
+        { name: "explore.layout_h1_px", value: exploreLayout.h1Px ?? "none" },
+        { name: "explore.layout_button_padding", value: exploreLayout.buttonPadding ?? "none" },
+        { name: "explore.layout_stylesheets", value: exploreLayout.sheets },
+        { name: "explore.layout_screenshot", value: exploreShotState },
+      );
+
       const companyLink = page.locator(`a[href="/explore/${SANDBOX_COMPANY.slug}"]`).first();
       await expect(companyLink).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});

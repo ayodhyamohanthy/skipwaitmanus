@@ -69,3 +69,14 @@ describe("the static build map", () => {
     expect([...names].sort()).toEqual([...RUNTIME_FLAG_NAMES].sort());
   });
 });
+
+describe("the container environment allowlist", () => {
+  it("forwards every runtime flag to the container, so a Worker var reaches runtimeFlag", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("src/worker.ts", "utf8");
+    const body = source.match(/const CONTAINER_ENV_KEYS = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
+    const forwarded = new Set([...body.matchAll(/"([A-Z0-9_]+)"/g)].map(match => match[1] ?? ""));
+    expect(RUNTIME_FLAG_NAMES.length).toBeGreaterThan(0);
+    expect(RUNTIME_FLAG_NAMES.filter(name => !forwarded.has(name))).toEqual([]);
+  });
+});

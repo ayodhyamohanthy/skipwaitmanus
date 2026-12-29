@@ -202,6 +202,14 @@ import {
   agentAssistantRevokedResponseSchema,
   type AgentAssistantActivityEvent,
 } from "../shared/seekerAgents";
+import {
+  BOTH_ROLES_PROMPT,
+  bothRolesPromptDismissRequestSchema,
+  bothRolesPromptDismissResponseSchema,
+  bothRolesPromptQuerySchema,
+  bothRolesPromptResponseSchema,
+} from "../shared/bothRolesPrompt";
+import { dismissBothRolesPromptForUser, readBothRolesPrompt, type BothRolesPromptStore } from "./bothRolesPrompt";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
 import {
@@ -836,6 +844,17 @@ export type SeekerAgentRouteDeps = {
   impactCard?: {
     load: (userId: number) => Promise<ImpactCardPayload>;
     enabled: () => boolean;
+  };
+  /**
+   * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
+   * "Where do you work now?" offer and its durable dismissal, through the same
+   * `readBothRolesPrompt` / `dismissBothRolesPromptForUser` helpers, `BOTH_ROLES_PROMPT`
+   * switch and default store the person's /api/account/both-roles-prompt* routes use,
+   * always on the grant owner's user id. Optional so an older caller answers 503 until wired.
+   */
+  bothRolesPrompt?: {
+    enabled: () => boolean;
+    store: () => Promise<BothRolesPromptStore | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-wall-link (D-5000): the grant owner's own public referrals link, through
@@ -6909,6 +6928,87 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-both-roles-prompt (D-443 (2), D-9965): the grant owner's own first-request offer ----
+  // Same bothRolesPromptFor eligibility helper, store.dismiss and BOTH_ROLES_PROMPT switch the
+  // person's /api/account/both-roles-prompt* routes use, always on the grant owner's user id.
+  // Any live grant may read whether the offer still shows; recording the person's "Not now"
+  // dismissal needs the `send` scope. Each audit event carries the outcome only, never the
+  // request id, employer or work-email state. Verifying a work email stays person-only.
+  const bothRolesPromptLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const bothRolesPromptOn = () => (deps.bothRolesPrompt?.enabled ? deps.bothRolesPrompt.enabled() : BOTH_ROLES_PROMPT);
+  const bothRolesPromptUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+  const bothRolesPromptAccess = () => ({ enabled: bothRolesPromptOn, store: deps.bothRolesPrompt!.store });
+
+  app.get("/api/agent/v1/both-roles-prompt", bothRolesPromptLimit, async (req, res) => {
+    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.both_roles_prompt_read");
+    if (!grant) return;
+    const query = bothRolesPromptQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "denied" });
+      return noStore(res).status(400).json({ error: "Send the request you just sent" });
+    }
+    if (!deps.bothRolesPrompt) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "failure" });
+      return bothRolesPromptUnavailable(res);
+    }
+    try {
+      const result = await readBothRolesPrompt(grant.userId, query.data.requestId, bothRolesPromptAccess());
+      if (result.outcome === "off") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "denied" });
+        return noStore(res).status(404).json({ error: "Not found" });
+      }
+      if (result.outcome === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "failure" });
+        return bothRolesPromptUnavailable(res);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "success" });
+      return noStore(res).json(bothRolesPromptResponseSchema.parse({ show: result.show }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "failure" });
+      return bothRolesPromptUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/both-roles-prompt/dismiss", bothRolesPromptLimit, async (req, res) => {
+    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.both_roles_prompt_dismissed");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.bothRolesPromptScope });
+    }
+    const body = bothRolesPromptDismissRequestSchema.safeParse(req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
+      return noStore(res).status(400).json({ error: "Choose the request you just sent" });
+    }
+    if (!deps.bothRolesPrompt) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "failure" });
+      return bothRolesPromptUnavailable(res);
+    }
+    try {
+      const result = await dismissBothRolesPromptForUser(grant.userId, body.data.requestId, bothRolesPromptAccess());
+      if (result.outcome === "off") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
+        return noStore(res).status(404).json({ error: "Not found" });
+      }
+      if (result.outcome === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "failure" });
+        return bothRolesPromptUnavailable(res);
+      }
+      if (result.outcome === "not_eligible") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
+        return noStore(res).status(404).json({ error: "This offer is no longer available" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "success" });
+      return noStore(res).json(bothRolesPromptDismissResponseSchema.parse({ dismissed: true }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "failure" });
+      return bothRolesPromptUnavailable(res);
     }
   });
 

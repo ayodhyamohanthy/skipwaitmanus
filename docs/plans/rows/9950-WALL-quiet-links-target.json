@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "wall-quiet-links-target",
   "branch": "agent/queue/wall-quiet-links-target",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9950",
   "dependsOn": [],
   "epic": "ROADMAP",

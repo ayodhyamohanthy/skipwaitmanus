@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "settings-inline-controls-targets",
   "branch": "agent/queue/settings-inline-controls-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9700",
   "dependsOn": [],
   "epic": "ROADMAP",

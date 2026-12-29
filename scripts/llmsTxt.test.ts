@@ -722,6 +722,31 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the follow state is what the mutual-follow direct-message gate reads, and no follower identities are exposed");
   });
 
+  it("documents the agent both-roles-prompt routes and the truthful acting sentence (D-443, D-9965)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading whether that person's own first-request \"Where do you work now?\" offer still shows and recording their \"Not now\" dismissal through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("dismissing needs the `send` scope");
+    expect(acting).toContain("one durable receipt per canonical person");
+    expect(acting).toContain("verifying a work email stays in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/both-roles-prompt/dismiss"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/both-roles-prompt`");
+    expect(line).toContain("`/both-roles-prompt/dismiss`");
+    expect(line).toContain("`GET /api/agent/v1/both-roles-prompt?requestId=<id>` returns `{ show }`");
+    expect(line).toContain("bothRolesPromptFor");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("404 when the agent switch or the prompt switch is off");
+    expect(line).toContain("`POST /api/agent/v1/both-roles-prompt/dismiss` needs the `send` scope");
+    expect(line).toContain("store.dismiss");
+    expect(line).toContain("404 `This offer is no longer available`");
+    expect(line).toContain("503 `bothRolesPromptUnavailable`");
+    expect(line).toContain("never the request id, employer, work-email domain or verified state");
+    expect(line).toContain("verifying a work email stays in the person's own signed-in session");
+  });
+
   it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

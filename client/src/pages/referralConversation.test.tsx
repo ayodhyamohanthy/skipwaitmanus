@@ -287,7 +287,7 @@ describe("ReferralConversation thread", () => {
       if (String(url).endsWith("/preview")) return ok({ request: rulesPreview });
       if (String(url).includes("/one-click-review")) {
         expect(JSON.parse(String(init?.body))).toEqual({ decision: "declined", declineReason: "role_not_a_fit", declineRuleIndex: 0 });
-        return ok({ status: "passed", companyDomain: "acme.com", declineReason: "role_not_a_fit", declineMessage: "Didn't follow: Meet every must-have in the job post" });
+        return ok({ status: "declined", companyDomain: "acme.com", declineReason: "role_not_a_fit", declineMessage: "Didn't follow: Meet every must-have in the job post" });
       }
       return fail(404, "gone");
     });
@@ -299,6 +299,9 @@ describe("ReferralConversation thread", () => {
     fireEvent.click(within(choices).getByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/one-click-review", expect.objectContaining({ method: "POST" })));
     expect(await screen.findByText("You passed privately.")).toBeTruthy();
+    // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+    expect(screen.getByText("The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed.")).toBeTruthy();
+    expect(screen.queryByText(/stays active for other verified employees/)).toBeNull();
   });
 
   it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853)", async () => {
@@ -861,6 +864,9 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     ));
     expect(await screen.findByText(/You passed privately/)).toBeTruthy();
     expect(screen.getByText(/Your identity was never revealed/)).toBeTruthy();
+    // A plain declined request keeps the D-021 open wording.
+    expect(screen.getByText("The request stays active for other verified employees. Your identity was never revealed.")).toBeTruthy();
+    expect(screen.queryByText(/The request is closed/)).toBeNull();
     expect(vibrate).not.toHaveBeenCalled();
   });
 
