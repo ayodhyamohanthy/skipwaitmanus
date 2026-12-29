@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-post-role: todo — registered by the CEO review D-45000; no implementation yet.
+- AGENT-ACT-employer-post-role: in progress — DeepSeek · 951d — 2026-12-30 — branch agent/queue/agent-act-employer-post-role.
