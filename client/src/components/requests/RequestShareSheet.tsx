@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import {
   REQUEST_SHARING_ENABLED, type RequestShareCreateResponse, type RequestShareOwnerMetadata, type RequestSharePreview,
 } from "@shared/requestSharing";

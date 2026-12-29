@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { AskInviteApiError, createAskInvite, revokeAskInvite, type CreatedAskInvite } from "./askInviteApi";
 import type { AskInviteMine } from "@shared/askInvites";
 

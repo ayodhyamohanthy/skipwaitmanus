@@ -8,6 +8,7 @@ import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GoalButton, GoalErrorState, GoalFieldError, useOnlineStatus } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 type TokenSource = () => Promise<string | null | undefined>;
 import { readApiJson } from "@/lib/apiResponse";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
@@ -406,6 +407,7 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
   const [justChanged, setJustChanged] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  useSheetBackClose(editorOpen, () => setEditorOpen(false));
   const [notice, setNotice] = useState("");
   useSheetBackClose(editorOpen, () => setEditorOpen(false));
 

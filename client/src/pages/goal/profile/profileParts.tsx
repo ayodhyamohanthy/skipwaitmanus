@@ -8,6 +8,7 @@ import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { CircleAlert, ExternalLink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GoalButton, GoalIconButton } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { WORK_KINDS, WORK_VISIBILITY_LABELS, workKindLabel, type WorkItem, type WorkKind } from "@/components/profile/workItems";
 import type { ProfileVisibility } from "@/components/profile/profileVisibility";
 import { readApiJson } from "@/lib/apiResponse";
