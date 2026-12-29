@@ -130,5 +130,4 @@ the sheet open."
 
 ## Status
 
-- MOBILE-sheet-back: registered by the CEO review (D-23500), 29 Dec 2026 — row
-  `docs/plans/rows/23500-MOBILE-sheet-back.json`, `status: todo`, `syncedTo: D-23500`.
+- MOBILE-sheet-back: in progress — DeepSeek V4.1 Flash · 96e9 — 2026-12-29 — branch agent/queue/mobile-sheet-back (row `docs/plans/rows/23500-MOBILE-sheet-back.json`, `status: todo`, `syncedTo: D-23500`).
