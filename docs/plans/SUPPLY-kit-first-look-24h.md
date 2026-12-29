@@ -1,6 +1,6 @@
 # SUPPLY-kit-first-look-24h: the D-064 supply kit tells a newly verified referrer their posted role's first look lasts 48 hours — the product gives 24
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50001.md) · `agent/queue/supply-kit-first-look-24h` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50002.md) · `agent/queue/supply-kit-first-look-24h` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** The founder's D-064 supply kit includes the "After they verify" message sent to every employee who becomes a verified referrer; its posted-role bullet says referral requests on a posted role "come to you first for 48 hours", and the §7 table repeats that they "go to the poster alone for 48 hours". Since D-220 (owner, 25 Oct 2026) the poster's first look is 24 hours, and `REFER-first-look-24h` (D-1014, done 21 Dec 2026) set the product to `OPPORTUNITY_FIRST_LOOK_HOURS = 24` and updated the ask notice, the lapsed-release notice and `/ask`. The kit is now the one surface still telling the retired 48-hour window.
 
@@ -37,4 +37,4 @@
 
 ## Status
 
-- SUPPLY-kit-first-look-24h: todo — registered by the CEO review D-50001; no implementation yet.
+- SUPPLY-kit-first-look-24h: todo — registered by the CEO review D-50002; no implementation yet.
