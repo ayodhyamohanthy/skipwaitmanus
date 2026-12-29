@@ -1962,7 +1962,9 @@ export async function reviewPrivacyRequest(adminUserId: number, requestId: numbe
 export async function getVerifiedWorkEmailAccess(userId: number) {
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return undefined;
-  return { workEmailDomain: profile.workEmailDomain };
+  // D-31000: the same freshness verdict routing and coverage use, so the referrer's own home can say when a
+  // bounced or expired work email needs re-verifying instead of showing only "Verified at <Company>".
+  return { workEmailDomain: profile.workEmailDomain, reverifyRequired: !referrerReverifyCurrent(profile.workEmailVerifiedAt, Date.now(), profile.workEmailBouncedAt) };
 }
 
 export type PrivateReferrerImpactSummary = { reviewed: number; approved: number; introductions: number; interviews: number; offers: number; repliedWithin3DaysPct: number | null };

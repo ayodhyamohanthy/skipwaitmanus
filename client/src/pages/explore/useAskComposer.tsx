@@ -68,7 +68,7 @@ import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FI
 import { companyQueryFromLink, pickVerifiedDiscovered } from "./linkCompanyResolve";
 import { captureClientError } from "@/lib/sentry";
 import { fetchUniversalSearch } from "./universalSearch";
-import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
+import { domainBelongsToCompany, isSafePreview, jobLinkMismatch, jobLinkPrefillEnabled, linkHost, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 import { timeoutSignal } from "@/lib/abortSignals";
@@ -596,14 +596,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
   }, [prefill, company, discoveredCompany]);
 
+  // D-45001: on a surface with a resolved company, a hosted /start link fills
+  // the door only when a safe preview names that company. The preview is for
+  // the hand-off link itself because the field is still empty while this decides.
+  const handoffPreviewNeeded = Boolean(startHandoff) && Boolean(company) && !discoveredCompany && !isAskPage;
+  const handoffPreviewState = useJobLinkPreview(handoffPreviewNeeded ? startHandoff?.targetUrl ?? "" : "", { enabled: handoffPreviewNeeded && jobLinkPrefillEnabled() });
+
   // Lowest fill precedence: the /start hand-off fills only the still-empty
-  // link, on /ask or where the link fits the resolved company. The account
+  // link. On /ask (no company) it fills as before. On a surface with a resolved
+  // company it fills only when the link belongs to that company by the D-094
+  // item 2 rule: the link's host is the company's own domain, or a safe preview
+  // names the company; a pending, unreachable or foreign preview leaves the
+  // field empty rather than filling a foreign posting (D-45001). The account
   // draft, the posted role and the sign-in/session prefill all outrank it.
   useEffect(() => {
     if (!startHandoff || discoveredCompany) return;
-    if (window.location.pathname !== "/ask" && !(company && jobLinkFitsCompany(startHandoff.targetUrl, company.domains))) return;
+    if (window.location.pathname === "/ask") { setUrl(current => current || startHandoff.targetUrl); return; }
+    if (!company) return;
+    const ownDomain = domainBelongsToCompany(linkHost(startHandoff.targetUrl), company.domains);
+    const preview = handoffPreviewState.preview;
+    const previewNamesCompany = preview !== null && isSafePreview(preview) && domainBelongsToCompany(preview.companyDomain, company.domains);
+    if (!ownDomain && !previewNamesCompany) return;
     setUrl(current => current || startHandoff.targetUrl);
-  }, [startHandoff, company, discoveredCompany]);
+  }, [startHandoff, company, discoveredCompany, handoffPreviewState.preview]);
 
   const resumeView: AskResume = resumeFile ? { name: resumeFile.name } : uploaded ? { name: uploaded.fileName } : setup?.resume ? { name: setup.resume.fileName } : null;
   const resumeDoc = uploaded ?? (resumeFile ? null : setup?.resume ?? null);

@@ -39,6 +39,8 @@ How it works, in plain facts:
 - [How it works and fair rules](https://skipwait.me/about)
 - [Help](https://skipwait.me/help), [Support](https://skipwait.me/support) and [Service status](https://skipwait.me/status)
 - [For employees who want to refer](https://skipwait.me/referrer)
+- [Developers](https://skipwait.me/developers): connect an AI assistant with MCP or build with the skipwait.me API; personal tokens, your approval on every request, same rules and costs as people
+- [Delete your account](https://skipwait.me/account-deletion): delete your SkipWait account and its data yourself from Settings; what is deleted, what is kept, and where to get help if you cannot sign in
 
 ## Policies
 - [Terms](https://skipwait.me/terms)

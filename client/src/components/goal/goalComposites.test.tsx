@@ -409,6 +409,27 @@ describe("composition", () => {
     );
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
   });
+
+  // REFER-queue-detail-back (D-35000): a pane with an in-place handler renders its phone back control as a
+  // button (no document load), and a pane without one keeps the plain anchor fallback.
+  it("GoalDetailPane phone back calls the in-place handler when given and keeps an anchor fallback otherwise", () => {
+    const onBack = vi.fn();
+    const { rerender } = render(
+      <GoalDetailPane labelledBy="t" title="Role title" titleSize="display" phoneBack={{ href: "/queue", label: "Referral queue", onBack }}>
+        <p>body</p>
+      </GoalDetailPane>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Referral queue" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", { name: "Referral queue" })).toBeNull();
+
+    rerender(
+      <GoalDetailPane labelledBy="t" title="Role title" titleSize="display" phoneBack={{ href: "/queue", label: "Referral queue" }}>
+        <p>body</p>
+      </GoalDetailPane>,
+    );
+    expect(screen.getByRole("link", { name: "Referral queue" }).getAttribute("href")).toBe("/queue");
+  });
 });
 
 describe("GoalStates", () => {
