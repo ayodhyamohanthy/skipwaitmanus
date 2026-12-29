@@ -173,3 +173,7 @@ plain rules-free release path (D-021, D-038), sign-in, identity, privacy or lega
   `referralRequestPasses` row for the poster, one refund row, and the rules notice text; a plain
   request still returns to `pending` with the poster's pass row and the existing notices.
 - `pnpm check` and the focused Vitest files are green; no pre-existing assertion is weakened.
+
+## Status
+
+- RULES-post-release-truth: in progress — DeepSeek V4.1 Flash · f4f0 — 2026-12-30 — branch agent/queue/rules-post-release-truth — implementing per packet; tests and build pending.
