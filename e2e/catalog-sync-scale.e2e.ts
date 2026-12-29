@@ -9,9 +9,10 @@
 // whole e2e lane on 23 Dec 2026 before it was listed here.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import mysql, { type ConnectionOptions, type Pool, type RowDataPacket } from "mysql2/promise";
 import { expect, test as base } from "playwright/test";
+import { companyJobSources } from "../drizzle/schema";
 import { getDb } from "../server/db";
 import {
   JOB_CATALOG_SYNC_BUDGET_MS, createDrizzleCatalogSyncStore, createJobCatalogSync,
@@ -74,6 +75,14 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(deadStatusMigration);
       await pool.query(lastFullReadMigration);
       await pool.query(notFoundStreakMigration);
+      // The replay list above is hand-kept, so check it against the schema drizzle actually selects. Without this a
+      // column the sync reads but this fixture never creates surfaces as "Unknown column" on every test in the file
+      // rather than as a named failure - which is what 0195 did on 29 Dec 2026. Same guard as job-catalog-sync.e2e.ts.
+      const [fixtureColumns] = await pool.query<RowDataPacket[]>("SHOW COLUMNS FROM companyJobSources");
+      const fixtureColumnsCreated = new Set(fixtureColumns.map(row => String(row.Field)));
+      const selectedColumns = Object.values(getTableColumns(companyJobSources)).map(column => column.name);
+      expect(selectedColumns.filter(name => !fixtureColumnsCreated.has(name)),
+        "this fixture must replay the deploy migration for every column the sync selects").toEqual([]);
       // Row-level write counters: what a publication actually inserted and updated.
       await pool.query(`CREATE TABLE writeCounts (inserted INT NOT NULL, updated INT NOT NULL) ENGINE=InnoDB; INSERT INTO writeCounts VALUES (0, 0);
         CREATE TRIGGER count_job_inserts AFTER INSERT ON catalogJobs FOR EACH ROW UPDATE writeCounts SET inserted = inserted + 1;
