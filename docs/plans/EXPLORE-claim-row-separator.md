@@ -44,4 +44,4 @@
 
 ## Status
 
-- EXPLORE-claim-row-separator: in progress — Codex GPT-6 · e327 — 2026-12-30 — branch `agent/queue/explore-claim-row-separator`; red-first regression, responsive captures and exact-head gates next; BrowserStack/live proof unverified.
+- EXPLORE-claim-row-separator: in progress — DeepSeek · 6c10 (took over from Codex GPT-6 · e327) — 2026-12-30 — branch `agent/queue/explore-claim-row-separator`: `18da257b11` adds `max-gdesk:hidden` to the separator span and the pin in `companyTouchTargets.test.tsx`; verifying the red-first proof, exact-head gates, readback and landing; BrowserStack/live proof unverified.
