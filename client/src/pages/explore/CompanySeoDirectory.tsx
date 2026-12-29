@@ -77,11 +77,16 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
   // unsupported_source means the careers site is not one we read, so pressing the button again cannot change the
   // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
   // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
+  // COMPANY-seo-no-source-empty (D-24000): an empty document with no careers source (109 of the 875 directory
+  // companies) has no check to retry either. It is the same no-source state: say we do not read the careers site
+  // yet and offer the route to ask for the company, keeping the retry only for an empty board that has a source.
   const reason = document.state === "unavailable" ? document.reason : undefined;
-  const retryHelps = reason !== "unsupported_source";
-  const status = document.state === "empty"
+  const noSource = document.state === "empty" && document.sources.length === 0;
+  const noSourceState = reason === "unsupported_source" || noSource;
+  const retryHelps = !noSourceState;
+  const status = document.state === "empty" && !noSource
     ? "No listed jobs were found in the latest careers-source check."
-    : reason === "unsupported_source"
+    : noSourceState
       ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
       : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
@@ -90,7 +95,7 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
     <p role="status" className="mt-3 text-g-body text-g-ink-2">{status}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {retryHelps ? <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton> : null}
-      {reason === "unsupported_source" ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
+      {noSourceState ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
     {/* CompanyJobs below renders both presence parts too, so the fallback asks for them once. */}
