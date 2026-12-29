@@ -113,3 +113,4 @@ variable, dependency, price, money, identity, login rule, legal text or ranking 
 
 - `REFER-home-paused-empty-copy`: todo; source and component-fixture finding reproduced; runtime
   fix, regression tests, CI and device/live acceptance remain outstanding.
+- `REFER-home-paused-empty-copy`: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-30 — branch agent/queue/refer-home-paused-empty-copy.
