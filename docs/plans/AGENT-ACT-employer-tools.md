@@ -166,3 +166,4 @@ environment key, and any change to the person routes or contracts.
 ## Status
 
 - Registered by CEO review (D-PENDING), 22 Dec 2026, main `6bc9aa234`; build pending.
+- AGENT-ACT-employer-tools: in progress — ZCode DeepSeek · 6f0f — 2026-12-29 — branch agent/queue/agent-act-employer-tools
