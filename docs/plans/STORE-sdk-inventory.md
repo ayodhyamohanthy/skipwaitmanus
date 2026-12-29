@@ -40,4 +40,4 @@ No edit to `client/src/pages/TrustPrivacy.tsx` or any other legal text (owner-re
 
 ## Status
 
-- STORE-sdk-inventory: todo — registered by the CEO review D-50001; no implementation yet.
+- STORE-sdk-inventory: in progress — DeepSeek V4.1 Flash · cab1 — 2026-12-30 — branch agent/queue/store-sdk-inventory.
