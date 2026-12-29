@@ -39,4 +39,4 @@ No change to the pages, routes, API, server, schema, migration, switch, environm
 
 ## Status
 
-- AGENT-llms-public-pages: in progress — DeepSeek · 0d4e — 2026-12-30 — branch agent/queue/agent-llms-public-pages
+- AGENT-llms-public-pages: done — 9a4100e74f — DeepSeek · 0d4e — 2026-12-30 — branch `agent/queue/agent-llms-public-pages`: added the `Developers` (`/developers`) and `Delete your account` (`/account-deletion`) bullets to the Public pages list in `client/public/llms.txt` and `client/public/llms-full.txt`; red-first pin in `scripts/llmsTxt.test.ts` failed before and passes after (88/88); `pnpm check` passes; live readback of `/llms.txt` and `/llms-full.txt` pending deploy.
