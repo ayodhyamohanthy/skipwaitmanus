@@ -49,4 +49,4 @@ No price, money, login, identity, privacy, legal-text, ranking-order, schema, mi
 
 ## Status
 
-- SEARCH-universal-acceptance: todo — registered by the SEARCH-universal block ruling (D-1130) — 2026-12-23.
+- SEARCH-universal-acceptance: in progress — DeepSeek V4.1 Flash 1214 · 059b — 2026-12-29 — branch agent/queue/search-universal-acceptance.
