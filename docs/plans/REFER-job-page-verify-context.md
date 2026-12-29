@@ -44,6 +44,10 @@
 - The report states which commands ran; an unrun check is named, not implied.
 - No server, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy or legal-text change.
 
+## Status
+
+- REFER-job-page-verify-context: in progress — DeepSeek V4.1 Flash · d4ed; takeover GPT-6 Astra · 9d71 — 2026-12-29 — branch agent/queue/refer-job-page-verify-context — built (dddf9eac82) and merged with main (d169a4a665); focused vitest 116/116 pass under Node 22, `pnpm check` passes; landing pending
+
 ## Sources
 
 - Live probes 29 Dec 2026: `https://skipwait.me/api/jobs/results?q=sigmoid` (job `639790`, `companySlug: "sigmoid"`, `referrerPresence: "none"`, no domain field), `https://skipwait.me/jobs/639790-lead-mlops-llmops` (SSR anchor `/refer`), `https://skipwait.me/sitemap-jobs.xml` (`live: jobs=50000 (ok)`, 50,000 job URLs).

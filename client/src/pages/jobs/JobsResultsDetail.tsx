@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft } from "lucide-react";
 import { GoalButton, GoalDetailPane, GoalJobTitleLink, GoalNextStep } from "@/components/goal";
 import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
+import { useCompany } from "@/lib/companyDirectory";
 import { CompanyPresence } from "@/pages/explore/CompanyPresence";
 import { demandHelpLine } from "@shared/companyDemand";
 import { jobPath } from "@shared/jobPath";
@@ -19,6 +20,9 @@ const EMPLOYEE_INVITATION_NOTE = `${REFERRER_MONEY_SENTENCE} You decide whether 
 function Detail({ job }: Pick<Props, "job">) {
   const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
   const descriptionAnswered = useJobDescriptionAnswered(job.id);
+  // REFER-job-page-verify-context (D-9994, D-1012): the listed company's primary domain keeps the
+  // employee invitation on /verify?company=<domain> and gives a verified employee of that company the queue.
+  const company = useCompany(job.companySlug);
   return (
     <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
@@ -42,7 +46,7 @@ function Detail({ job }: Pick<Props, "job">) {
         {/* D-439/D-064: every company gets the employee work-email invitation; only a company with no
             referrer gets the share prompt, and it never claims a referrer exists or will answer. */}
         <aside aria-label="For employees" className="mt-6 border-t border-g-hairline pt-4">
-          <ReferrerVerifyLink className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
+          <ReferrerVerifyLink companyDomain={company.data?.domains[0]} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px] hover:decoration-g-ink">
             {demandHelpLine(job.companyName)}
           </ReferrerVerifyLink>
           <p className="mt-1 text-g-meta text-g-ink-3">{EMPLOYEE_INVITATION_NOTE}</p>
