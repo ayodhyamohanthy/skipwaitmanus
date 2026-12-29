@@ -50,4 +50,4 @@
 
 ## Status
 
-- SUPPLY-kit-door-reward-truth: todo — registration only (D-18000), no implementation yet.
+- SUPPLY-kit-door-reward-truth: in progress — DeepSeek V4.1 Flash · 506e — 2026-12-29 — branch agent/queue/supply-kit-door-reward-truth.
