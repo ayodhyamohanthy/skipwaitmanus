@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // PERF-below-fold-reads (29 Dec 2026): the outcomes line is below the hero, so its read waits for the reader to
 // approach. The property that must never break is the fallback: with no IntersectionObserver the line loads exactly
 // as before, because the opposite failure is a section that is empty for good with no error anywhere.
@@ -20,19 +21,12 @@ function renderLine() {
 
 class NeverObserver {
   static instances: NeverObserver[] = [];
-  constructor(private callback: IntersectionObserverCallback) { NeverObserver.instances.push(this); }
+  constructor() { NeverObserver.instances.push(this); }
   observe() { /* never reports */ }
   disconnect() {}
   unobserve() {}
   takeRecords(): IntersectionObserverEntry[] { return []; }
   get root() { return null; } get rootMargin() { return "200px"; } get thresholds() { return [0]; }
-}
-
-class ImmediateObserver extends NeverObserver {
-  observe() {
-    this.report();
-  }
-  report() { (this as unknown as { callback?: IntersectionObserverCallback }).callback; }
 }
 
 describe("CompanyOutcomesLine waits for the reader", () => {
