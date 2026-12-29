@@ -279,7 +279,17 @@ export const ADMITTED_WORKDAY_TARGETS = [
 // different question from whether the employer permits automated reading at all. 40 live postings each were being
 // published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
 // list AND no refusal covers it.
-export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com"] as const;
+// JOBS-sitemap-citi (28 Dec 2026): jobs.citi.com is Citi's own job site (TalentBrew/Radancy), linked from the logo on
+// citi.eightfold.ai/careers, and it is readable with the client we already have - the reason Citi was dropped was the
+// Workday tenant citi.wd5.myworkdayjobs.com/2, whose robots disallows /2/, and that reason never applied to this host.
+// Measured 28 Dec 2026: robots.txt 200, 39 bytes, "User-agent: * / Disallow:/search-jobs/" and nothing else;
+// /sitemap.xml 200, application/xml, 1,606,264 bytes, 6,944 <loc> entries of which 2,811 are /job/ posting URLs in the
+// /job/<city>/<slug>/<n>/<id> shape; a posting page answers 200, 13,365 bytes, with the role in <title> and a
+// schema.org JobPosting block carrying datePosted and addressLocality. Nothing behind a login, no apply, no form.
+// Re-measured 29 Dec 2026 before landing: robots.txt still 200 and 39 bytes with the same single Disallow; sitemap 200
+// at 1,592,883 bytes, 6,882 <loc> entries, 2,773 posting URLs. The counts move with the board day to day, which is why
+// the admission rests on the shape and the permissions, not on a total.
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com", "jobs.citi.com"] as const;
 /**
  * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
  *
