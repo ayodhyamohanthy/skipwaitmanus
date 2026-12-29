@@ -624,7 +624,10 @@ const NAV_RECORDER = () => {
   }
   addEventListener("pagehide", () => snapshot("pagehide"));
   addEventListener("popstate", () => snapshot("popstate"));
-  addEventListener("unload", () => snapshot("unload"));
+  // No unload listener: the app's Permissions-Policy forbids unload handlers, so registering one logged
+  // "Permissions policy violation: unload is not allowed in this document" on every document this init script touched -
+  // two console errors on /landed, which failed a step for a reason the recorder caused. pagehide is the event that
+  // carries the navigation type and it is already recorded above.
   snapshot("installed");
 };
 
@@ -666,12 +669,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   try {
     await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
     failedRequests = recordFailures(page);
-    // Where the /jobs bounce comes from is now the question, not whether it exists: five consecutive production GETs of
-    // /jobs at 20:04 all answered 200 with x-skipwait-snapshot: jobs and no fallback marker, so whatever the device sees
-    // is conditional. Three passes in this one session separate the candidates - a per-tab effect, a window, or
-    // something that happens once per session - and the document response's own headers say which document installed.
-    // A bounce here is recorded, not thrown: this step is the reading, and the journey's own step below still fails on it.
+    // A standing capture, not a one-off probe. The /jobs bounce is intermittent - five passes on two devices did not
+    // reproduce it, cold, warm or in a fresh tab, even with the deploy moving under the run - so the cheapest way to
+    // catch it is to record the route on every run and read it when it happens, instead of trying to provoke it. Each
+    // pass records the document response's status, resolved URL, both snapshot headers, the path the document installed
+    // at, the build and whether a Filters control is there; a pass that could not run records not-run and why.
+    // A bounce here is recorded, not thrown: this is the reading, and the journey's own step below still fails on it.
     await step(page, info, "jobs-route-probe", async () => {
+      // Every pass records something, including the passes that could not run: a pass that did not run and a pass that
+      // passed must not look the same in the table.
+      const notRun = (label: string, reason: string) => {
+        measured.taken.push({ name: `jobs-route.${label}`, value: `not-run reason=${reason}` });
+      };
       const readRoute = async (
         target: Page,
         label: string,
@@ -693,17 +702,27 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         return line;
       };
       // 1. Cold: the first navigation this session makes, before any cookie or cache the journey would leave behind.
-      await readRoute(page, "cold_first_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      try {
+        await readRoute(page, "cold_first_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("cold_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
       // 2. Warm: home first, then /jobs in the same tab - the shape that has bounced twice.
-      await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
-      await readRoute(page, "warm_second_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      try {
+        await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        await readRoute(page, "warm_second_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+      } catch (error) {
+        notRun("warm_second_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
+      }
       // 3. Fresh tab, same profile: if the warm pass bounces and this one does not, the effect belongs to the tab.
       const tab = await page.context().newPage().catch(() => null);
       if (!tab) {
-        measured.unverified.push("jobs-route: the provider did not open a second page, so the fresh-tab pass did not run");
+        notRun("fresh_tab_first_navigation", "the provider did not open a second page");
       } else {
         try {
           await readRoute(tab, "fresh_tab_first_navigation", () => tab.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }));
+        } catch (error) {
+          notRun("fresh_tab_first_navigation", `${(error as Error)?.message ?? error}`.slice(0, 120));
         } finally {
           await tab.close().catch(() => {});
         }
