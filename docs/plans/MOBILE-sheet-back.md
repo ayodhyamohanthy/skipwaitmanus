@@ -128,7 +128,30 @@ the sheet open."
   `client/src/pages/explore.drawerBack.test.tsx`, and the GoalSheet mounts listed above.
 - D-23500, D-1163, D-19000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515.
 
+## Build note (29 Dec 2026)
+
+The phone job-detail sheet already closes on Back on current main: `useJobsResultsNavigation.select`
+pushes one URL entry (`?job=<id>`, `writeUrl(next, false)`) and `popstate` clears the selection, which
+unmounts the dialog and leaves `/jobs?q=...` with its rows. Measured live 390x844 signed out on build
+`04973527d5` (started at `/`, then `/jobs?q=software+engineer` → `&loc=India`): clicking `Details`
+changed the URL to `...&job=837304` with `history.length` 3 → 4, and Back returned to the results URL
+with `Back to results` gone. The row therefore adds the shared hook to `GoalSheet` only (every mount)
+and pins the `/jobs` behaviour in `jobsDetailBack.test.tsx`; adding the hook to `JobsResultsDetail`
+would double-push (one URL entry plus one marked entry), so that file only gains an explanatory
+comment.
+
 ## Status
 
-- MOBILE-sheet-back: registered by the CEO review (D-23500), 29 Dec 2026 — row
-  `docs/plans/rows/23500-MOBILE-sheet-back.json`, `status: todo`, `syncedTo: D-23500`.
+- MOBILE-sheet-back: done — 09eecb11c — DeepSeek V4.1 Flash · 96e9 — 2026-12-29 — branch
+  agent/queue/mobile-sheet-back: new `client/src/components/goal/useSheetBackClose.ts` keeps one marked
+  `history.state` entry while a `GoalSheet` is open (Back/`popstate` closes through `onOpenChange(false)`
+  without navigating; explicit Close/Escape/scrim/unmount steps out of that one entry, cycles stay
+  bounded, StrictMode-safe microtask guard), wired into `GoalSheet.tsx` for all mounts;
+  `goalSheetBack.test.tsx` (4 tests; 3 red before) and `jobsDetailBack.test.tsx` (2 tests pinning the
+  existing URL-entry Back close on `/jobs`). Focused runs: 6/6 new tests, 246 across goalComposites,
+  explore.drawerBack, JobsResultsPage/Layout, ReferrerConversation.rules and goalPagesBoundary, 161
+  across conversation + myCompanyInbox acceptStep/pendingStates, firstVisitSpeedA11y 4/4; `pnpm check`,
+  design-token-audit, migration lint, deploy triggers and `pnpm build` pass. Remaining to verify after
+  landing: exact-head required CI, the live post-deploy readback at 390x844 on `/sign-in` (open "More
+  ways to sign in": history grows by one, Back closes the sheet and `/sign-in` stays), and the real-device
+  hardware back gesture on BrowserStack (owed under the device rule).
