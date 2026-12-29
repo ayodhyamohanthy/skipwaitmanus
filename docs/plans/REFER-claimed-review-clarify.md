@@ -52,4 +52,4 @@
 
 ## Status
 
-- REFER-claimed-review-clarify: registered — CEO review (D-23000) — 29 Dec 2026.
+- REFER-claimed-review-clarify: done — c48c93d217 — DeepSeek V4.1 Flash 1214 · 27ba — 2026-12-30 — branch agent/queue/refer-claimed-review-clarify. Built: `GoalReferrer` claims a pending claimed request once on open (idempotent `POST /api/company-referrals/:id/claim`, attempted ids tracked per mount, `claimState` reset on request change) and passes `claimState` as `clarifyKey`; `ClaimedReview` mounts the existing `PreAcceptQuestionPanel` after `PostRulesDeclineChoices` and before the note while `status === "pending"`. Red-first: 5 failed / 38 passed before, then `goalReferrer.clarify.test.tsx` 4/4 and `claimedReview.test.tsx` 39/39; all `goalReferrer.*`, `referrerGoal.test.tsx` and `claimedReview.test.tsx` 149/149; `pnpm check`, design-token audit and `pnpm build` pass; required CI on the exact head to run; live readback pending deploy (evidence in the landed report, D-520 (4)).
