@@ -512,14 +512,18 @@ export default function Explore() {
         </Suspense>
       ) : undefined}
     >
-      <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-6">
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
         {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
-        <div ref={searchCardRef} className="mt-6 max-gdesk:mt-5">
+        {/* CONSENT-first-step-band (D-10002): on a first-visit phone the pinned consent card sits over the Search
+            commit at 320x640 and 360x640, so the top spacing collapses by the published band (--sw-consent-height)
+            to lift the first step clear on first load, and the block pays the band as its scroll margin and bottom
+            padding when it is brought into view; a stored choice (0px band) leaves today's spacing exactly. */}
+        <div ref={searchCardRef} className="mt-6 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
@@ -556,7 +560,7 @@ export default function Explore() {
                 <GoalButton
                   variant="primary"
                   touch="large"
-                  className="w-full @3xl:w-auto @3xl:min-w-[200px]"
+                  className="w-full @3xl:w-auto @3xl:min-w-[200px] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
                   disabledReason={
                     invalidMessage ?? (!query.trim()
                       ? "Enter a job title, company or job link."

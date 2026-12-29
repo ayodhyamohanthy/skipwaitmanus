@@ -24,4 +24,4 @@ No duplicate: D-909 chose the header destination, D-1121 covers touch targets, a
 
 ## Status
 
-- REFER-policy-no-signin: in progress — DeepSeek V4.1 Flash · 3f0e — 2026-12-29 — branch agent/queue/refer-policy-no-signin
+- REFER-policy-no-signin: done — 354040c90f — DeepSeek V4.1 Flash 1214 · 90c4 — 2026-12-29 — branch agent/architect/refer-policy-no-signin (verification re-sync, D-986), PR #6864 merged (bc018ada31). Focused vitest 42/42 on the merged tree (referDoor, goalStaticFrame, loginRule). Live readback on deployed web+API 354040c90f (descends from bc018ada31): at 1280/390/320 initial 2 referrer sign-in links + commit; keyboard and touch No → 0 sign-in links or targets, commit gone, pass guidance shown, focus stays No, no fetch; Yes/Not sure restore both destinations; return visit `?returnTo=%2Fverify%3Fx%3D1` keeps safe returnTo and No removes all; no-JS HTML keeps both initial sign-in hrefs; offline after load, aria-live "Then pass. Your policy wins." and lang en (no localized /refer route) pass. No remaining leg.
