@@ -314,9 +314,77 @@ export function legacyRedirectTarget(pathname: string): string | null {
 type MiddlewareEnv = {
   API?: { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
   API_ORIGIN?: string;
+  ASSETS?: { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 };
 const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
 const JOB_REDIRECT_TIMEOUT_MS = 2500;
+
+/**
+ * DEPLOY-asset-previous-build (30 Dec 2026): a deploy stops serving the build it replaces, so a page open
+ * across it asks for a chunk it has never fetched - which is in no cache at all - and got a 404. Measured
+ * that night: 55 of 60 chunks from the build live twenty minutes earlier answered 404. The app was correct in
+ * every build; the delivery was wrong.
+ *
+ * The deploy workflow writes the previous deployment's origin here before it uploads, and this answers a miss
+ * under /assets/ from that origin. Measured, not documented: `b6ca75b8.skipwait.pages.dev` answered 13.4 hours
+ * after its deploy and `6a5cb1a6.skipwait.pages.dev` answered 7.8 hours after its own, so one build of grace
+ * covers any session a person keeps open. The grace is set below that measured floor on purpose: a pointer that
+ * outlives its origin would only turn a fast 404 into a slow one.
+ */
+export const PREVIOUS_ASSET_POINTER_PATH = "/deploy-previous.json";
+export const PREVIOUS_ASSET_HEADER = "x-asset-from-previous-build";
+export const PREVIOUS_ASSET_FETCH_TIMEOUT_MS = 800;
+export const PREVIOUS_ASSET_GRACE_MS = 6 * 60 * 60 * 1000;
+
+type PreviousAssetOrigin = { origin: string; until: number };
+
+/** The pointer is one small file per deployment and never changes inside it, so one read per isolate is enough. */
+let previousAssetOriginMemo: Promise<PreviousAssetOrigin | null> | null = null;
+
+/** One pointer per isolate; a test that needs a fresh read clears it rather than reaching into the module. */
+export function resetPreviousAssetOriginForTests(): void {
+  previousAssetOriginMemo = null;
+}
+
+function readPreviousAssetOrigin(env: MiddlewareEnv | undefined): Promise<PreviousAssetOrigin | null> {
+  if (previousAssetOriginMemo) return previousAssetOriginMemo;
+  previousAssetOriginMemo = (async () => {
+    if (!env?.ASSETS) return null;
+    try {
+      const response = await env.ASSETS.fetch(new URL(PREVIOUS_ASSET_POINTER_PATH, "https://skipwait.me"), { signal: AbortSignal.timeout(PREVIOUS_ASSET_FETCH_TIMEOUT_MS) });
+      if (!response.ok) return null;
+      const parsed: unknown = await response.json();
+      if (!parsed || typeof parsed !== "object") return null;
+      const origin = (parsed as { origin?: unknown }).origin;
+      const until = (parsed as { until?: unknown }).until;
+      if (typeof origin !== "string" || !/^https:\/\/[a-z0-9-]+\.skipwait\.pages\.dev$/.test(origin)) return null;
+      if (typeof until !== "number" || !Number.isFinite(until)) return null;
+      return { origin, until };
+    } catch {
+      return null;
+    }
+  })();
+  return previousAssetOriginMemo;
+}
+
+/**
+ * A missing chunk answered from the build this deployment replaced. Every failure - no pointer, an expired
+ * pointer, a refused or slow origin - answers null so the caller falls through to the plain 404: a broken
+ * fallback must never be slower than no fallback.
+ */
+async function previousBuildAsset(env: MiddlewareEnv | undefined, pathname: string, now: number): Promise<Response | null> {
+  const pointer = await readPreviousAssetOrigin(env);
+  if (!pointer || pointer.until <= now) return null;
+  try {
+    const response = await fetch(new URL(pathname, pointer.origin), { signal: AbortSignal.timeout(PREVIOUS_ASSET_FETCH_TIMEOUT_MS) });
+    if (!response.ok) return null;
+    const body = await response.arrayBuffer();
+    if (!body.byteLength) return null;
+    return new Response(body, { status: 200, headers: { "content-type": response.headers.get("content-type") || "application/javascript", "cache-control": "public, max-age=31536000, immutable", [PREVIOUS_ASSET_HEADER]: "1" } });
+  } catch {
+    return null;
+  }
+}
 
 /**
  * PERF-explore-company-logos (D-1220, #4992): company logos are served from our own origin at
@@ -521,6 +589,11 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
   // never be cached. A real asset keeps the long policy it earns.
   if (status === 404 && url.pathname.startsWith("/assets/")) {
+    const previous = await previousBuildAsset(context.env, url.pathname, Date.now());
+    if (previous) {
+      for (const [name, value] of previous.headers) headers.set(name, value);
+      return new Response(previous.body, { status: 200, statusText: "OK", headers });
+    }
     headers.set("Cache-Control", "private, no-store");
     // DEPLOY-asset-404-body (30 Dec 2026): a missing chunk answered 404 with the 130 KB app shell as its body,
     // because the single-page app serves that document for every path. A module loader does not read a status

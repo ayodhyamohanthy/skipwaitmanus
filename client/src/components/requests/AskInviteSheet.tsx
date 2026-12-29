@@ -130,7 +130,7 @@ export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForIn
               <Dialog.Close asChild><GoalIconButton icon={X} aria-label="Close invite sheet" /></Dialog.Close>
             </header>
 
-            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-5">
+            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               {revokeConfirmation ? (
                 <section role="alertdialog" aria-labelledby={`ask-invite-revoke-title-${requestId}`} className="grid content-start gap-4 rounded-g-tile border border-g-hairline p-4">
                   <div className="grid gap-2">
