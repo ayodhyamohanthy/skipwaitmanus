@@ -51,3 +51,4 @@
 ## Status
 
 - PUBLIC-frame-brand-target: todo — registered by CEO review (D-085, D-515 stand-in), 29 Dec 2026, main `0823811349`; phone hit boxes of the six frames' brand home link, the `/developer-console` account link and the `/p/:handle` view toggle only.
+- PUBLIC-frame-brand-target: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-29 — branch agent/queue/public-frame-brand-target.
