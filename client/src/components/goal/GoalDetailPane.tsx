@@ -15,7 +15,9 @@ export type GoalDetailPaneProps = {
   dock?: ReactNode;
   /** Where the dock sits: after the reading content (default) or directly under the title/meta (first screen). */
   dockPlacement?: "start" | "end";
-  phoneBack?: { href: string; label: string };
+  /** REFER-queue-detail-back (D-35000): an optional in-place handler renders the phone back as a button;
+      without it the plain href anchor stays the fallback for panes that navigate. */
+  phoneBack?: { href: string; label: string; onBack?: () => void };
   phonePosition?: ReactNode;
   className?: string;
 };
@@ -27,10 +29,17 @@ export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, m
       {(phoneBack || phonePosition) ? (
         <div className="gdesk:hidden flex h-12 items-center gap-2 border-b border-g-hairline px-2">
           {phoneBack ? (
-            <a href={phoneBack.href} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
-              <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-              {phoneBack.label}
-            </a>
+            phoneBack.onBack ? (
+              <button type="button" onClick={phoneBack.onBack} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
+                <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+                {phoneBack.label}
+              </button>
+            ) : (
+              <a href={phoneBack.href} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
+                <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+                {phoneBack.label}
+              </a>
+            )
           ) : null}
           {phonePosition ? <span className="ml-auto pr-2">{phonePosition}</span> : null}
         </div>
