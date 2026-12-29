@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-incident-4804",
+  "title": "P0: restore Pages routing after the global path-to-regexp override broke Wrangler's generated Worker (Cloudflare 1101)",
+  "row": "QUEUE",
+  "packet": "docs/plans/DEPLOY-incident-4804.md",
+  "tier": 2,
+  "lane": "deploy-incident-4804",
+  "branch": "agent/queue/deploy-incident-4804",
+  "status": "todo",
+  "syncedTo": "D-1130",
+  "dependsOn": [],
+  "epic": "QUEUE",
+  "owns": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "scripts/pagesWorkerRouting.test.ts",
+    "docs/plans/DEPLOY-incident-4804.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fixes incident: #4804\nDeploy Web 51172558433 resolved 2928e24cf. The emitted Pages router calls match before middleware; the global override gives Wrangler 0.1.13 without match. Preserve Express's 0.1.13, restore Wrangler's declared 6.3.0, test the compiled Worker and verify the deployed web target. Check for a concurrent repair before editing. D-019, D-212, D-376, D-509, D-520."
+}

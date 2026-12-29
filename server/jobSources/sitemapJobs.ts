@@ -239,7 +239,13 @@ function postedDateOf(html: string): string | null {
     ?? /<meta[^>]+content="([^"]{4,60})"[^>]+itemprop="datePosted"[^>]*>/i.exec(html)?.[1]
     ?? "";
   const text = decodeEntities(raw).trim();
-  if (!text) return null;
+  if (!text) {
+    // JOBS-sitemap-jsonld: a TalentBrew/Radancy page (jobs.citi.com, measured 28 Dec 2026) states no itemprop meta and
+    // carries the date only in its schema.org JobPosting block as "datePosted":"2026-12-27". Read that rather than
+    // publish a posting with no date at all; a page that states neither still returns null.
+    const ld = /"datePosted"\s*:\s*"(\d{4})-(\d{2})-(\d{2})/.exec(html);
+    return ld ? `${ld[1]}-${ld[2]}-${ld[3]}` : null;
+  }
   const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(text);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const parsed = new Date(text);
@@ -285,6 +291,15 @@ function streetAddressOf(html: string): string | null {
   for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
     if (!/itemprop=["']streetAddress["']/i.test(tag)) continue;
     const place = decodeEntities(/content=["']([^"']{1,120})["']/i.exec(tag)?.[1] ?? "").trim();
+    if (place) return place;
+  }
+  // JOBS-sitemap-jsonld: the same TalentBrew/Radancy pages put the place in the JobPosting block instead of a meta tag
+  // - "addressLocality":"Mumbai" with an optional "addressRegion" - so the city is read from there. An empty
+  // streetAddress is what jobs.citi.com serves, so the meta rule above finds nothing on those pages.
+  const locality = /"addressLocality"\s*:\s*"([^"]{1,80})"/.exec(html)?.[1];
+  if (locality) {
+    const region = /"addressRegion"\s*:\s*"([^"]{1,80})"/.exec(html)?.[1];
+    const place = decodeEntities(region ? `${locality}, ${region}` : locality).trim();
     if (place) return place;
   }
   return null;
