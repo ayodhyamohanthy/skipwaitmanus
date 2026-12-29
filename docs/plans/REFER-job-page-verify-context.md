@@ -46,7 +46,7 @@
 
 ## Status
 
-- REFER-job-page-verify-context: in progress — DeepSeek V4.1 Flash · d4ed — 2026-12-29 — branch agent/queue/refer-job-page-verify-context
+- REFER-job-page-verify-context: in progress — DeepSeek V4.1 Flash · d4ed; takeover GPT-6 Astra · 9d71 — 2026-12-29 — branch agent/queue/refer-job-page-verify-context — built (dddf9eac82) and merged with main (d169a4a665); focused vitest 116/116 pass under Node 22, `pnpm check` passes; landing pending
 
 ## Sources
 
