@@ -57,4 +57,4 @@
 
 ## Status
 
-- ASK-link-checking-hint: todo — registered by CEO review (D-17100) — 2026-12-29.
+- ASK-link-checking-hint: in progress — DeepSeek V4.1 Flash · 5b2a — 2026-12-29 — branch agent/queue/ask-link-checking-hint.
