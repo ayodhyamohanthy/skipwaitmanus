@@ -336,6 +336,85 @@ async function clickPointReport(page: Page, name: string): Promise<string> {
   }, name).catch(() => "unreadable");
 }
 
+/**
+ * Why a row was not there: the difference between "not visible" and "not rendered" is the whole question when a queue
+ * link times out, and the two need different answers. Reports every anchor whose href contains the path, whether it
+ * exists at all, its box, its computed visibility and pointer-events, what the hit test finds at its centre, the fixed
+ * or sticky boxes that could be covering it, and the nearest list region's text.
+ */
+/**
+ * Whether a service worker answered the navigation, and out of which cache.
+ *
+ * The bounce has the shape of a service-worker navigation fallback: one document request for /jobs, a document born at
+ * "/", no /jobs document ever installing, /jobs' chunks requested and then dying, and the home shell with One Tap over
+ * it. This says whether that is what happened rather than leaving it as a shape: the controller at the moment of the
+ * reading, the registrations, the navigation timing's workerStart (non-zero only when a worker handled the navigation)
+ * and every cache key, with any cache entry that answers the /jobs URL.
+ */
+async function serviceWorkerReport(page: Page): Promise<string> {
+  return page.evaluate(async (jobsUrl: string) => {
+    const timing = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const worker = navigator.serviceWorker;
+    const controller = worker?.controller?.scriptURL ?? "none";
+    const registrations = worker ? await worker.getRegistrations().catch(() => []) : [];
+    const scopes = registrations.map(registration => registration.scope).slice(0, 3).join(",");
+    let cacheReport = "no cache api";
+    try {
+      const keys = await caches.keys();
+      const hits: string[] = [];
+      for (const key of keys) {
+        const cache = await caches.open(key);
+        for (const url of [jobsUrl, location.href]) {
+          const match = await cache.match(url).catch(() => undefined);
+          if (match) hits.push(`${key} answers ${new URL(match.url).pathname}`);
+        }
+      }
+      cacheReport = `caches=[${keys.join(",") || "none"}] entries=[${hits.join(" | ") || "none"}]`;
+    } catch (error) {
+      cacheReport = `cache unreadable (${(error as Error)?.message ?? error})`;
+    }
+    return `controller=${controller} registrations=${registrations.length} scopes=${scopes || "none"}`
+      + ` workerStart=${timing ? Math.round(timing.workerStart) : "no navigation entry"}`
+      + ` deliveryType=${timing?.deliveryType ?? "none"} at=${location.pathname} ${cacheReport}`;
+  }, `${ORIGIN}/jobs`).catch(() => "unreadable");
+}
+
+async function rowReport(page: Page, hrefPart: string): Promise<string> {
+  return page.evaluate((part: string) => {
+    const describe = (element: Element | null) => {
+      if (!element) return "nothing";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+      return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+    };
+    const anchors = [...document.querySelectorAll("a[href]")].filter(anchor => (anchor.getAttribute("href") ?? "").includes(part));
+    const rows = anchors.map((anchor, index) => {
+      const box = anchor.getBoundingClientRect();
+      const style = getComputedStyle(anchor as HTMLElement);
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      const hit = document.elementFromPoint(x, y);
+      return `#${index} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}`
+        + ` visibility=${style.visibility} display=${style.display} opacity=${style.opacity} pointerEvents=${style.pointerEvents}`
+        + ` hit=${describe(hit)} self=${hit === anchor || anchor.contains(hit)}`;
+    });
+    const overlays = [...document.querySelectorAll("body *")].filter(element => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return (style.position === "fixed" || style.position === "sticky") && box.width > 20 && box.height > 20;
+    }).slice(0, 4).map(element => {
+      const box = element.getBoundingClientRect();
+      return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
+    });
+    const listRegion = [...document.querySelectorAll("main,ul,ol,[role=list],[role=main]")]
+      .map(element => ({ element, box: element.getBoundingClientRect() }))
+      .filter(entry => entry.box.width > 0 && entry.box.height > 0)
+      .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+    const regionText = listRegion ? (listRegion.element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 220) : "no list region";
+    return `path=${location.pathname} anchors=${anchors.length} [${rows.join(" | ") || "none"}] overlays=[${overlays.join(" | ") || "none"}] scrollY=${Math.round(scrollY)} region="${regionText}"`;
+  }, hrefPart).catch(() => "unreadable");
+}
+
 async function signInAt(page: Page, role: "seeker" | "referrer"): Promise<void> {
   await openReviewerSignInForm(page);
   await page.getByLabel("Review account email").fill(ACCOUNTS[role].email);
@@ -614,35 +693,35 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         let pageErrors = 0;
         const onPageError = () => { pageErrors++; };
         page.on("pageerror", onPageError);
+        // What the app did to the route, recorded from inside the page and from the runner at the same time: the code
+        // read found nothing in /jobs that moves the route to "/", so the next reading has to come from the browser -
+        // a history call, a document navigation, a browser back, or a navigation this runner made.
+        const navEvidence = { started: Date.now(), events: [] as string[], documents: [] as string[] };
+        const stamp = () => `${Date.now() - navEvidence.started}ms`;
+        const onNavigated = (frame: Frame) => {
+          if (frame === page.mainFrame()) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
+        };
+        const onDocument = (request: Request) => {
+          if (request.resourceType() === "document" && Date.now() - navEvidence.started <= 3_000) {
+            navEvidence.documents.push(`${stamp()} document ${request.method()} ${request.url()}`);
+          }
+        };
+        const onDocumentFailed = (request: Request) => {
+          if (request.resourceType() === "document") {
+            navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
+          }
+        };
+        page.on("framenavigated", onNavigated);
+        page.on("request", onDocument);
+        page.on("requestfailed", onDocumentFailed);
+        await page.addInitScript(NAV_RECORDER).catch(() => {});
+        await page.evaluate(NAV_RECORDER).catch(() => {});
+        // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
+        const signedInFlag = await page.evaluate(() => {
+          try { return localStorage.getItem("sw-signed-in") ?? "absent"; } catch { return "unreadable"; }
+        }).catch(() => "unreadable");
+        measured.taken.push({ name: "jobs-filters.signed_in_flag", value: signedInFlag });
         try {
-          // What the app did to the route, recorded from inside the page and from the runner at the same time: the code
-          // read found nothing in /jobs that moves the route to "/", so the next reading has to come from the browser -
-          // a history call, a document navigation, a browser back, or a navigation this runner made.
-          const navEvidence = { started: Date.now(), events: [] as string[], documents: [] as string[] };
-          const stamp = () => `${Date.now() - navEvidence.started}ms`;
-          const onNavigated = (frame: Frame) => {
-            if (frame === page.mainFrame()) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
-          };
-          const onDocument = (request: Request) => {
-            if (request.resourceType() === "document" && Date.now() - navEvidence.started <= 3_000) {
-              navEvidence.documents.push(`${stamp()} document ${request.method()} ${request.url()}`);
-            }
-          };
-          const onDocumentFailed = (request: Request) => {
-            if (request.resourceType() === "document") {
-              navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
-            }
-          };
-          page.on("framenavigated", onNavigated);
-          page.on("request", onDocument);
-          page.on("requestfailed", onDocumentFailed);
-          await page.addInitScript(NAV_RECORDER).catch(() => {});
-          await page.evaluate(NAV_RECORDER).catch(() => {});
-          // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
-          const signedInFlag = await page.evaluate(() => {
-            try { return localStorage.getItem("sw-signed-in") ?? "absent"; } catch { return "unreadable"; }
-          }).catch(() => "unreadable");
-          measured.taken.push({ name: "jobs-filters.signed_in_flag", value: signedInFlag });
           const landing = await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
           // What the server answered for /jobs, recorded before anything else can move the page: the iOS session on run
           // 52515255685 ended up on "/" with the home page rendered, and whether that was the server, the router or a
@@ -690,9 +769,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               { name: "jobs-filters.framenavigated", value: navEvidence.events.join(" ; ").slice(0, 600) || "none" },
               { name: "jobs-filters.document_requests", value: navEvidence.documents.join(" ; ").slice(0, 600) || "none" },
             );
+            const serviceWorker = await serviceWorkerReport(page);
+            measured.taken.push({ name: "jobs-filters.service_worker", value: serviceWorker });
             const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
             if (leftTheRoute) {
-              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}]`);
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
             }
             throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
@@ -1186,8 +1267,15 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
       if (await queue.isVisible().catch(() => false)) await queue.click();
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
-      await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
-      await queued.click();
+      // QA-device-queue-row: this row has timed out three times without saying whether the link was rendered and covered
+      // or never rendered at all. The failure now carries the difference.
+      try {
+        await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
+        await queued.click();
+      } catch (error) {
+        const region = await rowReport(page, `/conversation/${requestId}`);
+        throw new Error(`${(error as Error)?.message ?? error} [queue row: ${region}]`);
+      }
       // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
       // waiting for the URL timed out on a page that had already opened the request. The conversation's own action is
       // the proof it opened; the address is then read from the page itself.
