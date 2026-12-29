@@ -92,3 +92,4 @@ values; the Appearance control's place or labels; every other `MOBILE-PWA-STANDA
 
 - MOBILE-system-dark-mode: registered by the CEO review (D-70000), 30 Dec 2026 — row
   `docs/plans/rows/70000-MOBILE-system-dark-mode.json`, `status: todo`, `syncedTo: D-70000`.
+- MOBILE-system-dark-mode: in progress — DeepSeek · 0d4e — 2026-12-30 — branch agent/queue/mobile-system-dark-mode
