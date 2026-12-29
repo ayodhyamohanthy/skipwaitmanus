@@ -520,7 +520,18 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
   // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
   // never be cached. A real asset keeps the long policy it earns.
-  if (status === 404 && url.pathname.startsWith("/assets/")) headers.set("Cache-Control", "private, no-store");
+  if (status === 404 && url.pathname.startsWith("/assets/")) {
+    headers.set("Cache-Control", "private, no-store");
+    // DEPLOY-asset-404-body (30 Dec 2026): a missing chunk answered 404 with the 130 KB app shell as its body,
+    // because the single-page app serves that document for every path. A module loader does not read a status
+    // code first: it parses the body as JavaScript, so the browser reported an export or MIME failure at a chunk
+    // the page had every right to ask for, and every miss also cost 130 KB. A missing asset is a missing file:
+    // answer it with no body. Real assets keep their long policy above; this branch is only the miss.
+    headers.delete("content-type");
+    headers.delete("content-length");
+    headers.set("Content-Type", "text/plain; charset=utf-8");
+    return new Response(null, { status: 404, statusText: "Not Found", headers });
+  }
   // skipwait.tech serves the product on its own origin: the page it renders must
   // describe .tech (canonical, og:url, structured data, alternates, internal
   // links), never the .me origin. Any other host is untouched.

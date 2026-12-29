@@ -38,6 +38,20 @@ button, a { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+/* MOBILE-press-feedback (D-34000; docs/MOBILE-PWA-STANDARD.md item 13): every tappable control gives a
+   press state on touch-down within the 100-150 ms micro-interaction budget, gone on release; disabled
+   buttons are excluded and keep their disabled look. The tap highlight stays transparent (line 36):
+   this rule is our own press state. */
+:where(button:not(:disabled):active, a:active, [role="button"]:active, [role="link"]:active),
+.sw-landing :where(button:not(:disabled):active, a:active, summary:active, [role="button"]:active, [role="link"]:active) {
+  opacity: 0.72;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled), a, [role="button"], [role="link"]),
+  .sw-landing :where(button:not(:disabled), a, summary, [role="button"], [role="link"]) {
+    transition: opacity var(--g-dur-hover) var(--g-ease-out);
+  }
+}
 /* Disabled language for legacy buttons: one solid grey state. */
 button:disabled { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
 button:disabled svg { color: #505050 !important; }
