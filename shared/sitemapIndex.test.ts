@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildSitemapIndexXml, jobPageSitemapEntries } from "./sitemap";
+import {
+  SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS, SITEMAP_PAGES_CHILD_PATH,
+  sitemapChildLocations, sitemapIndexNote, sitemapJobChildIndex,
+} from "./sitemapChildren";
 
 describe("sitemap index and job pages (D-545)", () => {
   it("builds a sitemap index from the child sitemap locations and escapes them", () => {
@@ -36,5 +40,31 @@ describe("sitemap index and job pages (D-545)", () => {
       { id: 5, title: "   " }, { id: 6, title: "Valid Role" },
     ]);
     expect(entries.map(entry => entry.loc)).toEqual(["https://skipwait.me/jobs/6-valid-role"]);
+  });
+});
+
+// JOBS-sitemap-split (D-60000): the jobs sitemap is split into child files under the index.
+// The shared list is the single source both the index and the edge handlers read.
+describe("jobs sitemap child files (JOBS-sitemap-split, D-60000)", () => {
+  it("lists the pages child and every jobs child under the index from the shared list", () => {
+    const locations = sitemapChildLocations("https://skipwait.me");
+    expect(locations.map(entry => entry.loc)).toEqual([
+      `https://skipwait.me${SITEMAP_PAGES_CHILD_PATH}`,
+      ...SITEMAP_JOB_CHILD_PATHS.map(path => `https://skipwait.me${path}`),
+    ]);
+    expect(SITEMAP_CHILD_PATHS).toEqual([SITEMAP_PAGES_CHILD_PATH, ...SITEMAP_JOB_CHILD_PATHS]);
+    expect(SITEMAP_JOB_CHILD_PATHS).toContain("/sitemap-jobs.xml");
+    expect(SITEMAP_JOB_CHILD_PATHS).toContain("/sitemap-jobs-2.xml");
+    const xml = buildSitemapIndexXml(locations, sitemapIndexNote());
+    for (const path of SITEMAP_JOB_CHILD_PATHS) expect(xml, path).toContain(`<loc>https://skipwait.me${path}</loc>`);
+    expect(xml).toContain(`<!-- live: ${sitemapIndexNote()} -->`);
+    expect(sitemapIndexNote()).toBe(`pages=${SITEMAP_PAGES_CHILD_PATH}, jobs=${SITEMAP_JOB_CHILD_PATHS.join(",")}`);
+  });
+
+  it("maps each job child path to its 0-based page and leaves the pages child unmapped", () => {
+    expect(sitemapJobChildIndex("/sitemap-jobs.xml")).toBe(0);
+    expect(sitemapJobChildIndex("/sitemap-jobs-2.xml")).toBe(1);
+    expect(sitemapJobChildIndex("/sitemap-pages.xml")).toBeUndefined();
+    expect(sitemapJobChildIndex("/sitemap-jobs-3.xml")).toBeUndefined();
   });
 });

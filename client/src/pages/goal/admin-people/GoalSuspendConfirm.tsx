@@ -4,6 +4,7 @@
 // uses for a destructive step (GoalCancelDialog precedent): the same two steps
 // and the same consequence copy the kit dialog showed, one commit.
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { GoalButton } from "@/components/goal/GoalButton";
 
 export type GoalSuspendConfirmProps = {
@@ -16,6 +17,7 @@ export type GoalSuspendConfirmProps = {
 };
 
 export function GoalSuspendConfirm({ suspended, account, busy, onConfirm, onClose }: GoalSuspendConfirmProps) {
+  useSheetBackClose(true, onClose);
   const title = suspended ? "Suspend this user?" : "Unsuspend this user?";
   const description = suspended ? `${account} will lose access immediately. You can unsuspend them at any time.` : `${account} regains access immediately.`;
   return (

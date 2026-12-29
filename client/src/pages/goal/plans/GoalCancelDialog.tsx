@@ -4,6 +4,7 @@
 // and the kit's keyboard contract (Escape closes, focus returns on close).
 // Radix dialog is already the goal primitive's engine (GoalDrawer, GoalSheet).
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { GoalButton } from "@/components/goal";
 import { kitDate } from "@/components/plans/format";
 
@@ -18,6 +19,7 @@ export type GoalCancelDialogProps = {
 };
 
 export function GoalCancelDialog({ planLabel, termEnd, step, cancelling, error, onConfirm, onClose }: GoalCancelDialogProps) {
+  useSheetBackClose(true, onClose);
   const until = termEnd ? kitDate(termEnd, false) : null;
   const keeps = `You keep ${planLabel}${until ? ` until ${until}` : " until the end of this paid cycle"}. Unused plan referral requests expire then; added referral requests stay.`;
   return (

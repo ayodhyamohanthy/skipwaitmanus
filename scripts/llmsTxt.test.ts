@@ -1034,6 +1034,27 @@ describe("llms.txt (D-443)", () => {
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
   });
 
+  it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("posting that person's own urgent role through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`POST /api/agent/v1/employer/opportunities` posts the grant owner's own urgent (`hiring_now`) role under their approved employer account and needs the `send` scope");
+      expect(line).toContain("the body is only `roleTitle` (up to 180 characters), `targetRoleUrl` (up to 2,048) and optional `location` (up to 180) and `compensation` (up to 80)");
+      expect(line).toContain("the same `readEmployerPosting` rules, D-022 posting allowance, expiry clock and `publishEmployerOpportunity` store as the person's `POST /api/employer/opportunities` apply, debiting no credits");
+      expect(line).toContain("`201` no-store `{ opportunity }`");
+      expect(line).toContain("`403 Employer access is required` for a non-employer or unapproved employer");
+      expect(line).toContain("`400` with the store's own refusal sentence");
+      expect(line).toContain("`503` when the store is unavailable");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("`403` `Posting a role needs the send scope.` without the `send` scope");
+      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    }
+  });
+
   it("documents the agent subscription-cancel route and the truthful person-only sentence (D-443, D-1097)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/subscription-cancel"));
     expect(line).toBeDefined();
@@ -1119,6 +1140,36 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is posted to LinkedIn");
     expect(line).toContain("no counts, requests or seekers appear");
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
+  it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, sharing and managing that person's own Opportunity Wall openings through the grant surface");
+    expect(acting).toContain("any live grant reads their own openings and last rules");
+    expect(acting).toContain("sharing a role, editing rules, renewing or closing needs the `send` scope");
+    expect(acting).toContain("a verified work email is required to post or manage");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/opportunities/<id>/close"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/opportunities`");
+    expect(line).toContain("`/opportunities/mine`");
+    expect(line).toContain("`/opportunities/last-rules`");
+    expect(line).toContain("`/opportunities/<id>/rules`");
+    expect(line).toContain("`/opportunities/<id>/renew`");
+    expect(line).toContain("`GET /api/agent/v1/opportunities/mine` returns the grant owner's own openings");
+    expect(line).toContain("myOpportunitiesResponseSchema");
+    expect(line).toContain("`POST /api/agent/v1/opportunities` needs the `send` scope");
+    expect(line).toContain("same fields, posting allowance, validated role link and rules check");
+    expect(line).toContain("`PUT /api/agent/v1/opportunities/<id>/rules` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/opportunities/<id>/renew` and `POST /api/agent/v1/opportunities/<id>/close` need the `send` scope");
+    expect(line).toContain("403 `opportunityWallScope`");
+    expect(line).toContain("403 `opportunityWallVerifiedOnly`");
+    expect(line).toContain("400 `opportunityWallInvalid`");
+    expect(line).toContain("404 `opportunityWallNotFound`");
+    expect(line).toContain("503 `opportunityWallUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never the role title, link, location, pay or company");
+    expect(line).toContain("never another person's openings and no new scope");
   });
 
   it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
@@ -1451,6 +1502,7 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The opportunity-wall routes cover",
       "The impact-card routes cover",
       "The follow routes cover",
       "The connected-assistants routes cover",
