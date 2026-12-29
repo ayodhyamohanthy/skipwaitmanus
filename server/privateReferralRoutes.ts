@@ -1119,7 +1119,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   app.get("/api/company-referrals/quote", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
-      if (!identity) return res.status(401).json({ error: "Sign in to see what this ask costs" });
+      if (!identity) return res.status(401).json({ error: "Sign in to see what this referral request costs" });
       const url = typeof req.query.url === "string" ? req.query.url.trim() : "";
       const catalogJobId = req.query.catalogJobId ? Number(req.query.catalogJobId) : undefined;
       const opportunityId = req.query.opportunityId ? Number(req.query.opportunityId) : undefined;
@@ -1210,7 +1210,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           return res.status(400).json({ error: "That opening is no longer available. Refresh the company page and choose again." });
         }
         if (req.body?.workItemIds !== undefined && !askWorkItemIdsSchema.safeParse(req.body.workItemIds).success) {
-          return res.status(400).json({ error: "Pin work from your showcase, or send the ask without it." });
+          return res.status(400).json({ error: "Pin work from your showcase, or send the referral request without it." });
         }
         if (req.body?.evidence !== undefined && !vouchEvidenceSendSchema.safeParse(req.body.evidence).success) {
           return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
@@ -2219,7 +2219,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not send your thank-you";
-      const isKnownClientError = /not available to you/i.test(message) || /marks the ask as hired/i.test(message) || /database unavailable/i.test(message);
+      const isKnownClientError = /not available to you/i.test(message) || /marks the referral request as hired/i.test(message) || /database unavailable/i.test(message);
       if (isKnownClientError) {
         record({ actorUserId, action: "landed.thanks_recorded", outcome: "denied", resourceType: "landed_journey" });
         res.status(/not available to you/i.test(message) ? 404 : /database unavailable/i.test(message) ? 503 : 409).json({ error: message });

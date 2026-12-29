@@ -953,6 +953,94 @@ export const agentBillingReceiptsResponseSchema = z.strictObject({ receipts: z.a
 export type AgentBillingReceiptsResponse = z.infer<typeof agentBillingReceiptsResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer account as the agent route
+ * returns it — the same account the person's `GET /api/employer/account` answers (id, company name,
+ * billing email, unlock credits, monthly budget, approval status and decision note), never another
+ * account's row, the internal debt, user id or review fields.
+ */
+export const AGENT_EMPLOYER_APPROVAL_STATUSES = ["pending", "approved", "rejected", "suspended", "revoked"] as const;
+export const agentEmployerAccountSchema = z.strictObject({
+  id: z.number().int().positive(),
+  companyName: z.string().min(1).max(160),
+  billingEmail: z.string().min(1).max(320),
+  credits: z.number().int().min(0),
+  budgetMonthlyUsdCents: z.number().int().min(0),
+  approvalStatus: z.enum(AGENT_EMPLOYER_APPROVAL_STATUSES).optional(),
+  decisionNote: z.string().max(500).nullable().optional(),
+});
+export type AgentEmployerAccount = z.infer<typeof agentEmployerAccountSchema>;
+export const agentEmployerAccountResponseSchema = z.strictObject({ account: agentEmployerAccountSchema.nullable() });
+export type AgentEmployerAccountResponse = z.infer<typeof agentEmployerAccountResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own anonymized talent list as the agent
+ * route returns it — the same rows the person's `GET /api/employer/talent` answers (displayRef,
+ * headline, location, skills, isUnlocked), never a seeker user id, name, email, resume or consent row.
+ */
+export const agentEmployerTalentRowSchema = z.strictObject({
+  displayRef: z.string().min(1),
+  headline: z.string().nullable(),
+  location: z.string().nullable(),
+  skills: z.array(z.string()),
+  isUnlocked: z.boolean(),
+});
+export type AgentEmployerTalentRow = z.infer<typeof agentEmployerTalentRowSchema>;
+export const agentEmployerTalentResponseSchema = z.strictObject({ talent: z.array(agentEmployerTalentRowSchema) });
+export type AgentEmployerTalentResponse = z.infer<typeof agentEmployerTalentResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
+ * returns them — the same rows the person's `GET /api/employer/opportunities` answers (dates ISO
+ * strings), never another owner's rows.
+ */
+export const agentEmployerOpportunitySchema = z.strictObject({
+  id: z.number().int().positive(),
+  companyDomain: z.string().min(1),
+  kind: z.string().min(1),
+  roleTitle: z.string().min(1),
+  location: z.string().nullable(),
+  compensation: z.string().nullable(),
+  isActive: z.boolean(),
+  sponsoredTier: z.string().nullable(),
+  sponsoredUntil: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  isSponsored: z.boolean(),
+});
+export type AgentEmployerOpportunity = z.infer<typeof agentEmployerOpportunitySchema>;
+export const agentEmployerOpportunitiesResponseSchema = z.strictObject({ opportunities: z.array(agentEmployerOpportunitySchema) });
+export type AgentEmployerOpportunitiesResponse = z.infer<typeof agentEmployerOpportunitiesResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
+ * route returns it — the same rows `listEmployerSpendHistory` returns for the person's
+ * `GET /api/employer/spend-history` (kind-specific fields and ISO dates), never another account's rows.
+ */
+export const agentEmployerSpendRowSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("profile_unlock"),
+    creditsSpent: z.number().int().min(0),
+    displayRef: z.string().min(1),
+    createdAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    kind: z.literal("sponsorship"),
+    creditsSpent: z.number().int().min(0),
+    opportunityId: z.number().int().positive().nullable(),
+    tier: z.string().min(1),
+    createdAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    kind: z.literal("credit_purchase"),
+    creditsAdded: z.number().int().min(0),
+    pack: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  }),
+]);
+export type AgentEmployerSpendRow = z.infer<typeof agentEmployerSpendRowSchema>;
+export const agentEmployerSpendResponseSchema = z.strictObject({ spend: z.array(agentEmployerSpendRowSchema) });
+export type AgentEmployerSpendResponse = z.infer<typeof agentEmployerSpendResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-privacy-requests: the grant owner's own privacy requests as the agent route
  * lists them — the same rows the person's GET /api/privacy/requests answers (dates ISO strings),
  * never another account's request, requester name, email or reviewer id.
@@ -1429,6 +1517,12 @@ export const AGENT_ERROR = {
   assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
   pushSubscriptionOffInvalid: "Check the notification settings and try again",
+  /** D-443 (2), AGENT-ACT-employer-tools: reading the talent list, opportunities or spend history needs an approved employer account. */
+  employerAccessRequired: "Employer access is required",
+  /** D-443 (2), AGENT-ACT-employer-tools: the employer read store is unavailable right now. */
+  employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
+  employerToolsQuery: "Use only a query and location, up to 120 characters each.",
 } as const;
 
 /**

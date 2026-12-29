@@ -3,7 +3,7 @@
   "title": "55 Ashby company pages say 'No jobs were returned by these checked careers sources.' while the catalog holds their jobs: each Ashby board's jobs apply on jobs.ashbyhq.com/<OrgName>/<uuid> in the org's display case while boardUrlsFor uses the lowercase token and withinBoard compares apply.pathname case-sensitively (server/companySeoSources.ts:159,178-181; shared/companySeo.ts:208-218) — compare the Ashby org path case-insensitively in both and add red-first pins (D-15000, D-1279, D-430, D-153, D-437, D-434, D-200, D-085)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-15000",
   "dependsOn": [],
   "epic": "ROADMAP",

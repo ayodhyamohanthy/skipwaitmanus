@@ -169,6 +169,11 @@ import {
   agentBillingReceiptSchema,
   agentBillingReceiptsResponseSchema,
   type AgentBillingReceipt,
+  agentEmployerAccountResponseSchema,
+  type AgentEmployerAccount,
+  agentEmployerTalentResponseSchema,
+  agentEmployerOpportunitiesResponseSchema,
+  agentEmployerSpendResponseSchema,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
   type AgentPrivacyRequest,
@@ -1026,6 +1031,22 @@ export type SeekerAgentRouteDeps = {
     list: (userId: number) => Promise<Awaited<ReturnType<typeof listMyPaymentReceipts>>>;
   };
   /**
+   * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer account, anonymized talent
+   * list, opportunities and spend history through the same owner-scoped store functions the
+   * person's `/api/employer/*` read routes call (`getEmployerAccount`,
+   * `listAnonymizedSeekerProfiles`, `listEmployerOpportunities`, `listEmployerSpendHistory`,
+   * `isEmployer`), always on the grant owner's user id. Read-only; unlocking a profile, buying
+   * unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS
+   * connections stay person-only. Optional so an older caller answers 503 until wired.
+   */
+  employerTools?: {
+    account: (userId: number) => Promise<AgentEmployerAccountSourceRow | undefined>;
+    talent: (userId: number, input: { query?: string; location?: string }) => Promise<AgentEmployerTalentSourceRow[]>;
+    opportunities: (userId: number) => Promise<AgentEmployerOpportunitySourceRow[]>;
+    spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
+    isEmployer: (userId: number) => Promise<boolean>;
+  };
+  /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
    * the same two-sided scoring service, canonical person, bands and checks the person's own
    * `/api/trust/score-summary` route uses, always on the grant owner's user id. Optional so an
@@ -1230,6 +1251,44 @@ export type AgentCreditsSummaryRow = {
   cardValidated: boolean;
   freeCreditsLocked: boolean;
 };
+
+/** D-443 (2), AGENT-ACT-employer-tools: the store row shape the employer account read maps. */
+export type AgentEmployerAccountSourceRow = {
+  id: number;
+  companyName: string;
+  billingEmail: string;
+  credits: number;
+  budgetMonthlyUsdCents: number;
+  approvalStatus?: AgentEmployerAccount["approvalStatus"];
+  decisionNote?: string | null;
+};
+/** D-443 (2), AGENT-ACT-employer-tools: the anonymized talent row the person's route returns. */
+export type AgentEmployerTalentSourceRow = {
+  displayRef: string;
+  headline: string | null;
+  location: string | null;
+  skills: string[];
+  isUnlocked: boolean;
+};
+/** D-443 (2), AGENT-ACT-employer-tools: the opportunity row shape the employer read maps. */
+export type AgentEmployerOpportunitySourceRow = {
+  id: number;
+  companyDomain: string;
+  kind: string;
+  roleTitle: string;
+  location: string | null;
+  compensation: string | null;
+  isActive: boolean;
+  sponsoredTier: string | null;
+  sponsoredUntil: Date | string | null;
+  createdAt: Date | string;
+  isSponsored: boolean;
+};
+/** D-443 (2), AGENT-ACT-employer-tools: the spend-history rows `listEmployerSpendHistory` returns. */
+export type AgentEmployerSpendSourceRow =
+  | { kind: "profile_unlock"; creditsSpent: number; displayRef: string; createdAt: Date | string }
+  | { kind: "sponsorship"; creditsSpent: number; opportunityId: number | null; tier: string; createdAt: Date | string }
+  | { kind: "credit_purchase"; creditsAdded: number; pack: string | null; createdAt: Date | string };
 
 /**
  * D-443 (2), D-858: a typed refusal from the verified-employers dep (deliverable domain,
@@ -1725,9 +1784,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
         return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
       }
-      if (/marks the ask as hired/i.test(message)) {
+      if (/marks the referral request as hired/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the ask as hired" });
+        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the referral request as hired" });
       }
       return unavailable();
     }
@@ -6766,6 +6825,155 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-employer-tools (D-443 (2)): the grant owner's own employer account, anonymized ----
+  // talent list, opportunities and spend history — the same owner-scoped store functions the person's
+  // /api/employer/* read routes call. Read-only, any live grant; talent, opportunities and spend
+  // history are employer-only (403 Employer access is required for a non-employer), the account read
+  // answers { account: null } when the person has no employer account. Unlocking a profile, buying
+  // unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS
+  // connections stay person-only. The audit detail carries only the outcome — never a company name,
+  // billing email, talent row, opportunity title or spend amount.
+  const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
+    const out: { query?: string; location?: string } = {};
+    for (const key of Object.keys(query)) {
+      if (key !== "query" && key !== "location") return undefined;
+      const value = query[key];
+      if (typeof value !== "string") return undefined;
+      if (key === "query") out.query = value.slice(0, 120);
+      else out.location = value.slice(0, 120);
+    }
+    return out;
+  };
+  const employerAccountView = (row: AgentEmployerAccountSourceRow): AgentEmployerAccount => ({
+    id: row.id,
+    companyName: row.companyName,
+    billingEmail: row.billingEmail,
+    credits: row.credits,
+    budgetMonthlyUsdCents: row.budgetMonthlyUsdCents,
+    ...(row.approvalStatus !== undefined ? { approvalStatus: row.approvalStatus } : {}),
+    ...(row.decisionNote !== undefined ? { decisionNote: row.decisionNote } : {}),
+  });
+  const employerOpportunityView = (row: AgentEmployerOpportunitySourceRow) => ({
+    id: row.id,
+    companyDomain: row.companyDomain,
+    kind: row.kind,
+    roleTitle: row.roleTitle,
+    location: row.location,
+    compensation: row.compensation,
+    isActive: row.isActive,
+    sponsoredTier: row.sponsoredTier,
+    sponsoredUntil: isoOf(row.sponsoredUntil),
+    createdAt: isoOf(row.createdAt) ?? "",
+    isSponsored: row.isSponsored,
+  });
+  const employerSpendView = (row: AgentEmployerSpendSourceRow) => {
+    if (row.kind === "profile_unlock") {
+      return { kind: row.kind, creditsSpent: row.creditsSpent, displayRef: row.displayRef, createdAt: isoOf(row.createdAt) ?? "" };
+    }
+    if (row.kind === "sponsorship") {
+      return { kind: row.kind, creditsSpent: row.creditsSpent, opportunityId: row.opportunityId, tier: row.tier, createdAt: isoOf(row.createdAt) ?? "" };
+    }
+    return { kind: row.kind, creditsAdded: row.creditsAdded, pack: row.pack, createdAt: isoOf(row.createdAt) ?? "" };
+  };
+
+  app.get("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_account_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.employerTools) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+    try {
+      const account = await deps.employerTools.account(grant.userId);
+      const view = agentEmployerAccountResponseSchema.parse({ account: account ? employerAccountView(account) : null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/employer/talent", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_talent_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const filters = employerToolsQueryOf(req.query);
+    if (!filters) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerToolsQuery });
+    }
+    if (!deps.employerTools) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+    try {
+      if (!(await deps.employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+      const talent = await deps.employerTools.talent(grant.userId, filters);
+      const view = agentEmployerTalentResponseSchema.parse({ talent });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_opportunities_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.employerTools) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+    try {
+      if (!(await deps.employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+      const opportunities = await deps.employerTools.opportunities(grant.userId);
+      const view = agentEmployerOpportunitiesResponseSchema.parse({ opportunities: opportunities.map(employerOpportunityView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  app.get("/api/agent/v1/employer/spend-history", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_spend_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.employerTools) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+    try {
+      if (!(await deps.employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+      const spend = await deps.employerTools.spendHistory(grant.userId);
+      const view = agentEmployerSpendResponseSchema.parse({ spend: spend.map(employerSpendView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
     }
   });
 

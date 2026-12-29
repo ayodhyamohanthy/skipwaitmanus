@@ -618,7 +618,7 @@ export async function provisionWorkEmailIdentity(emailInput: string) {
     await tx.insert(users).values({ openId, name: current[0]?.name ?? email.split("@")[0], email, loginMethod: "otp_work_email", lastSignedIn: new Date(), role }).onDuplicateKeyUpdate({ set: { email, loginMethod: "otp_work_email", lastSignedIn: new Date(), role } });
     const account = (await tx.select().from(users).where(eq(users.openId, openId)).limit(1))[0];
     if (!account) throw new Error("Work email account could not be provisioned");
-    await tx.insert(profiles).values({ userId: account.id, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
+    await tx.insert(profiles).values({ userId: account.id, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true } });
     return account;
   });
 }
@@ -2421,7 +2421,7 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     }
     const consumed = await tx.update(workEmailOtpReceipts).set({ usedAt: new Date() }).where(and(eq(workEmailOtpReceipts.id, receipt.id), isNull(workEmailOtpReceipts.usedAt)));
     if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("OTP_RECEIPT_USED");
-    await tx.insert(profiles).values({ userId: input.userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
+    await tx.insert(profiles).values({ userId: input.userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true } });
     let reward: { rewarded: boolean; tokenCount?: number; reason?: string } = { rewarded: false };
     let inviteCompleted = false;
     const inviteCode = input.inviteCode?.trim();
@@ -6078,7 +6078,7 @@ export async function recordLandedJourney(userId: number, input: LandedJourneyRe
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const ask = (await db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, input.referralRequestId)).limit(1))[0];
   if (!ask || ask.jobSeekerId !== userId) throw new Error("This thank-you is not available to you");
-  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the ask as hired");
+  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the referral request as hired");
   const message = input.message?.trim().slice(0, THANK_YOU_MAX_LENGTH);
   const now = new Date();
   // Create-if-absent without throwing when a second submit wins the unique index.

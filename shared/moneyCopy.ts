@@ -24,7 +24,7 @@ export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
  * so they cannot drift from the deployed switches. No price is stated here
  * (D-219: prices stay in shared/planFamily.ts and are owner-reserved).
  */
-/** D-219 (3), D-079: the free allowance; the card condition is off in production. */
+/** D-219 (3), D-079: the free allowance; the card condition is on in production (FREE_CREDITS_REQUIRE_CARD_VALIDATION "true" in wrangler.jsonc). */
 export const FREE_ALLOWANCE_LINE = `${FREE_REFERRALS_PER_MONTH} free referrals a month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : ""}; no carry-forward.`;
 /** The same fact as the /plans introduction words it. */
 export const FREE_ALLOWANCE_EVERY_MONTH = `${FREE_REFERRALS_PER_MONTH} free referrals every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}`;
