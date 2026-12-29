@@ -31,6 +31,14 @@ describe("a missing built asset answers a missing file, not the app shell", () =
     expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
   });
 
+  it("drops the HTML body of a 404 under /brand/ too", async () => {
+    const next = nextWith(404, SHELL, "text/html; charset=utf-8");
+    const response = await onRequest({ request: new Request("https://skipwait.me/brand/icon-192.png"), next });
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  });
+
   it("leaves a 404 for a page route alone, so the app can render its own not-found", async () => {
     const next = nextWith(404, SHELL, "text/html; charset=utf-8");
     const response = await onRequest({ request: new Request("https://skipwait.me/not-a-route"), next });
