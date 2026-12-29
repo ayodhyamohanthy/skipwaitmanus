@@ -1,6 +1,6 @@
 # FLAGS-stale-comments: 17 files still tell readers released switches are off
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-20000.md) · `agent/queue/flags-stale-comments` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-22000.md) · `agent/queue/flags-stale-comments` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A session or the owner reading the source of a released final-version feature is told it is dark — "off in production", "stays false until release", "off until QA", "no env value enables it" — while `wrangler.jsonc` and `.github/workflows/deploy-pages.yml` resolve the switch on. Two files even contradict their own constant two lines below.
 
@@ -60,8 +60,8 @@
 ## Sources
 
 - Code and config on origin/main `da417ab1fb`: the 20 sites at `shared/planFamily.ts:93-100,102`; `shared/moneyCopy.ts:27-28`; `server/_core/index.ts:290,360,418,438`; `server/boardDiscovery.ts:502`; `shared/boardDiscovery.ts:10`; `server/jobDescriptionRoutes.ts:4`; `shared/jobDescription.ts:6`; `server/jobExplorerRoutes.ts:1`; `shared/jobsResults.ts:18`; `client/src/components/auth/DeviceAutoPrompt.tsx:18`; `shared/deviceAutoPrompt.ts:4`; `client/src/components/requests/PreAcceptQuestionPanel.tsx:4-5`; `shared/preAcceptQuestion.ts:7`; `shared/companyResponseSignal.ts:1`; `server/companyDirectoryRoutes.ts:64`; `shared/shareWinCard.ts:1`; `server/agentPaymentGrants.ts:690`; `server/agentSendApproval.ts:52`; `client/src/pages/goal/agents/AgentSpendGrantControls.tsx:44`; `server/atsReferralProof.ts:3-4`; `shared/atsReferralProof.ts:7`; `client/src/pages/conversation/ChatMoneyGuard.tsx:3-4`; `shared/chatMoneyGuard.ts:3`; `server/_core/passkeyLogin.ts:12,33-36`; `wrangler.jsonc:87,111,114-121,123,128,147`; `.github/workflows/deploy-pages.yml:172,174,180,184-185,191,192-193`; `shared/requestSharing.ts:4`; `src/worker.ts:18`.
-- Related decisions and rows: D-20000, D-12100, D-1505, D-1259, D-497, D-481, D-153, D-437, D-434, D-200, D-085, D-515; row FLAGS-report-defaults.
+- Related decisions and rows: D-22000, D-12100, D-1505, D-1259, D-497, D-481, D-153, D-437, D-434, D-200, D-085, D-515; row FLAGS-report-defaults.
 
 ## Status
 
-- FLAGS-stale-comments: registered — DeepSeek V4.1 Flash · 439e — 2026-12-29 — branch docs/ceo-review-flags-stale-comments-20261229; decision D-20000.
+- FLAGS-stale-comments: registered — DeepSeek V4.1 Flash · 439e — 2026-12-29 — branch docs/ceo-review-flags-stale-comments-20261229; decision D-22000.

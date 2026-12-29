@@ -1028,7 +1028,7 @@ row or a recorded deliberate-off decision**. No new switch was added and no new 
   `ATS_RECEIPT_PROOF_ENABLED` (`shared/atsReferralProof.ts:7`), `RESUME_AUTOFILL_ENABLED`
   (`shared/resumeAutofill.ts:6`) and `PRE_ACCEPT_QUESTION_ENABLED` (`shared/preAcceptQuestion.ts:7`) (all `= true`).
 
-### 5.28 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 157 commits after §5.26; 20 stale switch-state comments (D-481, D-20000)
+### 5.28 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 157 commits after §5.26; 20 stale switch-state comments (D-481, D-22000)
 
 Recounted on main `da417ab1fb`, 157 commits after §5.26's `0a090fef7e` (22 after §5.27's `2d2317cc28`), over the same
 switch set as §5.11–§5.27 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
@@ -1069,6 +1069,6 @@ finishing-row statuses are unchanged from §5.27.
     `shared/chatMoneyGuard.ts:3`) and `server/_core/passkeyLogin.ts:12` (`PASSKEY_SIGNIN_ENABLED = true` at `:36`).
 - **Same class as the flag reader.** `shared/flagReport.ts:4-6` records that two readers were misled by a comment that
   restated deployment config; D-12100 and D-1505 corrected the related notes. These comments were not covered.
-- **Ruling.** Register Tier 2 row `FLAGS-stale-comments` (D-20000, row 20000, todo) to correct the 20 comment sites to
+- **Ruling.** Register Tier 2 row `FLAGS-stale-comments` (D-22000, row 22000, todo) to correct the 20 comment sites to
   the live switch values, comment-only, with no runtime, switch, config, test contract, money, login, identity,
   privacy, legal or ranking change.
