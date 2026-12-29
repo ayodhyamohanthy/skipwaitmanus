@@ -14,7 +14,7 @@
 // Every step asserts the page rendered and the journey reached its end state. The first break takes a screenshot,
 // attaches it to the test and fails - the run never carries on to a later step that would only report noise.
 import { expect } from "playwright/test";
-import type { Page, TestInfo } from "playwright/test";
+import type { Frame, Page, Request, TestInfo } from "playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -507,6 +507,49 @@ async function isolatedAccessRead(page: Page): Promise<Measurement[]> {
 }
 
 /**
+ * The route recorder, installed into every document this step touches and into the one it navigates to.
+ *
+ * The WebKit lane read all 34 preloaded chunks and found nothing in the /jobs page that produces a document at "/",
+ * and the cancelled imports rule out an unmount. That leaves a browser-level return to the previous history entry, or a
+ * navigation the harness made. This says which: every history call, every popstate, and a pagehide snapshot carrying the
+ * navigation type ("navigate", "reload", "back_forward") and the history length. sessionStorage survives a same-origin
+ * navigation, so the record written by the /jobs document is still readable from the home document afterwards.
+ */
+const NAV_LOG_KEY = "sw-nav-log";
+const NAV_RECORDER = () => {
+  const KEY = "sw-nav-log";
+  const target = window as unknown as { __swNavRecorder?: boolean };
+  if (target.__swNavRecorder) return;
+  target.__swNavRecorder = true;
+  const write = (entry: Record<string, unknown>) => {
+    try {
+      const prior = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Record<string, unknown>[];
+      prior.push({ ms: Math.round(performance.now()), ...entry });
+      sessionStorage.setItem(KEY, JSON.stringify(prior.slice(-40)));
+    } catch {
+      /* a recorder that cannot write never hides the failure it was installed for */
+    }
+  };
+  const navigation = () => {
+    const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    return entry?.type ?? "none";
+  };
+  const snapshot = (event: string) => write({ event, path: location.pathname, navType: navigation(), historyLength: history.length });
+  for (const name of ["pushState", "replaceState", "back", "go"] as const) {
+    const original = (history as unknown as Record<string, unknown>)[name];
+    if (typeof original !== "function") continue;
+    (history as unknown as Record<string, unknown>)[name] = function (this: History, ...args: unknown[]) {
+      write({ call: `history.${name}`, args: args.map(value => String(value).slice(0, 40)), at: location.pathname });
+      return (original as (...rest: unknown[]) => unknown).apply(this, args);
+    };
+  }
+  addEventListener("pagehide", () => snapshot("pagehide"));
+  addEventListener("popstate", () => snapshot("popstate"));
+  addEventListener("unload", () => snapshot("unload"));
+  snapshot("installed");
+};
+
+/**
  * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
  * verdict and the report; this function owns only the journey.
  */
@@ -572,6 +615,34 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const onPageError = () => { pageErrors++; };
         page.on("pageerror", onPageError);
         try {
+          // What the app did to the route, recorded from inside the page and from the runner at the same time: the code
+          // read found nothing in /jobs that moves the route to "/", so the next reading has to come from the browser -
+          // a history call, a document navigation, a browser back, or a navigation this runner made.
+          const navEvidence = { started: Date.now(), events: [] as string[], documents: [] as string[] };
+          const stamp = () => `${Date.now() - navEvidence.started}ms`;
+          const onNavigated = (frame: Frame) => {
+            if (frame === page.mainFrame()) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
+          };
+          const onDocument = (request: Request) => {
+            if (request.resourceType() === "document" && Date.now() - navEvidence.started <= 3_000) {
+              navEvidence.documents.push(`${stamp()} document ${request.method()} ${request.url()}`);
+            }
+          };
+          const onDocumentFailed = (request: Request) => {
+            if (request.resourceType() === "document") {
+              navEvidence.documents.push(`${stamp()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
+            }
+          };
+          page.on("framenavigated", onNavigated);
+          page.on("request", onDocument);
+          page.on("requestfailed", onDocumentFailed);
+          await page.addInitScript(NAV_RECORDER).catch(() => {});
+          await page.evaluate(NAV_RECORDER).catch(() => {});
+          // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
+          const signedInFlag = await page.evaluate(() => {
+            try { return localStorage.getItem("sw-signed-in") ?? "absent"; } catch { return "unreadable"; }
+          }).catch(() => "unreadable");
+          measured.taken.push({ name: "jobs-filters.signed_in_flag", value: signedInFlag });
           const landing = await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
           // What the server answered for /jobs, recorded before anything else can move the page: the iOS session on run
           // 52515255685 ended up on "/" with the home page rendered, and whether that was the server, the router or a
@@ -611,9 +682,17 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             // boot with the home hero and the Google sign-in sheet), and it is not a deploy regression. The step still
             // fails - an iOS reading does not exist while it lasts - but the line says which of the two it is, so a
             // post-deploy run is not read as a bad deploy.
+            const navLog = await page.evaluate(key => {
+              try { return sessionStorage.getItem(key) ?? "[]"; } catch { return "unreadable"; }
+            }, NAV_LOG_KEY).catch(() => "unreadable");
+            measured.taken.push(
+              { name: "jobs-filters.nav_log", value: navLog.slice(0, 900) },
+              { name: "jobs-filters.framenavigated", value: navEvidence.events.join(" ; ").slice(0, 600) || "none" },
+              { name: "jobs-filters.document_requests", value: navEvidence.documents.join(" ; ").slice(0, 600) || "none" },
+            );
             const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
             if (leftTheRoute) {
-              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The page had ${JSON.stringify(candidates.slice(0, 12))}`);
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}]`);
             }
             throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
@@ -747,6 +826,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           if (problems.length) throw new Error(`jobs filters sheet: ${problems.join("; ")}`);
         } finally {
           page.off("pageerror", onPageError);
+          page.off("framenavigated", onNavigated);
+          page.off("request", onDocument);
+          page.off("requestfailed", onDocumentFailed);
         }
       });
     }
