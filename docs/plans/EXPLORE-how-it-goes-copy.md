@@ -48,4 +48,4 @@
 
 ## Status
 
-- EXPLORE-how-it-goes-copy: in progress — DeepSeek V4.1 Flash 1214 · 79a2 — 2026-12-29 — branch agent/queue/explore-how-it-goes-copy
+- EXPLORE-how-it-goes-copy: done — 603acee210 — DeepSeek V4.1 Flash 1214 · 79a2 — 2026-12-29 — branch agent/queue/explore-how-it-goes-copy. Built: `Explore.tsx` How-it-goes step 1 now reads "Search a job title, a company or paste a job link" / "One box takes any of the three, and the results say whether a verified employee is at the company yet."; steps 2 and 3 unchanged. Tests red-first in `explore.test.tsx` (2 failed on the old copy, then 93/93 pass); `pnpm check`, design-token audit, `pnpm build` and scope-check pass; required CI on the exact head to run; live readback at 390x844, 320x568 and 1280x900 pending deploy (evidence in the landed report, D-520 (4)).
