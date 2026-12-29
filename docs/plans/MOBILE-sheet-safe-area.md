@@ -73,3 +73,4 @@ Sheets that already pad by the inset, centred modals (`GoalFeedbackModal`, `Goal
 
 - MOBILE-sheet-safe-area: registered by the CEO review (D-42000), 30 Dec 2026 — row
   `docs/plans/rows/42000-MOBILE-sheet-safe-area.json`, `status: todo`, `syncedTo: D-42000`.
+- MOBILE-sheet-safe-area: in progress — DeepSeek · 45000 — 2026-12-30 — branch agent/queue/mobile-sheet-safe-area.
