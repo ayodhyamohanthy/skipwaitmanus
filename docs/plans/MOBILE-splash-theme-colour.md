@@ -79,5 +79,4 @@ Rules:
 
 ## Status
 
-- MOBILE-splash-theme-colour: registered by the CEO review (D-17000), 29 Dec 2026 — row
-  `docs/plans/rows/17000-MOBILE-splash-theme-colour.json`, `status: todo`, `syncedTo: D-17000`.
+- MOBILE-splash-theme-colour: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7723 — 2026-12-29 — branch agent/queue/mobile-splash-theme-colour
