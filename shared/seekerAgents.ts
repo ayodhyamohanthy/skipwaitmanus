@@ -1337,6 +1337,12 @@ export const AGENT_ERROR = {
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): changing the person's "Let verified employees find me" visibility needs the `send` scope. */
+  referrerSearchVisibilityScope: "This agent cannot change who can find you",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the same idempotency key was already used for different visibility settings. */
+  referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
+  /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
+  referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
