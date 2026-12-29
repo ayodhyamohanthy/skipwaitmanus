@@ -85,3 +85,4 @@ page bound, and every other `JOBS-*` or SEO row.
 
 - JOBS-sitemap-split: registered by the CEO review (D-60000), 30 Dec 2026 — row
   `docs/plans/rows/60000-JOBS-sitemap-split.json`, `status: todo`, `syncedTo: D-60000`.
+- JOBS-sitemap-split: in progress — DeepSeek · 471b — 2026-12-30 — branch agent/queue/jobs-sitemap-split.
