@@ -74,3 +74,4 @@ Sheets that already pad by the inset, centred modals (`GoalFeedbackModal`, `Goal
 - MOBILE-sheet-safe-area: registered by the CEO review (D-42000), 30 Dec 2026 — row
   `docs/plans/rows/42000-MOBILE-sheet-safe-area.json`, `status: todo`, `syncedTo: D-42000`.
 - MOBILE-sheet-safe-area: in progress — DeepSeek · 45000 — 2026-12-30 — branch agent/queue/mobile-sheet-safe-area.
+- MOBILE-sheet-safe-area: verification re-sync — DeepSeek · 8412 — 2026-12-30 — PR #6944 (merge 7d080aa48d, head 555541c49f, all checks green) verified: the six sheets carry `pb-[max(1.25rem,env(safe-area-inset-bottom))]`, the pins fail 6/6 at pre-change 646dbb4478 and pass 6/6 at head, focused suites 69/69 passed; live readback UNVERIFIED — skipwait.me serves 508e36cb (PR #6918), not a descendant of 7d080aa48d (Deploy API resolve-target fails with no green main journey evidence); row stays todo on carrier agent/queue/mobile-sheet-safe-area-20261230 for the live check only, nothing to rebuild.
