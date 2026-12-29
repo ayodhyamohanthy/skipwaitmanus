@@ -1,6 +1,6 @@
 # SEARCH-try-chip-wipro-refused: the first `Try:` preset on `/explore` and the landing bar is Wipro, whose careers site SkipWait refuses to read
 
-**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-19000.md) · `agent/queue/search-try-chip-wipro-refused` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 29 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-21000.md) · `agent/queue/search-try-chip-wipro-refused` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A new seeker on `/explore`, or one who types in the landing bar, sees `Try: Wipro | Stripe | Engineer in Bengaluru | Remote roles`. Clicking the first suggested example, `Wipro`, lands on `/explore?location=India&q=Wipro`, which answers "No matching jobs in India yet." — every time, because Wipro's careers site is refused on Wipro's own terms (D-1211), so its jobs can never be listed.
 
@@ -45,4 +45,4 @@
 
 ## Status
 
-- SEARCH-try-chip-wipro-refused: registered — CEO review (D-19000) — 29 Dec 2026.
+- SEARCH-try-chip-wipro-refused: registered — CEO review (D-21000) — 29 Dec 2026.
