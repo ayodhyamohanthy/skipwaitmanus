@@ -6088,7 +6088,7 @@ export async function recordLandedJourney(userId: number, input: LandedJourneyRe
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const ask = (await db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, input.referralRequestId)).limit(1))[0];
   if (!ask || ask.jobSeekerId !== userId) throw new Error("This thank-you is not available to you");
-  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the ask as hired");
+  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the referral request as hired");
   const message = input.message?.trim().slice(0, THANK_YOU_MAX_LENGTH);
   const now = new Date();
   // Create-if-absent without throwing when a second submit wins the unique index.
