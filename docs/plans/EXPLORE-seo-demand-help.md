@@ -1,6 +1,6 @@
 # EXPLORE-seo-demand-help: on a company page with an SEO document the public demand line has no "Verify your work email to help." link
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-71000.md) · `agent/queue/explore-seo-demand-help` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-81000.md) · `agent/queue/explore-seo-demand-help` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** Someone at Sigmoid (the one company on the public demand list today) opens `/explore/sigmoid` and reads "A few people are asking for a referral at Sigmoid." There is no "Work at Sigmoid? Verify your work email to help." link beside that sentence. The line that tells an employee their colleagues are waiting for a referrer has no action attached to it; the page's only verify links are the generic "Work at Sigmoid? Verify your work email" lines elsewhere, and the demand line records no `demand_help_clicked` event.
 
@@ -41,8 +41,8 @@
 - Code on origin/main `9730dee86e`: `client/src/pages/ExploreCompany.tsx:266,328,246,287`; `client/src/components/demand/CompanyDemandLine.tsx:22-37,39-50`; `shared/companyDemand.ts:187-189`; `shared/companySeo.ts:10,435-438`; `shared/companySeoHtml.ts:44-48,132,141`; `client/src/pages/explore/CompanySeoDirectory.tsx:36-47`; `client/src/lib/clarity.ts:92`.
 - Tests: `client/src/pages/explore.demandMount.test.tsx:45-47`; `client/src/pages/companySeo.test.tsx:26`.
 - Live read, 30 Dec 2026 (web/API `508e36cb775b568aa1f4b8fca5e9971ddfae661c`): `GET /api/company-demand` → Sigmoid `few`; `GET /api/company-seo/directory/sigmoid?version=1&kind=directory&slug=sigmoid` → `state: ready`, `presence: none`, `demand: {"state":"few"}`; hydrated `/explore/sigmoid` 390×844 → `[data-testid="company-demand-line"]` 0, `[data-testid="demand-help-line"]` 0, sentence present, two generic verify links `/refer`; SSR `/explore/sigmoid` (73,977 bytes) → bare `<p data-company-seo-demand>`, invitation aside at byte 66,324.
-- Related rows and decisions: D-71000, D-064, D-086, D-940, D-153, D-437, D-434, D-200, D-085, D-515; `D-086.ui`, `D-086.mount`, `REFER-company-verify-link`, `D-43000`; commits `ff2ac58795` (added the `seoDocument ? demand ? <p> … : CompanyDemandLine` branch), `266a14ef77` (flipped `COMPANY_SEO_ENABLED`).
+- Related rows and decisions: D-81000, D-064, D-086, D-940, D-153, D-437, D-434, D-200, D-085, D-515; `D-086.ui`, `D-086.mount`, `REFER-company-verify-link`, `D-43000`; commits `ff2ac58795` (added the `seoDocument ? demand ? <p> … : CompanyDemandLine` branch), `266a14ef77` (flipped `COMPANY_SEO_ENABLED`).
 
 ## Status
 
-- EXPLORE-seo-demand-help: todo — registered by the CEO review D-71000; no implementation yet.
+- EXPLORE-seo-demand-help: todo — registered by the CEO review D-81000; no implementation yet.
