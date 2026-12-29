@@ -1485,8 +1485,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     if (access) mark?.("directory", performance.now() - directoryStarted);
     return {
       verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null,
-      // D-31000: the server's freshness verdict rides both /access and the home bundle; unverified answers omit it.
-      ...(access ? { reverifyRequired: access.reverifyRequired === true } : {}),
+      // D-31000: the server's freshness verdict rides both /access and the home bundle only when the access answer carries it.
+      ...(access?.reverifyRequired === undefined ? {} : { reverifyRequired: access.reverifyRequired === true }),
     } satisfies ReferrerAccessResponse;
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
