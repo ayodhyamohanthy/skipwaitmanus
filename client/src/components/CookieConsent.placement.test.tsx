@@ -6,6 +6,8 @@
 // fixed place is clear. jsdom has no layout, so every box below comes from a table; the real geometry is
 // proved in a browser (design/goal-ui/captures/bug-2387/README.md).
 import React from "react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CookieConsent, { coversOnFirstScreen, nextCookiePlace } from "./CookieConsent";
@@ -128,12 +130,27 @@ describe("the floating cookie notice yields to the page's first step (BUG-2387)"
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
   });
 
-  it("on a phone a pinned notice that would cover the first step joins the page; it is never docked aside", () => {
+  it("on a phone the notice stays a pinned bottom sheet instead of joining the page (CONSENT-visible)", () => {
+    // Measured live at 390x844 on 23 Dec: yielding put the notice at document y 4291-4323 in a 4,331px page,
+    // where no first-time visitor ever saw it. It now stays fixed to the bottom edge, where it can be answered.
     Object.assign(layout, { step: { left: 21, right: 299, top: 426, bottom: 474 }, notice: { default: { left: 0, right: 320, top: 435, bottom: 568 }, aside: ZERO } });
     setWindow(320, 568, false);
     render(<><ExploreStep /><CookieConsent /></>);
-    expect(place()).toBe("flow");
-    expect(classes()).not.toContain("fixed");
+    expect(place()).toBe("default");
+    expect(classes()).toContain("fixed");
+    // The bottom-sheet shape at phone widths: edge to edge, anchored to the bottom edge.
+    expect(classes()).toContain("max-gdesk:inset-x-0");
+    expect(classes()).toContain("max-gdesk:bottom-0");
+    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
+  });
+
+  it("still answers on a phone: both choices dismiss it and store the choice", () => {
+    Object.assign(layout, { step: { left: 0, right: 390, top: 300, bottom: 380 }, notice: { default: { left: 0, right: 390, top: 740, bottom: 844 }, aside: ZERO } });
+    setWindow(390, 844, false);
+    render(<><LandingStep /><CookieConsent /></>);
+    fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
   });
 
   it("protects the whole \"Your next step\" box, not only the commit", () => {
@@ -269,5 +286,18 @@ describe("the floating cookie notice yields to the page's first step (BUG-2387)"
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+  });
+});
+
+// CONSENT-first-step-band (D-10002): the pinned phone card publishes --sw-consent-height and the landing's
+// first-screen height budget pays it, so the search form clears the card at 320x640, 360x640, 375x667 and 390x844.
+describe("the landing hero's first-screen height budget pays the consent band", () => {
+  const css = readFileSync(path.join(__dirname, "..", "index.css"), "utf8");
+  it("subtracts --sw-consent-height in both phone globe-stage calc() rules", () => {
+    expect(css).toContain("calc(100svh - 520px - var(--sw-consent-height, 0px))");
+    expect(css).toContain("calc(100svh - 416px - var(--sw-consent-height, 0px))");
+  });
+  it("lowers the small-phone floor only while the band is set, leaving a stored choice's layout as it was", () => {
+    expect(css).toContain("max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))");
   });
 });

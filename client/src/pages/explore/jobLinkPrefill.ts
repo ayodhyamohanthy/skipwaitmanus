@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { PublicCompany } from "@shared/companies";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { classifySource, type JourneySource } from "@shared/journeyDimensions";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 export const JOB_LINK_PREFILL_ENABLED = true;
 
@@ -33,6 +35,13 @@ export const jobLinkPreviewSchema = z.object({
   recoveryAction: z.string().optional(),
 });
 export type JobLinkPreview = z.infer<typeof jobLinkPreviewSchema>;
+
+/** D-9675 (ASK-jobs-list-known-employer): the preview's own sentence for a jobs-index link (not one posting). */
+export const JOBS_LIST_REASON = "This link is a jobs list, not one job posting.";
+/** A usable preview whose answer is the jobs-list one (a listing page, never a single posting). */
+export function isJobsListPreview(preview: JobLinkPreview | null | undefined): boolean {
+  return preview !== null && preview !== undefined && preview.fetched !== false && preview.reason?.trim() === JOBS_LIST_REASON;
+}
 
 const SAFE_CONFIDENCE: ReadonlySet<string> = new Set(["verified", "direct-domain"]);
 /** A preview that safely names one employer; only these can block a send (§4.4). */
@@ -86,9 +95,23 @@ export function jobLinkLine(input: { url: string; preview: JobLinkPreview | null
     const name = owner?.name ?? preview.companyName?.trim() ?? preview.companyDomain;
     return preview.roleTitle ? `From the posting: ${preview.roleTitle} at ${name}` : `From the posting: a role at ${name}`;
   }
+  // Owner, 21 Dec 2026: a link that sits on the company's own domain has already been placed, so the
+  // reachability line changes nothing the seeker can do and would say "we could not reach" beside
+  // "Matches <company>'s careers site". The line keeps its place for a link we cannot place at all.
+  // D-9675: a jobs-list link on the company's own domain is not a reachability note - the jobs-list sentence speaks.
+  if (!isJobsListPreview(preview) && company !== null && linkHost(url) !== "" && domainBelongsToCompany(linkHost(url), company.domains)) return null;
   const reason = preview?.reason?.trim();
   const fallback = "You can still send it; we check the company when you send.";
   return reason ? `${reason} ${fallback}` : fallback;
+}
+
+/** The lowercased host of a valid link, without a leading www., or "" when it has none. */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 const DEBOUNCE_MS = 450;
@@ -103,6 +126,16 @@ const failures = new Map<string, number>();
 export const FAILURE_COALESCE_MS = 3_000;
 
 export function resetJobLinkPreviewForTests(): void { cache.clear(); inFlight.clear(); failures.clear(); }
+
+/**
+ * D-937: the closed acquisition source label the browser can compute from `document.referrer`.
+ * Only the label is sent; the raw referrer never leaves the page. A test/SSR environment with no
+ * document sends `unknown`, which the server counts as a closed label rather than guessing.
+ */
+export function previewSourceLabel(): JourneySource {
+  if (typeof document === "undefined" || typeof window === "undefined") return "unknown";
+  return classifySource(document.referrer, window.location.host);
+}
 
 async function requestPreview(normalizedUrl: string): Promise<JobLinkPreview | null> {
   const cached = cache.get(normalizedUrl);
@@ -127,8 +160,8 @@ async function requestPreview(normalizedUrl: string): Promise<JobLinkPreview | n
       const response = await fetch("/api/job-link/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: normalizedUrl }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        body: JSON.stringify({ url: normalizedUrl, source: previewSourceLabel(), step: "ask_link_valid" }),
+        signal: timeoutSignal(REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) return fail();
       const parsed = jobLinkPreviewSchema.safeParse(await response.json());

@@ -1,0 +1,25 @@
+{
+  "row": "EXPLORE-alias-redirect",
+  "packet": "docs/plans/EXPLORE-alias-redirect.md",
+  "syncedTo": "D-1195",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "EXPLORE-alias-redirect",
+  "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
+  "tier": 2,
+  "lane": "explore-alias-redirect",
+  "branch": "agent/queue/explore-alias-redirect-edge",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/EXPLORE-alias-redirect.md",
+    "docs/plans/assignments.json",
+    "server/companySlugAliases.ts",
+    "server/companyDirectoryRoutes.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "functions/explore/[slug].ts",
+    "src/companySeoEdge.ts",
+    "server/companySeoEdge.test.ts",
+    "server/companySeoEdge.smoke.ts"
+  ],
+  "note": "0149 renamed the slugs. PR #2503 added the alias API and the Pages Function alias 301, but the edge (src/companySeoEdge.ts) serves /explore/* first and answers 503 for a retired slug. D-1195 re-carriers the remaining edge alias 301 build to agent/queue/explore-alias-redirect-edge."
+}

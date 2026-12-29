@@ -131,6 +131,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   locDefault: z.literal("1").optional(),
   /** D-773: "Search instead for …" — the typed words exactly, no company-name typo correction (like /api/search). */
   exact: z.literal("1").optional(),
+  /** ANALYTICS-search-executed-route (D-1393): the Explore paged list continues a one-box search already counted by /api/search; never read from or emitted into a public /jobs URL. */
+  explore: z.literal("1").optional(),
   offset: z.union([
     offsetSchema,
     z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(offsetSchema),
@@ -273,15 +275,28 @@ export function isRemoteJobsQuery(query: string): { location: string } | null {
  * words are the title search; a bare phrase stays for isRemoteJobsQuery. D-830: "remote work engineer",
  * "work remote engineer", "remote work jobs engineer" — a leading "remote work" or "work remote" is the
  * place Remote and the remaining words (after an optional job-search word) are the title search.
+ * SEARCH-for-connector-query (D-964): a leading connector "for" after the remote phrase is dropped from
+ * the title reading ("remote jobs for software engineer" -> "software engineer"), while a lone "for"
+ * stays ("remote jobs for").
  */
+function dropLeadingFor(tokens: readonly string[]): string[] {
+  let start = 0;
+  while (start < tokens.length - 1 && tokens[start]?.toLowerCase() === "for") start += 1;
+  return tokens.slice(start);
+}
+
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
   const phrase = readRemoteWorkPhrase(query);
-  if (phrase) return phrase.length > 0 ? { query: phrase.join(" "), location: "remote" } : null;
+  if (phrase) {
+    const remaining = dropLeadingFor(phrase);
+    return remaining.length > 0 ? { query: remaining.join(" "), location: "remote" } : null;
+  }
   const prefix = splitRemoteWorkPrefix(query);
   if (prefix) {
     let rest = prefix.rest;
     if (rest.length === 0) return null;
     if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+    rest = dropLeadingFor(rest);
     if (rest.length === 0) return null;
     return { query: rest.join(" "), location: prefix.location };
   }
@@ -289,6 +304,7 @@ export function splitLeadingRemote(query: string): { query: string; location: st
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "remote") return null;
   let rest = tokens.slice(1);
   if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+  rest = dropLeadingFor(rest);
   if (rest.length === 0) return null;
   return { query: rest.join(" "), location: tokens[0]! };
 }
@@ -321,6 +337,109 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
   const leading = splitLeadingRemote(remote);
   if (!leading || /^in(\s|$)/i.test(leading.query)) return null;
   return { place, query: leading.query };
+}
+
+/**
+ * D-971 (SEARCH-company-remote-role-query): "<company> remote <role>" — the words before "remote"
+ * and the role words after it ("stripe remote software engineer" -> company "stripe", query
+ * "stripe software engineer"). The caller confirms the company against its own listed-company
+ * check; this helper never treats every word before "remote" as a company. Null when "remote" has
+ * no words before it, no role word follows it (a bare "stripe remote jobs" phrase is answered by
+ * the job-search-word path), or the leading words contain "in" or a job-search word.
+ */
+export function companyFirstRemoteQuery(query: string): { company: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex(token => token.toLowerCase() === "remote");
+  if (at <= 0) return null;
+  const company = tokens.slice(0, at);
+  if (company.some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+  let rest = tokens.slice(at + 1);
+  if (rest[0]?.toLowerCase() === "work") rest = rest.slice(1);
+  const role = rest.filter(word => !JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()));
+  if (role.length === 0) return null;
+  return { company: company.join(" "), query: [...company, ...role].join(" ") };
+}
+
+/**
+ * D-915 (SEARCH-in-place-remote-query): an "in <place> remote" phrase ("jobs in india remote",
+ * "engineer in india remote", "engineer in india remote jobs") — the words before "in" are the role
+ * search, the words between "in" and the trailing remote phrase are the place, and the trailing remote
+ * phrase is the Remote work mode. Returns { place, query } (query "" for a bare job-search phrase like
+ * "jobs in india remote"); null when there is no "in <place>" before the trailing remote phrase or the
+ * words are not a remote phrase. The caller confirms the place with the gazetteer.
+ */
+export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
+  // CodeQL js/polynomial-redos alert 315: bound the query before the split so the guarantee travels
+  // with the function, and use a single-character class so the regex cannot backtrack. Queries at or
+  // under the cap keep the same tokens; anything longer has no in-place phrase.
+  const trimmed = query.trim();
+  if (trimmed.length > SEARCH_QUERY_MAX) return null;
+  const tokens = trimmed.split(/\s/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
+  let remoteAt = tokens.length - 1;
+  const last = tokens[remoteAt]!.toLowerCase();
+  if (last !== "remote") {
+    const prev = tokens[remoteAt - 1]?.toLowerCase() ?? "";
+    if (prev !== "remote") return null;
+    if (!JOB_SEARCH_QUERY_WORDS.has(last) && last !== "work") return null;
+    remoteAt -= 1;
+  }
+  const before = tokens.slice(0, remoteAt);
+  // The last "in" before the remote phrase starts the place; "in the <place>" is one connector.
+  let inAt = -1;
+  for (let at = before.length - 1; at >= 0; at -= 1) {
+    if (before[at]!.toLowerCase() === "in") { inAt = at; break; }
+  }
+  if (inAt < 0) return null;
+  let placeTokens = before.slice(inAt + 1);
+  if (placeTokens[0]?.toLowerCase() === "the") placeTokens = placeTokens.slice(1);
+  const place = placeTokens.join(" ");
+  if (!place) return null;
+  const role = before.slice(0, inAt).filter(token => !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+  return { place, query: role.join(" ") };
+}
+
+/**
+ * D-957 (SEARCH-role-remote-place-query): the words before a trailing place in the role-before-remote order
+ * ("engineer remote", "engineer remote jobs", "software engineer remote jobs", "data analyst remote") — the
+ * role words, with "remote" as the Remote work mode and any job-search words dropped. Null for a leading
+ * remote phrase ("remote engineer", "remote jobs"), a remote-work phrase, a missing role or a role that
+ * holds "remote" or "in". The caller confirms the place with the gazetteer.
+ */
+export function roleRemotePlaceQuery(query: string): { query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  let end = tokens.length;
+  while (end > 0 && JOB_SEARCH_QUERY_WORDS.has(tokens[end - 1]!.toLowerCase())) end -= 1;
+  if (end < 2 || tokens[end - 1]!.toLowerCase() !== "remote") return null;
+  const role = tokens.slice(0, end - 1).filter(token => !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+  if (role.length === 0) return null;
+  if (role.some(token => {
+    const lower = token.toLowerCase();
+    return lower === "remote" || lower === "in";
+  })) return null;
+  return { query: role.join(" ") };
+}
+
+/**
+ * D-957: the place in a trailing "remote in <place>" location ("remote in india" -> "india") for the
+ * role-before-remote phrase. Equivalent to /^remote\s+in\s+(.+)$/i, but linear where CodeQL
+ * js/polynomial-redos alert 315 flagged the quantified \s+ next to .+ as quadratic on a long run of
+ * whitespace ending in a newline. A whitespace-only tail is null (the old regex returned one space,
+ * which is never a known place). The caller confirms the place with the gazetteer.
+ */
+export function remoteInPlace(location: string): string | null {
+  if (location.slice(0, 6).toLowerCase() !== "remote") return null;
+  let at = 6;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === 6 || location.slice(at, at + 2).toLowerCase() !== "in") return null;
+  at += 2;
+  const afterIn = at;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === afterIn) return null;
+  const rest = location.slice(at);
+  if (!rest || /[\r\n\u2028\u2029]/.test(rest)) return null;
+  return rest;
 }
 
 /**
@@ -366,6 +485,22 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
   });
   if (words.length === 0 || kept.length === 0) return null;
   return { query: kept.join(" "), words };
+}
+
+/**
+ * D-955 (SEARCH-bare-jobs-query): a query made only of job-search words ("jobs", "vacancies",
+ * "job openings", "open positions", "job vacancies") — one word or a short phrase, with an optional
+ * leading "open" before a job-search word. Returns the typed words lowercased; null for every other
+ * query (a role query, a place, a company name, "open" alone). Callers keep a listed company whose
+ * own name is the query whole.
+ */
+export function isBareJobSearchQuery(query: string): readonly string[] | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > 3) return null;
+  const words = tokens.map(token => token.toLowerCase());
+  const allJobWords = words.every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  const openPhrase = words.length >= 2 && words[0] === "open" && words.slice(1).every(word => JOB_SEARCH_QUERY_WORDS.has(word));
+  return allJobWords || openPhrase ? words : null;
 }
 
 /** D-795: the typed words before trailing job-search words ("bengaluru jobs" -> "bengaluru"), else null. */
@@ -651,6 +786,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
   /**
+   * JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting; the job page derives
+   * validThrough from it and emits none when it is null. Optional and additive, so an older payload still parses.
+   */
+  lastFullReadAt: z.string().datetime().nullable().optional(),
+  /**
    * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
    * server's place hierarchy. The page still lists every match (loc ranks, never filters).
    */
@@ -716,6 +856,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitLevel: jobLevelSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
+  /** D-955: true when the whole query was a bare job-search phrase ("jobs", "vacancies", "open positions"), answered as the unfiltered jobs list; absent when none. */
+  splitBareJobQuery: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
@@ -784,7 +926,7 @@ export function jobsResultsPagination(page: number, total: number): JobsResultsP
 }
 
 export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
+const SINGLE_FILTER_KEYS = ["location", "loc", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
 
 export interface ParsedJobsResultsUrl {
   filters: JobsResultsFilters;
@@ -812,8 +954,21 @@ export function readJobsResultsUrl(search: string): ParsedJobsResultsUrl {
   if (!parsed.success || !page.success || invalidId || repeated) {
     return { filters: { q, location: undefined, industry: undefined }, selectedId: null, page: 1, error: JOBS_RESULTS_URL_ERROR };
   }
-  const { offset: _offset, ...filters } = parsed.data;
+  const { offset: _offset, loc, ...rest } = parsed.data;
+  // D-1029: location (the strict filter) wins when both arrive; a ranked place never doubles a filter.
+  const filters = rest.location !== undefined || loc === undefined ? rest : { ...rest, loc };
   return { filters, selectedId, page: page.data, error: null };
+}
+
+/**
+ * D-1029: the one located-jobs no-match sentence shared by the /explore paged list and /jobs:
+ * an empty in-place section says whether other places hold jobs on this page, never implying the place is empty.
+ */
+export function locatedJobsNoMatchSentence(location: string, locationTotal: number | undefined, hasElsewhere: boolean): string {
+  const suffix = hasElsewhere ? " Here are jobs in other locations." : "";
+  return locationTotal !== undefined && locationTotal > 0
+    ? `No more jobs in ${location} on this page.${suffix}`
+    : `No matching jobs in ${location} right now.${suffix}`;
 }
 
 /** Canonical /jobs query string: page 1 and the default sort are omitted, so a filter change resets to page 1. */
@@ -822,9 +977,14 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   const parsedPage = jobsResultsPageSchema.parse(page);
   const params = new URLSearchParams();
   if (parsed.q) params.set("q", parsed.q);
+  // ANALYTICS-search-executed-route: only the Explore paged read passes explore=1 through fetchJobsResultsPage;
+  // readJobsResultsUrl never reads it, so a public /jobs URL never carries it.
+  if (parsed.explore === "1") params.set("explore", "1");
   for (const slug of parsed.company ?? []) params.append("company", slug);
   for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];
+    // D-1029: location and loc are mutually exclusive in a /jobs URL; the strict filter wins.
+    if (key === "loc" && parsed.location !== undefined) continue;
     if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
   }
   if (parsedPage > 1) params.set("page", String(parsedPage));

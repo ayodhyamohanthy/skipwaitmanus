@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/CI-speed-dec17.md",
+  "syncedTo": "D-542",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P1",
+  "priorityBy": "D-542",
+  "id": "PICKER-no-catchup-update",
+  "title": "Stop the picker restarting green pull requests' CI just because they are behind main, now that the up-to-date rule is off",
+  "lane": "picker-no-catchup-update",
+  "branch": "agent/queue/picker-no-catchup-update",
+  "owns": [
+    "scripts/autoLand.mjs",
+    "scripts/autoLand.test.ts",
+    "AGENTS.md",
+    "docs/plans/CI-speed-dec17.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. autoLand updates every behind pull request on every claim from every session; with D-542 (1) that only restarts CI. Never update for behind alone; keep auto-merge, the dirty-conflict report and every other qualification. Red-first test in scripts/autoLand.test.ts."
+}

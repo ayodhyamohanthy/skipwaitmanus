@@ -1,0 +1,24 @@
+{
+  "id": "GROUP-schema",
+  "title": "Group Plan: match the verified migration with typed schema and readiness, without enabling a flow",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-schema",
+  "branch": "agent/queue/group-schema",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-migration"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/groupPlanSchema.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "BYOR-release",
+  "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 1,
+  "lane": "byor-release",
+  "branch": "agent/queue/byor-release",
+  "status": "done",
+  "syncedTo": "D-426",
+  "dependsOn": [
+    "D-090-BYOR"
+  ],
+  "owns": [
+    "wrangler.jsonc",
+    ".github/workflows/deploy-pages.yml",
+    "design/goal-ui/captures/byor-release/",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Flags and the config-contract pin only. D-090-BYOR §7 scenarios on the D-393 sandbox with demo accounts, C5 captures at 1280 and 390, verify-live-release on the exact commit, 24 h Sentry watch. No charge until a referrer can see the request (D-034). Dec 3: live on skipwait.me (BYOR_LINK_ENABLED and VITE_BYOR_LINK true; GET /api/ask-invites/<unknown> answers 'This link is not available', not 404); PR #1927 merged.",
+  "epic": "ROADMAP"
+}

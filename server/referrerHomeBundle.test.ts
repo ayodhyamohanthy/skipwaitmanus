@@ -1,7 +1,16 @@
 import express from "express";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { profiles } from "../drizzle/schema";
+import { getVerifiedWorkEmailAccess } from "./db";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
+
+const dbMocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: dbMocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: dbMocks.createPool }));
 
 function appFor(overrides: Record<string, unknown> = {}, blocked = new Set<number>()) {
   const app = express();
@@ -213,5 +222,85 @@ describe("GET /api/referrer/home-bundle", () => {
     const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, referrerSearchViewerAvailable: available }).app).get("/api/company-referrals/access?referrerSearch=1").set("x-test-user", "u");
     expect(unverified.body).not.toHaveProperty("referrerSearchAvailable");
     expect(available).toHaveBeenCalledTimes(1);
+  });
+});
+
+// REFERRER-home-waiting-truth: scope=new drops an ask the moment the referrer saves it, so the home counted 0 while
+// /queue listed the same ask. The saved list now rides in the page's one request, the same way inboxNew does.
+describe("GET /api/referrer/home-bundle saved asks", () => {
+  it("carries the saved asks beside the new ones in the same call", async () => {
+    const byState = vi.fn(async (_id: number, scope: string) => (scope === "new" ? [{ id: 1 }] : scope === "saved" ? [{ id: 5 }] : [{ id: 3 }]));
+    const { app } = appFor({ listCompanyReferralInboxByState: byState });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.inboxNew.requests.map((r: { id: number }) => r.id)).toEqual([1]);
+    expect(res.body.inboxSaved.requests.map((r: { id: number }) => r.id)).toEqual([5]);
+    expect(res.body.inboxCompleted.requests.map((r: { id: number }) => r.id)).toEqual([3]);
+    expect(byState.mock.calls.map(([, scope]) => scope).sort()).toEqual(["completed", "new", "saved"]);
+  });
+
+  it("gives an unverified account no saved list and never reads one", async () => {
+    const inbox = vi.fn(async () => [{ id: 1 }]);
+    const { app } = appFor({ getVerifiedWorkEmailAccess: async () => null, listCompanyReferralInboxByState: inbox });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.body.inboxSaved).toBeNull();
+    expect(inbox).not.toHaveBeenCalled();
+  });
+});
+
+// D-31000: the access answer carries the server's work-email freshness verdict, so the home can show the Re-verify
+// notice now when routing and delivery already treat a bounced or expired work email as stale.
+describe("the verified-access freshness verdict (D-31000)", () => {
+  it("carries reverifyRequired on both /access and the home bundle, false for a current profile, and absent without verified access", async () => {
+    const stale = appFor({ getVerifiedWorkEmailAccess: async () => ({ workEmailDomain: "acme.com", reverifyRequired: true }) });
+    const bundle = await request(stale.app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(bundle.status).toBe(200);
+    expect(bundle.body.access.reverifyRequired).toBe(true);
+    const access = await request(stale.app).get("/api/company-referrals/access").set("x-test-user", "u");
+    expect(access.status).toBe(200);
+    expect(access.body.reverifyRequired).toBe(true);
+
+    const current = appFor({ getVerifiedWorkEmailAccess: async () => ({ workEmailDomain: "acme.com", reverifyRequired: false }) });
+    expect((await request(current.app).get("/api/referrer/home-bundle").set("x-test-user", "u")).body.access.reverifyRequired).toBe(false);
+
+    const unverified = appFor({ getVerifiedWorkEmailAccess: async () => undefined });
+    const unverifiedBundle = await request(unverified.app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(unverifiedBundle.body.access).not.toHaveProperty("reverifyRequired");
+    const unverifiedAccess = await request(unverified.app).get("/api/company-referrals/access").set("x-test-user", "u");
+    expect(unverifiedAccess.body).not.toHaveProperty("reverifyRequired");
+  });
+});
+
+describe("getVerifiedWorkEmailAccess freshness verdict (D-31000)", () => {
+  const NOW = Date.UTC(2026, 11, 30);
+  const DAY = 24 * 60 * 60 * 1000;
+  const store = createInMemoryDrizzle();
+  const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
+  const setProfile = (values: Row) => store.reset([[profiles, [full(profiles, { id: 1, userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(NOW - 5 * DAY), ...values })]]]);
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    dbMocks.createPool.mockResolvedValue({});
+    dbMocks.drizzle.mockReturnValue(store.db);
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
+
+  it("requires re-verification for a bounced work email even inside the 30-day window", async () => {
+    setProfile({ workEmailBouncedAt: new Date(NOW - 1000) });
+    expect(await getVerifiedWorkEmailAccess(7)).toEqual({ workEmailDomain: "acme.com", reverifyRequired: true });
+  });
+
+  it("requires re-verification for a verification older than 30 days, and not for a current one", async () => {
+    setProfile({ workEmailVerifiedAt: new Date(NOW - 31 * DAY) });
+    expect(await getVerifiedWorkEmailAccess(7)).toEqual({ workEmailDomain: "acme.com", reverifyRequired: true });
+    setProfile({});
+    expect(await getVerifiedWorkEmailAccess(7)).toEqual({ workEmailDomain: "acme.com", reverifyRequired: false });
+  });
+
+  it("answers undefined when no verified profile exists", async () => {
+    setProfile({ workEmailVerifiedAt: null });
+    expect(await getVerifiedWorkEmailAccess(7)).toBeUndefined();
   });
 });

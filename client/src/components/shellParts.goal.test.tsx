@@ -108,6 +108,7 @@ const REFERRER_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["My Company Inbox", "/inbox"],
   ["My impact", "/referrer/impact"],
   ["Share a referral drive", "/drives/new"],
+  ["Public referrals link", "/referrer/wall-link"],
 ];
 
 function renderMenu() {

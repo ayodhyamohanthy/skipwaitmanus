@@ -1,0 +1,67 @@
+{
+  "origin": "loopback preview",
+  "fictional": true,
+  "build": "dist/public",
+  "captures": [
+    {
+      "file": "error-invalid-1280.png",
+      "scenario": "invalid",
+      "viewport": "1280x900",
+      "path": "/email-review/invalid-token-xyz",
+      "status": 400,
+      "reason": "This private review link is invalid",
+      "heading": "Review link unavailable",
+      "inboxHref": "/inbox",
+      "tryAgain": true,
+      "overflow": 0,
+      "pageErrors": [],
+      "optional": [],
+      "unexpected": []
+    },
+    {
+      "file": "error-unavailable-1280.png",
+      "scenario": "unavailable",
+      "viewport": "1280x900",
+      "path": "/email-review/used-token-xyz",
+      "status": 409,
+      "reason": "This private review link is unavailable",
+      "heading": "Review link unavailable",
+      "inboxHref": "/inbox",
+      "tryAgain": true,
+      "overflow": 0,
+      "pageErrors": [],
+      "optional": [],
+      "unexpected": []
+    },
+    {
+      "file": "error-invalid-390.png",
+      "scenario": "invalid",
+      "viewport": "390x844",
+      "path": "/email-review/invalid-token-xyz",
+      "status": 400,
+      "reason": "This private review link is invalid",
+      "heading": "Review link unavailable",
+      "inboxHref": "/inbox",
+      "tryAgain": true,
+      "overflow": 0,
+      "pageErrors": [],
+      "optional": [],
+      "unexpected": []
+    },
+    {
+      "file": "error-unavailable-390.png",
+      "scenario": "unavailable",
+      "viewport": "390x844",
+      "path": "/email-review/used-token-xyz",
+      "status": 409,
+      "reason": "This private review link is unavailable",
+      "heading": "Review link unavailable",
+      "inboxHref": "/inbox",
+      "tryAgain": true,
+      "overflow": 0,
+      "pageErrors": [],
+      "optional": [],
+      "unexpected": []
+    }
+  ]
+}

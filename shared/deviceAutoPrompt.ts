@@ -29,7 +29,7 @@ export interface DeviceAutoPromptAttemptInput {
 
 const REFERRER_ROOTS = [
   "/refer", "/referrer", "/referrer-home", "/referrer-setup", "/verify", "/queue",
-  "/post-opportunity", "/email-review",
+  "/post-opportunity", "/email-review", "/drives/new", "/verified-history",
 ];
 const QUIET_ROOTS = [
   "/ask", "/request", "/start", "/r", "/fast", "/share-target",
@@ -74,6 +74,19 @@ function classifyLocation(pathname: string, search: string, origin: string, dept
   }
   if (destinationSurface === "quiet") return "quiet";
   return intents[0] === "referrer" || destinationSurface === "referrer" ? "referrer" : "seeker";
+}
+
+/**
+ * ONE-TAP-narrow-phone (23 Dec 2026): Google's One Tap prompt is a fixed-size 240px iframe the page cannot
+ * place, so on a narrow phone it lands on top of the hero input and the create-account link. Measured on
+ * production 64f62f284 at 320x780 and 360x780: the iframe spanned y 540-780 over an input at 575 and a CTA
+ * at 631. It did not appear at 390 or wider, where it sits clear of both. So the prompt is asked for only
+ * where it fits; the sign-in path itself is unchanged and still offered at every width by /sign-in.
+ */
+export const ONE_TAP_MIN_VIEWPORT_WIDTH = 390;
+
+export function oneTapFitsViewport(width: number): boolean {
+  return Number.isFinite(width) && width >= ONE_TAP_MIN_VIEWPORT_WIDTH;
 }
 
 /** Audience only: device support proves neither a saved passkey nor provider eligibility. */

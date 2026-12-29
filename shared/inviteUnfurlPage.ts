@@ -13,7 +13,7 @@ export interface InviteUnfurlPageContext {
 }
 
 /** PERF-tokenised-entry: /fast and /refer serve their own preloaded token shells; /r stays on the app shell. */
-const KIND_SHELL_PATH: Record<InviteUnfurlKind, string> = { fast: "/token-fast", refer: "/token-refer", invite: "/app-shell" };
+const KIND_SHELL_PATH: Record<InviteUnfurlKind, string> = { fast: "/token-fast", refer: "/token-refer", invite: "/app-shell", share: "/token-share-card" };
 
 const privateHeaders = {
   "cache-control": "private, no-store",

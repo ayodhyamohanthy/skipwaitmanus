@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isVerifiedReferrer } from "@shared/referrerAccess";
 import { useAuth } from "@/_core/auth";
 import { peekStartedInboxBundle } from "@/components/inbox/inboxThreads";
-import { toCompanyAccess } from "@/components/referrer-home/referrerData";
+import { toCompanyAccess } from "@/components/referrer-home/referrerApi";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 

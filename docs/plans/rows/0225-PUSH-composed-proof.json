@@ -1,0 +1,21 @@
+{
+  "id": "PUSH-composed-proof",
+  "title": "Push composed proof: isolated local non-sandbox journey from real source notification through outbox, worker, preview/click, off and revoke",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PUSH-notifications.md",
+  "tier": 2,
+  "lane": "push-composed-proof",
+  "branch": "agent/queue/push-composed-proof",
+  "status": "done",
+  "dependsOn": [],
+  "epic": "PUSH-notifications",
+  "owns": [
+    "e2e/push-composed.e2e.ts",
+    "e2e/push-composed.fixture.ts",
+    "docs/qa/push-composed.md",
+    "docs/plans/PUSH-notifications.md",
+    "docs/plans/assignments.json"
+  ],
+  "syncedTo": "D-575",
+  "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: e2e/push-composed.e2e.ts + e2e/push-composed.fixture.ts prove the isolated composed journey on the local stack (real Express push routes, real server producers/store/worker, real MySQL 8 with 0143, fictional non-sandbox accounts, synthetic VAPID transport, shipped sw.js in a real Chromium service worker): covered request creation writes one notice and one referrer_request event atomically and replay emits none; worker handoff sends one zero-body VAPID POST; sw.js preview/click shows the safe company label and opens only fixed same-origin /queue or /alerts; seeker status return lands on /alerts showing approved; declined-claim release notifies the colleague and quiet hours defer the handoff to the exact quiet end; blocked/cross-company/hidden-company denial and offline generic fallback hold; one-tap off and all-device revoke clear the endpoint and stop sends. 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
+}

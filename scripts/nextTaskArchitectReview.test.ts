@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -85,7 +86,7 @@ function harness() {
   writeFileSync(path.join(work, "server/fixture.ts"), "export const v = 0;\n");
   writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
   writeFileSync(path.join(work, "docs/DECISIONS.md"), "# Decisions\n| ID | Date | Decision | Evidence | Notes | Status |\n|---|---|---|---|---|---|\n| D-001 | 2026-10-19 | One | e | none | adopted |\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
   git("add", "."); git("commit", "-m", "root"); git("push", "-u", "origin", "main");
   git("switch", "-c", ARCH); git("commit", "--allow-empty", "-m", "Claim P: Writer · 1111");
   writeFileSync(path.join(work, "docs/plans/test.md"), "# packet work\n"); writeFileSync(path.join(work, "server/fixture.ts"), "export const v = 1;\n"); git("commit", "-am", "packet work"); git("push", "-u", "origin", ARCH); const head = git("rev-parse", "HEAD");

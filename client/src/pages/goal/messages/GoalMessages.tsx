@@ -280,7 +280,7 @@ export default function GoalMessages() {
   return shell(<>
     <Link href="/" className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />Back</Link>
     <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
+    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
     {!online ? <OfflineNotice /> : null}
 
     {openError ? <Alert message={openError.message} onRetry={() => { void openThread(openError.id); }} /> : null}
@@ -300,7 +300,8 @@ export default function GoalMessages() {
         {next ? <>
           <p className="mt-2 text-g-label text-g-ink">{next.counterpartLabel}</p>
           <p className="mt-1 truncate text-g-meta text-g-ink-2">{next.lastMessageBody}</p>
-          <div className="mt-4"><GoalButton variant="primary" touch="large" onClick={() => { void openThread(next.counterpartUserId); }}>{`Reply to ${next.counterpartLabel}`}</GoalButton></div>
+          {/* BUG-5154: a long counterpart label made the nowrap button wider than a 320px phone and scrolled the page sideways. */}
+          <div className="mt-4"><GoalButton variant="primary" touch="large" className="h-auto max-gdesk:h-auto min-h-12 max-w-full whitespace-normal text-left" onClick={() => { void openThread(next.counterpartUserId); }}>{`Reply to ${next.counterpartLabel}`}</GoalButton></div>
         </> : <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/requests">Go to My requests</Link></GoalButton></div>}
       </GoalNextStep></div>
       <ul aria-label="Chats" className="mt-4" data-skipwait-thread-list="open">

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { aliasResolution, correctedMixedCompanyQuery, correctedRoleQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -293,5 +293,67 @@ describe("mixed company-and-role queries (SEARCH-company-role-typos, D-835)", ()
     expect(correctedMixedCompanyQuery(directory, "stirpe")).toBeNull();
     expect(correctedMixedCompanyQuery(directory, "xyzzy engineer")).toBeNull();
     expect(correctedMixedCompanyQuery(directory, "stirpe engineer", { exact: true })).toBeNull();
+  });
+});
+
+describe("role-word typos (SEARCH-role-typos)", () => {
+  const directory = [
+    make("stripe", "Stripe"),
+    make("google", "Google"),
+    make("software", "Software"),
+  ];
+
+  it("corrects a clearly misspelled role word and keeps the other words", () => {
+    expect(correctedRoleQuery(directory, "sofware engineer")).toBe("software engineer");
+    expect(correctedRoleQuery(directory, "software enginer")).toBe("software engineer");
+    expect(correctedRoleQuery(directory, "enginer")).toBe("engineer");
+    expect(correctedRoleQuery(directory, "product manger")).toBe("product manager");
+    expect(correctedRoleQuery(directory, "develper")).toBe("developer");
+    expect(correctedRoleQuery(directory, "recruter")).toBe("recruiter");
+    expect(correctedRoleQuery(directory, "stirpe enginer")).toBe("stirpe engineer");
+  });
+
+  it("leaves a query that already names a listed company, has no role word, or is exact unchanged", () => {
+    expect(correctedRoleQuery(directory, "stripe")).toBeNull();
+    expect(correctedRoleQuery(directory, "stripe engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "software")).toBeNull();
+    expect(correctedRoleQuery(directory, "london engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "xyzzy engineer")).toBeNull();
+    expect(correctedRoleQuery(directory, "sofware engineer", { exact: true })).toBeNull();
+  });
+});
+
+describe("SEARCH-company-alias-abbreviations (owner, 21 Dec 2026)", () => {
+  const directory = [
+    { slug: "jpmorgan-chase", name: "JPMorgan Chase" },
+    { slug: "goldman-sachs", name: "Goldman Sachs" },
+    { slug: "bank-of-america", name: "Bank of America" },
+    { slug: "morgan-stanley", name: "Morgan Stanley" },
+    { slug: "dell-technologies", name: "Dell Technologies" },
+    { slug: "gymshark", name: "Gymshark" },
+    { slug: "persistent-systems", name: "Persistent Systems" },
+    { slug: "tcs", name: "TCS" },
+  ];
+
+  it("resolves the US bank shorthand people actually type", () => {
+    expect(searchCompanies(directory, "JPMC").map(c => c.slug)).toEqual(["jpmorgan-chase"]);
+    expect(searchCompanies(directory, "BofA").map(c => c.slug)).toEqual(["bank-of-america"]);
+    expect(searchCompanies(directory, "GS").map(c => c.slug)).toEqual(["goldman-sachs"]);
+    expect(searchCompanies(directory, "MS").map(c => c.slug)).toEqual(["morgan-stanley"]);
+  });
+
+  it("never returns Dell for L&T: a two-letter shorthand matches only where a word starts", () => {
+    // "L&T" normalises to "l t" and used to match inside "delL Technologies" - the wrong company, confidently.
+    expect(searchCompanies(directory, "L&T")).toEqual([]);
+    // The same rule stops a short query matching mid-word anywhere.
+    expect(searchCompanies(directory, "GS")).not.toContainEqual(expect.objectContaining({ slug: "gymshark" }));
+    expect(searchCompanies(directory, "MS")).not.toContainEqual(expect.objectContaining({ slug: "persistent-systems" }));
+  });
+
+  it("says when an alias resolved the query, and says nothing when the name itself matched", () => {
+    expect(aliasResolution(searchCompanies(directory, "JPMC"), "JPMC")).toEqual({ query: "JPMC", slug: "jpmorgan-chase", name: "JPMorgan Chase" });
+    expect(aliasResolution(searchCompanies(directory, "jpmorgan"), "jpmorgan")).toBeNull();
+    expect(aliasResolution([], "JPMC")).toBeNull();
   });
 });

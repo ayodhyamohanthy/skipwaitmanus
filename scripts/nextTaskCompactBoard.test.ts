@@ -75,11 +75,25 @@ describe("the newest-decisions block (D-361)", () => {
     expect(block.startsWith("Newest decisions (read before you work):")).toBe(true);
     for (let i = 10; i <= 90; i++) expect(block).toContain(`D-${String(i).padStart(3, "0")}`);
     expect(block).not.toContain("D-009");
-    expect(block.match(/^- D-\d{3} · /gm)?.length).toBe(10);
+    expect(block.match(/^- D-\d{3,} · /gm)?.length).toBe(10);
     expect(block).toContain("- D-090 · 2026-10-01 · Summary 090 ");
     expect(block).not.toContain("x".repeat(200));
     expect(block).toContain("docs/DECISIONS.md");
     expect(block).toContain('--report blocked "A: conflicts with D-nnn"');
     expect(block.length).toBeLessThan(3000);
+  });
+
+  it("shows a four-digit decision row (D-1000) in the newest-decisions block", async () => {
+    const { parseDecisionRegister } = await import("./nextTaskCore.mjs");
+    const { renderPick } = await import("./nextTaskText.mjs");
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Summary 999** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **Summary 1000** | e | — | adopted |",
+    ].join("\n"));
+    const task = { id: "A", title: "a", tier: 2, branch: "agent/queue/a", syncedTo: "D-999", status: "todo" };
+    const text = renderPick({ kind: "build", task } as never, { who: "Kimi · s1", date: "2026-12-21", claimed: true, register });
+    const block = text.slice(0, text.indexOf("NEXT:"));
+    expect(block).toContain("- D-1000 · 2026-12-21 · Summary 1000");
+    expect(block.match(/^- D-\d{3,} · /gm)?.length).toBe(2);
   });
 });

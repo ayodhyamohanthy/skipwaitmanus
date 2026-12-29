@@ -15,22 +15,14 @@ export const INSTALL_VISITS_KEY = "skipwait-install-visits-v1";
 export const INSTALL_VISIT_SESSION_KEY = "skipwait-install-visit-v1";
 export const INSTALL_BAR_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface InstallEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-export function isInstallEvent(event: Event): event is InstallEvent {
-  return "prompt" in event && typeof (event as InstallEvent).prompt === "function" && "userChoice" in event && (event as InstallEvent).userChoice instanceof Promise;
-}
-
-export function isInstalledApp(): boolean {
-  return typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches === true || ("standalone" in navigator && (navigator as Navigator & { standalone?: boolean }).standalone === true));
-}
-
-export function isPhoneViewport(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches === true;
-}
+import {
+  attachInstallCapture, isInstallEvent, isInstalledApp, isPhoneViewport, peekDeferredInstallPrompt,
+  promptDeferredInstall, subscribeInstallPrompt, type InstallEvent,
+} from "./installCapture";
+export {
+  attachInstallCapture, isInstallEvent, isInstalledApp, isPhoneViewport, peekDeferredInstallPrompt,
+  promptDeferredInstall, subscribeInstallPrompt, type InstallEvent,
+};
 
 /** True from the goal UI's 641px breakpoint up, like useIsDesktop, and when matchMedia is absent. */
 export function usePhoneViewport(): boolean {
@@ -55,79 +47,15 @@ export function isIosSafari(): boolean {
   return typeof navigator !== "undefined" && isIosDevice() && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
 }
 
-// One captured beforeinstallprompt event shared by the bar, the after-success
-// sheet and the phone menu. The browser fires it once; whoever prompted clears
-// it, so one tap opens the browser's prompt at most once.
-let deferredPrompt: InstallEvent | null = null;
-const installListeners = new Set<() => void>();
-let attached = false;
-
-function emitInstallChange(): void {
-  for (const listener of Array.from(installListeners)) listener();
-}
-
-function beforeInstallPrompt(event: Event): void {
-  if (!isPhoneViewport() || isInstalledApp() || !isInstallEvent(event)) return;
-  event.preventDefault();
-  deferredPrompt = event;
-  emitInstallChange();
-}
-
-function appInstalledEvent(): void {
-  deferredPrompt = null;
-  emitInstallChange();
-}
-
-function attachInstallCapture(): void {
-  if (attached || typeof window === "undefined") return;
-  attached = true;
-  window.addEventListener("beforeinstallprompt", beforeInstallPrompt);
-  window.addEventListener("appinstalled", appInstalledEvent);
-}
-
-function detachInstallCapture(): void {
-  if (!attached || typeof window === "undefined") return;
-  attached = false;
-  window.removeEventListener("beforeinstallprompt", beforeInstallPrompt);
-  window.removeEventListener("appinstalled", appInstalledEvent);
-  deferredPrompt = null;
-}
-
-export function subscribeInstallPrompt(listener: () => void): () => void {
-  attachInstallCapture();
-  installListeners.add(listener);
-  return () => {
-    installListeners.delete(listener);
-    if (installListeners.size === 0) detachInstallCapture();
-  };
-}
-
-export function peekDeferredInstallPrompt(): InstallEvent | null {
-  return deferredPrompt;
-}
-
-/** Prompts the saved Android event once; clears it before awaiting so a double tap cannot re-use it. */
-export async function promptDeferredInstall(): Promise<{ ok: boolean; outcome?: "accepted" | "dismissed" }> {
-  const event = deferredPrompt;
-  if (!event) return { ok: false };
-  deferredPrompt = null;
-  emitInstallChange();
-  try {
-    await event.prompt();
-    const choice = await event.userChoice;
-    return { ok: true, outcome: choice.outcome };
-  } catch {
-    return { ok: false };
-  }
-}
-
 export function useDeferredInstallPrompt(enabled = true): InstallEvent | null {
   const [event, setEvent] = useState<InstallEvent | null>(() => (enabled ? peekDeferredInstallPrompt() : null));
   useEffect(() => {
     if (!enabled) { setEvent(null); return undefined; }
     const update = () => setEvent(peekDeferredInstallPrompt());
+    // Refs #5167: subscribe before the read, so a beforeinstallprompt that fires during mount is not missed.
+    const unsubscribe = subscribeInstallPrompt(update);
     update();
-    return subscribeInstallPrompt(update);
+    return unsubscribe;
   }, [enabled]);
   return enabled ? event : null;
 }
@@ -220,8 +148,17 @@ export function searchResultsShown(): boolean {
   const params = new URLSearchParams(window.location.search);
   const query = (params.get("q") ?? params.get("query") ?? "").trim();
   if (path === "/explore") {
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
-    const typed = (input?.value ?? query).trim();
+    // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): this asked for `input[aria-label="Search companies"]`,
+    // and no live component renders that field - /explore's search box is `aria-label="Job title, company or job link"`
+    // (Explore.tsx:513 and :705). So on the one page the bar exists for, a first-time visitor who searched could never
+    // trip the gate, and the bar only ever appeared through the returning-visit path: every first-time visitor who
+    // searched once and did not come back never saw it. The signal is now the field that is actually on the page, plus
+    // the result row that proves the search produced something.
+    const goal = document.querySelector<HTMLInputElement>(
+      '[data-testid="goal-search-input"] input, input[aria-label="Job title, company or job link"]',
+    );
+    const directory = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+    const typed = (goal?.value ?? "").trim() || (directory?.value ?? query).trim();
     if (typed && document.querySelector('[data-testid^="goal-company-"]')) return true;
   }
   if (path === "/jobs" && query && (document.querySelector('ul[aria-label="Job results"] li') || document.querySelector('[data-testid="goal-list-row"]'))) return true;
@@ -246,13 +183,29 @@ export function afterFirstPaint(callback: () => void): () => void {
   return () => { cancelled = true; window.clearTimeout(timer); };
 }
 
-/** Keeps an eye on browser events that can change the bar's gate without a DOM mutation. */
+/**
+ * Keeps an eye on browser events that can change the bar's gate without a DOM mutation.
+ *
+ * The refresh runs on the next task, once per burst of events, never inside the event that triggered it
+ * (ASK-link-typed-words, D-1230). The `input` and `change` listeners are on the document's capture phase, so they
+ * run before React handles the same keystroke. A state update scheduled there is flushed in the microtask between
+ * the two listeners, together with any start-up render still waiting, which re-renders a controlled field with its
+ * old value: the typed text is set back to "" and React's onChange never fires (the /ask job link on CI run
+ * 51621649779). Deferring also keeps the layout read in `measure` off every keystroke.
+ */
 export function usePageRefresh(refresh: () => void, enabled = true): void {
   const current = useRef(refresh);
   current.current = refresh;
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return undefined;
-    const run = () => current.current();
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const run = () => {
+      if (pending !== null) return;
+      pending = setTimeout(() => {
+        pending = null;
+        current.current();
+      }, 0);
+    };
     const events = ["resize", "scroll", "popstate", "hashchange", "pushState", "replaceState", "online", "offline"] as const;
     for (const name of events) window.addEventListener(name, run, name === "scroll" ? { passive: true } : undefined);
     document.addEventListener("input", run, true);
@@ -266,6 +219,8 @@ export function usePageRefresh(refresh: () => void, enabled = true): void {
       document.removeEventListener("change", run, true);
       document.removeEventListener("submit", run, true);
       observer?.disconnect();
+      if (pending !== null) clearTimeout(pending);
+      pending = null;
     };
   }, [enabled]);
 }

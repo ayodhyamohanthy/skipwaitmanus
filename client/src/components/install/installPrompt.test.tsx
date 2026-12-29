@@ -2,13 +2,30 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallPrompt, MOBILE_INSTALL_PROMPT, notifyInstallSuccess } from "./InstallPrompt";
-import { InstalledAppBadge } from "../PwaStatus";
+import { InstalledAppBadge } from "./InstalledAppBadge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { decideReview } from "@/lib/threadApi";
+import { takePendingInstallSuccess } from "@/lib/appBadge";
+import { attachInstallCapture, INSTALL_OFFERED_KEY } from "./installSupport";
+import { resetInstallCapture } from "./installCapture";
+import { useInstallMenuItem } from "./InstallMenuOffer";
+const captureRace = vi.hoisted(() => ({ beforeSubscribe: null as null | (() => void) }));
+vi.mock("./installCapture", async importOriginal => {
+  const actual = await importOriginal<typeof import("./installCapture")>();
+  return {
+    ...actual,
+    subscribeInstallPrompt: (listener: () => void) => {
+      const hook = captureRace.beforeSubscribe;
+      captureRace.beforeSubscribe = null;
+      hook?.();
+      return actual.subscribeInstallPrompt(listener);
+    },
+  };
+});
 const auth = vi.hoisted(() => ({ isSignedIn: true, userId: "1", getToken: vi.fn(async () => null) }));
 const reads = vi.hoisted(() => ({ access: vi.fn(), asking: vi.fn(), referring: vi.fn() }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
-vi.mock("@/components/referrer-home/referrerData", () => ({ fetchCompanyAccess: reads.access }));
+vi.mock("@/components/referrer-home/referrerApi", () => ({ fetchCompanyAccess: reads.access }));
 vi.mock("@/components/inbox/inboxThreads", () => ({ fetchAskingRows: reads.asking, fetchReferringRows: reads.referring }));
 
 function device(width = 390, ios = false, installed = false) {
@@ -23,8 +40,10 @@ function installEvent(prompt = vi.fn(async () => undefined)) {
   return { event, prompt };
 }
 const success = () => act(() => { notifyInstallSuccess(); });
-beforeEach(() => { localStorage.clear(); device(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+/** The phone More menu's install item, as GoalShell's bottom bar mounts it on every page. */
+function MenuInstallItem() { useInstallMenuItem(true); return null; }
+beforeEach(() => { localStorage.clear(); takePendingInstallSuccess(); captureRace.beforeSubscribe = null; device(); });
+afterEach(() => { cleanup(); resetInstallCapture(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("install after a successful referral action", () => {
   it("is released on (MOBILE-install-release, D-459); the default mount offers it after a success", () => {
@@ -91,12 +110,78 @@ describe("install after a successful referral action", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+  // #5167 (D-1179): the prompt mounts late (DeferredChrome), so a referrer can accept before it listens.
+  it("offers the sheet for a success that arrived before it mounted", () => {
+    success();
+    render(<InstallPrompt enabled />); installEvent();
+    expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+  });
+  it("offers an early success once, not again on a later mount", () => {
+    success();
+    const view = render(<InstallPrompt enabled />); installEvent();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    view.unmount(); render(<InstallPrompt enabled />); installEvent();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("keeps every offer guard for an early success: already offered, desktop, installed", () => {
+    localStorage.setItem(INSTALL_OFFERED_KEY, "shown");
+    success(); const first = render(<InstallPrompt enabled />); installEvent();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    first.unmount(); localStorage.clear();
+    for (const [width, installed] of [[1280, false], [390, true]] as const) {
+      device(width, false, installed); success();
+      const view = render(<InstallPrompt enabled />); installEvent();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      view.unmount();
+    }
+  });
+  it("does not offer when no success came before or after it mounted", () => {
+    render(<InstallPrompt enabled />); installEvent();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   it("does not put a second sheet over an existing dialog", async () => {
     const other = document.createElement("div"); other.setAttribute("role", "dialog"); document.body.append(other);
     render(<InstallPrompt enabled />); installEvent(); success();
     expect(screen.queryByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeNull();
     act(() => { other.remove(); });
     await screen.findByRole("dialog", { name: "Keep SkipWait one tap away" });
+  });
+  // Refs #5167: the prompt can mount while the browser fires beforeinstallprompt; subscribing after the
+  // read missed the event and the deferred prompt never reached the ref.
+  it("does not miss a beforeinstallprompt that fires while the prompt is subscribing", () => {
+    attachInstallCapture();
+    captureRace.beforeSubscribe = () => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.defineProperties(event, { prompt: { value: vi.fn(async () => undefined) }, userChoice: { value: Promise.resolve({ outcome: "accepted" }) } });
+      window.dispatchEvent(event);
+    };
+    render(<InstallPrompt enabled />);
+    success();
+    expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+  });
+  // Refs #5167: /queue -> /conversation/:id remounts the More menu's install item (each page has its own shell)
+  // before the lazy install UI subscribes; that last unsubscribe used to throw the boot-held event away.
+  it("offers the install after a route change that happened before the prompt mounted", () => {
+    attachInstallCapture();
+    const menuItemOnQueue = render(<MenuInstallItem />);
+    installEvent();
+    menuItemOnQueue.unmount();
+    success();
+    render(<InstallPrompt enabled />);
+    expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+  });
+  // Refs #5167: a dialog that closes without a mutation the observer sees must not strand the offer.
+  it("retries the offer when a dialog closes without a DOM mutation the observer sees", () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("MutationObserver", class { observe() {} disconnect() {} });
+      const other = document.createElement("div"); other.setAttribute("role", "dialog"); document.body.append(other);
+      render(<InstallPrompt enabled />); installEvent(); success();
+      expect(screen.queryByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeNull();
+      other.remove();
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+    } finally { vi.useRealTimers(); }
   });
 });
 

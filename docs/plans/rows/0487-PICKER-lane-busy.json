@@ -1,0 +1,13 @@
+{
+  "id": "PICKER-lane-busy",
+  "title": "A green pull request waiting for review stops blocking its lane when owns are disjoint",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-lane-busy",
+  "status": "done",
+  "dependsOn": [
+    "PICKER-owns-scope"
+  ]
+}

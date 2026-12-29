@@ -11,6 +11,36 @@ const RESET = readFileSync(path.join(root, ".github/workflows/reviewer-qa-passwo
 const LIVE_QA = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
 const at = (needle: string) => RESET.indexOf(needle);
 
+/**
+ * Credential material may reach a step only through an `env:` mapping: GitHub masks those values, they are not
+ * arguments, and they are not inputs. Anywhere else is the defect this guard exists for - a `with:` input, a
+ * `run:` interpolation that lands in a log, a `workflow_dispatch` input, or a command argument.
+ *
+ * OPS-reviewer-drift (owner, 23 Dec 2026): the guard used to refuse any `secrets.` at all in this workflow, which
+ * failed the file that does the right thing - the step that proves a reset took effect, by signing in with the same
+ * plaintext the release derived the hash from. That step found a real referrer/employer mismatch today. The rule is
+ * about where credential material goes, so the guard now tests that and no longer a proxy for it.
+ */
+function secretReferencesOutsideEnv(yaml: string): { line: number; text: string; block: string }[] {
+  const lines = yaml.split("\n");
+  const offenders: { line: number; text: string; block: string }[] = [];
+  lines.forEach((text, index) => {
+    if (!/secrets\./.test(text)) return;
+    const indent = text.length - text.trimStart().length;
+    let block = "";
+    for (let up = index - 1; up >= 0; up -= 1) {
+      const candidate = lines[up];
+      if (!candidate.trim() || candidate.trimStart().startsWith("#")) continue;
+      const candidateIndent = candidate.length - candidate.trimStart().length;
+      if (candidateIndent >= indent) continue;
+      block = candidate.trim().replace(/^-\s*/, "").split(":")[0].trim();
+      break;
+    }
+    if (block !== "env") offenders.push({ line: index + 1, text: text.trim(), block: block || "<top level>" });
+  });
+  return offenders;
+}
+
 describe("reviewer password reset workflow", () => {
   it("still refuses without the typed confirmation, before any dispatch", () => {
     expect(at("confirm must equal reset")).toBeGreaterThan(0);
@@ -36,9 +66,23 @@ describe("reviewer password reset workflow", () => {
     expect(RESET).toMatch(/permissions:\n\s+contents: read\n\s+actions: write/);
   });
 
-  it("never passes credential material in inputs, arguments or logs", () => {
-    expect(RESET).not.toMatch(/secrets\./);
+  it("hands credential material only to an env: block, never to an input, an argument or a log", () => {
+    expect(secretReferencesOutsideEnv(RESET)).toEqual([]);
     expect(RESET).not.toMatch(/-f (?!reset_reviewer_passwords=true|roles=both)\w+=/);
+  });
+
+  it("still fails a secret that reaches a with: input, a run: line, a dispatch input or an argument", () => {
+    const step = (body: string) => `jobs:\n  reset:\n    steps:\n      - name: x\n${body}`;
+    expect(secretReferencesOutsideEnv(step("        with:\n          token: ${{ secrets.A }}\n"))).toEqual([
+      { line: 6, text: "token: ${{ secrets.A }}", block: "with" },
+    ]);
+    expect(secretReferencesOutsideEnv(step("        run: |\n          echo ${{ secrets.A }}\n"))).toEqual([
+      { line: 6, text: "echo ${{ secrets.A }}", block: "run" },
+    ]);
+    expect(secretReferencesOutsideEnv("on:\n  workflow_dispatch:\n    inputs:\n      p:\n        default: ${{ secrets.A }}\n")).toEqual([
+      { line: 5, text: "default: ${{ secrets.A }}", block: "p" },
+    ]);
+    expect(secretReferencesOutsideEnv(step("        env:\n          SEEKER: ${{ secrets.A }}\n"))).toEqual([]);
   });
 });
 
@@ -75,6 +119,14 @@ describe("live QA files its own bugs (D-409)", () => {
 });
 
 // Both mutating UI journeys are manual-only and use the same existing secret transport.
+/** The modes the workflow offers at dispatch, read from the workflow itself. A mode appended to the list
+ * cannot break these tests: the assertions below check that a mode is offered and that its job is manual-only,
+ * which is the rule; the order of the list is not. */
+const modeOptions = () => (LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1] ?? "")
+  .split(",")
+  .map(value => value.trim())
+  .filter(Boolean);
+
 describe.each(["referrer", "seeker"])("live QA %s journey mode", audience => {
   const mode = `${audience}-journey`;
   const start = LIVE_QA.indexOf(`\n  ${mode}:\n`);
@@ -108,7 +160,7 @@ describe("live QA Meanwhile mode", () => {
   const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # PUSH-qa", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(modeOptions()).toEqual(expect.arrayContaining(["navigate", "meanwhile", "push"]));
     expect(LIVE_QA).toContain("inputs.mode != 'meanwhile'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'");
     expect(job).toContain("ref: ${{ github.ref }}");
@@ -134,7 +186,7 @@ describe("live QA push mode", () => {
   const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(modeOptions()).toEqual(expect.arrayContaining(["navigate", "meanwhile", "push"]));
     expect(LIVE_QA).toContain("inputs.mode != 'push'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'");
     expect(job).toContain("ref: ${{ github.ref }}");
@@ -155,5 +207,90 @@ describe("live QA push mode", () => {
     expect(job).toContain("path: live-qa/push/");
     expect(job).toContain("pnpm install --frozen-lockfile");
     expect(job).toContain("pnpm exec playwright install --with-deps chromium");
+  });
+});
+
+// QA-referrer-prefs-fixture (D-1181): the manual mode that prepares the demo referrer for the D-492 item 7 captures
+// and restores it. Only a dispatch of protected main may run it; every other job and trigger stays as it was.
+describe("live QA referrer-prefs mode", () => {
+  const start = LIVE_QA.indexOf("\n  referrer-prefs:\n");
+  const next = LIVE_QA.slice(start + 1).search(/\n  (?:# |[a-z0-9-]+:\n)/);
+  const job = start < 0 ? "" : next < 0 ? LIVE_QA.slice(start) : LIVE_QA.slice(start, start + 1 + next);
+  const jobs = [...LIVE_QA.matchAll(/^ {2}([a-z0-9-]+):\n {4}if: (.+)$/gm)].map(match => ({ name: match[1], condition: match[2] }));
+  const step = (name: string) => {
+    const at = job.indexOf(`- name: ${name}`);
+    const end = job.indexOf("\n      - ", at + 1);
+    return at < 0 ? "" : end < 0 ? job.slice(at) : job.slice(at, end);
+  };
+
+  it("is a dispatch option that every other job leaves alone", () => {
+    const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("referrer-prefs");
+    expect(jobs.find(item => item.name === "live-qa")?.condition).toContain("inputs.mode != 'referrer-prefs'");
+    expect(jobs.length).toBeGreaterThan(10);
+    for (const { name, condition } of jobs.filter(item => item.name !== "live-qa" && item.name !== "referrer-prefs")) {
+      expect(condition, name).not.toContain("referrer-prefs");
+    }
+    expect(LIVE_QA.split("inputs.mode == 'referrer-prefs'").length - 1).toBe(1);
+  });
+
+  it("runs only when protected main is dispatched by hand, never on a schedule or after a deploy", () => {
+    expect(job).toContain("\n  referrer-prefs:\n    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-prefs' && github.ref == 'refs/heads/main'\n");
+    expect(job).toMatch(/- uses: actions\/checkout@v4\n {8}with:\n {10}ref: main\n/);
+    expect(job).not.toMatch(/github\.ref }}|schedule|workflow_run|cancel-in-progress|concurrency:/);
+  });
+
+  it("keeps the workflow-wide live-qa concurrency without cancelling a run in progress", () => {
+    expect(LIVE_QA).toMatch(/^concurrency:\n {2}group: live-qa\n {2}cancel-in-progress: false\n/m);
+  });
+
+  it("masks both demo passwords first and hands them to the runner only through env", () => {
+    const signIn = job.indexOf("- name: Prepare, capture and restore");
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(signIn);
+    expect(step("Prepare, capture and restore")).toContain("REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}");
+    expect(step("Prepare, capture and restore")).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).not.toMatch(/REVIEWER_(EMPLOYER|ADMIN)_PASSWORD/);
+    expect(secretReferencesOutsideEnv(LIVE_QA)).toEqual([]);
+  });
+
+  it("reserves cleanup time and always recovers from the runner-private journal", () => {
+    const run = step("Prepare, capture and restore");
+    const recover = step("Recover from the journal");
+    expect(run).toMatch(/\n {8}run: node scripts\/live-qa-referrer-prefs\.mjs$/);
+    expect(Number(run.match(/timeout-minutes: (\d+)/)?.[1])).toBeLessThan(Number(job.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
+    // Every outcome of the run step but skipped (failure, timeout, cancellation) still reconciles from the journal.
+    expect(recover).toContain("if: ${{ always() && steps.prefs.outcome != 'skipped' }}");
+    expect(run).toContain("id: prefs");
+    expect(recover).toContain("node scripts/live-qa-referrer-prefs.mjs --recover");
+    expect(recover).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job.indexOf("- name: Prepare, capture and restore")).toBeLessThan(job.indexOf("- name: Recover from the journal"));
+  });
+
+  it("uploads only the route/width captures and the counts-only summaries, never the journal", () => {
+    const upload = step("Upload referrer preferences evidence");
+    expect(upload).toContain("if: ${{ always() && steps.prefs.outcome != 'skipped' }}");
+    expect(upload).toContain("live-qa/referrer-prefs/referrer-home-1280.png");
+    expect(upload).toContain("live-qa/referrer-prefs/referrer-setup-390.png");
+    expect(upload).toContain("live-qa/referrer-prefs/summary.json");
+    expect(upload).toContain("live-qa/referrer-prefs/recovery.json");
+    expect(upload).not.toMatch(/journal|runner\.temp|RUNNER_TEMP|\*\*/);
+    expect(job.indexOf("- name: Recover from the journal")).toBeLessThan(job.indexOf("- name: Upload referrer preferences evidence"));
+    expect(job).toMatch(/permissions:\n {6}actions: read\n {6}contents: read\n {4}timeout-minutes:/);
+    expect(job).not.toMatch(/issues: write|qa-file-bugs/);
+  });
+
+  it("holds before any sign-in after an earlier run that wrote and did not prove its recovery", () => {
+    const gate = step("Hold after an unrecovered run");
+    expect(gate).toContain("run: node scripts/live-qa-referrer-prefs.mjs --gate");
+    expect(gate).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(gate).toContain("REFERRER_PREFS_RESTORED_RUN: ${{ vars.REFERRER_PREFS_RESTORED_RUN }}");
+    expect(gate).not.toMatch(/REVIEWER_|secrets\./);
+    expect(job.split("GH_TOKEN").length - 1).toBe(1);
+    expect(job.indexOf("- name: Hold after an unrecovered run")).toBeLessThan(job.indexOf("- name: Mask the demo passwords"));
+    // The job and step names the gate reads in earlier runs (scripts/liveQaReferrerPrefs.mjs).
+    expect(job).toContain("- name: Prepare, capture and restore\n");
+    expect(job).toContain("- name: Recover from the journal\n");
   });
 });

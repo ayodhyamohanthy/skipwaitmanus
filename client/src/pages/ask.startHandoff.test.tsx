@@ -13,6 +13,9 @@ import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
 import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import Ask from "./Ask";
+import GoalStart from "./goal/start/GoalStart";
+
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => null }));
 
 const { go, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -85,6 +88,19 @@ describe("the /start hand-off into the real ask form", () => {
     await waitFor(() => expect(linkInput().value).toBe(LINK));
   });
 
+  it("shows the link a fresh /start Continue confirmed, not an older saved prefill's job or reasons (D-1146)", async () => {
+    localStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "https://jobs.ashbyhq.com/airwallex/089c7a41-f382-4312-a24c-b98121cc132d", note: "I led the payments launch at my last company.", savedAt: Date.now() - 60_000 }));
+    window.history.replaceState({}, "", "/start");
+    const startView = render(<GoalStart />);
+    fireEvent.change(screen.getByLabelText("Target Role URL"), { target: { value: LINK } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    startView.unmount();
+    window.history.replaceState({}, "", "/ask");
+    renderPage();
+    await waitFor(() => expect(linkInput().value).toBe(LINK));
+    expect((screen.getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("keeps the session prefill ahead of the start draft", async () => {
     writeHandoff(Date.now());
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "https://jobs.infosys.com/role/42", note: "", savedAt: Date.now() }));
@@ -131,7 +147,7 @@ describe("extension links into the real ask composer", () => {
     const page = renderPage();
     await waitFor(() => expect(linkInput().value).toBe(LINK));
     expect(await screen.findByText(/From the posting: Product designer at Wipro/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "ask_link_valid" }) }));
     fireEvent.change(linkInput(), { target: { value: "https://careers.wipro.com/jobs/edited" } });
     page.rerender(<QueryClientProvider client={new QueryClient()}><Ask /></QueryClientProvider>);
     expect(linkInput().value).toBe("https://careers.wipro.com/jobs/edited");

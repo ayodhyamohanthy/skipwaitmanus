@@ -284,10 +284,10 @@ function ActiveOutcomePanel({ requestId, viewer, companyName }: OutcomePanelProp
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {own ? (
             <>
-              <GoalButton variant="outline" size="sm" onClick={openSheet}>{OUTCOME_COPY.correct}</GoalButton>
+              <GoalButton variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={openSheet}>{OUTCOME_COPY.correct}</GoalButton>
               <GoalButton variant="ghost" size="sm" onClick={() => { setPanelError(""); setConfirmRemove(true); }}>{OUTCOME_COPY.remove}</GoalButton>
             </>
-          ) : <GoalButton variant="outline" size="sm" onClick={openSheet}>{OUTCOME_COPY.record}</GoalButton>}
+          ) : <GoalButton variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={openSheet}>{OUTCOME_COPY.record}</GoalButton>}
         </div>
       ) : null}
 

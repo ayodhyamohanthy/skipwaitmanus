@@ -6,9 +6,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import type { ReferralProofListItem, ReferralProofListResponse } from "@shared/referralProof";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 import {
   consentReferralProof, createReferralProof, fetchReferralProofs, newProofOperationId,
   referralProofDateLabel, referralProofErrorMessage, revokeReferralProof,
@@ -153,6 +155,7 @@ export default function GoalReferralProof() {
   useGoalTitle("Referral proofs");
   const { isLoaded, isSignedIn } = useAuth();
   const online = useOnlineStatus();
+  const referrerAccess = useReferrerAccess();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -172,29 +175,40 @@ export default function GoalReferralProof() {
     return () => { live = false; };
   }, [isLoaded, isSignedIn, attempt]);
 
+  // The page is shared by seekers and referrers: an existing item names the viewer's role, and an empty or
+  // failed list falls back to the referrer-access verdict so a verified referrer still reads their own role.
+  const viewerIsReferrer = load.state === "ready" && load.items.length > 0
+    ? load.items.some(item => item.yourRole === "referrer")
+    : referrerAccess.status === "verified";
+  const referralsHref = viewerIsReferrer ? "/queue" : "/requests";
+  const headerReason = viewerIsReferrer
+    ? "A proof link shows that you, a verified employee at the company, referred someone for a role. Both of you must agree before it works, and either of you can revoke it."
+    : "A proof link shows a verified employee at the company referred you for a role. Both of you must agree before it works, and either of you can revoke it.";
+
   const header = (
     <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
       <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      <p className="mt-2 text-g-body text-g-ink-2">A proof link shows a verified employee at the company referred you for a role. Both of you must agree before it works, and either of you can revoke it.</p>
+      <p className="mt-2 text-g-body text-g-ink-2">{headerReason}</p>
     </header>
   );
 
   if (isLoaded && !isSignedIn) {
+    const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the referrals you can share proof of.">
-            <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={signInHref}>Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!isLoaded || load.state === "loading") {
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Loading your referrals…">
@@ -202,34 +216,36 @@ export default function GoalReferralProof() {
           </GoalNextStep>
           <GoalSkeletonRows density="queue" count={3} className="mt-4 px-0" />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (load.state === "error") {
     return (
-      <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="We could not load your referrals right now.">
-            <GoalButton variant="primary" asChild><Link href="/requests">My referrals</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={referralsHref}>My referrals</Link></GoalButton>
           </GoalNextStep>
           <GoalErrorState className="mt-4 px-0" title="Your referral proofs did not load." body={load.message} retry={{ label: "Try again", onClick: reload }} />
         </div>
-      </main>
+      </div>
     );
   }
 
   const items = load.items;
   return (
-    <main data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="referral-proof" data-goal-page="referral-proof" className="g-scope mx-auto w-full max-w-xl pb-10">
       {header}
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. A new proof link cannot be created or changed until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">
         <GoalNextStep reason={items.length === 0
-          ? "When a verified employee accepts your referral request, the referral appears here and you can share proof of it."
+          ? (viewerIsReferrer
+            ? "When you accept a referral request, the referral appears here and you can share proof of it."
+            : "When a verified employee accepts your referral request, the referral appears here and you can share proof of it.")
           : `${items.length === 1 ? "1 referral is" : `${items.length} referrals are`} ready to share proof of. Create a link; it works after both of you agree.`}>
-          <GoalButton variant="primary" asChild><Link href="/requests">My referrals</Link></GoalButton>
+          <GoalButton variant="primary" asChild><Link href={referralsHref}>My referrals</Link></GoalButton>
         </GoalNextStep>
       </div>
       {items.length === 0 ? (
@@ -245,6 +261,6 @@ export default function GoalReferralProof() {
           </ul>
         </section>
       )}
-    </main>
+    </div>
   );
 }

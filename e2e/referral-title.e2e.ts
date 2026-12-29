@@ -71,7 +71,8 @@ for (const width of [1280, 390]) {
       await expect(role).toBeVisible();
       // Wait for the catalogue query so the pick is the existing catalogue job path.
       await expect(section.getByTestId("company-jobs-count")).toBeVisible();
-      await role.getByRole("button", { name: "Ask for a referral", exact: true }).click();
+      // The ask button names the role it asks about (a11y fix), so match the prefix within the row.
+      await role.getByRole("button", { name: /^Ask for a referral/ }).click();
       const drawer = page.getByTestId("goal-drawer");
       await expect(drawer.getByRole("heading", { name: SOURCE_TITLE, exact: true })).toBeVisible();
       for (const [index, placeholder] of [/One result/, /Another result/, /A third reason/].entries()) await drawer.getByPlaceholder(placeholder).fill(REASONS[index]);

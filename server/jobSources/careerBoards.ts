@@ -6,6 +6,7 @@ import { pageName } from "./careerPage";
 import { ripplingBoard } from "./ripplingBoard";
 import { permittedCareerRead } from "./careerRead";
 import { isSourceAdmitted } from "./sourceAdmission";
+import { TEAMTAILOR_HOST_TOKEN } from "../../shared/boardDiscovery";
 import { readCareerPageBoard } from "./providerPageFallback";
 
 export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
@@ -20,6 +21,9 @@ export const TERMS_FORBID_READING: ReadonlySet<MoreCareerProvider> = new Set<Mor
 export type CareerTarget = { provider: MoreCareerProvider; token: string; boardUrl: string; officialLink?: boolean };
 const tokenPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export function careerTargets(token: string): CareerTarget[] {
+  // D-1025: a token containing a dot is the host where the postings live, and the feed is read from that origin -
+  // Wise publishes on wise.jobs, Spendesk on career.spendesk.com, and neither has a provable teamtailor subdomain.
+  if (TEAMTAILOR_HOST_TOKEN.test(token)) return [{ provider: "teamtailor", token, boardUrl: `https://${token}` }];
   if (!tokenPattern.test(token)) return [];
   return [
     { provider: "workable", token, boardUrl: `https://apply.workable.com/${token}/` },

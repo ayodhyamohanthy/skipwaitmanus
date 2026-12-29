@@ -1,0 +1,22 @@
+{
+  "id": "SEEKER-interest-inline-touch-targets",
+  "title": "The seeker's interest panels still have inline controls under the 44x44 phone target rule: the /requests Interested in you accept composer's Finish setup (InterestedInYou.tsx:177) and See plans (:213) anchors, and the /settings Interests in you list's two Try again text buttons (FindMeInterests.tsx:149,171), Finish setup (:152), See plans (:176) and Open request (:240) are plain inline anchors or buttons with no 44px phone hit area, while the sibling controls carry min-h-11 and the D-1422/D-1311 links carry max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center (D-1560, D-1311, D-1350, D-1422, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-interest-inline-touch-targets.md",
+  "tier": 2,
+  "lane": "seeker-interest-inline-touch-targets",
+  "branch": "agent/queue/seeker-interest-inline-touch-targets",
+  "status": "done",
+  "syncedTo": "D-1560",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/requests/InterestedInYou.tsx",
+    "client/src/components/offers/FindMeInterests.tsx",
+    "client/src/components/requests/interestedInYou.touchTargets.test.tsx",
+    "client/src/components/offers/findMeInterests.touchTargets.test.tsx",
+    "docs/plans/SEEKER-interest-inline-touch-targets.md",
+    "docs/plans/rows/1720-SEEKER-interest-inline-touch-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: requests, settings; D-1311, D-1350, D-1422, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main 3deef9155. Code read: client/src/pages/MyRequests.tsx:396 mounts InterestedInYou in the Interested in you tab while OPEN_TO_REFERRALS_ENABLED true (shared/openToReferrals.ts:9); InterestedInYou.tsx:177 renders <a href=\"/onboarding\" className=\"text-g-ink underline underline-offset-2\">Finish setup</a> in the accept composer with no resume and :213 renders <a href=\"/plans\" className=\"text-g-ink underline underline-offset-2\">See plans</a> on a quote shortfall, neither with min-h-11, g-hit or max-gdesk box (composer PRIMARY/OUTLINE/GHOST buttons at :24-26 carry min-h-11). client/src/pages/goal/settings/PrivacySection.tsx:57 mounts FindMeToggle which mounts FindMeInterests behind REFERRER_SEARCH_ENABLED true (shared/clientRouteFlags.ts:11; shared/referrerSearch.ts:10); FindMeInterests.tsx:149 and :171 render plain <button type=\"button\" className=\"underline underline-offset-2\">Try again</button>, :152 <Link href=\"/onboarding\" className=\"underline underline-offset-2\">Finish setup</Link>, :176 <Link href=\"/plans\" className=\"text-g-ink underline underline-offset-2\">See plans</Link>, :240 <Link href={`/conversation/${interest.referralRequestId}`} className=\"text-g-label font-semibold text-g-ink underline underline-offset-2\">Open request</Link>, none with min-h-11, g-hit or max-gdesk box. Rule: docs/design/DEVICE_PRINCIPLES.md:31-33 44x44 phone target. Siblings: SEEKER-request-inline-touch-targets (D-1422, done) fixed MyRequests.tsx and SeekerConversation.tsx with max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center; REFER-conversation-touch-targets (D-1311), SEEKER-touch-targets (D-1193), REFER-password-form-touch-targets (D-1350) same classes. Existing interestedInYou.test.tsx and findMe.test.tsx pin no hit area. Not covered (28 Dec 2026, every row in docs/plans/rows and files of 101 open PRs checked): no row owns InterestedInYou.tsx, FindMeInterests.tsx or FindMeToggle.tsx; no open PR touches them; D-1422 names none of these seven controls; OPEN-interest-inbox (row 0295, done) built the inbox; FindMeOptIn above the list is out of scope. Fix per packet docs/plans/SEEKER-interest-inline-touch-targets.md: give the seven controls max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center keeping copy, hrefs, handlers and desktop boxes; red-first interestedInYou.touchTargets.test.tsx and findMeInterests.touchTargets.test.tsx; keep interestedInYou.test.tsx and findMe.test.tsx green; 390x844 probe >= 44x44 and 1280x900 desktop unchanged; no server/API/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking change. Packet docs/plans/SEEKER-interest-inline-touch-targets.md."
+}

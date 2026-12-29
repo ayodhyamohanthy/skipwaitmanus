@@ -1,25 +1,27 @@
-// Read-only catalog projection. No discovery, provider, refresh, saved-role or billing path.
+// Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
+// company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, remoteInPlace, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
-import { buildTitleFulltext } from "./jobTitleFulltext";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { buildTitleFallbackTerms, buildTitleFulltext } from "./jobTitleFulltext";
+import { correctedMixedCompanyQuery, correctedRoleQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { discoverCompanies } from "./companyDiscovery";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, companyNameSplitCandidate, correctedSplitWord, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -57,6 +59,8 @@ export interface JobExplorerStoreOptions {
   now?: () => Date;
   /** The place resolver behind the location filter and its facet (bundled gazetteer by default). */
   places?: () => Promise<JobPlaceResolver>;
+  /** D-979: the company-discovery lookup that keeps a whole company name ("goldman sachs") unsplit. */
+  discover?: (query: string) => Promise<{ companies: readonly { name: string }[] }>;
 }
 // REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
 // WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
@@ -129,17 +133,22 @@ function companyNameSearchSql(rawQuery: string): SQL | undefined {
   return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
 }
 
-/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
-function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+/** One term plan reading as SQL: every group is in the title (reviewed synonym patterns, word boundaries) or the company name (whole words). */
+function titleTermPlansSql(plans: readonly (readonly JobTitleTermGroup[])[], title: SQL, companyName: SQL): SQL | undefined {
   const sqlAlnum = "[:alnum:]";
   const patternsOf = (texts: readonly string[], whole: boolean) =>
     Array.from(new Set(texts.map(text => jobTitleTermPattern(text, sqlAlnum, whole)).filter((pattern): pattern is string => pattern !== null)));
-  const plans = buildJobTitleTermPlans(rawQuery).map(plan => sql`(${sql.join(plan.map(group => {
+  const rendered = plans.map(plan => sql`(${sql.join(plan.map(group => {
     const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
     const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
     return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
   }), sql` AND `)})`);
-  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
+  return rendered.length > 0 ? sql`(${sql.join(rendered, sql` OR `)})` : undefined;
+}
+
+/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
+function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+  return titleTermPlansSql(buildJobTitleTermPlans(rawQuery), title, companyName);
 }
 
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
@@ -172,12 +181,58 @@ function titleSearchPredicate(rawQuery: string): SQL {
   if (fulltext.mode === "fulltext") {
     return sql`MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
   }
+  // JOBS-short-role-word-substring (D-961): a short or stopword query reads the reviewed terms as whole
+  // words with their synonyms (the one search box's titleTermsSql reading), never as the raw substring LIKE
+  // over title, snippet, company and locations that matched "hr" inside "through" and "it" inside "with".
+  const terms = titleTermPlansSql(buildTitleFallbackTerms(rawQuery), sql`j.title`, sql`c.name`);
+  if (terms) return terms;
   const pattern = likeSearchPattern(rawQuery);
-  const expanded = titleExpandedGroupsSql(rawQuery);
-  if (!expanded) {
-    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+}
+
+/** SEARCH-employer-diversity (D-1270): the share of a page one employer may hold — 20% (10 of 50, 4 of 20). */
+export const SEARCH_EMPLOYER_PAGE_CAP = 0.2;
+
+/**
+ * SEARCH-employer-diversity (D-1270): spread a ranked list across employers so one employer cannot fill a page.
+ * The input is already in its relevance order; each employer keeps that order, and the output takes every
+ * employer's best job first (employers ordered by their best job), then every employer's second best, and so on.
+ * Deterministic and stable, so SQL LIMIT/OFFSET paging over the same order returns every row exactly once.
+ */
+export function interleaveEmployers<T extends { companyId: number }>(rows: readonly T[]): T[] {
+  const byEmployer = new Map<number, T[]>();
+  for (const row of rows) {
+    const list = byEmployer.get(row.companyId);
+    if (list) list.push(row);
+    else byEmployer.set(row.companyId, [row]);
   }
-  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern} OR ${expanded})`;
+  const employers = Array.from(byEmployer.values());
+  const out: T[] = [];
+  for (let rank = 0; out.length < rows.length; rank += 1) {
+    for (const list of employers) {
+      const row = list[rank];
+      if (row !== undefined) out.push(row);
+    }
+  }
+  return out;
+}
+
+/** The relevance order for a relevant sort, without the location-first and company-first buckets. */
+function relevantOrder(trimmed: string): SQL {
+  const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
+  const pattern = likeSearchPattern(trimmed);
+  const prefixPattern = `${pattern.slice(1)}`;
+  const fulltext = buildTitleFulltext(trimmed);
+  if (fulltext.mode === "fulltext") {
+    // Relevance ranking, with phrase matches first (JOBS-search-scale section 4.4).
+    const phraseClause = fulltext.phraseQuery
+      ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
+      : sql``;
+    return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`;
+  }
+  const expanded = titleExpandedGroupsSql(trimmed);
+  const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
+  return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`;
 }
 
 function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
@@ -188,19 +243,18 @@ function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
   // D-441: jobs in the chosen place come first, then the rest of the matches.
   const withLocationFirst = (order: SQL) => locationFirstFilter ? sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END, ${order}` : order;
   if (query.sort !== "relevant" || !trimmed) return withLocationFirst(withCompanyFirst(newestOrder));
-  const pattern = likeSearchPattern(trimmed);
-  const prefixPattern = `${pattern.slice(1)}`;
-  const fulltext = buildTitleFulltext(trimmed);
-  if (fulltext.mode === "fulltext") {
-    // Relevance ranking, with phrase matches first (JOBS-search-scale section 4.4).
-    const phraseClause = fulltext.phraseQuery
-      ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
-      : sql``;
-    return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`));
-  }
-  const expanded = titleExpandedGroupsSql(trimmed);
-  const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
-  return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`));
+  // SEARCH-employer-diversity (D-1270): the relevance order stays the ranking, and the employer round-robin
+  // spreads it so one employer cannot fill a page: every employer's best match comes before any employer's
+  // overflow. The location-first and company-first buckets stay outer, so jobs in the chosen place and a
+  // named company's own jobs still come first.
+  const relevance = relevantOrder(trimmed);
+  const buckets: SQL[] = [];
+  if (locationFirstFilter) buckets.push(sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END`);
+  if (companyFirst) buckets.push(sql`CASE WHEN ${companyFirst} THEN 0 ELSE 1 END`);
+  const bucket = buckets.length ? sql.join(buckets, sql`, `) : sql`CASE WHEN 1 = 1 THEN 0 ELSE 1 END`;
+  const employerRank = sql`ROW_NUMBER() OVER (PARTITION BY ${bucket}, j.companyId ORDER BY ${relevance})`;
+  const relevancePosition = sql`ROW_NUMBER() OVER (PARTITION BY ${bucket} ORDER BY ${relevance})`;
+  return sql`${bucket}, ${employerRank}, ${relevancePosition}`;
 }
 
 /** Jobs at companies whose existing referrer-presence verdict is "present"; empty never matches. */
@@ -381,6 +435,21 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentTy
     jobsResultsJobSchema.shape.publishedAt,
   ]),
   employmentType: storedEmploymentType,
+  // SEO-job-posting-required-fields (owner, 24 Dec 2026): the job page turns this into its
+  // JobPosting validThrough. Raw SQL hands back MySQL TIMESTAMP strings, so it parses exactly as
+  // publishedAt does; absent stays absent, and the page then emits no validThrough.
+  lastSeenAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
+  // JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting, and the only field the page
+  // derives validThrough from. Null means no honest date: the page then emits no validThrough at all.
+  lastFullReadAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`),
+  ]).nullable().optional(),
   salaryMin: salaryAmount,
   salaryMax: salaryAmount,
   salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullable(),
@@ -423,7 +492,8 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
       j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
       j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
       j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
-      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod`;
+      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod,
+      j.lastSeenAt AS lastSeenAt, j.lastFullReadAt AS lastFullReadAt`;
 
 /** D-771: how many listed company names the stripped-query check reads to spot a word that is part of a name. */
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
@@ -490,6 +560,22 @@ function namesListedCompanyExactly(companies: readonly { slug: string; name: str
 }
 
 /**
+ * D-966: the words as a leading place plus a company name ("london stripe" -> query "stripe",
+ * location "london"). Reuses splitLeadingLocation with a title word appended so the same gazetteer
+ * guards decide what is a place; the caller confirms the rest names a listed company exactly.
+ */
+async function splitLeadingPlaceCompany(phrase: string, isCompanyName?: (word: string) => boolean | Promise<boolean>): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  let split: { query: string; location: string } | null = null;
+  try { split = await splitLeadingLocation(`${phrase} engineer`, undefined, isCompanyName ? { isCompanyName } : undefined); } catch { return null; }
+  if (!split || !split.query.toLowerCase().endsWith(" engineer")) return null;
+  const query = split.query.slice(0, -" engineer".length).trim();
+  if (!query) return null;
+  return { query, location: split.location };
+}
+
+/**
  * D-783/D-852: a listed company whose own name contains the stripped job-search word and that the kept
  * words match ("jobs at stripe" with a company named "Stripe Jobs"): the word is part of the company's
  * own name, so it is never stripped.
@@ -510,8 +596,7 @@ function jobWordInListedCompanyName(companies: readonly { slug: string; name: st
  * D-773: the listed company a misspelled query clearly meant, using the same D-498 typo index as
  * /api/search; null when the query already names a company or no single company is clearly meant.
  */
-async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  const companies = await listedCompanyNames(snapshot);
+function correctedCompanyNameFrom(companies: readonly { slug: string; name: string }[], q: string): string | null {
   if (companies.length === 0) return null;
   const normalized = normalizeCompanyName(q);
   if (!normalized) return null;
@@ -527,15 +612,36 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
 }
 
 /**
- * D-835: the words to search instead when a mixed company-and-role query's company words clearly misspell a
- * listed company ("stirpe software engineer" -> "Stripe software engineer"); null when the query has no company
- * words of its own, already names a listed company, or no one company is clearly meant.
+ * D-773/D-835/SEARCH-role-typos: the words to search instead when the literal query finds no jobs.
+ * A bare company-name typo ("stirpe" -> "Stripe"), a mixed company-and-role typo ("stirpe software
+ * engineer" -> "Stripe software engineer") and a clearly misspelled role word ("sofware engineer"
+ * -> "software engineer", "enginer" -> "engineer") are forgiven in that order; a role-corrected
+ * query may still carry a company typo ("stirpe enginer" -> "Stripe engineer"). Null when nothing
+ * is clearly meant or the query already names a listed company.
  */
-async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  if (mixedQueryWords(q) === null) return null;
-  const companies = await listedCompanyNames(snapshot);
-  if (companies.length === 0) return null;
-  return correctedMixedCompanyQuery(companies, q)?.correctedQuery ?? null;
+async function correctedTypoQuery(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
+  let companies: { slug: string; name: string }[] | null = null;
+  const listed = async () => companies ??= await listedCompanyNames(snapshot);
+  if (queryHasJobTitleWords(q)) {
+    // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+    if (mixedQueryWords(q) !== null) {
+      const mixed = correctedMixedCompanyQuery(await listed(), q)?.correctedQuery ?? null;
+      if (mixed) return mixed;
+    }
+  } else {
+    const company = correctedCompanyNameFrom(await listed(), q);
+    if (company) return company;
+  }
+  // SEARCH-role-typos: a clearly misspelled role word ("sofware engineer" -> "software engineer").
+  if (correctedRoleTypoQuery(q) === null) return null;
+  const roleCorrected = correctedRoleQuery(await listed(), q);
+  if (!roleCorrected) return null;
+  // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").
+  if (queryHasJobTitleWords(roleCorrected)) {
+    const mixed = correctedMixedCompanyQuery(await listed(), roleCorrected)?.correctedQuery ?? null;
+    if (mixed) return mixed;
+  }
+  return roleCorrected;
 }
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
@@ -553,6 +659,15 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
     if (foldLocation(head) === folded) return head;
   }
   return folded;
+}
+
+/** SEARCH-place-typo-query (D-960): true when the corrected word is the tail after "in" (or "in the"). */
+function correctedAfterIn(rawQuery: string, typed: string): boolean {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2 || foldLocation(tokens[tokens.length - 1] ?? "") !== foldLocation(typed)) return false;
+  const before = foldLocation(tokens[tokens.length - 2] ?? "");
+  if (before === "in") return true;
+  return before === "the" && foldLocation(tokens[tokens.length - 3] ?? "") === "in";
 }
 
 /** D-868/D-896: the listed company names the D-868 capped LIKE read returns for the normalised text. */
@@ -604,7 +719,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitBareJobQuery?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -726,7 +841,12 @@ async function readJobResults(
   }
   // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
   const plan = buildJobExplorerQueries(effectiveQuery, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
-  const page = rows(pageRow, await snapshot.execute(plan.page));
+  // A seeker can page past the end of a catalog that moved under them: the aggregate may be a cached count
+  // taken before rows expired, so an offset at or past the total is an ordinary empty page with the true
+  // total and facets, never a server error. The invariant below still catches a page that is too long or
+  // longer than the total allows, which is a real inconsistency.
+  const readPage = rows(pageRow, await snapshot.execute(plan.page));
+  const page = query.offset >= aggregates.total ? [] : readPage;
   if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, aggregates.total - query.offset)) throw new Error("Invalid job search page");
   const ids = Array.from(new Set(page.map(job => job.companyId)));
   const present = ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
@@ -741,6 +861,7 @@ async function readJobResults(
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
+    ...(split.splitBareJobQuery === true ? { splitBareJobQuery: true as const } : {}),
     ...(split.splitEmploymentType === undefined ? {} : { splitEmploymentType: split.splitEmploymentType }),
     ...(split.splitLevel === undefined ? {} : { splitLevel: split.splitLevel }),
     facets: aggregates.facets, nextOffset,
@@ -765,7 +886,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitBareJobQuery?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
@@ -839,6 +960,58 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
       }
+      // D-915: "jobs in india remote", "engineer in india remote" — an "in <place>" phrase before a
+      // trailing remote phrase is the Remote work mode in that place, when no work mode or place was
+      // chosen (the connection default locDefault=1 does not count, D-514) and the place is confirmed
+      // with the gazetteer.
+      if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+        && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+        const candidate = inPlaceRemoteQuery(query.q);
+        if (candidate) {
+          let known = false;
+          try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+          if (known) {
+            const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+            if (candidate.query === "") {
+              query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: candidate.place, workMode: "remote" });
+              splitValues = { splitWorkMode: "remote", splitLocation: candidate.place };
+            } else {
+              query = jobsResultsQuerySchema.parse({ ...rest, q: candidate.query, location: candidate.place, workMode: "remote" });
+              splitValues = { splitQuery: candidate.query, splitWorkMode: "remote", splitLocation: candidate.place };
+            }
+          }
+        }
+      }
+      // D-957: "engineer remote jobs in india", "software engineer remote jobs in usa" — the role words before
+      // a trailing "remote [job-search word]" are the title search in the Remote work mode in the trailing (or
+      // "in <place>") place, when no work mode or place was chosen (the connection default locDefault=1 does
+      // not count, D-514) and the gazetteer confirms the place.
+      if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+        && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+        let candidate: { query: string; location: string } | null = null;
+        try { candidate = await splitTrailingLocation(query.q); } catch { candidate = null; }
+        let roleRemote = candidate ? roleRemotePlaceQuery(candidate.query) : null;
+        let place = candidate && roleRemote ? typedSplitPlace(query.q, candidate.location) : null;
+        if (candidate && !roleRemote) {
+          // D-957: "data analyst remote in india" — the splitter read the "remote in <place>" tail as the
+          // place; when the words before "remote" are role words, that tail is the Remote work mode in <place>.
+          const inRemote = remoteInPlace(candidate.location);
+          const role = inRemote ? roleRemotePlaceQuery(`${candidate.query} remote`) : null;
+          let known = false;
+          if (inRemote && role) {
+            try { known = await isKnownPlaceName(inRemote); } catch { known = false; }
+          }
+          if (inRemote && role && known) {
+            roleRemote = role;
+            place = typedSplitPlace(query.q, foldLocation(inRemote));
+          }
+        }
+        if (candidate && roleRemote && place) {
+          const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+          query = jobsResultsQuerySchema.parse({ ...rest, q: roleRemote.query, location: place, workMode: "remote" });
+          splitValues = { splitQuery: roleRemote.query, splitWorkMode: "remote", splitLocation: place };
+        }
+      }
       // D-857: "bengaluru hybrid jobs", "bengaluru onsite jobs", "new york hybrid openings" — a place-first
       // hybrid/onsite phrase leaves the place as the title words (D-811); when those words end in a known
       // place, they are the Location filter and the answer is that work mode's jobs there with no title
@@ -860,13 +1033,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         }
       }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
-      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      // connection's country default (locDefault=1, sent as location or ranked loc, D-1122) is not a
+      // chosen place, so an inline place wins.
       // D-815: with no trailing place, a leading place plus role words splits the same way.
       // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter
       // with no title words, not a split that leaves "san" as the query.
       let placeCandidate: { query: string; location: string } | null = null;
       let barePlace: string | null = null;
-      if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
+      if (query.q && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
         if (query.exact !== "1") {
           try { barePlace = await barePlaceQuery(query.q); } catch { barePlace = null; }
         }
@@ -877,23 +1051,53 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
       }
+      // D-966: "london stripe" — a leading known place plus a company name, with no job-search word;
+      // the listed-company check inside the snapshot confirms the rest names a listed company exactly.
+      let leadingCompanyPlace: { query: string; location: string } | null = null;
+      if (query.q && query.exact !== "1" && query.workMode === undefined && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")
+        && !barePlace && !placeCandidate && stripJobSearchWord(query.q) === null) {
+        leadingCompanyPlace = await splitLeadingPlaceCompany(query.q);
+      }
+      // D-979: a whole query that names a discovered company ("goldman sachs", "morgan stanley",
+      // "wells fargo", "capital one", "bank of america") stays whole, never split into a place.
+      if (placeCandidate && query.exact !== "1" && await companyNameSplitCandidate(query.q, placeCandidate)) {
+        try {
+          const outcome = await (options.discover ?? discoverCompanies)(query.q);
+          if (namesDiscoveredCompany(query.q, outcome.companies)) placeCandidate = null;
+        } catch { /* keep today's split */ }
+      }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
+        // D-971 (SEARCH-company-remote-role-query): "stripe remote software engineer" — when the words
+        // before "remote" name a listed company, the query is that company's jobs in the Remote work
+        // mode with the company and role kept in the title search ("stripe software engineer"), not a
+        // place reading. A bare "stripe remote jobs" form has no role word and stays with the D-966 path.
+        if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+          && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+          const candidate = companyFirstRemoteQuery(query.q);
+          if (candidate) {
+            let listed: { slug: string; name: string }[] = [];
+            try { listed = await listedCompanyNames(snapshot); } catch { listed = []; }
+            if (listed.length > 0 && namesListedCompanyExactly(listed, candidate.company)) {
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+              query = jobsResultsQuerySchema.parse({ ...rest, q: candidate.query, workMode: "remote" });
+              splitValues = { splitQuery: candidate.query, splitWorkMode: "remote" };
+            }
+          }
+        }
         // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company,
         // not a place, when the head is a company-search or role phrase and the tail is not a real place (or
         // is only a place alias). The existing "at" readers answer the rewritten form. The place splitter
         // already ran on the raw words, so a split it found for this tail is dropped: the company wins.
         if (query.q && query.exact !== "1") {
-          let inCompanyTailPlace: { query: string; location: string } | null = null;
           const placeForTail = (tail: string): { query: string; location: string } | null => {
             if (!placeCandidate) return null;
             const tailFolded = foldLocation(tail);
             const locationFolded = foldLocation(placeCandidate.location);
             if (tailFolded !== locationFolded && tailFolded !== `the ${locationFolded}`) return null;
-            inCompanyTailPlace = placeCandidate;
             return placeCandidate;
           };
           const inCompany = await inCompanyAtQuery(query.q, {
@@ -903,9 +1107,16 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           });
           if (inCompany) {
             query = jobsResultsQuerySchema.parse({ ...query, q: inCompany });
-            if (inCompanyTailPlace) placeCandidate = null;
+            placeCandidate = null;
             barePlace = null;
           }
+        }
+        // SEARCH-place-typo-query (D-960): a corrected place split never replaces a listed company name
+        // ("engineer at apple", "apple engineer"); the typed word is the one the correction replaced.
+        // An "in <word>" tail was already checked by inCompanyAtQuery above.
+        if (placeCandidate && query.q && query.exact !== "1") {
+          const typed = correctedSplitWord(query.q, placeCandidate);
+          if (typed && !correctedAfterIn(query.q, typed) && await listedCompanyNameEquals(snapshot, typed)) placeCandidate = null;
         }
         const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
           const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
@@ -949,10 +1160,18 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           if (!(await wholeCompany())) {
             if (placeOnlyAllowed && query.exact !== "1") applyPlaceOnly(only);
             else {
-              query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+              query = jobsResultsQuerySchema.parse({ ...rest, q: placeCandidate.query, location: place });
               splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
             }
           }
+        }
+        // D-955: "jobs", "vacancies", "open positions" — a bare job-search phrase is the unfiltered jobs
+        // list (the same read as an empty q, keeping every chosen filter), unless a listed company's own
+        // name is the whole query ("Jobs", "Careers").
+        if (query.q && query.exact !== "1" && isBareJobSearchQuery(query.q) && !(await wholeCompany())) {
+          query = jobsResultsQuerySchema.parse({ ...query, q: "" });
+          splitValues = { ...splitValues, splitBareJobQuery: true };
         }
         // D-783: "engineer jobs", "data analyst roles" — strip a job-search word when the whole query and
         // the kept words name no listed company (a company's own name is never stripped); exact=1 searches
@@ -983,8 +1202,18 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
                 const keptQuery = jobsResultsQuerySchema.parse({ ...query, q: kept });
                 const remoteKept = splitLeadingRemoteQuery(keptQuery);
                 let keptPlace: { query: string; location: string } | null = null;
-                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
-                  try { keptPlace = await splitTrailingLocation(kept); } catch { keptPlace = null; }
+                let keptCompanyPlace: { query: string; location: string } | null = null;
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+                  const isCompanyName = (word: string) => listedCompanyNameEquals(snapshot, word);
+                  try { keptPlace = await splitTrailingLocation(kept, undefined, { isCompanyName }); } catch { keptPlace = null; }
+                  // D-966: "<company> <place>" ("stripe london jobs") or "<place> <company>"
+                  // ("london stripe jobs", "london google jobs") is the company's jobs in that place.
+                  if (keptPlace && listed.length > 0 && namesListedCompanyExactly(listed, keptPlace.query)) {
+                    keptCompanyPlace = keptPlace;
+                  } else {
+                    const leadingCompany = await splitLeadingPlaceCompany(kept, isCompanyName);
+                    if (leadingCompany && listed.length > 0 && namesListedCompanyExactly(listed, leadingCompany.query)) keptCompanyPlace = leadingCompany;
+                  }
                 }
                 if (remoteKept.splitWorkMode === "remote") {
                   query = remoteKept.query;
@@ -994,9 +1223,15 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
                     splitWorkMode: remoteKept.splitWorkMode,
                     ...(remoteKept.splitLocation === undefined ? {} : { splitLocation: remoteKept.splitLocation }),
                   };
+                } else if (keptCompanyPlace) {
+                  const place = typedSplitPlace(kept, keptCompanyPlace.location);
+                  const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+                  query = jobsResultsQuerySchema.parse({ ...rest, q: keptCompanyPlace.query, location: place });
+                  splitValues = { ...splitValues, splitQuery: keptCompanyPlace.query, splitLocation: place };
                 } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
                   const place = typedSplitPlace(kept, keptPlace.location);
-                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+                  query = jobsResultsQuerySchema.parse({ ...rest, q: keptPlace.query, location: place });
                   splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
                 } else {
                   query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
@@ -1004,6 +1239,23 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
                 }
               }
             }
+          }
+        }
+        // D-966: "london stripe" — a leading known place plus a listed company exactly, without a
+        // job-search word; the company stays the query and the place becomes the Location filter.
+        if (leadingCompanyPlace && query.q && query.exact !== "1") {
+          const typed = correctedSplitWord(query.q, leadingCompanyPlace);
+          if (typed && await listedCompanyNameEquals(snapshot, typed)) leadingCompanyPlace = null;
+        }
+        if (leadingCompanyPlace && query.q && query.exact !== "1") {
+          const listed = rows(listedCompanyNameRow, await snapshot.execute(sql`
+            SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+          const wholeCompanyName = listed.some(company => normalizeCompanyName(company.name) === normalizeCompanyName(query.q));
+          if (!wholeCompanyName && namesListedCompanyExactly(listed, leadingCompanyPlace.query)) {
+            const place = typedSplitPlace(query.q, leadingCompanyPlace.location);
+            const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+            query = jobsResultsQuerySchema.parse({ ...rest, q: leadingCompanyPlace.query, location: place });
+            splitValues = { ...splitValues, splitQuery: leadingCompanyPlace.query, splitLocation: place };
           }
         }
         // D-812: "full time", "full-time", "contract jobs", "internship", "temporary" — a bare
@@ -1036,11 +1288,22 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         // D-773: only a query that names no company, finds no jobs and did not ask for the typed words
         // exactly is a typo candidate; a clear correction re-runs the search as that company.
         // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+        // SEARCH-role-typos: a clearly misspelled role word is forgiven the same way.
         if (response.total > 0 || query.exact === "1" || !query.q.trim()) return response;
-        const corrected = queryHasJobTitleWords(query.q)
-          ? await correctedMixedCompanyName(snapshot, query.q)
-          : await correctedCompanyName(snapshot, query.q);
-        if (!corrected) return response;
+        const corrected = await correctedTypoQuery(snapshot, query.q);
+        if (!corrected) {
+          // SEARCH-role-typos: a role-word typo the place splitter read as a place ("product manger" ->
+          // splitQuery "product", splitLocation "manger") is corrected on the typed words, dropping that split.
+          if (query.q !== parsed.q) {
+            const roleCorrected = await correctedTypoQuery(snapshot, parsed.q);
+            if (roleCorrected) {
+              const correctedQuery = jobsResultsQuerySchema.parse({ ...parsed, q: roleCorrected, exact: undefined });
+              const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
+              return jobsResultsResponseSchema.parse({ ...correctedResponse, correctedQuery: roleCorrected });
+            }
+          }
+          return response;
+        }
         const correctedQuery = jobsResultsQuerySchema.parse({ ...query, q: corrected, exact: undefined });
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
         return jobsResultsResponseSchema.parse({

@@ -1,0 +1,24 @@
+{
+  "id": "P0-device-no-show-state",
+  "title": "P0: Check the expected no-show state before Send and Accept on both real-device runners",
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-device-no-show-state.md",
+  "tier": 2,
+  "syncedTo": "D-1165",
+  "lane": "p0-device-no-show-state",
+  "branch": "agent/queue/p0-device-no-show-state",
+  "status": "todo",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa-devices-live.yml",
+    "e2e/devices/journeys.ts",
+    "e2e/devices/production-journeys.devices.ts",
+    "e2e/devices/production-journeys.sdk.devices.ts",
+    "e2e/devices/noShowExpectation.ts",
+    "scripts/deviceNoShowExpectation.test.ts",
+    ".env.example",
+    "docs/plans/P0-device-no-show-state.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1165: run 51365692959 confirmed the rule was off, then iOS waited for its warning. Android failed separately at sign-in. Neither device reached Send. Require matching live and signed-in state on both runners; keep enabled warnings and suspension checks strict. No product or flag change."
+}

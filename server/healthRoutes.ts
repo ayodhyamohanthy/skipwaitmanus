@@ -6,7 +6,7 @@ import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
 import { containerStartingRetries } from "../src/containerRecovery";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -39,7 +39,11 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
    return healthJobsResponseSchema.parse({ ok: statuses.every(job => !job.overdue), jobs: statuses });
   } catch (error) {
    capture(error, { path: "/api/health/jobs" });
-   return { ok: false, jobs: jobs.map(job => ({ name: job.name, overdue: true })) };
+   // SENTRY-dec3/BACKEND-1S: a read that failed says the state is unknown, not that every job is overdue.
+   // Fabricating an outage from one slow read teaches everyone to ignore the signal, and it reported the
+   // whole scheduler broken when a single probe missed its 3s deadline. `ok: false` with no job entries is
+   // the honest answer; a job that is actually overdue is named by a read that succeeded.
+   return { ok: false, jobs: [] };
   } finally {
    clearTimeout(deadline);
   }
@@ -54,16 +58,44 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   res.status(200).json(await jobsInFlight);
  });
  app.get("/api/health/live",async(_req,res)=>res.set("Cache-Control","no-store").status(200).json({ok:true,state:"live",...await common()}));
- app.get("/api/health/ready",async(_req,res)=>{const ready=deps.isReady(),failed=!ready&&Boolean(deps.lastError());res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...await common()})});
+ // READY-exercises-product (owner, 22 Dec 2026 23:48): "The health check is lying. /api/health/ready returns ok
+ // while the API takes 3-5s and pages 503, because it only reports schema reconciliation." It now times a real
+ // directory read and one real company page read, and goes non-ready when either misses the budget. The body stays
+ // opaque - no path, no SQL, no error text - because a readiness endpoint is public.
+ app.get("/api/health/ready",async(_req,res)=>{
+  const ready=deps.isReady(),failed=!ready&&Boolean(deps.lastError());
+  const budget=deps.readyBudgetMs??Number(process.env.READY_PRODUCT_BUDGET_MS??2500);
+  let product:{directoryMs:number;pageMs:number}|null=null;
+  if(ready&&deps.productProbe){
+   try{
+    product=await Promise.race([deps.productProbe(),new Promise<never>((_resolve,reject)=>{const t=setTimeout(()=>reject(new Error("product probe timed out")),budget);(t as unknown as {unref?:()=>void}).unref?.()})]);
+   }catch{
+    return res.set("Cache-Control","no-store").status(503).json({ok:false,state:"degraded",...await common()});
+   }
+   if(!product||product.directoryMs>budget||product.pageMs>budget){
+    return res.set("Cache-Control","no-store").status(503).json({ok:false,state:"degraded",...await common()});
+   }
+  }
+  // DEPLOY-validating-window (28 Dec 2026): a deploy's readiness poll can only print what this body carries, and a
+  // "validating" that names its own reason and its connect time is what tells a cold database apart from contention
+  // with the instance the rollout is still draining. Numbers and a reason code only, and only while not ready: a ready
+  // process says nothing about attempts, and a failed one keeps the existing shape.
+  const attempt=ready?null:deps.lastAttempt?.()??null;
+  const detail=attempt&&!failed?{attempt:attempt.attempt,reason:attempt.reason,dbMs:attempt.dbMs,connections:attempt.connections}:{};
+  res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...detail,...await common()});
+ });
  // Diagnostic only: DB round trip from this container (ms, best of 3, cached 30 s so it cannot be used to hammer the DB). Never affects readiness.
  let latencyCache:{at:number;body:Record<string,unknown>}|null=null;
  app.get("/api/health/latency",async(_req,res)=>{
   res.set("Cache-Control","no-store");
   if(!deps.dbPing)return res.status(200).json({ok:true,dbRoundTripMs:null});
   if(latencyCache&&Date.now()-latencyCache.at<30_000)return res.status(200).json(latencyCache.body);
-  const samples:number[]=[];let lowerCaseTableNames:number|null=null;
-  try{for(let i=0;i<3;i++){const t=Date.now();const v=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t);if(typeof v==="number")lowerCaseTableNames=v}}catch{}
-  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples,lowerCaseTableNames};
+  const samples:number[]=[];
+  // A-11 (D-100.authz-admin-money): the ping's return value is the server's own
+  // lower_case_table_names setting. It stays internal: an anonymous caller reads
+  // the round trip only, never a description of the database.
+  try{for(let i=0;i<3;i++){const t=Date.now();await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t)}}catch{}
+  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples};
   latencyCache={at:Date.now(),body};
   res.status(200).json(body);
  });

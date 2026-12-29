@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { AskInviteApiError, createAskInvite, revokeAskInvite, type CreatedAskInvite } from "./askInviteApi";
 import type { AskInviteMine } from "@shared/askInvites";
 
@@ -25,6 +26,7 @@ function createErrorCopy(error: unknown): string {
 
 export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForInvite, invite, getToken, onChanged }: AskInviteSheetProps) {
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [issuedLink, setIssuedLink] = useState<CreatedAskInvite | null>(null);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -110,11 +112,11 @@ export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForIn
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
         {active ? (
           <>
-            <GoalButton size="sm" variant="ghost" onClick={() => { setError(""); setOpen(true); }}>{issuedLink ? "Link active · copy" : "Link active"}</GoalButton>
+            <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setOpen(true); }}>{issuedLink ? "Link active · copy" : "Link active"}</GoalButton>
             <GoalButton size="sm" variant="ghost" onClick={openForRevoke}>Revoke</GoalButton>
           </>
         ) : canCreate ? (
-          <GoalButton size="sm" variant="ghost" onClick={() => { setError(""); setOpen(true); }}>Invite someone you know</GoalButton>
+          <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setOpen(true); }}>Invite someone you know</GoalButton>
         ) : null}
       </div>
 
@@ -130,7 +132,7 @@ export function AskInviteSheet({ requestId, companyName, roleTitle, waitingForIn
               <Dialog.Close asChild><GoalIconButton icon={X} aria-label="Close invite sheet" /></Dialog.Close>
             </header>
 
-            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-5">
+            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               {revokeConfirmation ? (
                 <section role="alertdialog" aria-labelledby={`ask-invite-revoke-title-${requestId}`} className="grid content-start gap-4 rounded-g-tile border border-g-hairline p-4">
                   <div className="grid gap-2">

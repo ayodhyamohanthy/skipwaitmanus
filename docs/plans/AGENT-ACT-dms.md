@@ -77,8 +77,8 @@ referral conversations, but cannot list their direct-message threads, open a thr
 message; the person must open `/messages` and do it by hand. D-620, D-627, D-629, D-630, D-634,
 D-635, D-640, D-701, D-722, D-725, D-764, D-774, D-836, D-846, D-847, D-858 and D-863 registered
 the other missing agent actions; this is the parallel missing path for direct messages. Account
-preferences, feedback, follows, invite claims and company claims are covered by other rows or
-open pull requests; safety reports, account deletion and the privacy opt-ins (open to referrals,
+preferences, follows, invite claims and company claims are covered by other rows or
+open pull requests (feedback is AGENT-ACT-feedback, D-981); safety reports, account deletion and the privacy opt-ins (open to referrals,
 referrer-search visibility) stay in the person's own signed-in session.
 
 ## What to build (`owns`)

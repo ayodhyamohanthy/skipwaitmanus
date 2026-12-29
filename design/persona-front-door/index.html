@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SkipWait — persona front door (reference prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --g-canvas:#ffffff; --g-ink:#0a0a0a; --g-ink-2:#5c5c5c; --g-ink-3:#8a8a8a;
+    --g-hairline:#ebebeb; --g-control-edge:#8a8a8a; --g-trust:#1d4ed8;
+    --g-surface-hover:#f6f6f6;
+    --g-font-sans:"Instrument Sans",system-ui,-apple-system,sans-serif;
+    --g-font-mono:"JetBrains Mono",ui-monospace,monospace;
+    --pad:40px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad)}
+
+  header{height:101px;display:flex;align-items:center;justify-content:space-between;gap:32px;border-bottom:1px solid var(--g-hairline)}
+  .wordmark{font-weight:600;font-size:19px;letter-spacing:-.01em}
+  .wordmark .dot{color:var(--g-ink-3)}
+  nav{display:flex;gap:26px;align-items:center;font-size:14px;color:var(--g-ink-2)}
+  nav a:hover{color:var(--g-ink)}
+  .beta{font:500 10px/1 var(--g-font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--g-ink-3);border:1px solid var(--g-hairline);border-radius:2px;padding:5px 7px}
+  .signin{border:1px solid var(--g-control-edge);border-radius:6px;padding:9px 16px;font-size:14px;font-weight:500;color:var(--g-ink)}
+  .signin:hover{background:var(--g-surface-hover)}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:80px;align-items:start;padding:76px 0 64px}
+  .goal h1{font-size:54px;line-height:1.05;letter-spacing:-.025em;font-weight:600;margin:0 0 22px;max-width:17ch}
+  .goal p.sub{font-size:18px;line-height:1.55;color:var(--g-ink-2);margin:0 0 34px;max-width:46ch}
+  ul.facts{list-style:none;margin:0;padding:0;display:grid;gap:11px}
+  ul.facts li{display:flex;gap:10px;font-size:14px;color:var(--g-ink-2);align-items:flex-start}
+  ul.facts svg{flex:0 0 auto;margin-top:3px}
+  .verified{color:var(--g-trust);font-weight:600}
+
+  .next{border:1px solid var(--g-hairline);border-radius:10px;padding:26px}
+  .next .eyebrow{font:500 11px/1 var(--g-font-mono);letter-spacing:.13em;text-transform:uppercase;color:var(--g-ink-3)}
+  .next h2{font-size:20px;line-height:1.25;font-weight:600;margin:12px 0 18px;letter-spacing:-.01em}
+  .field{display:flex;align-items:center;gap:10px;border:1px solid var(--g-control-edge);border-radius:6px;padding:12px 14px;font-size:15px;color:var(--g-ink-3);margin-bottom:12px}
+  .field span{flex:1}
+  .commit{display:block;width:100%;background:var(--g-ink);color:#fff;border:1px solid var(--g-ink);border-radius:6px;padding:13px 16px;font:500 15px var(--g-font-sans);text-align:center}
+  .commit:hover{background:#1f1f1f}
+  .cost{font-size:13px;line-height:1.5;color:var(--g-ink-2);margin:14px 0 0}
+  .cost b{font-weight:500;color:var(--g-ink)}
+  .alt{display:block;text-align:center;font-size:14px;color:var(--g-ink-2);margin-top:14px;text-decoration:underline;text-underline-offset:3px}
+
+  .chips{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+  .chip{border:1px solid var(--g-control-edge);border-radius:6px;padding:9px 13px;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+  .chip[aria-pressed="true"]{background:var(--g-ink);color:#fff;border-color:var(--g-ink)}
+  .q{font-size:13px;color:var(--g-ink-2);margin:0 0 9px}
+
+  .num{font-family:var(--g-font-mono);font-weight:500}
+
+  .note{border-top:1px solid var(--g-hairline);margin-top:56px;padding:18px 0 0;font-size:12px;color:var(--g-ink-3)}
+  .note b{font-weight:500;color:var(--g-ink-2)}
+
+  @media (max-width:900px){
+    :root{--pad:20px}
+    header{height:64px}
+    nav{display:none}
+    main{grid-template-columns:1fr;gap:28px;padding:34px 0 40px}
+    .goal h1{font-size:32px;line-height:1.1;margin-bottom:14px;max-width:15ch}
+    .goal p.sub{font-size:15.5px;line-height:1.5;margin-bottom:22px}
+    ul.facts{gap:8px;margin-bottom:4px}
+    ul.facts li{font-size:13px}
+    .next{padding:18px}
+    .next h2{font-size:17px;margin:10px 0 14px}
+    .field{padding:11px 12px;font-size:14px;min-height:46px}
+    .commit{padding:13px;font-size:15px;min-height:48px}
+    .cost{font-size:12.5px}
+    .note{margin-top:24px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="wordmark" href="#">skipwait<span class="dot">.</span>me</a>
+    <nav aria-label="Main">
+      <a href="#">How it goes</a>
+      <a href="#">Fair rules</a>
+      <a href="#">Pricing</a>
+      <a href="#">Plans</a>
+      <a href="#">Give a referral</a>
+    </nav>
+    <div style="display:flex;align-items:center;gap:14px">
+      <span class="beta">Beta</span>
+      <a class="signin" href="#">Sign in</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="goal" id="goal"></section>
+    <aside class="next" id="next"></aside>
+  </main>
+
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+const ICON_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+const P = {
+  early: {
+    h1: 'Get your first referral.',
+    sub: 'Three free referrals a month at any level. A verified person inside the company reads your request. You do not need to know anyone there.',
+    facts: [
+      'Only <span class="verified">verified</span> employees at that company can see it',
+      'Your name and resume stay private until someone accepts',
+      'No referral fees, and no promise of an interview'
+    ],
+    step: 'Start with a role you can actually get.',
+    field: 'Job title or company, e.g. analyst',
+    commit: 'Find early-career roles',
+    cost: '<b>Free:</b> 3 referrals a month at any level. A plan starts at <span class="num">₹229</span> only when you want more than that.',
+    alt: 'See how it goes, in three steps',
+    note: '<b>Prototype:</b> early-career seeker. Band default Early to Mid.'
+  },
+  senior: {
+    h1: 'Get referred where you actually want to work.',
+    sub: 'Paste the job link or search the company. Senior and Executive referrers there decide whether to take your request.',
+    facts: [
+      'Your current employer is never told, and never sees this',
+      'Your name reaches a referrer only after they accept',
+      'No referral fees, and no promise of an interview'
+    ],
+    step: 'Point at one company or one role.',
+    field: 'Paste a job link, or type a company',
+    commit: "Check who's open",
+    cost: '<b>Mid to Senior:</b> <span class="num">₹899</span> a month, 3 Mid + 2 Senior referrals. Extra Senior referrals <span class="num">₹399</span> each.',
+    alt: 'See the plan and what each referral includes',
+    note: '<b>Prototype:</b> mid-to-senior seeker. Band default Mid to Senior.'
+  },
+  referrer: {
+    h1: 'Refer someone worth your name.',
+    sub: 'You choose every request. You set how many you can take. Your name stays private until you accept, and no money changes hands.',
+    facts: [
+      "Your employer's referral policy comes first, before any request",
+      'You see the role and the note, not a name or resume, until you accept',
+      'Basic referring is unlimited and free'
+    ],
+    step: 'Confirm your work email to see requests.',
+    field: 'you@yourcompany.com',
+    commit: 'Set up your referral link',
+    cost: '<b>Free.</b> You are never charged to refer and never paid for a referral.',
+    alt: "What your employer sees, and what it doesn't",
+    note: '<b>Prototype:</b> referrer. No price shown (D-219 (7)).'
+  },
+};
+
+const p = (new URLSearchParams(location.search).get('p') || 'early').toLowerCase();
+const d = P[p] || P.early;
+
+document.getElementById('goal').innerHTML = `
+  <h1>${d.h1}</h1>
+  <p class="sub">${d.sub}</p>
+  <ul class="facts">${d.facts.map(f => `<li>${ICON_CHECK}<span>${f}</span></li>`).join('')}</ul>`;
+
+const chips = d.chips ? `
+  <p class="q">${d.q}</p>
+  <div class="chips" role="group" aria-label="${d.q}">
+    ${d.chips.map((c,i) => `<button class="chip" aria-pressed="${i===1}">${c}</button>`).join('')}
+  </div>` : '';
+
+document.getElementById('next').innerHTML = `
+  <span class="eyebrow">Your next step</span>
+  <h2>${d.step}</h2>
+  ${chips}
+  ${d.noField ? '' : `<div class="field"><span>${d.field}</span></div>`}
+  <a class="commit" href="#">${d.commit}</a>
+  <p class="cost">${d.cost}</p>
+  <a class="alt" href="#">${d.alt}</a>`;
+
+document.getElementById('note').innerHTML = d.note;
+</script>
+</body>
+</html>

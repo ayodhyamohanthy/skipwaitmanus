@@ -1,0 +1,41 @@
+{
+  "id": "OUTCOME-tracking",
+  "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-tracking",
+  "branch": "agent/queue/outcome-tracking",
+  "status": "done",
+  "syncedTo": "D-558",
+  "dependsOn": [
+    "OUTCOME-qa"
+  ],
+  "owns": [
+    "shared/referralOutcomes.ts (switch only)",
+    "shared/referralOutcomes.test.ts",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/ROADMAP-versions.md",
+    "docs/plans/assignments.json",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "AGENTS.md",
+    "docs/BUGFREE_GATE.md",
+    "docs/qa/referral-outcomes.md",
+    "design/goal-ui/captures/referral-outcomes/",
+    "server/referralOutcomeRoutes.ts",
+    "server/referralOutcomeRoutes.test.ts",
+    "server/referralOutcomeContracts.test.ts",
+    "server/_core/index.ts",
+    ".env.example",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "e2e/company-jobs.e2e.ts"
+  ],
+  "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Done 2026-12-17 (ZCode · 58db): PR #2987 merged 1e4dc8ee4; REFERRAL_OUTCOMES_ENABLED = true with false rollback; focused outcome suites 169/169, composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings), pnpm check/build, exact required CI green; live flip verified on API/web a35d33a3 (public counts 200 no-store empty below floor, signed-out private 401, llms.txt documented) and manual referral-outcomes Live QA run 50134516216 passed; evidence design/goal-ui/captures/referral-outcomes/live-verify-20261217/ and docs/qa/referral-outcomes.md; 24 h Sentry watch follows as monitoring.",
+  "epic": "ROADMAP",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

@@ -75,3 +75,6 @@ windows and still never reached a mergeable head.
 So the mechanism lands alone: `.gitattributes`, `scripts/taskRows.mjs`, its tests, the AGENTS.md rule and this
 packet. The D-849 register entry and the row for this lane follow as a separate docs-only change once main is
 quiet, which is the same split that landed D-851.
+
+## Status
+- QUEUE-row-files: done — 3c2b3941c — verified 2026-12-23 (verification re-sync, D-986) by DeepSeek V4.1 Flash 1214 · e3ce against main `77c0cc304` — [PR #3920](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3920) (head `2f58a8dc2`, merged 2026-12-20T15:07:44Z) is merged as `3c2b3941c`, an ancestor of main. On main `scripts/taskRows.mjs`, `scripts/taskRows.test.ts` and `docs/plans/tasks/` (131 row files) are present, `.gitattributes` carries `docs/DECISIONS.md merge=union`, and `AGENTS.md` carries the one-file-per-new-row rule. `node scripts/taskRows.mjs --check` passes ("already carries every row in docs/plans/tasks"), `node scripts/queueJsonCanonical.mjs --check` reports the list canonical, and `scripts/taskRows.test.ts` passes 12/12 on main. No runtime, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change.

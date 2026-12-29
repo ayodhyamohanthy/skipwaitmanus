@@ -9,6 +9,8 @@
  * - Responses are whitelisted field by field. Nothing about referrers (names, emails, ids) or
  *   other people leaves this file.
  */
+import { agentMcpRequestsResponseSchema } from "../shared/seekerAgents";
+
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
 /**
@@ -19,7 +21,8 @@ export type McpContext = { userId: number; grant?: { grantId: number; canDraft: 
 
 export type McpDeps = {
   searchJobs: (input: { query?: string; company?: string }) => Promise<Array<Record<string, unknown>>>;
-  listRequests: (userId: number) => Promise<Array<Record<string, unknown>>>;
+  /** D-1157: a grant-backed call passes its grant so the adapter can attach reviewState and filter hidden rows. */
+  listRequests: (userId: number, options?: { grant?: { grantId: number; canDraft: boolean } }) => Promise<Array<Record<string, unknown>>>;
   listAlerts: (userId: number) => Promise<Array<Record<string, unknown>>>;
   listResumes: (userId: number) => Promise<Array<Record<string, unknown>>>;
   proposeAsk: (userId: number, input: { targetRoleUrl?: unknown; attachmentIds?: unknown; message?: unknown }, grant?: { grantId: number }) => Promise<{ id: number; status: "pending"; creditCost: number; expiresAt: string }>;
@@ -51,13 +54,13 @@ export const MCP_TOOLS = [
   },
   {
     name: "list_my_resumes",
-    description: "List the signed-in member's own uploaded resume documents (ids and file names only) that can be attached to an ask. Read-only.",
+    description: "List the signed-in member's own uploaded resume documents (ids and file names only) that can be attached to a referral request. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "propose_ask",
-    description: "Propose a referral ask for the member. This does NOT send anything and spends nothing: it creates a pending approval the member must approve in skipwait.me, where the exact credit cost is shown. The member's approval is the only thing that sends it. You do not choose a referrer.",
+    description: "Propose a referral request for the member. This does NOT send anything and spends nothing: it creates a pending approval the member must approve in skipwait.me, where the exact credit cost is shown. The member's approval is the only thing that sends it. You do not choose a referrer.",
     inputSchema: { type: "object", properties: { targetRoleUrl: { type: "string", description: "Public link to the job posting" }, attachmentIds: { type: "array", items: { type: "number" }, description: "Ids from list_my_resumes (1 to 5)" }, message: { type: "string", description: "Optional note to the referrer, up to 600 characters" } }, required: ["targetRoleUrl", "attachmentIds"], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -82,6 +85,7 @@ export const shapeRequest = (row: Record<string, unknown>) => ({
   id: typeof row.id === "number" ? row.id : null,
   jobTitle: str(row.jobTitle, 200), company: str(row.company, 200), status: str(row.status, 40),
   createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt),
+  ...(row.reviewState === "waiting" || row.reviewState === "under_review" || row.reviewState === null ? { reviewState: row.reviewState } : {}),
 });
 export const shapeAlert = (row: Record<string, unknown>) => ({
   id: typeof row.id === "number" ? row.id : null,
@@ -104,8 +108,13 @@ export async function callMcpTool(name: unknown, args: unknown, ctx: McpContext,
     return textResult({ jobs: rows.slice(0, MAX_RESULTS).map(shapeJob), truncated: rows.length > MAX_RESULTS });
   }
   if (name === "list_my_requests") {
-    const rows = await deps.listRequests(ctx.userId);
-    return textResult({ requests: rows.slice(0, MAX_RESULTS).map(shapeRequest), truncated: rows.length > MAX_RESULTS });
+    // D-1157: only a grant-backed call carries reviewState and the filtered visible rows;
+    // a legacy sw_ token keeps its old output. The adapter filters hidden rows before the cap.
+    const rows = ctx.grant ? await deps.listRequests(ctx.userId, { grant: ctx.grant }) : await deps.listRequests(ctx.userId);
+    return textResult(agentMcpRequestsResponseSchema.parse({
+      requests: rows.slice(0, MAX_RESULTS).map(shapeRequest),
+      truncated: rows.length > MAX_RESULTS,
+    }));
   }
   if (name === "list_my_alerts") {
     const rows = await deps.listAlerts(ctx.userId);

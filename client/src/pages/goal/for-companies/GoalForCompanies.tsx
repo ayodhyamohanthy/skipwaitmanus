@@ -17,6 +17,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { GoalButton, GoalField, GoalNextStep } from "@/components/goal";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { EMPLOYER_PLANS, employerPlanPriceLabel } from "@/components/employer/employerPlans";
 import { REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -47,7 +48,7 @@ const FAIR = [
   "Employees can decline without pressure.",
 ] as const;
 
-const INPUT = "h-(--g-control-h) w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
+const INPUT = "h-(--g-control-h) max-gdesk:h-12 w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
 
 function CompanyPagesNote() {
   return (
@@ -72,6 +73,25 @@ function Plans() {
         ))}
       </div>
       <p className="text-g-meta text-g-ink-3">Every plan starts with a conversation; there is no self-serve checkout yet.</p>
+    </section>
+  );
+}
+
+/**
+ * EMPLOYER-self-serve-door: this page used to offer one way in, a demo request
+ * that opens the visitor's mail app. An employer ready to post today had no
+ * self-serve door at all, although /employer has existed and been live. This is
+ * a quiet link, not a second black commit: the demo request stays the page's
+ * single primary action (goal page contract).
+ */
+function SelfServeDoor() {
+  return (
+    <section aria-labelledby="goal-for-companies-self-serve" className="border border-g-hairline bg-g-surface p-5">
+      <h2 id="goal-for-companies-self-serve" className="text-g-label text-g-ink">Ready to post a role?</h2>
+      <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">
+        <a href="/employer" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Open an employer account</a>{" "}
+        and post an urgent role. Sponsoring it afterwards is optional and always labeled as a paid placement.
+      </p>
     </section>
   );
 }
@@ -114,7 +134,7 @@ export default function GoalForCompanies() {
   useGoalPageTitle("forCompanies");
   return (
     <div data-goal-page="for-companies">
-      <GoalStaticFrame>
+      <GoalStaticFrame signInHref={staticSignInHref("/for-companies")}>
         <div className="grid gap-6">
           <section className="border border-g-hairline bg-g-surface p-5 gdesk:p-6">
             <p className="text-g-meta text-g-ink-3">For employers</p>
@@ -122,6 +142,7 @@ export default function GoalForCompanies() {
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Employees verify with their own work email and choose who to refer. You get referrals with context, and your team stays in control.</p>
           </section>
           <DemoRequest />
+          <SelfServeDoor />
           <CompanyPagesNote />
           <section aria-labelledby="goal-for-companies-benefits" className="grid gap-3">
             <h2 id="goal-for-companies-benefits" className="text-g-label text-g-ink">What you get</h2>

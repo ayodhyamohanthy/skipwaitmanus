@@ -13,7 +13,10 @@ vi.mock("@shared/jobDescription", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/jobDescription")>();
   return { ...actual, get JOB_FULL_DESCRIPTION_ENABLED() { return fullDescription.on; } };
 });
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
@@ -46,7 +49,7 @@ describe("jobs-results viewport layout regressions", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
     const trigger = screen.getByRole("button", { name: /^Filters/ });
     await user.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
+    const dialog = await screen.findByRole("dialog", { name: "Filter jobs" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(within(dialog).getAllByRole("combobox")).toHaveLength(8);
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
@@ -66,7 +69,7 @@ describe("jobs-results viewport layout regressions", () => {
   it("applies phone filter changes immediately, retains a zero-count selection and resets without a commit", async () => {
     mount(); await screen.findByRole("list", { name: "Job results" });
     fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
-    const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
+    const dialog = await screen.findByRole("dialog", { name: "Filter jobs" });
     fireEvent.change(within(dialog).getByRole("combobox", { name: /^Work mode/ }), { target: { value: "remote" } });
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("workMode")).toBe("remote"));
     await within(dialog).findByRole("option", { name: "Remote (0)" });
@@ -88,7 +91,7 @@ describe("jobs-results viewport layout regressions", () => {
   it("puts employment type, industry, posted salary and verified referrer in the URL with their disjunctive counts (JOBS-filters-more)", async () => {
     const user = userEvent.setup(); mount(); await screen.findByRole("list", { name: "Job results" });
     await user.click(screen.getByRole("button", { name: /^Filters/ }));
-    const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
+    const dialog = await screen.findByRole("dialog", { name: "Filter jobs" });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Employment type" }), { target: { value: "full_time" } });
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("employmentType")).toBe("full_time"));
     await within(dialog).findByRole("option", { name: "Technology (12)" });
@@ -141,6 +144,9 @@ describe("jobs-results viewport layout regressions", () => {
     expect(dock.contains(request)).toBe(true);
     expect(dock.className).toContain("shrink-0");
     expect(dock.className).toContain("safe-area-inset-bottom");
+    // CLS-jobs-dock: the dialog must not pay the consent band as bottom padding. The notice hides while a modal is
+    // open (CONSENT-modal), so the band is about to clear, and paying it dropped this dock 177px when it did.
+    expect(dialog.className).not.toContain("pb-[var(--sw-consent-height,0px)]");
     expect(dialog.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(scroll).getByRole("heading", { name: longTitle })).toBeTruthy();
     // D-562 (#3031): the title is the posting link; no separate careers-site link.
@@ -180,6 +186,20 @@ describe("jobs-results viewport layout regressions", () => {
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/jobs");
     expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toMatch(/jobs|roles/);
     expect(Array.from(document.head.querySelectorAll('script[type="application/ld+json"]')).some(script => script.textContent?.includes('"JobPosting"'))).toBe(false);
+  });
+
+  it("keeps the server-sent role title and og:title on a phone job path instead of the shell Roles fallback", async () => {
+    // JOBS-phone-job-title (D-1394): the worker has already written the role's head for /jobs/<id>-<slug>.
+    const roleTitle = "Platform Engineer 1 at Synthetic Co — skipwait.me";
+    document.title = roleTitle;
+    document.head.querySelectorAll('meta[property="og:title"]').forEach(node => node.remove());
+    const og = document.createElement("meta"); og.setAttribute("property", "og:title"); og.setAttribute("content", roleTitle); document.head.appendChild(og);
+    window.history.replaceState(null, "", "/jobs/1-platform-engineer-1");
+    mount();
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    await waitFor(() => expect(document.title).toBe(roleTitle));
+    expect(document.head.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content).toBe(roleTitle);
+    og.remove();
   });
 });
 
@@ -227,7 +247,8 @@ describe("full description on the job detail panel (SEARCH-full-description, swi
     window.history.replaceState(null, "", "/jobs?job=1");
     mountWithDescription(() => jsonResponse({ error: "down" }, 503));
     const dialog = await screen.findByRole("dialog");
-    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
+    const region = await within(dialog).findByRole("region", { name: "Full description" });
+    expect((await within(region).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
     expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
     expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();

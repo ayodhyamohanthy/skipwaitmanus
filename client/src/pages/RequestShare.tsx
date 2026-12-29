@@ -9,7 +9,7 @@ import { RequestShareApiError, fetchRequestShareLanding, resolveRequestShare } f
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref, referrerSignInHref } from "@/lib/referrerSignIn";
 import { requestShareTokenSchema } from "@shared/requestSharing";
 import { useState } from "react";
 
@@ -34,7 +34,7 @@ function PageFrame({ children }: { children: React.ReactNode }) {
     <main data-skipwait-screen="request-share" className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-5">
-          <a href="/" aria-label="skipwait.me home" className="inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
+          <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
         </div>
       </header>
       <div className="mx-auto max-w-3xl px-5 py-8">{children}</div>
@@ -43,7 +43,7 @@ function PageFrame({ children }: { children: React.ReactNode }) {
 }
 
 /** D-057 (§0b.8b): a personal-login session confirms its work email in place and retries resolve for the same account. */
-function ShareStepUp({ onVerified }: { onVerified: () => void }) {
+function ShareStepUp({ token, onVerified }: { token: string; onVerified: () => void }) {
   const { userId, getToken } = useAuth();
   const accessQuery = useQuery({
     queryKey: referrerAccessKey(userId ?? null),
@@ -56,8 +56,24 @@ function ShareStepUp({ onVerified }: { onVerified: () => void }) {
   useEffect(() => {
     if (access?.verified && !access.codeRequired) onVerified();
   }, [access?.verified, access?.codeRequired, onVerified]);
+  // D-057-stepup-access-error: a failed access read is retryable here, never an endless "Checking…".
+  if (accessQuery.isError && !accessQuery.isFetching) {
+    return (
+      <div role="alert" className="grid gap-3">
+        <p className="text-g-meta text-g-ink-2">We couldn’t check your work email. Nothing was changed, and this share link still works.</p>
+        <GoalButton variant="ghost" size="sm" onClick={() => { void accessQuery.refetch(); }}>Try again</GoalButton>
+      </div>
+    );
+  }
   if (!access || accessQuery.isFetching) return <p className="text-g-meta text-g-ink-2">Checking your work email…</p>;
-  if (!access.verified) return <p role="alert" className="text-g-meta text-g-ink-2">This share link needs a verified work email at the company that requested it.</p>;
+  if (!access.verified) {
+    return (
+      <div role="alert" className="grid gap-3">
+        <p className="text-g-meta text-g-ink-2">This share link needs a verified work email at the company that requested it.</p>
+        <GoalButton asChild variant="outline" size="sm"><a href={referrerSignInHref(`/request-share/${token}`)}>Verify your work email</a></GoalButton>
+      </div>
+    );
+  }
   return <GoalWorkEmailStepUp access={access} />;
 }
 
@@ -149,7 +165,7 @@ export default function RequestShare() {
   }
 
   const { companyName, roleTitle } = landing.data;
-  const signInHref = referrerSignInHref(`/request-share/${token}`);
+  const signInHref = referDoorHref(`/request-share/${token}`);
 
   return (
     <PageFrame>
@@ -167,7 +183,7 @@ export default function RequestShare() {
           </div>
         ) : codeRequired ? (
           <div className="mt-6 grid gap-3">
-            <ShareStepUp onVerified={retryResolve} />
+            <ShareStepUp token={token} onVerified={retryResolve} />
           </div>
         ) : (
           <div className="mt-6 grid gap-3">

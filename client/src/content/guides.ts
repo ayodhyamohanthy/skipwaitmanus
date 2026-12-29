@@ -3,7 +3,7 @@
  *
  * These exist to answer questions a job seeker actually asks before they sign up
  * for anything: what the category is, how to compare services in it, and what
- * the employee on the inside is really doing. They follow three rules.
+ * the employee on the inside is really doing. They follow four rules.
  *
  * 1. No competitor is named. A comparison page that lists other products has to
  *    be correct about them, and nothing here can verify what another service
@@ -11,6 +11,8 @@
  * 2. No number, price, or outcome appears unless this repository produces it.
  * 3. Where skipwait.me is mentioned, it is described the way the product is
  *    built, not the way it would market itself.
+ * 4. Would this sentence be false if every other service in the category did the
+ *    opposite? If yes, it is not ours to write.
  *
  * Type, registry, and lookup live here; @client/src/pages/GuidePage renders
  * them. Titles, descriptions, and canonical URLs stay in @shared/publicRoutes.
@@ -60,7 +62,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
       paragraphs: ["Four checks, and how skipwait.me handles each."],
       points: [
         "Are the employees verified? You want to reach someone who really works there. On skipwait.me every referrer proves their company email before they can see a request.",
-        "Is the first ask private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
+        "Is the first referral request private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
         "Can anyone buy a referral? Paid yes-answers are worth little. On skipwait.me referrers are never paid, and a verified employee can always pass.",
         "What happens if nobody picks it up? You should not pay for silence. On skipwait.me a referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
         "What does it cost? Know before you send. On skipwait.me the cost is shown before you send, and you get 3 free referrals every month. See the pricing page.",
@@ -98,10 +100,10 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "Three models you will run into",
       paragraphs: [
-        "Every service in this category does one of three things. They look similar from the outside and differ on the single question that matters most: who sees your application, and when.",
+        "There are three ways a referral service can work. The three models look similar from the outside and differ on the single question that matters most: who sees your application, and when.",
       ],
       points: [
-        "Direct submission. You apply normally, and the platform adds your name to a referral list inside the company. Your identity is usually visible to the employer immediately. This is fast and blunt: it works when the employee is genuinely willing to be associated with you, and it does nothing when they are not.",
+        "Direct submission. You apply normally, and the platform adds your name to a referral list inside the company. In this model the employer sees your identity at submission. This is fast and blunt: it works when the employee is genuinely willing to be associated with you, and it does nothing when they are not.",
         "Employee-mediated review. The employer does not see your application at all until an employee at that company chooses to forward it. Your identity is withheld unless they accept. This is the model that matters when you are not comfortable being one more name in an inbox, and it is the model where the platform's verification quality determines whether the whole thing works.",
         "Private talent pools. An employer hires from a pool of candidates who opted in, sometimes after a paid assessment. There is no referral from a specific person, so you are competing on a profile rather than on someone's judgement. This is a hiring pipeline rather than an introduction.",
       ],
@@ -118,12 +120,12 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
       ],
     },
     {
-      heading: "How these services usually charge",
+      heading: "Ways a referral service can charge",
       paragraphs: [
-        "Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is.",
+        "A service can charge in one of four shapes, and you can tell which one you are in from where the charge happens rather than how much it is. If you are weighing a paid service, read [what a refund rule should say](/referral-refund-rules) first.",
       ],
       points: [
-        "Free allowance for seekers, with a cap. Usually a handful of referral requests a month, and no charge at all for the employee reviewing one.",
+        "Free allowance for seekers, with a cap. A fixed number of referral requests each month, and no charge at all for the employee reviewing one.",
         "A per-request charge. A referral request is used only when a verified employee can see it. It comes back if you withdraw before anyone picks it up or the request expires unclaimed, and stays used once someone has picked it up, even if they pass. If a service keeps the charge when nobody ever picks up your request, that is the single most important thing to notice.",
         "Subscription for recurring volume. A monthly fee that includes a set number of referral requests, for people applying to many roles a month.",
         "Employer sponsorship. Companies pay to promote roles into seeker feeds. This costs a job seeker nothing, which is why it is the healthiest of the four from the seeker's side.",
@@ -155,7 +157,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     { question: "What is a job referral platform?", answer: "It is a service that connects a job seeker to an employee at the employer they are applying to, so that employee can pass the application on privately with their name on it." },
     { question: "Is a job referral platform the same as a job board?", answer: "No. A job board lists openings and takes your application. A referral platform routes that application to a specific person who already works at the company and lets them decide whether to pass it on." },
     { question: "Does a referral guarantee an interview?", answer: "No. The employee chooses whether to help, and the employer still runs its own process. A referral improves the chance that a human actually reads your application; it does not bypass the employer's requirements." },
-    { question: "What does a job referral platform cost a job seeker?", answer: "Most offer a free monthly allowance. Where there is a charge, it is usually per referral request, and the important detail is whether it is consumed when you send the request or only once an employee picks it up." },
+    { question: "What does a job referral platform cost a job seeker?", answer: "Check two things: whether a free monthly allowance is offered, and whether a charge happens when you send the request or only once an employee picks it up. The second detail decides whether silence costs you anything." },
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral, and a verified employee can always pass." },
     { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me: pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
@@ -187,7 +189,7 @@ const CHOOSING_A_JOB_REFERRAL_PLATFORM: Guide = {
       heading: "Check 3: when does money actually move?",
       paragraphs: [
         "Most of these services do not charge the same way, and the difference is entirely about timing.",
-        "A charge reserved on submission and charged only once an employee picks your request up behaves very differently from one charged on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused referral requests expire.",
+        "A charge reserved on submission and charged only once an employee picks your request up behaves very differently from one charged on submission. If nobody ever picks up your requests, the second model has taken your money and given you nothing in return. Find out which one you are in, then check the refund window in writing, and check whether unused referral requests expire. The five questions that settle it before you pay are on [referral refund rules](/referral-refund-rules).",
       ],
     },
     {
@@ -376,7 +378,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
         "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
         "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
         "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
-        "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        "Cost. Check what it costs to apply on a job board. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
         "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
@@ -455,14 +457,14 @@ const FOR_EMPLOYEES: Guide = {
     {
       heading: "Getting started",
       paragraphs: [
-        "Use \u201cJoin as a referrer\u201d in the site footer and verify your work email with the one-time code.",
+        "Use [Join as a referrer](/refer) and verify your work email with the one-time code.",
       ],
     },
   ],
   faq: [
     { question: "How do I refer people at my company on skipwait.me?", answer: "Verify your company email with a one-time code, then review the private referral requests for your company and accept the ones you want to help with." },
     { question: "Do referrers get paid?", answer: "No. Referring is always free and referrers are never paid, and nobody can buy a referral." },
-    { question: "Will a seeker see my name?", answer: "A seeker's name stays hidden from you until you accept, and you decide whether to accept." },
+    { question: "Will a seeker see my name?", answer: "Not before you accept. Until then your name and work email stay hidden from the seeker. After you accept, the seeker sees your name and title so they know who is referring them." },
     { question: "Do I have to accept requests?", answer: "No. You can pass on any request." },
   ],
 };
@@ -603,7 +605,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
     {
       heading: "A shorter version for LinkedIn",
       paragraphs: [
-        "Direct messages have less room, so cut to the ask: Hi [first name], I am applying for [role title] at [company] ([job link]) and think [one matching strength] fits the team. Would you be open to referring me? Happy to send my resume. No worries if not.",
+        "Direct messages have less room, so keep it short: Hi [first name], I am applying for [role title] at [company] ([job link]) and think [one matching strength] fits the team. Would you be open to referring me? Happy to send my resume. No worries if not.",
         "Send it only to someone who works at the company, ideally in or near the team that is hiring. A message to a stranger in an unrelated department is more likely to be ignored.",
       ],
     },
@@ -643,13 +645,13 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       heading: "How do you ask someone to refer you to their company?",
       paragraphs: [
         "Send a short message that names one role, links the job, gives one reason you fit, attaches your resume and makes it fine to say no.",
-        "That is the whole ask. The steps below show how to do each part, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
+        "That is the whole referral request. The steps below show how to do each part, and [Referral request message template](/referral-request-message-template) has wording you can copy.",
       ],
     },
     {
       heading: "Which role should you ask about first?",
       paragraphs: [
-        "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general ask for help finding a job.",
+        "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general request for help finding a job.",
       ],
     },
     {
@@ -856,7 +858,7 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
     {
       heading: "Why do both",
       paragraphs: [
-        "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each ask uses someone's goodwill.",
+        "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each referral request uses someone's goodwill.",
         "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at [Referral vs job boards](/skipwait-vs-job-boards) and the message guides at [How to ask for a referral](/how-to-ask-for-a-referral).",
       ],
     },
@@ -919,7 +921,117 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
   ],
 };
 
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA];
+// REFERRAL-refund-rules (owner, 26 Dec 2026): the money and the failure case that the platform guides raise but do
+// not answer. It names no service and quotes no one's prices, and every skipwait.me statement below is taken from
+// the copy the repository already publishes: the free allowance from planFamily, the charge condition from
+// moneyCopy's ASK_CHARGE_SENTENCE, the withdraw and pickup rules from /refunds, and no-expiry from askNoExpiry.
+const REFERRAL_REFUND_RULES: Guide = {
+  route: "/referral-refund-rules",
+  summary: "Where a referral request is charged, what a refund rule should say, and the questions that settle it before you pay.",
+  intro:
+    "A referral request can be charged at three different moments, and which one decides whether a service has taken your money for nothing. This page is about that difference, and the five questions that settle it before you pay anyone.",
+  sections: [
+    {
+      heading: "Three events, and only one of them is a referral",
+      paragraphs: [
+        "Sending a request is not a referral. It is the start of one. Three separate things happen after you press send, and a service can attach its charge to any of them.",
+      ],
+      points: [
+        "The request is sent. The platform accepts it. Nothing has happened at the employer yet, and no person has read anything.",
+        "An employee accepts. Someone who verified a work email at that company has read your request and agreed to help.",
+        "The referral is submitted. The employee has put your application through the employer's own referral process.",
+      ],
+    },
+    {
+      heading: "Where the charge lands",
+      paragraphs: [
+        "A charge can land at one of four moments. They are not the same product, and the price alone will not tell you which one you are being offered.",
+      ],
+      points: [
+        "Charged on send. If a service charges when you send, you have paid for distribution and not for a referral: nobody has read anything, and the money is gone unless the service refunds it.",
+        "Reserved on send, taken on acceptance. If the amount is held when you send and captured only once an employee accepts, silence costs you nothing.",
+        "Charged on submission. If the charge follows the referral itself, you pay only when a person has acted, and silence costs nothing.",
+        "A membership with included requests. If the fee is recurring and the requests are bundled, the question moves to what happens to the ones you do not use before renewal.",
+      ],
+    },
+    {
+      heading: "Returned to a wallet is not returned to your card",
+      paragraphs: [
+        "A refund can go to one of two places: back to the payment method you paid with, or into a balance on the service. A balance keeps the money with the service, where it can only be spent on more requests, unless the service lets you withdraw a balance to your card.",
+        "Both are described as refunds. Only one of them gets your money back. Ask which one the rule means, and whether the balance expires if you stop using the service.",
+      ],
+    },
+    {
+      heading: "What starts the clock",
+      paragraphs: [
+        "A refund window is only as good as the event that starts it. Three days measured from when you send, three days measured from when an employee accepts, and three days measured from when a referral should have been submitted are three different promises, and only the last two have anything to do with whether you were helped.",
+        "Ask for the trigger and the window together, in writing, before you pay. A rule that says only \"within three days\" has not told you three days from when.",
+      ],
+    },
+    {
+      heading: "Five questions to send before you pay",
+      paragraphs: [
+        "Copy these into an email. An answer that is vague before you pay will be vaguer afterwards.",
+      ],
+      points: [
+        "If no employee ever looks at my request, do I get my money back to the card I paid with, and how long does that take?",
+        "Is the refund a card refund or a balance on the service, and does that balance expire?",
+        "What event starts the refund window: when I send the request, when an employee accepts it, or when the referral is submitted?",
+        "If an employee accepts and then does nothing, is that treated as submitted or as unsubmitted?",
+        "Can I withdraw a request nobody has claimed, and is the charge returned if I do?",
+      ],
+    },
+    {
+      heading: "What a fair rule looks like",
+      paragraphs: [
+        "You do not need to know how a service is built to judge its rule. Five things are enough, and all of them can be published on a pricing page.",
+      ],
+      points: [
+        "Nothing is charged when nobody ever sees the request.",
+        "The rule names the event that starts the clock, not just the number of days.",
+        "A balance on the service is labelled as a balance, not as a refund.",
+        "An unclaimed request can be withdrawn, and withdrawing it returns the charge.",
+        "The page says in public what happens to your resume if you leave.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "On skipwait.me, 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. A request uses your referral balance only when a verified employee can see it, so a request to a company where no verified employee has joined yet waits and costs nothing while it waits. The employee decides, and the referral goes through the employer's own process. Prices are on the [pricing page](/pricing).",
+        "One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet. If you are comparing what you pay against what you get, that distinction is worth keeping in view.",
+      ],
+    },
+  ],
+  faq: [
+    {
+      question: "Is a refund to a wallet the same as a refund?",
+      answer:
+        "No. A wallet refund is a balance on that service. It may be spendable only there and may expire, and some services let you withdraw it to a card. A refund to your card returns the money. Both get called refunds, so check which one the rule means.",
+    },
+    {
+      question: "When is a referral request actually charged?",
+      answer:
+        "A charge can attach to one of three points: when you send the request, when an employee accepts it, or when the referral is submitted. Each one means something different about who carries the risk of nobody answering.",
+    },
+    {
+      question: "What should I ask a referral service before paying?",
+      answer:
+        "Five things: what happens to my money if nobody looks at my request, whether the refund is a card refund or an expiring balance, which event starts the refund window, how an employee accepting and then doing nothing is treated, and whether I can withdraw an unclaimed request for a refund.",
+    },
+    {
+      question: "Does skipwait.me refund a request nobody answers?",
+      answer:
+        "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up or the request expires unclaimed. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
+    },
+    {
+      question: "Is a paid referral worth it?",
+      answer:
+        "A referral changes whether a person reads your application, not whether you get the job. Pay only for a rule you have read and understood, and never for a promised interview, because nobody can deliver one.",
+    },
+  ],
+};
+
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA, REFERRAL_REFUND_RULES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 

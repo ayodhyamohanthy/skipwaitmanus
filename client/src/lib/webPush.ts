@@ -436,7 +436,7 @@ export async function enableDevicePush(overrides: Partial<WebPushEnvironment> = 
   if (!stateResult.ok) return { ok: false, reason: "configuration_unavailable", message: stateResult.message };
   if (stateResult.state.state === "unavailable") {
     if (stateResult.state.reason === "disabled") return { ok: false, reason: "disabled", message: "Device updates aren't available yet." };
-    if (stateResult.state.reason === "configuration_unavailable") return { ok: false, reason: "configuration_unavailable", message: "Notifications aren't ready right now. Try again later." };
+    if (stateResult.state.reason === "configuration_unavailable") return { ok: false, reason: "configuration_unavailable", message: "Notifications aren't available on this site yet." };
     if (stateResult.state.reason === "permission_denied") return { ok: false, reason: "permission_denied", message: "Notifications are blocked in this browser. Allow them in your browser settings first." };
     return { ok: false, reason: stateResult.state.reason, message: "This browser doesn't support device notifications." };
   }

@@ -19,7 +19,7 @@ import { PLAN_FAMILY_IDS, REFERRAL_LEVELS, type PlanFamilyId, type ReferralLevel
 import { writeLedgerRow } from "./creditLedger";
 import { decodeGroupPlanAllocation, type GroupPlanDb } from "./groupPlanStore";
 import {
-  groupCycleIdentity, groupGrantLedgerKey, groupWithdrawalLedgerKey,
+  groupCycleIdentity, groupGrantLedgerKey, groupWithdrawalLedgerKey, netPurchasedSpentUnits,
   type GroupGrantAllocationFacts, type GroupGrantBalanceFacts, type GroupGrantComponentFacts,
   type GroupGrantEvent, type GroupGrantPlan, type GroupGrantReason, type GroupGrantReceiptFacts,
   type GroupGrantSiblingFacts, type GroupGrantWalletFacts, type GroupGrantWithdrawalPlan,
@@ -119,9 +119,9 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
         for (const receipt of receiptRows) {
           let spentUnits = 0;
           if (receipt.grantKind === "purchased" && receipt.ledgerTransactionId !== null) {
-            const spends = await tx.select({ tokenCount: tokenTransactions.tokenCount }).from(tokenTransactions)
-              .where(and(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId), eq(tokenTransactions.kind, "credit_spend")));
-            spentUnits = spends.reduce((sum, spend) => sum + Math.abs(spend.tokenCount), 0);
+            const ledgerRows = await tx.select({ tokenCount: tokenTransactions.tokenCount, kind: tokenTransactions.kind, reversesTransactionId: tokenTransactions.reversesTransactionId }).from(tokenTransactions)
+              .where(eq(tokenTransactions.creditGrantId, receipt.ledgerTransactionId));
+            spentUnits = netPurchasedSpentUnits(ledgerRows);
           }
           if (!REFERRAL_LEVELS.includes(receipt.level as ReferralLevel)) throw new GroupPlanGrantError("conflict");
           receipts.push({ id: Number(receipt.id), componentId: receipt.componentId, providerTermKey: receipt.providerTermKey,
@@ -211,12 +211,16 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
           receipts,
           async applyGrant(plan: Extract<GroupGrantPlan, { status: "grant" }>, now: Date) {
             const owner = requireWallet();
-            const sameTerm = owner.subscriptionId === plan.term.subscriptionId
-              && owner.subscriptionCurrentTermStart?.getTime() === plan.term.start.getTime();
+            const sameTerm = (owner.subscriptionId === plan.term.subscriptionId || owner.subscriptionId === null)
+              && owner.subscriptionCurrentTermStart?.getTime() === plan.term.start.getTime()
+              && owner.subscriptionCurrentTermEnd?.getTime() === plan.term.end.getTime()
+              && owner.plan === planOf(allocation.plan);
             if (!sameTerm) {
+              // GROUP-qa gap 1: the shared group subscription id is never stored on a candidate wallet
+              // (tokenBalances.subscriptionId is unique); the seat term is bound by plan and term dates.
               const changed = await tx.update(tokenBalances).set({
                 plan: planOf(allocation.plan),
-                subscriptionId: plan.term.subscriptionId, subscriptionStatus: "active", subscriptionCurrency: plan.currency,
+                subscriptionId: null, subscriptionStatus: "active", subscriptionCurrency: plan.currency,
                 subscriptionCurrentTermStart: plan.term.start, subscriptionCurrentTermEnd: plan.term.end, updatedAt: now,
               }).where(and(eq(tokenBalances.id, owner.id), eq(tokenBalances.userId, owner.userId),
                 owner.subscriptionId === null ? isNull(tokenBalances.subscriptionId) : eq(tokenBalances.subscriptionId, owner.subscriptionId)));

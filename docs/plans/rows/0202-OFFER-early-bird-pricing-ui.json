@@ -1,0 +1,28 @@
+{
+  "id": "OFFER-early-bird-pricing-ui",
+  "title": "Beta early bird pricing UI: attractive featured card, BETA early bird callout and Claim CTAs on /plans and /pricing with exact frozen prices (D-474)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OFFER-early-bird-claim.md",
+  "tier": 2,
+  "lane": "offer-early-bird-pricing-ui",
+  "branch": "agent/queue/offer-early-bird-pricing-ui-20261225",
+  "status": "owner",
+  "syncedTo": "D-1254",
+  "needsAccess": "owner-chargebee-test-family",
+  "needsAccessReason": "The Claim-to-hosted-page handshake on a commit containing PR #3601 cannot pass while active SkipWait objects on the Chargebee TEST site span more than one product family (server/catalogSyncPlan.ts:118). The owner holds the Chargebee TEST site: keep the SkipWait items in one product family, then dispatch banded-test-card-qa.yml mode=provision and mode=handshake (TEST site only, no charge). Release: the owner does that provider step and the dispatches; a passing handshake marks this row done.",
+  "dependsOn": [
+    "OFFER-early-bird-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/PlansV2.tsx",
+    "client/src/pages/PlansV2.test.tsx",
+    "client/src/pages/PlansV2Connected.tsx",
+    "client/src/pages/goal/pricing/GoalPricing.tsx",
+    "client/src/pages/pricingGoal.test.tsx",
+    "client/src/components/plans/BandedPlanAction.tsx",
+    "docs/plans/OFFER-early-bird-claim.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-474, packet §3.2. Keeps every frozen price and allowance from shared/planFamily.ts byte-identical (zero literal prices in UI source so plansV2.config-guard.test.tsx and pricingGoal.test.tsx stay green; GoalPricing stays 100% static/fetch-free). Adds '[BETA] Early bird pricing' header badge + ?offer=early-bird callout strip, elevated border-2 border-g-ink featured Mid to Senior card ('Beta early bird · Most popular'), checkmarked value rows, real spot counts, and 'Claim <Plan>' button copy when EARLY_BIRD_OFFER_ENABLED and onSale are true."
+}

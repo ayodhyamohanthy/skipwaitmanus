@@ -1,0 +1,20 @@
+{
+  "id": "OPEN-contracts",
+  "title": "Open to referrals: Zod contracts, switch (off), card fields, caps and the exact DDL blueprint (D-425)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-contracts",
+  "branch": "agent/queue/open-contracts",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "owns": [
+    "shared/openToReferrals.ts",
+    "shared/openToReferrals.test.ts",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet rules 1-12. Contracts before logic: consent (versioned, revocable), targets (5 companies x 10 roles), anonymous card fields only, k = 3, interest (role-tied, 5 per ISO week, one open per pair, 14-day quiet close), tab states, event names, OPEN_TO_REFERRALS_ENABLED = false plus an empty pilot allowlist. Contract tests first: valid examples, every invalid edge, unknown fields.",
+  "epic": "OPEN"
+}

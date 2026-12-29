@@ -7,7 +7,7 @@ import { isOwnEmployer, type PersonWorkEmail } from "./ownEmployer";
 import { REFERRAL_LEVELS } from "./planFamily";
 
 /** D-460/D-475, released by RSEARCH-release (D-526): on; setting this false is the one-line rollback. */
-export const REFERRER_SEARCH_ENABLED = true;
+export { REFERRER_SEARCH_ENABLED } from "./clientRouteFlags";
 export const REFERRER_SEARCH_POLICY_VERSION = "referrer-search-v1";
 export const REFERRER_SEARCH_LIMITS = Object.freeze({
   interestsPerDay: 5, interestDays: 7, declineQuietDays: 90, aggregateMinPeople: 3, pageSize: 50,
@@ -51,6 +51,25 @@ export const referrerSearchVisibilityInputSchema = z.discriminatedUnion("consent
   z.strictObject({ ...consentFields, consent: z.literal(false) }),
 ]);
 export type ReferrerSearchVisibilityInput = z.infer<typeof referrerSearchVisibilityInputSchema>;
+
+/** The person's own visibility view, the shape GET /api/referrer-search/visibility answers (D-460, D-16000). */
+export const referrerSearchVisibilityViewSchema = z.strictObject({
+  consent: z.boolean(),
+  policyVersion: z.string().nullable(),
+  profile: referrerSearchProfileSchema.nullable(),
+  excludedCompanySlugs: z.array(companySlugSchema),
+  effectiveAt: z.string().nullable(),
+});
+/** The full read answer: the visibility view plus the API's current policy version. */
+export const referrerSearchVisibilityResponseSchema = z.strictObject({
+  visibility: referrerSearchVisibilityViewSchema,
+  policyVersion: z.string(),
+});
+/** The save answer on an update or an exact idempotency replay. */
+export const referrerSearchVisibilitySavedSchema = z.strictObject({
+  consent: z.boolean(),
+  effectiveAt: z.string(),
+});
 
 /** cardRef is random and viewer/company/consent-bound, never a person/account id. */
 export const referrerSearchCardSchema = referrerSearchProfileSchema.omit({ jobFunction: true, noticePeriodDays: true })

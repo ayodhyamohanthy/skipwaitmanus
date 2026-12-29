@@ -33,13 +33,16 @@ let accessReplies: Reply[];
 let newRows: unknown[];
 let networkDown = false;
 let inboxRefusal = false;
+// The server's own order: /access answers code_required until the step-up code is verified, then verified.
+let afterStepUp: Reply | null = null;
+let stepUpVerified = false;
 const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
   if (networkDown) throw new TypeError("Failed to fetch");
   if (url.endsWith("/api/referrer/step-up/send")) return { ok: true, status: 200, json: async () => ({ sent: true, challengeId: "c".repeat(43), expiresAt: "2026-10-30T10:10:00.000Z" }) };
-  if (url.endsWith("/api/referrer/step-up/verify")) return { ok: true, status: 200, json: async () => ({ verified: true, expiresAt: "2026-10-30T22:00:00.000Z" }) };
+  if (url.endsWith("/api/referrer/step-up/verify")) { stepUpVerified = true; return { ok: true, status: 200, json: async () => ({ verified: true, expiresAt: "2026-10-30T22:00:00.000Z" }) }; }
   if (url.includes("/api/company-referrals/inbox") && inboxRefusal) return { ok: false, status: 403, json: async () => ({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }) };
   if (url.endsWith("/api/company-referrals/access")) {
-    const reply = accessReplies.length > 1 ? accessReplies.shift() : accessReplies[0];
+    const reply = stepUpVerified && afterStepUp ? afterStepUp : accessReplies.length > 1 ? accessReplies.shift() : accessReplies[0];
     if (!reply || reply === "hang") return new Promise<never>(() => undefined);
     return { ok: reply.status < 400, status: reply.status, json: async () => reply.body };
   }
@@ -47,9 +50,9 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
 });
 const inboxCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals/inbox")).length;
 const accessCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/company-referrals/access")).length;
-const renderQueue = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyCompanyInbox /></QueryClientProvider>);
+const renderQueue = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={client}><MyCompanyInbox /></QueryClientProvider>);
 
-beforeEach(() => { inboxRefusal = false; session.email = "qa-sweep-2@gmail.com"; newRows = [ASK]; networkDown = false; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
+beforeEach(() => { inboxRefusal = false; afterStepUp = null; stepUpVerified = false; session.email = "qa-sweep-2@gmail.com"; newRows = [ASK]; networkDown = false; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const CODE_REQUIRED: Reply = { status: 200, body: { verifiedCompanyAccess: true, workEmailDomain: "skipwait.me", companyName: "skipwait.me", companyInitials: "SW", codeRequired: true } };
@@ -66,11 +69,21 @@ describe("/queue in a personal-login session", () => {
   });
 
   it("opens the same queue after the code is confirmed", async () => {
-    accessReplies = [CODE_REQUIRED, VERIFIED];
-    renderQueue();
+    // Every check before the code is confirmed (the page's and the shell's deferred re-check) still says code_required.
+    accessReplies = [CODE_REQUIRED];
+    afterStepUp = VERIFIED;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderQueue(client);
     fireEvent.change(await screen.findByLabelText("Work email"), { target: { value: "ref@skipwait.me" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    // FIX-stepup-confirm-flake (#5355): the shell's deferred access reader re-checks while the code is typed (staleTime 0).
+    // Let that routine re-check land before Confirm on every run, not only under full-suite load: it must keep the form.
+    const before = accessCalls();
+    await client.invalidateQueries({ queryKey: ["referrer-access", "12"] });
+    await waitFor(() => expect(accessCalls()).toBeGreaterThan(before));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect((screen.getByLabelText("Code") as HTMLInputElement).value, "a re-check with the same verdict keeps the half-typed code").toBe("123456");
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("button", { name: /Private referral request/ })).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);

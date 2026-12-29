@@ -107,7 +107,7 @@ describe("seeker email when a referral is marked Referred", () => {
 });
 
 describe("allow-listed pre-acceptance request summary", () => {
-  const allowListed = { roleTitle: "Product Designer", companyDomain: "acme.com", note: "I led two launches.", lockedFileCount: 2 };
+  const allowListed = { roleTitle: "Product Designer", companyDomain: "acme.com", note: "I led two launches.", lockedFileCount: 2, targetRoleUrl: null };
 
   it("builds only role, company, note and locked file count; never the seeker name or file names/ids", () => {
     const result = buildReferrerReviewAskSummary({
@@ -128,9 +128,49 @@ describe("allow-listed pre-acceptance request summary", () => {
     expect(json).not.toContain("Ada");
     expect(json).not.toContain("Resume");
     expect(json).not.toContain("fileKey");
-    expect(Object.keys(result.view).sort()).toEqual(["companyDomain", "lockedFileCount", "note", "roleTitle"]);
+    expect(Object.keys(result.view).sort()).toEqual(["companyDomain", "lockedFileCount", "note", "roleTitle", "targetRoleUrl"]);
     expect(referrerReviewAskSummarySchema.parse(result.view)).toEqual(allowListed);
   });
+
+  // REFER-email-review-job-link (D-5700): the summary carries the job posting URL so the review page can link it.
+  it("carries a safe http(s) targetRoleUrl and no other job field", () => {
+    const result = buildReferrerReviewAskSummary({
+      id: 81,
+      title: "Product Designer",
+      companyDomain: "acme.com",
+      candidateMessage: "I led two launches.",
+      targetRoleUrl: "https://careers.acme.com/jobs/design",
+      candidateName: "Ada Secret",
+      attachments: [
+        { id: 501, fileName: "Ada Resume.pdf", mimeType: "application/pdf", fileSize: 100 },
+        { id: 502, fileName: "Portfolio.pdf", mimeType: "application/pdf", fileSize: 200 },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.view).toEqual({ ...allowListed, targetRoleUrl: "https://careers.acme.com/jobs/design" });
+    expect(Object.keys(result.view).sort()).toEqual(["companyDomain", "lockedFileCount", "note", "roleTitle", "targetRoleUrl"]);
+    const json = JSON.stringify(result.view);
+    expect(json).not.toContain("Ada");
+    expect(json).not.toContain("Resume");
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hi", "ftp://careers.acme.com/jobs/design", "not a link", "   "])(
+    "turns a non-http(s) targetRoleUrl (%s) into null",
+    where => {
+      const result = buildReferrerReviewAskSummary({
+        id: 81,
+        title: "Product Designer",
+        companyDomain: "acme.com",
+        candidateMessage: "I led two launches.",
+        targetRoleUrl: where,
+        attachments: [{ id: 501 }],
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.view.targetRoleUrl).toBeNull();
+    },
+  );
 
   it("refuses extra fields and negative counts at the shared contract", () => {
     expect(referrerReviewAskSummarySchema.safeParse({ ...allowListed, candidateName: "Ada" }).success).toBe(false);
@@ -144,14 +184,14 @@ describe("allow-listed pre-acceptance request summary", () => {
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "false");
     const offResponse = await request(off.app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(offResponse.status).toBe(200);
-    expect(offResponse.body).toEqual({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
+    expect(offResponse.body).toEqual({ review: { ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
     expect(JSON.stringify(offResponse.body)).not.toContain("Product Designer");
 
     const on = appFor({ resolveReferrerReviewEmailLink: resolve });
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "true");
     const onResponse = await request(on.app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(onResponse.status).toBe(200);
-    expect(onResponse.body).toEqual({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ask: allowListed } });
+    expect(onResponse.body).toEqual({ review: { ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ask: allowListed } });
     expect(onResponse.headers["cache-control"]).toBe("private, no-store");
     expect(JSON.stringify(onResponse.body)).not.toMatch(/candidateName|candidateMessage|fileName|fileId|Ada/);
   });
@@ -161,6 +201,6 @@ describe("allow-listed pre-acceptance request summary", () => {
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "true");
     const response = await request(app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(response.status).toBe(200);
-    expect(response.body.review).toEqual({ ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
+    expect(response.body.review).toEqual({ ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
   });
 });

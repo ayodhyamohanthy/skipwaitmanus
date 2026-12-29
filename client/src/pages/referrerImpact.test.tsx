@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import ReferrerImpact from "./ReferrerImpact";
 // Warm the real chunk; assertions still exercise the lazy route entrypoint.
 import "./goal/referrer/GoalReferrerImpact";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 
 const authState = vi.hoisted(() => ({ isSignedIn: false }));
 vi.mock("@/_core/auth", () => ({
@@ -34,7 +34,7 @@ describe("ReferrerImpact dashboard", () => {
   it("asks unauthenticated visitors to sign in with their work email before showing any impact", async () => {
     renderImpact();
     expect(await screen.findByText("Sign in with your work email to see your referral impact.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe(referrerSignInHref("/referrer/impact"));
+    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe(referDoorHref("/referrer/impact"));
     expect(document.querySelector('[data-skipwait-screen="referrer-impact-sign-in"]')).toBeTruthy();
     // The released sign-in door uses a direct goal link, not nested buttons.
     expect(document.querySelector("button button")).toBeNull();
@@ -47,7 +47,7 @@ describe("ReferrerImpact dashboard", () => {
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Set up as a referrer/ })).toBeNull();
     const addWorkEmail = screen.getByRole("link", { name: "Add work email" });
-    expect(addWorkEmail.getAttribute("href")).toBe("/verify");
+    expect(addWorkEmail.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Fimpact");
     expect(addWorkEmail.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByText(/Accepted referrals/)).toBeNull();
   });
@@ -99,7 +99,7 @@ describe("ReferrerImpact dashboard", () => {
     expect(screen.getByRole("link", { name: "Share skipwait.me" }).getAttribute("href")).toBe("/share");
   });
 
-  it("shows a verified referrer's impact when the server verified a work email the SSO sign-in does not carry (D-019)", async () => {
+  it("shows a verified referrer's waiting request count and the queue next step when no referral is accepted yet (D-1903)", async () => {
     authState.isSignedIn = true;
     stubFetch(url => {
       if (url.endsWith("/api/company-referrals/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "skipwait.me", companyName: "skipwait.me", companyInitials: "SW" }) };
@@ -107,10 +107,34 @@ describe("ReferrerImpact dashboard", () => {
       return { ok: true, json: async () => ({}) };
     });
     renderImpact();
-    expect(await screen.findByText("No invented scoreboards.")).toBeTruthy();
+    expect(await screen.findByText("Your private impact at a glance.")).toBeTruthy();
+    expect(screen.queryByText("No invented scoreboards.")).toBeNull();
     expect(screen.queryByText("Verify your work email.")).toBeNull();
+    expect(statValue("referrals accepted")).toBe("0");
+    expect(statValue("pending decisions")).toBe("1");
+    expect(statValue("unread messages")).toBe("0");
     // Older payloads still normalize missing metrics to honest zeros, never undefined.
-    expect(Array.from(screen.getByLabelText("Your private impact").querySelectorAll("strong")).map(node => node.textContent)).toEqual(["0", "0", "0"]);
+    expect(statValue("introductions")).toBe("0");
+    expect(screen.getByRole("link", { name: "Review your referral requests" }).getAttribute("href")).toBe("/queue");
+    expect(screen.getByText(/never pays referrers/)).toBeTruthy();
+    expect(screen.queryByText(/credits remaining/i)).toBeNull();
+  });
+
+  it("shows unread messages and the inbox next step when no referral is accepted yet (D-1903)", async () => {
+    authState.isSignedIn = true;
+    stubFetch(url => {
+      if (url.endsWith("/api/company-referrals/access")) return { ok: true, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" }) };
+      if (url.endsWith("/api/referrer/impact-summary")) return { ok: true, json: async () => ({ acceptedReferrals: 0, introductions: 0, activeConversations: 0, outcomesShared: 0, pendingRequests: 0, declinedRequests: 0, unreadMessages: 2, creditsRemaining: 3, recentAccepted: [] }) };
+      return { ok: true, json: async () => ({}) };
+    });
+    renderImpact();
+    expect(await screen.findByText("Your private impact at a glance.")).toBeTruthy();
+    expect(screen.queryByText("No invented scoreboards.")).toBeNull();
+    expect(statValue("referrals accepted")).toBe("0");
+    expect(statValue("pending decisions")).toBe("0");
+    expect(statValue("unread messages")).toBe("2");
+    expect(screen.getByRole("link", { name: "Open my inbox" }).getAttribute("href")).toBe("/inbox");
+    expect(screen.queryByRole("link", { name: "See how a request looks" })).toBeNull();
   });
 
   it("shows a retryable error, never the work-email setup, when the verification check fails", async () => {

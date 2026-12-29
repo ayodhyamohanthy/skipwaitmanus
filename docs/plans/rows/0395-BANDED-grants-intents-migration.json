@@ -1,0 +1,20 @@
+{
+  "id": "BANDED-grants-intents-migration",
+  "title": "Persist immutable banded checkout ownership and priced carts before fulfillment; apply and verify the additive intent migration first",
+  "row": "PRICING",
+  "packet": "docs/plans/BANDED-grants-intents-migration.md",
+  "tier": 1,
+  "lane": "banded-grants-intents",
+  "branch": "agent/queue/banded-grants-intents-migration",
+  "status": "done",
+  "syncedTo": "D-381",
+  "dependsOn": [
+    "BANDED-checkout"
+  ],
+  "owns": [
+    "drizzle/deploy/0124_banded_checkout_intents.sql",
+    "e2e/banded-grants-intents.e2e.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "Completed PR #1468 at 9be773683: additive migration 0124_banded_checkout_intents.sql deployed empty table with real-MySQL apply/replay checks in e2e/banded-grants-intents.e2e.ts. Prerequisite verified; parent BANDED-grants unblocked for fulfillment."
+}

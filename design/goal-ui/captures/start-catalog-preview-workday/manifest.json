@@ -1,0 +1,138 @@
+{
+  "kind": "synthetic-start-catalog-preview-workday-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-27T08:29:32.827Z",
+  "sourceCommit": "0542ba1a535c3ea93875e77f2d242605ecfb2df4",
+  "component": "client/src/pages/goal/start/GoalStart.tsx, client/src/pages/Ask.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "start-workday",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-workday",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "ask-workday",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-workday",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "start-workday",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-workday",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "ask-workday",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-workday",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/start-catalog-preview-workday/start-workday-1280.png",
+    "design/goal-ui/captures/start-catalog-preview-workday/ask-workday-1280.png",
+    "design/goal-ui/captures/start-catalog-preview-workday/start-workday-390.png",
+    "design/goal-ui/captures/start-catalog-preview-workday/ask-workday-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/catalog lookup",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-27T08:29:45.524Z"
+}

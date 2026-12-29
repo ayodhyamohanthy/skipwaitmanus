@@ -3,10 +3,12 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { ReferrerRecordSections } from "./ReferrerRecordSections";
 
+const { getToken } = vi.hoisted(() => ({ getToken: vi.fn().mockResolvedValue("test-token") }));
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ getToken: vi.fn().mockResolvedValue("test-token") }),
+  useAuth: () => ({ getToken }),
 }));
 
 const NOW = "2026-12-17T12:00:00.000Z";
@@ -69,6 +71,8 @@ describe("ReferrerRecordSections", () => {
     expect(screen.getByText(/never pays referrers/)).toBeTruthy();
     const check = screen.getByRole("link", { name: "Check your employer's referral programme" });
     expect(check.getAttribute("href")).toBe("https://www.acme.com/careers/referrals");
+    expect(check.classList.contains("g-hit")).toBe(true);
+    expect(screen.getByRole("link", { name: "www.acme.com" }).classList.contains("g-hit")).toBe(true);
     expect(screen.queryByText(/Usually payable by/)).toBeNull();
   });
 
@@ -108,5 +112,26 @@ describe("ReferrerRecordSections", () => {
     stubFetch({ generatedAt: NOW, people: [{ requestId: 1 }] });
     render(<ReferrerRecordSections />);
     expect(await screen.findByText("We could not load your referral record.")).toBeTruthy();
+  });
+
+  it("raises the work-email step-up signal when the record read is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    stubFetch({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, false, 403);
+    render(<ReferrerRecordSections />);
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("keeps the retryable error and raises no step-up signal for a server failure", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    stubFetch({ error: "We could not load your referral record" }, false, 500);
+    render(<ReferrerRecordSections />);
+    expect(await screen.findByText("We could not load your referral record.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 });

@@ -6,10 +6,13 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanySeoDocument } from "@shared/companySeo";
 import { companySeoDocumentSchema } from "@shared/companySeo";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const route = vi.hoisted(() => ({ path: "/explore/example-works" }));
+const access = vi.hoisted(() => ({ status: "signed-out" } as { status: string; access?: Record<string, unknown> }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access }));
 vi.mock("wouter", () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useRoute: (pattern: string) => {
     if (pattern === "/explore/:slug" && route.path.startsWith("/explore/")) return [true, { slug: route.path.slice("/explore/".length) }];
     if (pattern === "/companies/:domain" && route.path.startsWith("/companies/")) return [true, { domain: route.path.slice("/companies/".length) }];
@@ -45,6 +48,7 @@ function renderAt(path: string, document: CompanySeoDocument) {
 }
 
 beforeEach(() => {
+  access.status = "signed-out"; access.access = undefined;
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-20T12:00:00.000Z"));
 });
 afterEach(() => {
@@ -58,15 +62,26 @@ describe("company route-code loading referrer invitation", () => {
     renderAt("/explore/example-works", documentFor({ kind: "directory", slug: "example-works", domain: "example.com" }));
     expect(screen.getByRole("main").getAttribute("data-skipwait-screen")).toBe("company-seo-code-loading");
     const link = screen.getByRole("link", { name: "Verify your work email to give referrals" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(link.getAttribute("href")).toBe("/refer");
   });
 
-  it("sends a worldwide door's employee to referrer setup after the work-email code", () => {
+  it("sends a worldwide door's employee to the referrer door before any work-email field", () => {
     renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
     expect(screen.getByRole("main").getAttribute("data-skipwait-screen")).toBe("company-seo-code-loading");
     const link = screen.getByRole("link", { name: "Verify your work email to give referrals" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(link.getAttribute("href")).toBe("/refer");
+  });
+
+  it("follows the signed-in referrer verdict on the loading fallback (D-940)", () => {
+    access.status = "unverified"; access.access = { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null };
+    const unverified = renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify?company=acme.com");
+    unverified.unmount();
+    access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
+    renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
+    expect(screen.getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
   });
 });

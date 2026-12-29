@@ -1,0 +1,20 @@
+{
+  "id": "EMPLOYER-for-companies-form-targets",
+  "title": "On /for-companies the demo request form's three controls — Work email, Company and Team size — render 40px tall at 390x844 and 320x780 (GoalForCompanies.tsx:51,112,115,118; INPUT uses h-(--g-control-h) = 40px), under the owner's 44x44 phone target rule (DEVICE_PRINCIPLES §1 rule 2) while GoalTextInput and GoalButton use max-gdesk:h-12/11 — give them max-gdesk:h-12 and add red-first pins (D-6200, D-437, D-153, D-1121, D-434, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EMPLOYER-for-companies-form-targets.md",
+  "tier": 2,
+  "lane": "employer-for-companies-form-targets",
+  "branch": "agent/queue/employer-for-companies-form-targets",
+  "status": "done",
+  "syncedTo": "D-6200",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
+    "client/src/pages/goal/for-companies/forCompanies.goal.test.tsx",
+    "docs/plans/EMPLOYER-for-companies-form-targets.md",
+    "docs/plans/rows/6200-EMPLOYER-for-companies-form-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, employer journey: demo request form; D-437, D-153, D-1121, D-434, D-200), 28 Dec 2026, origin/main 22e3c08b7; code read and live page. client/src/pages/goal/for-companies/GoalForCompanies.tsx:51 defines INPUT = \"h-(--g-control-h) w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink\" used by the Work email input (:112), Company input (:115) and Team size select (:118) in the demo form (form#demo aria-label Book a demo, :111-123); --g-control-h is 40px (client/src/index.css:426: --g-control-h: 40px; --g-control-h-phone: 48px; --g-touch: 44px), so all three controls are 40px tall on a phone, under docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (every interactive target at least 44x44). Sibling goal controls already meet it: GoalTextInput adds max-gdesk:h-12 (GoalField.tsx:56), GoalButton is max-gdesk:h-12 for touch=large / max-gdesk:h-11 otherwise (GoalButton.tsx:54), and the form's Request a demo submit is touch=large (:122). Measured live in headless Chromium (fresh context, signed out, https://skipwait.me/for-companies HTTP 200, no horizontal overflow): 390x844 input you@company.com 316x40, input Company name 316x40, select 1–200 201–2,000 2,000+ 316x40, none with g-hit or ::after expansion; 320x780 each 246x40; 1280x900 each 686x40. The demo request is the page's single black commit (:11-13) inside GoalNextStep Book a 20-minute demo (:110). forCompanies.goal.test.tsx pins labels, mailto, plan sourcing, fairness and the employer door but no class/height assertion on the three controls. D-1121 (2)'s inline-link exception is respected: the prose links Open an employer account (:92) and Claim your company page (:126) stay unchanged and are out of scope. Not covered: no open row, packet, decision or open PR names these controls or changes GoalForCompanies.tsx; the 26 row files mentioning /for-companies are done build/retirement rows; no open row owns GoalForCompanies.tsx. Fix per packet docs/plans/EMPLOYER-for-companies-form-targets.md: at GoalForCompanies.tsx:51 add max-gdesk:h-12 to INPUT so the three controls are 48px tall on phones (the GoalTextInput phone override), keeping the 40px desktop box and every other class, label, id, order and behaviour unchanged; add a red-first assertion in forCompanies.goal.test.tsx that #goal-for-companies-email, #goal-for-companies-company and #goal-for-companies-size each carry max-gdesk:h-12, keeping every existing test green; no change to routes, copy, prices, fairness wording, hrefs, VITE_COMPANY_CLAIM, mailto behaviour, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/EMPLOYER-for-companies-form-targets.md."
+}

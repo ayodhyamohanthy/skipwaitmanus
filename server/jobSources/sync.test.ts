@@ -6,12 +6,16 @@ import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
+import { resetJobTechPacing, type JobTechHit } from "./officialFeeds";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
+  boardGone,
   catalogFailureKind,
+  boardCursorOffset,
+  isPartialBoardCursor,
   publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -31,13 +35,20 @@ beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
+const jobTechHit: JobTechHit = {
+  id: "101", headline: "Roll 101", webpage_url: "https://arbetsformedlingen.se/platsbanken/annonser/101",
+  employer: { name: "Arbetsförmedlingen", organization_number: "2021002114" },
+  workplace_address: { city: "Solna", municipality: "Solna", region: "Stockholms län", country: "Sverige" },
+  publication_date: "2026-12-18T15:15:23", description: { text: "Ansök nu" }, removed: false,
+};
 
 function fakeStore() {
   const calls: {
     loadSources: Array<[]>;
     applyFetch: Array<Parameters<CatalogSyncStore["applyFetch"]>>;
     markFetchFailed: Array<Parameters<CatalogSyncStore["markFetchFailed"]>>;
-  } = { loadSources: [], applyFetch: [], markFetchFailed: [] };
+    noteFetchFailure: Array<Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>>;
+  } = { loadSources: [], applyFetch: [], markFetchFailed: [], noteFetchFailure: [] };
   return {
     calls,
     async loadSources() { calls.loadSources.push([]); return [verified]; },
@@ -47,6 +58,7 @@ function fakeStore() {
       return { applied: true, closed: publication.notModified ? 0 : 2, count: publication.notModified ? expected.lastCount ?? 0 : publication.jobs.length };
     },
     async markFetchFailed(...args: Parameters<CatalogSyncStore["markFetchFailed"]>) { calls.markFetchFailed.push(args); },
+    async noteFetchFailure(...args: Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>) { calls.noteFetchFailure.push(args); },
   } satisfies CatalogSyncStore & { calls: typeof calls };
 }
 
@@ -89,10 +101,38 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(outcome).toEqual({ ok: true, closed: 2, count: 2 });
   });
 
+  it("reads a JobTech source through the same atomic publish under its own company", async () => {
+    resetJobTechPacing();
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, id: 9, companyId: 12, provider: "jobtech", boardToken: "Arbetsförmedlingen" };
+    const urls: string[] = [];
+    const fetchImpl = async (url: unknown) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ total: { value: 1 }, hits: [jobTechHit] }), { status: 200 });
+    };
+    const outcome = await syncOneSource(source, store, new Date("2026-12-21T12:00:00Z"), fetchImpl);
+    expect(outcome).toMatchObject({ ok: true, count: 1 });
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]).searchParams.get("employer")).toBe("Arbetsförmedlingen");
+    const [expected, publication] = store.calls.applyFetch[0];
+    expect(expected).toEqual(source);
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs).toHaveLength(1);
+    expect(publication.jobs[0]).toMatchObject({ companyId: 12, sourceId: 9, externalId: "101", title: "Roll 101" });
+  });
+
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {
     expect(SYNCABLE_SOURCE_STATUSES).toContain("verified");
     expect(SYNCABLE_SOURCE_STATUSES).toContain("failing");
     expect(SYNCABLE_SOURCE_STATUSES).not.toContain("unverified");
+  });
+
+  // OPS-dead-source-status (owner, 25 Dec 2026): a board that is gone is not a retry. Nothing a run does may read it,
+  // and no successful read may walk it back - the two exits are a repoint and a person's status change.
+  it("never sweeps a dead source, and a successful read leaves it dead", () => {
+    expect(SYNCABLE_SOURCE_STATUSES).not.toContain("dead");
+    expect(statusAfterSuccessfulFetch("dead")).toBe("dead");
+    expect(statusAfterSuccessfulFetch("failing")).toBe("verified");
   });
 
   it("restores a failing source after the next successful fetch (F3)", async () => {
@@ -195,10 +235,12 @@ describe("conditional source refresh", () => {
     expect(source).toMatchObject({ etag: 'W/"old"', lastCount: 17 });
   });
 
-  it("keeps database job bytes and lastSeenAt untouched on 304 and restores a failing source", async () => {
+  it("keeps database job bytes untouched on 304, sights the row, and restores a failing source", async () => {
     const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
     const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
-    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, closedAt: null };
+    // JOBS-full-read: a board that answers 304 is a board read in full recently, so its postings carry the stamp. Without
+    // it the read is unconditional by design and a 304 would be the host refusing a request we never conditioned.
+    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
@@ -206,7 +248,9 @@ describe("conditional source refresh", () => {
     expect(rows[0]).toMatchObject({ etag: source.etag, lastCount: 17 });
     const jobsBefore = structuredClone(fixture.rows(catalogJobs));
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
-    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
+    // A 304 says the board's list is unchanged, so the posting is still on it: the bytes stay exactly as they
+    // were and lastSeenAt moves to this pass. A sighting is not a change, so updatedAt does not move.
+    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore.map(row => ({ ...row, lastSeenAt: now })));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
   });
 
@@ -216,7 +260,7 @@ describe("conditional source refresh", () => {
     const job = {
       id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
       rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
-      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null, dedupeKey: "old-key",
     };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
@@ -433,6 +477,20 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect(order.filter(id => [1, 3, 6].includes(id))).toEqual([1, 3, 6]);
     expect(order.filter(id => [2, 5].includes(id))).toEqual([2, 5]);
     expect([...applied].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("JOBS-per-org-cadence: a per-org board held back by its six-hour interval is reported, never counted as read", async () => {
+    const heldAt = new Date(T.getTime() - 2 * 3_600_000);
+    const held = { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: heldAt, nextDueAt: new Date(heldAt.getTime() + 6 * 3_600_000) };
+    const { store, applied } = storeOf([row(1, "greenhouse")]);
+    const out = await createJobCatalogSync({ ...store, async heldForCadence() { return [held]; } }, () => true,
+      { read: async source => notModified(source), gapMs: 0 })(context);
+    // The board it did read is processed; the one it did not read is named, and says when it is next due.
+    expect(out.processed).toBe(1);
+    expect(applied).toEqual([1]);
+    expect(out.notes).toEqual([
+      `per-org cadence: 1 board not read this sweep (careers_page jobs.deel.com, last read ${heldAt.toISOString()}, due ${held.nextDueAt.toISOString()})`,
+    ]);
   });
 
   it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
@@ -741,5 +799,81 @@ describe("JOBS-search-scale: upsert carries structured fields and the dedupe key
   it("stores null for every field the reader did not state", () => {
     const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
     expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): the cursor a part-read board leaves behind is the offset the next sweep
+// resumes from, and the page's coverage claim is read off the same value as its "partial" label - one reader, so the
+// two cannot disagree.
+describe("the resume cursor in a source etag", () => {
+  it("reads the offset a part-read board left off at", () => {
+    expect(boardCursorOffset("cursor:60")).toBe(60);
+    expect(boardCursorOffset(" cursor:100 ")).toBe(100);
+  });
+
+  it("answers null for a whole read and for a validator that is not a cursor", () => {
+    expect(boardCursorOffset(null)).toBeNull();
+    expect(boardCursorOffset(undefined)).toBeNull();
+    expect(boardCursorOffset('W/"Original"')).toBeNull();
+    expect(boardCursorOffset("cursor:")).toBeNull();
+    expect(isPartialBoardCursor('W/"Original"')).toBe(false);
+    expect(isPartialBoardCursor("cursor:20")).toBe(true);
+  });
+});
+
+// OPS-source-failure-record (25 Dec 2026): a source that goes quiet must say why. Three ways it can: a read that
+// answers badly, a read that is refused or throttled, and a read that throws. Before this only the first left any
+// trace, and that trace was the word "failing" with nothing behind it.
+describe("a failed read leaves the reason on the row", () => {
+  const failing = async () => new Response("nope", { status: 500 });
+  const refused = async () => new Response("forbidden", { status: 403 });
+
+  it("records the kind, the reason and the status when the read fails", async () => {
+    const store = fakeStore();
+    await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), failing);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    const failure = store.calls.markFetchFailed[0][2];
+    expect(failure).toContain("passing: http_error");
+    expect(failure).toContain("status 500");
+  });
+
+  it("records a refusal without marking the board failing, because a 403 is the host's answer, not the board's state", async () => {
+    const store = fakeStore();
+    const outcome = await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), refused);
+    expect(outcome).toMatchObject({ ok: false, held: "refused" });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    const failure = store.calls.noteFetchFailure[0][1];
+    expect(failure).toContain("refused: http_error");
+    expect(failure).toContain("status 403");
+  });
+
+  it("records a read that threw, and the sweep keeps going", async () => {
+    const store = fakeStore();
+    const run = createJobCatalogSync(store, () => true, { read: async () => { throw new Error("socket hang up"); }, writers: 1 });
+    const out = await run({ nowMs: Date.parse("2026-12-25T00:00:00Z") } as never);
+    expect(out.failed).toBe(1);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    expect(store.calls.noteFetchFailure[0][1]).toBe("threw: socket hang up");
+  });
+});
+
+describe("JOBS-not-found-streak: only a board that does not exist counts as gone", () => {
+  const read = (status: number | undefined, reason = "http_error") => (status === undefined
+    ? { ok: false as const, reason }
+    : { ok: false as const, reason, status }) as unknown as Parameters<typeof boardGone>[0];
+
+  it("counts 404 and 410 from the provider's own API", () => {
+    expect(boardGone(read(404))).toBe(true);
+    expect(boardGone(read(410))).toBe(true);
+  });
+
+  it("does not count a throttle, a refusal, an outage or a body that is not the board's shape", () => {
+    expect(boardGone(read(429))).toBe(false);
+    expect(boardGone(read(403))).toBe(false);
+    expect(boardGone(read(503))).toBe(false);
+    expect(boardGone(read(500))).toBe(false);
+    expect(boardGone(read(undefined, "network_error"))).toBe(false);
+    expect(boardGone(read(undefined, "invalid_json"))).toBe(false);
   });
 });

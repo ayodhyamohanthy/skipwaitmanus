@@ -25,7 +25,7 @@ export function JobsResultsList({ jobs, selectedId, onSelect }: { jobs: JobsResu
             <span className="mt-1 flex flex-col items-start gap-1 whitespace-normal text-g-meta text-g-ink-3 [overflow-wrap:anywhere]"><JobsResultsDate date={job.publishedAt} /><JobsResultsSalary salary={job.postedSalary} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></span>
             {markers.has(job.applyUrl) ? <span data-testid="wall-job-marker" className="block whitespace-normal text-g-meta text-g-ink-2 [overflow-wrap:anywhere]">{WALL_JOB_MARKER_TEXT}</span> : null}
           </span>
-          <GoalButton id={`jobs-result-details-${job.id}`} variant="ghost" size="sm" className="shrink-0" aria-label={`Details for ${job.title}`} aria-current={selected ? "true" : undefined} onClick={() => onSelect(job.id)}>Details</GoalButton>
+          <GoalButton id={`jobs-result-details-${job.id}`} variant="ghost" size="sm" className="shrink-0 max-gdesk:min-h-11" aria-label={`Details for ${job.title}`} aria-current={selected ? "true" : undefined} onClick={() => onSelect(job.id)}>Details</GoalButton>
         </li>;
       })}
     </ul>

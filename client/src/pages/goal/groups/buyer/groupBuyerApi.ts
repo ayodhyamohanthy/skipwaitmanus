@@ -215,7 +215,8 @@ export function readGroupRecovery(getToken: GroupBuyerTokenSource, orderId: stri
 }
 
 export function recheckGroupRecovery(getToken: GroupBuyerTokenSource, orderId: string): Promise<{ ok: true; order: GroupBuyerRecoveryView; results: readonly { componentId: string; status: string; reason?: string }[] }> {
-  return requestJson(GROUP_BUYER_PATHS.recovery(orderId), recheckResponseSchema, getToken, { method: "POST" });
+  // The recovery route accepts only a JSON body (server/groupPlanReviewRoutes.ts parseJson); an empty object carries none of its own.
+  return requestJson(GROUP_BUYER_PATHS.recovery(orderId), recheckResponseSchema, getToken, { method: "POST", body: {} });
 }
 
 export function parseGroupQuoteRequest(value: unknown): GroupPlanQuoteRequest | null {

@@ -1,0 +1,30 @@
+{
+  "id": "PERF-jobs-lcp-live",
+  "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-jobs-lcp.md",
+  "tier": 2,
+  "lane": "perf-jobs-lcp-live",
+  "branch": "agent/queue/perf-jobs-lcp-live",
+  "status": "done",
+  "syncedTo": "D-925",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "client/src/pages/JobExplorer.tsx",
+    "client/src/pages/jobs/**",
+    "docs/plans/PERF-jobs-lcp.md",
+    "docs/qa/perf-jobs-lcp.md",
+    "design/goal-ui/captures/perf-jobs-lcp/**",
+    "functions/jobs/index.ts",
+    "shared/jobsListPageHtml.ts",
+    "shared/jobsListPageHtml.test.ts",
+    "scripts/jobsListPageFunction.test.ts",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
+}

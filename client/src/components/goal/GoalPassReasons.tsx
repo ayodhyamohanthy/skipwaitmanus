@@ -26,8 +26,18 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
   const titleId = useId();
   const [picked, setPicked] = useState<PassReasonCode | null>(null);
 
+  // D-1021: each opening starts clean; closing clears any stale pick so a reopened
+  // popover has no reason checked and Pass stays aria-disabled until a fresh pick.
   useEffect(() => {
+    setPicked(null);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       const digit = Number(event.key);
       if (!Number.isInteger(digit) || digit < 1 || digit > PASS_REASON_OPTIONS.length) return;
       const option = PASS_REASON_OPTIONS[digit - 1];
@@ -35,7 +45,7 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>

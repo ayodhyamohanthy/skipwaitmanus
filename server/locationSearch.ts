@@ -1,9 +1,10 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation, locationTerms } from "../shared/jobLocation";
 import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
-import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS } from "../shared/jobsResults";
+import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS, splitCareerStageQuery, splitEmploymentTypeQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames, regionPostalCode } from "./jobPlaces";
+import { hasLeadingCompanySearchPhrase } from "./companySearch";
 
 const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remote" };
 const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
@@ -35,14 +36,26 @@ function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
   return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
-/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. */
+// SEARCH-region-phrase-query (D-958): the multi-word region names the Location filter resolves by raw
+// text ("North America", "South America", "Middle East"). A trailing region phrase splits as the whole
+// place, so "engineer in north america" keeps "north america" as the location instead of reading
+// "america" as the US alias and leaving "in north" in the title query.
+const REGION_PHRASES = new Set([
+  "north america", "south america", "central america", "latin america", "middle east",
+  "southeast asia", "south asia", "east asia", "central asia", "north africa",
+  "sub saharan africa", "eastern europe", "western europe", "northern europe", "southern europe",
+  "asia pacific",
+]);
+
+/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. D-967: a space-qualified place ("austin tx", "new york ny", "london uk") resolves through the D-856 rewrite. */
 export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): Promise<boolean> {
   const trimmed = phrase.trim();
   if (!trimmed) return false;
   const places = index ?? await loadGazetteer();
   const folded = foldLocation(trimmed);
   if (!folded) return false;
-  return isCountryAlias(places, folded) || locationTerms(folded).length > 1 || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
+  return isCountryAlias(places, folded) || locationTerms(folded).length > 1 || places.search(trimmed, { exact: true, limit: 1 }).length > 0
+    || (!trimmed.includes(",") && spaceQualifierQueries(places, trimmed).some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0));
 }
 
 /**
@@ -58,6 +71,147 @@ export async function isPlaceAliasOnly(folded: string, index?: GazetteerIndex): 
     const own = [match.place.name, match.place.asciiName].map(foldLocation).filter(Boolean);
     return !own.includes(folded);
   });
+}
+
+/** SEARCH-place-typo-query (D-960): a word that names a company is never corrected into a place. */
+export interface PlaceSplitOptions {
+  readonly isCompanyName?: (word: string) => boolean | Promise<boolean>;
+}
+
+type PlaceTypoRow = { readonly match: GazetteerMatch; readonly canonical: boolean };
+type PlaceTypoIndex = ReadonlyMap<string, readonly PlaceTypoRow[]>;
+const placeTypoCache = new WeakMap<GazetteerIndex, PlaceTypoIndex>();
+const TYPO_TERM = /^[a-z]+(?: [a-z]+)?$/;
+const ASCII_LETTERS = "abcdefghijklmnopqrstuvwxyz";
+
+/** One index per gazetteer read: folded names, asciiNames, aliases and the everyday country names. */
+function placeTypoIndex(places: GazetteerIndex): PlaceTypoIndex {
+  let rows = placeTypoCache.get(places);
+  if (!rows) {
+    const countries = new Map(places.places.filter(place => place.kind === "country").map(place => [place.countryCode, place]));
+    const regions = new Map(places.places.filter(place => place.kind === "region").map(place => [place.regionCode, place]));
+    const map = new Map<string, PlaceTypoRow[]>();
+    const add = (term: string, match: GazetteerMatch, canonical: boolean) => {
+      if (term.length < 3 || !TYPO_TERM.test(term)) return;
+      const list = map.get(term) ?? [];
+      if (!list.some(row => row.match.place.id === match.place.id && row.canonical === canonical)) list.push({ match, canonical });
+      map.set(term, list);
+    };
+    for (const place of places.places) {
+      const country = countries.get(place.countryCode);
+      if (!country) continue;
+      const region = place.kind === "city" && place.regionCode ? regions.get(place.regionCode) ?? null : null;
+      const label = Array.from(new Set([place.name, region?.name, place.kind === "country" ? null : country.name].filter((part): part is string => Boolean(part)))).join(", ");
+      const match: GazetteerMatch = { place, country, region, label };
+      const canonical = Array.from(new Set([foldLocation(place.name), foldLocation(place.asciiName)].filter(Boolean)));
+      for (const term of canonical) add(term, match, true);
+      for (const alias of place.aliases) add(foldLocation(alias), match, false);
+    }
+    for (const { place, terms } of countryAliases(places)) {
+      const country = countries.get(place.countryCode);
+      if (!country) continue;
+      const match: GazetteerMatch = { place, country, region: null, label: place.name };
+      for (const term of terms) add(term, match, false);
+    }
+    rows = map;
+    placeTypoCache.set(places, rows);
+  }
+  return rows;
+}
+
+/** Every folded string one insertion, deletion, substitution or adjacent transposition from `word`. */
+function distanceOneVariants(word: string): readonly string[] {
+  const variants = new Set<string>();
+  const add = (value: string) => { if (value !== word) variants.add(value); };
+  for (let at = 0; at < word.length; at += 1) {
+    const before = word.slice(0, at);
+    const after = word.slice(at + 1);
+    add(before + after);
+    if (at + 1 < word.length && word.charAt(at) !== word.charAt(at + 1)) {
+      add(before + word.charAt(at + 1) + word.charAt(at) + word.slice(at + 2));
+    }
+    for (const letter of ASCII_LETTERS) {
+      if (letter !== word.charAt(at)) add(before + letter + after);
+      add(before + letter + word.slice(at));
+    }
+    add(before + " " + word.slice(at));
+    add(before + " " + after);
+  }
+  for (const letter of ASCII_LETTERS) add(word + letter);
+  return Array.from(variants);
+}
+
+/**
+ * SEARCH-place-typo-query (D-960): the known place a misspelled single word means, or null. Only an
+ * unknown word of 4+ ASCII letters is corrected; a word that is already an exact place, country alias,
+ * shared alias group, job-search/employment/career/title/common word or a company name is never changed.
+ * A canonical name or asciiName match wins outright; otherwise the highest-population match is taken.
+ */
+async function correctPlaceMatch(phrase: string, places: GazetteerIndex, options?: PlaceSplitOptions): Promise<GazetteerMatch | null> {
+  const trimmed = phrase.trim();
+  if (!trimmed || /\s/.test(trimmed) || trimmed.includes(",")) return null;
+  const folded = foldLocation(trimmed);
+  if (folded.length < 4 || !/^[a-z]+$/.test(folded)) return null;
+  if (isNeverPlaceQualifier(folded) || SHORT_JOB_ABBREVIATION_ALIASES.has(folded) || TECH_WORD_PLACE_ALIASES.has(folded)) return null;
+  if (places.search(folded, { exact: true, limit: 1 }).length > 0) return null;
+  if (isCountryAlias(places, folded) || locationTerms(folded).length > 1) return null;
+  if (options?.isCompanyName && await options.isCompanyName(trimmed)) return null;
+  const index = placeTypoIndex(places);
+  const matches = new Map<number, { match: GazetteerMatch; canonical: boolean }>();
+  for (const variant of distanceOneVariants(folded)) {
+    for (const row of index.get(variant) ?? []) {
+      const held = matches.get(row.match.place.id);
+      if (held) held.canonical = held.canonical || row.canonical;
+      else matches.set(row.match.place.id, { match: row.match, canonical: row.canonical });
+    }
+  }
+  if (matches.size === 0) return null;
+  const rows = Array.from(matches.values());
+  const canonical = rows.filter(row => row.canonical);
+  const pool = canonical.length > 0 ? canonical : rows;
+  pool.sort((a, b) => b.match.place.population - a.match.place.population || a.match.place.id - b.match.place.id);
+  return pool[0]?.match ?? null;
+}
+
+/** SEARCH-place-typo-query (D-960): the folded canonical name of the place a misspelled single word means. */
+export async function correctPlaceName(phrase: string, index?: GazetteerIndex, options?: PlaceSplitOptions): Promise<string | null> {
+  const places = index ?? await loadGazetteer();
+  const match = await correctPlaceMatch(phrase, places, options);
+  return match ? foldLocation(match.place.name) : null;
+}
+
+/** SEARCH-place-typo-query (D-960): the typed word a corrected place split replaced, or null for an exact split. */
+export function correctedSplitWord(rawQuery: string, split: { query: string; location: string }): string | null {
+  const raw = rawQuery.trim().split(/\s+/).filter(Boolean);
+  const kept = split.query.trim().split(/\s+/).filter(Boolean);
+  if (raw.length <= kept.length) return null;
+  const rawFolded = raw.map(foldLocation);
+  const keptFolded = kept.map(foldLocation);
+  const location = foldLocation(split.location);
+  const startsWith = keptFolded.every((word, index) => rawFolded[index] === word);
+  const endsWith = keptFolded.every((word, index) => rawFolded[raw.length - kept.length + index] === word);
+  if (startsWith) {
+    const tail = raw.slice(kept.length);
+    if (foldLocation(tail.join(" ")) === location) return null;
+    if (foldLocation(tail[0] ?? "") === "in") {
+      if (foldLocation(tail.slice(1).join(" ")) === location) return null;
+      if (foldLocation(tail[1] ?? "") === "the" && foldLocation(tail.slice(2).join(" ")) === location) return null;
+    }
+    return tail[tail.length - 1] ?? null;
+  }
+  if (endsWith) {
+    const head = raw.slice(0, raw.length - kept.length);
+    return foldLocation(head.join(" ")) === location ? null : head.join(" ");
+  }
+  return null;
+}
+
+/** SEARCH-place-typo-query (D-960): the word right after a leading place candidate must be a role word. */
+function isRoleWord(word: string): boolean {
+  const folded = foldLocation(word);
+  if (!folded || !queryHasJobTitleWords(folded)) return false;
+  return !JOB_SEARCH_WORDS.has(folded) && !EMPLOYMENT_TYPE_WORDS.has(folded) && !CAREER_STAGE_WORDS.has(folded)
+    && !COMMON_WORD_PLACE_ALIASES.has(folded) && !TECH_WORD_PLACE_ALIASES.has(folded) && !SHORT_JOB_ABBREVIATION_ALIASES.has(folded);
 }
 
 /** D-793: the everyday country names also match the typeahead, ranked like the gazetteer's own terms: exact first, then prefix by population. */
@@ -103,6 +257,34 @@ function regionNamesByCode(places: GazetteerIndex): RegionCodeNames {
     regionCodeCache.set(places, rows);
   }
   return rows;
+}
+
+type UsStateRegions = ReadonlyMap<string, GazetteerPlace>;
+const usStateCache = new WeakMap<GazetteerIndex, UsStateRegions>();
+/** D-963: the 50 USPS state codes plus DC, mapped to their US region place. */
+function usStateRegionsByCode(places: GazetteerIndex): UsStateRegions {
+  let rows = usStateCache.get(places);
+  if (!rows) {
+    const map = new Map<string, GazetteerPlace>();
+    for (const place of places.places) {
+      if (place.kind !== "region" || place.countryCode !== "US") continue;
+      const code = regionPostalCode(place);
+      if (code && code.length === 2) map.set(foldLocation(code), place);
+    }
+    rows = map;
+    usStateCache.set(places, rows);
+  }
+  return rows;
+}
+
+/** D-963: a bare two-letter USPS state code ("tx", "TX") names its US region. A connector or a
+ * job-title, employment-type, career-stage or common-word place alias is never read as a state code. */
+function bareUsStateRegion(places: GazetteerIndex, query: string): GazetteerPlace | null {
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.includes(",") || /\s/.test(trimmed)) return null;
+  const folded = foldLocation(trimmed);
+  if (folded.length !== 2 || CONNECTOR_WORDS.has(folded) || isNeverPlaceQualifier(folded)) return null;
+  return usStateRegionsByCode(places).get(folded) ?? null;
 }
 
 /** D-816: a state or province postal code after a comma ("New York, NY", "San Francisco, CA", "Sydney, NSW")
@@ -226,6 +408,9 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     matches = merged.slice(0, LOCATION_SEARCH_LIMIT);
   }
   const folded = foldLocation(query);
+  // SEARCH-place-typo-query (D-960): a misspelled single-word place ("banglore", "tornto") offers the
+  // corrected place first, before any prefix matches; an exact gazetteer term is never corrected.
+  const corrected = !query.includes(",") && !/\s/.test(query.trim()) ? await correctPlaceMatch(query, places) : null;
   const items: LocationSuggestion[] = [];
   const termsMatch = (match: GazetteerMatch) => [...foldedTerms(match.place), ...(match.place.kind === "country" ? extraNames(match.place).map(foldLocation) : [])]
     .some(term => term === folded);
@@ -272,10 +457,23 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     if (sameName.length > 1) addBareName(exactCity.place.name, "city");
   }
   if (bareName) addBareName(bareName.place.name, bareName.place.kind);
+  if (corrected) {
+    items.push(suggestion(corrected));
+    if (corrected.place.kind === "country") items.push(remoteCountry(corrected));
+  }
   for (const match of matches) {
     if (sharedRegion && match.place.id === sharedRegion.place.id) continue;
+    if (corrected && match.place.id === corrected.place.id) continue;
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));
+  }
+  // D-963: a bare two-letter USPS state code ("tx", "ca") suggests its US region first, keeping the
+  // existing country/city suggestions after it.
+  const stateRegion = bareUsStateRegion(places, query);
+  if (stateRegion) {
+    const stateMatch = places.search(stateRegion.name, { exact: true, kinds: ["region"], limit: 5 })
+      .find(match => match.place.id === stateRegion.id);
+    if (stateMatch && !items.some(item => item.id === `region:${stateRegion.id}`)) items.unshift(suggestion(stateMatch));
   }
   return locationSearchResponseSchema.parse({ suggestions: items.slice(0, LOCATION_SEARCH_LIMIT) });
 }
@@ -296,13 +494,31 @@ const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 // (media -> Médéa/Mehdya, center -> Ózd/Tallmadge, art -> Watertown, ops -> Sinop, law -> Lawton,
 // mobile -> Mobile, ios -> Ilhéus, ml -> Mali, it -> Italy) are never a trailing or leading place,
 // so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
-// typed instead of split.
-const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
+// typed instead of split. SEARCH-for-connector-query (D-964) adds the connector "for" (Fortaleza
+// alias FOR), so "for software engineer", "engineer for" and "remote jobs for software engineer"
+// keep the connector in the title reading instead of splitting a Fortaleza place.
+const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it", "for"]);
 // SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations that are exact gazetteer
 // aliases (qa -> Qatar, ai -> Anguilla, hr -> Croatia, bi -> Burundi, pr -> Puerto Rico, pm -> Saint
 // Pierre and Miquelon, sde -> Santiago del Estero) are never a leading or trailing place, so
 // "qa engineer" and "ai engineer" stay title searches.
-const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"]);
+// SEARCH-abbreviation-place-alias-more (D-906): sr -> Suriname and ba -> Bosnia and Herzegovina are
+// job-title abbreviations too, so "sr engineer" and "ba analyst" stay title searches.
+const SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde", "sr", "ba"]);
+// SEARCH-tech-word-place-alias (D-931): tech-skill and role words that are exact gazetteer aliases
+// (rust -> El Cerrito, spring -> Spring, unity -> Unity, sap -> San Pedro Sula, sql -> San Carlos,
+// git -> Geita, seo -> Séguéla, crm -> Catarman, sre -> Sucre, dba -> Duba, mba -> Mombasa, ...) are
+// never a leading or trailing place, so "rust developer", "spring boot developer", "seo manager",
+// "crm developer", "sre engineer", "sql dba" and "mba intern" stay title searches. Exact single-word
+// match only: multi-word places that contain one of these words ("spring texas", "salt lake city")
+// still split as places.
+const TECH_WORD_PLACE_ALIASES = new Set([
+  "rust", "spring", "unity", "julia", "perl", "crystal", "sap", "ada", "zig", "nim", "pascal",
+  "erlang", "basic", "git", "sql", "dbt", "rest", "bun", "cordova", "jira", "salt", "suse",
+  "css", "sdk", "gui", "seo", "crm", "sre", "dba", "mba", "svn", "cpa", "sem", "swe", "bsa",
+  "phd", "mca", "bca", "cna", "bsn", "slp", "ceo", "cfo", "coo", "cio", "cpo", "cdo", "svp",
+  "avp",
+]);
 // Connector words are never a two-letter place in the D-888 exception ("remote in" is not India).
 const CONNECTOR_WORDS = new Set(["in", "the", "at", "for", "of", "on", "to", "and", "or"]);
 
@@ -317,7 +533,8 @@ export async function barePlaceQuery(phrase: string, index?: GazetteerIndex): Pr
   if (!folded || folded.length <= 2) return null;
   if (folded.split(" ").some(word =>
     JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
-    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) return null;
+    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+    || TECH_WORD_PLACE_ALIASES.has(folded)) return null;
   const places = index ?? await loadGazetteer();
   // An exact gazetteer name or everyday country name, a shared alias group ("bay area" -> San Francisco),
   // or a gazetteer prefix ("navi mumbai" is part of Panvel's alias "Navi Mumbai Panvel Raigarh").
@@ -328,7 +545,7 @@ export async function barePlaceQuery(phrase: string, index?: GazetteerIndex): Pr
 }
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
-export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex, options?: PlaceSplitOptions): Promise<{ query: string; location: string } | null> {
   const tokens = phrase.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return null;
   const places = index ?? await loadGazetteer();
@@ -338,7 +555,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     const countryName = foldLocation(scoped ?? tail);
     // D-804: a tail longer than three words is still a place when it is an everyday country name
     // ("united states of america"); every other long tail stays unsplit as before.
-    if ((!scoped && size > 3 && !isCountryAlias(places, countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
+    if ((!scoped && size > 3 && !isCountryAlias(places, countryName) && !REGION_PHRASES.has(countryName)) || (scoped && scoped.split(" ").length > 3)) continue;
     // D-837: "in the" is one connector, so "engineer in the united states" and "engineer in the uk"
     // leave neither word in the title query and the two-letter place rule still sees "in".
     const before = tokens.slice(0, -size);
@@ -359,16 +576,23 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
         || isBareWorkModePhrase(restText) !== null));
     if (!rest.length || !foldLocation(restText) || !twoLetterAllowed) continue;
     if (location.split(" ").some(word =>
-      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
+      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+      || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
-    const found = location === "remote" || isCountryAlias(places, countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
+    const found = location === "remote" || isCountryAlias(places, countryName) || REGION_PHRASES.has(countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
-    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
+    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail)) || (!scoped && bareUsStateRegion(places, tail) !== null);
     // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
     // the same country/region rewrite; the longest tail wins ("new york ny" before "york ny").
     const qualified = !found && !tail.includes(",") && spaceQualifierQueries(places, tail)
       .some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0);
     if (found || qualified) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+    // SEARCH-place-typo-query (D-960): a misspelled single-word place after "in" ("engineer in banglore")
+    // is the corrected place when the exact match failed; a scoped country, comma tail or company name is never corrected.
+    if (size === 1 && afterIn && !scoped && !tail.includes(",")) {
+      const corrected = await correctPlaceName(tail, places, options);
+      if (corrected) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location: corrected };
+    }
   }
   return null;
 }
@@ -377,7 +601,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
 // engineer") is the Location filter, not a title word. Exact gazetteer names and everyday country names
 // only; a job-search, employment-type or title word is never a leading place, a leading "in" is not a
 // place, and a leading "remote" stays with the remote phrases (D-772/D-777/D-796/D-813).
-export async function splitLeadingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+export async function splitLeadingLocation(phrase: string, index?: GazetteerIndex, options?: PlaceSplitOptions): Promise<{ query: string; location: string } | null> {
   const tokens = phrase.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return null;
   const first = foldLocation(tokens[0] ?? "");
@@ -387,15 +611,48 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
+      || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;
     const rest = tokens.slice(size);
     let query = rest.join(" ");
     // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
     while (query.endsWith(",")) query = query.slice(0, -1);
     if (!query || !queryHasJobTitleWords(query)) continue;
-    const found = isCountryAlias(places, location) || locationTerms(location).length > 1 || places.search(head, { exact: true, limit: 1 }).length > 0;
+    const found = isCountryAlias(places, location) || locationTerms(location).length > 1 || places.search(head, { exact: true, limit: 1 }).length > 0
+      || (!head.includes(",") && spaceQualifierQueries(places, head).some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0));
     if (found) return { query, location };
+    // SEARCH-place-typo-query (D-960): a misspelled single-word leading place before a role word ("banglore engineer").
+    if (size === 1 && isRoleWord(tokens[1] ?? "")) {
+      const corrected = await correctPlaceName(head, places, options);
+      if (corrected) return { query, location: corrected };
+    }
   }
   return null;
+}
+
+// SEARCH-company-name-place-split (D-979): a whole query that names a known company ("goldman sachs",
+// "morgan stanley", "wells fargo", "capital one", "bank of america") is never split into a place. The
+// caller supplies the company-name check (listed directory, discovered or catalog company); this helper
+// says whether the split candidate is a company-name candidate at all: the whole query has no job-title
+// word, no job-search word and no leading company-search phrase, and the split head is not itself a
+// known place, a bare work-mode phrase, an employment-type or career-stage phrase, or a guarded word.
+export async function companyNameSplitCandidate(query: string, split: { query: string; location: string }, index?: GazetteerIndex): Promise<boolean> {
+  const trimmed = query.trim();
+  if (!trimmed || queryHasJobTitleWords(trimmed)) return false;
+  const words = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.some(word => JOB_SEARCH_QUERY_WORDS.has(word))) return false;
+  if (hasLeadingCompanySearchPhrase(trimmed)) return false;
+  const head = split.query.trim();
+  if (!head) return false;
+  if (isBareWorkModePhrase(head) !== null) return false;
+  if (splitEmploymentTypeQuery(head) !== null || splitCareerStageQuery(head) !== null) return false;
+  const headWords = head.toLowerCase().split(/\s+/).filter(Boolean);
+  if (headWords.some(word => EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
+    || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word)
+    || TECH_WORD_PLACE_ALIASES.has(word))) return false;
+  try {
+    if (await isKnownPlaceName(head, index)) return false;
+  } catch { return false; }
+  return true;
 }

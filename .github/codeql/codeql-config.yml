@@ -1,0 +1,14 @@
+# CodeQL scope for this repository.
+#
+# design/goal-ui/captures/** is excluded on purpose (owner decision, 24 Dec 2026). Every file under it is a local
+# capture harness: it starts a loopback fixture server, serves a built dist, drives a headless browser and writes
+# PNGs for a design record. None of it is deployed, and none of it is reachable from production. The rules that fire
+# there - missing rate limiting on the fixture's route handler, stack-trace exposure and XSS through exception in a
+# capture script, path injection in a preview server - describe a threat model those files do not have, and each new
+# capture pull request paid a CI cycle to learn that.
+#
+# Measured before the exclusion (open alerts on 24 Dec 2026): 7 of 148 open alerts sat in this path, and 1 of the
+# 65 js/missing-rate-limiting alerts. So this is a small cleanup of a recurring cost, not a large one, and it is
+# scoped to this folder exactly: server paths, and the ReDoS in deriveCompanySlug, stay analysed and stay required.
+paths-ignore:
+  - design/goal-ui/captures/**

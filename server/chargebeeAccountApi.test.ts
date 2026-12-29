@@ -3,10 +3,12 @@ import { createManagePaymentSourcesPage } from "./chargebeeAccountApi";
 
 const credentials = { site: "fixture-test", apiKey: "fixture-key" };
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("createManagePaymentSourcesPage (BILLING-checkout-host)", () => {
   it("opens the card page on the public billing host, not the raw Chargebee origin", async () => {
+    vi.stubEnv("BILLING_ENV", "live");
+    vi.stubEnv("CHARGEBEE_SITE", "skipwait-test");
     const seen: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       seen.push(url);

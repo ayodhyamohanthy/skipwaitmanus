@@ -17,7 +17,7 @@ import {
   referrerFastTrackLinks, tokenBalances, tokenTransactions, userBlocks, users,
 } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { OPPORTUNITY_FIRST_LOOK_MS, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
+import { OPPORTUNITY_FIRST_LOOK_MS, OPPORTUNITY_TTL_MS, firstLookUntilFrom } from "../shared/companyOpportunities";
 import {
   claimCompanyReferralRequest, closeCompanyOpportunity, companyReferralFingerprint,
   createCompanyReferralRequest, createCompanyReferralRequestInTx, firstLookExcludesViewer, getDb,
@@ -31,7 +31,7 @@ import { BlockedPersonalLinkError, PERSONAL_LINK_UNAVAILABLE } from "./blockedPa
 
 /*
  * D-022 referrer-posted roles: an ask written from a post goes to the poster
- * alone for 48 hours; every other read path (inbox, preview, save, claim,
+ * alone for 24 hours (D-220); every other read path (inbox, preview, save, claim,
  * decision, email/Slack delivery) hides it until the first look lapses or the
  * poster decides, and the lapsed first look opens the ask to the company once.
  *
@@ -356,17 +356,19 @@ const sendWithPost = (over: Record<string, unknown> = {}) => createCompanyReferr
 const insertedRequest = () => rows.referralRequests.find(row => row.jobSeekerId === SEEKER && row.idempotencyKey === "post-ask-key-0001")!;
 
 describe("an ask written from a post", () => {
-  it("gives the poster the 48-hour first look and tells nobody else", async () => {
+  it("gives the poster the 24-hour first look and tells nobody else", async () => {
     const result = await sendWithPost();
 
     expect(result).toMatchObject({ fromPost: true, firstLook: true, notifiedEmployees: 1, coverageStatus: "covered", replayed: false });
     const request = insertedRequest();
     expect(request).toMatchObject({ opportunityId: 55, firstLookReferrerId: POSTER });
+    // D-220: the window the owner set is 24 hours, not D-022's 48.
+    expect((request.firstLookUntil as Date).getTime()).toBe(NOW + 24 * HOUR);
     expect((request.firstLookUntil as Date).getTime()).toBe(NOW + OPPORTUNITY_FIRST_LOOK_MS);
-    // Only the poster is notified; the in-app copy names the 48 hours.
+    // Only the poster is notified; the in-app copy names the 24 hours.
     expect(rows.notifications).toHaveLength(1);
     expect(rows.notifications[0]).toMatchObject({ userId: POSTER, kind: "ask_new", category: "referral", title: "A candidate asked from your post" });
-    expect(String(rows.notifications[0].body)).toContain("first look for 48 hours");
+    expect(String(rows.notifications[0].body)).toContain("first look for 24 hours");
     // The email/Slack grant rows exist only for the poster.
     expect(rows.referrerReviewEmailLinks).toEqual([expect.objectContaining({ referralRequestId: request.id, referrerId: POSTER })]);
     expect(rows.referralReviewDeliveries).toEqual([expect.objectContaining({ referralRequestId: request.id, referrerId: POSTER, channel: "email" })]);
@@ -522,7 +524,9 @@ describe("P0-block-delivery: a block on the create path", () => {
 
 describe("the first look hides the ask from everyone else", () => {
   beforeEach(() => {
-    rows.referralRequests = [askFromPost()];
+    // The row carries the window the one clock gives it, so these boundary reads
+    // measure D-220's 24 hours rather than a fixture constant.
+    rows.referralRequests = [askFromPost({ firstLookUntil: firstLookUntilFrom(new Date(NOW)) })];
   });
 
   it("keeps the ask out of a colleague's inbox and preview while the poster sees it", async () => {
@@ -552,8 +556,19 @@ describe("the first look hides the ask from everyone else", () => {
     expect(await listCompanyReferralInboxByState(COLLEAGUE, "new")).toHaveLength(1);
   });
 
-  it("lets a colleague in once the 48 hours lapse, even before the sweep runs", async () => {
-    vi.setSystemTime(NOW + 49 * HOUR);
+  it("excludes a colleague a millisecond before the 24 hours end and lets them in a millisecond after", async () => {
+    vi.setSystemTime(NOW + 24 * HOUR - 1);
+    expect(await getUnclaimedCompanyReferralPreview(COLLEAGUE, 501)).toBeUndefined();
+    expect(await listCompanyReferralInboxByState(COLLEAGUE, "new")).toEqual([]);
+    await expect(claimCompanyReferralRequest(COLLEAGUE, 501)).rejects.toThrow(/first look/);
+
+    vi.setSystemTime(NOW + 24 * HOUR + 1);
+    expect(await getUnclaimedCompanyReferralPreview(COLLEAGUE, 501)).toBeDefined();
+    expect(await claimCompanyReferralRequest(COLLEAGUE, 501)).toMatchObject({ claimed: true });
+  });
+
+  it("lets a colleague in once the 24 hours lapse, even before the sweep runs", async () => {
+    vi.setSystemTime(NOW + 25 * HOUR);
     expect(await getUnclaimedCompanyReferralPreview(COLLEAGUE, 501)).toBeDefined();
     expect(await claimCompanyReferralRequest(COLLEAGUE, 501)).toMatchObject({ claimed: true });
   });

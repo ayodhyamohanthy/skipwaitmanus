@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import React from "react";
 import { readFileSync } from "node:fs";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JobsResultsPage from "./jobs/JobsResultsPage";
 import { jsonResponse, resultPage } from "./jobs/jobsResults.fixtures";
+import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 
 const { go, openSignIn, auth, flag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: true }, flag: { on: true } }));
 vi.mock("@shared/bestBets", async importOriginal => ({
@@ -48,14 +49,21 @@ describe("best bets mounts on the seeker pages (D-456, D-475)", () => {
   it("shows the best bets on /jobs with its ask link, beside the search results", async () => {
     render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
     expect(await screen.findByRole("region", { name: "Your best bets" })).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Best Bet Designer" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ask for a referral" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent("https://example.com/jobs/9001")}`);
+    const title = await screen.findByRole("link", { name: "Best Bet Designer" });
+    expect(title.getAttribute("href")).toBe("https://example.com/jobs/9001");
+    expect(title.getAttribute("target")).toBe("_blank");
+    expect(title.getAttribute("rel")).toBe("noopener noreferrer");
+    const ask = screen.getByRole("link", { name: "Ask for a referral" });
+    expect(ask.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent("https://example.com/jobs/9001")}`);
+    fireEvent.click(ask);
+    expect(JSON.parse(localStorage.getItem(ASK_PREFILL_KEY) ?? "{}")).toMatchObject({ targetRoleUrl: "https://example.com/jobs/9001", note: "" });
     expect(await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
   });
 
   it("mounts the same component on the seeker home (/explore) inside its screen", () => {
     const source = readFileSync("client/src/pages/Explore.tsx", "utf8");
-    expect(source).toContain('import BestBets from "@/components/home/BestBets";');
+    // PERF-phone-budget-2500-next: BestBets loads on demand below the fold.
+    expect(source).toContain('const BestBets = lazy(() => import("@/components/home/BestBets"));');
     expect(source.match(/<BestBets \/>/g)).toHaveLength(1);
     const screenIndex = source.indexOf('data-skipwait-screen="find-a-referral"');
     expect(screenIndex).toBeGreaterThan(-1);

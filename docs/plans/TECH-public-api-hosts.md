@@ -35,3 +35,7 @@ callback URIs are added alongside it, never in place of it.
 - `https://skipwait.tech/api/health/ready` answers 200 with `state: ready`.
 - `https://skipwait.me/api/health/ready` answers 200 as before.
 - A host that is not on the list still gets 404, and a non-`/api/` path still gets 404.
+
+## Status
+
+- TECH-public-api-hosts: done — `af579e862` — Claude Code · db76 — 2026-12-24 — D-986 re-sync on main. Live: `https://skipwait.tech/api/health/ready` and `https://www.skipwait.tech/api/health/ready` answer 200 `ready`, and `https://skipwait.me/api/health/ready` answers 200 `ready` as before. A non-`/api/` path on `skipwait.tech` answers 404. Unlisted hosts (`staging.` and `api.skipwait.tech`) do not resolve, so nothing outside `PUBLIC_API_HOSTS` reaches the Worker. The allowlist itself, its routes and the header-cannot-widen rule are pinned by `server/cloudflareOriginBoundary.test.ts` (5 pass). WorkOS callback URIs are owner-dashboard state and were not changed here.

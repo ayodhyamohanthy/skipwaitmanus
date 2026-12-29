@@ -124,7 +124,7 @@ describe("D-412 (2): an unblocker still counts after its ruling merges", () => {
 
 describe("D-412 (3): a pull request holding only status notes is unbuilt", () => {
   const owning = (extra: Record<string, unknown> = {}) => task("S", { owns: ["server/switch.ts", "docs/plans/S.md"], ...extra });
-  const notes = ["docs/plans/S.md", "docs/plans/assignments.json", "docs/KIT_V4_BUILD_PLAN.md"];
+  const notes = ["docs/plans/S.md", "docs/plans/rows/0001-S.json", "docs/KIT_V4_BUILD_PLAN.md"];
   const base = (extra: Opts = {}): Opts => ({ branches: [claimed("S", "Qwen · q1", 3)], prs: ["S"], prCi: [["S", "green"]], facts: [["S", notes]], ...extra });
 
   it("hands a quiet status-only pull request out as a build takeover, never LAND", () => {

@@ -12,6 +12,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import {
   REFER_HANDOFF_COPY, REFER_HANDOFF_NOTE_MAX, REFER_HANDOFF_PATH,
   referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema, type ReferHandoffResult,
@@ -78,6 +79,8 @@ export function Handoff({ requestId, onCancel, onHandedOff }: {
         body: JSON.stringify({ requestId, colleagueWorkEmail: colleagueWorkEmail.trim(), note: parsedNote.data, operationId: operationId.current }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNCONFIRMED);
+      // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) {
         const message = payload && typeof payload.error === "string" && payload.error ? payload.error : UNCONFIRMED;
         throw new Error(message);

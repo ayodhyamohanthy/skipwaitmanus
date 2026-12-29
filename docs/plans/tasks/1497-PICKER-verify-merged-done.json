@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-verify-merged-done",
+  "title": "A row whose branch merged while its row is still todo shows done · done on the status board and drops out of the open priority counts: augmentTaskBranchPulls skips the own-branch PR lookup when the branch is known merged and statusBoard checks v.done before mergedPrGap, so D-986's verify (merged PR) state never appears (25 rows on main 10926aa89, including SUSPENDED-signin-ios-form with a blocked report and P0-container-capacity with an unverified live-cutover leg)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-verify-merged-done.md",
+  "tier": 2,
+  "lane": "picker-verify-merged-done",
+  "branch": "agent/queue/picker-verify-merged-done",
+  "status": "done",
+  "syncedTo": "D-1348",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PICKER-verify-merged-done.md",
+    "docs/plans/tasks/1497-PICKER-verify-merged-done.json",
+    "docs/plans/rows/1621-PICKER-verify-merged-done.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version focus; D-481, D-986, D-942, D-1129, D-324, D-200), 27 Dec 2026, main 10926aa89. The D-481 recount (FINAL-open-all §5.19) finds no dark switch: 345 commits after §5.18, no switch value added or flipped, and all off switches keep their finishing rows or recorded deliberate-off decisions. While auditing the board, 25 rows whose row files under docs/plans/rows still say status todo print as done · done in node scripts/next-task.mjs --status (main 10926aa89), the priority line reads P0 10 · P1 31 · P2 3 · P3 5 open without them, and 0 rows print the D-986 verify (merged PR) state. Samples: GUIDES-comparative-claim-guard (row 1615, own PR #6023 merged 13:45Z), SUSPENDED-signin-ios-form (row 1571, own PR #5869 merged 13:46Z, latest report blocked), GROUP-notifications (#5394), EXPLORE-paged-location-copy (#3619), QA-device-accept-stability-ios (#5967), and P0-container-capacity / P0-api-slowdown-no-deploy (rows 1480/1482, no own PR; branch tips ancestors of main through the 23 Dec batch: origin/agent/... merges; no report; P0-container-capacity's packet Done-when still requires the next live cutover at one request in flight records zero failed pages). Root cause: scripts/next-task.mjs augmentTaskBranchPulls.ownPull skips the lookup when knownMerged (info.merged, tip in mergedHeads, or mergedHeads.has(branch)), so ownBranchPull and mergedPrGap stay null for branches known merged; and scripts/nextTaskCore.mjs done = ... || ((todo||packet) && landed) makes statusBoard take if (v.done) state = done before else if (v.mergedPrGap === \"merged-pr-not-done\") state = \"verify (merged PR)\", sets level null when done/v.done and hides reports when state done. The D-986 unit test passes only because it calls statusBoard with empty branches and no mergedHeads. Fix per docs/plans/PICKER-verify-merged-done.md: set ownBranchPull for a known-merged branch from its merged PR; carry a batch-landed branch with no PR as a landed-branch verify state, not silently done; evaluate mergedPrGap (and the landed-branch state) before v.done in statusBoard, keep the row's priority and show its standing report; keep the hand-off the docs-only verification re-sync of D-986 and add the no-PR landed-branch variant; red-first tests with mergedHeads populated plus focused scripts tests and pnpm check; no product, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change and no branch-protection, auto-land or landing-policy change. Packet docs/plans/PICKER-verify-merged-done.md."
+}

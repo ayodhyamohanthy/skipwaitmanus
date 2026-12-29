@@ -13,11 +13,15 @@ import {
   INBOX_WINDOW_MS,
   JOURNEY_PLAN,
   OTP_RESEND_COOLDOWN_SECONDS,
+  RESEND_CELL_SEND_LIMIT,
   ROLES,
+  SEND_WINDOW_LIMIT,
   SUMMARY_PATH,
   TESTMAIL_ENDPOINT,
   VIEWPORTS,
   buildMailboxQuery,
+  completeJourneyClocks,
+  createSendClock,
   extractChallenge,
   findNewChallenge,
   inboxSigninConfig,
@@ -25,6 +29,7 @@ import {
   parseMailboxResponse,
   pollForChallenge,
   redactSummary,
+  sendWindowWaitMs,
   sinkAddress,
 } from "./liveQaInboxSignin.mjs";
 
@@ -445,14 +450,56 @@ describe("bounded inbox polling", () => {
 });
 
 describe("journey plan and redaction", () => {
-  it("covers both roles, both viewports and both code and link paths within five sends per role", () => {
+  it("covers both roles, both viewports and both code and link paths with a resend in one code and one link cell per role", () => {
     expect(ROLES).toEqual(["seeker", "referrer"]);
     expect(VIEWPORTS.map(viewport => viewport.width)).toEqual([1280, 390]);
     expect(JOURNEY_PLAN).toHaveLength(4);
     expect(new Set(JOURNEY_PLAN.map(cell => `${cell.viewport}-${cell.path}`))).toEqual(new Set(["1280-code", "1280-link", "390-code", "390-link"]));
-    expect(JOURNEY_PLAN.filter(cell => cell.needsResend)).toHaveLength(1);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend)).toHaveLength(2);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend && cell.path === "code")).toHaveLength(1);
+    expect(JOURNEY_PLAN.filter(cell => cell.needsResend && cell.path === "link")).toHaveLength(1);
     expect(JOURNEY_PLAN.filter(cell => cell.path === "code")).toHaveLength(2);
     expect(JOURNEY_PLAN.filter(cell => cell.path === "link")).toHaveLength(2);
+  });
+
+  it("keeps one clock per send and stamps the completed sign-in time on every send, not only the first", () => {
+    const first = createSendClock({
+      requestStartedAt: new Date(NOW).toISOString(),
+      requestEndedAt: new Date(NOW + 1000).toISOString(),
+    });
+    const resend = createSendClock({
+      requestStartedAt: new Date(NOW + 30_000).toISOString(),
+      requestEndedAt: new Date(NOW + 31_000).toISOString(),
+    });
+    first.inboxReceivedAt = new Date(NOW + 1500).toISOString();
+    resend.inboxReceivedAt = new Date(NOW + 31_500).toISOString();
+    const clocks = completeJourneyClocks([first, resend], new Date(NOW + 32_000).toISOString());
+    expect(clocks).toHaveLength(2);
+    expect(clocks.map(clock => clock.requestStartedAt)).toEqual([
+      new Date(NOW).toISOString(),
+      new Date(NOW + 30_000).toISOString(),
+    ]);
+    expect(clocks.map(clock => clock.inboxReceivedAt)).toEqual([
+      new Date(NOW + 1500).toISOString(),
+      new Date(NOW + 31_500).toISOString(),
+    ]);
+    expect(clocks.map(clock => clock.completedAt)).toEqual([
+      new Date(NOW + 32_000).toISOString(),
+      new Date(NOW + 32_000).toISOString(),
+    ]);
+  });
+
+  it("starts an untimed send clock empty instead of borrowing another send's times", () => {
+    expect(createSendClock({
+      requestStartedAt: new Date(NOW).toISOString(),
+      requestEndedAt: new Date(NOW + 1000).toISOString(),
+    })).toEqual({
+      requestStartedAt: new Date(NOW).toISOString(),
+      requestEndedAt: new Date(NOW + 1000).toISOString(),
+      inboxReceivedAt: null,
+      completedAt: null,
+      providerLatencyMs: null,
+    });
   });
 
   it("keeps only allowlisted summary fields and removes every code, link, email, mailbox, namespace and secret", () => {
@@ -490,14 +537,24 @@ describe("journey plan and redaction", () => {
             link: sensitiveLink,
             raw: `secret ${SECRET}`,
           }],
-          clocks: {
-            requestStartedAt: new Date(NOW).toISOString(),
-            requestEndedAt: new Date(NOW + 1000).toISOString(),
-            inboxReceivedAt: new Date(NOW + 1500).toISOString(),
-            completedAt: new Date(NOW + 1900).toISOString(),
-            providerLatencyMs: null,
-            raw: `latency from ${sensitiveSink}`,
-          },
+          clocks: [
+            {
+              requestStartedAt: new Date(NOW).toISOString(),
+              requestEndedAt: new Date(NOW + 1000).toISOString(),
+              inboxReceivedAt: new Date(NOW + 1500).toISOString(),
+              completedAt: new Date(NOW + 1900).toISOString(),
+              providerLatencyMs: null,
+              raw: `latency from ${sensitiveSink}`,
+            },
+            {
+              requestStartedAt: new Date(NOW + 30_000).toISOString(),
+              requestEndedAt: new Date(NOW + 31_000).toISOString(),
+              inboxReceivedAt: new Date(NOW + 31_500).toISOString(),
+              completedAt: null,
+              providerLatencyMs: 467,
+              raw: `second send ${sensitiveSink}`,
+            },
+          ],
           counts: { sends: 2, inbox: 2, replays: 1, negative: 3, raw: sensitiveSink },
           problems: ["older_code_refused", `bad ${code}`],
           body: bodyFor("seeker", code),
@@ -516,6 +573,22 @@ describe("journey plan and redaction", () => {
     });
     expect(json).toContain("desktop-code-1280.png");
     expect(json).toContain("older_code_refused");
+    expect(summary.roles[0].journeys[0].clocks).toEqual([
+      {
+        requestStartedAt: new Date(NOW).toISOString(),
+        requestEndedAt: new Date(NOW + 1000).toISOString(),
+        inboxReceivedAt: new Date(NOW + 1500).toISOString(),
+        completedAt: new Date(NOW + 1900).toISOString(),
+        providerLatencyMs: null,
+      },
+      {
+        requestStartedAt: new Date(NOW + 30_000).toISOString(),
+        requestEndedAt: new Date(NOW + 31_000).toISOString(),
+        inboxReceivedAt: new Date(NOW + 31_500).toISOString(),
+        completedAt: null,
+        providerLatencyMs: 467,
+      },
+    ]);
     for (const forbidden of [SECRET, NAMESPACE, code, sensitiveEmail, sensitiveLink, sensitiveSink, "body", "email-link", "providerLatencyMs\":\""]) {
       if (forbidden === "providerLatencyMs\":\"") expect(json).not.toContain(forbidden);
       else expect(json).not.toContain(forbidden);
@@ -543,6 +616,33 @@ describe("journey plan and redaction", () => {
     expect(masked).not.toContain(FIXED_ACCOUNTS.seeker.email);
     expect(masked).not.toContain("@inbox.testmail.app");
     expect(masked).not.toContain("email-link");
+  });
+});
+
+describe("ten-minute send window pacing", () => {
+  it("does not wait while the fixed ten-minute window has room for the next send", () => {
+    expect(sendWindowWaitMs({ nowMs: NOW + 60_000, sendStarts: [NOW + 10_000, NOW + 20_000], limit: SEND_WINDOW_LIMIT })).toBe(0);
+    expect(sendWindowWaitMs({ nowMs: NOW + 60_000, sendStarts: [NOW + 10_000, NOW + 20_000, NOW + 30_000], limit: RESEND_CELL_SEND_LIMIT })).toBe(0);
+  });
+
+  it("waits out a window that already holds the limit so the next send lands in the next window with a margin", () => {
+    const starts = [10_000, 11_000, 12_000, 13_000].map(offset => NOW + offset);
+    expect(sendWindowWaitMs({ nowMs: NOW + 60_000, sendStarts: starts, limit: RESEND_CELL_SEND_LIMIT })).toBe(545_000);
+    expect(sendWindowWaitMs({ nowMs: NOW + 60_000, sendStarts: [...starts, NOW + 14_000], limit: SEND_WINDOW_LIMIT })).toBe(545_000);
+  });
+
+  it("counts a send started just before the boundary against the new window it may land in", () => {
+    const wait = sendWindowWaitMs({ nowMs: NOW + 600_500, sendStarts: [NOW + 598_000], limit: 1 });
+    expect(wait).toBeGreaterThan(0);
+    expect(sendWindowWaitMs({ nowMs: NOW + 600_500, sendStarts: [NOW + 590_000], limit: 1 })).toBe(0);
+  });
+
+  it("rejects malformed pacing inputs and ignores non-integer send starts", () => {
+    expect(() => sendWindowWaitMs({ nowMs: -1 })).toThrow(RangeError);
+    expect(() => sendWindowWaitMs({ nowMs: NOW, limit: 0 })).toThrow(RangeError);
+    expect(sendWindowWaitMs({ nowMs: NOW + 60_000, sendStarts: [Number.NaN, 1.5], limit: 1 })).toBe(0);
+    expect(SEND_WINDOW_LIMIT).toBe(5);
+    expect(RESEND_CELL_SEND_LIMIT).toBe(4);
   });
 });
 

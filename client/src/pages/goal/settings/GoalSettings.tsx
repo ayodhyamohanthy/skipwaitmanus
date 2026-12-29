@@ -84,7 +84,7 @@ export default function GoalSettings() {
   };
 
   return (
-    <main data-skipwait-screen="settings" data-goal-page="settings" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="settings" data-goal-page="settings" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">Choose your region and how we reach you, then control what we keep.</p>
@@ -97,11 +97,11 @@ export default function GoalSettings() {
             type="button"
             aria-current={item === section ? "page" : undefined}
             onClick={() => select(item)}
-            className={`-mb-px min-h-11 shrink-0 border-b-2 px-1.5 text-g-label transition-colors gdesk:px-3 ${item === section ? "border-g-ink font-semibold text-g-ink" : "border-transparent text-g-ink-2 hover:text-g-ink"}`}
+            className={`-mb-px min-h-11 shrink-0 border-b-2 px-1.5 text-g-label transition-colors max-gdesk:min-w-11 gdesk:px-3 ${item === section ? "border-g-ink font-semibold text-g-ink" : "border-transparent text-g-ink-2 hover:text-g-ink"}`}
           >{LABELS[item]}</button>
         ))}
       </nav>
       <div className="mt-6 max-w-[760px]">{body()}</div>
-    </main>
+    </div>
   );
 }

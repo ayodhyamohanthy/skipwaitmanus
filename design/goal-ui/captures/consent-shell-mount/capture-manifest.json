@@ -1,0 +1,828 @@
+{
+  "kind": "synthetic-consent-shell-mount-capture",
+  "note": "Fictional local fixtures over the production bundle; no account, provider or production write; every external request is blocked.",
+  "sourceCommit": "4bb69bce8945037e4a5c4c289cb21faaa0c3999b",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "file": "landing-1280.png",
+      "route": "/",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/",
+      "width": 1280,
+      "height": 2558,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "fb45d3d2d0b5ea6339b7242d28a12fefe3c7680da6e83d0d75ca6631629d8467"
+    },
+    {
+      "file": "explore-1280.png",
+      "route": "/explore",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/explore",
+      "width": 1280,
+      "height": 1377,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6d567df5858599210a876ffcffce822b3db55b5ccac72ad64a76e99a098c343a"
+    },
+    {
+      "file": "ask-1280.png",
+      "route": "/ask",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/ask",
+      "width": 1280,
+      "height": 2170,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6c2b8fd0b6849cfa46c51d2c6069823502789c79335592ee4f5abc7d2e82375d"
+    },
+    {
+      "file": "plans-1280.png",
+      "route": "/plans",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/plans",
+      "width": 1280,
+      "height": 1070,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "112f448b85aa0c70d9df0676259a8c190157c4eb2fc82c56cf28bb710e4069c1"
+    },
+    {
+      "file": "requests-1280.png",
+      "route": "/requests",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/requests",
+      "width": 1280,
+      "height": 1070,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "c42f76bde2e3a9dbeb2caf5748d9c970c347bf9bfb5e571fa16340e796cea9ec"
+    },
+    {
+      "file": "billing-1280.png",
+      "route": "/billing",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/billing",
+      "width": 1280,
+      "height": 1070,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "b131bce02cc518cbb54bcfd3e213df2f704c12d8af7e077743a37bf3174a89dc"
+    },
+    {
+      "file": "sign-in-1280.png",
+      "route": "/sign-in",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/sign-in",
+      "width": 1280,
+      "height": 1206,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "flow",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 1036,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "eb70adbcdcdfb11560a257846654f685e95a60c218b9ba104e6d86b97daa2f42"
+    },
+    {
+      "file": "ask-invite-1280.png",
+      "route": "/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "width": 1280,
+      "height": 1070,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 730,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "2963aa9880ae3985042390410312ca7a000d2bf54eff3e76c22226e0d9704b98"
+    },
+    {
+      "file": "job-page-1280.png",
+      "route": "/jobs/9401-senior-backend-engineer",
+      "viewport": "1280x900",
+      "finalUrl": "http://127.0.0.1:52352/jobs/9401-senior-backend-engineer",
+      "width": 1280,
+      "height": 1661,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "flow",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 352,
+          "y": 1491,
+          "width": 576,
+          "height": 146
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "3caad00473c344299803b4a3c6802bdafc3a10529d0bde2c9d7d7bfca2e2c725"
+    },
+    {
+      "file": "landing-390.png",
+      "route": "/",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/",
+      "width": 390,
+      "height": 4374,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 731,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "8720e59088663c3050ccaa946c88edebd00e0b950e76ddc6a97911fc4aa94079"
+    },
+    {
+      "file": "explore-390.png",
+      "route": "/explore",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/explore",
+      "width": 390,
+      "height": 1588,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "83d4bf4c05a061e2cd836cc3335e9f36c92965ab77331e59f28d8df811098e64"
+    },
+    {
+      "file": "ask-390.png",
+      "route": "/ask",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/ask",
+      "width": 390,
+      "height": 2689,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6df8d46b85ffc7aaf1c26fba0171a580b93d8f0ea56d87fe821a26f4454757d5"
+    },
+    {
+      "file": "plans-390.png",
+      "route": "/plans",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/plans",
+      "width": 390,
+      "height": 1128,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "926d0931da1693d0860ecaa207412847e72bbddc7a0d21303998cf07559a12a4"
+    },
+    {
+      "file": "requests-390.png",
+      "route": "/requests",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/requests",
+      "width": 390,
+      "height": 981,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "078d1fcc4f96e95f8be77351c403a7df64a16e000b0c09dc52c92bc107519e12"
+    },
+    {
+      "file": "billing-390.png",
+      "route": "/billing",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/billing",
+      "width": 390,
+      "height": 981,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "0ef302537c0cc3c06a4ef96ec52b884b1fce8dc25e1b484e31d3e50529557f61"
+    },
+    {
+      "file": "sign-in-390.png",
+      "route": "/sign-in",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/sign-in",
+      "width": 390,
+      "height": 981,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 731,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "d6e862e9863595f217628d6694e1050e1a10a4f7420209202dbbb90918a402a6"
+    },
+    {
+      "file": "ask-invite-390.png",
+      "route": "/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "width": 390,
+      "height": 981,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 731,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6f2632926fa2e6b2362005fbfd1c11c5b5ea6533a7a5e14d4fc96c45c5d102d7"
+    },
+    {
+      "file": "job-page-390.png",
+      "route": "/jobs/9401-senior-backend-engineer",
+      "viewport": "390x844",
+      "finalUrl": "http://127.0.0.1:52352/jobs/9401-senior-backend-engineer",
+      "width": 390,
+      "height": 981,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 675,
+          "width": 390,
+          "height": 113
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6c8d805db8821e49846e777452d2f8f43616103e28d17b3d2732702736f989f9"
+    },
+    {
+      "file": "landing-320.png",
+      "route": "/",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/",
+      "width": 320,
+      "height": 4358,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 435,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "93564188ec30b867227871270c05f4516a2e11cfcc7ffd80a0bcc4e59e446a28"
+    },
+    {
+      "file": "explore-320.png",
+      "route": "/explore",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/explore",
+      "width": 320,
+      "height": 1776,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "7270bf69e8a1ad3194f34aecbf70a080c0ebba0f996cdc055ea3e9757a8c4753"
+    },
+    {
+      "file": "ask-320.png",
+      "route": "/ask",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/ask",
+      "width": 320,
+      "height": 2953,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "ee7363e884b52316ecaafb35864b910212b62ec4585bc29a3806a9c712b2c3a3"
+    },
+    {
+      "file": "plans-320.png",
+      "route": "/plans",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/plans",
+      "width": 320,
+      "height": 1247,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "6ece80959cb5731cd3e322862bcecece7e7e7a280437b133170d09b6b4317ffe"
+    },
+    {
+      "file": "requests-320.png",
+      "route": "/requests",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/requests",
+      "width": 320,
+      "height": 725,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "9bae83056a0d4a057554f33234df111c312e6e6f2dc46149405ce320b860ee7c"
+    },
+    {
+      "file": "billing-320.png",
+      "route": "/billing",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/billing",
+      "width": 320,
+      "height": 725,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "c3f726183fecee51d9b5c281db6b4df49bd2012f686296a62fdf4d64f5774ffc"
+    },
+    {
+      "file": "sign-in-320.png",
+      "route": "/sign-in",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/sign-in",
+      "width": 320,
+      "height": 725,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 435,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "64f86763938877afc49a34a6078815965749d0c7948b7bd3d1bd1f663aaa5110"
+    },
+    {
+      "file": "ask-invite-320.png",
+      "route": "/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/r/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "width": 320,
+      "height": 725,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 435,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "d6b3e106c50635e208a7b7aaa92e6a5c5b9c3b075d3b445fd09cb8168d3f6683"
+    },
+    {
+      "file": "job-page-320.png",
+      "route": "/jobs/9401-senior-backend-engineer",
+      "viewport": "320x568",
+      "finalUrl": "http://127.0.0.1:52352/jobs/9401-senior-backend-engineer",
+      "width": 320,
+      "height": 863,
+      "noticeCount": 1,
+      "notice": {
+        "label": "Cookie notice",
+        "place": "default",
+        "testId": null,
+        "text": "Cookies, honestly. Essential cookies only: they keep you signed in and the site working. PrivacyGot it",
+        "box": {
+          "x": 0,
+          "y": 379,
+          "width": 320,
+          "height": 133
+        }
+      },
+      "horizontalOverflow": 0,
+      "unmocked": [],
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failedResponses": [],
+      "blockedExternal": [
+        "static.cloudflareinsights.com"
+      ],
+      "sha256": "1b4f412e8a759d6cd08afb867e959f24b1f8b4bb13acb5ffc45ee3442d89e517"
+    }
+  ],
+  "choices": {
+    "route": "/ask",
+    "viewport": "390x844",
+    "buttons": [
+      "Got it"
+    ],
+    "stored": "essential",
+    "dismissed": true,
+    "reloadShowsNotice": false
+  }
+}

@@ -3,7 +3,7 @@
 // never changes the URL (D-093: "never a silent redirect"); both buttons store the decision for this device.
 import { useEffect, useState } from "react";
 import { resolveDeviceLocale, type DeviceLocaleSource } from "@/lib/device";
-import { selectableLanguages, setLanguage, useLanguage } from "@/lib/i18n";
+import { selectableLanguages, setLanguage, useLanguage } from "@/lib/i18nStore";
 import { signupLanguageOf, type LanguageCode } from "@shared/languages";
 
 export const LANGUAGE_CONSENT_STORAGE_KEY = "sw:language-consent";

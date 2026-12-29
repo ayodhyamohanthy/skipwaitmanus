@@ -50,10 +50,10 @@ describe("open-ask slots contract", () => {
 
   it("writes the kit slots-full sentence with catalog numbers, naming only real options", () => {
     const full = slotsOnSale(ent("free"), 3);
-    expect(slotsFullCopy(full, true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw an ask, or get more slots with Start (8)." });
+    expect(slotsFullCopy(full, true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw a request, or get more slots with Start (8)." });
     expect(slotsFullCopy(full, false)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer or get more slots with Start (8)." });
-    expect(slotsFullCopy(slotsOnSale(ent("land_focus"), 30), true).next).toBe("Wait for an answer, withdraw an ask, or get more slots with Land Sprint (50).");
-    expect(slotsFullCopy(slotsOnSale(ent("land_sprint"), 50), true).next).toBe("Wait for an answer or withdraw an ask.");
+    expect(slotsFullCopy(slotsOnSale(ent("land_focus"), 30), true).next).toBe("Wait for an answer, withdraw a request, or get more slots with Land Sprint (50).");
+    expect(slotsFullCopy(slotsOnSale(ent("land_sprint"), 50), true).next).toBe("Wait for an answer or withdraw a request.");
   });
 
   it("writes the UPGRADE_NUDGES slot-cap moment, saying queue position never changes", () => {
@@ -65,6 +65,16 @@ describe("open-ask slots contract", () => {
   it("a running reverse trial meters 15 slots and nudges past Momentum", () => {
     const trial = resolvePlanEntitlements({ plan: "free", subscriptionStatus: null, subscriptionCurrentTermEnd: null, trialEndsAt: new Date(NOW.getTime() + 864e5) }, NOW);
     expect(slotsOnSale(trial, 4)).toMatchObject({ plan: "free", planLabel: "Momentum trial", cap: 15, full: false, nextPlan: { id: "land_focus", openRequests: 30 } });
+  });
+
+  it("a banded plan wallet holds its banded cap, not Free's three (D-968, GROUP-qa gap 7)", () => {
+    expect(slotsOnSale(ent("early_to_mid"), 7)).toMatchObject({ plan: "early_to_mid", planLabel: "Early to Mid", cap: 8, full: false });
+    expect(slotsOnSale(ent("early_to_mid"), 8).full).toBe(true);
+    expect(slotsOnSale(ent("mid_to_senior"), 14)).toMatchObject({ cap: 15, full: false });
+    expect(slotsOnSale(ent("senior_to_executive"), 29)).toMatchObject({ cap: 30, full: false });
+    for (const plan of ["early_to_mid", "mid_to_senior", "senior_to_executive"]) {
+      expect(openAskSlotsSchema.safeParse(openAskSlots(ent(plan), 1)).success).toBe(true);
+    }
   });
 
   it("the 409 body is a strict, typed contract", () => {
@@ -82,7 +92,7 @@ describe("per-company cap contract (every plan)", () => {
     expect(companyCapReachedSchema.parse(body)).toEqual(body);
     expect(companyCapReachedSchema.safeParse({ ...body, cap: 3 }).success).toBe(false);
     expect(companyCapReachedSchema.safeParse({ ...body, plan: "momentum" }).success).toBe(false);
-    expect(companyCapCopy("acme.com")).toBe("You already have 2 open asks at acme.com. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.");
+    expect(companyCapCopy("acme.com")).toBe("You already have 2 open referral requests at acme.com. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.");
   });
 });
 

@@ -25,4 +25,12 @@ describe("/how-it-works main landmark (A11Y-public-one-main)", () => {
     expect(main.getAttribute("tabindex")).toBe("-1");
     expect(main.contains(h1)).toBe(true);
   });
+
+  it("keeps /how-it-works in the header Sign in destination", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    const { container } = render(<GoalHowItWorks />);
+    const header = container.querySelector("header");
+    const signIn = Array.from(header?.querySelectorAll("a") ?? []).find(anchor => anchor.textContent?.trim() === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Fhow-it-works");
+  });
 });

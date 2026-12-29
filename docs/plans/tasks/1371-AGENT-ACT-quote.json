@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-quote",
+  "title": "An agent acting for a seeker cannot read the banded quote for a request before sending: GET /api/company-referrals/quote is session-only and the agent API has no quote route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-quote.md",
+  "tier": 2,
+  "lane": "agent-act-quote",
+  "branch": "agent/queue/agent-act-quote",
+  "status": "todo",
+  "syncedTo": "D-1080",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentQuote.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-quote.md",
+    "docs/plans/tasks/1371-AGENT-ACT-quote.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (agent readiness, D-443; D-219, D-367, D-178, D-141, D-153, D-437, D-434, D-200, D-085): code read 22 Dec 2026 (main bdc8d831f): the person's ask form shows the cost before sending through GET /api/company-referrals/quote (server/privateReferralRoutes.ts:1007-1073), read by client/src/hooks/useAskQuote.ts:69,101, client/src/pages/ReferralRequest.tsx:145 and client/src/components/requests/requestsApi.ts:166. With BANDED_SALES_ENABLED=true (wrangler.jsonc:97) the route answers the strict bandedAskQuoteSchema (shared/acceptedAskCost.ts:28-36: level, cost 0 or 1, totalAvailable, shortfall 0 or 1, coverageStatus covered or waiting_for_company_coverage, acceptedCost units/band/source buckets); otherwise the legacy { level, cost, totalAvailable, shortfall } (:1045-1066). It validates url, catalogJobId or opportunityId (400 TARGET_ROLE_URL_ERROR / Invalid catalog job / Invalid opportunity), answers 401 Sign in to see what this ask costs without a session, 503 We could not price this referral request just now. Try again in a moment. with Retry-After 30 when the banded preview fails, and 500 We could not load the referral cost. Try again. on any other error. The grant surface (server/seekerAgentRoutes.ts, 104 /api/agent/v1/* routes) has no request-quote route: the only quote route is /api/agent/v1/interests/:interestRef/quote (:1703) for an open-referral interest, and POST /api/agent/v1/drafts (:2813) returns creditCost from the legacy quoteCost (server/seekerAgentDeps.ts:319: askLevelCostEnabled() ? creditsForLevel(level) : 1), not the banded quote; shared/seekerAgents.ts has no quote schema or error (AGENT_ERROR at :704); client/public/llms.txt:66 lists /interests/<ref>/quote only. Live 22 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/company-referrals/quote?url=https://careers.acme.com/jobs/design 401 Sign in to see what this ask costs; GET /api/agent/v1/quote?url=... 404 Not found; GET /api/agent/v1/company-referrals/quote?url=... 404 Not found; control GET /api/agent/v1/requests 401 This agent key is not valid. No open row or PR covers it and no decision keeps the quote person-only. Fix per packet docs/plans/AGENT-ACT-quote.md: add GET /api/agent/v1/quote beside the prices route behind deps.enabled() (404 when off), agentGuard and a 60/min limiter, needing the lookup scope (403 AGENT_ERROR.scope without it), accepting url, catalogJobId or opportunityId (400 AGENT_ERROR.quoteTarget when missing/invalid), calling deps.askQuote(grant.userId, input) wired in server/seekerAgentDeps.ts to the same previewBandedAskCost, getTokenWallet/getCreditSummary and bandedSalesEnabled the person's route uses, answering 200 no-store agentAskQuoteResponseSchema.parse(quote) (bandedAskQuoteSchema when banded sales is on, the legacy shape otherwise), 503 AGENT_ERROR.quoteUnavailable with Retry-After 30 on a banded preview failure or missing dep, audit event agent.quote with outcome only (never a balance, cost, band or allocation); add agentLegacyAskQuoteSchema, agentAskQuoteResponseSchema and AGENT_ERROR.quoteTarget/quoteUnavailable in shared/seekerAgents.ts; red-first tests in server/seekerAgentQuote.test.ts; document the route in client/public/llms.txt:51,66 and pin in scripts/llmsTxt.test.ts. No schema, migration, person route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person quote route, previewBandedAskCost, bandedAskQuoteSchema, the draft/send routes and the ask form unchanged. Packet docs/plans/AGENT-ACT-quote.md."
+}

@@ -18,7 +18,21 @@ const SETTLED: ReadonlySet<JobDescriptionUnavailableReason> = new Set<JobDescrip
 
 export interface JobDescriptionService {
   /** null when no eligible catalog job has this id. Throws only when the store itself fails. */
-  read(jobId: number): Promise<JobDescriptionResponse | null>;
+  read(jobId: number, observe?: (event: DescriptionReadEvent) => void): Promise<JobDescriptionResponse | null>;
+}
+
+/**
+ * PERF-jobs-description-read-counter (owner, 26 Dec 2026): what one read cost, reported to the caller so the route
+ * can say per request whether this answer came from process memory or paid a provider read, and how long it took.
+ * Without it, "the read sometimes exceeds two seconds" cannot be told apart from "the provider is sometimes slow".
+ */
+export interface DescriptionReadEvent {
+  jobId: number;
+  /** "hit" was served from process memory, "miss" paid a provider read, "none" had no eligible catalog job. */
+  cache: "hit" | "miss" | "none";
+  /** Wall time of the whole read, including the eligibility store lookup, as this service saw it. */
+  durationMs: number;
+  state: "available" | "unavailable" | "none";
 }
 
 type Entry =
@@ -67,12 +81,21 @@ export function createJobDescriptionService(deps: {
   }
 
   return {
-    async read(jobId) {
+    async read(jobId, observe) {
+      const startedAt = now();
+      const report = (cache: DescriptionReadEvent["cache"], response: JobDescriptionResponse | null) => {
+        if (observe) {
+          try {
+            observe({ jobId, cache, durationMs: Math.max(0, now() - startedAt), state: response === null ? "none" : response.state });
+          } catch { /* the counter is an observation of the read, never a reason for it to fail */ }
+        }
+        return response;
+      };
       const record = await deps.store.get(jobId);
-      if (!record) { entries.delete(jobId); return null; }
+      if (!record) { entries.delete(jobId); return report("none", null); }
       const source = sourceOf(record);
       const cached = entries.get(jobId);
-      if (cached && cached.source === source && now() < cached.until) return answer(record, cached);
+      if (cached && cached.source === source && now() < cached.until) return report("hit", answer(record, cached));
       const key = `${jobId}:${source}`;
       let pending = reads.get(key);
       if (!pending) {
@@ -84,7 +107,7 @@ export function createJobDescriptionService(deps: {
       const response = answer(record, entry);
       if (entry.until > now() && (response.state === "available") === entry.ok) remember(jobId, entry);
       else if (entries.get(jobId)?.source !== source) entries.delete(jobId);
-      return response;
+      return report("miss", response);
     },
   };
 }

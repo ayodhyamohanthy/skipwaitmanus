@@ -1,0 +1,25 @@
+{
+  "id": "AUTOFILL-release",
+  "title": "Turn on Instant Resume Autofill (RESUME_AUTOFILL_ENABLED true) after 1280/390/320 PDF-upload journeys and 24 h Sentry watch (D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 2,
+  "lane": "autofill-release",
+  "branch": "agent/queue/autofill-release",
+  "status": "done",
+  "syncedTo": "D-545",
+  "dependsOn": [
+    "AUTOFILL-contracts-backend",
+    "AUTOFILL-ui"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/resumeAutofill.ts",
+    "shared/resumeAutofill.test.ts",
+    "design/goal-ui/captures/resume-autofill/**",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-475 (6)(b). Flips RESUME_AUTOFILL_ENABLED = true after end-to-end PDF upload -> suggestion -> apply/dismiss proof at 1280/390/320. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+}

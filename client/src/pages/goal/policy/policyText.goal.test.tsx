@@ -22,6 +22,7 @@ import Contact from "@/pages/Contact";
 import Guidelines from "@/pages/Guidelines";
 import Support from "@/pages/Support";
 import GuidePage from "@/pages/GuidePage";
+import GoalPricing from "@/pages/goal/pricing/GoalPricing";
 
 type PolicyProps = Parameters<typeof PolicyPageShell>[0];
 const supplied = vi.hoisted((): { props: PolicyProps | null } => ({ props: null }));
@@ -104,6 +105,24 @@ describe("policy pages on the goal frame (D-048-p3-policy)", () => {
     const support = renderAt("/support", Support);
     expect(support.container.querySelector("[data-testid=goal-policy]")).toBeNull();
   });
+
+  it("sends each policy page's header Sign in back to that page", () => {
+    for (const { route, Page } of POLICY_PAGES) {
+      const page = renderAt(route, Page);
+      const header = page.getByRole("navigation", { name: "Site" });
+      const signIn = header.querySelector('a[href^="/sign-in"]');
+      expect(signIn?.getAttribute("href"), `${route}: header Sign in`).toBe(`/sign-in?${new URLSearchParams({ returnTo: route })}`);
+      cleanup();
+    }
+  });
+
+  it("leaves /pricing's header Sign in bare, as the documented exclusion", () => {
+    const page = renderAt("/pricing", GoalPricing);
+    const header = page.getByRole("navigation", { name: "Site" });
+    const signIn = header.querySelector('a[href^="/sign-in"]');
+    expect(signIn?.getAttribute("href")).toBe("/sign-in");
+    cleanup();
+  });
 });
 
 describe("guide prose links (GUIDES-inline-page-links)", () => {
@@ -152,4 +171,17 @@ describe("guides on the goal frame (D-048-p3-policy)", () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
   }
+});
+
+describe("COPY-ask-words-live-pages: the public guide lines use referral-request wording (D-180, D-5830)", () => {
+  it("names the first referral request and keeps the LinkedIn example short", () => {
+    const platforms = GUIDES.find(guide => guide.route === "/job-referral-platforms");
+    const messageTemplate = GUIDES.find(guide => guide.route === "/referral-request-message-template");
+    const platformPoints = platforms?.sections.flatMap(section => section.points ?? []).join(" ") ?? "";
+    const templateParagraphs = messageTemplate?.sections.flatMap(section => section.paragraphs).join(" ") ?? "";
+    expect(platformPoints).toContain("Is the first referral request private?");
+    expect(platformPoints).not.toContain("Is the first ask private?");
+    expect(templateParagraphs).toContain("so keep it short: Hi [first name]");
+    expect(templateParagraphs).not.toContain("cut to the ask");
+  });
 });

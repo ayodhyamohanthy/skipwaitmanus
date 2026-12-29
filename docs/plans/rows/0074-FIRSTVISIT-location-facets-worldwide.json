@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-location-facets-worldwide",
+  "title": "The worldwide company page's location filter: one option per place and place-aware matching, as on /jobs and listed company pages",
+  "tier": 2,
+  "lane": "firstvisit-location",
+  "branch": "agent/queue/firstvisit-location-facets-worldwide",
+  "dependsOn": [
+    "FIRSTVISIT-location-facets"
+  ],
+  "owns": [
+    "server/discoveredJobsPage.ts",
+    "server/discoveredJobsRoutes.ts",
+    "server/discoveredCompanyJobs.test.ts",
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet §2.18a. server/discoveredJobsPage.ts still counts raw location text and filters by exact string; reuse jobPlaceFacets and the resolver's matcher (server/jobPlaceFacets.ts, server/jobPlaces.ts)."
+}

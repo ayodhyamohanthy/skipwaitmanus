@@ -66,6 +66,20 @@ export const REFER_DOOR = {
     factsLabel: "What SkipWait does",
   },
 
+  /**
+   * REFER-door-arrival (owner, 22 Dec 2026): the page a referrer-request email lands on.
+   * The card shows the shape of the request and names the one thing still shut, rather than
+   * asserting the promise: the note, name and resume open after the work email, not before.
+   */
+  arrival: {
+    lead: "One role, one note, one resume. You see it after you confirm your work email, and you can pass on it without a word to anyone.",
+    closedSlot: "Their note, name and resume open when you verify your work email.",
+    accept: "Accept",
+    pass: "Pass",
+    actionsNote: "Accept opens your company\u2019s own form. Pass is private.",
+    roleFallback: "The role they asked about",
+  },
+
   /** REFER-fears-signin (D-511): the two true lines beside the work-email field, word for word. */
   fears: {
     employerSees: "What your employer sees: nothing from us. We send one code to this address and never contact your employer.",

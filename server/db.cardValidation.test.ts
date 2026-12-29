@@ -3,6 +3,7 @@
 // owner alert; non-valid statuses never stamp.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCardValidationEvent, getTokenWallet } from "./db";
+import { freeCreditsLockedFor } from "./creditCycles";
 import { createLedgerFixture, type Row } from "./ledgerFixtureDb";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -46,10 +47,11 @@ describe("applyCardValidationEvent (D-079)", () => {
     expect(planGrants()).toHaveLength(0);
   });
 
-  it("the summary never reports locked free credits (D-127 retired the gate)", async () => {
+  it("the summary reports locked free credits only under the switch for a free unvalidated wallet with no allowance (D-1259)", async () => {
     let summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.cardValidated).toBe(false);
-    expect(summary.freeCreditsLocked).toBe(false);
+    expect(summary.freeCreditsLocked).toBe(true);
+    expect(summary.monthlyAllowance).toBe(0);
 
     await applyCardValidationEvent(event());
     summary = await getTokenWallet(SEEKER, "job_seeker");
@@ -57,8 +59,19 @@ describe("applyCardValidationEvent (D-079)", () => {
     expect(summary.freeCreditsLocked).toBe(false);
 
     vi.stubEnv("FREE_CREDITS_REQUIRE_CARD_VALIDATION", "false");
+    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }] });
     summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.freeCreditsLocked).toBe(false);
+  });
+
+  it("the shared lock predicate is false off, paid, validated, already granted or not a job seeker", () => {
+    expect(freeCreditsLockedFor({ role: "job_seeker", plan: "free", cardValidatedAt: null, monthlyAllowance: 0 })).toBe(true);
+    expect(freeCreditsLockedFor({ role: "job_seeker", plan: "start", cardValidatedAt: null, monthlyAllowance: 0 })).toBe(false);
+    expect(freeCreditsLockedFor({ role: "job_seeker", plan: "free", cardValidatedAt: at("2026-10-02T00:00:00Z"), monthlyAllowance: 0 })).toBe(false);
+    expect(freeCreditsLockedFor({ role: "job_seeker", plan: "free", cardValidatedAt: null, monthlyAllowance: 3 })).toBe(false);
+    expect(freeCreditsLockedFor({ role: "referrer", plan: "free", cardValidatedAt: null, monthlyAllowance: 0 })).toBe(false);
+    vi.stubEnv("FREE_CREDITS_REQUIRE_CARD_VALIDATION", "false");
+    expect(freeCreditsLockedFor({ role: "job_seeker", plan: "free", cardValidatedAt: null, monthlyAllowance: 0 })).toBe(false);
   });
 
   it("a declined or pending source never stamps and never grants", async () => {

@@ -1,0 +1,79 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-22T09:43:19.157Z",
+  "fixtureSource": "client/src/pages/AskInviteLink.test.tsx openLanding and client/src/pages/requestShare.test.tsx open reply",
+  "results": [
+    {
+      "route": "invite",
+      "path": "/r/KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "invite-390.png",
+      "found": true,
+      "href": "/refer?returnTo=%2Fr%2FKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "hrefMatches": true,
+      "box": {
+        "width": 308,
+        "height": 44
+      },
+      "overflow": 0,
+      "title": "Get referred by a verified employee — skipwait.me"
+    },
+    {
+      "route": "invite",
+      "path": "/r/KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "invite-1280.png",
+      "found": true,
+      "href": "/refer?returnTo=%2Fr%2FKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+      "hrefMatches": true,
+      "box": {
+        "width": 518,
+        "height": 40
+      },
+      "overflow": 0,
+      "title": "Get referred by a verified employee — skipwait.me"
+    },
+    {
+      "route": "request-share",
+      "path": "/request-share/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "request-share-390.png",
+      "found": true,
+      "href": "/refer?returnTo=%2Frequest-share%2FBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+      "hrefMatches": true,
+      "box": {
+        "width": 308,
+        "height": 44
+      },
+      "overflow": 0,
+      "title": "Referral request · SkipWait"
+    },
+    {
+      "route": "request-share",
+      "path": "/request-share/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "screenshot": "request-share-1280.png",
+      "found": true,
+      "href": "/refer?returnTo=%2Frequest-share%2FBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA",
+      "hrefMatches": true,
+      "box": {
+        "width": 518,
+        "height": 40
+      },
+      "overflow": 0,
+      "title": "Referral request · SkipWait"
+    }
+  ]
+}

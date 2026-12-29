@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/P0-seeker-optin-sticky-header.md",
+  "syncedTo": "D-599",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "P0-seeker-optin-sticky-header",
+  "title": "P0: On a 390 phone the seeker \"Let verified employees find me\" switch is partly obscured by the sticky top bar (axe target-size serious), failing e2e journeys on main CI and blocking P0-greenhouse-metadata-values",
+  "lane": "p0-seeker-optin-sticky-header",
+  "branch": "agent/queue/p0-seeker-optin-sticky-header",
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/index.css",
+    "client/src/components/goal/goalShell.focusClearance.test.tsx",
+    "client/src/components/goal/goalComposites.test.tsx",
+    "docs/plans/P0-seeker-optin-sticky-header.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-599 CEO review (D-324/D-019/D-437/D-547): main CI run 50355643099 (ca8785c1c) failed e2e journeys on one test, e2e/referrer-search-release.e2e.ts:185 at :357, seeker-optin 390 axe target-size (serious) on button[aria-label=\"Let verified employees find me\"]; PR #3350 (P0-greenhouse-metadata-values, 88dd54751) fails the same one test and is blocked on it. Blocked report names the obscuring nodes as .h-9[data-testid=goal-credits-pill] and a[href] in the sticky header; scripts/liveQaA11y.mjs remeasureBottomBarTargets only clears the bottom bar, so scrollClearOfBar returns barOnly:false and keeps the finding. GoalShell.tsx:299 renders the header sticky top-0 h-14 (88px on phone while balanceError) with no marker and index.css:569 has scroll-padding-bottom only, no scroll-padding-top for the shell. Mark the top bar, expose its real height (56px; 88px while balanceError) and add scroll-padding-top scoped to html:has([data-goal-topbar]) so scrollIntoView and keyboard focus stop below the header; keep the bottom-bar rule. Do not relax axe tags, target-size, the e2e file or liveQaA11y.mjs. Red-first goalShell.focusClearance.test.tsx pins; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green with e2e journeys passing at 390, main CI green, then re-run PR #3350 e2e so P0-greenhouse-metadata-values lands. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, copy or API-shape change."
+}

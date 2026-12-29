@@ -11,7 +11,9 @@
 // It reads no email, plan, wallet or profile data of its own.
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { GoalErrorState } from "@/components/goal";
+// PERF-phone-budget-2500-next: direct import (not the goal barrel), so the landing's graph does not pull
+// the whole goal component library and shell into the public home page.
+import { GoalErrorState } from "@/components/goal/GoalStates";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 

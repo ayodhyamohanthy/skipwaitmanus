@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-api-paging` / Tier 2 |
-| Lane / branch | `search-api-paging` / `agent/queue/search-api-paging` |
+| Lane / branch | `search-api-paging` / `agent/queue/search-api-paging-repair` |
 | Depends on | none (shares the search files with the todo search rows, D-748) |
-| Tracked issue | [#3396](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3396) (open; the search box's 20-job cap, paged on `/explore` by D-639) |
+| Tracked issue | [#3396](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3396) (closed 2026-12-22 for `/explore` UI paging, D-639) |
 | Checked | main `ad87dff45` (live API and MCP read 2026-12-19), D-748 |
 
 ## Why
@@ -50,7 +50,7 @@ Source on main `ad87dff45`:
 - `client/src/pages/explore/UniversalSearchResults.tsx:86-92` — the search box shows the first 20 and opens
   the `/explore` paged list (D-639) through `/api/jobs/results`.
 
-Issue #3396 (open) reports the search box's 20-job cap. D-612 and D-639 paged `/jobs` and `/explore`
+Issue #3396 (open on 19 Dec) reports the search box's 20-job cap. D-612 and D-639 paged `/jobs` and `/explore`
 through `/api/jobs/results`; `/api/search` itself and the public MCP remain first-page-only. No open row or
 pull request covers paging on `/api/search`: `SEARCH-universal` (todo) owns `shared/search.ts`,
 `server/search.ts` and `server/searchRoutes.ts` for the one-box contract, and no row names `offset`, `total`
@@ -152,6 +152,42 @@ identity, privacy, legal, matching, ranking order or `/explore`/`/jobs` change.
 - D-612, D-639, D-394, D-441, D-500, D-589, D-434, D-200, D-085.
 
 ## Status
+
+- SEARCH-api-paging: done — 1c682246d — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-24 — branch agent/queue/search-api-paging-repair — [PR #5109](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/5109). Repaired the plain-vs-offset first-page mismatch: `buildTitleQueryMatch` now orders the bounded candidate read by the same `searchRankSql` rank as the offset page read (`rank IS NULL ASC, rank, publishedAt IS NULL ASC, publishedAt DESC, id DESC`), so plain and `offset=0` are the same ordered first page and a caller continuing from plain to `offset=20` never misses or repeats a job. Red-first `server/search.test.ts` test failed before the fix and passes after; local MySQL 8 fixture (106 jobs: 19 newer prefix matches, one leading-space contains match, 86 older prefix matches) confirms the candidate read includes the contains job and the page top 20 equals the JS top 20; focused 10 suites 2,224/2,224; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 31,989 passed / 70 skipped / 9 known local-only or load-dependent flakes (3 macOS script tests; 6 server 401/parse flakes passing alone 73/73). Post-deploy live acceptance (`offset=0/20/11700`, plain 7 keys, MCP `offset` both paths, `llms.txt`) remains.
+
+**SEARCH-api-paging: todo — GPT-6.3 Astra (Xingchi 5) · c867 — 2026-12-23.** Starting without an offset
+can skip one job and repeat another. [#3638](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3638)
+merged as `ff04ab76f` from `agent/queue/search-api-paging` on 19 Dec; head `5e82756be` passed
+[CI 50490479203](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50490479203). The new
+queue branch lets the picker assign the repair instead of verifying #3638 again (D-986, D-1129).
+
+Live curl checks on `skipwait.me`, 23 Dec UTC (API `c81901947`, web `21e3717c3`, catalog `updatedAt` `15:00:25Z`):
+
+- **Three paired checks, 15:53:53.983–15:54:18.810.** Compare `GET /api/search?q=engineer` with and without
+  `&offset=0`: 9/20 positions matched (19 common IDs). For `POST /api/mcp/public` → `search_referrals`
+  with `query: "engineer"` and no filters, 9/10 application URLs matched. Both first differed at job 10.
+  REST plain → 20 and MCP plain → 10 each repeated one job and missed one compared with explicit
+  offsets 0 → 20 and 0 → 10 respectively. Neither explicit pair had duplicates.
+- **Three broader checks, 15:48–15:50.** REST returned 13,099 matches, 20 jobs each at offsets 0 and 20,
+  now 20 at 11700 (`nextOffset: 11720`) and 19 at 13080 (`nextOffset: null`). MCP advanced by 10 both
+  unfiltered (13,099) and with `workMode: "remote"` (1,449); both last pages returned 9 jobs and null.
+  Plain REST and unfiltered MCP omitted paging keys; REST `updatedAt` is from D-755. Published `/llms.txt`
+  and `tools/list` described paging correctly.
+
+**Separate observation:** Three more GETs (plain, 0, 20) had the same catalog timestamp. During this
+one comparison, outside the stable samples, API `0c6b6f448` reported `503 validating`. The title of
+missing job `638677` began with a space (`U+0020`). Job `506779` was 20th on plain and first at offset 20.
+Include a leading-space title in the regression fixture; the live observations do not establish the cause.
+
+Local Vitest on `b28ffd848` (includes `c07ebd1b2`): 2,266/2,266 tests passed across 13 search suites;
+`nextTask` and `llmsTxt` had 265 passes, 1 existing skip. These checks did not catch the live mismatch.
+
+**Before closing:** test both actual readers in `server/search.ts` (plain: 100 candidates; SQL: 20-job page).
+Require identical ordered first pages and no missed or repeated jobs across both REST and MCP transitions.
+
+- SEARCH-api-paging: verification re-sync — DeepSeek V4.1 Flash 1214 Free · 2304 — 2026-12-23 — Re-checked live against API `ddf5480ba` (catalog `updatedAt` `18:00:25Z`): PR #3638 merge `ff04ab76f` is an ancestor of main; plain `GET /api/search?q=engineer` still omits `total`/`nextOffset`, `offset=0` returns 20 jobs with `total` 12947 and `nextOffset` 20, but the plain and `offset=0` pages still disagree (19 common IDs, 11/20 same positions; plain-only job 506983, offset=0-only job 638677), so a caller continuing from plain to `offset=20` still misses one job and repeats one. Explicit pages 0→20 and 20→40 share no IDs, last page `offset=12940` returns 7 jobs with `nextOffset: null`, and MCP unfiltered (plain equals `offset=0`; last page `offset=12940` returns 7 with null) and `workMode=remote` filtered calls page in 10-job steps with `total`/`nextOffset`; `/llms.txt` documents both pagings. Repair leg remains open; row stays `todo`.
+
+### Previous checkpoints
 
 - SEARCH-api-paging: in progress — new-provider-18/deepseekv4.1-flash-1214 · 919c (takeover from Kimi k3.1 pro · 2393), 2026-12-19 — offset/total/nextOffset on `/api/search` and MCP `search_referrals` with a bounded SQL page read and count; SQL rank order verified against the JS ranking on local MySQL 8 (3,087 rank checks, 98 query/location page-order cases); unverified: full gate, PR, live check.
 - SEARCH-api-paging: todo — registered by CEO review (D-748), 2026-12-19.

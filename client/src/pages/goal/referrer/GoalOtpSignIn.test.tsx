@@ -3,7 +3,7 @@
 // password-save paths, so /referrer consumes its one-shot landing marker and follows its landing
 // (/inbox or returnTo) instead of assigning /referrer-home and leaving the marker set.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markFirstSignInDone } from "../sign-in/passwordOfferPolicy";
 import { rememberSignInEmail } from "@/lib/rememberedSignInEmail";
@@ -108,5 +108,35 @@ describe("REFER-password-signin-landing: password sign-in from the /referrer dia
     fireEvent.click(await screen.findByRole("button", { name: "Use a passkey" }));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("REFER-signin-dialog-phone-action: the email stage's action footer", () => {
+  it("keeps the work-email field, then ReferrerFears, then the sticky action footer with both actions", () => {
+    render(<GoalOtpSignIn referrerPasskeysEnabled={false} />);
+    const email = screen.getByLabelText("Work email");
+    const fears = screen.getByTestId("referrer-fears");
+    const footer = screen.getByTestId("referrer-signin-action-footer");
+    expect(email.compareDocumentPosition(fears) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fears.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(footer.contains(email)).toBe(false);
+    expect(footer.contains(fears)).toBe(false);
+    expect(within(footer).getByRole("button", { name: "Send my code" })).toBeTruthy();
+    expect(within(footer).getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
+    const classes = footer.className.split(/\s+/);
+    for (const name of ["sticky", "bottom-0", "-mx-6", "-mb-6", "border-t", "border-g-hairline", "bg-g-surface", "px-6", "pb-6", "gdesk:static", "gdesk:mx-0", "gdesk:mb-0", "gdesk:border-t-0", "gdesk:bg-transparent", "gdesk:p-0"]) {
+      expect(classes).toContain(name);
+    }
+  });
+
+  it("renders the send error alert inside the footer", async () => {
+    stubFetch({ "/api/auth/otp/send": { error: "We could not send the code. Try again shortly." } });
+    render(<GoalOtpSignIn referrerPasskeysEnabled={false} />);
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ref@acme.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
+    const alert = await screen.findByRole("alert");
+    const footer = screen.getByTestId("referrer-signin-action-footer");
+    expect(footer.contains(alert)).toBe(true);
+    expect(alert.textContent).toContain("We could not send the code. Try again shortly.");
   });
 });

@@ -1,0 +1,1397 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-22T04:31:26.756Z",
+  "results": [
+    {
+      "route": "referrer-dialog",
+      "path": "/referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "scope": "[role=\"dialog\"]",
+      "screenshot": "referrer-dialog-320.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "button",
+          "label": "Close setup",
+          "box": {
+            "width": 44,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "How it works",
+          "box": {
+            "width": 92.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 92.8,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 230,
+            "height": 48
+          },
+          "gHit": false,
+          "effective": {
+            "width": 230,
+            "height": 48
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 204,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 204,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 204,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 204,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 204,
+            "height": 40
+          },
+          "gHit": true,
+          "effective": {
+            "width": 204,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 204,
+            "height": 40
+          },
+          "gHit": true,
+          "effective": {
+            "width": 204,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 204,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 204,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 230,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 230,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 124.5,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 124.5,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 26,
+      "allFailures": 5,
+      "overflow": 0
+    },
+    {
+      "route": "referrer-dialog",
+      "path": "/referrer",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "scope": "[role=\"dialog\"]",
+      "screenshot": "referrer-dialog-390.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "button",
+          "label": "Close setup",
+          "box": {
+            "width": 44,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 44,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "How it works",
+          "box": {
+            "width": 92.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 92.8,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 300,
+            "height": 48
+          },
+          "gHit": false,
+          "effective": {
+            "width": 300,
+            "height": 48
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 274,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 274,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 274,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 274,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 274,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 274,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 274,
+            "height": 40
+          },
+          "gHit": true,
+          "effective": {
+            "width": 274,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 274,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 274,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 300,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 300,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 124.5,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 124.5,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 26,
+      "allFailures": 5,
+      "overflow": 0
+    },
+    {
+      "route": "referrer-dialog",
+      "path": "/referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "scope": "[role=\"dialog\"]",
+      "screenshot": "referrer-dialog-1280.png",
+      "desktopUnchanged": {
+        "closeButton": {
+          "width": 32,
+          "height": 32
+        },
+        "summaries": [
+          {
+            "width": 92.8,
+            "height": 20
+          },
+          {
+            "width": 348,
+            "height": 20
+          },
+          {
+            "width": 348,
+            "height": 20
+          },
+          {
+            "width": 348,
+            "height": 20
+          },
+          {
+            "width": 348,
+            "height": 20
+          },
+          {
+            "width": 348,
+            "height": 20
+          }
+        ]
+      },
+      "scoped": [
+        {
+          "tag": "button",
+          "label": "Close setup",
+          "box": {
+            "width": 32,
+            "height": 32
+          },
+          "gHit": false,
+          "effective": {
+            "width": 32,
+            "height": 32
+          },
+          "pass": false
+        },
+        {
+          "tag": "summary",
+          "label": "How it works",
+          "box": {
+            "width": 92.8,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 92.8,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 374,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 374,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 348,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 348,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 348,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 348,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 348,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 348,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 348,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 348,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 348,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 348,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 374,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 374,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 124.5,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 124.5,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [
+        {
+          "tag": "button",
+          "label": "Close setup",
+          "box": {
+            "width": 32,
+            "height": 32
+          },
+          "gHit": false,
+          "effective": {
+            "width": 32,
+            "height": 32
+          },
+          "pass": false
+        },
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 374,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 374,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 374,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 374,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 124.5,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 124.5,
+            "height": 40
+          },
+          "pass": false
+        }
+      ],
+      "allCount": 28,
+      "allFailures": 20,
+      "overflow": 0
+    },
+    {
+      "route": "refer",
+      "path": "/refer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "scope": "[data-testid=\"refer-band\"]",
+      "screenshot": "refer-320.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 246,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 246,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 246,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 246,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 246,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 246,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 246,
+            "height": 40
+          },
+          "gHit": true,
+          "effective": {
+            "width": 246,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 246,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 246,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 31,
+      "allFailures": 18,
+      "overflow": 0
+    },
+    {
+      "route": "refer",
+      "path": "/refer",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "scope": "[data-testid=\"refer-band\"]",
+      "screenshot": "refer-390.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 316,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 316,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 316,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 316,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 316,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 316,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 316,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 316,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 316,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 316,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 31,
+      "allFailures": 18,
+      "overflow": 0
+    },
+    {
+      "route": "refer",
+      "path": "/refer",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "scope": "[data-testid=\"refer-band\"]",
+      "screenshot": "refer-1280.png",
+      "desktopUnchanged": {
+        "closeButton": null,
+        "summaries": [
+          {
+            "width": 694,
+            "height": 20
+          },
+          {
+            "width": 694,
+            "height": 20
+          },
+          {
+            "width": 694,
+            "height": 20
+          },
+          {
+            "width": 694,
+            "height": 20
+          },
+          {
+            "width": 694,
+            "height": 20
+          }
+        ]
+      },
+      "scoped": [
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 694,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 694,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 694,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 694,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 694,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 694,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 694,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 694,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 694,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 694,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 30,
+      "allFailures": 19,
+      "overflow": 0
+    },
+    {
+      "route": "signin-referrer",
+      "path": "/sign-in?intent=referrer&returnTo=%2Fqueue",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "scope": "[data-testid=\"referrer-work-email-otp\"]",
+      "screenshot": "signin-referrer-320.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 288,
+            "height": 48
+          },
+          "gHit": false,
+          "effective": {
+            "width": 288,
+            "height": 48
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 288,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 288,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 288,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 288,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 262,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 262,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 262,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 262,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 262,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 262,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 262,
+            "height": 40
+          },
+          "gHit": true,
+          "effective": {
+            "width": 262,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 262,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 262,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 15,
+      "allFailures": 2,
+      "overflow": 0
+    },
+    {
+      "route": "signin-referrer",
+      "path": "/sign-in?intent=referrer&returnTo=%2Fqueue",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "scope": "[data-testid=\"referrer-work-email-otp\"]",
+      "screenshot": "signin-referrer-390.png",
+      "desktopUnchanged": null,
+      "scoped": [
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 358,
+            "height": 48
+          },
+          "gHit": false,
+          "effective": {
+            "width": 358,
+            "height": 48
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 358,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 358,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Send my code",
+          "box": {
+            "width": 358,
+            "height": 44
+          },
+          "gHit": false,
+          "effective": {
+            "width": 358,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 332,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 332,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 332,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 332,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 332,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 332,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 332,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 332,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 332,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 332,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [],
+      "allCount": 15,
+      "allFailures": 2,
+      "overflow": 0
+    },
+    {
+      "route": "signin-referrer",
+      "path": "/sign-in?intent=referrer&returnTo=%2Fqueue",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "phone": false,
+      "scope": "[data-testid=\"referrer-work-email-otp\"]",
+      "screenshot": "signin-referrer-1280.png",
+      "desktopUnchanged": {
+        "closeButton": null,
+        "summaries": [
+          {
+            "width": 380,
+            "height": 20
+          },
+          {
+            "width": 380,
+            "height": 20
+          },
+          {
+            "width": 380,
+            "height": 20
+          },
+          {
+            "width": 380,
+            "height": 20
+          },
+          {
+            "width": 380,
+            "height": 20
+          }
+        ]
+      },
+      "scoped": [
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 406,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 406,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "summary",
+          "label": "Nobody pays you.",
+          "box": {
+            "width": 380,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 380,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You decide.",
+          "box": {
+            "width": 380,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 380,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You use your company's process.",
+          "box": {
+            "width": 380,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 380,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "You tell the truth about how you know them.",
+          "box": {
+            "width": 380,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 380,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "summary",
+          "label": "If your policy says no, pass.",
+          "box": {
+            "width": 380,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 380,
+            "height": 44
+          },
+          "pass": true
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 406,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 406,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Send sign-in code",
+          "box": {
+            "width": 150.5,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 150.5,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Sign in with password instead",
+          "box": {
+            "width": 184,
+            "height": 20
+          },
+          "gHit": true,
+          "effective": {
+            "width": 184,
+            "height": 44
+          },
+          "pass": true
+        }
+      ],
+      "scopedFailures": [
+        {
+          "tag": "input",
+          "label": "",
+          "box": {
+            "width": 406,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 406,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Use a passkey",
+          "box": {
+            "width": 406,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 406,
+            "height": 40
+          },
+          "pass": false
+        },
+        {
+          "tag": "button",
+          "label": "Send sign-in code",
+          "box": {
+            "width": 150.5,
+            "height": 40
+          },
+          "gHit": false,
+          "effective": {
+            "width": 150.5,
+            "height": 40
+          },
+          "pass": false
+        }
+      ],
+      "allCount": 17,
+      "allFailures": 6,
+      "overflow": 0
+    }
+  ]
+}

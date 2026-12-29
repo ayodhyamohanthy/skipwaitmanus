@@ -32,3 +32,13 @@
   --g-mark-2: #71717a;
   --g-mark-3: #f4f4f5;
 }
+
+/* D-048-dark-mode canvas: index.css paints html and body with var(--g-canvas) and body colour with
+   var(--g-ink) from :root (light). Mirroring those two document tokens on html.dark (set only on the
+   dark-ready routes by ThemeContext.tsx and the pre-paint script) resolves those paints dark without
+   touching the light table. */
+html.dark {
+  color-scheme: dark;
+  --g-canvas: #0b0b0c;
+  --g-ink: #f4f4f5;
+}

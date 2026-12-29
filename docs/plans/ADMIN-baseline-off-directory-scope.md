@@ -109,4 +109,5 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-off-directory-scope: todo — registered by CEO review (D-910), 2026-12-20.
+- ADMIN-baseline-off-directory-scope: done — e66ad0d83 — new-provider-19/deepseekv4.1-flash-1214 · 74b1 — 2026-12-20 — branch agent/queue/admin-baseline-off-directory-scope. Built: `server/flowBaseline.ts` computes `unmappedCompanies` over the real-ask cohort inside the window (`isRealAsk(request, domain)` and `weekKeyFor(toMs(request.createdAt), weeks) !== null`), keeping the row id, label, hint and the other two data-quality rows unchanged.
+- Evidence: red-first `server/flowBaseline.test.ts` — the D-910 fixture (real listed, real unlisted, admin unlisted, suspended-user unlisted, suspended-person unlisted and a 200-day-old unlisted ask) failed with `companies_off_directory` count 5 before the change and passes with count 1; existing fixtures unchanged. Focused suites 7 files / 130 tests pass; `pnpm check`, `pnpm build`, design-token audit, migration lint and deploy-trigger check pass. Live `/admin/flow-health` readback after deploy is reported separately.

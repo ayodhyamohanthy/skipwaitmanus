@@ -1,0 +1,28 @@
+{
+  "id": "STORY-employer-rules-answer",
+  "title": "A calm public answer to 'does this fit my employer's referral rules?' on the employee guide and /safety, from one shared source (D-323)",
+  "row": "D-323",
+  "packet": "docs/plans/STORY-trust-matching.md",
+  "epic": "D-323",
+  "tier": 2,
+  "lane": "story-employer-rules",
+  "branch": "agent/queue/story-employer-rules-answer",
+  "status": "done",
+  "syncedTo": "D-323",
+  "dependsOn": [],
+  "owns": [
+    "shared/employerRulesCopy.ts",
+    "shared/employerRulesCopy.test.ts",
+    "client/src/content/guides.ts",
+    "client/src/pages/Safety.tsx",
+    "client/src/pages/goal/support/supportContent.ts",
+    "client/src/pages/goal/support/GoalSafety.tsx",
+    "client/src/pages/goal/support/supportGoal.test.tsx",
+    "client/src/pages/policyPages.test.tsx",
+    "client/src/pages/trustCluster.test.tsx",
+    "client/src/pages/goal/policy/policyText.goal.test.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "design/goal-ui/captures/story-employer-rules/**"
+  ],
+  "note": "Packet section 3. New shared/employerRulesCopy.ts carries docs/POSITIONING.md section 4.3 word for word; rendered as a section of /how-employees-refer-candidates and one /safety answer (kit page live, goal page for its later release). Names no employer and claims no approval or compliance; a test pins that. Independent of STORY-trust-landing. Referrer pages are out of scope (Tier 1 sign-in code)."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "PERF-signed-in-route-preload",
+  "title": "Referrer /inbox and /referrer-home start their page code with the HTML on slow 4G: #2178 still fails /inbox LCP 4168 ms > 4000 ms after #2479 fixed usable",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-signed-in-route-preload.md",
+  "tier": 2,
+  "lane": "perf-signed-in-route-preload",
+  "branch": "agent/queue/perf-signed-in-route-preload",
+  "status": "done",
+  "syncedTo": "D-512",
+  "dependsOn": [],
+  "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/PERF-signed-in-route-preload.md",
+    "docs/qa/perf-signed-in-route-preload.md",
+    "design/goal-ui/captures/perf-signed-in-route-preload/**"
+  ],
+  "note": "Packet docs/plans/PERF-signed-in-route-preload.md. Refs #2178 (never a closing keyword): only the QA filer closes it on a matching live pass (D-409). Prerender writes inbox.html and referrer-home.html from the app shell with each route static graph preloaded (both lazy levels for /inbox), as explore.html does. Shares routePreload.ts and prerender-public-pages.tsx with BUG-2344 (#2466): the second lander merges main and keeps both (D-314).",
+  "epic": "ROADMAP"
+}

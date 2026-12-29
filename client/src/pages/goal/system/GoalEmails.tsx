@@ -44,7 +44,7 @@ export default function GoalEmails() {
   return (
     <main data-skipwait-screen="emails" data-goal-page="emails" className="g-scope min-h-dvh bg-g-canvas px-5 py-8 font-g-sans text-g-ink">
       <header className="mx-auto flex max-w-6xl items-center justify-between py-4">
-        <Link href="/" className="inline-flex items-center" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></Link>
+        <Link href="/" className="g-hit inline-flex items-center" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></Link>
         <span className="text-g-meta font-semibold text-g-ink-3">EMAIL & IN-APP TEMPLATES</span>
       </header>
       <div className="mx-auto max-w-6xl">

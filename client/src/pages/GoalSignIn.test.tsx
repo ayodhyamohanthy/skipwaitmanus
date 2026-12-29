@@ -57,4 +57,10 @@ describe("GoalSignIn (goal migration)", () => {
     render(<GoalSignIn />);
     expect(document.querySelector('[data-skipwait-screen="sign-in"]')).toBeTruthy();
   });
+
+  it("has no sticky bottom navigation, so the keyboard-open sign-in action cannot be covered (issue #5219)", () => {
+    render(<GoalSignIn />);
+    expect(document.querySelector("[data-goal-bottom-bar]")).toBeNull();
+    expect(screen.getByRole("button", { name: /Continue with email/ })).toBeTruthy();
+  });
 });

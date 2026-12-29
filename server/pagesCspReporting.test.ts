@@ -14,7 +14,7 @@ const COLLECTED_POLICY = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
   "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ https://*.clarity.ms https://c.bing.com https://cdn.mxpnl.com",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://*.clarity.ms https://c.bing.com https://api-js.mixpanel.com https://api.mixpanel.com",
+  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ https://cloudflareinsights.com https://*.clarity.ms https://c.bing.com https://api-js.mixpanel.com https://api.mixpanel.com",
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
@@ -25,7 +25,6 @@ describe("Pages CSP enforcement after collection (D-350)", () => {
     { name: "sign-in HTML", path: "/sign-in", status: 200, expectedStatus: 200, type: "text/html", body: "<html>Sign in</html>" },
     { name: "unknown HTML", path: "/unrouted-csp-test", status: 200, expectedStatus: 404, type: "text/html", body: "<html>Not found</html>" },
     { name: "JavaScript asset", path: "/assets/app.js", status: 200, expectedStatus: 200, type: "application/javascript", body: "console.log('app')" },
-    { name: "missing asset", path: "/assets/missing.js", status: 404, expectedStatus: 404, type: "text/plain", body: "Not found" },
     { name: "HTML error", path: "/sign-in", status: 500, expectedStatus: 500, type: "text/html", body: "<html>Retry</html>" },
     { name: "API error", path: "/api/example", status: 503, expectedStatus: 503, type: "application/json", body: '{"error":"unavailable"}' },
     { name: "upstream redirect", path: "/sign-in", status: 302, expectedStatus: 302, type: "text/plain", body: "Redirecting" },
@@ -64,6 +63,25 @@ describe("Pages CSP enforcement after collection (D-350)", () => {
     expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(upstream.headers.get(ENFORCED)).toBe("default-src 'none'; report-uri /old-enforcing-report");
     expect(upstream.headers.get(REPORT_ONLY)).toBe("default-src 'none'; report-uri /old-report");
+  });
+
+  // DEPLOY-asset-404-body (30 Dec 2026): a missing built asset no longer keeps the upstream body, because the
+  // upstream 404 body is the 130 KB app shell and a module loader parses it as JavaScript. The CSP policy is
+  // still enforced on that response, which is what this file owns; server/assetNotFoundBody.test.ts owns the body.
+  it("enforces the collected policy on a missing asset whose shell body is dropped", async () => {
+    const shell = "<!doctype html><html><body>app shell</body></html>";
+    const upstream = new Response(shell, {
+      status: 404,
+      statusText: "Not Found",
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
+    });
+    const response = await onRequest({ request: new Request("https://skipwait.me/assets/missing.js"), next: async () => upstream });
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get(ENFORCED)).toBe(COLLECTED_POLICY);
+    expect(response.headers.has(REPORT_ONLY)).toBe(false);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
   it("keeps a bodyless report acknowledgement bodyless", async () => {

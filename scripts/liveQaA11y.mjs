@@ -210,6 +210,47 @@ async function settleFocusAnimations(page) {
   }).catch(() => {});
 }
 
+// Issue #5455: the goal shell sets `html { scroll-behavior: smooth }`, so a Tab to a control below the fold starts
+// an animated scroll that is still in flight when the snapshot is read. At 320 px the referrer conversation's
+// "Pass privately" sits below the fold while "Accept & connect" is focused, so the focused control was measured
+// off-screen mid-scroll and reported as "focus is not visible in the viewport". Read the focus snapshot until the
+// focused control is visibly in the viewport or the short bound runs out (read-only: no scroll, focus or click); a
+// focus that never scrolls into view still fails with the same reason after the bound.
+export async function focusSnapshotWhenVisible(page, { timeout = 800, interval = 60 } = {}) {
+  if (!Number.isSafeInteger(timeout) || timeout < 0 || timeout > 5_000 || !Number.isSafeInteger(interval) || interval < 1) throw new Error("a11y focus wait: invalid timeout");
+  const started = Date.now();
+  let state = await page.evaluate(focusSnapshot);
+  while (state?.visible === false && state?.insideDialog !== false && Date.now() - started < timeout) {
+    await new Promise(resolve => setTimeout(resolve, interval));
+    state = await page.evaluate(focusSnapshot);
+  }
+  return state;
+}
+
+// Issue #5455: a keyboard step can end while `html { scroll-behavior: smooth }` is still scrolling the page to
+// the focused control. axe then reads a moving layout — an element sliding under the sticky header's account
+// button is reported as `target-size` ("partially obscured") when it is fully clear at rest. Read the window
+// scroll offsets until two reads a moment apart agree (bounded, read-only); a page that reports no numbers is
+// not waited on.
+export async function settleScroll(page, { timeout = 1000, interval = 50 } = {}) {
+  if (!Number.isSafeInteger(timeout) || timeout < 0 || timeout > 5_000 || !Number.isSafeInteger(interval) || interval < 1) throw new Error("a11y scroll settle: invalid timeout");
+  const read = async () => {
+    const value = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    return value && typeof value.x === "number" && typeof value.y === "number" ? `${value.x},${value.y}` : null;
+  };
+  let last = await read();
+  if (last === null) return false;
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    await new Promise(resolve => setTimeout(resolve, interval));
+    const now = await read();
+    if (now === null) return false;
+    if (now === last) return true;
+    last = now;
+  }
+  return false;
+}
+
 export async function keyboardStep(page, { selector, activate, maxTabs = 120, direction = "Tab" } = {}) {
   const activation = activate === " " ? "Space" : activate;
   const keys = new Set(["Enter", "Space", "Escape", "Tab", "Shift+Tab"]);
@@ -220,7 +261,7 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
   for (let tabs = 1; tabs <= maxTabs; tabs++) {
     await page.keyboard.press(direction);
     await settleFocusAnimations(page);
-    const reason = focusProblem(await page.evaluate(focusSnapshot));
+    const reason = focusProblem(await focusSnapshotWhenVisible(page));
     if (reason) return { ok: false, reason, tabs };
     const count = await target.count();
     if (count > 1) return { ok: false, reason: "target selector is ambiguous", tabs };
@@ -236,7 +277,7 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
         await page.keyboard.press(activation);
         if (activation === "Tab" || activation === "Shift+Tab") {
           await settleFocusAnimations(page);
-          const reason = focusProblem(await page.evaluate(focusSnapshot));
+          const reason = focusProblem(await focusSnapshotWhenVisible(page));
           if (reason) return { ok: false, reason, tabs: tabs + 1 };
         }
       }

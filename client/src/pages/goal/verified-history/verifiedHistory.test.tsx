@@ -48,7 +48,7 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     const { container } = render(<GoalVerifiedHistory />);
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your verified work history.");
-    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverified-history");
+    expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("href")).toBe("/refer?returnTo=%2Fverified-history");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -57,7 +57,7 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     const { container } = render(<GoalVerifiedHistory />);
     await screen.findByText("No verified work history yet.");
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fverified-history");
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/verified-history/me");
   });
 
@@ -123,6 +123,17 @@ describe("/verified-history (VERIFIED-history owner page)", () => {
     expect(screen.queryByLabelText("Share link")).toBeNull();
   });
 
+  it("gives the Open the shared page link a 44px phone hit area", async () => {
+    fetchMock.mockResolvedValueOnce(json(ME_ACTIVE));
+    render(<GoalVerifiedHistory />);
+    await screen.findByLabelText("Share link");
+    const link = screen.getByRole("link", { name: "Open the shared page" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe(URL_VALUE);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
   it("shows an expired link as expired with a fresh create action", async () => {
     fetchMock.mockResolvedValueOnce(json(ME_EXPIRED));
     render(<GoalVerifiedHistory />);
@@ -166,6 +177,24 @@ describe("/history/:token (public verified work history page)", () => {
     render(<GoalVerifiedHistoryPublic />);
     await screen.findByRole("heading", { name: "This work history link is not available." });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("gives the What is SkipWait? link a 44px phone hit area in the loaded state", async () => {
+    fetchMock.mockResolvedValueOnce(json({ entries: ENTRIES }));
+    render(<GoalVerifiedHistoryPublic />);
+    await screen.findByRole("heading", { name: "Verified work history." });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
+  });
+
+  it("gives the What is SkipWait? link a 44px phone hit area in the unavailable state", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "not_available" }, 404));
+    render(<GoalVerifiedHistoryPublic />);
+    await screen.findByRole("heading", { name: "This work history link is not available." });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
   });
 
   it("retries a network error and reports offline", async () => {

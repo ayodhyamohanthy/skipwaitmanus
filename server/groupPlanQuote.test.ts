@@ -8,6 +8,7 @@ import {
   GROUP_PLAN_APPROVED_POLICY, GROUP_PLAN_CATALOG_WITNESS, GROUP_PLAN_POLICY_VERSION, GROUP_PLAN_QUOTE_TTL_MS,
   allocateGroupPlanDiscount, priceGroupPlanLine, quoteGroupPlan,
 } from "./groupPlanQuote";
+import { productionGroupPlanQuoteWitness } from "./groupPlanRoutes";
 
 describe("Group quote arithmetic before the shared quote contract lands", () => {
   it("reads every plan and referral price from the existing currency-specific catalog", () => {
@@ -229,6 +230,60 @@ describe("Group Plan server quote authority (packet §6.4)", () => {
     expect(quoteGroupPlan(input({
       request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "unconfirmed" }),
     }))).toEqual({ ok: false, code: "group_terms_unconfirmed" });
+  });
+
+  // GROUP-quote-basis (owner, 21 Dec 2026): the volume ladder counts the order's total extra referrals,
+  // not each candidate's own. An institution buying extras for ten candidates in one order reaches the
+  // bigger step, which is the reason to consolidate instead of drip-feeding seats; per seat nobody ever
+  // reaches the 25, 50 or 200 step.
+  it("prices a real order from the production witness instead of refusing it", () => {
+    const twoSeats = [
+      { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+      { email: "b@example.com", plan: "early_to_mid" as const, extras: [] as const },
+    ];
+    const result = quoteGroupPlan(input({ request: listRequest(twoSeats), witness: productionGroupPlanQuoteWitness() }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 5 extras is the 2% rung. Subtotal 22900 + 122400 = 145300, 2% = 2906, total 142394.
+    expect(result.quote.fingerprintInput.subtotal).toBe(145300);
+    expect(result.quote.fingerprintInput.discount).toBe(2906);
+    expect(result.quote.fingerprintInput.total).toBe(142394);
+    expect(result.quote.fingerprintInput.volumePoolingBasisOpen).toBeFalsy();
+  });
+
+  it("reaches the ladder step on the order's total, so ten across two seats pay 4% and not 2% each", () => {
+    const twoSeats = [
+      { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+      { email: "b@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+    ];
+    const pooled = quoteGroupPlan(input({
+      request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "order" }),
+    }));
+    const perSeat = quoteGroupPlan(input({
+      request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "per_seat" }),
+    }));
+    expect(pooled.ok && perSeat.ok).toBe(true);
+    if (!pooled.ok || !perSeat.ok) return;
+    // 10 extras is the 4% rung. Subtotal 244800, 4% = 9792, total 235008.
+    expect(pooled.quote.fingerprintInput.subtotal).toBe(244800);
+    expect(pooled.quote.fingerprintInput.discount).toBe(9792);
+    expect(pooled.quote.fingerprintInput.total).toBe(235008);
+    // Read per seat, the same order only reaches the 2% rung on each 122400 seat: 2448 + 2448 = 4896.
+    expect(perSeat.quote.fingerprintInput.discount).toBe(4896);
+    expect(perSeat.quote.fingerprintInput.total).toBe(239904);
+  });
+
+  it("gives an approved institution the volume step when it beats 10 percent, never the sum", () => {
+    const result = quoteGroupPlan(input({
+      request: request({ recipients: [{ email: "a@example.com", plan: "mid_to_senior", extras: [{ level: "senior", quantity: 200 }] }], recipientInput: "a@example.com" }),
+      witness: witness({ institutionApproved: true, volumeDiscountBasis: "order" }),
+    }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 200 extras is the 20% rung, which beats the 10% institution discount: 20%, never 30%.
+    expect(result.quote.fingerprintInput.subtotal).toBe(8069900);
+    expect(result.quote.fingerprintInput.discount).toBe(1613980);
+    expect(result.quote.fingerprintInput.total).toBe(6455920);
   });
 
   it("chooses the larger of institution 10% and volume discount, never stacking them", () => {

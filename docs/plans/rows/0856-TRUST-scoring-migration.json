@@ -1,0 +1,22 @@
+{
+  "id": "TRUST-scoring-migration",
+  "title": "Two-sided quality rating additive SQL snapshot table verified apply-twice in MySQL (D-478)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TRUST-two-sided-scoring.md",
+  "tier": 1,
+  "lane": "trust-scoring-migration",
+  "branch": "agent/queue/trust-scoring-migration",
+  "status": "done",
+  "syncedTo": "D-506",
+  "dependsOn": [
+    "TRUST-scoring-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/*_two_sided_scoring.sql",
+    "e2e/two-sided-scoring-migration.e2e.ts",
+    "docs/plans/TRUST-two-sided-scoring.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-478 v1.1 additive storage for trustScoreSnapshots, idempotent and empty until TRUST_SCORING_ENABLED."
+}

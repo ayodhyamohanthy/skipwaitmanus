@@ -1,0 +1,28 @@
+{
+  "id": "D-048-K-admin-money",
+  "title": "Delete the old admin-money design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-admin-money",
+  "branch": "agent/queue/d048-k-admin-money-fresh",
+  "status": "done",
+  "syncedTo": "D-415",
+  "dependsOn": [
+    "D-048-R-admin-money"
+  ],
+  "owns": [
+    "docs/DECISIONS.md",
+    "client/src/pages/AdminPaymentsReview.tsx",
+    "client/src/pages/AdminCatalogSync.tsx",
+    "client/src/pages/AdminTokenRecovery.tsx",
+    "client/src/pages/AdminMoneyCheck.tsx",
+    "client/src/pages/adminMoneyCheck.test.tsx",
+    "client/src/pages/goal/admin-money/**",
+    "client/src/pages/adminPaymentsReview.test.tsx",
+    "client/src/pages/adminCatalogSync.test.tsx",
+    "client/src/components/admin/**"
+  ],
+  "note": "Nov 28 UNBLOCK 8417: D-407 (1)(a)/(b) clears reports 9f3bd6e9a/5d07f3d3f requiring another worktree's unpublished edits. Continue through the normal picker from published agent/queue/d048-k-admin-money-fresh in an isolated checkout; preserve its history, active holder and every other writer's files. No WIP handoff or owner answer is needed. D-048-retire.md sections 3b/3d/3e retain the full four-route parity, assertion-porting, wrapper and release contract; D-388's BANDED hold is satisfied by #1664. Release repair #1365 merged, but ancestry alone proves no retirement acceptance. Keep todo, FIFO, tier, lane, ownership and the same D-048-R-admin-money dependency. Cut only Kit bodies/switches after required parity/release evidence; preserve lazy exports, routes, shared models and all money/API/auth/audit behavior. Keep current-head CI, canonical readiness, 1280/390 captures and the applicable release watch. D-349 removes only the seven-day soak. Link the replacement PR before closing historical #1315. No source completion, manual claim, acceptance waiver, provider operation or product/price/legal/login/sales change is authorized by the ruling.",
+  "epic": "D-048-p3"
+}

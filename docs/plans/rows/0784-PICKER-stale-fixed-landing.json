@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-stale-fixed-landing",
+  "title": "Recover a quiet ordinary landing whose current gate rejects a stale Fixed head",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-stale-fixed-landing.md",
+  "tier": 2,
+  "lane": "picker-stale-fixed",
+  "branch": "agent/queue/picker-stale-fixed-landing",
+  "status": "done",
+  "syncedTo": "D-386",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/nextTaskStaleFixedLanding.test.ts",
+    "scripts/reviewGateStaleFixedFacts.test.ts"
+  ],
+  "note": "Registered FIFO at the tail by the Nov19 D-200 execution ruling for D-100.provider-recon. Implement only docs/plans/PICKER-stale-fixed-landing.md: positive shared-gate stale-Fixed diagnosis on the same tip plus exact gate-only red and a quiet ordinary landing may reach the existing qualified FIX flow. Current gateClear:false conflates errors and conservative status recognition; unknown/malformed/off-tip facts cannot grant recovery. No acceptance/independence/provenance/status-only semantics or completion permissions change. Existing active leases, packet rows, currently clear gates and other failures retain their routes. Red-first new tests and actual read-only picker proof required; no demonstration marker on the consumer. No runtime application, provider/key, payment, schema, flag or settings change. The earlier ordinary-recovery implementation #1093 is preserved, not reopened. D-386 (Nov 24): retired as superseded by D-370 — the review gate passes unless SKIPWAIT_LEGACY_REVIEW_RULES=on, so no stale Fixed head is rejected, and the motivating PR #1171 merged at d62fb841. Nothing was implemented.",
+  "epic": "D-200"
+}

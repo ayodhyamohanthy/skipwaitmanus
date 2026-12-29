@@ -19,6 +19,25 @@ describe("share-card Pages function", () => {
     expect(res.headers.get("x-robots-tag")).toBe("noindex");
     expect(await res.text()).toContain("app");
   });
+  it("hydrates a well-formed token's preview with the company the card names (#97)", async () => {
+    const shell = '<!doctype html><html><head><title>Home</title><meta property="og:title" content="Home"></head><body><div id="root"></div></body></html>';
+    const api = vi.fn(async () => new Response(JSON.stringify({ available: true, company: { name: "Acme" } }), { status: 200 }));
+    const assets = vi.fn(async () => new Response(shell, { status: 200, headers: { "content-type": "text/html" } }));
+    const res = await run("abcdefgh-12345678", { API: { fetch: api }, ASSETS: { fetch: assets } });
+    const html = await res.text();
+    expect(html).toContain("<title>Referral accepted at Acme — skipwait.me</title>");
+    expect(html).toContain('property="og:title" content="Referral accepted at Acme — skipwait.me"');
+    expect(html).toContain('property="og:url" content="https://skipwait.me/share-card/abcdefgh-12345678"');
+    expect(String(api.mock.calls[0]?.[0])).toBe("https://skipwait.me/api/invite-unfurl?kind=share&token=abcdefgh-12345678");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
+  });
+
+  it("still serves the plain token shell when the metadata read fails", async () => {
+    const shell = '<!doctype html><html><head><title>Home</title></head><body><div id="root"></div></body></html>';
+    const res = await run("abcdefgh-12345678", { API: { fetch: async () => new Response("nope", { status: 500 }) }, ASSETS: { fetch: async () => new Response(shell, { status: 200 }) } });
+    expect(await res.text()).toBe(shell);
+  });
+
   it("passes a well-formed token through", async () => {
     expect((await run("abcdefgh-12345678")).status).toBe(200);
   });

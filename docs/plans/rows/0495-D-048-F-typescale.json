@@ -1,0 +1,12 @@
+{
+  "id": "D-048-F-typescale",
+  "title": "Goal kit type scale (#379): the merge helper ate the goal type tokens",
+  "row": "D-048",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 2,
+  "lane": "design-core",
+  "branch": "agent/opencode/goal-kit-type-scale",
+  "status": "done",
+  "dependsOn": [],
+  "epic": "D-048-p3"
+}
