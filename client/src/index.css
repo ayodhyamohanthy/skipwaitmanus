@@ -35,6 +35,9 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
+/* MOBILE-no-select-callout (D-41000; docs/MOBILE-PWA-STANDARD.md item 16): controls and rows give no
+   text selection or long-press callout on a phone; inputs, editable text and prose stay selectable. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
