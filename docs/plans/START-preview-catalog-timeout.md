@@ -55,4 +55,4 @@
 
 ## Status
 
-- START-preview-catalog-timeout: todo — CEO review registration (D-41001, row 41001, PR pending) — GPT-6 Astra · cb2f — 30 Dec 2026.
+- START-preview-catalog-timeout: done — Kimi k3.1 pro · 6381 — 2026-12-30 — branch agent/queue/start-preview-catalog-timeout. Evidence — red-first: two new pins in `server/jobLinkCatalogLookup.test.ts` failed on the old 1500 ms bound (default constant 1500 vs 5000; a lookup settling at 1600 ms resolved `null`) and pass after `JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS = 5000` (below the client's 8000 ms `REQUEST_TIMEOUT_MS`); the existing never-settles case stays green and the route test's slow-lookup per-test timeout was raised 5000 → 8000 ms so it still ends at the bound. Focused lookup/preview suites 4 files / 169 tests pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check, `pnpm build` and `git diff --check` pass; full local vitest 35,316 passed / 74 skipped with the 4 load-flaky server suites and `jobAsk.test.tsx` passing in isolation and the remaining script-fixture failures from ENOSPC/`/private/var` path flakes in this clone; exact-head CI is the gate.

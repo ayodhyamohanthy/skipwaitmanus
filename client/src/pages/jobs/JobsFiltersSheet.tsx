@@ -4,6 +4,7 @@
 // and stays where it is needed on first paint: the job detail, which imports it through JobsResultsDetail.
 // The close control stays inside this module because Dialog.Close has to come from Radix.
 import * as Dialog from "@radix-ui/react-dialog";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import type { ReactNode, RefObject } from "react";
 import { GoalButton } from "@/components/goal";
 
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function JobsFiltersSheet({ open, onOpenChange, title, description, children, footer, returnFocusTo }: Props) {
+  useSheetBackClose(open, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>

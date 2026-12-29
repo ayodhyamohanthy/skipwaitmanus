@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/MOBILE-sheet-safe-area.md",
   "lane": "mobile-sheet-safe-area",
-  "branch": "agent/queue/mobile-sheet-safe-area",
+  "branch": "agent/queue/mobile-sheet-safe-area-20261230",
   "owns": [
     "client/src/components/goal/GoalSheet.tsx",
     "client/src/components/goal/GoalDrawer.tsx",
