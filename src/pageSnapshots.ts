@@ -11,10 +11,12 @@ import {
   DIRECTORY_PATH,
   SNAPSHOT_MAX_AGE_MS,
   SNAPSHOT_PATH,
+  SNAPSHOT_STORED_AT_HEADER,
   directoryEdgeCacheKey,
   directorySnapshotKey,
   isDirectorySnapshotRequest,
   parseSnapshotCountries,
+  snapshotBodyBytes,
   snapshotHeaders,
   snapshotKey,
   snapshotUsable,
@@ -29,7 +31,9 @@ import { companyDirectoryResponseSchema } from "../shared/companies";
  * for every country and served as the default first page. Parsing the body against the jobs
  * results contract keeps an empty, truncated or error body out of the store and off a visitor's screen.
  */
-function snapshotBodyProblem(body: ArrayBuffer): string | null {
+function snapshotBodyProblem(raw: unknown): string | null {
+  const body = snapshotBodyBytes(raw);
+  if (body === null) return "unreadable body";
   if (body.byteLength === 0) return "empty body";
   let value: unknown;
   try {
@@ -41,7 +45,9 @@ function snapshotBodyProblem(body: ArrayBuffer): string | null {
 }
 
 /** The same guard for the directory copy: only a real company directory answer is stored or served. */
-function directoryBodyProblem(body: ArrayBuffer): string | null {
+function directoryBodyProblem(raw: unknown): string | null {
+  const body = snapshotBodyBytes(raw);
+  if (body === null) return "unreadable body";
   if (body.byteLength === 0) return "empty body";
   let value: unknown;
   try {
@@ -71,9 +77,13 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS page_snapshots (
 export function d1SnapshotStore(db: D1Database): SnapshotStore {
   return {
     async read(key) {
-      const row = await db.prepare("SELECT body, content_type, stored_at FROM page_snapshots WHERE key = ?").bind(key).first<{ body: ArrayBuffer; content_type: string | null; stored_at: number }>();
-      if (!row || !row.body) return null;
-      return { body: row.body, storedAt: Number(row.stored_at), contentType: row.content_type ?? null };
+      const row = await db.prepare("SELECT body, content_type, stored_at FROM page_snapshots WHERE key = ?").bind(key).first<{ body: unknown; content_type: string | null; stored_at: number }>();
+      if (!row || row.body === null || row.body === undefined) return null;
+      // PERF-snapshot-format-key: D1 promises an ArrayBuffer for a BLOB, and a driver that hands back a string or a
+      // byte array instead must not turn every stored copy into "invalid body" on the read side only.
+      const body = snapshotBodyBytes(row.body);
+      if (body === null) return null;
+      return { body, storedAt: Number(row.stored_at), contentType: row.content_type ?? null };
     },
     async write(key, body, contentType, storedAt) {
       await db.prepare(SCHEMA).run();
@@ -124,8 +134,21 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
       }
     }
   }
-  const row = await context.store.read(snapshotKey(context.buildId, view.location));
-  if (!row || !snapshotUsable(row.storedAt, now) || snapshotBodyProblem(row.body) !== null) return null;
+  const storedKey = snapshotKey(context.buildId, view.location);
+  const row = await context.store.read(storedKey);
+  if (!row) return null;
+  // PERF-snapshot-format-key: a store that is being read and rejected must not be indistinguishable from one that is
+  // empty. The miss this line replaces was silent for days: every copy was stored, fresh and keyed to the serving
+  // build, and every request fell through to the container with nothing in the logs to say why.
+  if (!snapshotUsable(row.storedAt, now)) {
+    console.log(`[snapshot] stale copy for ${storedKey}: stored ${new Date(row.storedAt).toISOString()}, window ${SNAPSHOT_MAX_AGE_MS}ms`);
+    return null;
+  }
+  const problem = snapshotBodyProblem(row.body);
+  if (problem !== null) {
+    console.log(`[snapshot] rejected stored copy for ${storedKey}: ${problem}`);
+    return null;
+  }
   const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
   if (cache && context.waitUntil) {
     const stored = new Headers(response.headers);
