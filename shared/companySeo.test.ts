@@ -258,6 +258,24 @@ describe("strict version-one public company documents", () => {
     for (const url of ["https://evil.example.com/job/3", "https://othercorp.wd5.myworkdayjobs.com/job/4"])
       expect(schema.safeParse({ ...phenom, jobs: [...phenom.jobs, { ...job, id: "public-role-3", sourceKey: "phenom-1", applyUrl: url }], total: 3 }).success).toBe(false);
   });
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs).
+  it("accepts an Ashby apply path in the org's display case, and rejects another org or host", () => {
+    const doc = ready();
+    const ashby = {
+      ...doc,
+      identity: { kind: "directory", slug: "elevenlabs", domain: "elevenlabs.io" } as const,
+      canonicalPath: "/explore/elevenlabs", name: "ElevenLabs", officialWebsite: "https://elevenlabs.io",
+      jobs: [{ ...job, id: "public-role-1", sourceKey: "ashby-1", applyUrl: "https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b" }],
+      sources: [{ key: "ashby-1", provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/elevenlabs", checkedAt: iso(NOW - 60_000) }],
+      total: 1,
+    };
+    expect(schema.safeParse(ashby).success).toBe(true);
+    for (const url of [
+      "https://jobs.ashbyhq.com/OtherOrg/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+      "https://jobs.ashbyhq.com.evil.test/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+    ]) expect(schema.safeParse({ ...ashby, jobs: [{ ...ashby.jobs[0], applyUrl: url }] }).success).toBe(false);
+  });
   // COMPANY-workday-seo-source (D-1291): a Workday board is `host/site` and its postings apply on the site's
   // locale-prefixed path (/en-US/<site>/job/...). The locale allowance is Workday-only and same-site.
   it("accepts a Workday job on the board's locale-prefixed site path, and rejects another site or host", () => {
