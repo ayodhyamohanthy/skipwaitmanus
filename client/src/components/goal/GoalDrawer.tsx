@@ -37,6 +37,14 @@ export type GoalDrawerProps = {
   footer: ReactNode;
 };
 
+/** CONSENT-ask-drawer-click (D-1600000): the cookie notice sits beside the docked drawer and must stay answerable;
+ *  pointer, click and focus interactions inside [data-cookie-consent] are not an outside dismiss of the drawer,
+ *  while every other outside target still closes it exactly as before. */
+function keepCookieNoticeAnswerable(event: { detail?: { originalEvent?: Event }; preventDefault(): void }): void {
+  const target = event.detail?.originalEvent?.target;
+  if (target instanceof Element && target.closest("[data-cookie-consent]")) event.preventDefault();
+}
+
 export function GoalDrawer({ open, onOpenChange, title, context, closeLabel, children, footer }: GoalDrawerProps) {
   const desktop = useDockedDrawer();
   return (
@@ -45,6 +53,8 @@ export function GoalDrawer({ open, onOpenChange, title, context, closeLabel, chi
         <Dialog.Content
           data-testid="goal-drawer"
           className="g-scope animate-g-drawer-in sticky top-(--g-topbar-h) flex h-[calc(100vh-var(--g-topbar-h))] w-[480px] flex-col bg-g-surface shadow-g-drawer data-[state=closed]:animate-g-drawer-out motion-reduce:animate-none"
+          onPointerDownOutside={keepCookieNoticeAnswerable}
+          onFocusOutside={keepCookieNoticeAnswerable}
         >
           <DrawerHeader title={title} context={context} closeLabel={closeLabel} onClose={() => onOpenChange(false)} desktop />
           <div className="flex-1 overflow-y-auto p-6 [display:grid] [gap:28px] [align-content:start]">{children}</div>

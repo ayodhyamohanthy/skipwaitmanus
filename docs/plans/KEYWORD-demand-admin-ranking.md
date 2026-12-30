@@ -49,4 +49,4 @@
 
 ## Status
 
-- KEYWORD-demand-admin-ranking: todo — registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main `e95d853997`.
+- KEYWORD-demand-admin-ranking: done — e85061583 — DeepSeek · 7726 — 2026-12-30 — branch agent/queue/keyword-demand-admin-ranking — mounted CompanyReferralDemandPanel on /admin/flow-health beside the baseline panel (link per company slug to /explore/<slug>, distinct seekers, first/last asked, loading/empty/unavailable+retry, no person/email/request text) and added loadCompanyReferralDemand in adminOpsApi.ts on GET /api/admin/company-referral-demand (credentials, strict adminCompanyReferralDemandResponseSchema); re-check refreshes a loaded ranking; red-first 8 failing in companyReferralDemand.goal.test.tsx before the fix; Gate: check 0, token audit OK, migration lint OK, deploy triggers OK, admin-ops 13 files / 223 tests pass, build 0; merged with origin/main 8866a8c04 (full suite 36626 passed, 74 skipped: 5 load flakes pass alone, 3 script tests fail on this Mac's /private/var temp path, unrelated); live readback pending.
