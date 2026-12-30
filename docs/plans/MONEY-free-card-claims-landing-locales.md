@@ -47,4 +47,4 @@
 
 ## Status
 
-- MONEY-free-card-claims-landing-locales: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 30 Dec 2026, origin/main `a56e388c3d`.
+- MONEY-free-card-claims-landing-locales: in progress — ZCode DeepSeek · 16f2 — 2026-12-30 — branch agent/queue/money-free-card-claims-landing-locales (red-first pins, then the two locale costCopy sentences; takeover claim 40385f3d5).
