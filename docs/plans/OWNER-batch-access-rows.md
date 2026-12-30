@@ -61,3 +61,4 @@ Before the edit, a shell loop over the 15 ids (`QA-test-inbox-signin JOBS-covera
 ## Status
 
 - OWNER-batch-access-rows: in progress — DeepSeek V4.1 Flash 1214 · d662 — 2026-12-30 — branch agent/queue/owner-batch-access-rows.
+- OWNER-batch-access-rows: done — b8f4abb307 — DeepSeek V4.1 Flash 1214 · d662 — 2026-12-30 — branch agent/queue/owner-batch-access-rows — added section (3) to `docs/plans/OWNER-batch-20261230.md` (3a: the 10 `needsAccess` rows; 3b: the 5 owner-dependency rows), corrected the `Why one batch` sentence to 49 owner-bound of 55 open on `e95d853997` and `all 33` to `all 34`; red-first grep loop returned 0 hits for all 15 ids before the edit and 1+ after; tables (1)–(2) and every other row file/packet unchanged; `queueJsonCanonical --check`, `taskRows --check` and `validateAssignments` pass; docs-only.
