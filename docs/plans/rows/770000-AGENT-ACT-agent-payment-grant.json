@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-ACT-agent-payment-grant.md",
   "tier": 2,
   "lane": "agent-act-agent-payment-grant",
-  "branch": "agent/queue/agent-act-agent-payment-grant",
+  "branch": "agent/queue/agent-act-agent-payment-grant-20261230",
   "status": "todo",
   "syncedTo": "D-770000",
   "dependsOn": [],

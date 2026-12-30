@@ -61,10 +61,14 @@ import {
   type OpenReferralSeekerState,
 } from "../shared/openReferralSeeker";
 import {
-  REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION, referrerSearchVisibilityInputSchema,
-  referrerSearchVisibilityResponseSchema, referrerSearchVisibilitySavedSchema, type ReferrerSearchVisibilityInput,
+  REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION, referrerSearchSendInputSchema, referrerSearchSenderInterestSchema,
+  referrerSearchVisibilityInputSchema, referrerSearchVisibilityResponseSchema, referrerSearchVisibilitySavedSchema, referrerSearchWithdrawInputSchema,
+  type ReferrerSearchFilters, type ReferrerSearchSendInput, type ReferrerSearchVisibilityInput,
 } from "../shared/referrerSearch";
-import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
+import type {
+  ReferrerSearchAggregateView, ReferrerSearchResult, ReferrerSearchVisibilityView, SeekerVisibilityResult, SendInterestResult, WithdrawInterestResult,
+} from "./referrerSearch";
+import { parseReferrerSearchQuery } from "./referrerSearchRoutes";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
 import { isValidSlackIncomingWebhookUrl } from "./referrerSlackDelivery";
@@ -272,6 +276,10 @@ import {
   agentReferrerPreferencesResponseSchema,
   agentReferrerMonthlyHomeResponseSchema,
   agentReferrerAccessResponseSchema,
+  agentReferrerSearchAggregateResponseSchema,
+  agentReferrerSearchCandidatesResponseSchema,
+  agentReferrerSearchInterestsResponseSchema,
+  type AgentReferrerSearchSenderInterest,
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
@@ -290,6 +298,7 @@ import {
   agentReferrerSlackWebhookConnectBodySchema,
   agentReferrerSlackWebhookConnectResponseSchema,
   agentReferrerSlackWebhookDisconnectResponseSchema,
+  agentPaymentGrantStateSchema,
   agentReferrerReviewBodySchema,
   agentReferrerOneClickReviewBodySchema,
   agentReferrerReviewResponseSchema,
@@ -1499,6 +1508,25 @@ export type SeekerAgentRouteDeps = {
     set: (userId: number, input: ReferrerSearchVisibilityInput) => Promise<SeekerVisibilityResult>;
   };
   /**
+   * D-443 (2), D-850000 (AGENT-ACT-referrer-search): the grant owner's own candidate
+   * search, aggregate and candidate interests (`searchReferrerCandidates`,
+   * `referrerSearchAggregate`, `sendReferrerSearchInterest`,
+   * `listReferrerSearchSentInterests`, `withdrawReferrerSearchInterest` in
+   * server/referrerSearch.ts), always on the grant owner's own user id; consent,
+   * visibility, relevance-only ranking (D-006/D-040), quotas, expiry and replay stay
+   * single-sourced. Optional so an older caller answers 503 until wired; `enabled`
+   * defaults to REFERRER_SEARCH_ENABLED.
+   */
+  referrerSearch?: {
+    enabled?: () => boolean;
+    access: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired?: boolean } | undefined>;
+    search: (userId: number, query: { filters: ReferrerSearchFilters; cursor: string | null; limit: number }) => Promise<ReferrerSearchResult>;
+    aggregate: (userId: number) => Promise<ReferrerSearchAggregateView>;
+    sendInterest: (userId: number, input: ReferrerSearchSendInput) => Promise<SendInterestResult>;
+    listInterests: (userId: number) => Promise<{ state: "ok"; interests: readonly AgentReferrerSearchSenderInterest[] } | { state: "denied" } | { state: "unavailable" }>;
+    withdrawInterest: (userId: number, interestRef: string, idempotencyKey: string) => Promise<WithdrawInterestResult>;
+  };
+  /**
    * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the person's own referral
    * settings (`getReferrerPreferences`, `updateReferrerPreferences` in server/db.ts),
    * always on the grant owner's user id; defaults, taxonomy filtering and the
@@ -1956,6 +1984,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.me", outcome: "success" });
     noStore(res).json({ agent: grantView(grant, false, nowMs(), autoSendOn()) });
+  });
+
+  // ---- AGENT-ACT-agent-payment-grant (D-443 (2), D-770000): the calling grant's own payment grant ----
+  // Same payments.readGrantState store and strict { settings, spentReferrals } state the person's
+  // GET /api/seeker/agents/:id/payment-grant route answers and the /agents payment controls read,
+  // always on the calling grant's own owner id and grant id. Read-only, any live grant; setting the
+  // limits stays person-only. The audit detail carries the outcome only, never the settings, scopes,
+  // cap, spent count, agent name or key prefix.
+  const agentPaymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/payment-grant", agentPaymentGrantLimit, async (req, res) => {
+    const action = "agent.payment_grant_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    try {
+      const state = await payments.readGrantState(grant.userId, grant.id);
+      const view = agentPaymentGrantStateSchema.parse(state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      if (error instanceof AgentPaymentError) {
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      return noStore(res).status(503).json({ error: AGENT_ERROR.paymentGrantUnavailable });
+    }
   });
 
   /**
@@ -3436,6 +3490,243 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
       return referrerSearchVisibilityUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-search (D-443 (2), D-850000): the grant owner's own candidate search and candidate interests ----
+  // Same services and service options the person's /api/referrer-search/* routes call
+  // (searchReferrerCandidates, referrerSearchAggregate, sendReferrerSearchInterest,
+  // listReferrerSearchSentInterests, withdrawReferrerSearchInterest), always on the grant owner's own id.
+  // Consent, visibility, relevance-only ranking (D-006/D-040), quotas, card grants and idempotent replay
+  // stay single-sourced. Any live grant reads; sending or withdrawing an interest needs the `send` scope.
+  // Off (either switch) answers 404 before identity, body or store work. The audit event carries only the
+  // outcome — never card facts, card refs, candidate ids, notes, jobs, company or interest refs.
+  const referrerSearchOn = () => deps.referrerSearch?.enabled?.() ?? REFERRER_SEARCH_ENABLED;
+  const referrerSearchReadLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerSearchWriteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerSearchUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referrerSearchUnavailable });
+
+  app.get("/api/agent/v1/referrer-search/candidates", referrerSearchReadLimit, async (req, res) => {
+    const action = "agent.referrer_search_candidates";
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerSearch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+    const parsed = parseReferrerSearchQuery(req.query);
+    if (!parsed) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSearchInvalid });
+    }
+    try {
+      const access = await deps.referrerSearch.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+      }
+      const result = await deps.referrerSearch.search(grant.userId, parsed);
+      if (result.state === "denied") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+      }
+      if (result.state === "invalid_cursor") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSearchInvalid });
+      }
+      if (result.state === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return referrerSearchUnavailable(res);
+      }
+      const body = agentReferrerSearchCandidatesResponseSchema.parse({ ...result.response, aggregate: result.aggregate });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+  });
+
+  app.get("/api/agent/v1/referrer-search/aggregate", referrerSearchReadLimit, async (req, res) => {
+    const action = "agent.referrer_search_aggregate";
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerSearch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+    try {
+      const access = await deps.referrerSearch.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+      }
+      const result = await deps.referrerSearch.aggregate(grant.userId);
+      if (result.state === "denied") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+      }
+      if (result.state === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return referrerSearchUnavailable(res);
+      }
+      const body = agentReferrerSearchAggregateResponseSchema.parse({ aggregate: result.aggregate });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+  });
+
+  app.get("/api/agent/v1/referrer-search/interests", referrerSearchReadLimit, async (req, res) => {
+    const action = "agent.referrer_search_interests";
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerSearch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+    try {
+      const access = await deps.referrerSearch.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+      }
+      const result = await deps.referrerSearch.listInterests(grant.userId);
+      if (result.state === "denied") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+      }
+      if (result.state === "unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return referrerSearchUnavailable(res);
+      }
+      const body = agentReferrerSearchInterestsResponseSchema.parse({ interests: result.interests });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/referrer-search/interests", referrerSearchWriteLimit, async (req, res) => {
+    const action = "agent.referrer_search_interest_sent";
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchScope });
+    }
+    const parsed = referrerSearchSendInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Choose one job and add a short note." });
+    }
+    if (!deps.referrerSearch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+    try {
+      const access = await deps.referrerSearch.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+      }
+      const result = await deps.referrerSearch.sendInterest(grant.userId, parsed.data);
+      switch (result.state) {
+        case "created":
+        case "replayed": {
+          const body = referrerSearchSenderInterestSchema.parse(result.response);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: result.state });
+          return noStore(res).status(result.state === "created" ? 201 : 200).json(body);
+        }
+        case "conflict":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This action conflicts with an earlier one. Refresh and try again." });
+        case "pair_exists":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "You already have a live interest with this candidate." });
+        case "declined_recently":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This candidate declined your interest before. Try someone else." });
+        case "job_unavailable":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "That job is not open at your company. Pick another role." });
+        case "quota_exhausted":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).set("Retry-After", "3600").status(429).json({ error: AGENT_ERROR.referrerSearchRateLimited });
+        case "denied":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+        case "unavailable":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: result.state });
+          return referrerSearchUnavailable(res);
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/referrer-search/interests/:interestRef/withdraw", referrerSearchWriteLimit, async (req, res) => {
+    const action = "agent.referrer_search_interest_withdrawn";
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchScope });
+    }
+    const parsed = referrerSearchWithdrawInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "This withdrawal link is invalid. Refresh and try again." });
+    }
+    const interestRef = z.uuid().safeParse(req.params.interestRef);
+    if (!interestRef.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid interest reference" });
+      return noStore(res).status(404).json({ error: "This interest was not found." });
+    }
+    if (!deps.referrerSearch) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
+    }
+    try {
+      const access = await deps.referrerSearch.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+      }
+      const result = await deps.referrerSearch.withdrawInterest(grant.userId, interestRef.data, parsed.data.idempotencyKey);
+      switch (result.state) {
+        case "withdrawn":
+        case "replayed": {
+          const body = referrerSearchSenderInterestSchema.parse(result.response);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: result.state });
+          return noStore(res).status(200).json(body);
+        }
+        case "conflict":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This interest cannot be withdrawn now." });
+        case "not_found":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(404).json({ error: "This interest was not found." });
+        case "denied":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+        case "unavailable":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: result.state });
+          return referrerSearchUnavailable(res);
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return referrerSearchUnavailable(res);
     }
   });
 

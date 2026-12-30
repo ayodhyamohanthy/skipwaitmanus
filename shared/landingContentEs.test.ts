@@ -121,3 +121,35 @@ describe("LANDING_ES states the verified-card free allowance (D-150000)", () => 
     }
   });
 });
+
+// MONEY-free-card-claims-landing-locales (D-960000, D-720000, D-079, D-1259): the Spanish landing cost sentences
+// are the locale twins of the English LANDING_REFERRAL_COST and carry the same verified-card condition while the
+// production mirror requires the card; with the mirror off both are byte-identical to the earlier sentences.
+describe("LANDING_ES landing cost copy states the verified-card condition (D-960000)", () => {
+  it("carries the condition while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(LANDING_ES.costCopy.stepBody).toBe("Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual con una tarjeta verificada y luego uno que hayas comprado.");
+    expect(LANDING_ES.costCopy.fairRule).toBe("Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis, con una tarjeta verificada.");
+    expect(LANDING_ES.costCopy.stepBody).not.toMatch(/sin tarjeta/i);
+    expect(LANDING_ES.costCopy.fairRule).not.toMatch(/sin tarjeta/i);
+  });
+
+  it("reverts to the earlier sentences when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentEs");
+      expect(mod.LANDING_ES.costCopy.stepBody).toBe("Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual y luego uno que hayas comprado.");
+      expect(mod.LANDING_ES.costCopy.fairRule).toBe("Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis.");
+      expect(mod.LANDING_ES.costCopy.waitBody).toBe(LANDING_ES.costCopy.waitBody);
+      expect(mod.LANDING_ES.costCopy.stepBody).not.toContain("tarjeta verificada");
+      expect(mod.LANDING_ES.costCopy.fairRule).not.toContain("tarjeta verificada");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
+    }
+  });
+});
