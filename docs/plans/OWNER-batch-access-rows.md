@@ -60,4 +60,4 @@ Before the edit, a shell loop over the 15 ids (`QA-test-inbox-signin JOBS-covera
 
 ## Status
 
-- OWNER-batch-access-rows: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 30 Dec 2026, origin/main `e95d853997`.
+- OWNER-batch-access-rows: in progress — DeepSeek V4.1 Flash 1214 · d662 — 2026-12-30 — branch agent/queue/owner-batch-access-rows.
