@@ -1757,6 +1757,21 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   return { failure, leftovers, requestId };
 }
 
+/** The pathname the device is on, or the raw URL when it cannot be parsed. */
+function pathOf(page: Page): string {
+  try { return new URL(page.url()).pathname; } catch { return page.url(); }
+}
+
+/**
+ * NO-SHOW-precondition (30 Dec 2026): the suspension notice renders on the sign-in form. If the device has left that
+ * form, the identity signed in as an ordinary account, so the notice cannot appear and no locator wait will find it.
+ * A named precondition beats a 45 s timeout that reads as flake. Returns the failure message, or null to carry on.
+ */
+export function suspendedPreconditionFailure(path: string, refusalShown: boolean): string | null {
+  if (refusalShown || path === "/reviewer-sign-in") return null;
+  return `suspended test account not provisioned: ${SUSPENDED_ACCOUNT} signed in as an ordinary account (the device landed on ${path}), so the suspension notice cannot render. Seed the fixture with scripts/seed-suspended-reviewer.ts --apply, or take this journey out of the suite.`;
+}
+
 export type SuspendedJourneyResult = { failure: Error | null };
 
 /**
@@ -1786,9 +1801,19 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
       // stays as the fallback after the keyboard is put away.
       await page.getByLabel("Password", { exact: true }).press("Enter");
-      if (!(await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) {
+      const refusalShown = await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+      // NO-SHOW-precondition (30 Dec 2026): when this identity is not actually suspended it signs in as an ordinary
+      // demo account, the device leaves the sign-in form, and the notice can never render. Both devices then spent 45 s
+      // on a locator that was never going to appear (run 52748083104: the iPhone failed at toBeVisible, the S23 Ultra at
+      // a click timeout), which reads as a flaky suite rather than as a missing fixture. Name the precondition at once
+      // instead: the journey still fails, it just says what is missing.
+      const beforeClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
+      if (beforeClick) throw new Error(beforeClick);
+      if (!refusalShown) {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
         await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+        const afterClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
+        if (afterClick) throw new Error(afterClick);
       }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
