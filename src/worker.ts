@@ -84,6 +84,7 @@ import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
 import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
 import { SNAPSHOT_FORMAT } from "../shared/pageSnapshots";
+import { isSitemapChildPath } from "../shared/sitemapChildren";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -122,8 +123,10 @@ export default {
     const url = new URL(request.url);
     const companySeoPath = isCompanySeoEdgePath(url.pathname);
     const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
-    // SEARCH-job-pages-pages: the sitemap index and its two child sitemaps are served by the container.
-    const sitemapPath = url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml";
+    // SEARCH-job-pages-pages: the sitemap index and its child sitemaps are served by the container.
+    // JOBS-sitemap-split (D-60000): the children come from the shared list, so a job child the index
+    // names (the overflow file included) is allowed here the moment it joins that list.
+    const sitemapPath = url.pathname === "/sitemap.xml" || isSitemapChildPath(url.pathname);
     const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || sitemapPath;
     if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
