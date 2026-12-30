@@ -38,7 +38,8 @@ describe("goal shell harness", () => {
     const pills = screen.getAllByTestId("goal-credits-pill");
     expect(pills).toHaveLength(2);
     for (const pill of pills) {
-      expect(pill.getAttribute("aria-label")).toContain("7 referrals left");
+      // Only the bar pill carries the aria-label; the rail pill renders the count as visible text.
+      expect(`${pill.getAttribute("aria-label") ?? ""} ${pill.textContent ?? ""}`).toContain("7 referrals left");
       expect(pill.tagName).not.toBe("A");
     }
   });

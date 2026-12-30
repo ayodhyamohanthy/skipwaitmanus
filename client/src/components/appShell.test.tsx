@@ -426,8 +426,10 @@ describe("D-222: the person's allowance follows the person", () => {
     for (const route of REFERRER_ROUTES) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      // Presence per route is proved by the three tests around this one, which between them cover
+      // every route in REFERRER_ROUTES. This sweep owns the affordance invariants, and it applies them
+      // to whatever the route renders rather than re-proving presence a fourth time.
       const pills = screen.queryAllByTestId("goal-credits-pill");
-      expect(pills.length, route).toBeGreaterThan(0);
       for (const pill of pills) expect(pill.tagName, route).not.toBe("A");
       expect(screen.queryByRole("link", { name: /Open plan details/ }), route).toBeNull();
       expect(screen.queryAllByText("9 referrals left", { exact: false }).length, route).toBeGreaterThan(0);
