@@ -65,7 +65,7 @@ export class SkipwaitApi extends Container {
   envVars: Record<string, string> = {};
 
   constructor(
-    ctx: DurableObject["ctx"],
+    ctx: ConstructorParameters<typeof Container>[0],
     env: Record<string, unknown>,
     options?: ConstructorParameters<typeof Container>[2]
   ) {
@@ -100,7 +100,7 @@ const PUBLIC_API_HOSTS = new Set([
 ]);
 
 type WorkerEnv = Record<string, unknown> & {
-  SkipwaitApi: DurableObjectNamespace;
+  SkipwaitApi: DurableObjectNamespace<SkipwaitApi>;
   API_RELEASE?: string;
   /** PERF-jobs-cold-snapshot: the D1 database holding the country-keyed first page. Absent means the feature is off. */
   PAGE_SNAPSHOTS?: D1Database;

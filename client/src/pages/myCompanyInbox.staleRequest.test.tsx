@@ -90,7 +90,7 @@ describe("stale /queue?request=<id> link (D-1390)", () => {
     searchState.value = "?request=77";
     stubFetch([]);
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
     expect(await screen.findByText(NOTICE)).toBeTruthy();
   });
 

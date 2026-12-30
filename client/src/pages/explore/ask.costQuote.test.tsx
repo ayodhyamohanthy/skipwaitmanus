@@ -733,4 +733,38 @@ describe("slot-cap nudge once per session", () => {
     fireEvent.click(screen.getByRole("button", { name: /send referral request/i }));
     expect((await screen.findByRole("alert")).textContent).toContain("Your 3 requests are all open");
   });
+
+  // P0 zero-balance (QA capture, 30 Dec 2026): a new account's quote answered 200 with cost 1,
+  // totalAvailable 0, shortfall 1 and an allocation funding 0 units, and the screen said
+  // "We could not price this referral request" with a Try again that could never work. The
+  // price was in the answer; the client dropped it. These two tests pin that answer to a price
+  // and a way to get the referral, on both composer surfaces.
+  const ZERO_BALANCE_QUOTE = { level: 5, cost: 1, totalAvailable: 0, shortfall: 1, coverageStatus: "covered" as const, acceptedCost: { units: 0, band: "senior", source: [] as Array<{ bucket: string; units: number; cycleKey: string | null }> } };
+
+  it("P0 zero balance: /ask renders the price and the way to get a referral, never the price failure", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    stub({ quote: { status: 200, body: ZERO_BALANCE_QUOTE } });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    expect(screen.queryByText(/could not price/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    const add = screen.getByRole("link", { name: "Add referrals" });
+    expect(add.getAttribute("href")).toBe("/plans#packs");
+  });
+
+  it("P0 zero balance: the explore drawer quotes the same price and the same way to get a referral", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    stub({ quote: { status: 200, body: ZERO_BALANCE_QUOTE } });
+    window.history.replaceState(null, "", "/explore");
+    renderPage(<Explore />);
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
+    fireEvent.click(card[0]);
+    const drawer = await screen.findByRole("dialog");
+    await typeLink(drawer);
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    expect(within(drawer).queryByText(/could not price/i)).toBeNull();
+    const add = within(drawer).getByRole("link", { name: "Add referrals" });
+    expect(add.getAttribute("href")).toBe("/plans#packs");
+  });
 });

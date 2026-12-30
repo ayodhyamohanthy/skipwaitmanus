@@ -41,7 +41,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // Seeker opens a referral request from My referrals -> /conversation/<id>
   await seekerPage.getByRole("link", { name: "See my referrals" }).click();
-  await seekerPage.getByRole("link", { name: "View request" }).first().click();
+  await seekerPage.getByRole("link", { name: "View referral" }).first().click();
   await expect(seekerPage).toHaveURL(/\/conversation\/\d+/);
   const askUrl = seekerPage.url();
   const match = askUrl.match(/\/conversation\/(\d+)/);

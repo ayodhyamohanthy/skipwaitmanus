@@ -206,7 +206,9 @@ export const FOUNDING_TERMS = {
 } as const;
 
 /** Server-side gate for every reader of the new family. Default off. */
-export function planFamilyV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
+/** The environment is the caller's, and the default is empty on purpose: this module is imported by the Worker,
+ *  which has no `process`, so a `process.env` default would be a runtime error on the edge path. */
+export function planFamilyV2Enabled(env: Record<string, string | undefined> = {}): boolean {
   return (env.PLAN_FAMILY_V2 ?? "").trim().toLowerCase() === "true";
 }
 
