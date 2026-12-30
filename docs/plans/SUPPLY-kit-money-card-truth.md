@@ -49,4 +49,4 @@
 
 ## Status
 
-- SUPPLY-kit-money-card-truth: todo — registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main `bbf0d3f2ee`.
+- SUPPLY-kit-money-card-truth: done — 6ef043d6ee — ZCode DeepSeek · 16f2 — 2026-12-30 — branch agent/queue/supply-kit-money-card-truth; all three kit money places now state the verified-card condition (`:128` "3 free referrals a month at any level with a verified card; no carry-forward. Extra referral requests use your balance…", `:138` "Three referrals a month at any level with a verified card are free…", `:246` §7 quotes "3 free referrals every month with a verified card; extra referral requests use your balance…"); red-first pin in `scripts/supplyKitContract.test.ts` imports `FREE_ALLOWANCE_LINE`/`FREE_ASKS_CHIP` from `shared/moneyCopy.ts`, failed before (1) and passes after (10/10 file; 69/69 with `moneyCopy`/`planFamily`); `pnpm check`, design-token audit, deploy-trigger check and migration lint pass on the branch merged with origin/main; docs and test only, no runtime or live surface change; exact-head CI recorded in the PR.
