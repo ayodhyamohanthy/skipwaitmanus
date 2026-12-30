@@ -3,7 +3,7 @@
   "title": "On a phone the company page's claim row leaves its middle-dot separator dangling at the end of the first line: at 393x852 on /explore/cloudflare and /explore/stripe the row wraps with \"Company dashboard. ·\" on line 1 (separator x=158.2, y=502-522 on the first link's line 490-534) and \"Work at <Company>? Verify your work email\" on line 2 (y=538-582), while at 1280x800 all three sit on one line (y=418) — hide the separator below the gdesk breakpoint (641 px) with max-gdesk:hidden, keeping both links, labels, destinations and 44 px phone targets unchanged (D-43000, D-1475, D-825, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-43000",
   "dependsOn": [],
   "epic": "ROADMAP",
