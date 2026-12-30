@@ -111,4 +111,12 @@ switches, environment keys, dependencies and ranking order.
 
 ## Status
 
-- QA-live-referrer-deploy-settle: todo — registered by CEO review D-283600 (30 Dec 2026).
+- QA-live-referrer-deploy-settle: in progress — Codex GPT-6 · b78a — 2026-12-30 — branch agent/queue/qa-live-referrer-deploy-settle.
+
+## Implementation read receipt — 30 Dec 2026
+
+- Main: `e0a0c2c05772f824155036d544d8f453fffa5c18`. Read `docs/BRIEF.md`, `AGENTS.md`, `COLLABORATION.md`, `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, the current decision protocol and newest decisions D-300000, D-283600, D-270000, D-250000 and D-217530, this packet and its row.
+- Prior outcome: registration PR #7050 merged as `83143ab1514f47ffdce03469345daaa6c78d2379`; its five changed files contain the decision and two task packets/rows, with no workflow implementation. No earlier implementation outcome exists for this row.
+- Goal and owned paths: make the referrer journey QA report trustworthy so genuine referral failures are found; change only `.github/workflows/live-qa.yml`, `scripts/liveQaWaitForDeploys.test.ts`, this packet and its row. QA-test-inbox-signin shares the workflow and will be preserved during integration.
+- Acceptance target: the real referrer job grants Actions read access, runs the existing settle helper before Drive, skips Drive and bug filing after an explicit settle timeout, retains genuine crash reporting, and allows 30 minutes. Tests inspect parsed YAML structure, as the current AGENTS rule requires.
+- Scope qualification: the existing D-848 helper may accept an already healthy live release while a newer deploy runs; this row reuses that policy unchanged. Container Chromium acceptance is separate from BrowserStack device proof. The sibling claim-guard fix remains separately owned.
