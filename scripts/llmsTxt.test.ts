@@ -1597,3 +1597,27 @@ describe("llms-full.txt (D-1367)", () => {
     }
   });
 });
+
+// D-160000 (AGENT-llms-free-allowance-card): production's free allowance is 3 referrals a month at
+// any level with a verified card and no carry-forward (D-219 (3), FREE_ALLOWANCE_LINE); both agent
+// briefs must state that condition and never the unconditional "free monthly allowance" sentence.
+describe("free-allowance truth in both agent briefs (D-160000)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "states the 3 a month, verified-card, no-carry-forward allowance in %s",
+    (_name, body) => {
+      const allowance = body.split("\n").find(line => line.includes("free referrals a month"));
+      expect(allowance).toBeDefined();
+      expect(allowance).toContain("Seekers get 3 free referrals a month at any level with a verified card; no carry-forward. Paid plans add more.");
+      expect(body).toContain("with a verified card");
+      expect(body).toContain("no carry-forward");
+      expect(body).not.toMatch(/free monthly allowance/i);
+    },
+  );
+
+  it("states the same conditioned allowance in the llms-full.txt cost answer", () => {
+    const cost = fullText.split("\n").find(line => line.startsWith("- What does it cost?"));
+    expect(cost).toBeDefined();
+    expect(cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward; paid plans add more.");
+    expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
+  });
+});
