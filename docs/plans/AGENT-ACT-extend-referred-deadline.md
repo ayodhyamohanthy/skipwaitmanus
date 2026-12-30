@@ -1,6 +1,6 @@
 # AGENT-ACT-extend-referred-deadline: an agent cannot extend the Referred deadline on an accepted referral for a verified referrer (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1800000.md) · `agent/queue/agent-act-extend-referred-deadline` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2600000.md) · `agent/queue/agent-act-extend-referred-deadline` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** on an accepted referral the verified referrer can extend the Referred deadline once ("Extend the deadline by 3 days?" moves the Referred deadline to 8 days from acceptance; once per acceptance, before the deadline). An assistant acting for that referrer under their own live grant cannot extend it: the grant surface answers 404, while the same assistant can read the request, the detail and the conversation.
 
