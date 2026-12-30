@@ -1,0 +1,47 @@
+# DEVICE-preview-origin
+
+Every device journey runs against production, and there is no preview origin with its own database for the device lane to run against. A device journey that needs a seeded state can therefore only get it by writing that state into the production database. This row puts the question to the owner as money and effort, and deliberately does not design the answer.
+
+## Why it matters now
+
+The suspended-account journey is the first device journey to need a seeded state, and it will not be the last.
+
+On run 52748083104 (30 December 2026, commit 705ce4d06) both devices failed it the same way, and neither failure named the real cause:
+
+- ios-large: `Error: ios-large suspended-sign-in: expect(locator).toBeVisible() failed` on `getByText(/Your account is (suspended while we check a missed call|banned permanently)/)`, `Received: Element not found or stale`, 45 s. The device showed `https://skipwait.me/` with "Welcome, Demo. You're signed in as job seeker."
+- Samsung Galaxy S23 Ultra: `Error: ... suspended-sign-in: locator.click: Timeout 45000ms exceeded.` The device showed `https://skipwait.me/explore?location=United+States`, also signed in as a job seeker.
+
+The identity is not suspended, so the notice can never render. The two available answers were "seed a suspension into the production database" and "stop testing the notice". Seeding production was refused; #7181 makes the journey fail in its first seconds with the missing precondition named instead of spending the step timeout on a locator that was never going to appear.
+
+## What it would take
+
+- A second environment with its own database, separate from the one the live site writes to.
+- Its own reviewer secrets, so the device journeys sign in to that environment rather than to production.
+- The seed scripts run against it, so a journey that needs a state can ask for that state.
+- The device lane's origin pointed at it, with the live device lane kept for the journeys that must run against the real thing.
+
+## Cost shape
+
+A second database, a second container, a second set of secrets, and someone to keep all three migrated and deployed. That is the shape of the purchase. It is written this way on purpose: the word "staging" sounds free and is not, and the owner is the person who decides money.
+
+## The drift rule
+
+A preview origin that quietly diverges from production gives green that means nothing, which is the exact failure the rest of this day was about. A second environment without a way to detect that divergence is worse than no second environment, because it turns an honest "untested" into a false "passed". Any environment bought here has to come with a way to see the divergence.
+
+## The phantom-probe line, kept with this row
+
+The scroll-lock probe that started this day inferred product state from an action the harness could perform regardless of that state: it dispatched a scroll and read the position, and a programmatic scroll moves the page whether or not a gesture lock is on. An assertion of that shape can only lie. It is the same defect class as a dispatch that reports a deploy, and a shard that skips and calls itself a pass: a check that answers a narrower question than the row needs, and reports green.
+
+The product was never broken. The probe was, and it now measures the contract instead. The cost of not reading the probe's method on the first pass was a lane spent on a phantom while real work waited.
+
+## What this does not decide
+
+The provider, the price, the migration story, the secrets, the lane's wiring, and whether it should be bought at all. Those are the owner's, and this row exists so the question reaches him with its shape attached rather than as a remembered complaint.
+
+## The placeholder does not defer the number to the merge
+
+The decisions README reads as though the id is assigned "at merge time", and `scripts/decision-id-assign.mjs` does number a pending file. But `decisionIdAssign.test.ts > origin/main carries no pending decision file` reads `origin/main`, so a pending file that lands makes main red and takes the pipeline with it, which is what #5615 and #5581 did on 26 December 2026. The number is therefore assigned **on the branch, before the merge**, and the placeholder exists only to make the file legal while it is in a branch. A documented behaviour and an enforced behaviour that disagree, with nothing checking that they agree.
+
+## Status
+
+Registered as row `DEVICE-preview-origin` (`docs/plans/rows/800000-DEVICE-preview-origin.json`) on 30 Dec 2026 by the board red/blocked/re-sync CEO review (D-085, D-515 stand-in): D-710001 and this packet landed in PR #7185 without a row file, so the owner question never reached the board. Status `owner` — the owner decides whether to buy a preview origin (D-710001 (3)-(6)). No build until that answer; if the owner says yes, a build row is registered from what he approves.

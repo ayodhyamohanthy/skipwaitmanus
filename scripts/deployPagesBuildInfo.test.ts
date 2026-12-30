@@ -111,6 +111,10 @@ it("publishes nothing when the live web already carries the resolved target", ()
   expect(wrangler).toBeGreaterThan(stop);
   expect(step).toContain("nothing owed");
   expect(step).toContain("this run published nothing");
+  // DEPLOY-verdict-names-what-happened (30 Dec 2026): the no-op names its own verdict, in the same words the API
+  // half uses, so a converged run does not read like a ship. The guard's phrases above stay: they are what this
+  // test is really about, and the verdict line carries them.
+  expect(step).toContain("Deploy verdict: converged, nothing new");
   // An unreadable live build-info never blocks a real publish: the read is allowed to fail and an empty value
   // falls through to the deploy.
   expect(step).toContain("|| true)");
