@@ -19,7 +19,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -1270,6 +1270,9 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * `listEmployerOpportunities`, `listEmployerSpendHistory`, `isEmployer`), always on the grant
      * owner's user id. D-45000 (AGENT-ACT-employer-post-role) adds `publishOpportunity`, the same
      * `publishEmployerOpportunity` store the person's `POST /api/employer/opportunities` calls.
+     * D-85000 (AGENT-ACT-employer-talent-profile) adds `talentProfile`, the same
+     * `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's
+     * `GET /api/employer/talent/:displayRef` calls, spending nothing.
      * A missing database is a store failure (503), never a false empty answer.
      */
     employerTools: {
@@ -1293,6 +1296,14 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       publishOpportunity: async (userId: number, input: AgentEmployerOpportunityPostInput) => {
         await requireDb();
         return publishEmployerOpportunity(userId, input);
+      },
+      talentProfile: async (userId: number, displayRef: string) => {
+        await requireDb();
+        const seekerUserId = await resolveEmployerTalentRef(userId, displayRef);
+        if (seekerUserId === undefined) return undefined;
+        const profile = await getUnlockedProfile(userId, seekerUserId);
+        if (!profile) return { locked: true };
+        return { profile };
       },
     },
     /**

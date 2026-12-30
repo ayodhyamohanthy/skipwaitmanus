@@ -233,3 +233,33 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
     expect(screen.getByLabelText("Message").className).toContain("max-gdesk:h-12");
   });
 });
+
+// RULES-post-release-truth (D-517 (4), D-71000): an accepted rules request stays with its poster alone;
+// stepping back closes it and never promises a colleague release.
+describe("a rules request's step-back copy (D-517 (4))", () => {
+  const renderWithClient = (next: ReferrerConversationProps) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReferrerConversation {...next} /></QueryClientProvider>);
+
+  it("the confirm says the request closes with its poster alone, not that it opens to colleagues", () => {
+    renderWithClient({ ...props, request: { ...acceptedRequest, rulesPost: true }, role: "referrer-claimed", viewerId: 99 });
+    fireEvent.click(screen.getByRole("button", { name: /I can.t refer this after all/ }));
+    const step = document.getElementById("conversation-stepback-step");
+    expect(step).toBeTruthy();
+    expect(within(step as HTMLElement).getByText(/stays with its poster alone, so it closes and does not open to your colleagues/)).toBeTruthy();
+    expect(within(step as HTMLElement).queryByText(/opens to your colleagues/)).toBeNull();
+  });
+
+  it("the stepped-back state says the request is closed, not open to colleagues", () => {
+    renderWithClient({ ...props, request: { ...acceptedRequest, rulesPost: true }, role: "referrer-claimed", viewerId: 99, steppedBack: true });
+    expect(screen.getByText(/This request stays with its poster alone, so it is closed and does not open to your colleagues/)).toBeTruthy();
+    expect(screen.queryByText("They’ve been told kindly, and the request is open to your colleagues. No fault.")).toBeNull();
+  });
+
+  it("a plain accepted request keeps today's step-back copy", () => {
+    renderWithClient({ ...props, request: acceptedRequest, role: "referrer-claimed", viewerId: 99 });
+    fireEvent.click(screen.getByRole("button", { name: /I can.t refer this after all/ }));
+    expect(screen.getByText("They’ll be told kindly, and the request opens to your colleagues. No fault.")).toBeTruthy();
+    cleanup();
+    renderWithClient({ ...props, request: acceptedRequest, role: "referrer-claimed", viewerId: 99, steppedBack: true });
+    expect(screen.getByText("They’ve been told kindly, and the request is open to your colleagues. No fault.")).toBeTruthy();
+  });
+});

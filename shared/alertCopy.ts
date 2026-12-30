@@ -204,6 +204,49 @@ export function stepBackSeekerNotice(companyDomain: string): AlertCopy {
   };
 }
 
+/* ---- Rules-post release notices (D-517 (4), D-71000) ---------------------------------- */
+
+export type RulesReleaseRefund = "refunded" | "not_refunded" | "none";
+
+/** D-517 (4): a rules request stays with its poster alone; a release closes it and never notifies colleagues. */
+const RULES_STAYS_WITH_POSTER = "A request sent through a post with rules stays with its poster alone, so it is closed and is not shown to other verified employees";
+
+function rulesReleasedSeekerNotice(lead: string, companyDomain: string, refund: RulesReleaseRefund): AlertCopy {
+  const tail = refund === "refunded"
+    ? "The charge was refunded; you can send a new referral request anytime."
+    : refund === "not_refunded"
+      ? "The allowance it came from has ended or is already full, so the charge could not be refunded; you can send a new referral request anytime."
+      : "You can send a new referral request anytime.";
+  return {
+    title: refund === "refunded" ? "Your referral request is closed — charge refunded" : "Your referral request is closed",
+    body: `${lead} ${RULES_STAYS_WITH_POSTER} at ${companyDomain}. ${tail}`,
+  };
+}
+
+export function rulesClaimLapsedReferrerNotice(companyDomain: string): AlertCopy {
+  return { title: "A rules referral request closed", body: `You didn't accept or pass within 48 hours. ${RULES_STAYS_WITH_POSTER} at ${companyDomain}.` };
+}
+
+export function rulesReferredLapsedReferrerNotice(companyDomain: string): AlertCopy {
+  return { title: "A rules referral request closed", body: `It wasn't marked Referred in time. ${RULES_STAYS_WITH_POSTER} at ${companyDomain}.` };
+}
+
+export function rulesStepBackReferrerNotice(companyDomain: string): AlertCopy {
+  return { title: "A rules referral request closed", body: `You stepped back. ${RULES_STAYS_WITH_POSTER} at ${companyDomain}.` };
+}
+
+export function rulesClaimLapsedSeekerNotice(companyDomain: string, refund: RulesReleaseRefund): AlertCopy {
+  return rulesReleasedSeekerNotice("The verified employee who picked up your referral request didn't decide within 48 hours.", companyDomain, refund);
+}
+
+export function rulesReferredLapsedSeekerNotice(companyDomain: string, refund: RulesReleaseRefund): AlertCopy {
+  return rulesReleasedSeekerNotice("The employee who accepted didn't confirm the referral within the deadline.", companyDomain, refund);
+}
+
+export function rulesStepBackSeekerNotice(companyDomain: string, refund: RulesReleaseRefund): AlertCopy {
+  return rulesReleasedSeekerNotice("The employee who accepted stepped back, no reflection on you.", companyDomain, refund);
+}
+
 /* ---- Invite link and reservation notices (BYOR) ---------------------------------------- */
 
 export function inviteLinkExpiredNotice(): AlertCopy {

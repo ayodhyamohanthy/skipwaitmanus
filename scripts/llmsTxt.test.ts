@@ -1031,12 +1031,12 @@ describe("llms.txt (D-443)", () => {
   it("documents the agent employer-tools routes and the truthful acting sentence (D-443, D-1078)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
-    expect(acting).toContain("reading that person's own employer account, anonymized talent list, opportunities and spend history through the grant surface");
+    expect(acting).toContain("reading that person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"));
     expect(line).toBeDefined();
-    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/opportunities`, `/employer/spend-history`");
-    expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, opportunities and spend history");
+    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/opportunities`, `/employer/spend-history`");
+    expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history");
     expect(line).toContain("`GET /api/agent/v1/employer/account` returns the grant owner's own employer account");
     expect(line).toContain("`{ account: null }` when the person has no employer account");
     expect(line).toContain("`GET /api/agent/v1/employer/talent` (`{ talent }` rows with `displayRef`, `headline`, `location`, `skills` and `isUnlocked`; optional `query` and `location` up to 120 characters each)");
@@ -1046,6 +1046,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
     expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
+  });
+
+  it("documents the agent employer talent-profile detail route and keeps the six person-only actions (D-85000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/employer/talent/<displayRef>`");
+      expect(line).toContain("`GET /api/agent/v1/employer/talent/<displayRef>` returns the grant owner's own unlocked talent profile snapshot");
+      expect(line).toContain("`{ profile }` with the disclosed `headline`, `location`, `skills`, `experience` and `expertise` fields, each present only when the seeker shared it, plus the unlock's `unlockedAt` and `expiresAt`");
+      expect(line).toContain("never a name, email, contact, displayRef or seeker user id");
+      expect(line).toContain("through the same `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls");
+      expect(line).toContain("any live grant, read-only, no credit movement (the credit was spent at unlock)");
+      expect(line).toContain("an approved employer only (403 for a non-employer or unapproved account), 404 `Talent profile not found` for an unknown or foreign ref, 402 `Unlock this profile with credits before viewing it` when no active consented unlock exists, 404 while the agent switch is off, and 503 when the store is unavailable");
+      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    }
   });
 
   it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
