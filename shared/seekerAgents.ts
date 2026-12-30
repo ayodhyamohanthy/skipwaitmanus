@@ -1668,6 +1668,10 @@ export const AGENT_ERROR = {
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the person has no verified work email, so there is no private impact summary to read. */
+  referrerImpactMeUnverified: "Verify your company email to view your private impact",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the private impact summary is unavailable right now. */
+  referrerImpactMeUnavailable: "Your private referral impact is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -1991,3 +1995,23 @@ export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
 });
 export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
 export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
+
+/**
+ * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
+ * impact summary, the same `{ summary }` shape the person's GET /api/referrer-impact/me route
+ * answers and the `/referrer-home` "Your private record" card reads (reviewed, approved,
+ * introductions, interviews, offers and the replied-within-3-days percentage; null when
+ * nothing has been decided yet). No extra fields and no seeker identity.
+ */
+export const agentReferrerImpactMeResponseSchema = z.strictObject({
+  summary: z.strictObject({
+    reviewed: z.number().int().nonnegative(),
+    approved: z.number().int().nonnegative(),
+    introductions: z.number().int().nonnegative(),
+    interviews: z.number().int().nonnegative(),
+    offers: z.number().int().nonnegative(),
+    repliedWithin3DaysPct: z.number().min(0).max(100).nullable(),
+  }),
+});
+export type AgentReferrerImpactMeResponse = z.infer<typeof agentReferrerImpactMeResponseSchema>;
+export type AgentReferrerImpactMeSummary = AgentReferrerImpactMeResponse["summary"];
