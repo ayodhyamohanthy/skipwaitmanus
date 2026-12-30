@@ -70,3 +70,4 @@ The 10 sites of `FLAGS-stale-comments-7` (D-3000000, PR #7256: `shared/askInvite
 ## Status
 
 - FLAGS-stale-comments-8: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `cfcf0ae083`.
+- FLAGS-stale-comments-8: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dd9e — 2026-12-31 — branch agent/queue/flags-stale-comments-8
