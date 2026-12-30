@@ -388,7 +388,7 @@ jobs:
             | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||""))}catch{process.stdout.write("")}})' || true)
           echo "live web target: ${live:-unreadable}"
           if [ -n "$live" ] && [ "$live" = "$TARGET_SHA" ]; then
-            echo "::notice::Deploy verdict: converged, nothing new - the live web already served $TARGET_SHA before this run, so nothing was published"
+            echo "::notice::Deploy verdict: converged, nothing new - nothing owed: the live web already carries $TARGET_SHA, so this run published nothing"
             {
               echo "### Nothing owed"
               echo "- live web: \`$live\`"
