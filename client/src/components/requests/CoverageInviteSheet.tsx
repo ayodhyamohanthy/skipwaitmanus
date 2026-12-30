@@ -4,6 +4,7 @@ import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
 import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
+import { trackClarityEvent } from "@/lib/clarity";
 import { SUPPLY_REWARD_RULES } from "@shared/supplyReward";
 
 export type CoverageInviteSheetProps = {
@@ -40,6 +41,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
       if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      trackClarityEvent("journey_coverage_invite_copied");
     } catch {
       setCopied(false);
       setError("Copy isn’t available here. The link is still visible above so you can select it.");
@@ -54,6 +56,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
         text: `Could you join SkipWait as a verified employee at ${companyName}? You choose whether to help anyone.`,
         url: link,
       });
+      trackClarityEvent("journey_coverage_invite_shared");
     } catch {
       // Native share cancellation is a user choice; the link remains available to copy.
     }
@@ -62,7 +65,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
-        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setCopied(false); setOpen(true); }}>Invite a colleague at {companyName}</GoalButton>
+        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setCopied(false); setOpen(true); trackClarityEvent("journey_coverage_invite_opened"); }}>Invite a colleague at {companyName}</GoalButton>
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
