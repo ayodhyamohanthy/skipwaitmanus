@@ -46,4 +46,4 @@
 
 ## Status
 
-- FIX-unit-explore-teardown-flake: registered by CEO review (D-085, D-515 stand-in) on 28 Dec 2026 on branch `docs/ceo-review-explore-warm-teardown-20261228`; row `todo`, no implementation yet.
+- FIX-unit-explore-teardown-flake: in progress — DeepSeek · 54b4 — 2026-12-30 — branch `agent/queue/fix-unit-explore-teardown-flake`; reproduced and fixing the fire-and-forget ask-drawer import in `client/src/pages/Explore.tsx`.
