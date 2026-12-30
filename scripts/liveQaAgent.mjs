@@ -57,6 +57,84 @@ export function decisionApproval(response, expectedStatus) {
   return approval;
 }
 
+const DECISION_CODE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const decisionReason = value => String(value)
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+  .replace(/https?:\/\/[^\s]+/gi, "[link]")
+  .replace(/swa_[0-9a-f]{64}/gi, "[redacted]")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, 120);
+
+/** QA-live-agent-seeker-approves: the ids in a fresh mine read that the baseline read did not hold. An older
+ * request dropping out of the list (expiry reconcile on read) never changes this count. */
+export function newRequestIds(rows, baselineIds) {
+  if (!Array.isArray(rows) || !(baselineIds instanceof Set)) return [];
+  return rows.filter(row => object(row) && positiveId(row.id) && !baselineIds.has(row.id)).map(row => row.id);
+}
+
+/**
+ * QA-live-agent-seeker-approves: a short redacted detail for a decision answer that is not the expected
+ * approval. It names the HTTP status and the server's code/error and never echoes any other body field
+ * (token, cookie, email, job link, note text or raw body dump). Null when decisionApproval accepts it.
+ */
+export function decisionFailure(response, expectedStatus = "approved") {
+  if (decisionApproval(response, expectedStatus)) return null;
+  const status = object(response) && Number.isInteger(response.status) ? response.status : null;
+  const label = status === null ? "no decision response" : `HTTP ${status}`;
+  if (status === 200) {
+    const approval = object(response.body) && object(response.body.approval) ? response.body.approval : null;
+    const state = approval && typeof approval.status === "string" && DECISION_CODE.test(approval.status) ? approval.status : "missing";
+    return `${label}, approval ${state}, expected ${expectedStatus}`;
+  }
+  const body = object(response) && object(response.body) ? response.body : null;
+  if (!body) return label;
+  const code = typeof body.code === "string" && DECISION_CODE.test(body.code) ? ` ${body.code}` : "";
+  const error = typeof body.error === "string" && body.error.trim() ? ` — ${decisionReason(body.error)}` : "";
+  return `${label}${code}${error}`;
+}
+
+/** QA-live-agent-seeker-approves: the bounded paid-spend consent the run saves on a grant it created. */
+export function sandboxSpendGrantSettings(maxReferralsPerGrant = 1) {
+  return {
+    settings: {
+      scopes: ["spend:referrals"],
+      allowPaidBalanceSpend: true,
+      maxReferralsPerGrant,
+      allowedBands: ["early", "mid", "senior", "executive"],
+      allowedPlanIds: [],
+    },
+  };
+}
+
+/** True only for a 200 payment-grant answer that enables bounded paid-referral spending. */
+export function paymentGrantEnabled(response) {
+  if (!object(response) || response.status !== 200 || !object(response.body) || !object(response.body.settings)) return false;
+  const settings = response.body.settings;
+  return Array.isArray(settings.scopes) && settings.scopes.includes("spend:referrals")
+    && settings.allowPaidBalanceSpend === true
+    && Number.isSafeInteger(settings.maxReferralsPerGrant) && settings.maxReferralsPerGrant > 0
+    && Array.isArray(settings.allowedBands) && settings.allowedBands.length > 0
+    && Array.isArray(settings.allowedPlanIds) && settings.allowedPlanIds.length === 0;
+}
+
+/** QA-live-agent-seeker-approves: a short redacted reason a REST send-request stayed pending or failed. */
+export function autoSendFailure(response) {
+  const status = object(response) && Number.isInteger(response.status) ? response.status : null;
+  const label = status === null ? "no response" : `HTTP ${status}`;
+  const body = object(response) && object(response.body) ? response.body : null;
+  const request = body && object(body.request) ? body.request : null;
+  if (status === 201 && request) {
+    const state = typeof request.status === "string" && DECISION_CODE.test(request.status) ? request.status : "missing";
+    const note = typeof request.note === "string" && request.note.trim() ? ` — ${decisionReason(request.note)}` : "";
+    return `${label}, ${state}${note}`;
+  }
+  if (!body) return label;
+  const code = typeof body.code === "string" && DECISION_CODE.test(body.code) ? ` ${body.code}` : "";
+  const error = typeof body.error === "string" && body.error.trim() ? ` — ${decisionReason(body.error)}` : "";
+  return `${label}${code}${error}`;
+}
+
 /** A 201 auto-send request response: approved immediately with one new request id. */
 export function autoSendRequest(response) {
   if (!object(response) || response.status !== 201 || !object(response.body) || !object(response.body.request)) return null;

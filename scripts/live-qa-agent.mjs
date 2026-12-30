@@ -22,9 +22,10 @@ import {
 } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
-  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
+  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest,
+  createdDraft, createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload,
+  newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool, resumeAutofillAuditProblem,
+  resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const TIMEOUT = 30_000;
@@ -171,6 +172,25 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     if (id === null) throw new Error(`PDF upload answered ${reply.status}`);
     return id;
   };
+  // QA-live-agent-seeker-approves (AGENT-PAY, D-443/D-475): with AGENT_PAYMENT_GRANTS_ENABLED live, every
+  // agent send spends under the person's saved payment grant (server/agentSendApproval.ts admits the spend
+  // through admitAgentPaidSpendTx). The seeker saves a bounded consent on the grant this run created through
+  // their own /agents route: one referral, any band, no checkout preparation. A 404 from that route means the
+  // payment-grant feature is off in this deployment, so no budget is needed or asked for.
+  const ensureSandboxSpendGrant = async (grantId, stepName) => {
+    const read = await api(seekerCtx, "GET", `/api/seeker/agents/${grantId}/payment-grant`);
+    if (read.status === 404 && read.body?.code === undefined) {
+      requireStep(stepName, true, "payment-grant route off; no paid-spend budget needed");
+      return;
+    }
+    if (read.status !== 200) {
+      requireStep(stepName, false, `read HTTP ${read.status}${read.body?.code ? ` ${read.body.code}` : ""}`);
+      return;
+    }
+    const saved = await api(seekerCtx, "POST", `/api/seeker/agents/${grantId}/payment-grant`, sandboxSpendGrantSettings(1));
+    const enabled = paymentGrantEnabled(saved);
+    requireStep(stepName, enabled, enabled ? "spend:referrals cap 1 referral, all bands" : `save HTTP ${saved.status}${saved.body?.code ? ` ${saved.body.code}` : ""}`);
+  };
   const refreshApproval = async approvalId => {
     const reply = await api(seekerCtx, "GET", "/api/assistants/approvals");
     if (reply.status !== 200 || !Array.isArray(reply.body?.approvals)) throw new Error(`approvals answered ${reply.status}`);
@@ -316,9 +336,11 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     state.createdApprovalIds.add(approvalId1);
     const mineAfterPropose = await mine();
     const ledgerAfterPropose = await ledger();
-    requireStep("proposal-spends-nothing", mineAfterPropose.length === mineBefore.length && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
+    const proposedIds = newRequestIds(mineAfterPropose, state.baselineIds);
+    requireStep("proposal-spends-nothing", proposedIds.length === 0 && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, new ${proposedIds.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
     const pending1 = await refreshApproval(approvalId1);
     requireStep("approval-queue", pending1?.status === "pending" && pending1?.grantId === oauthGrantId && pending1?.provider === "mcp", `status ${pending1?.status ?? "missing"}, provider ${pending1?.provider ?? "?"}`);
+    await ensureSandboxSpendGrant(oauthGrantId, "payment-grant-approval");
 
     // 3) Seeker approves at /approve (both viewport captures, then the real UI click).
     for (const viewport of VIEWPORTS) {
@@ -335,8 +357,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const decision1Promise = approvePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId1}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
     await card1.getByRole("button", { name: "Send referral", exact: true }).click();
     const decision1Response = await decision1Promise;
-    const decision1 = decisionApproval({ status: decision1Response.status(), body: await safeJson(decision1Response) }, "approved");
-    requireStep("seeker-approves", Boolean(decision1?.requestId), `HTTP ${decision1Response.status()}, approval ${decision1?.id ?? "?"}`);
+    const decision1Payload = { status: decision1Response.status(), body: await safeJson(decision1Response) };
+    const decision1 = decisionApproval(decision1Payload, "approved");
+    requireStep("seeker-approves", Boolean(decision1?.requestId), decision1?.requestId ? `HTTP ${decision1Payload.status}, approval ${decision1.id}` : decisionFailure(decision1Payload));
     const request1 = decision1.requestId;
     state.createdRequestIds.add(request1);
     summary.approvals.mcp = approvalId1;
@@ -345,7 +368,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await approvePage.close();
 
     const mineAfterApprove = await mine();
-    requireStep("request-created", mineAfterApprove.some(row => row.id === request1) && mineAfterApprove.length === mineBefore.length + 1, `request ${request1} present`);
+    const createdIds = newRequestIds(mineAfterApprove, state.baselineIds);
+    requireStep("request-created", createdIds.length === 1 && createdIds[0] === request1, `new requests [${createdIds.join(",")}], expected [${request1}]`);
     const preview1 = await api(referrerCtx, "GET", `/api/company-referrals/${request1}/preview`);
     const labelProblem1 = assistantLabelProblem(preview1.body);
     requireStep("assistant-origin", preview1.status === 200 && labelProblem1 === null, `preview HTTP ${preview1.status}${labelProblem1 ? `; ${labelProblem1}` : "; sentViaAssistant true"}`);
@@ -386,12 +410,14 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const declineResponsePromise = declinePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId2}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
     await card2.getByRole("button", { name: "Decline", exact: true }).click();
     const declineResponse = await declineResponsePromise;
-    const declined = decisionApproval({ status: declineResponse.status(), body: await safeJson(declineResponse) }, "declined");
-    requireStep("seeker-declines", Boolean(declined), `HTTP ${declineResponse.status()}`);
+    const declinePayload = { status: declineResponse.status(), body: await safeJson(declineResponse) };
+    const declined = decisionApproval(declinePayload, "declined");
+    requireStep("seeker-declines", Boolean(declined), declined ? `HTTP ${declinePayload.status}, approval ${declined.id}` : decisionFailure(declinePayload, "declined"));
     await declinePage.close();
     const mineAfterDecline = await mine();
     const ledgerAfterDecline = await ledger();
-    requireStep("decline-no-side-effect", mineAfterDecline.length === mineBefore.length + 1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
+    const createdIdsAfterDecline = newRequestIds(mineAfterDecline, state.baselineIds);
+    requireStep("decline-no-side-effect", createdIdsAfterDecline.length === 1 && createdIdsAfterDecline[0] === request1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, new [${createdIdsAfterDecline.join(",")}], expected [${request1}], ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
     summary.approvals.declined = approvalId2;
 
     // 6) Revoke mid-flight: a pending REST send request is refused at /approve after the grant is revoked.
@@ -405,7 +431,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("draft-revoke", Boolean(revokeDraft), `HTTP ${revokeDraftRes.status}`);
     const revokeSendRes = await agentRequest(revokeGrant.key, `/api/agent/v1/drafts/${revokeDraft.id}/send-request`, { method: "POST", data: {} });
     const revokeSend = pendingSendRequest(revokeSendRes);
-    requireStep("send-request-revoke", Boolean(revokeSend), `HTTP ${revokeSendRes.status}`);
+    requireStep("send-request-revoke", Boolean(revokeSend), revokeSend ? `approval ${revokeSend.approvalId}` : autoSendFailure(revokeSendRes));
     const approvalId3 = revokeSend.approvalId;
     state.createdApprovalIds.add(approvalId3);
     const revokePage = await seekerCtx.newPage();
@@ -458,6 +484,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("grant-auto-create", Boolean(autoGrant), `HTTP ${autoGrantRes.status}`);
     const autoGrantId = autoGrant.grantId;
     state.createdGrantIds.add(autoGrantId);
+    await ensureSandboxSpendGrant(autoGrantId, "payment-grant-auto");
     const autoPage = await seekerCtx.newPage();
     await autoPage.setViewportSize({ width: 1280, height: 900 });
     await autoPage.goto(`${ORIGIN}/agents`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
@@ -484,7 +511,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("auto-draft", Boolean(autoDraft), `HTTP ${autoDraftRes.status}`);
     const autoSendRes = await agentRequest(autoGrant.key, `/api/agent/v1/drafts/${autoDraft.id}/send-request`, { method: "POST", data: {} });
     const autoSent = autoSendRequest(autoSendRes);
-    requireStep("auto-send", Boolean(autoSent), autoSent ? `request ${autoSent.requestId}` : `HTTP ${autoSendRes.status}`);
+    requireStep("auto-send", Boolean(autoSent), autoSent ? `request ${autoSent.requestId}` : autoSendFailure(autoSendRes));
     const request2 = autoSent.requestId;
     state.createdRequestIds.add(request2);
     state.createdApprovalIds.add(autoSent.approvalId);

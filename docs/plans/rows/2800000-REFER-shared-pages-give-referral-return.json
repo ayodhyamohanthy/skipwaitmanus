@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-shared-pages-give-referral-return.md",
   "tier": 2,
   "lane": "refer-shared-pages-give-referral-return",
-  "branch": "agent/queue/refer-shared-pages-give-referral-return",
+  "branch": "agent/queue/refer-shared-pages-give-referral-return-20261231",
   "status": "todo",
   "syncedTo": "D-2800000",
   "dependsOn": [],
@@ -15,6 +15,8 @@
     "client/src/lib/referrerSignIn.test.ts",
     "client/src/components/AppShell.tsx",
     "client/src/components/appShell.test.tsx",
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/goal/goalAppShell.giveReferral.test.tsx",
     "docs/plans/REFER-shared-pages-give-referral-return.md",
     "docs/plans/rows/2800000-REFER-shared-pages-give-referral-return.json"
   ],

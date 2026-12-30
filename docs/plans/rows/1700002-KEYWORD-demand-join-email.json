@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "keyword-demand-join-email",
   "branch": "agent/queue/keyword-demand-join-email",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1700000",
   "dependsOn": [],
   "epic": "ROADMAP",

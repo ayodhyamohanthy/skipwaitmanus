@@ -13,6 +13,7 @@ import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/Goal
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
@@ -274,10 +275,11 @@ export function AskDrawer(props: AskDrawerProps) {
         <div className="contents" onKeyDown={onKeyDown}>
           <div className="grid gap-2">
             {company ? <GoalVerifiedMark>{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-            {company?.referrerPresence === "none" ? (
+            {company && company.referrerPresence === "none" ? (
               <>
                 <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
                 <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={company.referrerPresence} />
               </>
             ) : null}
             <p className="text-pretty text-g-meta text-g-ink-2">{props.contact ? "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>

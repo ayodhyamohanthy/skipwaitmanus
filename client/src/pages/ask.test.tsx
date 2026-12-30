@@ -22,6 +22,7 @@ import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { computeOpportunityRulesVersion } from "@shared/opportunityAskRules";
+import { companyReferralDemandMessage } from "@shared/companyReferralDemand";
 
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
@@ -659,6 +660,36 @@ describe("Ask composer presence (D-832)", () => {
     await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
     expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
     expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+});
+
+describe("Ask composer refer-me-here control (D-1700000)", () => {
+  it("mounts the one-tap control when the company has no verified referrer and posts the ask source", async () => {
+    const fetchMock = stub({ company: { ...company("wipro"), referrerPresence: "none" } });
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input) === "/api/company-referral-demand" && init?.method === "POST") {
+        return json(200, { companySlug: "wipro", alreadySaved: false, message: companyReferralDemandMessage("Wipro") });
+      }
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("ask-waiting-explainer")).toBeTruthy();
+    const button = await screen.findByRole("button", { name: "Refer me here" });
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByTestId("company-refer-me-here-message").textContent).toBe(companyReferralDemandMessage("Wipro")));
+    const calls = fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/company-referral-demand" && (init as RequestInit | undefined)?.method === "POST");
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String((calls[0][1] as RequestInit).body))).toEqual({ companySlug: "wipro", companyName: "Wipro", source: "ask" });
+  });
+
+  it("shows no refer-me-here control when the company has a verified referrer", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "present" } });
+    renderPage();
+    fillLink();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Refer me here" })).toBeNull();
   });
 });
 
