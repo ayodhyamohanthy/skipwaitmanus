@@ -29,6 +29,7 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
+import { applyE2eServerTimeouts } from "./httpServerTimeouts";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerDbDocumentRoute, registerStorageProxy } from "./storageProxy";
 import { dbStorageGet, dbStoragePut } from "../storageDb";
@@ -232,6 +233,7 @@ async function startServer() {
   validateBillingEnvironment();
   const app = express();
   const server = createServer(app);
+  applyE2eServerTimeouts(server);
   // Boot-time schema auto-reconcile: the running server owns its DATABASE_URL,
   // so it heals missing columns itself. Fire-and-forget — a slow or unreachable
   // DB must never delay or crash boot; /api/health reports the flag as-is.
