@@ -81,7 +81,7 @@ export default function GoalAdminFlowHealth() {
   const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   const reach = useReachReport();
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
-  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
   const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
