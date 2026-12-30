@@ -366,7 +366,10 @@ describe("agent referrer save auth refusals (D-443 (2), D-5100000)", () => {
 
   it("answers 429 with the plain rate sentence once the grant's hourly call cap is spent", async () => {
     const app = makeApp();
-    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postSave(app.app)).status).toBe(200);
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) {
+      const res = await postSave(app.app);
+      expect(res.status, `i=${i} body=${JSON.stringify(res.body)}`).toBe(200);
+    }
     const over = await postSave(app.app);
     expect(over.status).toBe(429);
     expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
