@@ -11,7 +11,7 @@ import { containerStartingRetries } from "../src/containerRecovery";
  * the probe still costs one round trip. `maxConnections` is the ceiling, `maxUsedConnections` a high-water mark since
  * the server started, so a cached read cannot hide a burst that has already happened.
  */
-export type DbProbeFacts={maxConnections?:number|null;threadsConnected?:number|null;maxUsedConnections?:number|null};
+export type DbProbeFacts={maxConnections?:number|string|null;threadsConnected?:number|string|null;maxUsedConnections?:number|string|null};
 /** A connection number the database reported as a string, or null when it reported none. */
 function numOrNull(value:unknown):number|null{const n=typeof value==="string"?Number(value):typeof value==="number"?value:NaN;return Number.isFinite(n)?n:null}
 
