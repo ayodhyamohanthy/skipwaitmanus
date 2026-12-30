@@ -941,12 +941,26 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           );
 
           // The scroll lock: try to move the background and see whether it moves.
+          // ASK-scroll-probe-instant (30 Dec 2026): `html { scroll-behavior: smooth }` (client/src/index.css:30 and
+          // shared/criticalBaseCss.ts:15) makes window.scrollTo start an animation and return, so a synchronous read
+          // measures the first frame and a page with no lock at all reads exactly like a locked one. The probe asks
+          // for an instant scroll, and where the position still has not moved it tries scrollBy as a second,
+          // independent attempt before anything is called locked. What it measures is unchanged: the position must
+          // actually change.
           const lockedState = await page.evaluate(() => {
             const before = window.scrollY;
-            window.scrollTo(0, 600);
+            window.scrollTo({ top: 600, behavior: "instant" as ScrollBehavior });
+            const after = window.scrollY;
+            let afterScrollBy = after;
+            if (after === before) {
+              window.scrollBy({ top: 120, behavior: "instant" as ScrollBehavior });
+              afterScrollBy = window.scrollY;
+            }
             return {
               before,
-              after: window.scrollY,
+              after,
+              afterScrollBy,
+              scrollBehaviour: getComputedStyle(document.documentElement).scrollBehavior,
               bodyOverflow: getComputedStyle(document.body).overflow,
               htmlOverflow: getComputedStyle(document.documentElement).overflow,
               locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
@@ -954,6 +968,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           });
           measured.taken.push(
             { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
+            { name: "jobs-filters.scroll_open_after_scroll_by", value: lockedState.afterScrollBy },
+            { name: "jobs-filters.scroll_behavior", value: lockedState.scrollBehaviour },
             { name: "jobs-filters.scroll_lock_body_overflow", value: lockedState.bodyOverflow },
             { name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" },
           );
@@ -1004,14 +1020,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             const before = window.scrollY;
             const scrollerBefore = scroller?.scrollTop ?? null;
             const scrollingElementBefore = scrollingElement?.scrollTop ?? 0;
-            window.scrollTo(0, 600);
-            scroller?.scrollTo?.({ top: 600 });
-            const moved = window.scrollY > before
+            // ASK-scroll-probe-instant (30 Dec 2026): instant, not animated. `html { scroll-behavior: smooth }`
+            // makes a plain scrollTo animate, so the synchronous read below sees the first frame and cannot tell a
+            // page that is free from one that is held. The assertion is unchanged: the position has to move.
+            const scrollBehaviour = getComputedStyle(document.documentElement).scrollBehavior;
+            window.scrollTo({ top: 600, behavior: "instant" as ScrollBehavior });
+            scroller?.scrollTo?.({ top: 600, behavior: "instant" as ScrollBehavior });
+            let moved = window.scrollY > before
               || (scroller ? scroller.scrollTop > (scrollerBefore ?? 0) : false)
               || (scrollingElement ? scrollingElement.scrollTop > scrollingElementBefore : false);
+            // Second, independent attempt when the first moved nothing: scrollBy goes through a different path in
+            // every engine, so one device run says whether a real lock exists instead of needing a third.
+            let afterScrollBy = { window: window.scrollY, scroller: scroller?.scrollTop ?? null, scrollingElement: scrollingElement?.scrollTop ?? 0 };
+            if (!moved) {
+              window.scrollBy({ top: 120, behavior: "instant" as ScrollBehavior });
+              afterScrollBy = { window: window.scrollY, scroller: scroller?.scrollTop ?? null, scrollingElement: scrollingElement?.scrollTop ?? 0 };
+              moved = afterScrollBy.window > before
+                || (scroller ? (afterScrollBy.scroller ?? 0) > (scrollerBefore ?? 0) : false)
+                || (scrollingElement ? afterScrollBy.scrollingElement > scrollingElementBefore : false);
+            }
             const scrollerAfter = scroller?.scrollTop ?? null;
             const scrollingElementAfter = scrollingElement?.scrollTop ?? 0;
-            window.scrollTo(0, before);
+            window.scrollTo({ top: before, behavior: "instant" as ScrollBehavior });
             // Which mechanism is still holding the page, when it is: overflow or position on body or html, a class or an
             // inline style left behind, or a full-viewport fixed layer. Three common mechanisms, three different fixes,
             // so the reading names one instead of saying only that the page would not move.
@@ -1026,6 +1056,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
               focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
               scrollMoved: moved > 0,
+              scrollBehaviour,
+              afterScrollBy: `window=${afterScrollBy.window} scroller=${afterScrollBy.scroller ?? "null"} scrollingElement=${afterScrollBy.scrollingElement}`,
               bodyOverflow: body.overflow,
               bodyPosition: body.position,
               bodyTouchAction: body.touchAction,
