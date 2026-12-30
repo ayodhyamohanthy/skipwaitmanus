@@ -48,3 +48,4 @@
 
 
 - EXPLORE-claim-row-separator: verification re-sync — Kimi k3.1 pro · 6381 — 2026-12-30 — PR #6994 merged as `188239bef`; main `client/src/pages/ExploreCompany.tsx:325` carries `max-gdesk:hidden` on the separator span and `companyTouchTargets.test.tsx` pins it; live web still serves `5d2525f44f9dd5716166c449b6a430e77be0f814` (meta git-commit on `/explore/cloudflare`, before `188239bef`), so the live acceptance legs at 390x844, 320x568 and 1280x900 (and BrowserStack) are unverified; row stays `todo` on fresh carrier `agent/queue/explore-claim-row-separator-20261230`.
+- EXPLORE-claim-row-separator: in progress — DeepSeek V4.1 Flash · f4f0 — 2026-12-30 — branch `agent/queue/explore-claim-row-separator-20261230` — verification re-sync of the merged `max-gdesk:hidden` fix; re-checking local suites and waiting for live web/API to include `188239bef` before the live readback.
