@@ -52,3 +52,4 @@
 ## Status
 
 - KEYWORD-demand-join-email: todo — registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main `e95d853997`.
+- KEYWORD-demand-join-email: in progress — DeepSeek V4.1 Flash · 1cfc — 2026-12-30 — branch agent/queue/keyword-demand-join-email
