@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-preview: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `fe196585725b28e740c258754b92786c148d5ff2`.
+- AGENT-ACT-referrer-preview: in progress — DeepSeek · 6eda — 2026-12-30 — branch agent/queue/agent-act-referrer-preview
