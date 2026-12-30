@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-skippy-ask-words",
   "branch": "agent/queue/copy-skippy-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-910000",
   "dependsOn": [],
   "epic": "ROADMAP",
