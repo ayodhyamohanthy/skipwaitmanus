@@ -423,10 +423,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
-        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}$`));
         await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("App Shell Candidate", { exact: true })).toBeVisible();
         // The conversation draws its own back link; the shell adds no second arrow.
-        const ownBack = referrerPage.getByRole("link", { name: /^(All requests|Inbox)$/ }).first();
+        const ownBack = referrerPage.getByRole("link", { name: /^(Referral queue|Inbox)$/ }).first();
         await expect(ownBack).toBeVisible();
         await expect(topBack(referrerPage)).toHaveCount(0);
         await phoneScreen(referrerPage, info, `referrer-conversation-${viewport.width}`, [ownBack]);
