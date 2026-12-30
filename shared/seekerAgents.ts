@@ -1498,6 +1498,20 @@ export const AGENT_ERROR = {
   conversationUnavailable: "Private conversations are not available yet",
   conversationBlocked: "This private conversation isn't available",
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): sending the optional interview prep note needs the `send` scope. */
+  prepNoteScope: "This agent cannot send messages",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the grant owner has no verified work email. */
+  prepNoteUnverified: "Verify your work email to use an interview prep note",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the neutral 404 for a malformed, blocked or unavailable request. */
+  prepNoteNotAvailable: "This private prep note is not available.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): a body that fails the strict prep-note schema. */
+  prepNoteInvalid: "Check the prep note and confirm it contains no confidential material.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): a different note was already sent for this acceptance. */
+  prepNoteAlreadySent: "A prep note was already sent. Open the private conversation to read it.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the shared 30-messages-per-hour sender cap as the person's card. */
+  prepNoteRateLimited: "You're sending messages too quickly. Try again later.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the prep-note store or its dependency is unavailable. */
+  prepNoteUnavailable: "We could not confirm this prep note. Retry the same note; it will not be sent twice.",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
   /** D-443 (2), D-734 (AGENT-ACT-company-alerts): adding, pausing or removing watched-company alerts needs the grant's `draft` scope. */
