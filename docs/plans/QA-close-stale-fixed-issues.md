@@ -1,6 +1,6 @@
 # QA-close-stale-fixed-issues: verify on live/main and close four fixed-but-open issues (#3464, #3465, #3466, #5029)
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-19000000.md) · row `docs/plans/rows/19000000-QA-close-stale-fixed-issues.json` · branch `agent/queue/qa-close-stale-fixed-issues`.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-25000000.md) · row `docs/plans/rows/25000000-QA-close-stale-fixed-issues.json` · branch `agent/queue/qa-close-stale-fixed-issues`.
 
 | Field | Value |
 |---|---|
@@ -9,11 +9,11 @@
 | Depends on | none |
 | Tracked issues | #3464, #3465, #3466, #5029 |
 | Out of scope | #6790/#6791 (D-409 auto-close), #5774, #2935/#2914 (covered rows), open PR #5196 |
-| Checked | main `eecce05d7f`, live web/API `f4a874f03c`, D-19000000 |
+| Checked | main `eecce05d7f`, live web/API `f4a874f03c`, D-25000000 |
 
 ## Why
 
-The open `bug`-labelled issues are each already covered (see D-19000000 (1)); no `incident` issue is open. A separate audit of the other open issues found four that are fixed on main or live yet still open, with no row or packet covering their closure: #3464 (the landing's create-account door), #3465 (the daily money check's demo-wallet and informational coverage lines), #3466 (the flow-health no-transition window and sandbox exclusion) and #5029 (the phone consent notice). Three old branches (`landing-signup-door`, `money-check-housekeeping`, `baseline-no-transition-window`) still sit on origin for three of them.
+The open `bug`-labelled issues are each already covered (see D-25000000 (1)); no `incident` issue is open. A separate audit of the other open issues found four that are fixed on main or live yet still open, with no row or packet covering their closure: #3464 (the landing's create-account door), #3465 (the daily money check's demo-wallet and informational coverage lines), #3466 (the flow-health no-transition window and sandbox exclusion) and #5029 (the phone consent notice). Three old branches (`landing-signup-door`, `money-check-housekeeping`, `baseline-no-transition-window`) still sit on origin for three of them.
 
 The bug and issue list is what the picker, the owner and the audits read: a fixed-but-unclosed issue reads the same as a live regression.
 
@@ -30,13 +30,13 @@ Evidence checked on main `eecce05d7f`, 31 Dec 2026 (all four issues OPEN; no `do
 
 ## What to do (`owns`)
 
-`docs/qa/stale-fixed-issues-verification.md`, `docs/plans/QA-close-stale-fixed-issues.md` and `docs/plans/rows/19000000-QA-close-stale-fixed-issues.json`.
+`docs/qa/stale-fixed-issues-verification.md`, `docs/plans/QA-close-stale-fixed-issues.md` and `docs/plans/rows/25000000-QA-close-stale-fixed-issues.json`.
 
 1. **For each of the four issues**: run the issue's own check on the live canonical release (skipwait.me and its live API) or on the main tree where the check is server-only (the daily money check, the flow baseline), record the URL/command, measured result, live release SHA or main commit, date and fixing PR/commit in `docs/qa/stale-fixed-issues-verification.md`.
 2. Close each verified-fixed issue with one comment naming the live release SHA (or main commit), the measured check and the fixing commit; one comment per issue.
 3. Leave any issue that still reproduces open with the exact failing check and report `blocked`, so a fix row can be registered; never close an issue on code reading alone where a live check was possible.
 4. Do not touch #6790/#6791 (D-409 auto-close), #5774, #2935/#2914, open PR #5196 or the three stale branches; name them as out of scope in the record.
-5. **`docs/plans/QA-close-stale-fixed-issues.md`** and its row file **`docs/plans/rows/19000000-QA-close-stale-fixed-issues.json`** — Status line and row state only.
+5. **`docs/plans/QA-close-stale-fixed-issues.md`** and its row file **`docs/plans/rows/25000000-QA-close-stale-fixed-issues.json`** — Status line and row state only.
 
 No code, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change. Docs-only; required CI.
 
@@ -53,7 +53,7 @@ No code, schema, migration, route, switch, environment key, dependency, price, m
 
 ## Sources
 
-- Issues #3464, #3465, #3466, #5029; main `eecce05d7f`; live web/API `f4a874f03c`; hydrated Playwright reads of `https://skipwait.me/` at 390x844 and 1280x800 on 31 Dec 2026; `shared/landingContent.ts:312`, `client/src/pages/goal/home/GlobalLandingHero.tsx:103`, `server/dailyMoneyCheck.ts:1296,1352,1542,1554`, `server/scheduledJobRunner.ts:21-22`, `server/flowBaselineSource.ts:35-38,46-47`; decision D-19000000; D-409, D-633, D-707, D-9000, D-153, D-437, D-434, D-200, D-085, D-515.
+- Issues #3464, #3465, #3466, #5029; main `eecce05d7f`; live web/API `f4a874f03c`; hydrated Playwright reads of `https://skipwait.me/` at 390x844 and 1280x800 on 31 Dec 2026; `shared/landingContent.ts:312`, `client/src/pages/goal/home/GlobalLandingHero.tsx:103`, `server/dailyMoneyCheck.ts:1296,1352,1542,1554`, `server/scheduledJobRunner.ts:21-22`, `server/flowBaselineSource.ts:35-38,46-47`; decision D-25000000; D-409, D-633, D-707, D-9000, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
