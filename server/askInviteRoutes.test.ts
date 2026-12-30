@@ -237,3 +237,32 @@ describe("D-090 authenticated claim route", () => {
     expect(response.headers["cache-control"]).toContain("no-store");
   });
 });
+
+describe("COPY-server-ask-words (D-32000): invite routes use referral-request wording", () => {
+  it("answers 400 Invalid referral request reference for a non-numeric request id on create and revoke", async () => {
+    vi.stubEnv("BYOR_LINK_ENABLED", "true");
+    const { app } = setup();
+    for (const path of ["/api/company-referrals/not-a-number/invite-link", "/api/company-referrals/not-a-number/invite-link/revoke"]) {
+      const response = await request(app).post(path).set("x-test-user", "7");
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: "Invalid referral request reference" });
+    }
+  });
+
+  it("answers 401 Sign in to claim this referral request before identity", async () => {
+    vi.stubEnv("BYOR_LINK_ENABLED", "true");
+    const { app, claimAskInvite } = setup();
+    const response = await request(app).post(`/api/ask-invites/${TOKEN}/claim`);
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Sign in to claim this referral request" });
+    expect(claimAskInvite).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 We could not claim that referral request when the claim fails unexpectedly", async () => {
+    vi.stubEnv("BYOR_LINK_ENABLED", "true");
+    const { app } = setup({ claimAskInvite: vi.fn(async () => { throw new Error("boom"); }) });
+    const response = await request(app).post(`/api/ask-invites/${TOKEN}/claim`).set("x-test-user", "9");
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: "We could not claim that referral request" });
+  });
+});

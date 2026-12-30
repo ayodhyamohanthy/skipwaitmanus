@@ -1,0 +1,31 @@
+{
+  "id": "JOBS-sitemap-split",
+  "title": "Jobs sitemap full at the 50,000-URL cap while the catalog is larger: live /api/jobs/results total 51,778 (updatedAt 2026-12-29T20:01:24Z) vs /sitemap-jobs.xml 50,000 <loc> entries reporting live: jobs=50000 (ok); last loc /jobs/680613-sr-associate-f-a-i2c-5b while offset=50000 starts at job 680612 (Genpact, live page /jobs/680612-specialist-f-a-r2r-4a), so the 1,778 oldest open roles are silently absent; JOB_SITEMAP_MAX_URLS = 50_000 (server/jobExplorerStore.ts:43) caps sitemapPage (:1344) and listStoreJobsSitemap (server/sitemapRoutes.ts:181), and docs/plans/SEARCH-job-pages.md:75-78 already warned it needs splitting before 50,000 — split the jobs sitemap across child files under /sitemap.xml, report a capped state honestly, and pin it with red-first tests (D-60000, D-545, D-598, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-60000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/JOBS-sitemap-split.md",
+  "lane": "jobs-sitemap-split",
+  "branch": "agent/queue/jobs-sitemap-split-20261230",
+  "owns": [
+    "shared/sitemapChildren.ts",
+    "shared/sitemapChildProxy.ts",
+    "functions/sitemap.xml.ts",
+    "functions/sitemap-jobs.xml.ts",
+    "server/sitemapRoutes.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerRoutes.ts",
+    "scripts/sitemapChildren.test.ts",
+    "server/sitemapRoutes.test.ts",
+    "server/sitemapCoverage.test.ts",
+    "shared/sitemapIndex.test.ts",
+    "shared/sitemap.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "docs/plans/JOBS-sitemap-split.md",
+    "docs/plans/rows/60000-JOBS-sitemap-split.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — search and crawl coverage), 30 Dec 2026, origin/main 3fa2638399; live web e9905f70c7, live API 34cca4dc at the read. Evidence: docs/plans/SEARCH-job-pages.md:75-78 Watch line says the jobs sitemap file holds 44,982 of the 50,000 URLs one file may list, JOB_SITEMAP_MAX_URLS caps it there, the store lists ids newest first, past 50,000 open roles the oldest are left out without notice, and before the catalog reaches that the jobs sitemap needs to split into several files under the index; docs/qa/measurement-distribution-channels-markets.md:31 records 2026-12-25: 50,000 cap while the catalog holds 51,557 jobs. Code: server/jobExplorerStore.ts:41-43 JOB_SITEMAP_PAGE_SIZE=10_000 and JOB_SITEMAP_MAX_URLS=50_000; sitemapPage :1335-1356 total=Math.min(totals[0].total, JOB_SITEMAP_MAX_URLS) :1344, ORDER BY publishedAt IS NULL ASC, publishedAt DESC, id DESC :1349; listStoreJobsSitemap server/sitemapRoutes.ts:177-199 total capped :181, note ok :196, jobs handler writes comment live: jobs=... :270-272; shared/sitemapChildren.ts:8 SITEMAP_CHILD_PATHS = [/sitemap-pages.xml, /sitemap-jobs.xml], read by functions/sitemap.xml.ts:6,17, server/sitemapRoutes.ts:24,260,278-281, shared/sitemapChildProxy.ts:22; scripts/sitemapChildren.test.ts pins one Pages Function functions/<child>.ts per child and the index listing exactly sitemapChildLocations; GET /api/jobs/sitemap?page=N server/jobExplorerRoutes.ts:104-110 serves the same capped pages, page 0..100. Live 30 Dec 2026 ~03:35 IST: GET /api/jobs/results?offset=0 total 51778 updatedAt 2026-12-29T20:01:24Z (/jobs page shows 51,797 across all locations from a newer snapshot); GET /sitemap-jobs.xml 200 9,955,794 bytes 50,000 loc, comment live: jobs=50000 (ok), first loc /jobs/859956-enterprise-account-executive, last loc /jobs/680613-sr-associate-f-a-i2c-5b; GET /api/jobs/results?offset=50000 returns 50 jobs starting id 680612 Specialist - F&A - R2R 4A, Genpact, companySlug genpact, referrerPresence none, running 680612..679330; sitemap holds /680613 but no /680612; /api/jobs/680612/description 200 and /jobs/680612 301 /jobs/680612-specialist-f-a-r2r-4a (200 on retry). Gap 1,778 of 51,778 (3.4%) open roles not in the sitemap, growing by one per posting because of the newest-first order, while the note says ok. Not covered: no row, packet or decision covers the jobs sitemap cap or split (docs/plans/rows, docs/decisions, open PR changed files checked 30 Dec 2026); only mentions are the SEARCH-job-pages Watch line and the 25 Dec QA measurement row; only open PR touching a sitemap file is #6780 (server/jobSources/sitemapJobs.ts, a source feed, not the public sitemap); no JOBS-sitemap* row exists. Fix per packet docs/plans/JOBS-sitemap-split.md: keep /sitemap-jobs.xml as the first page, add further job child files (each <=50,000 URLs, within 50MB) listed through SITEMAP_CHILD_PATHS/sitemapChildLocations with an edge handler for every child the index names and container routes from the same shared list through proxySitemapChild (builder chooses explicit functions/sitemap-jobs-2.xml.ts-style handlers or one dynamic handler that Pages Functions actually answers); lift the 50,000 read cap to a per-file cap so sitemapPage/listStoreJobsSitemap page the true eligible total (each eligible job in exactly one child, none missing), keep /api/jobs/sitemap page range bounded and documented, and never note ok when eligible > listed; red-first pins in scripts/sitemapChildren.test.ts, server/sitemapRoutes.test.ts, shared/sitemapIndex.test.ts, server/sitemapCoverage.test.ts, server/jobExplorerRoutes.test.ts; no change to job eligibility, job page URLs/markup, robots.txt, company sitemap, job search API shape, copy, routes, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking order. Packet docs/plans/JOBS-sitemap-split.md."
+}

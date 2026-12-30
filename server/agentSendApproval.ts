@@ -49,7 +49,7 @@ export type AgentSendApprovalDeps = {
   listResumes: typeof listMyUnattachedResumes;
   decidePlain: typeof decideAssistantApproval;
   now: () => number;
-  /** AGENT-PAY-backend (D-443, D-475): off until the release switch; overridable in tests. */
+  /** AGENT-PAY-backend (D-443, D-475): reads AGENT_PAYMENT_GRANTS_ENABLED ("true" in wrangler.jsonc); overridable in tests. */
   agentPaymentsEnabled?: () => boolean;
   /** Fresh exact allocation for an agent spend under banded sales; null when quoting is unavailable. */
   quotePaidSpend?: (userId: number, targetRoleUrl: string) => Promise<AcceptedAskCost | null>;

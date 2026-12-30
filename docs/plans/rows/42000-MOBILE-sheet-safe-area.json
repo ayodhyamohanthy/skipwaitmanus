@@ -1,0 +1,25 @@
+{
+  "id": "MOBILE-sheet-safe-area",
+  "title": "Six bottom-anchored phone sheets pad their bottom edge by a fixed 20px and never read env(safe-area-inset-bottom) (GoalSheet.tsx:17 pb-5, GoalDrawer.tsx:58,63 phone footer pb-5, profileParts.tsx:103 GoalDialog pb-5, AskInviteSheet.tsx:124,133, CoverageInviteSheet.tsx:68,77 and RequestShareSheet.tsx:168,176 inner body px-5 py-5) while sibling sheets pad by the inset, so on a notched phone the home indicator overlaps the bottom 14px of the last control — pad each sheet with max(1.25rem, env(safe-area-inset-bottom)) and add red-first pins (D-42000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-42000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/MOBILE-sheet-safe-area.md",
+  "lane": "mobile-sheet-safe-area",
+  "branch": "agent/queue/mobile-sheet-safe-area-20261230",
+  "owns": [
+    "client/src/components/goal/GoalSheet.tsx",
+    "client/src/components/goal/GoalDrawer.tsx",
+    "client/src/pages/goal/profile/profileParts.tsx",
+    "client/src/components/requests/AskInviteSheet.tsx",
+    "client/src/components/requests/CoverageInviteSheet.tsx",
+    "client/src/components/requests/RequestShareSheet.tsx",
+    "client/src/components/goal/sheetSafeArea.test.tsx",
+    "docs/plans/MOBILE-sheet-safe-area.md",
+    "docs/plans/rows/42000-MOBILE-sheet-safe-area.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — mobile PWA standard item 3, safe-area insets), 30 Dec 2026, origin/main c5454a6cd0. Evidence: docs/MOBILE-PWA-STANDARD.md:25-29 item 3 requires sticky and fixed bars to pad by env(safe-area-inset-bottom) / -top and nothing tappable or readable under the home indicator; client/index.html:5 sets viewport-fit=cover. Code: git grep -c safe-area-inset-bottom returns 0 for all six files — GoalSheet.tsx:17 (fixed inset-x-0 bottom-0, px-4 pt-2 pb-5), GoalDrawer.tsx:58,63 (phone branch fixed inset-x-0 bottom-0 top-2, body px-4 py-5 at :62, footer px-4 pt-4 pb-5 at :63; desktop branch :51 stays), profileParts.tsx:103 (shared GoalDialog sheet fixed inset-x-0 bottom-0, px-4 pt-3 pb-5; gdesk centred panel), AskInviteSheet.tsx:124,133 (fixed bottom-0 Content, scrolling body px-5 py-5 at :133), CoverageInviteSheet.tsx:68,77 (same shape), RequestShareSheet.tsx:168,176 (same shape). Sibling sheets already honour the inset: BothRolesSheet.tsx:171 and OpenToReferralsPrompt.tsx:479 pb-[max(20px,env(safe-area-inset-bottom))], JobsFiltersSheet.tsx:32 and JobsResultsDetail.tsx:96 pb-[max(1rem,env(safe-area-inset-bottom))], CookieConsent.tsx:408, InstallPrompt.tsx:45, app bottom bar client/src/index.css:456, GoalNotice.tsx:17. On a notched iPhone the bottom inset is 34px with viewport-fit=cover live, so a 20px padding leaves the bottom 14px of the last control inside the home-indicator zone. Tests: goalComposites.test.tsx:342-354 checks goal-sheet g-scope and goal-sheet-body only; no test pins bottom padding for these six sheets. Not covered: no row, packet, decision or open PR names safe-area-inset-bottom (docs/plans/rows, docs/decisions, 30 Dec 2026); D-7000 ADMIN-header-links-target only quotes the global safe-area rule; MOBILE-press-feedback (D-34000) and MOBILE-no-select-callout (D-41000) own client/src/index.css and server/mobilePwaAudit.test.ts for their own rules; MOBILE-sheet-back (D-23500) is Back closing a sheet. Fix: GoalSheet.tsx:17, profileParts.tsx:103 and GoalDrawer.tsx:63 replace pb-5 with pb-[max(1.25rem,env(safe-area-inset-bottom))]; AskInviteSheet.tsx:133, CoverageInviteSheet.tsx:77 and RequestShareSheet.tsx:176 replace py-5 with pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]; red-first pins in new client/src/components/goal/sheetSafeArea.test.tsx (each of the six sources carries bottom padding with env(safe-area-inset-bottom) and a 1.25rem floor, still anchors at bottom-0, desktop-only classes unchanged; fails before since none mentions safe-area-inset-bottom); keep goalComposites, RequestShareSheet, coverageInviteSheet and ReferrerConversation.rules tests green; no other layout, colour, token, copy, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/MOBILE-sheet-safe-area.md."
+}

@@ -22,7 +22,7 @@ QA-test-inbox-signin: unblock — DeepSeek V4.1 Flash 1214 · 2f12 — 2026-12-2
 
 QA-device-cloud: in progress — ZCode · fb72 — 2026-12-25 — branch agent/queue/qa-device-cloud-20261224. Build-ahead of QA-device-hit-checks (D-315). Run 51732267554 (main `72f050400`) failed on both phones in the shared device instrument: the iPhone dropped the clearance read's object argument because the read was a named `function` declaration (the arrow reads on the same phone returned their values), and the S23's accept step could not see "Mark as referred" because the after-success install sheet ("Keep SkipWait one tap away", D-486) was open and the page behind it aria-hidden. `readControlClearance` is now an arrow function like the other device reads, and the accept step records the sheet, dismisses it with its own Not now/Done button, then asserts the next step. The next post-deploy device run is the proof; unverified until then.
 
-QA-device-cloud: requests journey proven on real devices; blocked on the owner's provider confirmation and the suspended demo secret — DeepSeek V4.1 Flash 1214 · 1b28 — 2026-12-25 — branch agent/architect/qa-device-cloud-20261224 (takeover). Two post-deploy `quick` runs passed `seeker asks for a referral and the referrer accepts it` on both real phones. [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (main `a1bb7c001`; page build `72f050400` read twice 20 s apart, 06:13:40–06:14:00 UTC; API deploy [51737650969](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737650969) rolled the API `72f050400` → `80b579d9c`, deployed 06:18:46 UTC and verified 06:27:10 UTC): iPhone 16 Pro Max Safari (`ios-large`) ✓ 5.0m; Samsung Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`, build `skipwait-devices-51737662633`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`; page build `80b579d9c`; API deploy [51739608205](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739608205) rolled `80b579d9c` → `cdcfb8e90`, deployed 06:34:16 UTC and verified 06:42:25 UTC): iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the newer `suspended account notice` journey (P0-device-no-show-state, D-1165): repository secret `REVIEWER_SUSPENDED_PASSWORD` is absent, so the test fails before any sign-in. This branch makes the lane fail closed before provider contact when any required demo password is missing (`missingDeviceSecrets` in `scripts/browserstack-devices.mjs`, first step in `.github/workflows/live-qa-devices-live.yml`), masks all demo passwords, passes the run's `DEVICE_BUILD_NAME` into the Android SDK config, and reads sessions through `/automate/builds.json` → `/automate/builds/{id}/sessions.json` (the old `/sessions.json?build=` answered HTTP 404 on every run, so the job summary printed no sessions; iOS session ids for these two runs were not recorded before the fix). Leg 1 is met; leg 2 (native share/paste and passkey prompt) still needs the owner's provider confirmation and manual dispatch. Owner-parked on the queue (D-377, D-373 (6)): status `owner`, fresh carrier `agent/queue/qa-device-cloud-20261225`, the `QA-device-hit-checks` dependency dropped as satisfied. The suspended binding gap: `REVIEWER_SUSPENDED_PASSWORD_HASH` is read by `server/_core/reviewerLogin.ts` but is not forwarded by `src/worker.ts` or `deploy-api.yml`, not derived by `scripts/build-deploy-secrets.mjs` or `reviewer-qa-passwords.yml`, and not declared in `.env.example` — a finding for a follow-up row outside this row's owns, so the D-1165 suspended-account journey stays red until a session wires it and the owner sets the secrets.
+QA-device-cloud: requests journey proven on real devices; blocked on the owner's provider confirmation and the suspended demo secret — DeepSeek V4.1 Flash 1214 · 1b28 — 2026-12-25 — branch agent/architect/qa-device-cloud-20261224 (takeover). Two post-deploy `quick` runs passed `seeker asks for a referral and the referrer accepts it` on both real phones. [Run 51737662633](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737662633) (main `a1bb7c001`; page build `72f050400` read twice 20 s apart, 06:13:40–06:14:00 UTC; API deploy [51737650969](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51737650969) rolled the API `72f050400` → `80b579d9c`, deployed 06:18:46 UTC and verified 06:27:10 UTC): iPhone 16 Pro Max Safari (`ios-large`) ✓ 5.0m; Samsung Galaxy S23 Ultra Chrome ✓ 2.4m, session `e10148a7fd43f21ce2bf576d05b74e427c3094ad`, build `skipwait-devices-51737662633`. [Run 51739850604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739850604) (main `4ac884ba9`; page build `80b579d9c`; API deploy [51739608205](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51739608205) rolled `80b579d9c` → `cdcfb8e90`, deployed 06:34:16 UTC and verified 06:42:25 UTC): iPhone ✓ 5.2m; Galaxy S23 Ultra ✓ 2.4m, session `682f105eae3fccc0c4d7700c4a70e4998679f40c`. Both runs are red only on the newer `suspended account notice` journey (P0-device-no-show-state, D-1165): repository secret `REVIEWER_SUSPENDED_PASSWORD` is absent, so the test fails before any sign-in. This branch makes the lane fail closed before provider contact when any required demo password is missing (`missingDeviceSecrets` in `scripts/browserstack-devices.mjs`, first step in `.github/workflows/live-qa-devices-live.yml`), masks all demo passwords, passes the run's `DEVICE_BUILD_NAME` into the Android SDK config, and reads sessions through `/automate/builds.json` → `/automate/builds/{id}/sessions.json` (the old `/sessions.json?build=` answered HTTP 404 on every run, so the job summary printed no sessions; iOS session ids for these two runs were not recorded before the fix). Leg 1 is met; leg 2 (native share/paste and passkey prompt) still needs the owner's provider confirmation and manual dispatch. Owner-parked on the queue (D-377, D-373 (6)): status `owner`, fresh carrier `agent/queue/qa-device-cloud-20261225`, the `QA-device-hit-checks` dependency dropped as satisfied. Correction (D-40000, 30 Dec 2026): that suspended binding gap is closed — `REVIEWER_SUSPENDED_PASSWORD_HASH` is forwarded by `src/worker.ts:53`, derived by `scripts/build-deploy-secrets.mjs:74-75` on a protected reset, passed by `.github/workflows/deploy-api.yml:272,346,436,491` and checked by `.github/workflows/reviewer-qa-passwords.yml:83,117`, declared in `.env.example:94,107` and pinned in `server/configContract.test.ts:137-149` (commit `925d611b4f`, 27 Dec 2026, D-1141), and the repository secret `REVIEWER_SUSPENDED_PASSWORD` is present (Actions secrets list, 30 Dec 2026; value never read). The suspended-account journey is still red on both phones (run 52580924289, 29 Dec 18:01Z) for the separate reason D-2020 names — the live `suspended@reviewer.skipwait.me` identity is not suspended, so sign-in lands signed in as Demo — and the fix is the owner's production fixture `scripts/seed-suspended-reviewer.ts --apply`, parked at `owner` on `SUSPENDED-signin-ios-form` (D-2020, row 1571).
 
 QA-device-cloud: live acceptance pending — GPT-6.1 Sol · 0c54 (2026-12-22), verification re-sync of [PR #2553](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2553) (merged `44027de6b`; final-head `917ece347` CI [49095101673](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49095101673) passed); 90/90 focused device-runner tests pass on integrated baseline `5d95622a6`. The real-device workflow has no runs at this check; Android/iOS request, native share/paste and per-role passkey-prompt proof remain unverified. Provider no-charge/privacy confirmation is still required before dispatch; no workflow dispatch, provider-settings change or spend by this session. Queue row remains `todo`.
 
@@ -970,3 +970,366 @@ new row is needed for a dark switch.
   `"true"`) but deleting the env var is the documented rollback to the default. `server/flagsRoute.test.ts:96` pins
   only the key set, not the default values. D-12100 registers Tier 2 row `FLAGS-report-defaults` (todo) to align
   `RUNTIME_FLAG_DEFAULTS` with the declarations (or derive them) and add the red-first constant-source test.
+
+### 5.27 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 135 commits after §5.26 (D-481)
+
+Recounted on main `2d2317cc28`, 135 commits after §5.26's `0a090fef7e` (1,021 after §5.24's `70f17fbd0`), over the
+same switch set as §5.11–§5.26 — the `= false` constants in `shared/`, `server/` and `client/src/`, the
+`wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches,
+`server/billingSettings.ts`, every `*_ENABLED`/`ENABLE` env name read in code, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch file or switch value changed in these 135 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts` and `client/index.html` over
+  `0a090fef7e..2d2317cc28` is empty; the source diff adds or flips no switch (the only `VITE_*` line is a test's
+  existing `vi.stubEnv("VITE_COMPANY_CLAIM", "true")`), the 22 `*_ENABLED`/`ENABLE` env names read in code are the
+  same 22, and no new `= false` constant or env read was added. The four client route flags
+  (`shared/clientRouteFlags.ts:5,7,9,11`: `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`,
+  `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay `true`, and `NO_SHOW_BAN_ENABLED` stays `"true"`
+  (`wrangler.jsonc:147`). The new files in the range are tests, captures, docs, the two rows `COMPANY-ashby-apply-path-case`
+  and `EXPLORE-results-change-search` (D-15000, D-14000) and the `FLAGS-report-defaults` registration; none is a switch.
+- **Off in production and deliberately off — the same sets as §5.26.** `ENABLE_ADMIN_BOOTSTRAP` is off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN`
+  (`deploy-pages.yml:180`) are `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) is
+  `REASONS-coach-release` (owner; the server flag is on — the deliberate hide §5.14 records). Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner),
+  `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`, `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/joinCoverageNotice.ts:8`, `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged:
+  `CREDIT_PACKS_ON_SALE` (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER`
+  (`:264`), `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6373`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in
+  the Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate
+  client hide), and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`.
+- **Client flags.** The two client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST`
+  (deliberate off, D-132-audit) and `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note). The `%VITE_*%`
+  placeholders in `client/index.html` are only `VITE_GIT_COMMIT_SHA` and the two Umami keys wired from `vars.*`
+  (`deploy-pages.yml:202-203`); `ANALYTICS-umami-consent` is `done` and `ANALYTICS-umami-release` is `owner`
+  (D-4702).
+- **Finishing rows — verified on main `2d2317cc28`.** Statuses are unchanged from §5.26: `FREE-credits-card-gate`
+  is `done` and `FREE-credits-card-release` is `owner` (D-1259); `AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live` and
+  `JOIN-coverage-notice-release` are `owner`; `PAYFORWARD-ui-release`, `D-057-referrer-continuity.employment-release`
+  and `FLAGS-report-defaults` are `todo`. `FLAGS-report-defaults` (D-12100, row 12200) is the one open finding from
+  §5.26: `shared/flagReport.ts:16-17` still records `REASONS_COACH_ENABLED: true` and
+  `REFERRER_CONTINUITY_ENABLED: true` against declarations that resolve `false`; no commit in this range touches
+  `shared/flagReport.ts` and the row's branch `agent/queue/flags-report-defaults` was claimed on 29 Dec for its
+  build.
+- **Turned-on newer flags stay on.** `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:123`), `NO_SHOW_BAN_ENABLED`
+  (`wrangler.jsonc:147`), `REFERRAL_PACKET_ENABLED` (`shared/referralPacket.ts:7`),
+  `ATS_RECEIPT_PROOF_ENABLED` (`shared/atsReferralProof.ts:7`), `RESUME_AUTOFILL_ENABLED`
+  (`shared/resumeAutofill.ts:6`) and `PRE_ACCEPT_QUESTION_ENABLED` (`shared/preAcceptQuestion.ts:7`) (all `= true`).
+
+### 5.28 December 29 recount (CEO review stand-in, D-481 focus): no dark switch, 157 commits after §5.26; 20 stale switch-state comments (D-481, D-22000)
+
+Recounted on main `da417ab1fb`, 157 commits after §5.26's `0a090fef7e` (22 after §5.27's `2d2317cc28`), over the same
+switch set as §5.11–§5.27 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `*_ENABLED`/`ENABLE` env name read in code, every `VITE_*` flag the client reads and the `%VITE_*%` placeholders
+in `client/index.html`. There is still **no switched-off feature without a finishing row or a recorded deliberate-off
+decision**; no switch file changed in `0a090fef7e..da417ab1fb` (`wrangler.jsonc`, `.env.example`,
+`.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/runtimeFlag.ts`, `shared/flagReport.ts`,
+`server/flagsRoute.ts`, `shared/clientRouteFlags.ts` and `client/index.html` diff empty), and the off set and
+finishing-row statuses are unchanged from §5.27.
+
+- **The defect this recount found is 20 stale switch-state comments in 17 files.** Each uses the present tense to say
+  a released switch is off while `wrangler.jsonc` / `deploy-pages.yml` / the constant resolves it on:
+  - `shared/planFamily.ts:93-100` — "behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
+    (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is required today" — `wrangler.jsonc:121`
+    is `"true"` since `RELEASE-nine-switches` (`2dee7b0a9`), `shared/planFamily.ts:102` is
+    `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true`, and `shared/moneyCopy.ts:28` renders "with a verified card".
+  - `shared/moneyCopy.ts:27` — "the free allowance; the card condition is off in production" — same switch on.
+  - `server/_core/index.ts:290` — "Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables
+    it" — `wrangler.jsonc:117` sets `"true"` (forwarded by `src/worker.ts:18`); the web surface stays hidden only by
+    `VITE_REASONS_COACH_ENABLED: "false"` (`deploy-pages.yml:191`); `:360` says `WEB_PUSH_ENABLED=false` while
+    `wrangler.jsonc:116` and `deploy-pages.yml:185` are `"true"`; `:418` says `REQUEST_SHARING_ENABLED=false` while
+    `shared/requestSharing.ts:4` is `true`; `:438` says `PRE_ACCEPT_QUESTION_ENABLED=false` while
+    `shared/preAcceptQuestion.ts:7` is `true`.
+  - `server/boardDiscovery.ts:502` (`BOARD_DISCOVERY_ENABLED` is `true` at `shared/boardDiscovery.ts:10`),
+    `server/jobDescriptionRoutes.ts:4` (`JOB_FULL_DESCRIPTION_ENABLED` `true` at `shared/jobDescription.ts:6`),
+    `server/jobExplorerRoutes.ts:1` (`JOBS_RESULTS_V2` `true` at `shared/jobsResults.ts:18`),
+    `client/src/components/auth/DeviceAutoPrompt.tsx:18` (`DEVICE_AUTO_PROMPT_ENABLED` `true` at
+    `shared/deviceAutoPrompt.ts:4`), `client/src/components/requests/PreAcceptQuestionPanel.tsx:4-5`
+    (`PRE_ACCEPT_QUESTION_ENABLED` `true`), `shared/companyResponseSignal.ts:1` and `server/companyDirectoryRoutes.ts:64`
+    (`COMPANY_RESPONSE_SIGNAL_ENABLED` `"true"` at `wrangler.jsonc:128`, `VITE_COMPANY_RESPONSE_SIGNAL` `"true"` at
+    `deploy-pages.yml:174`), `shared/shareWinCard.ts:1` (`VITE_SHARE_WIN_CARD` `"true"` at `deploy-pages.yml:172`),
+    `server/agentPaymentGrants.ts:690`, `server/agentSendApproval.ts:52` and
+    `client/src/pages/goal/agents/AgentSpendGrantControls.tsx:44` (`AGENT_PAYMENT_GRANTS_ENABLED` `"true"` at
+    `wrangler.jsonc:115`, `VITE_AGENT_PAYMENT_GRANTS_ENABLED` `"true"` at `deploy-pages.yml:184`),
+    `server/atsReferralProof.ts:3-4` (`ATS_RECEIPT_PROOF_ENABLED` `true` at `shared/atsReferralProof.ts:7`),
+    `client/src/pages/conversation/ChatMoneyGuard.tsx:3-4` (`CHAT_MONEY_GUARD_ENABLED` `true` at
+    `shared/chatMoneyGuard.ts:3`) and `server/_core/passkeyLogin.ts:12` (`PASSKEY_SIGNIN_ENABLED = true` at `:36`).
+- **Same class as the flag reader.** `shared/flagReport.ts:4-6` records that two readers were misled by a comment that
+  restated deployment config; D-12100 and D-1505 corrected the related notes. These comments were not covered.
+- **Ruling.** Register Tier 2 row `FLAGS-stale-comments` (D-22000, row 22000, todo) to correct the 20 comment sites to
+  the live switch values, comment-only, with no runtime, switch, config, test contract, money, login, identity,
+  privacy, legal or ranking change.
+
+### 5.29 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 131 commits after §5.28; the QA-device-cloud suspended precondition corrected (D-481, D-40000)
+
+Recounted on main `e9905f70c7`, 131 commits after §5.28's `da417ab1fb` (153 after §5.27's `2d2317cc28`), over the same
+switch set as §5.11–§5.28 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch value changed in the 131 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
+  `shared/runtimeFlag.ts`, `shared/flagReport.ts` and `client/index.html` over `da417ab1fb..e9905f70c7` carries two
+  changes: `shared/flagReport.ts` (the FLAGS-report-defaults fix below) and `client/index.html`'s theme-color
+  (`#0000ff` → `#0a0a0a`, MOBILE-splash-theme-colour, D-17000). No new `= false` constant, env switch read, `runtimeFlag`
+  declaration or `VITE_*` flag was added in the range.
+- **`FLAGS-report-defaults` (D-12100) landed and is done.** Commit `637747ee39` (merged `64052901fd`) corrected
+  `REASONS_COACH_ENABLED` and `REFERRER_CONTINUITY_ENABLED` in `shared/flagReport.ts:20-26` to `false`, matching
+  their declarations (`shared/reasonsCoach.ts:13`, `shared/referrerContinuity.ts:11`), and pinned the map against the
+  declarations in `server/flagsRoute.test.ts`; row `12200-FLAGS-report-defaults.json` is `done`.
+  `FLAGS-stale-comments` (D-22000, row 22000) landed in the range too: `0c56003198` (merged `5c81dcb211`) corrected the
+  20 stale switch-state comments and `982b159a8a` marked row 22000 `done`; neither changed a switch.
+- **Off in production and deliberately off — the same sets as §5.28.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`,
+  `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`, `REFERRER_ACCEPT_REWARDS_ENABLED`,
+  `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`,
+  `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate client hide),
+  and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`. `JOIN_COVERAGE_NOTICE_ENABLED`
+  is absent from `wrangler.jsonc` and the Pages env, so it resolves its `false` default; its row
+  `JOIN-coverage-notice-release` is at `owner` (D-2700).
+- **Client flags.** The client-read flags absent from `deploy-pages.yml` are `VITE_ASK_LEVEL_COST` (deliberate off,
+  D-132-audit), `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note) and `VITE_JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/runtimeFlag.ts:47`; its only reader is server-side, `server/privateReferralRoutes.ts:402`, and the same
+  owner row covers that switch). The `%VITE_*%` placeholders in `client/index.html` are only `VITE_GIT_COMMIT_SHA` and
+  the two Umami keys wired from `vars.*` (`deploy-pages.yml:202-203`); `ANALYTICS-umami-consent` is `done` and
+  `ANALYTICS-umami-release` is `owner` (D-4702).
+- **Finishing rows — verified on main `e9905f70c7`.** `FREE-credits-card-gate` is `done`; `FREE-credits-card-release`,
+  `AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live`, `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` are `todo`;
+  `FLAGS-report-defaults` and `FLAGS-stale-comments` are `done`.
+- **The finding this recount corrected is the `QA-device-cloud` owner precondition.** The row note and its status
+  line above still named "repository secret `REVIEWER_SUSPENDED_PASSWORD` (absent) and the missing suspended binding
+  path" and a follow-up row outside the own. On main `e9905f70c7` the wiring is present: `src/worker.ts:53` forwards
+  `REVIEWER_SUSPENDED_PASSWORD_HASH`, `scripts/build-deploy-secrets.mjs:74-75` derives it on a protected reset,
+  `.github/workflows/deploy-api.yml:272,346,436,491` passes the password only on reset,
+  `.github/workflows/reviewer-qa-passwords.yml:83,117` passes and checks it, `.env.example:94,107` declares both, and
+  `server/configContract.test.ts:137-149` pins the forwarding and that the plaintext stays workflow-only (commit
+  `925d611b4f`, 27 Dec 2026, D-1141); the repository secret `REVIEWER_SUSPENDED_PASSWORD` is present (Actions secrets
+  list, 30 Dec 2026; value never read). The suspended-account journey stays red on every device run for the separate
+  reason D-2020 named: the live identity is not suspended, so reviewer sign-in succeeds and lands at `/` (iPhone) and
+  `/explore?location=United+States` (Galaxy) signed in as Demo — run 52580924289 (29 Dec 18:01Z, head `f6cc4d1adb`),
+  1 failed 1 passed per phone. The fix is the owner's production fixture `scripts/seed-suspended-reviewer.ts --apply`,
+  parked at `owner` on `SUSPENDED-signin-ios-form` (D-2020, row 1571). D-40000 corrects the row note and the status
+  line above; the row stays `owner`, `syncedTo` `D-1246` → `D-40000`; leg 2 (BrowserStack privacy/no-charge
+  confirmation and the manual `free_confirmed` dispatch) is unchanged.
+
+### 5.30 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 341 commits after §5.29; 28 stale switch-state comments the §5.28 sweep missed (D-481, D-110000)
+
+Recounted on main `792c239e16`, 341 commits after §5.29's `e9905f70c7`, over the same
+switch set as §5.11–§5.29 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row was needed for a switch; the
+defect found is 28 stale switch-state comments in 27 files, registered as `FLAGS-stale-comments-2` (D-110000).
+
+- **No switch value changed in the 341 commits.** A diff of `wrangler.jsonc`, `.env.example`,
+  `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
+  `shared/runtimeFlag.ts`, `shared/flagReport.ts`, `server/flagsRoute.ts` and `client/index.html` over
+  `e9905f70c7..792c239e16` carries two changes: `deploy-pages.yml` (+13 lines, the `DEPLOY-asset-previous-build`
+  "Record the deployment this one replaces" step before the publish, no env switch) and `client/index.html`
+  (+10/-3, the `MOBILE-system-dark-mode` pre-paint script reading `prefers-color-scheme` when no stored `sw-theme`,
+  D-70000; no `%VITE_*%` change). No new `= false` constant, env switch, `runtimeFlag` declaration or `VITE_*` flag
+  was added in the range.
+- **Off in production and deliberately off — the same sets as §5.29.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:87`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:111`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `runtimeFlag` default false, `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged:
+  `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`,
+  `REFERRER_ACCEPT_REWARDS_ENABLED`, `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`,
+  `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and `GROUP_DELEGATED_SEND_ENABLED` (under the off
+  Group Plan).
+- **The six runtime flags `RELEASE-nine-switches` set stay on.** `wrangler.jsonc:114-119` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate client hide),
+  and every `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`. The turned-on newer flags
+  stay on: `BANDED_SALES_ENABLED` (`wrangler.jsonc:106`), `BYOR_LINK_ENABLED` (`:122`), `SHARE_IMPACT_CARD_ENABLED`
+  (`:123`), `NO_SHOW_BAN_ENABLED` (`:147`), `BONUS_PAGES_ENABLED`, `COMPANY_CLAIM_ENABLED` and the rest.
+- **Finishing rows — verified on main `792c239e16`.** `FREE-credits-card-gate`, `FLAGS-report-defaults`,
+  `FLAGS-stale-comments`, `OPEN-release`, `D-093-language`, `RSEARCH-release`, `CIRCLE-release`, `BANDED-release`,
+  `FLYWHEEL-supply-reward`, `ATS-CONFIRM-release`, `BYOR-release` and `WARM-sources-release` are `done`;
+  `FREE-credits-card-release`, `AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`,
+  `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live`,
+  `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` are `todo`.
+- **The finding this recount registered is 28 stale switch-state comments across 27 files.** They are the same class
+  D-22000, D-12100 and D-1505 treated as a defect — comments that restate switch state while the config resolves the
+  switch on — but the §5.28 sweep (row FLAGS-stale-comments, `done` 29 Dec) did not include any of these 27 files:
+  `server/chargebeeRoutes.ts:76` ("behind BANDED_SALES_ENABLED (off)" vs `wrangler.jsonc:106` `"true"`);
+  `server/referrerPersonalLogin.ts:28` ("behind REFERRER_CONTINUITY_ENABLED (off)" vs `wrangler.jsonc:118` `"true"`);
+  `server/_core/workosSession.ts:112` ("REFERRER_CONTINUITY_ENABLED is off"); `server/referrerSearch.ts:1` ("behind
+  REFERRER_SEARCH_ENABLED (off)" vs `shared/clientRouteFlags.ts:11` true); `server/referralCirclesRoutes.ts:95`
+  ("REFERRAL_CIRCLES_ENABLED=false" vs `shared/clientRouteFlags.ts:7` true); `server/requestShareRoutes.ts:84`
+  ("REQUEST_SHARING_ENABLED=false" vs `shared/requestSharing.ts:4` true); `server/languageFunnel.ts:11` ("starts off
+  (LANGUAGE_CAPTURE_ENABLED = false)" vs `shared/languages.ts:30` true); `server/openToReferralsReferrerService.ts:2`
+  ("dark until OPEN-release flips" vs `OPEN-release` done, `shared/openToReferrals.ts:9` true);
+  `client/src/components/referrer-home/OpenCandidates.tsx:2` ("the switch is off on main, so nothing renders or
+  fetches"); `client/src/components/requests/InterestedInYou.tsx:2` ("Default-off (OPEN_TO_REFERRALS_ENABLED)");
+  `client/src/components/requests/OpenToReferralsPrompt.tsx:5` ("The switch ships off: no fetch, no UI");
+  `server/privacyErasure.ts:8` ("ERASURE_COMPLETION_ENABLED stays false in shared/privacyErasure.ts" vs
+  `wrangler.jsonc:114` `"true"`); `server/noShowGate.ts:5` ("stays dark until it has" vs `wrangler.jsonc:147` `"true"`);
+  `server/_core/index.ts:429` ("behind the dark switches" vs `shared/alertChannels.ts:11` `ALERTS_CHANNELS_ENABLED`
+  true); `server/askInvites.ts:6` ("Behind BYOR_LINK_ENABLED (off, D-097)" vs `wrangler.jsonc:122` `"true"`);
+  `server/impactCardRoutes.ts:2` ("Behind SHARE_IMPACT_CARD_ENABLED, off" vs `wrangler.jsonc:123` `"true"`);
+  `server/agentPaymentGrants.ts:6` ("AGENT_PAYMENT_GRANTS_ENABLED stays false until AGENT-PAY-release" vs
+  `wrangler.jsonc:115` `"true"`); `shared/jobCatalog.ts:3` ("starts OFF" vs `:11` `JOB_CATALOG_ENABLED` true);
+  `shared/warmSources.ts:8` ("off until WARM-sources-release" vs `:9` `WARM_SOURCES_ENABLED` true);
+  `shared/poolNudges.ts:3` ("stays off until QA verifies it" vs `:11` `POOL_NUDGES_ENABLED` true and `:10` released
+  note); `client/src/components/requests/AtsProofBadge.tsx:2` ("While ATS_RECEIPT_PROOF_ENABLED is false (until
+  ATS-CONFIRM-release)" vs `shared/atsReferralProof.ts:7` true); `client/src/App.tsx:105` ("dark until
+  REFERRAL_DRIVES_ENABLED" vs `shared/clientRouteFlags.ts:9` true); `client/src/pages/explore/jobLinkPrefill.ts:1`
+  ("code switch that ships false" vs `:14` `JOB_LINK_PREFILL_ENABLED` true); `client/src/pages/explore/useAskComposer.tsx:718`
+  ("the switch ships false"); `client/src/lib/shareFlags.ts:1` ("referrer impact card ships off" vs
+  `deploy-pages.yml:164` `VITE_SHARE_IMPACT_CARD` `"true"`); `client/src/lib/shareFlags.ts:5` ("seeker win card ships
+  off" vs `deploy-pages.yml:172` `VITE_SHARE_WIN_CARD` `"true"`); `client/src/lib/flags.ts:1` ("Each ships off" vs
+  `deploy-pages.yml:162,168,174` `VITE_BYOR_LINK`/`VITE_BONUS_PAGES`/`VITE_COMPANY_RESPONSE_SIGNAL` `"true"`);
+  `client/src/lib/oneTap.ts:1` ("each slice ships off until QA verifies it" vs `deploy-pages.yml:170`
+  `VITE_ONE_TAP_PAY_SIGNIN` `"true"`). Registered Tier 2 row `FLAGS-stale-comments-2` (D-110000, row file
+  `docs/plans/rows/110000-FLAGS-stale-comments-2.json`, packet `docs/plans/FLAGS-stale-comments-2.md`) to correct every
+  comment to the live switch value, comment-only, with no runtime change. No row, decision or open pull request named
+  these sites on `792c239e16`.
+
+### 5.31 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 53 commits after §5.30 (D-481)
+
+Recounted on main `e3a579c39a`, 53 commits after §5.30's `792c239e16` (394 after §5.29's `e9905f70c7`), over the same
+switch set as §5.11–§5.30 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**, no new switch was added and no switch value changed.
+
+- **No switch value changed and no switch was added since §5.30.** The 53 commits change `wrangler.jsonc` only for two
+  new custom-domain route patterns for `sitemap-jobs-2.xml` (JOBS-sitemap-split, D-60000) with no var added or flipped;
+  the rest are the `FLAGS-stale-comments-2` (D-110000), `CI-e2e-keepalive-reset` (D-110001),
+  `EXPLORE-demand-list-visible` (D-120000) and `AGENT-ACT-seeker-radar` (D-61000) registrations plus the
+  `A11Y-status-contrast`, `MOBILE-sheet-safe-area` and `MOBILE-touch-action-controls` builds, none of which adds or
+  flips a switch. Over the longer `e9905f70c7..e3a579c39a` range the only switch-file changes remain the three
+  non-switch ones §5.30 records (`wrangler.jsonc` sitemap patterns, `deploy-pages.yml`'s `Record the deployment this one
+  replaces` `CLOUDFLARE_*` env, `client/index.html`'s stored-theme boot script from MOBILE-system-dark-mode, D-70000);
+  the `%VITE_*%` placeholders stay only `VITE_GIT_COMMIT_SHA` and the two Umami keys. No new `= false` constant, env
+  switch read, `runtimeFlag` declaration or `VITE_*` flag was added.
+- **Off in production and deliberately off — the same sets as §5.29–§5.30.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:90`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:114`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants: `WHATSAPP_ALERTS_ENABLED`
+  (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner), `PAY_FORWARD_INSIDER_ENABLED`
+  (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo), `GROUP_PLAN_PAGES_ENABLED`
+  (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED` (`shared/reach.ts:6`,
+  `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged: `CREDIT_PACKS_ON_SALE`
+  (`shared/planCatalog.ts:99`), `PASS_SALES_ENABLED` (`:121`) and `REVERSE_TRIAL_ON_OFFER` (`:264`),
+  `REFERRER_PURCHASES_ENABLED` (`shared/referrerPurchases.ts:19`), `REFERRER_ACCEPT_REWARDS_ENABLED`
+  (`server/db.ts:6385`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`), `SKIPPIE_PURCHASE_ENABLED`,
+  `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED` and
+  `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags RELEASE-nine-switches set stay on.** `wrangler.jsonc:117-122` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`, with `VITE_REASONS_COACH_ENABLED` the deliberate client hide);
+  `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:126`) and `NO_SHOW_BAN_ENABLED` (`:150`) stay `"true"`; every
+  `runtimeFlag` name is declared in `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`.
+- **Client flags.** The client-read flags absent from `deploy-pages.yml` are still `VITE_ASK_LEVEL_COST` (deliberate
+  off, D-132-audit), `VITE_PLAN_FAMILY_V2` (§5.11's not-a-dark-switch note) and `VITE_JOIN_COVERAGE_NOTICE_ENABLED`
+  (server-side only, same owner row). The four client route flags (`shared/clientRouteFlags.ts:5,7,9,11`:
+  `WARM_PATH_FINDER_ENABLED`, `REFERRAL_CIRCLES_ENABLED`, `REFERRAL_DRIVES_ENABLED`, `REFERRER_SEARCH_ENABLED`) stay
+  `true`. `ANALYTICS-umami-consent` is `done` and `ANALYTICS-umami-release` is `owner` (D-4702).
+- **Finishing rows — verified on main `e3a579c39a`.** `FREE-credits-card-gate`, `FLAGS-report-defaults` and
+  `FLAGS-stale-comments` are `done`; `FREE-credits-card-release`, `AGENT-PAY-release`, `ALERTS-whatsapp-release`,
+  `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`, `REASONS-coach-release`, `GROUP-release`,
+  `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`, `ANALYTICS-clarity-live`,
+  `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`; `PAYFORWARD-ui-release` and
+  `D-057-referrer-continuity.employment-release` are `todo`. `FLAGS-stale-comments-2` (D-110000, registered by §5.30) is
+  `todo` for 28 stale switch-state comments; comment-only, no switch.
+- **No row note needed correction this pass.** §5.29's `QA-device-cloud` correction stands; §5.30's 28 stale-comment
+  sites are now covered by `FLAGS-stale-comments-2` (D-110000); no other finishing row, decision or status line was
+  found stale on `e3a579c39a`.
+
+### 5.32 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 415 commits after §5.29 (74 after §5.30; 21 after §5.31) (D-481)
+
+Recounted on main `31133ec6bb`, 415 commits after §5.29's `e9905f70c7` (74 after §5.30's `792c239e16`; 21 after
+§5.31's `e3a579c39a`), over the same
+switch set as §5.11–§5.31 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
+every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
+and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
+row or a recorded deliberate-off decision**. No new switch was added and no new row is needed.
+
+- **No switch value changed in the 74 commits after §5.30.** The newer range adds only the overflow-sitemap proxy
+  routes: `wrangler.jsonc:26,33` adds `sitemap-jobs-2.xml` for skipwait.tech and skipwait.me (`7d05c74dc6`,
+  JOBS-sitemap-split, D-60000, row 60000). Over the full `e9905f70c7..31133ec6bb` range the switch-file diff carries
+  the same three non-switch changes: that `wrangler.jsonc` route pair, the `client/index.html:14-17` pre-paint
+  `prefers-color-scheme` fallback (`403d081ff2`, MOBILE-system-dark-mode, D-70000, row 70000 `done`) and the
+  `deploy-pages.yml:364` "Record the deployment this one replaces" step (`091dbb60a7`, DEPLOY-asset-previous-build).
+  No new `= false` constant, env switch read, `runtimeFlag` declaration or `VITE_*` flag was added in the range; the
+  `%VITE_*%` placeholders in `client/index.html` remain only `VITE_GIT_COMMIT_SHA`, `VITE_ANALYTICS_ENDPOINT` and
+  `VITE_ANALYTICS_WEBSITE_ID`.
+- **Off in production and deliberately off — the same sets as §5.29–§5.30.** `ENABLE_ADMIN_BOOTSTRAP` off by design
+  (`wrangler.jsonc:90`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:114`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
+  under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
+  (owner; the server flag is on — the deliberate web hide §5.14 records). Off code constants:
+  `WHATSAPP_ALERTS_ENABLED` (`shared/alertChannels.ts:12`, `ALERTS-whatsapp-release`, owner),
+  `PAY_FORWARD_INSIDER_ENABLED` (`shared/payForwardInsider.ts:4`, `PAYFORWARD-ui-release`, todo),
+  `GROUP_PLAN_PAGES_ENABLED` (`shared/groupPlanPages.ts:12`, `GROUP-release`, owner), `REACH_TELEMETRY_ENABLED`
+  (`shared/reach.ts:6`, `REACH-dashboard`, owner) and `JOIN_COVERAGE_NOTICE_ENABLED` (`shared/joinCoverageNotice.ts:8`,
+  `runtimeFlag` default false, `JOIN-coverage-notice-release`, owner). The deliberate-off list is unchanged:
+  `CREDIT_PACKS_ON_SALE`, `PASS_SALES_ENABLED`, `REVERSE_TRIAL_ON_OFFER`, `REFERRER_PURCHASES_ENABLED`,
+  `REFERRER_ACCEPT_REWARDS_ENABLED` (`server/db.ts:6385`), `HSTS_PRELOAD` (`server/securityHeaders.ts:10`),
+  `SKIPPIE_PURCHASE_ENABLED`, `PROMO_GRANTS_ENABLED`, `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST`, `REVIEWER_LOGIN_ENABLED`
+  and `GROUP_DELEGATED_SEND_ENABLED` (under the off Group Plan).
+- **The six runtime flags `RELEASE-nine-switches` set stay on.** `wrangler.jsonc:117-122` keeps
+  `ERASURE_COMPLETION_ENABLED`, `AGENT_PAYMENT_GRANTS_ENABLED`, `WEB_PUSH_ENABLED`, `REASONS_COACH_ENABLED`,
+  `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` `"true"`; the same six have `"true"` in the
+  Pages build env (`deploy-pages.yml:183-185,192-193`), and every `runtimeFlag` name is declared in
+  `shared/runtimeFlag.ts` `BUILD_FLAG_VALUES`. `JOIN_COVERAGE_NOTICE_ENABLED` is absent from `wrangler.jsonc` and the
+  Pages env, so it resolves its `false` default; its only reader is server-side (`server/privateReferralRoutes.ts:402`)
+  and its row `JOIN-coverage-notice-release` is `owner` (D-2700). The client-read flags absent from `deploy-pages.yml`
+  are still `VITE_ASK_LEVEL_COST` (deliberate off), `VITE_PLAN_FAMILY_V2` and `VITE_JOIN_COVERAGE_NOTICE_ENABLED`
+  (`shared/runtimeFlag.ts:47`). The turned-on newer flags stay on: `SHARE_IMPACT_CARD_ENABLED` (`wrangler.jsonc:126`),
+  `NO_SHOW_BAN_ENABLED` (`wrangler.jsonc:150`), `REFERRAL_PACKET_ENABLED` (`shared/referralPacket.ts:7`),
+  `ATS_RECEIPT_PROOF_ENABLED` (`shared/atsReferralProof.ts:7`), `RESUME_AUTOFILL_ENABLED` (`shared/resumeAutofill.ts:6`)
+  and `PRE_ACCEPT_QUESTION_ENABLED` (`shared/preAcceptQuestion.ts:7`).
+- **Finishing rows — verified on main `31133ec6bb`.** `FREE-credits-card-gate`, `FLAGS-report-defaults`,
+  `FLAGS-stale-comments` and `JOIN-coverage-notice-passthrough` (D-3001) are `done`; `FREE-credits-card-release`,
+  `AGENT-PAY-release`, `ALERTS-whatsapp-release`, `PRIVACY-erasure-release`, `PUSH-notifications`, `REACH-dashboard`,
+  `REASONS-coach-release`, `GROUP-release`, `D-057-referrer-continuity.release`, `QA-demo-test-billing-release`,
+  `ANALYTICS-clarity-live`, `JOIN-coverage-notice-release` and `ANALYTICS-umami-release` are `owner`;
+  `PAYFORWARD-ui-release` and `D-057-referrer-continuity.employment-release` are `todo`; `FLAGS-stale-comments-2`
+  (D-110000, registered by §5.30) is `todo` for 28 stale switch-state comments.
+- **No row note needed correction this pass.** §5.29's `QA-device-cloud` correction stands; §5.30's 28 stale-comment
+  sites are covered by `FLAGS-stale-comments-2` (D-110000); no other finishing row, decision or status line was found
+  stale on `31133ec6bb`.

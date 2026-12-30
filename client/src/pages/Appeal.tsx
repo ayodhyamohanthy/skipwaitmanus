@@ -48,7 +48,7 @@ function PageFrame({ children }: { children: React.ReactNode }) {
     <main data-skipwait-screen="appeal" className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-5">
-          <a href="/" aria-label="skipwait.me home" className="inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
+          <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
         </div>
       </header>
       <div className="mx-auto w-full max-w-3xl px-4 py-8 gdesk:px-5">

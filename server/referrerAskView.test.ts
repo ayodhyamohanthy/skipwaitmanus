@@ -182,4 +182,26 @@ describe("rules facts on the claimed detail view (D-7100, D-517 (4))", () => {
   it("fails closed on malformed rules facts", () => {
     expect(buildClaimedAskDetailView({ ...ROW, status: "pending", rules: "nope", ruleAnswers: ANSWERS, rulesStillMatch: true }).ok).toBe(false);
   });
+
+  // RULES-post-release-truth (D-517 (4), D-71000): an accepted rules request tells the accepted referrer
+  // the request stays with its poster alone (only a boolean; the rules text still never rides along).
+  it("an accepted rules request carries rulesPost: true and still no rules text", () => {
+    const built = buildClaimedAskDetailView({ ...ROW, status: "approved", referrerId: 2, candidateName: "Avery Lee", askRulesVersion: "rules-v1", rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.view.rulesPost).toBe(true);
+    expect("rules" in built.view).toBe(false);
+    expect("ruleAnswers" in built.view).toBe(false);
+    expect("rulesStillMatch" in built.view).toBe(false);
+    expect(JSON.stringify(built.view)).not.toContain("rules-v1");
+  });
+
+  it("a plain accepted request, and a pending rules request, carry no rulesPost", () => {
+    const plain = buildClaimedAskDetailView({ ...ROW, status: "approved", referrerId: 2, candidateName: "Avery Lee" });
+    expect(plain.ok && "rulesPost" in plain.view).toBe(false);
+    const blank = buildClaimedAskDetailView({ ...ROW, status: "approved", referrerId: 2, candidateName: "Avery Lee", askRulesVersion: "   " });
+    expect(blank.ok && "rulesPost" in blank.view).toBe(false);
+    const pending = buildClaimedAskDetailView({ ...ROW, status: "pending", referrerId: 2, askRulesVersion: "rules-v1" });
+    expect(pending.ok && "rulesPost" in pending.view).toBe(false);
+  });
 });

@@ -40,12 +40,19 @@ import {
   referredLapsedReferrerNotice,
   referredLapsedSeekerNotice,
   reservedInviteOutcomeNotice,
+  rulesClaimLapsedReferrerNotice,
+  rulesClaimLapsedSeekerNotice,
+  rulesReferredLapsedReferrerNotice,
+  rulesReferredLapsedSeekerNotice,
+  rulesStepBackReferrerNotice,
+  rulesStepBackSeekerNotice,
   slotOpenAlert,
   stepBackReferrerNotice,
   stepBackSeekerNotice,
   withdrawnReferralNotice,
   type AlertCopy,
   type LegacyExpiryRefund,
+  type RulesReleaseRefund,
 } from "../shared/alertCopy";
 import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
@@ -618,7 +625,7 @@ export async function provisionWorkEmailIdentity(emailInput: string) {
     await tx.insert(users).values({ openId, name: current[0]?.name ?? email.split("@")[0], email, loginMethod: "otp_work_email", lastSignedIn: new Date(), role }).onDuplicateKeyUpdate({ set: { email, loginMethod: "otp_work_email", lastSignedIn: new Date(), role } });
     const account = (await tx.select().from(users).where(eq(users.openId, openId)).limit(1))[0];
     if (!account) throw new Error("Work email account could not be provisioned");
-    await tx.insert(profiles).values({ userId: account.id, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
+    await tx.insert(profiles).values({ userId: account.id, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true } });
     return account;
   });
 }
@@ -1962,7 +1969,9 @@ export async function reviewPrivacyRequest(adminUserId: number, requestId: numbe
 export async function getVerifiedWorkEmailAccess(userId: number) {
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return undefined;
-  return { workEmailDomain: profile.workEmailDomain };
+  // D-31000: the same freshness verdict routing and coverage use, so the referrer's own home can say when a
+  // bounced or expired work email needs re-verifying instead of showing only "Verified at <Company>".
+  return { workEmailDomain: profile.workEmailDomain, reverifyRequired: !referrerReverifyCurrent(profile.workEmailVerifiedAt, Date.now(), profile.workEmailBouncedAt) };
 }
 
 export type PrivateReferrerImpactSummary = { reviewed: number; approved: number; introductions: number; interviews: number; offers: number; repliedWithin3DaysPct: number | null };
@@ -2421,7 +2430,7 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     }
     const consumed = await tx.update(workEmailOtpReceipts).set({ usedAt: new Date() }).where(and(eq(workEmailOtpReceipts.id, receipt.id), isNull(workEmailOtpReceipts.usedAt)));
     if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("OTP_RECEIPT_USED");
-    await tx.insert(profiles).values({ userId: input.userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
+    await tx.insert(profiles).values({ userId: input.userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true } });
     let reward: { rewarded: boolean; tokenCount?: number; reason?: string } = { rewarded: false };
     let inviteCompleted = false;
     const inviteCode = input.inviteCode?.trim();
@@ -4039,6 +4048,11 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
       and(isNotNull(referralRequests.askRulesVersion), eq(referralRequests.firstLookReferrerId, userId)),
     ))).limit(1);
   if (!request[0]) return undefined;
+  // D-038-A (§4.10): when the viewer holds this pending request (own claim or allocation), the preview
+  // carries their 48-hour decision deadline. Read separately so the public projection above stays unchanged.
+  const holder = (await db.select({ referrerId: referralRequests.referrerId, coverageVisibleAt: referralRequests.coverageVisibleAt }).from(referralRequests)
+    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.referrerId, userId))).limit(1))[0];
+  const decisionDueAt = holder ? await decisionDueAtForHolder(db, requestId, userId, holder.coverageVisibleAt ?? null) : null;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, fileKey: referralAttachments.fileKey, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
   // Task 13 (0095): the work pinned at send time, in the order the seeker chose.
   // Title, kind, source and link only — no showcase row ids, no seeker identity.
@@ -4048,6 +4062,7 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   const { referralRoleTitle, title, ...previewRow } = request[0];
   return {
     ...previewRow, title: referralRoleTitle?.trim() || title, sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork,
+    ...(decisionDueAt ? { decisionDueAt } : {}),
     ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesVersion: rulesFacts.rulesVersion, rulesStillMatch: rulesFacts.rulesStillMatch } : {}),
   };
 }
@@ -4194,6 +4209,28 @@ async function refundReferralDebitTx(tx: any, input: { userId: number; requestId
   await tx.update(tokenBalances).set(patch).where(eq(tokenBalances.id, wallet.id));
   await tx.insert(tokenTransactions).values({ userId, role: "job_seeker", tokenCount: returned, kind, source: debit.source, sourceCycleKey: debit.sourceCycleKey, referenceType: "referral_request", referenceId: String(requestId), reversesTransactionId: debit.id, balanceAfter: patch.balance, monthlyCreditsAfter: patch.monthlyCreditsRemaining });
   return patch;
+}
+
+/** RULES-post-release-truth (D-517 (4), D-71000, D-038): a released rules request closes and its seeker's
+ * charge comes back once through the expiry sweep's ledger or legacy refund path. One reversal per spend
+ * row means a replay adds nothing; a free request (no debit) moves no charge. */
+async function refundRulesReleaseCreditTx(tx: any, input: { userId: number; requestId: number; debitTransactionId: number | null; nowMs: number }): Promise<RulesReleaseRefund> {
+  if (input.debitTransactionId === null) return "none";
+  const spendRow = (await tx.select().from(tokenTransactions).where(and(eq(tokenTransactions.id, input.debitTransactionId), eq(tokenTransactions.userId, input.userId))).limit(1).for("update"))[0];
+  if (!spendRow) return "none";
+  if (spendRow.kind === "credit_spend" || spendRow.kind === "promo_spend") {
+    const lockedWallet = (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, input.userId), eq(tokenBalances.role, "job_seeker"))).limit(1).for("update"))[0];
+    if (!lockedWallet) throw new Error("Your referral credit wallet is unavailable; contact support to restore this credit");
+    const refunded = await refundLedgerSpendTx(tx, { userId: input.userId, requestId: input.requestId, kind: "expiry_refund", wallet: lockedWallet, now: new Date(input.nowMs) });
+    return refunded.returned > 0 ? "refunded" : "not_refunded";
+  }
+  if (spendRow.kind !== "direct_request" || !spendRow.source) return "none";
+  const wallet = (await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId, input.userId), eq(tokenBalances.role, "job_seeker"))).limit(1).for("update"))[0];
+  if (!wallet) throw new Error("Your referral credit wallet is unavailable; contact support to restore this credit");
+  const existing = (await tx.select({ id: tokenTransactions.id }).from(tokenTransactions).where(eq(tokenTransactions.reversesTransactionId, spendRow.id)).limit(1))[0];
+  if (existing) return "none";
+  const patch = await refundReferralDebitTx(tx, { userId: input.userId, requestId: input.requestId, debit: spendRow, wallet, kind: "expiry_refund" });
+  return patch.balance > wallet.balance || patch.monthlyCreditsRemaining > wallet.monthlyCreditsRemaining ? "refunded" : "not_refunded";
 }
 
 /**
@@ -5170,6 +5207,26 @@ function referredExtensionOn(requestId: number, acceptEventId: number) {
 /** The actions that start or end a pickup. D-038-B and D-035 add more release actions here. */
 const PICKUP_OR_RELEASE_ACTIONS = ["claim", "claim_lapse", "referred_lapse", "step_back"] as const;
 
+/** D-038-A (§4.10): the 48-hour decision deadline for a pending ask this viewer holds, as ISO.
+ * The latest pickup event decides: a claim lapses 48 h after it; a recorded release ends the turn;
+ * with no event, an active allocation slot for this viewer lapses 48 h after first visibility.
+ * Shared by the claimed detail and the unclaimed preview so the two surfaces cannot drift. */
+async function decisionDueAtForHolder(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, requestId: number, viewerId: number, coverageVisibleAt: Date | string | null): Promise<string | null> {
+  const pickups = await db.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents)
+    .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])));
+  const latestPickup = latestByEventId(pickups);
+  if (latestPickup?.action === "claim") {
+    const claimedAt = latestPickup.createdAt instanceof Date ? latestPickup.createdAt.getTime() : Date.parse(String(latestPickup.createdAt));
+    return Number.isFinite(claimedAt) ? new Date(claimLapseAtMs(claimedAt)).toISOString() : null;
+  }
+  if (latestPickup) return null;
+  const allocated = (await db.select({ id: referralAvailabilitySlots.id }).from(referralAvailabilitySlots)
+    .where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, viewerId), eq(referralAvailabilitySlots.status, "allocated"))).limit(1))[0];
+  if (!allocated) return null;
+  const visibleAt = coverageVisibleAt instanceof Date ? coverageVisibleAt.getTime() : coverageVisibleAt ? Date.parse(String(coverageVisibleAt)) : null;
+  return new Date(allocationLapseAtMs(visibleAt !== null && Number.isFinite(visibleAt) ? visibleAt : null)).toISOString();
+}
+
 /** D-038-A: "pickup since the latest release" — true only when the most recent
  * pickup-or-release event for this request is a claim. Release actions (claim_lapse,
  * referred_lapse, step_back) end the pickup; a later claim starts a new one.
@@ -5195,7 +5252,7 @@ export async function referralWasDeclinedTx(tx: LedgerTx, requestId: number): Pr
 /** D-038-A: a claim that nobody accepts or passes within 48 h returns the ask to colleagues.
  * Re-decides under the request row lock and returns { lapsed: true } only when it actually lapsed. */
 export async function lapseClaimTx(tx: LedgerTx, requestId: number, nowMs: number): Promise<{ lapsed: boolean; reason?: string }> {
-  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, companyDomain: jobs.company, askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
+  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, debitTransactionId: referralRequests.debitTransactionId, companyDomain: jobs.company, askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
   if (!current || current.status !== "pending" || !current.referrerId) return { lapsed: false };
   const latest = await tx.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents)
     .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, ["claim", "claim_lapse"])))
@@ -5208,15 +5265,19 @@ export async function lapseClaimTx(tx: LedgerTx, requestId: number, nowMs: numbe
   if (nowMs < claimLapseAtMs(claimCreatedAt)) return { lapsed: false };
   const referrerId = current.referrerId;
   const companyDomain = current.companyDomain;
-  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "claim_lapse", operationKey: `claim-lapse:${claimEventId}`, toStatus: "pending", allowedFrom: ["pending"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...claimLapsedReferrerNotice(companyDomain) } });
+  // RULES-post-release-truth (D-517 (4)): a rules request has one reader, its poster. A lapsed claim closes it
+  // with the poster alone and returns the charge; it never reopens as a pending row nobody can open.
+  const rulesPost = hasAskRulesVersion(current.askRulesVersion);
+  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "claim_lapse", operationKey: `claim-lapse:${claimEventId}`, toStatus: rulesPost ? "declined" : "pending", allowedFrom: ["pending"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: rulesPost ? { referrerId: null, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null } : { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...(rulesPost ? rulesClaimLapsedReferrerNotice(companyDomain) : claimLapsedReferrerNotice(companyDomain)) } });
   // D-517 (4): a rules request is the poster's alone; a lapsed claim never tells colleagues about it.
-  if (POOL_NUDGES_ENABLED && !transition.replayed && !hasAskRulesVersion(current.askRulesVersion)) await notifyColleaguesOfReleasedRequest(tx, { requestId, companyDomain, seekerUserId: current.jobSeekerId, releasingReferrerId: referrerId, revision: transition.revision });
+  if (POOL_NUDGES_ENABLED && !transition.replayed && !rulesPost) await notifyColleaguesOfReleasedRequest(tx, { requestId, companyDomain, seekerUserId: current.jobSeekerId, releasingReferrerId: referrerId, revision: transition.revision });
   await tx.delete(referralRequestSaves).where(and(eq(referralRequestSaves.referralRequestId, requestId), eq(referralRequestSaves.referrerId, referrerId)));
   await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.referralRequestId, requestId), eq(referrerReviewEmailLinks.referrerId, referrerId), isNull(referrerReviewEmailLinks.consumedAt)));
   await tx.update(referralAvailabilitySlots).set({ status: "released", releasedAt: new Date() }).where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, referrerId), eq(referralAvailabilitySlots.status, "allocated")));
-  await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "timing", reasonCode: "lapsed_claim" }).onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "lapsed_claim" } });
-  const claimLapsedNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...claimLapsedSeekerNotice(companyDomain), eventKey: `claim-lapsed:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `claim-lapsed:${requestId}:${referrerId}`.slice(0, 120) } });
-  await enqueueSeekerNotificationPushTx(tx, { notification: claimLapsedNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
+  if (!rulesPost) await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "timing", reasonCode: "lapsed_claim" }).onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "lapsed_claim" } });
+  const rulesRefund = rulesPost ? await refundRulesReleaseCreditTx(tx, { userId: current.jobSeekerId, requestId, debitTransactionId: current.debitTransactionId ?? null, nowMs }) : "none";
+  const claimLapsedNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...(rulesPost ? rulesClaimLapsedSeekerNotice(companyDomain, rulesRefund) : claimLapsedSeekerNotice(companyDomain)), eventKey: `claim-lapsed:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `claim-lapsed:${requestId}:${referrerId}`.slice(0, 120) } });
+  if (!rulesPost) await enqueueSeekerNotificationPushTx(tx, { notification: claimLapsedNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
   return { lapsed: true, reason: "lapsed_claim" };
 }
 
@@ -5247,7 +5308,7 @@ export async function lapseAllocationTx(tx: LedgerTx, requestId: number, nowMs: 
 /** D-038-B: an accepted ask whose Referred deadline passed reopens to colleagues.
  * Re-decides under the request row lock and returns { lapsed: true } only when it actually lapsed. */
 export async function lapseReferredTx(tx: LedgerTx, requestId: number, nowMs: number): Promise<{ lapsed: boolean; reason?: string }> {
-  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, companyDomain: jobs.company, revision: referralRequests.revision }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
+  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, debitTransactionId: referralRequests.debitTransactionId, companyDomain: jobs.company, revision: referralRequests.revision, askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
   if (!current || current.status !== "approved" || !current.referrerId) return { lapsed: false };
   const latestEvents = await tx.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt, resultingStatus: referralTransitionEvents.resultingStatus }).from(referralTransitionEvents)
     .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, ["approve", "review", "referred_lapse", "step_back"])))
@@ -5262,14 +5323,18 @@ export async function lapseReferredTx(tx: LedgerTx, requestId: number, nowMs: nu
   if (nowMs < referredDueAtMs(acceptCreatedAt, extended)) return { lapsed: false };
   const referrerId = current.referrerId;
   const companyDomain = current.companyDomain;
+  // RULES-post-release-truth (D-517 (4)): a rules request's missed Referred deadline closes it with the poster
+  // alone and returns the charge; it never reopens as a pending row nobody can open.
+  const rulesPost = hasAskRulesVersion(current.askRulesVersion);
   await tx.update(referralDocumentAccessGrants).set({ revokedAt: new Date(), revokeReason: "referred_lapse" }).where(and(eq(referralDocumentAccessGrants.referralRequestId, requestId), eq(referralDocumentAccessGrants.referrerId, referrerId), isNull(referralDocumentAccessGrants.revokedAt)));
-  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "referred_lapse", operationKey: `referred-lapse:${acceptEventId}`, toStatus: "pending", allowedFrom: ["approved"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...referredLapsedReferrerNotice(companyDomain) } });
+  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "referred_lapse", operationKey: `referred-lapse:${acceptEventId}`, toStatus: rulesPost ? "declined" : "pending", allowedFrom: ["approved"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: rulesPost ? { referrerId: null, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null } : { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...(rulesPost ? rulesReferredLapsedReferrerNotice(companyDomain) : referredLapsedReferrerNotice(companyDomain)) } });
   await tx.delete(referralRequestSaves).where(and(eq(referralRequestSaves.referralRequestId, requestId), eq(referralRequestSaves.referrerId, referrerId)));
   await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.referralRequestId, requestId), eq(referrerReviewEmailLinks.referrerId, referrerId), isNull(referrerReviewEmailLinks.consumedAt)));
   await tx.update(referralAvailabilitySlots).set({ status: "released", releasedAt: new Date() }).where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, referrerId), eq(referralAvailabilitySlots.status, "allocated")));
-  await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "timing", reasonCode: "lapsed_referred" }).onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "lapsed_referred" } });
-  const referredLapsedNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...referredLapsedSeekerNotice(companyDomain), eventKey: `referred-lapsed:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `referred-lapsed:${requestId}:${referrerId}`.slice(0, 120) } });
-  await enqueueSeekerNotificationPushTx(tx, { notification: referredLapsedNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
+  if (!rulesPost) await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "timing", reasonCode: "lapsed_referred" }).onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "lapsed_referred" } });
+  const rulesRefund = rulesPost ? await refundRulesReleaseCreditTx(tx, { userId: current.jobSeekerId, requestId, debitTransactionId: current.debitTransactionId ?? null, nowMs }) : "none";
+  const referredLapsedNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...(rulesPost ? rulesReferredLapsedSeekerNotice(companyDomain, rulesRefund) : referredLapsedSeekerNotice(companyDomain)), eventKey: `referred-lapsed:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `referred-lapsed:${requestId}:${referrerId}`.slice(0, 120) } });
+  if (!rulesPost) await enqueueSeekerNotificationPushTx(tx, { notification: referredLapsedNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
   return { lapsed: true, reason: "lapsed_referred" };
 }
 
@@ -5408,7 +5473,7 @@ export async function handBackRetainedReferredRequestTx(tx: LedgerTx, input: { r
  * missed deadline, but the exclusion code is `stepped_back` and the seeker's
  * notice is kinder. Returns { lapsed: true } only when it actually stepped back. */
 export async function stepBackFromReferral(tx: LedgerTx, requestId: number, nowMs: number): Promise<{ lapsed: boolean; reason?: string }> {
-  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, companyDomain: jobs.company, revision: referralRequests.revision }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
+  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId, jobSeekerId: referralRequests.jobSeekerId, debitTransactionId: referralRequests.debitTransactionId, companyDomain: jobs.company, revision: referralRequests.revision, askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
   if (!current || current.status !== "approved" || !current.referrerId) return { lapsed: false };
   const latestEvents = await tx.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt, resultingStatus: referralTransitionEvents.resultingStatus }).from(referralTransitionEvents)
     .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, ["approve", "review", "referred_lapse", "step_back"])))
@@ -5419,14 +5484,18 @@ export async function stepBackFromReferral(tx: LedgerTx, requestId: number, nowM
   const acceptEventId = Number(acceptEvent.id);
   const referrerId = current.referrerId;
   const companyDomain = current.companyDomain;
+  // RULES-post-release-truth (D-517 (4)): stepping back from a rules request closes it with the poster alone
+  // and returns the charge; it never reopens as a pending row nobody can open.
+  const rulesPost = hasAskRulesVersion(current.askRulesVersion);
   await tx.update(referralDocumentAccessGrants).set({ revokedAt: new Date(), revokeReason: "step_back" }).where(and(eq(referralDocumentAccessGrants.referralRequestId, requestId), eq(referralDocumentAccessGrants.referrerId, referrerId), isNull(referralDocumentAccessGrants.revokedAt)));
-  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "step_back", operationKey: `step-back:${acceptEventId}`, toStatus: "pending", allowedFrom: ["approved"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...stepBackReferrerNotice(companyDomain) } });
+  const transition = await transitionReferralRequestTx(tx, { requestId, actorUserId: referrerId, action: "step_back", operationKey: `step-back:${acceptEventId}`, toStatus: rulesPost ? "declined" : "pending", allowedFrom: ["approved"], authorize: row => { if (row.referrerId !== referrerId) throw new Error("Referral Request not found"); }, patch: rulesPost ? { referrerId: null, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null } : { referrerId: null, referrerMessage: null }, notification: { userId: referrerId, ...(rulesPost ? rulesStepBackReferrerNotice(companyDomain) : stepBackReferrerNotice(companyDomain)) } });
   await tx.delete(referralRequestSaves).where(and(eq(referralRequestSaves.referralRequestId, requestId), eq(referralRequestSaves.referrerId, referrerId)));
   await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.referralRequestId, requestId), eq(referrerReviewEmailLinks.referrerId, referrerId), isNull(referrerReviewEmailLinks.consumedAt)));
   await tx.update(referralAvailabilitySlots).set({ status: "released", releasedAt: new Date() }).where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, referrerId), eq(referralAvailabilitySlots.status, "allocated")));
-  await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "cannot_support", reasonCode: "stepped_back" }).onDuplicateKeyUpdate({ set: { reason: "cannot_support", reasonCode: "stepped_back" } });
-  const stepBackNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...stepBackSeekerNotice(companyDomain), eventKey: `step-back:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `step-back:${requestId}:${referrerId}`.slice(0, 120) } });
-  await enqueueSeekerNotificationPushTx(tx, { notification: stepBackNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
+  if (!rulesPost) await tx.insert(referralRequestPasses).values({ referralRequestId: requestId, referrerId, reason: "cannot_support", reasonCode: "stepped_back" }).onDuplicateKeyUpdate({ set: { reason: "cannot_support", reasonCode: "stepped_back" } });
+  const rulesRefund = rulesPost ? await refundRulesReleaseCreditTx(tx, { userId: current.jobSeekerId, requestId, debitTransactionId: current.debitTransactionId ?? null, nowMs }) : "none";
+  const stepBackNotice = await tx.insert(notifications).values({ userId: current.jobSeekerId, category: "status", kind: "ask_update", refId: requestId, ...(rulesPost ? rulesStepBackSeekerNotice(companyDomain, rulesRefund) : stepBackSeekerNotice(companyDomain)), eventKey: `step-back:${requestId}:${referrerId}`.slice(0, 120) }).onDuplicateKeyUpdate({ set: { eventKey: `step-back:${requestId}:${referrerId}`.slice(0, 120) } });
+  if (!rulesPost) await enqueueSeekerNotificationPushTx(tx, { notification: stepBackNotice, recipientUserId: current.jobSeekerId, requestId, revision: transition.revision, kind: "seeker_reopened" });
   return { lapsed: true, reason: "stepped_back" };
 }
 
@@ -5589,6 +5658,9 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
     .where(and(eq(referralRequests.id, requestId), eq(referralRequests.referrerId, userId), inArray(referralRequests.status, ["pending", ...REFERRER_DOCUMENT_ACCESS_STATUSES, "closed"]))).limit(1);
   const row = rows[0];
   if (!row || (row.passId ?? null) !== null) return undefined;
+  // RULES-post-release-truth (D-517 (4), D-71000): the accepted rules-post flag comes from a separate read
+  // so the detail's long-pinned projection stays unchanged.
+  const askRulesVersion = (await db.select({ askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).where(eq(referralRequests.id, requestId)).limit(1))[0]?.askRulesVersion ?? null;
   // D-393 (a): the demo referrer opens only sandbox requests; a real request is never opened by a sandbox account.
   const seekerEmail = (await db.select({ email: users.email }).from(referralRequests).innerJoin(users, eq(users.id, referralRequests.jobSeekerId)).where(eq(referralRequests.id, requestId)).limit(1))[0]?.email;
   const viewerEmail = (await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1))[0]?.email;
@@ -5629,29 +5701,13 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
     if (Number.isFinite(acceptedAtMs)) referredDueAt = new Date(referredDueAtMs(acceptedAtMs, extensionUsed)).toISOString();
   }
   // D-038-A (§4.10): for a pending ask this referrer holds, when their accept-or-pass decision is due.
-  let decisionDueAt: string | null = null;
-  if (row.status === "pending") {
-    const pickups = await db.select({ id: referralTransitionEvents.id, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt }).from(referralTransitionEvents)
-      .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])));
-    const latestPickup = latestByEventId(pickups);
-    if (latestPickup?.action === "claim") {
-      const claimedAt = latestPickup.createdAt instanceof Date ? latestPickup.createdAt.getTime() : Date.parse(String(latestPickup.createdAt));
-      if (Number.isFinite(claimedAt)) decisionDueAt = new Date(claimLapseAtMs(claimedAt)).toISOString();
-    } else if (!latestPickup) {
-      const allocated = (await db.select({ id: referralAvailabilitySlots.id }).from(referralAvailabilitySlots)
-        .where(and(eq(referralAvailabilitySlots.referralRequestId, requestId), eq(referralAvailabilitySlots.referrerId, userId), eq(referralAvailabilitySlots.status, "allocated"))).limit(1))[0];
-      if (allocated) {
-        const visibleAt = row.coverageVisibleAt instanceof Date ? row.coverageVisibleAt.getTime() : row.coverageVisibleAt ? Date.parse(String(row.coverageVisibleAt)) : null;
-        decisionDueAt = new Date(allocationLapseAtMs(visibleAt !== null && Number.isFinite(visibleAt) ? visibleAt : null)).toISOString();
-      }
-    }
-  }
+  const decisionDueAt = row.status === "pending" ? await decisionDueAtForHolder(db, requestId, userId, row.coverageVisibleAt ?? null) : null;
   const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
   const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
   // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules and the
   // seeker's answers, the same facts the queue preview and the review link read; a plain or accepted request carries none.
   const rulesFacts = row.status === "pending" ? await readPostRulesFacts(db, requestId) : null;
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}), ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesStillMatch: rulesFacts.rulesStillMatch } : {}) };
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", askRulesVersion, ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis, resumeRemoved } : {}), ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers, rulesStillMatch: rulesFacts.rulesStillMatch } : {}) };
 }
 
 /**
@@ -6078,7 +6134,7 @@ export async function recordLandedJourney(userId: number, input: LandedJourneyRe
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const ask = (await db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, input.referralRequestId)).limit(1))[0];
   if (!ask || ask.jobSeekerId !== userId) throw new Error("This thank-you is not available to you");
-  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the ask as hired");
+  if (ask.status !== "closed" || !ask.referrerId) throw new Error("A thank-you opens once your referrer marks the referral request as hired");
   const message = input.message?.trim().slice(0, THANK_YOU_MAX_LENGTH);
   const now = new Date();
   // Create-if-absent without throwing when a second submit wins the unique index.

@@ -29,6 +29,7 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
+import { applyE2eServerTimeouts } from "./httpServerTimeouts";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerDbDocumentRoute, registerStorageProxy } from "./storageProxy";
 import { dbStorageGet, dbStoragePut } from "../storageDb";
@@ -232,6 +233,7 @@ async function startServer() {
   validateBillingEnvironment();
   const app = express();
   const server = createServer(app);
+  applyE2eServerTimeouts(server);
   // Boot-time schema auto-reconcile: the running server owns its DATABASE_URL,
   // so it heals missing columns itself. Fire-and-forget — a slow or unreachable
   // DB must never delay or crash boot; /api/health reports the flag as-is.
@@ -287,7 +289,7 @@ async function startServer() {
     lookupCatalogJob: createJobLinkCatalogLookup(),
     lookupCatalogJobByUrl: createJobLinkCatalogPreviewByUrlLookup(),
   });
-  // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
+  // Coach routes read REASONS_COACH_ENABLED: "true" in wrangler.jsonc since RELEASE-nine-switches; the web surface stays hidden by VITE_REASONS_COACH_ENABLED "false" (deploy-pages.yml).
   registerReasonsCoachRoutes(app, {
     resolveIdentity,
     service: createReasonsCoachService({ database: async () => (await db.getDb()) as unknown as CoachDatabase | null }),
@@ -357,7 +359,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
 
   registerAccountPreferenceRoutes(app, { resolveIdentity, getPreferences: db.getAccountPreferences, savePreferences: db.saveAccountPreferences });
-  // PUSH-backend (D-427/D-435): device push routes stay behind WEB_PUSH_ENABLED=false; the off path remains.
+  // PUSH-backend (D-427/D-435): device push routes read WEB_PUSH_ENABLED ("true" in wrangler.jsonc, VITE_WEB_PUSH_ENABLED "true" in deploy-pages.yml); false is the one-line rollback and the off path remains.
   registerPushNotificationRoutes(app, { resolveIdentity });
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
@@ -415,7 +417,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   else { registerDevAuthRoutes(app); registerPasswordAuthRoutes(app, { client: null }); }
   registerAskInviteRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SHARE-api (D-507): owner preview/create/metadata/revoke, minimal public landing and the
-  // work-email-code-gated continuation; behind REQUEST_SHARING_ENABLED=false until release.
+  // work-email-code-gated continuation; REQUEST_SHARING_ENABLED is true (shared/requestSharing.ts) and false is the one-line rollback.
   registerRequestShareRoutes(app, {
     resolveIdentity,
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
@@ -435,7 +437,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
-  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
+  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED (true in shared/preAcceptQuestion.ts; false is the one-line rollback).
   registerPreAcceptQuestionRoutes(app, { resolveIdentity });
   // PROOF-public (D-088, D-426 floors): one public, cached, aggregate-only GET with its source
   // and UTC date. PUBLIC_PROOF_ENABLED=false is the one-line rollback (404, UI renders nothing).

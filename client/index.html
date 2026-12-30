@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0000ff" />
+    <meta name="theme-color" content="#0a0a0a" />
     <script>
       // D-048-dark-mode: keep this exact route policy in sync with ThemeContext.tsx.
       (function () {
         var dark = false;
         try {
-          var path = location.pathname.replace(/([^/])\/$/, "$1");
-          var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
-          dark = ready && localStorage.getItem("sw-theme") === "dark";
+        var path = location.pathname.replace(/([^/])\/$/, "$1");
+        var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+        var stored = localStorage.getItem("sw-theme");
+        if (stored === "dark") dark = true;
+        else if (stored === "light") dark = false;
+        else dark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        dark = ready && dark;
         } catch (e) {}
         document.documentElement.classList.toggle("dark", dark);
       })();

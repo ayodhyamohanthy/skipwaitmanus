@@ -1,0 +1,26 @@
+{
+  "id": "MOBILE-seeker-sheet-back",
+  "title": "Six remaining phone bottom-sheet dialogs on seeker surfaces add no history entry and register no popstate handler — RequestShareSheet.tsx:165-168, AskInviteSheet.tsx:121-124, CoverageInviteSheet.tsx:65-68, BothRolesSheet.tsx:163-171, OpenToReferralsPrompt.tsx:476-479 and the profile GoalDialog in profileParts.tsx:98-103 — so the phone's back gesture leaves the page instead of closing the open sheet, while D-23500 built useSheetBackClose for GoalSheet and the /jobs detail sheet and docs/MOBILE-PWA-STANDARD.md item 12 requires every sheet to close on Back — adopt the shared marked-history hook in all six with red-first pins (D-50000, D-23500, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-seeker-sheet-back.md",
+  "tier": 2,
+  "lane": "mobile-seeker-sheet-back",
+  "branch": "agent/queue/mobile-seeker-sheet-back",
+  "status": "done",
+  "syncedTo": "D-50000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/requests/RequestShareSheet.tsx",
+    "client/src/components/requests/AskInviteSheet.tsx",
+    "client/src/components/requests/CoverageInviteSheet.tsx",
+    "client/src/components/requests/BothRolesSheet.tsx",
+    "client/src/components/requests/OpenToReferralsPrompt.tsx",
+    "client/src/pages/goal/profile/profileParts.tsx",
+    "client/src/components/requests/seekerSheetBack.test.tsx",
+    "docs/plans/MOBILE-seeker-sheet-back.md",
+    "docs/plans/rows/50000-MOBILE-seeker-sheet-back.json",
+    "client/src/components/requests/bothRolesSheet.test.tsx"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — mobile PWA standard item 12, Back closes what is open), 30 Dec 2026, origin/main 3fa2638399. Evidence: docs/MOBILE-PWA-STANDARD.md:77-81 item 12 requires every sheet to close on Back (the build-standing note :112-113 still names GoalSheet and GoalDrawer; D-23500 fixed GoalSheet and the /jobs detail sheet with client/src/components/goal/useSheetBackClose.ts:21, used at GoalSheet.tsx:7,10 and pinned by goalSheetBack.test.tsx and jobsDetailBack.test.tsx; D-1163 and D-19000 own the Explore drawer). Complete set: every non-test client/src file that imports a Radix dialog and renders a fixed bottom-0 sheet is GoalSheet.tsx (hook), GoalDrawer.tsx (Explore handled) and six without any useSheetBackClose/popstate/history call (grep 0 for all six): RequestShareSheet.tsx:165-168 (opened MyRequests.tsx:140, AskDrawer.tsx:261), AskInviteSheet.tsx:121-124 (MyRequests.tsx:142, SentInviteOffer.tsx:28), CoverageInviteSheet.tsx:65-68 (MyRequests.tsx:145, SentInviteOffer.tsx:40, SeekerConversation.tsx:220), BothRolesSheet.tsx:163-171 (BothRolesPrompt :31,92, useAskComposer.tsx:1288-1296), OpenToReferralsPrompt.tsx:476-479 editor sheet (PrivacySection.tsx:56, useAskComposer.tsx:1294), profileParts.tsx:98-103 GoalDialog behind ProfileLinkDialog :120-124 and WorkDialog :183-192 on /profile (GoalProfile.tsx:177). Temporary jsdom probe on the real GoalDialog (origin/main 3fa2638399, vitest 4.1.12, removed after the run): {\"before\":1,\"afterOpen\":1,\"onCloseAfterPopstate\":0}. Tests today: only goalSheetBack.test.tsx and jobsDetailBack.test.tsx assert Back; the six sheets' suites never assert history or popstate. Not covered: D-23500 scopes GoalSheet and /jobs only; MOBILE-sheet-safe-area (D-42000, row 42000, todo) shares three of these files for bottom padding only; no row, packet, decision or open PR names these six sheets' back handling. Fix: adopt useSheetBackClose in the six — RequestShareSheet/AskInviteSheet/CoverageInviteSheet useSheetBackClose(open, () => setOpen(false)), BothRolesSheet useSheetBackClose(open, onClose), OpenToReferralsPrompt useSheetBackClose(editorOpen, () => setEditorOpen(false)) at the top of the owning component before any conditional return, GoalDialog useSheetBackClose(true, onClose); red-first pins in new client/src/components/requests/seekerSheetBack.test.tsx (source pin that each of the six imports/calls the hook; behavioural jsdom pins: one marked history entry on open with URL unchanged, popstate closes in place, bounded cycles, explicit close consumes only its own entry); keep RequestShareSheet, coverageInviteSheet, myCompanyInbox.*, openToReferrals*, profile* and goalComposites green; no other copy, layout, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/MOBILE-seeker-sheet-back.md."
+}
