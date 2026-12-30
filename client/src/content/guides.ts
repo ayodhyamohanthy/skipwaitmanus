@@ -493,7 +493,7 @@ const HOW_TO_APPLY: Guide = {
       heading: "Where skipwait.me fits",
       paragraphs: [
         "skipwait.me is a job referral website, so it covers the third way. You pick a company or paste a link to a job, and send a short private note. Only employees who verified a work email at that company can see it, and each one decides for themselves whether to help. Nobody is paid, and nobody can buy a referral.",
-        "You can browse companies and their open jobs without an account. Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
+        `You can browse companies and their open jobs without an account. Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests${VERIFIED_CARD}.`,
       ],
     },
     {
@@ -566,7 +566,7 @@ const JOB_APPLYING_PLATFORMS: Guide = {
       heading: "Where skipwait.me fits",
       paragraphs: [
         "You can browse companies and their open jobs without an account. Many jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
-        "Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests.",
+        `Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests${VERIFIED_CARD}.`,
       ],
     },
   ],
@@ -574,7 +574,7 @@ const JOB_APPLYING_PLATFORMS: Guide = {
     { question: "What are the best job applying platforms?", answer: "There is no single best one. Use a job board to see what is open, the company's own career site to apply, and a referral platform such as skipwait.me to ask an employee to put your name forward." },
     { question: "How do I stop my job applications being ignored?", answer: "Apply to fewer roles that match closely, apply through the company's own career site, and ask someone who works there to refer you. A referral puts your request in front of a person who chooses to help." },
     { question: "Are there job sites besides the big job boards?", answer: "Yes: company career sites, professional networks and referral platforms. skipwait.me is a job referral website where verified employees decide whether to refer you." },
-    { question: "Does it cost anything to ask for a referral?", answer: "skipwait.me gives a free monthly allowance of referral requests, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page." },
+    { question: "Does it cost anything to ask for a referral?", answer: `skipwait.me gives a free monthly allowance of referral requests${VERIFIED_CARD}, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page.` },
   ],
 };
 
