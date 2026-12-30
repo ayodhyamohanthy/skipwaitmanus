@@ -305,7 +305,7 @@ describe("the person's private impact route stays session-only and unchanged (D-
     const app = express();
     app.use(express.json());
     registerPrivateReferralRoutes(app, {
-      resolveIdentity: async req => req.header("x-session") === "member" ? { account: { id: 7 } } : undefined,
+      resolveIdentity: async (req: express.Request) => req.header("x-session") === "member" ? { account: { id: 7 } } : undefined,
       getPrivateReferrerImpactSummary,
     } as unknown as PrivateReferralRouteDeps);
     registerSeekerAgentRoutes(app, {
