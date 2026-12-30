@@ -1,0 +1,23 @@
+{
+  "id": "PROCESS-decision-affects-row",
+  "title": "A decision file's affects: front matter is never checked against the row register, so D-710001 landed with affects: DEVICE-preview-origin and no row file in docs/plans/rows/: add a test in scripts/decisionFileShape.test.ts that every affects token in a decision file resolves to a row id in docs/plans/rows/ or a decision id in the register, and correct the affects metadata of the four earlier decision files that name neither, D-1141, D-1246, D-640001 and D-9993 (D-930000, D-710001, D-202, D-1275, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-decision-affects-row.md",
+  "tier": 2,
+  "lane": "process-decision-affects-row",
+  "branch": "agent/queue/process-decision-affects-row",
+  "status": "todo",
+  "syncedTo": "D-930000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/decisionFileShape.test.ts",
+    "docs/decisions/D-1141.md",
+    "docs/decisions/D-1246.md",
+    "docs/decisions/D-640001.md",
+    "docs/decisions/D-9993.md",
+    "docs/plans/PROCESS-decision-affects-row.md",
+    "docs/plans/rows/930000-PROCESS-decision-affects-row.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 30 Dec 2026, origin/main 4cc85686b4610f36a5d94aaef0168c9510b2db3a. Evidence: affects is the picker's re-sync index (D-202): outOfSyncOf (scripts/nextTaskCore.mjs:1600-1609) scans register entries' affects for v.task.id, so a token that matches no row is a silent no-op; docs/decisions/README.md states affects: TASK-KEY, TASK-KEY and nothing enforces it. What exists today: scripts/decisionFileShape.test.ts:28-44 checks a decision file's four front-matter fields and bold title but never resolves affects; scripts/decisionSyncTargets.test.ts:21-31 checks every row's syncedTo resolves to a decision (the opposite direction); validateAssignments (scripts/nextTaskCore.mjs:1119-1124) checks a row's own syncedTo. A grep of scripts/ finds no check resolving a decision's affects against docs/plans/rows/. The miss: docs/decisions/D-710001.md:5 sets affects: DEVICE-preview-origin, its body (:17, :21) and docs/plans/DEVICE-preview-origin.md:3 call it a row, PR #7185 (merge ad33ca65e3166b5cca1e51fecd74c688fddee14f) changed only docs/decisions/D-710001.md and docs/plans/DEVICE-preview-origin.md, and docs/plans/rows/ had no DEVICE-preview-origin row on 4cc85686b4 (1931 rows), so the row was invisible to the board, priority counts, claims and re-sync until PR #7195 registered it late (docs/plans/rows/800000-DEVICE-preview-origin.json, syncedTo D-710001). Resolving every decision file's affects on 4cc85686b4 (652 decision files) leaves 6 tokens with neither a row nor a decision of that id: D-1141 NO-SHOW-ban; D-1246 GATE-dispatch-measurement; D-640001 d222-referral-count-on-referrer-surfaces; D-710001 DEVICE-preview-origin (resolved by PR #7195's row); D-9993 NO-SHOW-ban, SAFETY-report-reasons (D-1265/D-1266/D-1267/D-1271 use decision ids and resolve). Fix per packet docs/plans/PROCESS-decision-affects-row.md: add the test to scripts/decisionFileShape.test.ts using parseDecisionFile, decisionFilesIn, parseDecisionRegister, mergeDecisionRegister and readRowRegister from ./nextTaskCore.mjs, accepting a token that matches a row id or a decision id (and none/absent as no task), failing with the file and token; correct only the affects front-matter line of D-1141 (NO-SHOW-ban -> NO-SHOW-call-ui, NO-SHOW-decision-evidence, REFER-email-review-no-show, AGENT-ACT-referral-calls, the rows citing D-1141), D-1246 (GATE-dispatch-measurement -> none), D-640001 (d222-referral-count-on-referrer-surfaces -> D-222-referral-count-shell), D-9993 (NO-SHOW-ban, SAFETY-report-reasons -> none); red first then green; npx vitest run scripts/decisionFileShape.test.ts scripts/decisionSyncTargets.test.ts scripts/nextTaskDecisionFiles.test.ts --maxWorkers=1, pnpm check, node scripts/queueJsonCanonical.mjs --check. Out of scope: no change to docs/DECISIONS.md, docs/decisions/D-710001.md, docs/plans/DEVICE-preview-origin.md, decision bodies, existing rows, scripts/nextTaskCore.mjs or the picker; no runtime, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/PROCESS-decision-affects-row.md."
+}
