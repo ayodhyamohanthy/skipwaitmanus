@@ -100,6 +100,9 @@ export async function readContinuityEmploymentTx(tx: ContinuityTx, personId: num
     verifiedAt, employment: "verified" as const };
 }
 
+/** Batched history read: one realistic own-history page per pass, still bounded for MySQL's parameter limit. */
+const HISTORY_READ_CHUNK = 2_000;
+
 /** Same-user history, reduced in acceptance-epoch order. A seeker's later
  * confirmation must not credit every previous acceptor of a reopened request. */
 export async function readContinuityHistoryTx(tx: ContinuityTx, userId: number): Promise<ContinuityState["history"]> {
@@ -108,8 +111,10 @@ export async function readContinuityHistoryTx(tx: ContinuityTx, userId: number):
     eq(referralTransitionEvents.actorUserId, userId), eq(referralTransitionEvents.fromStatus, "pending"),
     eq(referralTransitionEvents.resultingStatus, "approved"), inArray(referralTransitionEvents.action, ["approve", "review"])));
   const requests = Array.from(new Set(own.map(row => identityId.parse(row.requestId)))), referred = new Set<number>();
-  for (let offset = 0; offset < requests.length; offset += 200) {
-    const chunk = requests.slice(offset, offset + 200);
+  // Both lookups below are per pass, so the pass size is what decides the round-trip count: at 200 a 450-referral
+  // account read seven times inside the user lock (Sentry N+1, /api/account/referrer-continuity).
+  for (let offset = 0; offset < requests.length; offset += HISTORY_READ_CHUNK) {
+    const chunk = requests.slice(offset, offset + HISTORY_READ_CHUNK);
     const owners = await tx.select({ id: referralRequests.id, seeker: referralRequests.jobSeekerId }).from(referralRequests).where(inArray(referralRequests.id, chunk));
     const seekers = new Map(owners.map(row => [identityId.parse(row.id), identityId.parse(row.seeker)]));
     const events = await tx.select({ requestId: referralTransitionEvents.referralRequestId, revision: referralTransitionEvents.resultingRevision,
