@@ -2,7 +2,7 @@
 // careers page once found. Public and signed-out like the search it follows; the query is Zod-validated and
 // one client is rate limited. A cached check answers at once; otherwise the route joins (or starts) one
 // bounded check (server/careersSite.ts), waits at most CAREERS_SITE_ROUTE_WAIT_MS and answers null while it
-// is still looking. Only a settled answer is publicly cached. Off (CAREERS_SITE_ENABLED false): 404, nothing read.
+// is still looking. Only a settled answer is publicly cached. CAREERS_SITE_ENABLED is true (shared/careersSite.ts:12); while it is false the route answers 404 and nothing is read.
 import type { Express } from "express";
 import { CAREERS_SITE_ENABLED, CAREERS_SITE_RATE_LIMIT, careersSiteQuerySchema, type CareersSiteResponse } from "../shared/careersSite";
 import type { DiscoveredCompanyRef } from "../shared/discoveredJobs";

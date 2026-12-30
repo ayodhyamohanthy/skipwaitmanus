@@ -2,8 +2,8 @@
 // accepted conversation. The referrer writes what the first screen focuses on, one thing to
 // highlight and, optionally, a public prep link; only an explicit tap sends it, as one ordinary
 // message in the private thread (server route /api/company-referrals/:requestId/prep-note).
-// Nothing here is a primary black commit, changes request state or invents promises. Hidden
-// behind INSIDER_PREP_NOTE_ENABLED until its release proof passes.
+// Nothing here is a primary black commit, changes request state or invents promises. Behind
+// INSIDER_PREP_NOTE_ENABLED (true, shared/insiderPrepNote.ts:4; while it is false it renders nothing).
 import { useState, type FormEvent } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput } from "@/components/goal";
