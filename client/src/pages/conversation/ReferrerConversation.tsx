@@ -216,9 +216,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   }, [decidingPending, request, claimForReview]);
 
   const active = returnPath === "/inbox" ? "inbox" : "queue";
+  // D-11000 (REFER-queue-conversation-back-link): the queue is not the inbox, so its return link says so.
+  const returnLabel = returnPath === "/inbox" ? "Inbox" : returnPath === "/queue" ? "Referral queue" : "All requests";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-      <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "All requests"}
+      <ArrowLeft aria-hidden="true" className="size-4" />{returnLabel}
     </Link>
   );
   const offlineLine = online ? null : <p role="status" className="mt-2 text-g-meta text-g-ink-2">You’re offline. Your decision and messages can send once you’re back online.</p>;
@@ -315,7 +317,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
-              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
+              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>{returnLabel}</Link></GoalButton>
             ) : null}
             {deciding ? (
               <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
