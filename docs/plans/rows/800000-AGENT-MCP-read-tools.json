@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-mcp-read-tools",
   "branch": "agent/queue/agent-mcp-read-tools",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-800000",
   "dependsOn": [],
   "epic": "ROADMAP",
