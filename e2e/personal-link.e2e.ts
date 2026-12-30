@@ -43,3 +43,33 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
   expectCreated(status);
   await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
 });
+
+// ASK-signin-label (30 Dec 2026): a deep link carries a company and not a job, so the job-link field is
+// empty on arrival. The primary reads "Sign in and send", and pressing it has to sign the person in - it
+// used to run the form validation first and answer the promise of sign-in with "Add the official job link
+// first." and no request at all. Same journey as above, opposite order: press first, fill after the round
+// trip. This is the case every unit test in askSignIn.test.tsx missed by filling the link before pressing.
+test("the sign-in press signs in before the ask is complete", async ({ referrerPage, context, page }) => {
+  const linkResponse = await referrerPage.request.get("/api/referrer-fast-track/me");
+  expect(linkResponse.ok()).toBeTruthy();
+  const { link } = await linkResponse.json() as { link: { linkCode: string } };
+
+  const asks: string[] = [];
+  page.on("request", request => { if (isAskPost(request)) asks.push(request.postData() ?? ""); });
+  const signIn = await routeSignInThroughDevPlane(context);
+  const composer = `/ask?fast=${encodeURIComponent(link.linkCode)}`;
+  await page.goto(composer);
+  await expect(page.getByLabel("Job link")).toHaveValue("");
+
+  await page.getByRole("button", { name: "Sign in and send" }).click();
+
+  // The button did what it said: a sign-in started, and it returns to this same sheet.
+  await expect.poll(() => signIn.returnTo()).toBe(composer);
+  await expect(page).toHaveURL(composer);
+  expect(asks, "nothing is sent before sign-in").toHaveLength(0);
+
+  // Signed in, on the same sheet: the missing link is the field's own error, and still nothing is posted.
+  await page.getByRole("button", { name: "Send referral request" }).click();
+  await expect(page.getByText(/Add the official job link first/).first()).toBeVisible();
+  expect(asks, "nothing is sent with no job link").toHaveLength(0);
+});

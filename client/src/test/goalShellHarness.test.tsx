@@ -32,17 +32,33 @@ describe("goal shell harness", () => {
     }
   });
 
-  it("shows no seeker allowance while a verified referrer reviews the queue (D-467)", async () => {
+  it("shows a verified referrer reviewing the queue their own count, as plain text (D-222)", async () => {
     await renderGoalSurface(<p>Body</p>, { signedIn: true, referrer: "verified", credits: 7, active: "queue", path: "/queue" });
     expect(goalHarnessFetch).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills).toHaveLength(2);
+    for (const pill of pills) {
+      // Only the bar pill carries the aria-label; the rail pill renders the count as visible text.
+      expect(`${pill.getAttribute("aria-label") ?? ""} ${pill.textContent ?? ""}`).toContain("7 referrals left");
+      expect(pill.tagName).not.toBe("A");
+    }
   });
 
-  it.each(["/referrer-home", "/referrer/impact", "/queue"])("hides every allowance state on %s", async path => {
+  it.each(["/referrer-home", "/referrer/impact", "/queue"])("keeps the allowance in every state on %s, as plain text", async path => {
     for (const credits of [5, "loading", "error"] as const) {
       await renderGoalSurface(<p>Review requests</p>, { signedIn: true, referrer: "verified", credits, path, active: path === "/queue" ? "queue" : "find" });
-      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
-      expect(screen.getByRole("banner").className).not.toContain("88px");
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills, `${path} ${credits}`).toHaveLength(2);
+      for (const pill of pills) {
+        expect(pill.tagName, `${path} ${credits}`).not.toBe("A");
+        expect(pill.textContent, `${path} ${credits}`).not.toMatch(/credit/i);
+      }
+      if (credits === 5) {
+        // A ready balance adds nothing to the header; only the loading and error states take the
+        // taller phone bar, which D-222 accepts because a person is owed an honest state.
+        expect(screen.getByRole("banner").className).not.toContain("88px");
+      }
+      if (credits === "error") expect(pills[0].textContent).toContain("Retry");
       expect(goalHarnessFetch).not.toHaveBeenCalled();
       cleanup();
     }

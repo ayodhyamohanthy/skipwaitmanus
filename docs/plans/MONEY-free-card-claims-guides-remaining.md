@@ -99,5 +99,4 @@ merged fix (`a01d0dc15`, `5b2d43ac4`) left these three claims; this row touches 
 
 ## Status
 
-- MONEY-free-card-claims-guides-remaining: todo — registered by D-450000 (CEO review, 30 Dec 2026). No build
-  started yet.
+- MONEY-free-card-claims-guides-remaining: done — b8ec61c3ea — DeepSeek · 6d27 — 2026-12-30 — branch agent/queue/money-free-card-claims-guides-remaining — `client/src/content/guides.ts:496,569,577` now carry `${VERIFIED_CARD}` so the three English claims read "with a verified card" while `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is true and revert byte-for-byte when it is false; new `client/src/content/guides.test.ts` failed red-first on the old copy (2 failed | 1 passed) and passes on the branch (3/3); focused tests `guides.test.ts`, `guidesEs.test.ts`, `guidesPtBr.test.ts`, `guidesHi.test.ts`, `trustCluster.test.tsx`, `publicRoutes.test.ts`, `policyPages.test.tsx`, `prerenderPublicPages.test.ts` 99/99; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main `ec850768d7`; exact-head required CI and post-release live readback pending (unverified).

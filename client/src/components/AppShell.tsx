@@ -73,7 +73,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
   // PERF-phone-budget-2500-next: a referrer surface hides the credits pill (D-055), so it does not read it.
-  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // D-222 over D-467: the balance is read on every signed-in surface, so the seeker and referrer headers cannot
+  // disagree about the same number. The pill decides how it renders, not whether it has a number to render.
+  const credits = useCreditBalance(Boolean(isSignedIn));
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {

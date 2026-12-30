@@ -432,7 +432,10 @@ describe("Quillmint company inbox goal review", () => {
     })));
     const decision = fetchMock.mock.calls.find(([url]) => String(url).includes("/one-click-review"));
     expect(JSON.parse(String(decision?.[1]?.body))).not.toHaveProperty("ethicsConfirmed");
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/credits/"))).toBe(false);
+    // D-222: the shell now reads the balance on this route, so a pass is judged on what it must
+    // never do - spend, buy or open a purchase. Only the read is allowed through.
+    const creditCalls = fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes("/credits/"));
+    expect(creditCalls.filter(url => !url.startsWith("/api/credits/summary"))).toEqual([]);
     expect(vibrate).not.toHaveBeenCalled();
   });
 

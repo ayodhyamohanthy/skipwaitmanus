@@ -504,7 +504,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     // below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/requests",
-      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referral requests answered.</h1><p>Where each request stands and what happens next.</p><p>Pending, shortlisted, referred and closed requests stay in one place.</p></main>`,
+      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referrals answered.</h1><p>Where each referral stands and what happens next.</p><p>Pending, shortlisted, referred and closed referrals stay in one place.</p></main>`,
     },
     {
       route: "/billing",
