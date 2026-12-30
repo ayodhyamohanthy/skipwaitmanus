@@ -370,6 +370,18 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
 /**
+ * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): what
+ * `POST /api/agent/v1/requests/<id>/step-back` answers — the person route's own
+ * `{ steppedBack, reason }` shape: a first step-back is `{ steppedBack: true,
+ * reason: "stepped_back" }`, and a request that is already reopened or not in an
+ * accepted state answers `{ steppedBack: false, reason: null }`.
+ */
+export const agentReferrerStepBackResultSchema = z.strictObject({
+  steppedBack: z.boolean(),
+  reason: z.string().nullable(),
+});
+export type AgentReferrerStepBackResultView = z.infer<typeof agentReferrerStepBackResultSchema>;
+/**
  * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): what
  * `POST /api/agent/v1/requests/<id>/extend-referred-deadline` answers. The store's own
  * `{ extended, replayed }` only: a first extension is `{ extended: true, replayed: false }`
@@ -628,6 +640,27 @@ export type AgentEventView = {
   detail: string | null;
   createdAt: string;
 };
+
+/**
+ * D-443 (2), AGENT-ACT-agent-events (D-21000000): one row of the calling grant's own activity
+ * events on the grant surface — the same fields `AgentEventView` and `eventView` map for the
+ * person's GET /api/seeker/agents/:id/events route and the /agents Activity panel.
+ */
+export const agentAgentEventSchema = z.strictObject({
+  id: z.number().int().positive(),
+  agentName: z.string(),
+  action: z.string(),
+  outcome: z.enum(["success", "denied", "failure"]),
+  detail: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AgentAgentEvent = z.infer<typeof agentAgentEventSchema>;
+
+/** GET /api/agent/v1/events: the calling grant's own activity events, the same { events } the person route answers. */
+export const agentAgentEventsResponseSchema = z.strictObject({
+  events: z.array(agentAgentEventSchema),
+});
+export type AgentAgentEventsResponse = z.infer<typeof agentAgentEventsResponseSchema>;
 
 /**
  * D-443 (2), D-764 (AGENT-ACT-profile): strict body for `PUT /api/agent/v1/profile`.
@@ -1758,6 +1791,10 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): stepping back from an accepted referral needs the same `send` scope a send needs. */
+  referrerStepBackScope: "This agent cannot step back from referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the step-back could not be read or written right now. */
+  referrerStepBackUnavailable: "Stepping back from this referral is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
@@ -2164,6 +2201,8 @@ export const AGENT_ERROR = {
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
   paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-agent-events (D-21000000): the agent activity-events read is unavailable right now. */
+  agentEventsUnavailable: "Your agent activity is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): extending a referral deadline needs the `send` scope. */
   extendDeadlineScope: "This agent cannot extend a referral deadline",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner has no verified work email. */

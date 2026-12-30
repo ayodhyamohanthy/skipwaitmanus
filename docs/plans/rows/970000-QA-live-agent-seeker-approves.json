@@ -5,7 +5,7 @@
   "packet": "docs/plans/QA-live-agent-seeker-approves.md",
   "tier": 2,
   "lane": "qa-live-agent-seeker-approves",
-  "branch": "agent/queue/qa-live-agent-seeker-approves-leg-20261231",
+  "branch": "agent/queue/qa-live-agent-seeker-approves-leg-20261231-20261231",
   "status": "todo",
   "syncedTo": "D-970000",
   "dependsOn": [],

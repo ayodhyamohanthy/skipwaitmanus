@@ -16,14 +16,21 @@ const { getToken, openSignIn, authState } = vi.hoisted(() => ({
   openSignIn: vi.fn(),
   authState: { isSignedIn: true },
 }));
+const referrerAccess = vi.hoisted(() => ({ status: "unverified" as "unverified" | "verified" }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken, openSignIn }),
   useUser: () => ({ user: null }),
 }));
 // Keep the real app shell/menu, with only its unrelated data sources isolated from the DM fixtures.
-vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: referrerAccess.status }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
+// D-16420000: the passkey control's own ceremony is pinned in ReferrerPasskeySignIn.test.tsx; here the stub
+// proves the /messages gate wires it with the /messages return path and outline emphasis.
+vi.mock("@/pages/goal/sign-in/ReferrerPasskeySignIn", () => ({
+  ReferrerPasskeySignInLink: ({ returnTo, primary }: { returnTo: string; primary?: boolean }) =>
+    <button type="button" data-return-to={returnTo} data-primary={String(primary)}>Use a passkey</button>,
+}));
 vi.mock("wouter", () => ({
   useLocation: () => ["/messages", vi.fn()],
   Link: ({ children, href, ...rest }: { children: React.ReactNode; href: string } & Record<string, unknown>) => <a href={href} {...rest}>{children}</a>,
@@ -60,7 +67,7 @@ async function resolveReply(reply: Reply) {
   return respond(typeof reply === "function" ? await reply() : reply);
 }
 beforeEach(() => {
-  authState.isSignedIn = true; openSignIn.mockClear();
+  authState.isSignedIn = true; openSignIn.mockClear(); referrerAccess.status = "unverified";
   server.threads = [summary(22, "Referrer · acme.com", true), summary(33, "Member · Asha", false, 2)];
   server.listReply = null; server.threadReply = {}; server.sendBlock = {}; server.postReply = null; server.posts = []; server.gets = [];
   server.followState = {}; server.followReply = {}; server.followRequests = [];
@@ -212,15 +219,37 @@ describe("goal /messages: inbox", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Member · Asha" })).toBeTruthy();
   });
 
+  it("a verified referrer's empty state offers the queue and company inbox, not the seeker's Ask flow", async () => {
+    referrerAccess.status = "verified";
+    server.threads = [];
+    render(<Messages />);
+    expect(await screen.findByText("No chats yet.")).toBeTruthy();
+    assertGoalPage(screen.getByRole("main"), GOAL_PAGE);
+    expect(screen.queryByText(/Messages with a referrer open after they accept your request\./)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Ask for a referral/ })).toBeNull();
+    expect(screen.getByText(/Messages with a seeker open after you accept their referral request\./)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "My company inbox" }).getAttribute("href")).toBe("/inbox");
+    expect(screen.getByText("A seeker can message you once you accept their referral request.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review new requests" }).getAttribute("href")).toBe("/queue");
+    expect(primaries()).toHaveLength(1);
+  });
+
   it("signed out: one next step to sign in, the rule stated, nothing fetched", async () => {
     authState.isSignedIn = false;
     const { container } = render(<Messages />);
     expect(await screen.findByRole("heading", { level: 1, name: "Your chats." })).toBeTruthy();
     assertGoalPage(screen.getByRole("main"), GOAL_PAGE);
-    expect(screen.getByText("Messages with a referrer open after they accept your request.")).toBeTruthy();
+    expect(screen.getByText("Messages open once a referral request is accepted.")).toBeTruthy();
+    expect(screen.queryByText(/Messages with a referrer open after they accept your request\./)).toBeNull();
     expect(screen.getByText("Sign in to see your messages.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Upgrade to Pro" })).toBeNull();
     expect(container.querySelectorAll("button button")).toHaveLength(0);
+    // REFER-messages-referrer-gate (D-16420000; D-716, D-2900000): a referrer gets the work-email door and passkey.
+    const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Fmessages");
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-return-to")).toBe("/messages");
+    expect(passkey.getAttribute("data-primary")).toBe("false");
     const signIn = screen.getByRole("button", { name: "Sign in" });
     fireEvent.click(signIn);
     expect(openSignIn).toHaveBeenCalledTimes(1);
