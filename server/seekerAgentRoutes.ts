@@ -14,6 +14,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
+import { fitPacketResponseSchema, type FitPacketResponse } from "../shared/fitPacket";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
 import type { GivingCardOwnerResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
@@ -1437,6 +1438,18 @@ export type SeekerAgentRouteDeps = {
   referrerImpactSummary?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number) => Promise<AgentReferrerImpactSummary>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet on one of the grant
+   * owner's own claimed referral requests (`getFitPacket` in server/fitPacket.ts), through the
+   * same verified-work-email access check and `getClaimedCompanyReferralDetail` authorization the
+   * person's GET /api/company-referrals/:requestId/fit-packet route uses, always on the grant
+   * owner's own user id; the deterministic `fitPacketResponseSchema` shape stays single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  fitPacket?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number, requestId: number) => Promise<FitPacketResponse | null>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -6192,6 +6205,55 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       return noStore(res).status(503).json({ error: atsProofUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-request-fit-packet (D-443 (2), D-660000): an agent's read of a claimed request's fit packet ----
+  // Same verified-work-email check and `getFitPacket` service the person's
+  // GET /api/company-referrals/:requestId/fit-packet route uses, always on the grant owner's own
+  // user id; `getClaimedCompanyReferralDetail` decides whether that person is the assigned referrer.
+  // Any live grant reads; no scope is needed, read-only, and every answer is private, no-store.
+  // The audit event carries only the outcome — never the role title, company domain, verified or
+  // claimed facts, match label/detail, profile functions or another account's request.
+  const fitPacketLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const fitPacketRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/fit-packet", fitPacketLimit, async (req, res) => {
+    const action = "agent.request_fit_packet_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = fitPacketRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.fitPacketNotAvailable });
+    }
+    if (!deps.fitPacket) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.fitPacketUnavailable });
+    }
+    try {
+      const access = await deps.fitPacket.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.fitPacketUnverified });
+      }
+      const packet = await deps.fitPacket.load(grant.userId, requestId);
+      if (!packet) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.fitPacketNotAvailable });
+      }
+      const view = fitPacketResponseSchema.parse(packet);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.fitPacketUnavailable });
     }
   });
 
