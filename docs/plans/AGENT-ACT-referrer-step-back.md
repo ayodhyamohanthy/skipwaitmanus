@@ -1,6 +1,6 @@
 # AGENT-ACT-referrer-step-back: an agent cannot step back from an accepted referral request for a verified referrer (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1200000.md) · `agent/queue/agent-act-referrer-step-back` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1700000.md) · `agent/queue/agent-act-referrer-step-back` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** an accepted referral request waits in `approved` until the referrer marks it referred or steps back. Step back is the referrer's honest exit when they cannot refer after all (D-038-B): the referral is released with no fault recorded (`stepped_back`), the request reopens for the poster's colleagues, the referrer's document access is revoked and the seeker gets a kind notice. An assistant acting for that referrer under their own live grant cannot step back: the person route is session-only (401) and the grant surface answers 404.
 
@@ -58,7 +58,7 @@
 
 ## Sources
 
-- Decision: [D-1200000](../decisions/D-1200000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
+- Decision: [D-1700000](../decisions/D-1700000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
 - Code on origin/main `112bbd49fbd1`: `server/privateReferralRoutes.ts:2355` (step-back route), `:369` (`referredActionsEnabled`, `refuseReferredAction`), `:429-432` (`blockedThreadDeny`), `server/db.ts:5488,5590` (`stepBackFromReferral`, `stepBackFromReferralForUser`), `shared/referral.ts:104` (`REFERRED_DEADLINE_ENABLED`), `server/referrerSessionGate.ts` (no step-back entry), `server/seekerAgentRoutes.ts:584,1925,1934,2788` (`confirmReferredRequest` dep type, `agentActLimit`, `referredActionsOn`, confirm-referred sibling route), `server/seekerAgentDeps.ts:698`, `shared/seekerAgents.ts:359,1713` (`agentConfirmReferredResultSchema`, `confirmReferredScope`), `wrangler.jsonc` (`SKIPPIE_AGENT_ENABLED`, `SKIPPIE_AGENT_USER_IDS`).
 - Docs: `docs/AGENT_READY.md:17`; `docs/decisions/D-940000.md`, `D-750000.md`, `D-710000.md`, `D-700000.md`, `D-690000.md`; `docs/plans/AGENT-ACT-referrer-claim.md`, `AGENT-ACT-confirm-referred.md`, `AGENT-ACT-referrer-decision.md`, `AGENT-ACT-referrer-ats-submit.md`, `AGENT-ACT-prep-note.md`, `AGENT-ACT-request-detail.md`.
 - Tests: `server/db.referredDeadline.test.ts`, `server/db.referralTimers.test.ts`, `server/referralTransitionIntegrity.test.ts`, `server/db.creditRefundRules.test.ts`.
