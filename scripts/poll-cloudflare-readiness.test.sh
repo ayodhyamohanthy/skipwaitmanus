@@ -12,4 +12,11 @@ run $'503|application/json|old|reconciling\n503|application/json|good|reconcilin
 run '200|text/html|good|ready' 3
 run '503|application/json|good|failed' 3
 run '503|application/json|old|reconciling' 1
+# DEPLOY-rollback-outcome-truth (D-170000): a timeout whose last answer was HTTP 200 state=ready on another sha names
+# the expected sha instead of reading as a readiness failure.
+: >"$SEQ/count";printf '%s\n' '200|application/json|other|ready'>"$SEQ/data"
+set +e;out=$(poll_cloudflare_readiness x good);r=$?;set -e
+[[ $r == 1 ]] || exit 1
+printf '%s' "$out" | grep -q 'not the expected good'
+printf '%s' "$out" | grep -q 'sha other'
 echo ok

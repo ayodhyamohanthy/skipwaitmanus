@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO = process.cwd();
 const OLD_SHA = "a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618";
+const OTHER_SHA = "cccccccccccccccccccccccccccccccccccccccc";
 const OLD_VERSION = "11111111-1111-1111-1111-111111111111";
 
 const WRANGLER_STUB = `#!/usr/bin/env bash
@@ -44,6 +45,8 @@ case "$url" in
   *api/health/ready*)
     if [ "\${SCENARIO}" = "fail" ]; then
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OLD_SHA}\\",\\"state\\":\\"ready\\"}"
+    elif [ "\${SCENARIO}" = "rollback-other" ]; then
+      body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OTHER_SHA}\\",\\"state\\":\\"ready\\"}"
     else
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${EXPECTED_SHA}\\",\\"state\\":\\"ready\\"}"
     fi ;;
@@ -55,7 +58,7 @@ case "$url" in
     fi ;;
   *api/companies*) body='[{"slug":"stripe"}]' ;;
   *company-seo/directory*) body='{"slug":"stripe","jobs":[]}' ;;
-  *explore/*) body="<html></html>" ;;
+  *explore/*) if [ "\${SCENARIO}" = "rollback-no-take" ]; then status=503; fi; body="<html></html>" ;;
   *) body="{}" ;;
 esac
 if [ -n "$hdr" ]; then printf 'HTTP/1.1 %s\\r\\ncontent-type: application/json\\r\\n\\r\\n' "$status" > "$hdr"; fi
@@ -65,7 +68,7 @@ if [ -n "$wfmt" ]; then printf '%s' "$status"; fi
 exit 0
 `;
 
-function runDeploy(scenario: "success" | "fail" | "samerelease") {
+function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-take" | "rollback-other") {
   const dir = mkdtempSync(join(tmpdir(), `deploy-path-${scenario}-`));
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "bin"), { recursive: true });
@@ -100,6 +103,7 @@ function runDeploy(scenario: "success" | "fail" | "samerelease") {
         WRANGLER_LOG: log,
         SCENARIO: scenario,
         OLD_SHA,
+        OTHER_SHA,
         EXPECTED_SHA: sha,
         CLOUDFLARE_API_TOKEN: "test-token",
         CLOUDFLARE_ACCOUNT_ID: "test-account",
@@ -148,5 +152,24 @@ describe("gated deploy chooses the path a container image change needs", () => {
     const deploy = script.indexOf("deploy_full_path(){");
     expect(read).toBeGreaterThan(0);
     expect(deploy).toBeGreaterThan(read);
+  });
+
+  // DEPLOY-rollback-outcome-truth (D-170000, incidents #6845/#6911): the rollback poll timed out on before_sha while
+  // production kept answering the promoted EXPECTED_SHA state ready. The run must report that state and never send
+  // the operator to rollback.yml, which would take a healthy production backwards.
+  it("names the promoted release as still serving when the rollback does not take, with no rollback.yml guidance", () => {
+    const { code, out, log, sha } = runDeploy("rollback-no-take");
+    expect(code).toBe(1);
+    expect(log).toMatch(new RegExp(`^WRANGLER versions deploy ${OLD_VERSION}@100% -y$`, "m"));
+    expect(out).toContain(`still answering the promoted release ${sha} (state ready)`);
+    expect(out).toContain("did not take");
+    expect(out).not.toContain("Re-deploy the previous release with rollback.yml");
+  });
+
+  it("keeps the guidance for an unknown state but reports what production actually answers", () => {
+    const { code, out } = runDeploy("rollback-other");
+    expect(code).toBe(1);
+    expect(out).toContain(`HTTP 200 sha ${OTHER_SHA} state ready`);
+    expect(out).toContain("Re-deploy the previous release with rollback.yml");
   });
 });
