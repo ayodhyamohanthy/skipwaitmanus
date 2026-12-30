@@ -6791,7 +6791,7 @@ export function reverifyEnforceEnabled(): boolean { return reverifyEnforceOn(); 
 export function referrerReverifyCurrent(workEmailVerifiedAt: Date | string | number | null | undefined, nowMs: number = Date.now(), workEmailBouncedAt: Date | string | number | null | undefined = null): boolean {
   return isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt);
 }
-/** FIRSTVISIT-preference-routing (packet §2.5), on in wrangler.jsonc:132 (REFERRER_PREFERENCE_ROUTING_ENABLED "true"; env default off): saved referrer areas/levels guide creation notices and waiting hand-off. */
+/** FIRSTVISIT-preference-routing (packet §2.5), on in wrangler.jsonc:138 (REFERRER_PREFERENCE_ROUTING_ENABLED "true"; env default off): saved referrer areas/levels guide creation notices and waiting hand-off. */
 export function referrerPreferenceRoutingEnabled(): boolean { return process.env.REFERRER_PREFERENCE_ROUTING_ENABLED === "true"; }
 /** The flat one-credit price used while ASK_LEVEL_COST is off (D-110/D-132). */
 export const FLAT_ASK_COST = 1;

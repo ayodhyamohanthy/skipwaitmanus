@@ -125,7 +125,7 @@ Please follow your company's referral policy. If it helps, I can send a calendar
 **If they ask:**
 - *Is this allowed?* "Some companies limit referrals, for example to people you know. Follow your company's referral policy. You can pass on any request, privately."
 - *Do I get paid?* "No. SkipWait doesn't pay referrers, and seekers can't pay you through it."
-- *Do the people I refer pay?* "3 free referrals every month at any level; extra referral requests use the balance. Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Extra referrals can be bought for the referral levels a plan covers, with volume discounts. Referrers are never paid and never ask you for money. See https://skipwait.me/plans." (D-173, D-180, D-219) Count this objection in section 5.
+- *Do the people I refer pay?* "3 free referrals a month at any level with a verified card; no carry-forward. Extra referral requests use your balance. Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Extra referrals can be bought for the referral levels a plan covers, with volume discounts. Referrers are never paid and never ask you for money. See https://skipwait.me/plans." (D-173, D-180, D-219) Count this objection in section 5.
 - *Will seekers see who I am?* "Not unless you accept. Until then they see 'Someone at {Company}' and 'Verified via work email'. After you accept, they see your name and title if you have set a name; an account whose name is only an email address shows no name, and your work email is never shown."
 - *The code didn't arrive.* "Check spam or quarantine; some company filters hold new senders. The email subject starts with the six-digit code ('… is your skipwait.me sign-in code'), and the same email has a one-click sign-in link. You can ask for a new code after 30 seconds."
 - *Will my company know?* "SkipWait doesn't tell your company. Public pages show only whether verified referrers have joined at a company ('Referrers here'), never who, how many, or whether you are paused. The code, and new-request emails if you keep them on, go to your work inbox. You can turn new-request emails off in setup."
@@ -135,7 +135,7 @@ Please follow your company's referral policy. If it helps, I can send a calendar
 
 **Never promise:**
 - Speed. The 7-day answer promise ships only once it is kept (D-043 move 4).
-- That every referral request is free. Three referrals a month at any level are free; extra referral requests use the balance, and plans are on sale (`shared/moneyCopy.ts`, D-173, D-180, D-219).
+- That every referral request is free. Three referrals a month at any level with a verified card are free; extra referral requests use the balance, and plans are on sale (`shared/moneyCopy.ts`, D-173, D-180, D-219).
 - That their record follows them to the next job. Keeping the record across a job change or a gap (D-057) is still rolling out; do not promise it.
 - That SkipWait stores only a fingerprint of their email. Work-email sign-in keeps the address as the account login (`server/_core/otpLogin.ts`).
 - That passing returns anything to the seeker. Every employee decline keeps the referral used, whatever the reason (D-147), while the request stays with colleagues. Never promise a refund or a returned referral.
@@ -243,7 +243,7 @@ If an onboarded referrer turns out to sell referrals: suspend them at https://sk
 | Help | https://skipwait.me/help | Find an answer, or contact support at https://skipwait.me/support. Leaving the company: pass on your open referral requests, then contact support. |
 
 Known gaps (not fixed by this kit; tell an agent):
-- **Money wording.** Use the current shared sentences (`shared/moneyCopy.ts`, D-173, D-180, D-219): "3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money." Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Never call the buyer unit anything but a referral, never promise a refund for a passed request, and never call referral requests simply "free". Legal pages are owner-controlled text.
+- **Money wording.** Use the current shared sentences (`shared/moneyCopy.ts`, D-173, D-180, D-219): "3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money." Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Never call the buyer unit anything but a referral, never promise a refund for a passed request, and never call referral requests simply "free". Legal pages are owner-controlled text.
 - **Referral-link requests are invisible to admin.** No admin view counts referral requests sent through referral links, so the move-2 link numbers are self-reported for now.
 
 ## 8. Reviews

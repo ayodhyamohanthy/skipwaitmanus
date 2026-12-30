@@ -66,6 +66,8 @@ import { createGivingCardStore } from "./givingCardRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
 import { getReferrerRecord } from "./referrerRecordRoutes";
 import { loadInsiderPrepNoteStore } from "./insiderPrepNote";
+import { loadReferHandoffStore } from "./referHandoffRoutes";
+import type { ReferHandoffRequest } from "../shared/referHandoff";
 import { INSIDER_PREP_NOTE_ENABLED } from "../shared/insiderPrepNote";
 import { createReferralDriveStore } from "./referralDrivesStore";
 import { REFERRAL_DRIVES_ENABLED } from "../shared/referralDrives";
@@ -75,7 +77,7 @@ import { WARM_PATH_FINDER_ENABLED } from "../shared/warmPathFinder";
 import { drizzleOwnEmployerStore } from "./ownEmployerGuard";
 import { loadOwnEmployerDomains } from "./warmPathDomains";
 import { buildClaimedAskDetailView } from "./referrerAskView";
-import { claimCompanyReferralRequest, closeCompanyOpportunity, countWaitingPoolRequestsForReferrer, getClaimedCompanyReferralDetail, getPrivateReferrerImpactSummary, getReferrerHome, getReferrerImpactSummary, getReferrerPassedRequestState, getSlotOpenedAlertRecipients, getUnclaimedCompanyReferralPreview, getVerifiedWorkEmailAccess, hasEverReviewedReferral, listCompanyReferralInboxByState, listMyCompanyOpportunities, listReferrerThankYous, oneClickReviewReferralRequest, openCompanyReferralAvailability, publishCompanyOpportunity, renewCompanyOpportunity, reviewReferralRequest } from "./db";
+import { claimCompanyReferralRequest, closeCompanyOpportunity, countWaitingPoolRequestsForReferrer, extendReferredDeadlineForUser, getClaimedCompanyReferralDetail, getPrivateReferrerImpactSummary, getReferrerHome, getReferrerImpactSummary, getReferrerPassedRequestState, getSlotOpenedAlertRecipients, getUnclaimedCompanyReferralPreview, getVerifiedWorkEmailAccess, hasEverReviewedReferral, listCompanyReferralInboxByState, listMyCompanyOpportunities, listReferrerThankYous, oneClickReviewReferralRequest, openCompanyReferralAvailability, publishCompanyOpportunity, renewCompanyOpportunity, reviewReferralRequest, saveCompanyReferralRequest } from "./db";
 import { sendSlotOpenedAlertEmail } from "./slotOpenedAlertEmail";
 import { getFitPacket } from "./fitPacket";
 import { lastPosterOpportunityAskRules, listOpportunityAskRules, savePublishedOpportunityAskRules, updatePosterOpportunityAskRules, withOpportunityAskRules } from "./opportunityAskRulesStore";
@@ -446,8 +448,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision"> {
-  let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -736,6 +737,33 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       oneClickReview: (userId, input) => oneClickReviewReferralRequest(userId, input),
     },
     /**
+     * D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner's own hand-off of a
+     * claimed pending referral request to a verified colleague at the same company through the
+     * same `ReferHandoffStore.handoff` transaction and `REFER_HANDOFF_ENABLED` gate the person's
+     * POST /api/referrer/handoff route calls, the same `getVerifiedWorkEmailAccess` check the
+     * sibling agent routes use, always on the grant owner's own user id.
+     */
+    referrerHandoff: {
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      handoff: async (userId: number, input: ReferHandoffRequest) => {
+        const store = await loadReferHandoffStore();
+        if (!store) throw new Error("Hand-off store unavailable");
+        return store.handoff(userId, input);
+      },
+    },
+    /**
+     * D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner's own one-time extension
+     * of the Referred deadline on an accepted referral through the same `extendReferredDeadlineForUser`
+     * transaction the person's POST /api/company-referrals/:requestId/extend-referred-deadline route
+     * calls, the same `getVerifiedWorkEmailAccess` check and the same `getBlockedRequestIds` lookup the
+     * sibling agent routes use, always on the grant owner's own user id.
+     */
+    referrerExtendDeadline: {
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      isBlocked: async (userId: number, requestId: number) => (await getBlockedReferralRequestIds(userId, [requestId])).has(requestId),
+      extend: (userId: number, requestId: number, nowMs: number) => extendReferredDeadlineForUser(userId, requestId, nowMs),
+    },
+    /**
      * D-443 (2), D-629 (AGENT-ACT-interests): the person's own "Interested in you"
      * store and banded quote, scoped by the grant owner's user id. The agent routes
      * call the same store `decide` and `previewBandedAskCost` the person's routes use.
@@ -932,6 +960,13 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       },
       sendAlert: (input: { to: string; companyDomain: string; requestsUrl: string }) => sendSlotOpenedAlertEmail(input),
     },
+    /**
+     * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner's own save or unsave on a pending
+     * referral request through the same `saveCompanyReferralRequest` store and verified-work-email,
+     * company-employee, sandbox, block, first-look and pending-state rules the person's
+     * POST /api/company-referrals/:requestId/save route uses, always on the grant owner's own id.
+     */
+    saveReferralRequest: (userId: number, requestId: number, saved: boolean) => saveCompanyReferralRequest(userId, requestId, saved),
     /**
      * D-443 (2), AGENT-ACT-request-detail (D-690000): the grant owner's own claimed referral request
      * detail through the same `getClaimedCompanyReferralDetail` / `getReferrerPassedRequestState`

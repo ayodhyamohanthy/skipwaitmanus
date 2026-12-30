@@ -4,8 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
+  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -79,6 +79,16 @@ describe("live agent response projections", () => {
     expect(autoSendFailure({ status: 201, body: { request: { status: "pending", note: "Contact a@b.co or https://x.test/y" } } })).toBe("HTTP 201, pending — Contact [email] or [link]");
     expect(autoSendFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost_changed" } })).toBe("HTTP 409 cost_changed — The cost changed. Nothing was spent.");
     expect(autoSendFailure({ status: 500, body: null })).toBe("HTTP 500");
+  });
+
+  it("counts only request ids that were not in the baseline read (QA-live-agent-seeker-approves)", () => {
+    const baseline = new Set([1, 2, 3]);
+    expect(newRequestIds([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 9 }], baseline)).toEqual([9]);
+    expect(newRequestIds([{ id: 2 }, { id: 9 }, { id: 10 }], baseline)).toEqual([9, 10]);
+    expect(newRequestIds([{ id: 1 }, { id: 2 }], baseline)).toEqual([]);
+    expect(newRequestIds([{ id: 0 }, { id: "9" }, null, { id: 9 }], baseline)).toEqual([9]);
+    expect(newRequestIds(null, baseline)).toEqual([]);
+    expect(newRequestIds([{ id: 9 }], null)).toEqual([]);
   });
 
   it("requires the D-142 assistant label and the exact free-cycle debit row", () => {
@@ -206,6 +216,22 @@ describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () =>
     expect(resumeAutofillAuditProblem(null, 12)).toMatch(/missing/);
   });
 
+  it("handles the shared 20/hour resume-check budget across repeated live runs in one hour (QA-live-agent-seeker-approves)", () => {
+    expect(resumeBudgetSpentNote({ status: 429, retryAfter: "2400" })).toBe("shared 20/hour resume-check budget already spent this hour (HTTP 429, Retry-After 2400); an earlier run this hour proved this section");
+    expect(resumeBudgetSpentNote({ status: 429 })).toBe("shared 20/hour resume-check budget already spent this hour (HTTP 429); an earlier run this hour proved this section");
+    expect(resumeBudgetSpentNote({ status: 429, retryAfter: "soon" })).toBe("shared 20/hour resume-check budget already spent this hour (HTTP 429); an earlier run this hour proved this section");
+    expect(resumeBudgetVerdict(16, true)).toEqual({ ok: true, detail: "20 calls admitted this hour before the shared limit; next on the agent path 429 with Retry-After" });
+    expect(resumeBudgetVerdict(4, true)).toEqual({ ok: true, detail: "8 calls admitted this hour before the shared limit (earlier calls this hour used the rest); next on the agent path 429 with Retry-After" });
+    expect(resumeBudgetVerdict(0, true)).toEqual({ ok: true, detail: "4 calls admitted this hour before the shared limit (earlier calls this hour used the rest); next on the agent path 429 with Retry-After" });
+    expect(resumeBudgetVerdict(17, true)).toEqual({ ok: false, detail: "admitted 21 calls this hour, over the 20/hour cap" });
+    expect(resumeBudgetVerdict(3, false)).toEqual({ ok: false, detail: "no 429 after 7 admitted calls" });
+    expect(resumeBudgetVerdict(-1, true)).toEqual({ ok: false, detail: "the admitted resume-check count is invalid" });
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("resumeBudgetSpentNote");
+    expect(script).toContain("resumeBudgetVerdict");
+    expect(script).toContain("skipSpentResumeAutofill");
+  });
+
   it("wires the resume-autofill steps into the live agent journey", () => {
     const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
     expect(script).toContain("/api/agent/v1/resume-autofill");
@@ -239,6 +265,10 @@ describe("live agent workflow mode", () => {
     expect(job).toContain("path: live-qa/agent/");
     expect(job).toContain("if: ${{ always() && hashFiles('live-qa/agent/summary.json') != '' }}");
     expect(job).toMatch(/    permissions:\n      contents: read\n/);
-    expect(job).not.toMatch(/issues: write|GH_TOKEN|secrets\.REVIEWER_EMPLOYER|secrets\.REVIEWER_ADMIN/);
+    expect(job).toContain("node scripts/liveQaWaitForDeploys.mjs");
+    expect(job).toContain("if: ${{ steps.settle.outputs.settled == 'true' }}");
+    expect(job.indexOf("node scripts/liveQaWaitForDeploys.mjs")).toBeLessThan(job.indexOf("node scripts/live-qa-agent.mjs"));
+    expect(job.match(/GH_TOKEN/g) ?? []).toHaveLength(1);
+    expect(job).not.toMatch(/issues: write|secrets\.REVIEWER_EMPLOYER|secrets\.REVIEWER_ADMIN/);
   });
 });

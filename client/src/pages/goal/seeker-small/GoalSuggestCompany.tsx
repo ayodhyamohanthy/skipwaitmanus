@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalFilterChip, GoalTextInput } from "@/components/goal";
 import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirectory";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 type SuggestRole = "seeker" | "employee";
 const ROLE_OPTIONS: ReadonlyArray<readonly [SuggestRole, string]> = [["seeker", "Looking to join"], ["employee", "Working there now"]];
@@ -42,6 +46,13 @@ export default function GoalSuggestCompany() {
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-label text-g-ink">Sign in so we can follow up once reviewers look at your suggestion.</p>
         <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
+        {/* D-716: an employee suggesting their own company gets the work-email-only sign-in too. */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-g-meta leading-relaxed text-g-ink-3">
+            Give referrals? You can <a href={referDoorHref("/suggest-company")} className={INLINE_LINK}>sign in with your work email</a>.
+          </p>
+          <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/suggest-company" primary={false} /></Suspense>
+        </div>
       </section>
     </div>;
   }
