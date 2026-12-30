@@ -89,7 +89,7 @@ import { BEST_BETS_ENABLED } from "../shared/bestBets";
 import { COMPANY_RESPONSE_TIME_ENABLED } from "../shared/companyResponseTime";
 import { readCompanyResponseTimeForUser } from "./companyResponseTimeRoutes";
 import { defaultReferralBonusStore } from "./referralBonusStore";
-import { bonusPagesEnabled } from "./referralBonusRoutes";
+import { bonusPagesEnabled, loadReferrerBonusTracker } from "./referralBonusRoutes";
 import { GIVE_FEEDBACK_ENABLED, type FeedbackScreenshotUploadRequest } from "../shared/feedback";
 import { createFeedbackStore } from "./feedbackStore";
 import { createFeedbackScreenshotStore } from "./feedbackScreenshotStore";
@@ -396,7 +396,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "wallLink" | "referralLink" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerBonusTracker" | "wallLink" | "referralLink" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -1143,6 +1143,16 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         if (!access) return null;
         return listReferrerThankYous(userId);
       },
+    },
+    /**
+     * D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the grant owner's own private referral
+     * tracker and their employer's published referral bonus through the same `loadReferrerBonusTracker`
+     * reader and `BONUS_PAGES_ENABLED` switch the person's GET /api/referrer/bonus-tracker route uses,
+     * always on the grant owner's own user id.
+     */
+    referrerBonusTracker: {
+      load: userId => loadReferrerBonusTracker(userId),
+      enabled: bonusPagesEnabled,
     },
     /**
      * D-443 (2), AGENT-ACT-wall-link (D-5000): the grant owner's own public referrals link

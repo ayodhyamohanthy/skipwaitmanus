@@ -25,20 +25,35 @@ import { pathToFileURL } from "node:url";
 const DOMAIN_FLOOR = 3;
 const WINDOW_DAYS = 7;
 
-/** Who an account is, from the account itself. Order matters: reviewer identities live on our domain. */
+/**
+ * Who an account is, from the account itself, compared as the exact domain rather than with a LIKE
+ * pattern: `_` is a single-character wildcard in LIKE, and `'%@skipwait.me'` needs "@skipwait"
+ * immediately before the domain, so it does not match "@reviewer.skipwait.me" - which is exactly the
+ * mistake this file made on its first run and printed as "external".
+ */
+const DOMAIN = "SUBSTRING_INDEX(u.email, '@', -1)";
+
+/** Our own addresses. A reviewer identity sits on a subdomain of ours, so it is named separately. */
+export const OUR_DOMAINS = ["skipwait.me", "reviewer.skipwait.me", "mail.instinct.com", "instinct.com"];
+
+/**
+ * The owner's own addresses on a public mail domain, by local part only. An "external" account is
+ * external to the product, not necessarily a stranger, so the read separates the two - and it counts
+ * them rather than naming them, because a local part is an identity.
+ */
+export const OWNER_LOCAL_PARTS = ["ayodhyarammohanthy"];
+
 export const CLASS_OF = `CASE
-    WHEN u.email LIKE '%@reviewer.skipwait.me' THEN 'reviewer-identity'
-    WHEN u.email LIKE '%@skipwait.me' THEN 'our-domain'
-    WHEN u.email LIKE '%@mail.instinct.com' OR u.email LIKE '%@instinct.com' THEN 'instinct-agent'
     WHEN u.email IS NULL OR u.email = '' THEN 'no-email'
+    WHEN ${DOMAIN} = 'reviewer.skipwait.me' THEN 'reviewer-identity'
+    WHEN ${DOMAIN} = 'skipwait.me' THEN 'our-domain'
+    WHEN ${DOMAIN} IN ('mail.instinct.com', 'instinct.com') THEN 'instinct-agent'
     ELSE 'external'
   END`;
 
 /** The same classification, as a predicate for "a person who is not us". */
 export const EXTERNAL = `(u.email IS NOT NULL AND u.email <> ''
-    AND u.email NOT LIKE '%@skipwait.me'
-    AND u.email NOT LIKE '%@mail.instinct.com'
-    AND u.email NOT LIKE '%@instinct.com')`;
+    AND ${DOMAIN} NOT IN ('skipwait.me', 'reviewer.skipwait.me', 'mail.instinct.com', 'instinct.com'))`;
 
 /** Every transition a referrer (never the seeker) made, with its first timestamp. */
 const REFERRER_ACTION = `SELECT e.referralRequestId AS requestId, MIN(e.createdAt) AS firstAt
@@ -52,10 +67,12 @@ export const REQUIRED_COLUMNS = {
   referralTransitionEvents: ["referralRequestId", "actorUserId", "action", "createdAt"],
   referralRequestPasses: ["referralRequestId", "reason", "reasonCode", "createdAt"],
   users: ["id", "email", "loginMethod", "createdAt"],
+  companyJobSources: ["id", "companyId", "provider", "boardToken", "status", "etag", "lastCount", "consecutiveNotFound", "lastFetchedAt", "lastFailure"],
+  catalogJobs: ["id", "companyId", "sourceId", "closedAt", "lastSeenAt"],
 };
 
 /** [label, statement]. Order is the printed order. */
-export const STATEMENTS = [
+const FUNNEL = [
   ["requests.total", `SELECT COUNT(*) AS n, MIN(createdAt) AS first, MAX(createdAt) AS last FROM referralRequests`],
   ["requests.by_status", `SELECT status AS k, COUNT(*) AS n FROM referralRequests GROUP BY status ORDER BY status`],
   ["requests.by_class", `SELECT ${CLASS_OF} AS k, COUNT(*) AS n
@@ -112,7 +129,62 @@ export const STATEMENTS = [
     FROM referralRequestPasses GROUP BY k, code ORDER BY k, code`],
   ["declines.by_rule", `SELECT COALESCE(CAST(declineRuleIndex AS CHAR), '(none)') AS k, COUNT(*) AS n
     FROM referralRequests WHERE status = 'declined' GROUP BY k ORDER BY n DESC, k`],
+  // FUNNEL-external-is-whose (30 Dec 2026): "external" means external to the product, which is not the
+  // same as a stranger. Counts only: distinct accounts, and how many of the requests came from the
+  // owner's own addresses on a public mail domain.
+  ["external.whose", `SELECT
+      COUNT(*) AS requests,
+      COUNT(DISTINCT SUBSTRING_INDEX(u.email, '@', 1)) AS distinct_accounts,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS owner_requests,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) NOT IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS other_requests
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}`],
+  // FUNNEL-transitions-exceed-population (30 Dec 2026): 425 step_back transitions against 762 requests
+  // is more transitions than the population can hold if each request steps back once. This says which:
+  // transitions per action, the distinct requests they touch, and the most any one request carries.
+  ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
+      COUNT(DISTINCT referralRequestId) AS requests,
+      ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
+    FROM referralTransitionEvents GROUP BY k ORDER BY transitions DESC, k`],
+  ["transitions.max_per_request", `SELECT action AS k, MAX(n) AS most_on_one_request
+    FROM (SELECT referralRequestId, action, COUNT(*) AS n FROM referralTransitionEvents GROUP BY referralRequestId, action) t
+    GROUP BY k ORDER BY most_on_one_request DESC, k`],
 ];
+/**
+ * RADANCY-empty-parse (30 Dec 2026): did the empty-parse bug already delete a board's postings?
+ *
+ * A radancy reader that parses zero rows from a page reporting 585 returns success with an empty list,
+ * publishes it as a whole-board read, and closes every posting that board had. These two statements say
+ * whether that has already happened to Intuit. Read-only like everything else here.
+ *
+ * How to read them: an `etag` of `page:<n>` with n past 39, or a non-zero `closed` with `last_closed` at
+ * or near the source's last sync, means the empty parse already closed that board's postings. A non-zero
+ * `open_now` means the postings survived and the zero is a serving filter instead.
+ */
+const RADANCY_EMPTY_PARSE = [
+  ["radancy.source_row", `SELECT id, companyId, provider, boardToken, status, etag, lastCount,
+      consecutiveNotFound, lastFetchedAt, updatedAt, lastFailure
+    FROM companyJobSources
+    WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com'`],
+  ["radancy.postings", `SELECT COUNT(*) AS postings,
+      SUM(closedAt IS NULL) AS open_now,
+      SUM(closedAt IS NOT NULL) AS closed,
+      MIN(closedAt) AS first_closed,
+      MAX(closedAt) AS last_closed,
+      MAX(lastSeenAt) AS last_seen
+    FROM catalogJobs
+    WHERE sourceId = (SELECT id FROM companyJobSources
+      WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com')`],
+];
+
+/** Every group runs on every dispatch. There is no way to ask for one, so nothing selects a statement. */
+export const GROUPS = [
+  { name: "funnel", statements: FUNNEL },
+  { name: "radancy-empty-parse", statements: RADANCY_EMPTY_PARSE },
+];
+
+/** The flat list, for the guards that assert what may be sent. */
+export const STATEMENTS = GROUPS.flatMap(group => group.statements);
 
 export function assertReadOnly(sql) {
   const head = sql.trim().slice(0, 12).toUpperCase();
@@ -125,32 +197,53 @@ function line(key, value) {
   console.log(`${key} ${value}`);
 }
 
+/**
+ * Where to connect. Either a whole DATABASE_URL, or the pieces the repo already keeps for its own DB
+ * workflows (a repository variable for host/user/name/port and a secret for the password). The
+ * password is never printed and never becomes SQL.
+ */
+export function connectionOptions(env = process.env) {
+  if (env.DATABASE_URL) {
+    // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
+    // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
+    const parsed = new URL(env.DATABASE_URL);
+    return {
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 3306,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, "") || undefined,
+      ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
+      multipleStatements: false,
+      connectTimeout: 10000,
+    };
+  }
+  const { DB_HOST: host, DB_USER: user, DB_PASSWORD: password, DB_NAME: database, DB_PORT: port } = env;
+  if (!host || !user || !password) {
+    throw new Error("funnelRead: set DATABASE_URL, or DB_HOST, DB_USER and DB_PASSWORD");
+  }
+  return {
+    host,
+    port: Number(port || 3306),
+    user,
+    password,
+    database: database || undefined,
+    ssl: /\.azure\.com$/.test(host) ? { rejectUnauthorized: true } : undefined,
+    multipleStatements: false,
+    connectTimeout: 10000,
+  };
+}
+
 export async function main() {
   // Imported here, not at the top, so the statement list can be read and tested without a driver.
   const { default: mysql } = await import("mysql2/promise");
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("funnelRead: DATABASE_URL is not set");
-    process.exit(2);
-  }
-  // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
-  // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
-  const parsed = new URL(url);
-  const connection = await mysql.createConnection({
-    host: parsed.hostname,
-    port: parsed.port ? Number(parsed.port) : 3306,
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    database: parsed.pathname.replace(/^\//, "") || undefined,
-    ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
-    multipleStatements: false,
-    connectTimeout: 10000,
-  });
+  const connection = await mysql.createConnection(connectionOptions());
   try {
     // Read-only at the server, not by promise: any write inside this transaction is refused.
     await connection.query("START TRANSACTION READ ONLY");
-    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version");
+    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version, @@hostname AS host");
     console.log("== funnel-read ==");
+    line("run.host", meta[0].host);
     line("run.database", meta[0].db);
     line("run.at", new Date(meta[0].now).toISOString());
     line("run.window.days", WINDOW_DAYS);
@@ -163,13 +256,18 @@ export async function main() {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${Object.keys(REQUIRED_COLUMNS).map(() => "?").join(",")})`,
       Object.keys(REQUIRED_COLUMNS),
     );
-    const have = new Set(columns.map(row => `${row.t}.${row.c}`));
+    // Compared case-insensitively: information_schema returns table names lowercased on this server,
+    // and a case-sensitive compare reported five of six tables "missing" on the first run while the
+    // statements against them ran fine. A guard that cries wolf is a guard nobody reads.
+    const have = new Set(columns.map(row => `${String(row.t).toLowerCase()}.${String(row.c).toLowerCase()}`));
     for (const [table, wanted] of Object.entries(REQUIRED_COLUMNS)) {
-      const missing = wanted.filter(column => !have.has(`${table}.${column}`));
+      const missing = wanted.filter(column => !have.has(`${table.toLowerCase()}.${column.toLowerCase()}`));
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const [label, sql] of STATEMENTS) {
+    for (const group of GROUPS) {
+      console.log(`== group ${group.name} ==`);
+      for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
       const [rows] = await connection.query(sql);
       if (!rows.length) {
@@ -188,6 +286,7 @@ export async function main() {
         const label2 = label === "requests.external_domains" && Number(rest.n) < DOMAIN_FLOOR ? "(below floor)" : k;
         const values = Object.entries(rest).map(([key, value]) => `${key}=${value === null ? "(null)" : value}`).join(" ");
         line(`${label}.${label2}`, values);
+      }
       }
     }
 

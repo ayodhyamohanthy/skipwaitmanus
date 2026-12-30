@@ -1666,6 +1666,10 @@ export const AGENT_ERROR = {
   referrerThankYousUnverified: "Verify your work email to see your thank-yous",
   /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
+  referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
+  referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
