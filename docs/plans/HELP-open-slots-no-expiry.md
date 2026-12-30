@@ -88,4 +88,4 @@ owner-parked row `2411` for line 63; this row touches only line 36 and a helper 
 
 ## Status
 
-- HELP-open-slots-no-expiry: todo — registered by D-550000 (CEO review, 30 Dec 2026). No build started yet.
+- HELP-open-slots-no-expiry: in progress — DeepSeek · 6ea2 — 2026-12-30 — branch agent/queue/help-open-slots-no-expiry.
