@@ -15,6 +15,7 @@ import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferra
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
@@ -1177,6 +1178,14 @@ export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryRe
 export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
 
 /**
+ * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
+ * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
+ * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
+ * routes parse with them and never copy their fields.
+ */
+export { givingCardOwnerResponseSchema, givingCardWriteSchema };
+
+/**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
  * route lists them — the same device label and timestamps the Settings page shows, never a
  * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
@@ -1400,6 +1409,8 @@ export const AGENT_ERROR = {
   referralDriveNotFound: "That referral drive is not available",
   /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral-drive store is unavailable right now. */
   referralDriveUnavailable: "Referral drives are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
+  ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
   opportunityWallScope: "This agent cannot change your openings",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
@@ -1536,6 +1547,14 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): changing the person's giving-card settings needs the `send` scope. */
+  givingCardScope: "This agent cannot change your giving card",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the body is not the strict four-boolean giving-card settings shape. */
+  givingCardInvalid: "Choose whether and where to show your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the person has no verified work email, so there is no giving card to manage. */
+  givingCardVerifiedOnly: "Verify your company email to share your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
+  givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
