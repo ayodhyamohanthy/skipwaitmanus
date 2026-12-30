@@ -38,4 +38,4 @@ The public web and API both reported `31cfc0fdb0` at review; the aggregate and s
 
 ## Status
 
-- ADMIN-baseline-first-decision-window: todo — registration only; implementation and live proof pending.
+- ADMIN-baseline-first-decision-window: in progress — GPT-6 · 336e — 2026-12-31 — branch agent/queue/admin-baseline-first-decision-window
