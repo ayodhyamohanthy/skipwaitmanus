@@ -6,6 +6,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { deleteDocumentBlob, getDb, getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, revokeReferralShareCard } from "./db";
 import { draftSmartReferralPitch } from "./ai";
+import { loadPitchCardPrefill } from "./pitchCardRoutes";
 import { createReasonsCoachService } from "./reasonsCoachProvider";
 import { deleteAskDraft, getAskDraft, saveAskDraft } from "./askDrafts";
 import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
@@ -18,7 +19,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -58,6 +59,9 @@ import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
 import { createVerifiedHistoryStore } from "./verifiedHistoryRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
 import { createWallReferrerLinkSettings } from "./wallReferrerLinkRoutes";
+import { closeCompanyOpportunity, getVerifiedWorkEmailAccess, listMyCompanyOpportunities, publishCompanyOpportunity, renewCompanyOpportunity } from "./db";
+import { lastPosterOpportunityAskRules, listOpportunityAskRules, savePublishedOpportunityAskRules, updatePosterOpportunityAskRules, withOpportunityAskRules } from "./opportunityAskRulesStore";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import { verifiedHistoryShareExpiry, verifiedHistoryShareView } from "../shared/verifiedHistory";
 import { getAlertChannelsStore } from "./alertChannelsStore";
 import { ALERTS_CHANNELS_ENABLED } from "../shared/alertChannels";
@@ -93,7 +97,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import type { PublicCompany } from "../shared/companies";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { Request } from "express";
-import type { AgentAskQuoteResponse, AgentLimits } from "../shared/seekerAgents";
+import type { AgentAskQuoteResponse, AgentEmployerOpportunityPostInput, AgentLimits } from "../shared/seekerAgents";
 import { AGENT_EXPIRY_DEFAULT_DAYS, AGENT_EXPIRY_MAX_DAYS, AGENT_LIMIT_DEFAULTS } from "../shared/seekerAgents";
 import { hashAgentKey, mintAgentKey } from "./agentGrantAuth";
 import { AgentAskQuotePreviewError, AgentVouchEvidenceError } from "./seekerAgentRoutes";
@@ -382,7 +386,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -834,6 +838,8 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       const { id } = await createReferralAttachment(userId, { fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize, fileKey: key });
       return { id, fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize };
     },
+    // D-49000: the same query and shaping used by the person's private /api/pitch-card read.
+    pitchCard: { read: loadPitchCardPrefill },
     /**
      * D-443 (2), AGENT-ACT-smart-pitch: the person's own resume-grounded starting
      * draft (`getOwnedResumeAttachmentForPitch` + signed PDF URL +
@@ -1051,6 +1057,30 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       revoke: userId => wallLinkSettings.revoke(userId),
     },
     /**
+     * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the grant owner's own Opportunity
+     * Wall openings through the same store functions, rules stores and verified work-email check
+     * the person's /api/opportunities* routes use, always on the grant owner's user id.
+     */
+    opportunityWall: {
+      verified: userId => getVerifiedWorkEmailAccess(userId),
+      listMine: async (userId: number) => {
+        const opportunities = await listMyCompanyOpportunities(userId, Date.now());
+        const listRules = listOpportunityAskRules;
+        const ids = (opportunities as ReadonlyArray<{ id?: unknown } | null>).flatMap(post => (post && typeof post.id === "number" ? [post.id] : []));
+        const rulesById = ids.length ? await listRules(ids).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({})) : {};
+        return withOpportunityAskRules(opportunities as ReadonlyArray<{ id?: unknown }>, rulesById);
+      },
+      lastRules: async (userId: number) => {
+        const last = await lastPosterOpportunityAskRules(userId);
+        return last ? { rules: last.rules, rulesVersion: last.rulesVersion } : null;
+      },
+      publish: (userId, input) => publishCompanyOpportunity(userId, input),
+      saveRules: (opportunityId, rules) => savePublishedOpportunityAskRules(opportunityId, rules),
+      updateRules: (userId, opportunityId, input) => updatePosterOpportunityAskRules(userId, opportunityId, input),
+      renew: (userId, opportunityId, nowMs) => renewCompanyOpportunity(userId, opportunityId, nowMs),
+      close: (userId, opportunityId) => closeCompanyOpportunity(userId, opportunityId),
+    },
+    /**
      * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
      * "Where do you work now?" offer and its durable dismissal, through the same
      * `bothRolesPromptFor` eligibility helper, `store.dismiss` and `BOTH_ROLES_PROMPT`
@@ -1238,7 +1268,12 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * opportunities and spend history through the same owner-scoped store functions the person's
      * `/api/employer/*` read routes call (`getEmployerAccount`, `listAnonymizedSeekerProfiles`,
      * `listEmployerOpportunities`, `listEmployerSpendHistory`, `isEmployer`), always on the grant
-     * owner's user id. A missing database is a store failure (503), never a false empty answer.
+     * owner's user id. D-45000 (AGENT-ACT-employer-post-role) adds `publishOpportunity`, the same
+     * `publishEmployerOpportunity` store the person's `POST /api/employer/opportunities` calls.
+     * D-85000 (AGENT-ACT-employer-talent-profile) adds `talentProfile`, the same
+     * `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's
+     * `GET /api/employer/talent/:displayRef` calls, spending nothing.
+     * A missing database is a store failure (503), never a false empty answer.
      */
     employerTools: {
       account: async (userId: number) => {
@@ -1258,6 +1293,18 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         return listEmployerSpendHistory(userId);
       },
       isEmployer: (userId: number) => isEmployer(userId),
+      publishOpportunity: async (userId: number, input: AgentEmployerOpportunityPostInput) => {
+        await requireDb();
+        return publishEmployerOpportunity(userId, input);
+      },
+      talentProfile: async (userId: number, displayRef: string) => {
+        await requireDb();
+        const seekerUserId = await resolveEmployerTalentRef(userId, displayRef);
+        if (seekerUserId === undefined) return undefined;
+        const profile = await getUnlockedProfile(userId, seekerUserId);
+        if (!profile) return { locked: true };
+        return { profile };
+      },
     },
     /**
      * D-443 (2), AGENT-ACT-trust-score: the person's own private score summary through
