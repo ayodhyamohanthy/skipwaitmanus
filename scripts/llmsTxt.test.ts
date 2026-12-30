@@ -104,6 +104,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const mcpLine = body.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+      expect(mcpLine).toBeDefined();
+      for (const tool of ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles", "propose_ask"]) {
+        expect(mcpLine).toContain(`\`${tool}\``);
+      }
+      expect(mcpLine).toContain("same data the member's own pages show");
+      expect(mcpLine).toContain("never another person's data");
+    }
     expect(text).toContain("only under that person's own live grant");
     expect(text).not.toContain("only inside that person's own signed-in account");
   });
