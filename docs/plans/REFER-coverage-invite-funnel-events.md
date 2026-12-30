@@ -54,3 +54,7 @@
 ## Unchanged
 
 No user-visible change beyond the analytics events; no server, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change.
+
+## Status
+
+- REFER-coverage-invite-funnel-events: in progress — DeepSeek · 54c8 — 2026-12-30 — branch agent/queue/refer-coverage-invite-funnel-events
