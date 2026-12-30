@@ -16,7 +16,7 @@ import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
 import { fitPacketResponseSchema, type FitPacketResponse } from "../shared/fitPacket";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
-import type { GivingCardOwnerResponse, GivingCardSettings } from "../shared/givingCard";
+import type { GivingCardOwnerResponse, GivingCardPublicResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
 import { referrerRecordResponseSchema, type ReferrerRecordResponse } from "../shared/referrerRecord";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
@@ -93,6 +93,7 @@ import {
   AGENT_KEY_PREFIX,
   AGENT_LIMIT_DEFAULTS,
   givingCardOwnerResponseSchema,
+  givingCardPublicResponseSchema,
   givingCardWriteSchema,
   type AgentDraftView,
   type AgentEventView,
@@ -1090,11 +1091,15 @@ export type SeekerAgentRouteDeps = {
    * counts and share URL through the same `createGivingCardStore` and `shared/givingCard.ts`
    * contracts the person's `/api/giving-card/me` routes use, always on the grant owner's user id.
    * `owner` and `save` answer `givingCardOwnerResponseSchema`, or null when the person's work
-   * email is not verified. Optional so an older caller answers 503.
+   * email is not verified. AGENT-ACT-giving-card-request (D-675000): `request` answers the
+   * referrer's beside-name card (`givingCardPublicResponseSchema`) for the grant owner's own
+   * post-approval request when the referrer opted in, or null otherwise. Optional so an older
+   * caller answers 503.
    */
   givingCard?: {
     owner: (userId: number, origin: string) => Promise<GivingCardOwnerResponse | null>;
     save: (userId: number, settings: GivingCardSettings, origin: string) => Promise<GivingCardOwnerResponse | null>;
+    request?: (viewerUserId: number, requestId: number) => Promise<GivingCardPublicResponse | null>;
   };
   /**
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
@@ -7384,6 +7389,36 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).json(givingCardOwnerResponseSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-giving-card-request (D-443 (2), D-675000): the giving card beside the accepted referrer ----
+  app.get("/api/agent/v1/requests/:requestId/giving-card", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.giving_card_request_read");
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!deps.givingCard?.request) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+    }
+    try {
+      const view = await deps.givingCard.request(grant.userId, requestId);
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.givingCardNotAvailable });
+      }
+      const parsed = givingCardPublicResponseSchema.parse(view);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "success", detail });
+      return noStore(res).json(parsed);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "failure", detail });
       return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
     }
   });
