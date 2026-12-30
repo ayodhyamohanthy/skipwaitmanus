@@ -1,7 +1,7 @@
 import { SITE_ORIGIN } from "@shared/siteOrigin";
 import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer } from "@shared/referrerPresenceCopy";
 
 export type CompanyPresenceValue = "present" | "none" | "unknown" | undefined;
 
@@ -48,7 +48,7 @@ export function CompanyPresence({
   const companySlug = companySlugFromPath(path);
   return <>
     {part !== "share" && known ? <>
-      <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{presence === "none" ? referrerPresenceLabel("none", name) : "Verified referrers have joined"}</p>
+      <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{companyPresenceLabel(presence === "present" ? "present" : "none", name)}</p>
       {presence === "none" ? <p data-testid="company-jobs-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(name)}</p> : null}
       {presence === "none" && companySlug ? <CompanyReferMeHere companySlug={companySlug} companyName={name} source="company_page" presence={presence} /> : null}
     </> : null}
