@@ -23,7 +23,7 @@ vi.mock("@shared/reach", async importOriginal => ({
   get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; },
 }));
 
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
