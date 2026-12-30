@@ -561,12 +561,12 @@ export default function MyCompanyInbox() {
   else if (!requests.length) {
     const emptyState = routingState === "paused" ? (
       <GoalEmptyState
-        title="New requests are paused"
+        title="New referral requests are paused"
         body="You paused new private requests. Resume anytime from Setup & capacity."
         action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
       />
     ) : routingState === "active" ? (
-      <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
+      <GoalEmptyState title="No referrals to review right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private referral request for your company arrives." : "Enjoy the quiet. New referral requests show up here."} />
     ) : routingState === "at_capacity" ? (
       <>
         <GoalEmptyState

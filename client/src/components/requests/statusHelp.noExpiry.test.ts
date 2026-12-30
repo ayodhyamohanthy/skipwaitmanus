@@ -12,7 +12,7 @@ import { STATUS_HELP } from "./statusHelp";
 describe("D-174: the waiting help with the ask clocks off", () => {
   it("drops the 90-day close and keeps the rest of the sentence", () => {
     const body = STATUS_HELP["waiting:waiting_for_coverage"].body;
-    expect(body).toBe("No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting requests reach them first.");
+    expect(body).toBe("No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting referrals reach them first.");
     expect(body).not.toContain("90 days");
   });
 });

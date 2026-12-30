@@ -264,9 +264,11 @@ import {
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
   agentReferrerMonthlyHomeResponseSchema,
+  agentReferrerImpactSummaryResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
+  type AgentReferrerImpactSummary,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -1410,6 +1412,16 @@ export type SeekerAgentRouteDeps = {
    */
   referrerHome?: {
     load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
+  };
+  /**
+   * D-443 (2), D-560000 (AGENT-ACT-referrer-impact-summary): the person's own private impact
+   * summary (`getReferrerImpactSummary` in server/db.ts), always on the grant owner's user id;
+   * the verified-work-email rule and `summarizeReferrerImpact` read model stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  referrerImpactSummary?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number) => Promise<AgentReferrerImpactSummary>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -3029,6 +3041,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-impact-summary (D-443 (2), D-560000): the grant owner's own private impact summary ----
+  // Same verified-work-email rule and `getReferrerImpactSummary` / `summarizeReferrerImpact` read
+  // model the person's GET /api/referrer/impact-summary route and `/referrer/impact` page use, always
+  // on the grant owner's own id. Read-only: any live grant reads; no scope is needed and there is no
+  // write, share or money action. The audit event carries only the outcome — never the counts, unread
+  // messages, credits remaining or recent accepted ids, company domains or dates.
+  const referrerImpactSummaryLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/impact-summary", referrerImpactSummaryLimit, async (req, res) => {
+    const action = "agent.referrer_impact_summary_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerImpactSummary) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactUnavailable });
+    }
+    try {
+      const access = await deps.referrerImpactSummary.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactUnverified });
+      }
+      const summary = agentReferrerImpactSummaryResponseSchema.parse(await deps.referrerImpactSummary.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(summary);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactUnavailable });
     }
   });
 
