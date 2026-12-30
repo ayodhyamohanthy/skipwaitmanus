@@ -139,6 +139,14 @@ describe("resolveReferralRoleTitle", () => {
     expect(preview).toHaveBeenCalledTimes(1);
   });
 
+  it("does not send a slow or stale preview to the error tracker", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const preview = vi.fn(async () => snapshot({ status: "unreachable" }));
+    expect(await resolveReferralRoleTitle(input, async () => undefined, { preview })).toBeNull();
+    expect(warn).toHaveBeenCalledExactlyOnceWith("[referral-title] optional metadata unavailable", { reason: "not_fresh" });
+    expect(captureServerError).not.toHaveBeenCalled();
+  });
+
   it("defaults to the existing preview and emits only a scrubbed countable failure", async () => {
     vi.mocked(previewJobLink).mockRejectedValue(new Error("https://secret.test/token person@example.test Private role title"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

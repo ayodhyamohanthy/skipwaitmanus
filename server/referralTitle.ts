@@ -17,8 +17,13 @@ const PREVIEW_TIMEOUT_MS = 5_000;
 const MAX_URL_LENGTH = 4_096;
 const MAX_DOMAIN_LENGTH = 253;
 
+/** Reasons the optional title is missing because the provider was slow or its cache was stale: the referral is
+ * created without a title and nothing is broken, so they are a warn and not an error event. */
+const EXPECTED_DEGRADATION: ReadonlySet<ReferralTitleFailure> = new Set<ReferralTitleFailure>(["timeout", "not_fresh", "not_fetched"]);
+
 function reportReferralTitleFailure(reason: ReferralTitleFailure): void {
   console.warn("[referral-title] optional metadata unavailable", { reason });
+  if (EXPECTED_DEGRADATION.has(reason)) return;
   // Never pass a provider error, URL, title or identity to logs/Sentry.
   captureServerError(new Error("Optional referral title unavailable"), { area: "referral_title", reason });
 }
