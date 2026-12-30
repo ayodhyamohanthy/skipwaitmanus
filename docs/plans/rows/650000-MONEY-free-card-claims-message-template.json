@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-free-card-claims-message-template",
   "branch": "agent/queue/money-free-card-claims-message-template",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-650000",
   "dependsOn": [],
   "epic": "ROADMAP",
