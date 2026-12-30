@@ -11185,8 +11185,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     noStore(res).json({ events: events.map(eventView) });
   });
 
-  // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings. Off
-  // until release; the lifetime spend counter is read-only here and never reset.
+  // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings.
+  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:124 and
+  // VITE_AGENT_PAYMENT_GRANTS_ENABLED is "true" in deploy-pages.yml:184; the runtime
+  // flag default false (shared/agentPaymentGrants.ts:14) is the rollback; AGENT-PAY-release
+  // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend
+  // counter is read-only here and never reset.
   app.get("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
     if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
     const userId = await seekerGuard(req, res);
