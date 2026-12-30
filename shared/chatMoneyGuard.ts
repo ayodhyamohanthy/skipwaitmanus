@@ -4,8 +4,21 @@ export const CHAT_MONEY_GUARD_ENABLED = true;
 
 // Recognise payment destinations before splitting sentences at punctuation.
 // Ordinary email addresses, bank names and provider homepages don't count.
-const checkout = /(?<![\w./-])(?:https?:\/\/)?(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme|rzp\.io|razorpay\.me|buy\.stripe\.com|paytm\.me|cash\.app|venmo\.com)\/[\w$-]/g;
-const upiHandle = /(?<![\w.-])[a-z0-9][\w.-]{1,63}@(?:upi|ybl|ibl|axl|paytm|okaxis|okicici|oksbi|okhdfcbank|sbi|icici|hdfcbank|axisbank)(?![\w-]|\.\w)/g;
+// No lookbehind anywhere in this file: iOS Safari before 16.4 throws "Invalid regular expression: invalid group
+// specifier name" at module evaluation, which blanked the page for a Safari 15.4 visitor on /conversation/651
+// (SKIPWAIT-WEBAPP-72). The preceding-character test the lookbehind made is now asked in the replacement, from the
+// match offset, because a leading optional capture group silently ate the first character of every handle.
+const checkout = /(?:https?:\/\/)?(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme|rzp\.io|razorpay\.me|buy\.stripe\.com|paytm\.me|cash\.app|venmo\.com)\/[\w$-]/g;
+const upiHandle = /[a-z0-9][\w.-]{1,63}@(?:upi|ybl|ibl|axl|paytm|okaxis|okicici|oksbi|okhdfcbank|sbi|icici|hdfcbank|axisbank)(?![\w-]|\.\w)/g;
+
+/** The character before a match decides whether it is a destination of its own or part of a longer host, path or
+ * address. The lookbehind that used to answer this is what Safari refuses, so the same question is asked here from the
+ * match offset: same class, same answer, no lookbehind. A match at the start of the text has no preceding character and
+ * is a destination. */
+function precededBy(whole: string, offset: number, blocked: RegExp): boolean {
+  const previous = offset > 0 ? whole[offset - 1] : "";
+  return blocked.test(previous);
+}
 
 function currency(value: string): string {
   return /[1-9]/.test(value) ? " ~sum " : " zero ";
@@ -20,10 +33,10 @@ function normalize(text: string): string {
     .replace(/[\u0300-\u036f\u200b-\u200d\ufeff'’]/g, "")
     .replace(/~/g, " ")
     .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
-    .replace(checkout, " ~link ")
+    .replace(checkout, (match: string, offset: number, whole: string) => (precededBy(whole, offset, /[\w./-]/) ? match : " ~link "))
     .replace(/\bupi:\/\/pay\?[^\s]{0,512}/g, " ~link ")
-    .replace(upiHandle, " ~upi ")
-    .replace(/(?<=\d)[.,](?=\d)/g, "")
+    .replace(upiHandle, (match: string, offset: number, whole: string) => (precededBy(whole, offset, /[\w.-]/) ? match : " ~upi "))
+    .replace(/(\d)[.,](?=\d)/g, "$1")
     .replace(/[^\S\n]+/g, " ")
     .replace(/(?:\b(?:inr|usd|rs)\.?|(?:us|r)?\$|[₹€£]) ?\d{1,12}/g, currency)
     .replace(/\b\d{1,12} ?(?:inr|usd|rs|rupees?|dollars?|dolares?|reais|rupaye|rupe|रुपये|रुपए)(?![a-z\u0900-\u097f])/g, currency);

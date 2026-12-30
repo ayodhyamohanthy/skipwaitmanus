@@ -6,7 +6,8 @@ vi.mock("./askNoExpiry", async importOriginal => ({
   ASK_NO_EXPIRY_ENABLED: false,
 }));
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "./referral";
-import { LANDING_REFERRAL_COST, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, topUpHref } from "./moneyCopy";
+import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, topUpHref } from "./moneyCopy";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 /*
  * D-038-reconcile F3 (R-2, D-042): the credit rule may promise the reopen path
@@ -140,5 +141,38 @@ describe("askCostLine: known-uncovered deferred cost grounding (D-132 item 3)", 
     expect(ungrounded.detail).toBe(`It waits up to ${COVERAGE_WAIT_DAYS} days. When one can, its cost is deducted from your balance; if you don't have enough then, we hold it until you add more.`);
     expect(ungrounded.detail).not.toContain("1 is deducted");
     expect(ungrounded.blockedReason).toBeNull();
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079, D-1259): production unlocks the free allowance only after a
+// verified card, so every short money sentence carries that condition from the production mirror; with the mirror
+// off the sentence reverts byte-for-byte to the plain wording.
+describe("MONEY-free-card-claims: the short free-allowance sentence names the verified card (D-150000)", () => {
+  it("carries the verified-card condition on every short sentence while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(FREE_ASKS_CHIP).toBe(`${FREE_ASKS_PER_MONTH} free referrals every month with a verified card`);
+    expect(ASK_COST_SENTENCE).toBe(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
+    for (const line of [FREE_ASKS_CHIP, ASK_COST_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT]) {
+      expect(line).toContain("with a verified card");
+      expect(line).not.toMatch(/no card needed/i);
+    }
+  });
+
+  it("reverts to the plain sentence when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./moneyCopy");
+      expect(mod.FREE_ASKS_CHIP).toBe(`${FREE_ASKS_PER_MONTH} free referrals every month`);
+      expect(mod.ASK_COST_SENTENCE).toBe("3 free referrals every month; extra referral requests use your balance.");
+      expect(mod.MONEY_SENTENCE).toBe("3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.");
+      expect(mod.MONEY_SENTENCE_SHORT).toBe("3 free referrals every month; extra referral requests use your balance. Referrers are never paid.");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
+    }
   });
 });

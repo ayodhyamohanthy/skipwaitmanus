@@ -1,0 +1,20 @@
+{
+  "id": "QA-live-referrer-claim-guard",
+  "title": "The live QA referrer-journey guard refuses the product's own claim-on-open write POST /api/company-referrals/:id/claim (added with REFER-clarify-claim-event, D-4600) because scripts/liveQaReferrerJourney.mjs WRITES has no claim entry, so the open step shows a network error at 320/390/1280 and issue #7034 was filed against a clean product: allow the claim write in the guard with a red-first pin in scripts/liveQaReferrerJourney.test.ts (D-283600, D-4600, D-462, D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-live-referrer-claim-guard.md",
+  "tier": 2,
+  "lane": "qa-live-referrer-claim-guard",
+  "branch": "agent/queue/qa-live-referrer-claim-guard",
+  "status": "todo",
+  "syncedTo": "D-283600",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/liveQaReferrerJourney.mjs",
+    "scripts/liveQaReferrerJourney.test.ts",
+    "docs/plans/QA-live-referrer-claim-guard.md",
+    "docs/plans/rows/283601-QA-live-referrer-claim-guard.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, open GitHub bug issues that no queue row covers), 30 Dec 2026, origin/main 7698585a7, live web/API 47b35c146b; run 52661076420 artifact summary.json, issue #7034, code read. Evidence: REFER-clarify-claim-event (D-4600, PR #6652 merged 28 Dec 2026, commit 2af4381d2) makes a pending referrer conversation send POST /api/company-referrals/:id/claim once on open (client/src/pages/conversation/ReferrerConversation.tsx:203-216 -> client/src/pages/ReferralConversation.tsx:118-120,254 -> client/src/lib/threadApi.ts:287-289 claimReferralRequest). scripts/liveQaReferrerJourney.mjs:42-50 WRITES lists only one-click-review, step-back, PUT /api/referrer-preferences and referrer-fast-track/me/(deactivate|resume); installReferrerGuard in scripts/live-qa-referrer-journey.mjs aborts every other same-origin non-GET. Run 52661076420 summary.json roles[0].routes[6..8] (open, 320/390/1280) fail 'an error showed: We couldn't reach skipwait.me. Check your connection and try again.' and routes[6].notes lists 'Writes the guard refused: POST /api/account/signup-attribution, POST /api/account/signup-language, POST /api/company-referrals/:id/claim, POST /cdn-cgi/rum'; threadApi.ts:21,189-191 maps the failed fetch to that sentence and ReferrerConversation.tsx:209-213 puts it in actionError. No other referrer-journey dispatch appears among the last 100 live-qa.yml runs before 52661076420 and the previous workflow_dispatch was 52158859088 on 27 Dec 2026 (gh run list --workflow=live-qa.yml --event workflow_dispatch), before PR #6652 merged on 28 Dec. Issue #7034 is open (bug, automated, created 2026-12-30T02:42:11Z); no row, packet, decision or open PR names it (checked 30 Dec 2026). Fix per packet docs/plans/QA-live-referrer-claim-guard.md: add [\"POST\", /^\\/api\\/company-referrals\\/[1-9]\\d*\\/claim$/] to WRITES with a comment naming D-4600 and the idempotent claim:${userId} operation, keep every other write refused, and pin the allowed and refused shapes red-first in scripts/liveQaReferrerJourney.test.ts. No product code, copy, route, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/QA-live-referrer-claim-guard.md."
+}

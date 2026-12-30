@@ -61,3 +61,4 @@
 ## Status
 
 - FLAGS-stale-comments-3: registered — DeepSeek · f64a — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-3-20261230-f64a; decision D-250000.
+- FLAGS-stale-comments-3: done — 20e9aaa13a — ZCode · ad8d — 2026-12-30 — branch agent/queue/flags-stale-comments-3. Corrected all 20 stale switch-state comments in the 20 owned files to the live values (comment-only diff, no executable line changed) per D-250000 and the packet; FINAL-open-all §5.33 was already present on main from the registration. Evidence: `pnpm check` exits 0 and focused vitest 22 files / 397 tests pass on the branch merged with main; required CI on the exact head is the proof of record.

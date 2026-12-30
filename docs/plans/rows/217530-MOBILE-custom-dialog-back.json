@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "mobile-custom-dialog-back",
   "branch": "agent/queue/mobile-custom-dialog-back",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-217530",
   "dependsOn": [],
   "epic": "ROADMAP",
