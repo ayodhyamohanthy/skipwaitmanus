@@ -1982,6 +1982,27 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent extend-referred-deadline route and the truthful acting sentence in both files (D-443, D-2600000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("extending the grant owner's own accepted referral deadline once before it passes through the grant surface (a verified work email and the `send` scope are required; the same one-extension-per-acceptance, before-the-deadline and replay rules the referrer's conversation uses)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/extend-referred-deadline"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/confirm-referred`, `/requests/<id>/extend-referred-deadline`");
+      expect(line).toContain("The referrer extend-deadline route covers extending the Referred deadline on the grant owner's own accepted referral");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/extend-referred-deadline` needs the `send` scope and a verified work email");
+      expect(line).toContain("`extendReferredDeadlineForUser`");
+      expect(line).toContain("`agentExtendReferredDeadlineResponseSchema`");
+      expect(line).toContain("404 `extendDeadlineNotAvailable`");
+      expect(line).toContain("403 `extendDeadlineScope`");
+      expect(line).toContain("403 `extendDeadlineUnverified`");
+      expect(line).toContain("503 `extendDeadlineUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the company domain, seeker id, role, note or deadline value");
+    }
+  });
+
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2291,6 +2312,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
+      "The referrer extend-deadline route covers",
       "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
