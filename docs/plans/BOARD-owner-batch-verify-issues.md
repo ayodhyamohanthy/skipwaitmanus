@@ -47,4 +47,4 @@ Before the edit, `grep -n "2890" docs/plans/OWNER-batch-20261230.md docs/plans/Q
 
 ## Status
 
-- BOARD-owner-batch-verify-issues: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 31 Dec 2026 IST, origin/main `c2cbaabd6c`.
+- BOARD-owner-batch-verify-issues: in progress — DeepSeek · fa78 — 2026-12-31 — branch agent/queue/board-owner-batch-verify-issues
