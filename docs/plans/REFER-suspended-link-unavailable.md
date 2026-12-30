@@ -47,3 +47,4 @@
 ## Status
 
 - REFER-suspended-link-unavailable: todo — registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 31 Dec 2026, origin/main `3c9f932c00`.
+- REFER-suspended-link-unavailable: in progress — DeepSeek V4.1 Flash 1214 · 3fd8 — 2026-12-31 — branch agent/queue/refer-suspended-link-unavailable
