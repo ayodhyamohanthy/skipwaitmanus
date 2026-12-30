@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-free-card-claims.md",
   "tier": 2,
   "lane": "money-free-card-claims",
-  "branch": "agent/queue/money-free-card-claims",
+  "branch": "agent/queue/money-free-card-claims-20261230",
   "status": "todo",
   "syncedTo": "D-150000",
   "dependsOn": [],
