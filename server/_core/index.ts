@@ -122,6 +122,7 @@ import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
 import { poolFactsLogLine, rememberPoolFacts } from "../poolFacts";
+import { pingDb } from "../healthDbPing";
 import { degradationLogLine, takeDegradationCounts } from "../referralTitle";
 import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
@@ -347,14 +348,14 @@ async function startServer() {
 /**
  * HEALTH-latency-wiring (30 Dec 2026): /api/health/latency read dbRoundTripMs:null and samplesMs:[] on every
  * deployed read while the rest of the process was talking to MySQL, so the diagnostic reported a broken database
- * that was not broken. It asked for the handle through the module namespace; every other caller in the server takes
- * it from the named import, and the two failure modes - no handle, and a handle whose query throws - were
- * indistinguishable because the route swallows the throw by design. This asks the same way the rest of the server
- * asks, and says in the log which of the two it was, so the next read of that route is evidence rather than a guess.
+ * that was not broken. This asks for the database handle through the named import the rest of the server uses,
+ * and says in the log which failure it was, so the next read of that route is evidence rather than a guess.
  *
- * POOL-headroom-facts (#7047) is kept: the ping still reads the ceiling, the live count and the peak in the same
- * statement and still hands them to rememberPoolFacts, because the hourly [pool-facts] line depends on it. The
- * conflict this resolved was the patch dropping that query and resolveIdentity along with it.
+ * P0-health-latency-db-ping (D-500000, 30 Dec 2026): the ping's SELECT also read Threads_connected and
+ * Max_used_connections with the system-variable @@ prefix, but those are MySQL status variables: SELECT @@ on
+ * them throws "Unknown system variable" (ERROR 1193) on every call. `pingDb` now reads the two system variables
+ * through the query builder (from dual) and the two connection counts from performance_schema.global_status, and
+ * still hands the row to rememberPoolFacts for the hourly [pool-facts] line.
  */
 async function pingDatabaseRoundTrip() {
   const d = await getDb();
@@ -363,8 +364,7 @@ async function pingDatabaseRoundTrip() {
     throw new Error("no db");
   }
   try {
-    const r = await d.execute(sql`SELECT @@lower_case_table_names AS v, @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`);
-    const row = (r as unknown as Array<Array<{ v: number | string; maxConnections: number | string | null; threadsConnected: number | string | null; maxUsedConnections: number | string | null }>>)[0]?.[0];
+    const row = await pingDb(d);
     if (row) rememberPoolFacts(row);
     return row ?? undefined;
   } catch (error) {
@@ -602,7 +602,7 @@ registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await r
   // SEARCH-job-pages-pages (D-545): each open role has its own server-rendered /jobs/<id>-<slug> page, listed
   // in its own child sitemap; the index keeps page and job URLs independently managed.
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
-  registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, logPoolFacts: async (nowMs) => { try { const d = await db.getDb(); if (!d) { console.warn("[pool-facts] unavailable reason=no_database"); return; } const read = d.execute(sql`SELECT @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`); const deadline = new Promise<never>((_resolve, reject) => { const t = setTimeout(() => reject(new Error("pool facts timed out")), 3_000); (t as unknown as { unref?: () => void }).unref?.(); }); const raced = await Promise.race([read, deadline]); const row = (raced as unknown as Array<Array<{ maxConnections: unknown; threadsConnected: unknown; maxUsedConnections: unknown }>>)[0]?.[0]; if (!row) { console.warn("[pool-facts] unavailable reason=no_row"); return; } const facts = rememberPoolFacts(row, nowMs); console.log(poolFactsLogLine(facts, nowMs)); } catch { console.warn("[pool-facts] unavailable reason=read_failed"); } }, logReferralTitleWarns: async () => { console.log(degradationLogLine(takeDegradationCounts())); }, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
+  registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, logPoolFacts: async (nowMs) => { try { const d = await db.getDb(); if (!d) { console.warn("[pool-facts] unavailable reason=no_database"); return; } const read = pingDb(d); const deadline = new Promise<never>((_resolve, reject) => { const t = setTimeout(() => reject(new Error("pool facts timed out")), 3_000); (t as unknown as { unref?: () => void }).unref?.(); }); const raced = await Promise.race([read, deadline]); if (!raced) { console.warn("[pool-facts] unavailable reason=no_row"); return; } const facts = rememberPoolFacts(raced, nowMs); console.log(poolFactsLogLine(facts, nowMs)); } catch { console.warn("[pool-facts] unavailable reason=read_failed"); } }, logReferralTitleWarns: async () => { console.log(degradationLogLine(takeDegradationCounts())); }, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
   // and then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or "all" for every
   // signed-in account (D-444 convention, D-540).

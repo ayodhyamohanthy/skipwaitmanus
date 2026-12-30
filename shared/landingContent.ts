@@ -179,6 +179,13 @@ export const GOAL_LANDING_EXPLORE_NOTE = "Explore before signing in.";
 export const GOAL_LANDING_BAND_H2 = "Past the pile, into a conversation.";
 export const GOAL_LANDING_BAND_LEAD = "A verified employee inside the company chooses your request and opens a private conversation - so you arrive as a person, not one more application in the pile.";
 export const GOAL_LANDING_COMPARE_H2 = "Mass applying vs a referral.";
+
+/**
+ * The founder's own line (docs/IMPLEMENTATION-BACKLOG-oct25.md): "Rule #1: Never cold-apply. Check
+ * if you can get referred first." It sits in the section that argues it, under the heading, rather
+ * than as a banner of its own: the comparison below says why, this says what to do.
+ */
+export const GOAL_LANDING_RULE_ONE = "Rule #1: never cold-apply. Check whether you can get referred first.";
 export const GOAL_LANDING_COMPARE_ROWS: ReadonlyArray<readonly [label: string, mass: string, referral: string]> = [
   ["Where you land", "One more application in a pile, screened by software before any person.", "One request, read by a verified employee inside the company."],
   ["Your effort", "The same form, re-filled for every posting, hearing nothing back.", "One thoughtful request with your resume and a short note - not another form."],

@@ -67,6 +67,10 @@ export const REQUIRED_COLUMNS = {
   referralTransitionEvents: ["referralRequestId", "actorUserId", "action", "createdAt"],
   referralRequestPasses: ["referralRequestId", "reason", "reasonCode", "createdAt"],
   users: ["id", "email", "loginMethod", "createdAt"],
+  profiles: ["userId", "workEmailDomain", "workEmailVerifiedAt"],
+  jobs: ["id", "company"],
+  companies: ["id", "name"],
+  companyDomains: ["companyId", "domain"],
   companyJobSources: ["id", "companyId", "provider", "boardToken", "status", "etag", "lastCount", "consecutiveNotFound", "lastFetchedAt", "lastFailure"],
   catalogJobs: ["id", "companyId", "sourceId", "closedAt", "lastSeenAt"],
 };
@@ -167,6 +171,17 @@ const FUNNEL = [
       ON t.referralRequestId = r.id
     WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
     GROUP BY k ORDER BY k`],
+  // FUNNEL-transition-table-start (30 Dec 2026): drizzle/0058_referral_transition_cas.sql, which creates the
+  // transition table, landed 2026-09-18T15:20Z. A status written before that date cannot have a transition row
+  // and is not evidence of a bypass; a status written after it and still missing its transition is. This splits
+  // the two, because the difference decides whether there is a bug to fix or a caveat to carry.
+  ["external.status_timeline", `SELECT CONCAT(r.status, '/', CASE
+        WHEN r.createdAt < '2026-09-18 15:20:12' THEN 'before_transition_table'
+        ELSE 'after_transition_table' END) AS k,
+      COUNT(*) AS n, MIN(r.createdAt) AS first_created, MAX(r.createdAt) AS last_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
   ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
       COUNT(DISTINCT referralRequestId) AS requests,
       ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
@@ -202,10 +217,93 @@ const RADANCY_EMPTY_PARSE = [
       WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com')`],
 ];
 
+/**
+ * FUNNEL-external-window (30 Dec 2026): three external asks were approved on 30-31 August, one reached
+ * intro_made, and nothing from outside the product has moved since the transition log began on 18
+ * September. Two explanations: nobody outside had a referrer to reach (supply), or the ask path stopped
+ * carrying an external ask to one (plumbing). These statements separate them.
+ *
+ * The link is the product's own: a request names a job, the job names a company, the company's domains
+ * come from companyDomains, and a verified referrer is a profile whose work email is on one of those
+ * domains with a verification time. "Then" is the request's own createdAt, so the question is what was
+ * true when the ask was made, not what is true now.
+ *
+ * Counts and classifications only. A company is never named, and a domain count is only printed at or
+ * above DOMAIN_FLOOR.
+ */
+const VERIFIED_AT_REQUEST = `EXISTS (
+      SELECT 1 FROM profiles p
+      JOIN companyDomains d ON d.domain = p.workEmailDomain
+      WHERE d.companyId = c.id AND p.workEmailVerifiedAt IS NOT NULL
+        AND p.workEmailVerifiedAt <= r.createdAt)`;
+
+const EXTERNAL_WINDOW = [
+  // Supply over time: when verified referrers arrived. A supply story has a curve here; a plumbing
+  // story has supply and no activity.
+  ["supply.verified_by_month", `SELECT DATE_FORMAT(p.workEmailVerifiedAt, '%Y-%m') AS k,
+      COUNT(*) AS verified_profiles,
+      COUNT(DISTINCT p.workEmailDomain) AS domains
+    FROM profiles p WHERE p.workEmailVerifiedAt IS NOT NULL
+    GROUP BY k ORDER BY k`],
+  ["supply.verified_now", `SELECT COUNT(*) AS verified_profiles,
+      COUNT(DISTINCT workEmailDomain) AS domains,
+      SUM(CASE WHEN workEmailVerifiedAt >= NOW() - INTERVAL 30 DAY THEN 1 ELSE 0 END) AS verified_last_30d
+    FROM profiles WHERE workEmailVerifiedAt IS NOT NULL`],
+  // The decision statement: for each month of external asks, how many landed at a company that already
+  // had a verified referrer, and how many were ever visible to one.
+  ["external.month_supply", `SELECT DATE_FORMAT(r.createdAt, '%Y-%m') AS k,
+      COUNT(*) AS requests,
+      SUM(CASE WHEN r.referrerId IS NOT NULL THEN 1 ELSE 0 END) AS assigned_referrer,
+      SUM(CASE WHEN r.coverageVisibleAt IS NOT NULL THEN 1 ELSE 0 END) AS became_visible,
+      SUM(CASE WHEN ${VERIFIED_AT_REQUEST} THEN 1 ELSE 0 END) AS company_had_verified_referrer_then,
+      SUM(CASE WHEN c.id IS NULL THEN 1 ELSE 0 END) AS company_not_in_directory
+    FROM referralRequests r
+    JOIN users u ON u.id = r.jobSeekerId
+    LEFT JOIN jobs j ON j.id = r.jobId
+    LEFT JOIN companies c ON c.name = j.company
+    WHERE ${EXTERNAL}
+    GROUP BY k ORDER BY k`],
+  // The same question for every ask, so the external line can be read against the general one.
+  ["all.month_supply", `SELECT DATE_FORMAT(r.createdAt, '%Y-%m') AS k,
+      COUNT(*) AS requests,
+      SUM(CASE WHEN r.coverageVisibleAt IS NOT NULL THEN 1 ELSE 0 END) AS became_visible,
+      SUM(CASE WHEN ${VERIFIED_AT_REQUEST} THEN 1 ELSE 0 END) AS company_had_verified_referrer_then
+    FROM referralRequests r
+    LEFT JOIN jobs j ON j.id = r.jobId
+    LEFT JOIN companies c ON c.name = j.company
+    GROUP BY k ORDER BY k`],
+  // The August window itself, at day resolution, because "30-31 August" is the claim being explained.
+  ["external.august_window", `SELECT DATE(r.createdAt) AS k,
+      COUNT(*) AS requests,
+      SUM(CASE WHEN r.status IN ('approved','intro_made','closed') THEN 1 ELSE 0 END) AS reached_approval,
+      SUM(CASE WHEN r.referrerId IS NOT NULL THEN 1 ELSE 0 END) AS assigned_referrer,
+      SUM(CASE WHEN r.coverageVisibleAt IS NOT NULL THEN 1 ELSE 0 END) AS became_visible,
+      SUM(CASE WHEN ${VERIFIED_AT_REQUEST} THEN 1 ELSE 0 END) AS company_had_verified_referrer_then
+    FROM referralRequests r
+    JOIN users u ON u.id = r.jobSeekerId
+    LEFT JOIN jobs j ON j.id = r.jobId
+    LEFT JOIN companies c ON c.name = j.company
+    WHERE ${EXTERNAL} AND r.createdAt >= '2026-08-25 00:00:00' AND r.createdAt < '2026-09-08 00:00:00'
+    GROUP BY k ORDER BY k`],
+  // Is the queue path alive now? A referrer acting in the last 30 days means the path carries asks; the
+  // absence of external activity then is supply, not a broken route.
+  ["transitions.recent_by_action", `SELECT action AS k, COUNT(*) AS n,
+      COUNT(DISTINCT referralRequestId) AS requests, MAX(createdAt) AS last_at
+    FROM referralTransitionEvents WHERE createdAt >= NOW() - INTERVAL 30 DAY
+    GROUP BY k ORDER BY n DESC, k`],
+  // And the coverage step that has to happen before any referrer can see an ask: when asks last became
+  // visible to referrers at all.
+  ["coverage.visible_by_month", `SELECT DATE_FORMAT(coverageVisibleAt, '%Y-%m') AS k,
+      COUNT(*) AS requests
+    FROM referralRequests WHERE coverageVisibleAt IS NOT NULL
+    GROUP BY k ORDER BY k`],
+];
+
 /** Every group runs on every dispatch. There is no way to ask for one, so nothing selects a statement. */
 export const GROUPS = [
   { name: "funnel", statements: FUNNEL },
   { name: "radancy-empty-parse", statements: RADANCY_EMPTY_PARSE },
+  { name: "external-window", statements: EXTERNAL_WINDOW },
 ];
 
 /** The flat list, for the guards that assert what may be sent. */
