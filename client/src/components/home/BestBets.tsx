@@ -86,8 +86,8 @@ function BetRow({ bet }: { bet: BestBet }) {
 
 /**
  * Your best bets (D-456, D-475): up to ten open jobs from the saved profile,
- * ranked by fit then by current referrer visibility. Dark until its release row
- * flips BEST_BETS_ENABLED; it takes no input and never implies a referral.
+ * ranked by fit then by current referrer visibility. BEST_BETS_ENABLED is on
+ * (shared/bestBets.ts:11); it takes no input and never implies a referral.
  */
 /** How long the best-bets request may take before the section says so and offers Try again. */
 export const BEST_BETS_TIMEOUT_MS = 5_000;

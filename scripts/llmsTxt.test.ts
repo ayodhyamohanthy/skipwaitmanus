@@ -1150,6 +1150,27 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer inbox route and the truthful acting sentence in both files (D-443, D-680000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the person's own referral inbox/queue through the grant surface (verified work email required; any live grant; scopes `new`, `saved` and `completed`; the same allow-listed row fields the queue and referrer home read: publicRef, company identity, job function, status, dates, attachment count, unread count, decision deadline and ask strength; read-only, never the seeker's name, email, resume, internal ids or another account's row)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/inbox"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/inbox`");
+      expect(line).toContain("The referrer inbox routes cover the person's own private referral inbox/queue");
+      expect(line).toContain("`GET /api/agent/v1/referrer/inbox` returns the grant owner's own inbox for `scope=new` (default), `saved` or `completed`");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("agentReferrerInboxResponseSchema");
+      expect(line).toContain("403 `referrerInboxUnverified`");
+      expect(line).toContain("400 `referrerInboxScope`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerInboxUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the count, scope, title, company, seeker identity or status");
+    }
+  });
+
   it("documents the agent referrer access route and the truthful acting sentence in both files (D-443, D-620000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2074,6 +2095,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
       "The referrer home routes cover",
+      "The referrer inbox routes cover",
       "The referrer access routes cover",
       "The referrer private impact routes cover",
       "The referrer impact summary routes cover",
