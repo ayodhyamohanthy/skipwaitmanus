@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-ACT-skippie-access.md",
   "tier": 2,
   "lane": "agent-act-skippie-access",
-  "branch": "agent/queue/agent-act-skippie-access",
+  "branch": "agent/queue/agent-act-skippie-access-20261230",
   "status": "todo",
   "syncedTo": "D-740000",
   "dependsOn": [],
