@@ -243,6 +243,24 @@ set +e
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-1800}" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA"
 ready_status=$?
 set -e
+# DEPLOY-verdict-names-what-happened (30 Dec 2026): an identity mismatch at the acceptance gate is not a failed
+# deploy. Decide what happened before anything considers a rollback: a newer release winning is a success, not a
+# reason to roll production backwards.
+if (( ready_status == 4 )); then
+  served_now=$(curl -sS --max-time 20 "$READY_URL" | jq -r '.commitSha // empty' 2>/dev/null || true)
+  verdict=$(classify_deploy_identity "$EXPECTED_SHA" "$served_now" "${before_sha:-}")
+  case "$verdict" in
+    superseded)
+      echo "::notice::Deploy verdict: superseded by a newer release - production serves ${served_now:0:12}, which carries $EXPECTED_SHA; nothing to verify and no rollback"
+      exit 0;;
+    converged)
+      echo "::notice::Deploy verdict: converged, nothing new - production already served $EXPECTED_SHA before this run"
+      exit 0;;
+    *)
+      echo "::warning::Deploy verdict: failed to reach its own target - production serves ${served_now:0:12} and $EXPECTED_SHA is not an ancestor of it"
+      rollback_to_current "Release $EXPECTED_SHA never answered its own sha on the promoted release (readiness gate after deploy)";;
+  esac
+fi
 if (( ready_status == 0 )); then
   direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
   [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }
