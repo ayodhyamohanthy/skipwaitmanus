@@ -3,7 +3,7 @@
   "title": "No double-tap zoom on the remaining controls: client/src/index.css:37 sets touch-action: manipulation on button, a only, while the shared control set the no-select rule names (D-41000) also has [role=button], [role=link], [role=tab], [role=menuitem], [role=option], summary and the landing scope; 12 <summary> rows across 11 client files and the two clickable <li role=option> suggestion rows carry no touch-action — extend the one shared rule to the same control set with red-first pins (D-80000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-80000",
   "dependsOn": [],
   "epic": "ROADMAP",
