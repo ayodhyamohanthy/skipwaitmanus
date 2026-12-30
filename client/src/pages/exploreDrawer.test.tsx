@@ -21,7 +21,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
 }));
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
