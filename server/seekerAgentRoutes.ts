@@ -228,6 +228,10 @@ import {
   agentOpportunityRulesResponseSchema,
   agentOpportunityRenewedResponseSchema,
   agentOpportunityClosedResponseSchema,
+  agentReferrerPreferencesPatchSchema,
+  agentReferrerPreferencesResponseSchema,
+  type AgentReferrerPreferencesPatch,
+  type AgentReferrerPreferencesStoreView,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -1234,6 +1238,17 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     get: (userId: number) => Promise<{ state: "ok"; view: ReferrerSearchVisibilityView } | { state: "unavailable" }>;
     set: (userId: number, input: ReferrerSearchVisibilityInput) => Promise<SeekerVisibilityResult>;
+  };
+  /**
+   * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the person's own referral
+   * settings (`getReferrerPreferences`, `updateReferrerPreferences` in server/db.ts),
+   * always on the grant owner's user id; defaults, taxonomy filtering and the
+   * profiles row write stay single-sourced. Optional so an older caller answers 503
+   * until wired; null when the store or database is unavailable.
+   */
+  referrerPreferences?: {
+    read: (userId: number) => Promise<AgentReferrerPreferencesStoreView | null>;
+    update: (userId: number, input: AgentReferrerPreferencesPatch) => Promise<AgentReferrerPreferencesStoreView | null>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -2620,6 +2635,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
       return referrerSearchVisibilityUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-preferences (D-443 (2), D-200000): the grant owner's own referral settings ----
+  // Same store the person's /api/referrer-preferences routes call: defaults, taxonomy filtering and the
+  // profiles row write stay single-sourced (getReferrerPreferences / updateReferrerPreferences). Any live
+  // grant reads the grant owner's own settings; changing them needs the `send` scope. Off answers 404
+  // before identity, body or store work. The audit detail names only the outcome and the changed setting
+  // keys, never a value.
+  const referrerPreferencesLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerPreferencesUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreferencesUnavailable });
+  const REFERRER_PREFERENCE_KEYS = ["referralCapacity", "preferAreas", "preferLevels", "referrerVisibility", "notifyNewAsk", "notifyDigest", "paused"] as const;
+
+  app.get("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
+    const action = "agent.referrer_preferences_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerPreferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+    try {
+      const stored = await deps.referrerPreferences.read(grant.userId);
+      if (!stored) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerPreferencesUnavailable(res);
+      }
+      const body = agentReferrerPreferencesResponseSchema.parse({ preferences: stored });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+  });
+
+  app.put("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
+    const action = "agent.referrer_preferences_update";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerPreferencesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreferencesScope });
+    }
+    const parsed = agentReferrerPreferencesPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your referral settings and try again." });
+    }
+    if (!deps.referrerPreferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+    const changed = REFERRER_PREFERENCE_KEYS.filter(key => parsed.data[key] !== undefined).join(",");
+    try {
+      const stored = await deps.referrerPreferences.update(grant.userId, parsed.data);
+      if (!stored) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerPreferencesUnavailable(res);
+      }
+      const body = agentReferrerPreferencesResponseSchema.parse({ preferences: stored });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: changed });
+      return noStore(res).status(200).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
     }
   });
 
