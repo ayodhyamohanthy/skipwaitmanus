@@ -736,6 +736,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
       const commit = await pageBuildCommit(page);
       measured.taken.push({ name: "page.build_commit", value: commit || "no commit meta on the page" });
+      // The other half, read at the same moment and from the page itself: a failure belongs to whichever half it names,
+      // and every attribution on this lane has had to guess until now. Not filled in later from outside the run.
+      const apiCommit = await page.evaluate(async (origin: string) => {
+        try {
+          const answer = await fetch(`${origin}/api/health`, { cache: "no-store" });
+          const body = await answer.json() as { commitSha?: string };
+          return `${body.commitSha ?? "no commitSha"} (HTTP ${answer.status})`;
+        } catch (error) {
+          return `unreadable (${(error as Error)?.message ?? error})`;
+        }
+      }, ORIGIN).catch(() => "unreadable");
+      measured.taken.push({ name: "api.commit_sha", value: apiCommit });
       const expected = (process.env.EXPECTED_PAGE_COMMIT ?? "").trim().toLowerCase();
       // Prefix match: the page carries the full sha and a run may name the short one. Either way they must agree.
       const matches = !expected || commit.toLowerCase() === expected
@@ -949,16 +961,40 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           await sheet.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
           const closedAfter = await page.evaluate(() => {
             const active = document.activeElement as HTMLElement | null;
+            const body = getComputedStyle(document.body);
+            const html = getComputedStyle(document.documentElement);
             const before = window.scrollY;
             window.scrollTo(0, 600);
             const moved = window.scrollY;
             window.scrollTo(0, before);
+            // Which mechanism is still holding the page, when it is: overflow or position on body or html, a class or an
+            // inline style left behind, or a full-viewport fixed layer. Three common mechanisms, three different fixes,
+            // so the reading names one instead of saying only that the page would not move.
+            const fullViewportFixed = [...document.querySelectorAll("body *")].filter(element => {
+              const style = getComputedStyle(element);
+              const box = element.getBoundingClientRect();
+              return style.position === "fixed" && box.width >= innerWidth - 2 && box.height >= innerHeight - 2 && style.visibility !== "hidden";
+            }).map(element => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".")}`)
+              .slice(0, 3);
             return {
               dialogGone: document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0,
               focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
               focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
               scrollMoved: moved > 0,
-              bodyOverflow: getComputedStyle(document.body).overflow,
+              bodyOverflow: body.overflow,
+              bodyPosition: body.position,
+              bodyTouchAction: body.touchAction,
+              bodyClass: document.body.className.slice(0, 120),
+              bodyInlineStyle: document.body.getAttribute("style")?.slice(0, 160) ?? "none",
+              bodyScrollLocked: document.body.getAttribute("data-scroll-locked") ?? "none",
+              htmlOverflow: html.overflow,
+              htmlPosition: html.position,
+              htmlClass: document.documentElement.className.slice(0, 120),
+              htmlInlineStyle: document.documentElement.getAttribute("style")?.slice(0, 160) ?? "none",
+              documentScrollHeight: document.documentElement.scrollHeight,
+              viewportHeight: innerHeight,
+              fullViewportFixed,
+              scrollY: before,
             };
           });
           const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded")).catch(() => null);
@@ -968,13 +1004,18 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             { name: "jobs-filters.focus_returned_to_filters", value: closedAfter.focusIsFilters ? "yes" : "no" },
             { name: "jobs-filters.aria_expanded_after_close", value: expandedClosed ?? "absent" },
             { name: "jobs-filters.scroll_restored", value: closedAfter.scrollMoved ? "yes" : "no" },
+            { name: "jobs-filters.lock_body", value: `overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} class=${closedAfter.bodyClass || "none"} style=${closedAfter.bodyInlineStyle}` },
+            { name: "jobs-filters.lock_html", value: `overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition} class=${closedAfter.htmlClass || "none"} style=${closedAfter.htmlInlineStyle}` },
+            { name: "jobs-filters.lock_page", value: `scrollY=${closedAfter.scrollY} viewport=${closedAfter.viewportHeight} scrollHeight=${closedAfter.documentScrollHeight} fullViewportFixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]` },
             { name: "jobs-filters.page_errors", value: pageErrors },
           );
 
           const problems: string[] = [];
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
           if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
-          if (!closedAfter.scrollMoved) problems.push("the page could not scroll after the sheet closed, so the lock was not released");
+          if (!closedAfter.scrollMoved) {
+            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}])`);
+          }
           if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
           if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
           if (pageErrors > 0) problems.push(`${pageErrors} page error(s)`);
@@ -1416,10 +1457,48 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // person dismisses it. Record that it appeared, close it with its own button, then assert the next step.
       const markReferred = page.getByRole("button", { name: "Mark as referred", exact: true });
       const installSheet = page.getByRole("dialog", { name: "Keep SkipWait one tap away" });
-      await expect.poll(async () => (await markReferred.isVisible().catch(() => false)) || (await installSheet.isVisible().catch(() => false)), {
-        timeout: STEP_TIMEOUT,
-        message: "the accepted conversation or the after-success install sheet is on screen",
-      }).toBe(true);
+      try {
+        await expect.poll(async () => (await markReferred.isVisible().catch(() => false)) || (await installSheet.isVisible().catch(() => false)), {
+          timeout: STEP_TIMEOUT,
+          message: "the accepted conversation or the after-success install sheet is on screen",
+        }).toBe(true);
+      } catch (error) {
+        // The last step in the core loop that failed with a bare poll message. This says whether the accepted
+        // conversation is there and covered, or not there at all - different defects, different owners.
+        const region = await page.evaluate(() => {
+          const describe = (element: Element | null) => {
+            if (!element) return "nothing";
+            const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = (element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+            return `${element.tagName.toLowerCase()}${cls ? "." + cls : ""} "${text}"`;
+          };
+          const wanted = [...document.querySelectorAll("button,[role=button],h1,h2,[role=dialog]")]
+            .filter(element => /mark as referred|keep skipwait one tap away|accepted|referr/i.test(element.textContent ?? ""))
+            .slice(0, 6)
+            .map(element => {
+              const box = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              const x = Math.round(box.x + box.width / 2);
+              const y = Math.round(box.y + box.height / 2);
+              const hit = document.elementFromPoint(x, y);
+              return `${describe(element)} ${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}`
+                + ` visibility=${style.visibility} display=${style.display} opacity=${style.opacity}`
+                + ` hit=${describe(hit)} self=${hit === element || element.contains(hit)}`;
+            });
+          const overlays = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],[data-state="open"]')]
+            .filter(element => {
+              const box = element.getBoundingClientRect();
+              return box.width > 0 && box.height > 0;
+            })
+            .slice(0, 3)
+            .map(element => `${describe(element)} ${Math.round(element.getBoundingClientRect().height)}px tall`);
+          const ariaHidden = document.querySelectorAll('[aria-hidden="true"]').length;
+          return `path=${location.pathname} candidates=${wanted.length} [${wanted.join(" | ") || "none"}]`
+            + ` overlays=[${overlays.join(" | ") || "none"}] ariaHiddenElements=${ariaHidden}`
+            + ` bodyText="${document.body.innerText.replace(/\s+/g, " ").slice(0, 220)}"`;
+        }).catch(() => "unreadable");
+        throw new Error(`${(error as Error)?.message ?? error} [accept region: ${region}]`);
+      }
       if (await installSheet.isVisible().catch(() => false)) {
         measured.taken.push({ name: "accept.install_sheet", value: "shown" });
         await installSheet.getByRole("button", { name: /^(Not now|Done)$/ }).click({ timeout: STEP_TIMEOUT });
