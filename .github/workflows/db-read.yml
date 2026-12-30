@@ -30,4 +30,11 @@ jobs:
       - name: Funnel counts
         run: node scripts/funnelRead.mjs
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # The same pieces the repo's own DB workflows use: variables for host, user, name and port,
+          # a secret for the password. NEWDB is production (skipwait-prod-db); DB_PASSWORD is the
+          # previous server, which this must not read.
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}

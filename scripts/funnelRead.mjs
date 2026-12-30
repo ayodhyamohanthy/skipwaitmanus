@@ -52,10 +52,12 @@ export const REQUIRED_COLUMNS = {
   referralTransitionEvents: ["referralRequestId", "actorUserId", "action", "createdAt"],
   referralRequestPasses: ["referralRequestId", "reason", "reasonCode", "createdAt"],
   users: ["id", "email", "loginMethod", "createdAt"],
+  companyJobSources: ["id", "companyId", "provider", "boardToken", "status", "etag", "lastCount", "consecutiveNotFound", "lastFetchedAt", "lastFailure"],
+  catalogJobs: ["id", "companyId", "sourceId", "closedAt", "lastSeenAt"],
 };
 
 /** [label, statement]. Order is the printed order. */
-export const STATEMENTS = [
+const FUNNEL = [
   ["requests.total", `SELECT COUNT(*) AS n, MIN(createdAt) AS first, MAX(createdAt) AS last FROM referralRequests`],
   ["requests.by_status", `SELECT status AS k, COUNT(*) AS n FROM referralRequests GROUP BY status ORDER BY status`],
   ["requests.by_class", `SELECT ${CLASS_OF} AS k, COUNT(*) AS n
@@ -113,6 +115,41 @@ export const STATEMENTS = [
   ["declines.by_rule", `SELECT COALESCE(CAST(declineRuleIndex AS CHAR), '(none)') AS k, COUNT(*) AS n
     FROM referralRequests WHERE status = 'declined' GROUP BY k ORDER BY n DESC, k`],
 ];
+/**
+ * RADANCY-empty-parse (30 Dec 2026): did the empty-parse bug already delete a board's postings?
+ *
+ * A radancy reader that parses zero rows from a page reporting 585 returns success with an empty list,
+ * publishes it as a whole-board read, and closes every posting that board had. These two statements say
+ * whether that has already happened to Intuit. Read-only like everything else here.
+ *
+ * How to read them: an `etag` of `page:<n>` with n past 39, or a non-zero `closed` with `last_closed` at
+ * or near the source's last sync, means the empty parse already closed that board's postings. A non-zero
+ * `open_now` means the postings survived and the zero is a serving filter instead.
+ */
+const RADANCY_EMPTY_PARSE = [
+  ["radancy.source_row", `SELECT id, companyId, provider, boardToken, status, etag, lastCount,
+      consecutiveNotFound, lastFetchedAt, updatedAt, lastFailure
+    FROM companyJobSources
+    WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com'`],
+  ["radancy.postings", `SELECT COUNT(*) AS postings,
+      SUM(closedAt IS NULL) AS open_now,
+      SUM(closedAt IS NOT NULL) AS closed,
+      MIN(closedAt) AS first_closed,
+      MAX(closedAt) AS last_closed,
+      MAX(lastSeenAt) AS last_seen
+    FROM catalogJobs
+    WHERE sourceId = (SELECT id FROM companyJobSources
+      WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com')`],
+];
+
+/** Every group runs on every dispatch. There is no way to ask for one, so nothing selects a statement. */
+export const GROUPS = [
+  { name: "funnel", statements: FUNNEL },
+  { name: "radancy-empty-parse", statements: RADANCY_EMPTY_PARSE },
+];
+
+/** The flat list, for the guards that assert what may be sent. */
+export const STATEMENTS = GROUPS.flatMap(group => group.statements);
 
 export function assertReadOnly(sql) {
   const head = sql.trim().slice(0, 12).toUpperCase();
@@ -125,32 +162,53 @@ function line(key, value) {
   console.log(`${key} ${value}`);
 }
 
+/**
+ * Where to connect. Either a whole DATABASE_URL, or the pieces the repo already keeps for its own DB
+ * workflows (a repository variable for host/user/name/port and a secret for the password). The
+ * password is never printed and never becomes SQL.
+ */
+export function connectionOptions(env = process.env) {
+  if (env.DATABASE_URL) {
+    // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
+    // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
+    const parsed = new URL(env.DATABASE_URL);
+    return {
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 3306,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, "") || undefined,
+      ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
+      multipleStatements: false,
+      connectTimeout: 10000,
+    };
+  }
+  const { DB_HOST: host, DB_USER: user, DB_PASSWORD: password, DB_NAME: database, DB_PORT: port } = env;
+  if (!host || !user || !password) {
+    throw new Error("funnelRead: set DATABASE_URL, or DB_HOST, DB_USER and DB_PASSWORD");
+  }
+  return {
+    host,
+    port: Number(port || 3306),
+    user,
+    password,
+    database: database || undefined,
+    ssl: /\.azure\.com$/.test(host) ? { rejectUnauthorized: true } : undefined,
+    multipleStatements: false,
+    connectTimeout: 10000,
+  };
+}
+
 export async function main() {
   // Imported here, not at the top, so the statement list can be read and tested without a driver.
   const { default: mysql } = await import("mysql2/promise");
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("funnelRead: DATABASE_URL is not set");
-    process.exit(2);
-  }
-  // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
-  // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
-  const parsed = new URL(url);
-  const connection = await mysql.createConnection({
-    host: parsed.hostname,
-    port: parsed.port ? Number(parsed.port) : 3306,
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    database: parsed.pathname.replace(/^\//, "") || undefined,
-    ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
-    multipleStatements: false,
-    connectTimeout: 10000,
-  });
+  const connection = await mysql.createConnection(connectionOptions());
   try {
     // Read-only at the server, not by promise: any write inside this transaction is refused.
     await connection.query("START TRANSACTION READ ONLY");
-    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version");
+    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version, @@hostname AS host");
     console.log("== funnel-read ==");
+    line("run.host", meta[0].host);
     line("run.database", meta[0].db);
     line("run.at", new Date(meta[0].now).toISOString());
     line("run.window.days", WINDOW_DAYS);
@@ -169,7 +227,9 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const [label, sql] of STATEMENTS) {
+    for (const group of GROUPS) {
+      console.log(`== group ${group.name} ==`);
+      for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
       const [rows] = await connection.query(sql);
       if (!rows.length) {
@@ -188,6 +248,7 @@ export async function main() {
         const label2 = label === "requests.external_domains" && Number(rest.n) < DOMAIN_FLOOR ? "(below floor)" : k;
         const values = Object.entries(rest).map(([key, value]) => `${key}=${value === null ? "(null)" : value}`).join(" ");
         line(`${label}.${label2}`, values);
+      }
       }
     }
 
