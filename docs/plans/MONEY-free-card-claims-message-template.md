@@ -121,3 +121,4 @@ and its test.
 
 - MONEY-free-card-claims-message-template: todo — registered by CEO review (D-085, D-515 stand-in, money and
   funnel numbers focus), 30 Dec 2026, origin/main `1c0079a4fd080d9b4d6ab5b4e04de0ba249b39ec`.
+- MONEY-free-card-claims-message-template: in progress — DeepSeek · 191c — 2026-12-30 — branch agent/queue/money-free-card-claims-message-template.
