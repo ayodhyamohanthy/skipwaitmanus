@@ -282,6 +282,8 @@ import {
 import { dismissBothRolesPromptForUser, readBothRolesPrompt, type BothRolesPromptStore } from "./bothRolesPrompt";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
+import { publicReferralDriveSchema, publicReferralDrivesResponseSchema, referralDriveCoHostJoinSchema, referralDriveCreateSchema, referralDriveSlugSchema, type PublicReferralDrive, type ReferralDriveCreate } from "../shared/referralDrives";
+import type { ReferralDriveCloseResult, ReferralDriveJoinResult, ReferralDrivePublishResult } from "./referralDrivesStore";
 import { warmOwnDomainsResponseSchema } from "../shared/warmPathDomains";
 import { myOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
@@ -1010,6 +1012,21 @@ export type SeekerAgentRouteDeps = {
     read: (userId: number) => Promise<WallReferrerLinkManage | null>;
     save: (userId: number, input: WallReferrerLinkUpdate) => Promise<WallReferrerLinkManage | null>;
     revoke: (userId: number) => Promise<WallReferrerLinkManage | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral-drive store and
+   * REFERRAL_DRIVES_ENABLED switch the person's `/api/drives*` routes use
+   * (`server/referralDrivesStore.ts` / `shared/referralDrives.ts`), on the grant owner's user id;
+   * the verified work email and company-employee check, attestation, idempotency and close rules
+   * stay single-sourced in the store. Optional so an older caller answers 503.
+   */
+  referralDrives?: {
+    enabled: () => boolean;
+    listPublic: (now: Date) => Promise<PublicReferralDrive[]>;
+    readPublic: (slug: string, now: Date) => Promise<PublicReferralDrive | null>;
+    publish: (userId: number, input: ReferralDriveCreate, now: Date) => Promise<ReferralDrivePublishResult>;
+    joinCoHost: (userId: number, slug: string, now: Date) => Promise<ReferralDriveJoinResult>;
+    close: (userId: number, slug: string, now: Date, role?: string | null) => Promise<ReferralDriveCloseResult>;
   };
   /**
    * D-443 (2), AGENT-ACT-referral-link (D-80001): the grant owner's own personal referral link
@@ -6648,6 +6665,143 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referral-drives (D-443 (2), D-87000): the grant owner's own 30-day referral drives ----
+  // Same `createReferralDriveStore` methods, `shared/referralDrives.ts` contracts and
+  // REFERRAL_DRIVES_ENABLED switch the person's own `/api/drives*` routes use: any live grant lists
+  // and reads the public drives; publishing, co-hosting and closing need the `send` scope. The
+  // verified-work-email and company-employee check, attestation, idempotency and close rules stay
+  // single-sourced in the store. Audit detail names only the outcome — never the title, summary,
+  // roles, person, email, token or URL.
+  const referralDriveLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referralDriveCoHostReceiptSchema = z.strictObject({ slug: referralDriveSlugSchema, coHost: z.literal(true) });
+  const referralDriveCloseReceiptSchema = z.strictObject({ slug: referralDriveSlugSchema, state: z.literal("closed") });
+  const referralDriveOff = () => !deps.enabled() || (deps.referralDrives !== undefined && !deps.referralDrives.enabled());
+  const referralDriveRefuse = (res: Response, grant: GrantRow, action: string, status: number, error: string) => {
+    event({
+      userId: grant.userId, grantId: grant.id, agentName: grant.name, action,
+      outcome: status >= 500 ? "failure" : "denied", ...(status >= 500 ? {} : { detail: error }),
+    });
+    return noStore(res).status(status).json({ error });
+  };
+
+  app.get("/api/agent/v1/drives", referralDriveLimit, async (req, res) => {
+    const action = "agent.referral_drive_list";
+    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const drives = deps.referralDrives;
+    if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    try {
+      const parsed = publicReferralDrivesResponseSchema.parse({ drives: await drives.listPublic(new Date(nowMs())) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(parsed);
+    } catch {
+      return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    }
+  });
+
+  app.get("/api/agent/v1/drives/:slug", referralDriveLimit, async (req, res) => {
+    const action = "agent.referral_drive_read";
+    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const drives = deps.referralDrives;
+    if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    const params = referralDriveSlugSchema.safeParse(req.params.slug);
+    if (!params.success) return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+    try {
+      const drive = await drives.readPublic(params.data, new Date(nowMs()));
+      if (drive === null) return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+      const parsed = publicReferralDriveSchema.parse(drive);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(parsed);
+    } catch {
+      return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    }
+  });
+
+  app.post("/api/agent/v1/drives", referralDriveLimit, async (req, res) => {
+    const action = "agent.referral_drive_publish";
+    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
+    const parsed = referralDriveCreateSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralDriveInvalid });
+    }
+    const drives = deps.referralDrives;
+    if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    try {
+      const result = await drives.publish(grant.userId, parsed.data, new Date(nowMs()));
+      if (!result.ok) {
+        if (result.error === "operation_conflict") return referralDriveRefuse(res, grant, action, 409, AGENT_ERROR.referralDriveConflict);
+        if (result.error === "not_verified_employee") return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveVerifiedOnly);
+        if (result.error === "invalid_input") return referralDriveRefuse(res, grant, action, 400, AGENT_ERROR.referralDriveInvalid);
+        if (result.error === "not_available") return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+        return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+      }
+      const drive = publicReferralDriveSchema.parse(result.drive);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(result.replayed ? 200 : 201).json(drive);
+    } catch {
+      return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    }
+  });
+
+  app.post("/api/agent/v1/drives/co-host", referralDriveLimit, async (req, res) => {
+    const action = "agent.referral_drive_co_host";
+    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
+    const parsed = referralDriveCoHostJoinSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralDriveInvalid });
+    }
+    const drives = deps.referralDrives;
+    if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    try {
+      const result = await drives.joinCoHost(grant.userId, parsed.data.slug, new Date(nowMs()));
+      if (!result.ok) {
+        if (result.error === "invalid_input") return referralDriveRefuse(res, grant, action, 400, AGENT_ERROR.referralDriveInvalid);
+        if (result.error === "not_verified_employee") return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveVerifiedOnly);
+        if (result.error === "not_available") return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+        return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(result.already ? 200 : 201).json(referralDriveCoHostReceiptSchema.parse({ slug: parsed.data.slug, coHost: true }));
+    } catch {
+      return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    }
+  });
+
+  app.post("/api/agent/v1/drives/:slug/close", referralDriveLimit, async (req, res) => {
+    const action = "agent.referral_drive_close";
+    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
+    const params = referralDriveSlugSchema.safeParse(req.params.slug);
+    if (!params.success) return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+    const drives = deps.referralDrives;
+    if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+    try {
+      const result = await drives.close(grant.userId, params.data, new Date(nowMs()), null);
+      if (!result.ok) {
+        if (result.error === "invalid_input") return referralDriveRefuse(res, grant, action, 400, AGENT_ERROR.referralDriveInvalid);
+        if (result.error === "not_available") return referralDriveRefuse(res, grant, action, 404, AGENT_ERROR.referralDriveNotFound);
+        return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(referralDriveCloseReceiptSchema.parse({ slug: params.data, state: "closed" }));
+    } catch {
+      return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
     }
   });
 

@@ -838,7 +838,7 @@ async function readJobResults(
       referrer: query.referrer ? unionSingle("referrer", "verified") : { verified: requireCount("referrer_count") },
       industries: facetFromRows(rows(countRow, industryRows)),
     };
-    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined, resolvedQ: effectiveQuery.q };
+    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds, resolvedQ: effectiveQuery.q };
   }
   // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
   const plan = buildJobExplorerQueries(effectiveQuery, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
@@ -850,7 +850,13 @@ async function readJobResults(
   const page = query.offset >= aggregates.total ? [] : readPage;
   if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, aggregates.total - query.offset)) throw new Error("Invalid job search page");
   const ids = Array.from(new Set(page.map(job => job.companyId)));
-  const present = ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
+  // JOBS-results-round-trips (30 Dec 2026): the page's companies are a subset of the set the aggregates
+  // were counted with, so asking for their presence again is the same question twice - two more round
+  // trips on a hop that costs ~96ms. The set is kept with the aggregates, so a cached read pays nothing
+  // here either, and it comes from the same snapshot, so the page and the referrer count cannot disagree.
+  const present = aggregates.presentIds
+    ? new Set(ids.filter(id => aggregates.presentIds?.has(id)))
+    : ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
   const jobs = page.map(({ companyId, ...job }) => ({ ...job, referrerPresence: present.has(companyId) ? "present" : "none" }));
   const next = query.offset + jobs.length;
   const nextOffset = jobs.length === JOBS_RESULTS_PAGE_SIZE && next < aggregates.total && next <= JOBS_RESULTS_MAX_OFFSET ? next : null;
