@@ -173,9 +173,13 @@ export default {
     // COMPANY-SEO-stale-at-worker (30 Dec 2026): a copy of each company page held here, on the layer that does not
     // swap, so a container whose memory a deploy emptied answers the page instead of a 503. Bounded to a cache read,
     // it says how old the copy is, and it falls through to the container's own answer when it has none.
+    // COMPANY-SEO-cold-d1 (31 Dec 2026): that copy cannot answer a slug this colo has never served, and the edge may
+    // evict it, so the same answer is stored in D1 and read on a first miss - the third tier between the copy and
+    // the 503. It is read alongside the container fetch, so it costs nothing when the container answers.
     const edgeCaches = typeof caches !== "undefined" ? (caches as CacheStorage & { default?: Cache }) : undefined;
     const withCompanySeoCopy = () => serveCompanySeoStaleCopy(request, {
       cache: edgeCaches?.default,
+      store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
       waitUntil: promise => ctx.waitUntil(promise),
       now: () => Date.now(),
     }, upstream);
