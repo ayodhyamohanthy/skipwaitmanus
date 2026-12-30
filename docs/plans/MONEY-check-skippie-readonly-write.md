@@ -46,3 +46,4 @@ Before the edit, a test that spies on `sendEmail` and `recordActivity` and calls
 ## Status
 
 - MONEY-check-skippie-readonly-write: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers), 31 Dec 2026, origin/main `11fc72d4bf`.
+- MONEY-check-skippie-readonly-write: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · e087 — 2026-12-31 — branch agent/queue/money-check-skippie-readonly-write
