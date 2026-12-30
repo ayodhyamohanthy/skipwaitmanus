@@ -40,3 +40,4 @@ No change to `/pricing`, `/plans`, the snapshot (row 90000), prices, plan conten
 
 - AGENT-llms-free-allowance-card: registered by the CEO review (D-160000), 30 Dec 2026 — row `docs/plans/rows/160000-AGENT-llms-free-allowance-card.json`, `status: todo`, `syncedTo: D-160000`.
 - AGENT-llms-free-allowance-card: in progress — DeepSeek V4.1 Flash · 74c1 — 2026-12-30 — branch agent/queue/agent-llms-free-allowance-card.
+- AGENT-llms-free-allowance-card: takeover — DeepSeek · 9875 — 2026-12-30 — branch agent/queue/agent-llms-free-allowance-card; copy and red-first pins verified (3 fail on old copy, 98 pass on new), running full gate and opening PR.
