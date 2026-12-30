@@ -287,6 +287,7 @@ import {
   agentReferrerAvailabilityResponseSchema,
   agentRequestDetailResponseSchema,
   agentReferrerPreviewResponseSchema,
+  agentReferrerClaimResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
@@ -1629,6 +1630,20 @@ export type SeekerAgentRouteDeps = {
     load: (userId: number, requestId: number) => Promise<AgentReferrerPreviewRequest | null>;
   };
   /**
+   * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the grant owner's own claim of a pending
+   * referral request through the same `claimCompanyReferralRequest` transaction the person's
+   * POST /api/company-referrals/:requestId/claim route calls, the same verified-work-email
+   * check and the same blocked-pair lookup the sibling agent routes use, always on the grant
+   * owner's own user id. `access` answers null when the person has no verified work email;
+   * `claim` answers the store's claim result (the route projects it to the strict claim view).
+   * Optional so an older caller answers 503 until wired.
+   */
+  referrerClaim?: {
+    access: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired: boolean } | undefined>;
+    isBlocked: (userId: number, requestId: number) => Promise<boolean>;
+    claim: (userId: number, requestId: number) => Promise<{ requestId: number; claimed: true; replayed: boolean; revision: number; jobSeekerId?: number; companyDomain: string }>;
+  };
+  /**
    * D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet on one of the grant
    * owner's own claimed referral requests (`getFitPacket` in server/fitPacket.ts), through the
    * same verified-work-email access check and `getClaimedCompanyReferralDetail` authorization the
@@ -2248,6 +2263,87 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(409).json({ error: message });
       }
       return unavailable();
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-claim (D-443 (2), D-940000): the grant owner's own claim of a pending request ----
+  // The same `claimCompanyReferralRequest` transaction, blocked-pair check, refusal mapping and
+  // strict `agentReferrerClaimResponseSchema` the person's POST /api/company-referrals/:requestId/claim
+  // route uses, always on the grant owner's own id. The `send` scope and a verified work email are
+  // required; the audit event records the outcome only — never the company domain, seeker id, role
+  // or note. An identical repeat replays 200 with `replayed: true` through the service's own
+  // `claim:<userId>` operation key and sends no second notice.
+  const referrerClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerClaimRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/claim", referrerClaimLimit, async (req, res) => {
+    const action = "agent.referrer_request_claimed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimScope });
+    }
+    const requestId = referrerClaimRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerClaimNotAvailable });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerClaimUnavailable });
+    };
+    const referrerClaim = deps.referrerClaim;
+    if (!referrerClaim || typeof referrerClaim.access !== "function" || typeof referrerClaim.isBlocked !== "function" || typeof referrerClaim.claim !== "function") return unavailable();
+    let access: Awaited<ReturnType<NonNullable<SeekerAgentRouteDeps["referrerClaim"]>["access"]>>;
+    try {
+      access = await referrerClaim.access(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (!access) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimUnverified });
+    }
+    let blocked: boolean;
+    try {
+      blocked = await referrerClaim.isBlocked(grant.userId, requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerClaimNotAvailable });
+    }
+    try {
+      const result = await referrerClaim.claim(grant.userId, requestId);
+      const view = agentReferrerClaimResponseSchema.parse({
+        requestId: result.requestId,
+        claimed: result.claimed,
+        companyDomain: result.companyDomain,
+        revision: result.revision,
+        replayed: result.replayed,
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "This referral request is no longer available";
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      const capReached = error instanceof Error && error.name === "ReferralTransitionConflict" && /asks at once/i.test(message);
+      const conflict = error instanceof ReferralTransitionConflict || (error instanceof Error && error.name === "ReferralTransitionConflict");
+      const status = /verify your (work|company) email/i.test(message) ? 403
+        : capReached || conflict || /no longer available|already claimed|already passed|conflicts with the current state|expired/i.test(message) ? 409
+        : /not in your account|not found|no longer exists/i.test(message) ? 404
+        : null;
+      if (status === null) return unavailable();
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(status).json({ error: message, currentState });
     }
   });
 

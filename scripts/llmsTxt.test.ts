@@ -1381,6 +1381,30 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer claim route and the truthful acting sentence in both files (D-443, D-940000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("claiming the grant owner's own pending referral request through the grant surface (a verified work email and the `send` scope are required; the same claim transaction, block check, first-look, expiry and 5-claim cap rules the person's queue uses; a claim opens no document access)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/claim"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/claim`");
+      expect(line).toContain("The referrer claim route covers claiming the grant owner's own pending referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/claim`");
+      expect(line).toContain("verified work email required and the `send` scope required");
+      expect(line).toContain("403 `referrerClaimScope` without `send`");
+      expect(line).toContain("403 `referrerClaimUnverified` without a verified work email");
+      expect(line).toContain("the same neutral 404 `referrerClaimNotAvailable` for a malformed, blocked or unavailable request");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("409 with the service's own message and `currentState` for the 5-claim cap and every state conflict");
+      expect(line).toContain("503 `referrerClaimUnavailable`");
+      expect(line).toContain("replays `replayed: true`");
+      expect(line).toContain("a claim opens no document access (D-019(e))");
+      expect(line).toContain("the audit log records only the outcome, never the company domain, seeker, role or note");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2236,6 +2260,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request prep-note route covers",
       "The request review decision routes cover",
       "The request preview route covers",
+      "The referrer claim route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
