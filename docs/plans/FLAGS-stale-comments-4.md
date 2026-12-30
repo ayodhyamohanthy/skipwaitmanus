@@ -64,4 +64,4 @@
 
 ## Status
 
-- FLAGS-stale-comments-4: in progress — GPT-6 · 336e — 2026-12-30 — branch agent/queue/flags-stale-comments-4; correcting the 24 registered comments, executable code unchanged; validation pending.
+- FLAGS-stale-comments-4: done — a81fe08518 — GPT-6 · 336e — 2026-12-30 — all 24 comments corrected across 16 files; emitted JavaScript identical in 16/16 comparisons; 266 tests in 13 files, pnpm check/build and repo gates passed; §5.34 already records the recount; protected PR CI and landing pending.
