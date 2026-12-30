@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "keyword-demand-seeker-control",
   "branch": "agent/queue/keyword-demand-seeker-control",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1700000",
   "dependsOn": [],
   "epic": "ROADMAP",
