@@ -27,8 +27,9 @@ export const flowBaselineWeekSchema = z.object({
   asks: z.number().int().nonnegative(),
   accepted: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
+  /** Terminal closures: expiry/closed rows and a rules request closed by its release path (D-180000). */
   expired: z.number().int().nonnegative(),
-  /** Terminal referrer declines: only historic rows (D-021 stopped writing them). */
+  /** Terminal referrer declines: historic rows (D-021 stopped writing them); a rules release close counts as expired, not declined (D-180000). */
   declined: z.number().int().nonnegative(),
   withdrawn: z.number().int().nonnegative(),
   waiting: z.number().int().nonnegative(),

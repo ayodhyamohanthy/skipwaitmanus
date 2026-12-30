@@ -17,8 +17,35 @@ const PREVIEW_TIMEOUT_MS = 5_000;
 const MAX_URL_LENGTH = 4_096;
 const MAX_DOMAIN_LENGTH = 253;
 
+/** Reasons the optional title is missing because the provider was slow or its cache was stale: the referral is
+ * created without a title and nothing is broken, so they are a warn and not an error event. */
+const EXPECTED_DEGRADATION: ReadonlySet<ReferralTitleFailure> = new Set<ReferralTitleFailure>(["timeout", "not_fresh", "not_fetched"]);
+
+// POOL-adjacent instrument (30 Dec 2026): a warn per request is not a signal anyone can watch, so the three expected
+// reasons are counted in process and the hourly tick prints one line with the count per reason. A spike in that line
+// is the alarm the error tracker no longer carries, and a line of zeros is proof the hour was quiet rather than unread.
+// The counter is per container, like every in-process counter here: a rollout shows one line per instance.
+const degradationCounts = new Map<ReferralTitleFailure, number>();
+
+/** The reasons the hourly line reports. Every other reason still reaches the error tracker and is not counted here. */
+export const COUNTED_DEGRADATIONS = ["timeout", "not_fresh", "not_fetched"] as const;
+
+/** Reads the counts since the last read and resets them, so one line describes exactly one hour. */
+export function takeDegradationCounts(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const reason of COUNTED_DEGRADATIONS) counts[reason] = degradationCounts.get(reason) ?? 0;
+  degradationCounts.clear();
+  return counts;
+}
+
+/** One stable prefix, greppable next to [pool-facts]. Printed every hour, zeros included. */
+export function degradationLogLine(counts: Record<string, number>): string {
+  return `[referral-title] warns last hour ${COUNTED_DEGRADATIONS.map(reason => `${reason}=${counts[reason] ?? 0}`).join(" ")}`;
+}
+
 function reportReferralTitleFailure(reason: ReferralTitleFailure): void {
   console.warn("[referral-title] optional metadata unavailable", { reason });
+  if (EXPECTED_DEGRADATION.has(reason)) { degradationCounts.set(reason, (degradationCounts.get(reason) ?? 0) + 1); return; }
   // Never pass a provider error, URL, title or identity to logs/Sentry.
   captureServerError(new Error("Optional referral title unavailable"), { area: "referral_title", reason });
 }

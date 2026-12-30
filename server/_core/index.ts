@@ -121,6 +121,8 @@ import { COMPANY_SEO_ENABLED } from "../../shared/companySeo";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
+import { poolFactsLogLine, rememberPoolFacts } from "../poolFacts";
+import { degradationLogLine, takeDegradationCounts } from "../referralTitle";
 import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
@@ -339,7 +341,7 @@ async function startServer() {
 
 // Liveness is process-only; readiness gates on schema reconciliation. The
 // legacy endpoint stays 200-compatible for existing SHA verification clients.
-registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v`);const row=(r as unknown as Array<Array<{v:number|string}>>)[0]?.[0];return row?Number(row.v):undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v, @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`);const row=(r as unknown as Array<Array<{v:number|string;maxConnections:number|string|null;threadsConnected:number|string|null;maxUsedConnections:number|string|null}>>)[0]?.[0];if(row)rememberPoolFacts(row);return row??undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
 
   // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes
   // answer a retryable 503 instead of throwing on tables the validation has not confirmed yet. Registered after the
@@ -567,7 +569,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // SEARCH-job-pages-pages (D-545): each open role has its own server-rendered /jobs/<id>-<slug> page, listed
   // in its own child sitemap; the index keeps page and job URLs independently managed.
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
-  registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
+  registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, logPoolFacts: async (nowMs) => { try { const d = await db.getDb(); if (!d) { console.warn("[pool-facts] unavailable reason=no_database"); return; } const read = d.execute(sql`SELECT @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`); const deadline = new Promise<never>((_resolve, reject) => { const t = setTimeout(() => reject(new Error("pool facts timed out")), 3_000); (t as unknown as { unref?: () => void }).unref?.(); }); const raced = await Promise.race([read, deadline]); const row = (raced as unknown as Array<Array<{ maxConnections: unknown; threadsConnected: unknown; maxUsedConnections: unknown }>>)[0]?.[0]; if (!row) { console.warn("[pool-facts] unavailable reason=no_row"); return; } const facts = rememberPoolFacts(row, nowMs); console.log(poolFactsLogLine(facts, nowMs)); } catch { console.warn("[pool-facts] unavailable reason=read_failed"); } }, logReferralTitleWarns: async () => { console.log(degradationLogLine(takeDegradationCounts())); }, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
   // and then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or "all" for every
   // signed-in account (D-444 convention, D-540).

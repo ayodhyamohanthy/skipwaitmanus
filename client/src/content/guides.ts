@@ -25,6 +25,11 @@ import {
   EMPLOYER_RULES_VERIFICATION_NOTE,
 } from "@shared/employerRulesCopy";
 
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "@shared/planFamily";
+
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every free-allowance claim carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
+
 export type GuideSection = {
   readonly heading: string;
   readonly paragraphs: readonly string[];
@@ -65,7 +70,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
         "Is the first referral request private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
         "Can anyone buy a referral? Paid yes-answers are worth little. On skipwait.me referrers are never paid, and a verified employee can always pass.",
         "What happens if nobody picks it up? You should not pay for silence. On skipwait.me a referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
-        "What does it cost? Know before you send. On skipwait.me the cost is shown before you send, and you get 3 free referrals every month. See the pricing page.",
+        `What does it cost? Know before you send. On skipwait.me the cost is shown before you send, and you get 3 free referrals every month${VERIFIED_CARD}. See the pricing page.`,
       ],
     },
     {
@@ -161,7 +166,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral, and a verified employee can always pass." },
     { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me: pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
-    { question: "What does skipwait.me cost?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+    { question: "What does skipwait.me cost?", answer: `You get 3 free referrals every month${VERIFIED_CARD}. The cost of a request is shown before you send it, and prices are listed on the pricing page.` },
   ],
 };
 
@@ -312,7 +317,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
   route: "/what-is-skipwait",
   summary: "The plain answer: a job referral website where verified employees read your request and decide.",
   intro:
-    "skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
+    `skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month${VERIFIED_CARD}.`,
   sections: [
     {
       heading: "How it works",
@@ -332,7 +337,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
     {
       heading: "What it costs",
       paragraphs: [
-        "Job seekers get 3 free referral requests every month. Extra requests use your balance, and the cost is shown before you send. The pricing page lists current plans and prices.",
+        `Job seekers get 3 free referral requests every month${VERIFIED_CARD}. Extra requests use your balance, and the cost is shown before you send. The pricing page lists current plans and prices.`,
       ],
     },
     {
@@ -359,7 +364,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral: you send a request, and a verified employee decides on their own and can always pass." },
     { question: "Is my request private?", answer: "Yes. Your name stays private until a referrer chooses to accept." },
-    { question: "What does skipwait.me cost?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+    { question: "What does skipwait.me cost?", answer: `You get 3 free referrals every month${VERIFIED_CARD}. The cost of a request is shown before you send it, and prices are listed on the pricing page.` },
     { question: "What happens if no one picks up my request?", answer: "A referral is used only when a verified employee can see your request. Until then it waits without being charged, and it is delivered when one can." },
     { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
   ],
@@ -378,7 +383,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
         "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
         "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
         "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
-        "Cost. Check what it costs to apply on a job board. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        `Cost. Check what it costs to apply on a job board. On skipwait.me you get 3 free referrals every month${VERIFIED_CARD}, and the cost of a request is shown before you send it.`,
         "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
@@ -406,7 +411,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
     { question: "Is a job referral website the same as a job board?", answer: "No. A job board lists openings and takes your application. A job referral website routes your request to a verified employee at the company, who decides whether to help." },
     { question: "Should I use a referral or a job board?", answer: "Use both. Apply through the company's site and ask for a referral for the same role." },
     { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
-    { question: "Does skipwait.me cost anything?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+    { question: "Does skipwait.me cost anything?", answer: `You get 3 free referrals every month${VERIFIED_CARD}. The cost of a request is shown before you send it, and prices are listed on the pricing page.` },
   ],
 };
 
@@ -622,7 +627,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
     {
       heading: "If you would rather not message a stranger",
       paragraphs: [
-        "On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).",
+        `On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month${VERIFIED_CARD}, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).`,
         "A referral request is used only when a verified employee can see it.",
       ],
     },
@@ -697,7 +702,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
     {
       heading: "A way to ask that does not need a contact",
       paragraphs: [
-        "On skipwait.me you can send a private referral request for a specific role. Only verified employees at that company see it, your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass. You get 3 free referrals every month, and the cost is shown before you send. Read what skipwait.me is at [What is skipwait.me](/what-is-skipwait).",
+        `On skipwait.me you can send a private referral request for a specific role. Only verified employees at that company see it, your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass. You get 3 free referrals every month${VERIFIED_CARD}, and the cost is shown before you send. Read what skipwait.me is at [What is skipwait.me](/what-is-skipwait).`,
       ],
     },
   ],
@@ -753,13 +758,13 @@ const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
       heading: "Use a service built for people with no contacts",
       paragraphs: [
         "A referral service can introduce you to employees you have no link to. On skipwait.me you send a private referral request for a role. Only verified employees at that company can see it, because they prove a work email first. Your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass.",
-        "You get 3 free referrals every month, and the cost is shown before you send. A referral is used only when a verified employee can see your request.",
+        `You get 3 free referrals every month${VERIFIED_CARD}, and the cost is shown before you send. A referral is used only when a verified employee can see your request.`,
       ],
     },
   ],
   faq: [
     { question: "Can I get a job referral if I do not know anyone?", answer: "Yes. Use a shared background, a company referral program, communities where employees are, or a referral service that connects you with verified employees." },
-    { question: "Do I have to pay for a referral?", answer: "You should not pay an employee for a yes. On skipwait.me referrers are never paid, and you get 3 free referrals every month." },
+    { question: "Do I have to pay for a referral?", answer: `You should not pay an employee for a yes. On skipwait.me referrers are never paid, and you get 3 free referrals every month${VERIFIED_CARD}.` },
     { question: "Will a referral from a stranger carry weight?", answer: "That is up to the company and the employee. A referral is an introduction and no one can promise an interview or a job." },
     { question: "How do I know the person really works at the company?", answer: "Ask for proof where you can. On skipwait.me every referrer verifies a work email before they can see a request." },
   ],
@@ -809,7 +814,7 @@ const LINKEDIN_REFERRAL_MESSAGE_EXAMPLES: Guide = {
     {
       heading: "If you would rather not send cold messages",
       paragraphs: [
-        "On skipwait.me you can send a private referral request for a specific role instead of a direct message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).",
+        `On skipwait.me you can send a private referral request for a specific role instead of a direct message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts and referrers are never paid. You get 3 free referrals every month${VERIFIED_CARD}, and the cost is shown before you send. See how it works at [How SkipWait works](/how-it-works).`,
       ],
     },
   ],
@@ -859,7 +864,7 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
       heading: "Why do both",
       paragraphs: [
         "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each referral request uses someone's goodwill.",
-        "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at [Referral vs job boards](/skipwait-vs-job-boards) and the message guides at [How to ask for a referral](/how-to-ask-for-a-referral).",
+        `If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month${VERIFIED_CARD}. Read the wider comparison at [Referral vs job boards](/skipwait-vs-job-boards) and the message guides at [How to ask for a referral](/how-to-ask-for-a-referral).`,
       ],
     },
   ],
@@ -894,7 +899,7 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
     {
       heading: "What do prices look like in India?",
       paragraphs: [
-        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.",
+        `You get 3 free referrals a month${VERIFIED_CARD}. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.`,
         "The plans and the current prices are on [Pricing](/pricing). Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
       ],
     },
@@ -914,7 +919,7 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
     },
   ],
   faq: [
-    { question: "Does skipwait.me show prices in rupees?", answer: "Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month." },
+    { question: "Does skipwait.me show prices in rupees?", answer: `Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month${VERIFIED_CARD}.` },
     { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on [Explore companies](/explore) to see its open roles." },
     { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
     { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
@@ -997,7 +1002,7 @@ const REFERRAL_REFUND_RULES: Guide = {
     {
       heading: "Where skipwait.me fits",
       paragraphs: [
-        "On skipwait.me, 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. A request uses your referral balance only when a verified employee can see it, so a request to a company where no verified employee has joined yet waits and costs nothing while it waits. The employee decides, and the referral goes through the employer's own process. Prices are on the [pricing page](/pricing).",
+        `On skipwait.me, 3 free referrals every month${VERIFIED_CARD}; extra referral requests use your balance. Referrers are never paid and never ask you for money. A request uses your referral balance only when a verified employee can see it, so a request to a company where no verified employee has joined yet waits and costs nothing while it waits. The employee decides, and the referral goes through the employer's own process. Prices are on the [pricing page](/pricing).`,
         "One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet. If you are comparing what you pay against what you get, that distinction is worth keeping in view.",
       ],
     },
