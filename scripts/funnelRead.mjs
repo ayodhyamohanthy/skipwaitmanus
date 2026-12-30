@@ -125,32 +125,53 @@ function line(key, value) {
   console.log(`${key} ${value}`);
 }
 
+/**
+ * Where to connect. Either a whole DATABASE_URL, or the pieces the repo already keeps for its own DB
+ * workflows (a repository variable for host/user/name/port and a secret for the password). The
+ * password is never printed and never becomes SQL.
+ */
+export function connectionOptions(env = process.env) {
+  if (env.DATABASE_URL) {
+    // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
+    // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
+    const parsed = new URL(env.DATABASE_URL);
+    return {
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 3306,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, "") || undefined,
+      ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
+      multipleStatements: false,
+      connectTimeout: 10000,
+    };
+  }
+  const { DB_HOST: host, DB_USER: user, DB_PASSWORD: password, DB_NAME: database, DB_PORT: port } = env;
+  if (!host || !user || !password) {
+    throw new Error("funnelRead: set DATABASE_URL, or DB_HOST, DB_USER and DB_PASSWORD");
+  }
+  return {
+    host,
+    port: Number(port || 3306),
+    user,
+    password,
+    database: database || undefined,
+    ssl: /\.azure\.com$/.test(host) ? { rejectUnauthorized: true } : undefined,
+    multipleStatements: false,
+    connectTimeout: 10000,
+  };
+}
+
 export async function main() {
   // Imported here, not at the top, so the statement list can be read and tested without a driver.
   const { default: mysql } = await import("mysql2/promise");
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("funnelRead: DATABASE_URL is not set");
-    process.exit(2);
-  }
-  // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
-  // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
-  const parsed = new URL(url);
-  const connection = await mysql.createConnection({
-    host: parsed.hostname,
-    port: parsed.port ? Number(parsed.port) : 3306,
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    database: parsed.pathname.replace(/^\//, "") || undefined,
-    ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
-    multipleStatements: false,
-    connectTimeout: 10000,
-  });
+  const connection = await mysql.createConnection(connectionOptions());
   try {
     // Read-only at the server, not by promise: any write inside this transaction is refused.
     await connection.query("START TRANSACTION READ ONLY");
-    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version");
+    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version, @@hostname AS host");
     console.log("== funnel-read ==");
+    line("run.host", meta[0].host);
     line("run.database", meta[0].db);
     line("run.at", new Date(meta[0].now).toISOString());
     line("run.window.days", WINDOW_DAYS);
