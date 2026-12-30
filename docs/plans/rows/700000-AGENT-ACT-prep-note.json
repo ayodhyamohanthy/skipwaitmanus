@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-prep-note",
   "branch": "agent/queue/agent-act-prep-note",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-700000",
   "dependsOn": [],
   "epic": "ROADMAP",

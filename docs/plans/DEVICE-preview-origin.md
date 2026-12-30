@@ -41,3 +41,7 @@ The provider, the price, the migration story, the secrets, the lane's wiring, an
 ## The placeholder does not defer the number to the merge
 
 The decisions README reads as though the id is assigned "at merge time", and `scripts/decision-id-assign.mjs` does number a pending file. But `decisionIdAssign.test.ts > origin/main carries no pending decision file` reads `origin/main`, so a pending file that lands makes main red and takes the pipeline with it, which is what #5615 and #5581 did on 26 December 2026. The number is therefore assigned **on the branch, before the merge**, and the placeholder exists only to make the file legal while it is in a branch. A documented behaviour and an enforced behaviour that disagree, with nothing checking that they agree.
+
+## Status
+
+Registered as row `DEVICE-preview-origin` (`docs/plans/rows/800000-DEVICE-preview-origin.json`) on 30 Dec 2026 by the board red/blocked/re-sync CEO review (D-085, D-515 stand-in): D-710001 and this packet landed in PR #7185 without a row file, so the owner question never reached the board. Status `owner` — the owner decides whether to buy a preview origin (D-710001 (3)-(6)). No build until that answer; if the owner says yes, a build row is registered from what he approves.
