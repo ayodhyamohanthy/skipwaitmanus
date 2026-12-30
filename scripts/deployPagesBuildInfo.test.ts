@@ -88,6 +88,41 @@ it("Deploy Web waits for the API only when api-wait-needed says the diff touches
   // The wait step is skipped for a client-only diff and kept for an API-path diff by api-wait-needed itself.
 });
 
+// DEPLOY-web-no-op-is-not-a-publish (29 Dec 2026): a run whose resolved target is already what the live web
+// serves re-uploaded the same output, published it again and printed "Published the preview-tested output ...
+// to production" and "SYNC OK". That is a success that reads as a ship while nothing moved. The guard sits
+// inside the publish step rather than in an `if:` on it, because rollbackTarget.test.ts holds that no condition
+// may stand on the step that runs the Pages deploy.
+it("publishes nothing when the live web already carries the resolved target", () => {
+  const publish = named("Publish the tested output to production");
+  expect(publish).toBeGreaterThan(0);
+  const step = steps[publish];
+  expect(step).not.toMatch(/^ {8}if:/m);
+  expect(step).not.toContain("continue-on-error");
+  const lines = step.split("\n");
+  const guard = lines.findIndex(line => line.includes("https://skipwait.me/build-info.json"));
+  const compare = lines.findIndex(line => line.includes('"$live" = "$TARGET_SHA"'));
+  const stop = lines.findIndex(line => line.trim() === "exit 0");
+  const wrangler = lines.findIndex(line => line.includes("npx wrangler pages deploy"));
+  expect(guard).toBeGreaterThan(0);
+  expect(compare).toBeGreaterThan(guard);
+  expect(stop).toBeGreaterThan(compare);
+  // Order is the whole guard: the production write comes after the early exit, never before it.
+  expect(wrangler).toBeGreaterThan(stop);
+  expect(step).toContain("nothing owed");
+  expect(step).toContain("this run published nothing");
+  // DEPLOY-verdict-names-what-happened (30 Dec 2026): the no-op names its own verdict, in the same words the API
+  // half uses, so a converged run does not read like a ship. The guard's phrases above stay: they are what this
+  // test is really about, and the verdict line carries them.
+  expect(step).toContain("Deploy verdict: converged, nothing new");
+  // An unreadable live build-info never blocks a real publish: the read is allowed to fail and an empty value
+  // falls through to the deploy.
+  expect(step).toContain("|| true)");
+  expect(step).toContain('if [ -n "$live" ]');
+  // The claim this step may print is still the publish, and only after the publish.
+  expect(step).toContain('echo "::notice::Published the preview-tested output for $TARGET_SHA to production"');
+});
+
 it("DEPLOY-web-own-target: the target env wins over commit-sha.txt and git HEAD, so a new web target changes the stamp", () => {
   const file = "1".repeat(40);
   const git = "2222222";

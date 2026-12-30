@@ -304,6 +304,9 @@ importers:
       '@builder.io/vite-plugin-jsx-loc':
         specifier: ^0.1.1
         version: 0.1.1(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.15))
+      '@cloudflare/workers-types':
+        specifier: 5.20261217.1
+        version: 5.20261217.1
       '@playwright/test':
         specifier: 1.62.1
         version: 1.62.1

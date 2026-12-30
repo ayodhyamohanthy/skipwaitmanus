@@ -79,7 +79,7 @@ describe("GoalLandingV9", () => {
     fireEvent.change(input, { target: { value: "Engineer" } });
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     // SEARCH-try-chips (D-758): a preset opens its destination instead of filling the literal label.
     expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");

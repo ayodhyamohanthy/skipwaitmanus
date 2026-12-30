@@ -6,13 +6,14 @@
   "tier": 2,
   "lane": "admin-baseline-plan-mix-labels",
   "branch": "agent/queue/admin-baseline-plan-mix-labels",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2301",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
     "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/adminFlowHealth.test.tsx",
     "docs/plans/ADMIN-baseline-plan-mix-labels.md",
     "docs/plans/rows/2800-ADMIN-baseline-plan-mix-labels.json"
   ],

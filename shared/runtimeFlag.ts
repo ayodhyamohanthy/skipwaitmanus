@@ -11,11 +11,15 @@
  * whatever the build inlined: a client-only surface still needs a deploy, and that is
  * stated per flag rather than hidden.
  */
-export function readRuntimeFlag(defaultValue: boolean, raw: string | null | undefined): boolean {
+export function parseFlagBoolean(raw: string | null | undefined): boolean | undefined {
   const value = (raw ?? "").trim().toLowerCase();
   if (value === "true" || value === "1" || value === "on") return true;
   if (value === "false" || value === "0" || value === "off") return false;
-  return defaultValue;
+  return undefined;
+}
+
+export function readRuntimeFlag(defaultValue: boolean, raw: string | null | undefined): boolean {
+  return parseFlagBoolean(raw) ?? defaultValue;
 }
 
 /** The server's environment entry for a flag, or undefined in a browser bundle. */
@@ -70,4 +74,18 @@ export function buildFlagValue(name: string): string | undefined {
  */
 export function runtimeFlag(name: string, defaultValue: boolean): boolean {
   return readRuntimeFlag(defaultValue, serverFlagValue(name) ?? buildFlagValue(name));
+}
+
+/**
+ * FLAGS-endpoint (29 Dec 2026): the same resolution `runtimeFlag` performs, plus which input decided it, so a reader
+ * can tell "off because nothing set it" from "off because the environment says so". The server's variable wins over
+ * the build's inlined `VITE_` value and then the default, exactly as `runtimeFlag` resolves it - a source that claims
+ * otherwise would be a second opinion, not a reading.
+ */
+export function runtimeFlagReport(name: string, defaultValue: boolean): { value: boolean; source: "env" | "build" | "constant" } {
+  const fromEnv = parseFlagBoolean(serverFlagValue(name));
+  if (fromEnv !== undefined) return { value: fromEnv, source: "env" };
+  const fromBuild = parseFlagBoolean(buildFlagValue(name));
+  if (fromBuild !== undefined) return { value: fromBuild, source: "build" };
+  return { value: defaultValue, source: "constant" };
 }

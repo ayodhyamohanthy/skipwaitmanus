@@ -16,6 +16,7 @@
  * A missed tick costs a delay, never a deploy: the next tick reconciles from scratch, and it does nothing when a
  * deploy for the target is already queued or running.
  */
+import { describeGitHubFailure } from "./require-green-release.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
 import { liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -24,6 +25,7 @@ const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
 const deployTarget = process.env.DEPLOY_TARGET || "api";
+export const MAX_CONSECUTIVE_WEB_FAILURES = 4;
 const healthUrl = process.env.SKIPWAIT_HEALTH_URL || "https://skipwait.me/api/health";
 const webUrl = process.env.SKIPWAIT_WEB_URL || "https://skipwait.me/";
 const workflow = process.env.DEPLOY_WORKFLOW || (deployTarget === "web" ? "deploy-pages.yml" : "deploy-api.yml");
@@ -51,7 +53,17 @@ async function gh(path, init = {}) {
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", ...(init.headers ?? {}) },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path} answered ${res.status}`);
+  if (!res.ok) {
+    // RECONCILE-403-names-itself (28 Dec 2026): this client threw on the status alone, so a 403 from an exhausted
+    // installation read exactly like a permission failure and the reconcile log could not say which. Run 52304355908
+    // failed on `GET /repos/.../commits?sha=main` with nothing but "answered 403". The gate's describer already knows
+    // the difference; the same words belong here.
+    let body = "";
+    try { body = await res.text(); } catch { body = ""; }
+    throw new Error(describeGitHubFailure({
+      status: res.status, message: body, headers: res.headers, reader: "the reconcile job's workflow token", path,
+    }));
+  }
   return res.status === 204 ? null : res.json();
 }
 
@@ -158,6 +170,23 @@ async function webDeployAlreadyHandled(sha, now) {
   const all = runs.workflow_runs ?? [];
   const queue = deployQueueBlocked(all, now);
   if (queue.blocked) return queue.reason;
+  // DEPLOY-web-reconcile-bounded (29 Dec 2026): the half-hour guard below bounds one target; this bounds the chain.
+  // Same shape as the deploy re-arm (scripts/rearmFailedWebDeploy.mjs): a streak of consecutive failed Deploy Web
+  // runs since the last success stops the reconcile dispatching again, so a target the web cannot reach costs a
+  // bounded number of runs and then waits for a person instead of retrying forever on every reconcile tick.
+  const streak = [...all]
+    .filter(run => run?.status === "completed")
+    .sort((a, b) => (Date.parse(b?.created_at ?? "") || 0) - (Date.parse(a?.created_at ?? "") || 0));
+  let failures = 0;
+  for (const run of streak) {
+    const conclusion = String(run?.conclusion ?? "");
+    if (conclusion === "success") break;
+    if (conclusion === "cancelled" || conclusion === "skipped") continue;
+    failures += 1;
+  }
+  if (failures >= MAX_CONSECUTIVE_WEB_FAILURES) {
+    return `${failures} Deploy Web runs have failed since the last success and the limit is ${MAX_CONSECUTIVE_WEB_FAILURES}; leaving it to a person`;
+  }
   const failedRecently = all.some(run => {
     if (run.head_sha !== sha || run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");

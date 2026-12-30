@@ -1,7 +1,7 @@
 // Job catalog contracts (D-174-job-catalog, packet
 // docs/plans/D-193-journey-foundations.md section 5.5). Shared between the
-// server and tests. The catalog ships behind a switch and starts OFF
-// (D-097: a cut ships off until QA turns it on). While the switch is off the
+// server and tests. JOB_CATALOG_ENABLED is on below (D-174-job-catalog; false is
+// the one-line rollback). While the switch is off the
 // jobs route answers completeness "unavailable" and the sync job does
 // nothing.
 
@@ -49,6 +49,9 @@ export const jobCatalogProviderSchema = z.enum([
   // JOBS-sitemap (owner, 22 Dec 2026): a career site whose own JSON endpoint sits on a robots-disallowed path but
   // which publishes its postings in /sitemap.xml; the token is the host. Admitted per host - see sourceAdmission.
   "sitemap",
+  // JOBS-radancy (owner, 22 Dec 2026): a Radancy career site - search page pagination, postings on /en/job/ paths -
+  // admitted per host; the token is the host. See sourceAdmission.
+  "radancy",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 

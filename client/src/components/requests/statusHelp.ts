@@ -50,16 +50,16 @@ export const STATUS_HELP: Readonly<Record<StatusHelpKey, StatusHelp>> = {
     title: "Waiting for a verified employee",
     // D-379 (3): the 90-day sentence is true only while the legacy close runs; D-174 removes it with the clocks.
     body: ASK_NO_EXPIRY_ENABLED
-      ? "No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting requests reach them first."
-      : "No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting requests reach them first. If none joins within 90 days, it closes, and you can send it again while you are under your limit.",
+      ? "No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting referrals reach them first."
+      : "No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting referrals reach them first. If none joins within 90 days, it closes, and you can send it again while you are under your limit.",
   },
   "waiting:available_for_review": {
     title: "With the company's verified employees",
-    body: "Verified employees at this company can see your request now. They can't see your name or files until one of them accepts, and you'll see an update when one decides.",
+    body: "Verified employees at this company can see your referral now. They can't see your name or files until one of them accepts, and you'll see an update when one decides.",
   },
   "waiting:default": {
     title: "Waiting for a verified employee",
-    body: "Your request is routed privately to verified employees at this company. You'll see an update when one of them decides; nothing here is public.",
+    body: "Your referral is routed privately to verified employees at this company. You'll see an update when one of them decides; nothing here is public.",
   },
   under_review: {
     title: "A verified employee is reviewing it",

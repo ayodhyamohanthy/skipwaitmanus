@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-referral-link",
+  "title": "An agent acting for a verified referrer under the person's own grant cannot read or manage the person's personal referral link: GET /api/referrer-fast-track/me and PUT /me/screen-name, POST /me/resume and POST /me/deactivate are session-only (401 with a grant bearer) and none of the 165 /api/agent/v1/* routes is a referral-link route (404) while the live /referrer-home shows the referral-link panel (REQUEST_INBOX_LINK_ENABLED = true) — add GET /api/agent/v1/referral-link and the screen-name, pause and resume writes on the same store functions, verified-email gate and strict schemas, with red-first tests and llms.txt pins (D-80001, D-443, D-178, D-141, D-089, D-398, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-80001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-referral-link.md",
+  "lane": "agent-act-referral-link",
+  "branch": "agent/queue/agent-act-referral-link",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentReferralLink.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-referral-link.md",
+    "docs/plans/rows/80001-AGENT-ACT-referral-link.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — a person's action with no agent path, D-443), 30 Dec 2026, origin/main 2db9c21b76; code read and live probes. Person surface: client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:457 mounts GoalReferralLinkPanel while REQUEST_INBOX_LINK_ENABLED is on (shared/requestInboxLink.ts:16 sets it true); client/src/components/referrer-home/GoalReferralLinkPanel.tsx:57 reads GET /api/referrer-fast-track/me, :69 pauses it, :75 resumes it, and referralLinkApi.ts:59-62 calls PUT /api/referrer-fast-track/me/screen-name. The four routes (server/privateReferralRoutes.ts:1578 GET /me, :1595 PUT /me/screen-name, :1615 POST /me/resume, :1630 POST /me/deactivate) resolve the browser session through deps.resolveIdentity(req) and answer 401 without one; store functions getOrCreateReferrerFastTrackLink (server/db.ts:2099), setReferrerScreenName (server/referrerScreenName.ts:89), resumeReferrerFastTrackLink (server/db.ts:2174), deactivateReferrerFastTrackLink (server/db.ts:2204); screen-name and resume answer 404 while REQUEST_INBOX_LINK_ENABLED is off. Grant surface: server/seekerAgentRoutes.ts registers 165 /api/agent/v1/* routes and none is a referral-link route; shared/seekerAgents.ts has no referral-link schema; client/public/llms.txt:69 names none. Live probes 30 Dec 2026 IST (live API 508e36cb775b568aa1f4b8fca5e9971ddfae661c), well-formed unknown swa_ grant key (64 hex) as Bearer and Origin https://skipwait.me: GET /api/referrer-fast-track/me -> 401 Sign in with your verified company email to create your link; PUT /api/referrer-fast-track/me/screen-name -> 401 Sign in with your verified company email to name your link; POST /me/resume -> 401 Sign in to turn your link back on; POST /me/deactivate -> 401 Sign in to pause your link; GET /api/agent/v1/referrer-fast-track and /api/agent/v1/referral-link -> 404 Not found; controls GET /api/referrer/impact-card -> 401 and GET /api/agent/v1/impact-card -> 401 This agent key is not valid. Not covered: docs/plans/rows/, docs/decisions/ and open PRs checked 30 Dec 2026; AGENT-ACT-wall-link (D-5000) covers /api/wall/referrer-link, AGENT-ACT-impact-card (D-9400) covers /api/referrer/impact-card, AGENT-ACT-referral-share-card covers /api/referral-share-cards, AGENT-ACT-referrer-search-visibility covers /api/referrer-search/visibility, AGENT-ACT-connected-assistants covers assistants; the giving card is named by open PR #6491. Fix per packet docs/plans/AGENT-ACT-referral-link.md: add GET /api/agent/v1/referral-link (any live grant) and PUT /api/agent/v1/referral-link/screen-name, POST /api/agent/v1/referral-link/pause and /resume (send scope), on the same four store functions, verified-email gate, REQUEST_INBOX_LINK_ENABLED rules and strict schemas; audit only the outcome and renamed/resumed/isActive boolean, never link code, alias, screen name, company domain or URL; red-first server/seekerAgentReferralLink.test.ts and llms.txt pins. No change to the person routes, public link reads, UI, copy, screen-name policy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking order. Packet docs/plans/AGENT-ACT-referral-link.md."
+}

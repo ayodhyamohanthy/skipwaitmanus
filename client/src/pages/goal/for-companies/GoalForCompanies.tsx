@@ -48,7 +48,7 @@ const FAIR = [
   "Employees can decline without pressure.",
 ] as const;
 
-const INPUT = "h-(--g-control-h) w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
+const INPUT = "h-(--g-control-h) max-gdesk:h-12 w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
 
 function CompanyPagesNote() {
   return (

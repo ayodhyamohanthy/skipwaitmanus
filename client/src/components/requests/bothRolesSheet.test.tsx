@@ -10,10 +10,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { flags, track, go, authState } = vi.hoisted(() => ({
+const { flags, track, authState } = vi.hoisted(() => ({
   flags: { bothRoles: false },
   track: vi.fn(),
-  go: vi.fn(),
   authState: { isSignedIn: true },
 }));
 
@@ -30,7 +29,14 @@ vi.mock("@/_core/auth", () => ({
 vi.mock("@/hooks/useReferrerAccess", async importOriginal => ({ ...await importOriginal<typeof import("@/hooks/useReferrerAccess")>(), useReferrerAccess: () => ({ status: "unverified" }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
-  useLocation: () => ["/explore", go],
+  // Mirror wouter's real navigate so the drawer writes its ?company= entry like a browser does (D-50000:
+  // the BothRolesSheet Back-close hook consumes its own entry with history.back(), and the drawer's popstate
+  // handler reads that URL).
+  useLocation: () => ["/explore", (to?: string, opts?: { replace?: boolean; state?: unknown }) => {
+    if (typeof to !== "string") return;
+    if (opts?.replace) window.history.replaceState(opts.state ?? null, "", to);
+    else window.history.pushState(opts?.state ?? null, "", to);
+  }],
   useSearch: () => "",
   useRoute: () => [false, { slug: "wipro" }],
 }));
@@ -55,7 +61,6 @@ beforeEach(() => {
   flags.bothRoles = false;
   authState.isSignedIn = true;
   track.mockReset();
-  go.mockReset();
   sessionStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
@@ -424,7 +429,7 @@ describe("the mount (the composer's sent state)", () => {
     // The next request in this session neither asks again nor shows the sheet; the server would say no anyway
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     const row = await screen.findByTestId("goal-company-wipro");
     fireEvent.click(within(row).getByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();

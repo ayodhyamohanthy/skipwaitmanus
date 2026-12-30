@@ -46,4 +46,4 @@
 
 ## Status
 
-- ASK-conversation-coverage-invite: registered — DeepSeek V4.1 Flash 1214 · 724d — 2026-12-28 — branch docs/ceo-review-ask-conversation-coverage-invite-20261228
+- ASK-conversation-coverage-invite: done — aaea38d6e — DeepSeek V4.1 Flash · 3f0a — 2026-12-28 — branch agent/queue/ask-conversation-coverage-invite; threadApi carries coverageInviteCode into ThreadRequest and SeekerConversation shows CoverageInviteSheet "Invite a colleague at <Company>" in place of /share when the withdrawable request has a code (no code still /share); red-first tests 3 failed then 36/36 in SeekerConversation.goal.test.tsx + threadApi.coverageInvite.test.ts, related 8/8; pnpm check, token audit, migration lint, deploy triggers and build pass; full vitest 34,745 passed with 9 load/machine-only failures (6 pass 110/110 in isolation, 3 scripts temp git-hooks); live readback after release pending

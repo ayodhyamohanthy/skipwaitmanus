@@ -150,18 +150,21 @@ describe("Alerts center", () => {
 
   it("surfaces a load error and recovers on Try again", async () => {
     let calls = 0;
+    // ALERTS-session-expired: a 401 is no longer this test's failure - the page reads it as an expired session and
+    // renders the signed-out state with its Sign in door, which goalAlerts.sessionExpired.test.tsx covers. A 500 is
+    // the failure this test is about: the server could not answer, so the page shows the error and offers Try again.
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url) === ACCESS_PATH) return UNVERIFIED_ACCESS;
       calls += 1;
-      return calls === 1 ? { ok: false, status: 401, json: async () => ({ error: "Sign in to view your private updates" }) } : list();
+      return calls === 1 ? { ok: false, status: 500, json: async () => ({ error: "We could not load your alerts" }) } : list();
     });
     vi.stubGlobal("fetch", fetchMock);
     renderAlerts();
-    const alert = await screen.findByText(/Sign in to view your private updates/);
-    expect(alert.textContent).toContain("Sign in to view your private updates");
+    const alert = await screen.findByText(/We could not load your alerts/);
+    expect(alert.textContent).toContain("We could not load your alerts");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: "Your ask was accepted, unread" })).toBeTruthy();
-    expect(screen.queryByText(/Sign in to view your private updates/)).toBeNull();
+    expect(screen.queryByText(/We could not load your alerts/)).toBeNull();
   });
 
   it("explains a network failure instead of leaking the raw fetch error", async () => {

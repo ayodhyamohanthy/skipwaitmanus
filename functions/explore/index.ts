@@ -5,6 +5,7 @@ import { demandListMarkup, injectExploreDemandList } from "../../shared/exploreD
 import { exploreQueryAnswerMarkup, exploreQueryText, injectExploreQueryAnswer } from "../../shared/exploreQueryHtml";
 import { readPublicPageJson } from "../../shared/publicPageRead";
 import { searchResponseSchema, type SearchResponse } from "../../shared/search";
+import { withCriticalExploreStyles } from "../../shared/exploreCriticalCss";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /**
@@ -116,8 +117,10 @@ export const onRequest: PagesFunction<Env> = async context => {
   if (query !== null && searchAnswer === null) console.error("[explore-page] search answer unreadable; serving today's page for the query");
   const hasDemand = demand !== null && demandListMarkup(demand.companies) !== "";
   const hasQuery = query !== null && searchAnswer !== null && exploreQueryAnswerMarkup(searchAnswer) !== null;
-  // Today's page, unchanged, when there is nothing to inject (the no-query path included).
-  if (!hasDemand && !hasQuery) return context.next();
+  // PERF-explore-critical-css: every /explore document is rewritten, not only the ones with something to inject - the
+  // shell carries the app stylesheet as a render-blocking link and this route's first paint is the loading frame, so
+  // the rules that frame needs are inlined and the full sheet loads without blocking (28 Dec 2026: FCP 2268 ms cold
+  // against home's 532 ms, sheet 41,957 bytes ending at 2189 ms).
   const base = await context.next();
   if (!base.ok || !/text\/html/i.test(base.headers.get("content-type") ?? "")) return base;
   const html = await base.text();
@@ -126,7 +129,7 @@ export const onRequest: PagesFunction<Env> = async context => {
     const withDemand = injectExploreDemandList(injected, demand.companies);
     if (withDemand === null) {
       console.error("[explore-page] fell back: app shell is not the expected explore template");
-      return htmlResponse(base, html);
+      return htmlResponse(base, withCriticalExploreStyles(html));
     }
     injected = withDemand;
   }
@@ -134,9 +137,9 @@ export const onRequest: PagesFunction<Env> = async context => {
     const withQuery = injectExploreQueryAnswer(injected, searchAnswer, query);
     if (withQuery === null) {
       console.error("[explore-page] fell back: query answer or app shell is not the expected explore template");
-      return htmlResponse(base, injected);
+      return htmlResponse(base, withCriticalExploreStyles(injected));
     }
     injected = withQuery;
   }
-  return htmlResponse(base, injected);
+  return htmlResponse(base, withCriticalExploreStyles(injected));
 };

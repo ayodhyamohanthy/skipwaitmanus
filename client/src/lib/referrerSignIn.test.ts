@@ -201,16 +201,24 @@ describe("referrerDoorReturnTo coverage invite (D-1340)", () => {
     expect(referrerDoorReturnTo("/referrer?company=acme.com&invite=abc&request=901")).toBe("/referrer?request=901");
   });
 
+  // REFER-colleague-invite-header-return (D-2201): the colleague invite link carries only a company
+  // (/referrer?company=<domain>, shared/colleagueInvite.ts:17-21), so the door keeps that company even
+  // when no valid invite code is present.
+  it("keeps the normalised company of a colleague invite link (D-2201)", () => {
+    expect(referrerDoorReturnTo("/referrer?company=acme.com")).toBe("/referrer?company=acme.com");
+    expect(referrerDoorReturnTo("/referrer?company=Acme.COM")).toBe("/referrer?company=acme.com");
+    expect(referrerDoorReturnTo("/referrer?company=https%3A%2F%2Facme.com%2Fcareers")).toBe("/referrer?company=acme.com");
+  });
+
   it.each([
-    "/referrer?company=acme.com",
-    "/referrer?invite=abc_123",
-    "/referrer?company=not%20a%20domain&invite=abc_123",
-    "/referrer?company=acme&invite=abc_123",
-    "/referrer?company=acme.com&invite=",
-    "/referrer?company=acme.com&invite=has%20space",
-    `/referrer?company=acme.com&invite=${"a".repeat(65)}`,
-  ])("falls back to the setup path for an invalid or incomplete invite (%s)", value => {
-    expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+    ["/referrer?company=acme.com&invite=", "/referrer?company=acme.com"],
+    ["/referrer?company=acme.com&invite=has%20space", "/referrer?company=acme.com"],
+    [`/referrer?company=acme.com&invite=${"a".repeat(65)}`, "/referrer?company=acme.com"],
+    ["/referrer?invite=abc_123", "/referrer-setup"],
+    ["/referrer?company=not%20a%20domain&invite=abc_123", "/referrer-setup"],
+    ["/referrer?company=acme&invite=abc_123", "/referrer-setup"],
+  ])("keeps a valid company without a valid invite code, and falls back for an invalid or absent company (%s)", (value, expected) => {
+    expect(referrerDoorReturnTo(value)).toBe(expected);
   });
 
   it("leaves referrerPageReturnTo's request-only rule unchanged for the page's own verify link", () => {

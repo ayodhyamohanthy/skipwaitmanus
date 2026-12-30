@@ -490,7 +490,7 @@ test.describe("request sharing composed privacy and recovery journeys (isolated 
       });
       const page = await owner.newPage();
       await page.goto(`${viteOrigin}/requests`);
-      await expect(page.getByRole("heading", { name: "Get your referral requests answered." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Get your referrals answered." })).toBeVisible();
       await page.getByRole("button", { name: "Share this request" }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("heading", { name: "Share this request" })).toBeVisible();

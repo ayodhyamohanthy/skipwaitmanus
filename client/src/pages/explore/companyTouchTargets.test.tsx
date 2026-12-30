@@ -122,6 +122,18 @@ describe.each(["signed-out", "verified"] as const)("company phone links (%s)", s
     expectPhoneTarget(link);
   });
 
+  it("hides the decorative claim-row separator only below the desktop breakpoint", async () => {
+    mount(<ExploreCompany />);
+    const dashboard = await screen.findByRole("link", { name: "Company dashboard" });
+    const claimRow = dashboard.closest("div");
+    if (!claimRow) throw new Error("Company dashboard must remain inside its claim row");
+    const separator = Array.from(claimRow.querySelectorAll('[aria-hidden="true"]'))
+      .find(element => element.textContent === "·");
+    expect(separator).toBeTruthy();
+    expect(separator?.classList.contains("max-gdesk:hidden")).toBe(true);
+    expect(separator?.classList.contains("hidden")).toBe(false);
+  });
+
   it("keeps the demand-line help label, destination and click event with a phone target", async () => {
     mount(<CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain="example.com" />);
     const help = await screen.findByTestId("demand-help-line");

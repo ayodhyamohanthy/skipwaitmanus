@@ -172,3 +172,16 @@ describe("guides on the goal frame (D-048-p3-policy)", () => {
     });
   }
 });
+
+describe("COPY-ask-words-live-pages: the public guide lines use referral-request wording (D-180, D-5830)", () => {
+  it("names the first referral request and keeps the LinkedIn example short", () => {
+    const platforms = GUIDES.find(guide => guide.route === "/job-referral-platforms");
+    const messageTemplate = GUIDES.find(guide => guide.route === "/referral-request-message-template");
+    const platformPoints = platforms?.sections.flatMap(section => section.points ?? []).join(" ") ?? "";
+    const templateParagraphs = messageTemplate?.sections.flatMap(section => section.paragraphs).join(" ") ?? "";
+    expect(platformPoints).toContain("Is the first referral request private?");
+    expect(platformPoints).not.toContain("Is the first ask private?");
+    expect(templateParagraphs).toContain("so keep it short: Hi [first name]");
+    expect(templateParagraphs).not.toContain("cut to the ask");
+  });
+});

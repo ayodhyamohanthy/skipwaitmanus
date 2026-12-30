@@ -82,17 +82,46 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T16:35:00.000Z",
     status: "verified",
   },
+  // JOBS-radancy (owner, 22 Dec 2026): Intuit's board is Radancy's other template - 599 postings over 40 pages,
+  // server-rendered, robots-clear, read through the same reader as Ford with the shape named per host.
+  {
+    companySlug: "intuit",
+    provider: "radancy",
+    boardToken: "jobs.intuit.com",
+    evidenceUrl: "https://jobs.intuit.com/search-jobs",
+    verifiedAt: "2026-12-22T17:35:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
   // JOBS-sitemap (owner, 22 Dec 2026): two SuccessFactors Career Site Builder sites whose JSON endpoint sits on a
   // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks
   // /sitemap.xml then the /job/ pages. The rows go in with the reader; the company pages stay honestly empty until a
   // sweep has actually produced rows.
+  // JOBS-radancy (owner, 22 Dec 2026): Ford's careers site is a Radancy site with 810 postings, India among them, and
+  // no challenge in the way. The row goes in with the reader; the company page stays honestly empty until a sweep has
+  // actually produced rows.
+  {
+    companySlug: "ford",
+    provider: "radancy",
+    boardToken: "www.careers.ford.com",
+    evidenceUrl: "https://www.careers.ford.com/en/search-jobs",
+    verifiedAt: "2026-12-22T14:40:00.000Z",
+    status: "verified",
+  },
   {
     companySlug: "capgemini",
     provider: "sitemap",
     boardToken: "careers.capgemini.com",
     evidenceUrl: "https://careers.capgemini.com/sitemap.xml",
     verifiedAt: "2026-12-22T14:35:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "snap",
+    provider: "sitemap",
+    boardToken: "careers.snap.com",
+    evidenceUrl: "https://careers.snap.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:45:00.000Z",
     status: "verified",
   },
   // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): wipro and hcltech are NOT seeded. Both were seeded here as
@@ -297,6 +326,17 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
     evidenceUrl: "https://www.samsung.com/us/careers/",
     verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  // JOBS-sitemap-citi (28 Dec 2026): Citi's own job site, read through the sitemap reader that already serves
+  // careers.capgemini.com. 2,811 /job/ URLs against the 2,717 the eightfold careers page displays, robots disallowing
+  // only /search-jobs/, and each posting page carrying the role in <title> plus a schema.org JobPosting block.
+  {
+    companySlug: "citi",
+    provider: "sitemap",
+    boardToken: "jobs.citi.com",
+    evidenceUrl: "https://jobs.citi.com/sitemap.xml",
+    verifiedAt: "2026-12-28T05:30:00.000Z",
     status: "verified",
   },
 ];

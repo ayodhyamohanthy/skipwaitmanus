@@ -20,7 +20,7 @@
 
 ## What to build (`owns`)
 
-`client/src/pages/goal/admin-ops/adminOpsApi.ts`, `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`, this packet and its row file.
+`client/src/pages/goal/admin-ops/adminOpsApi.ts`, `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`, `client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx` (owns widened: its `mount()` helper answered 200 `/api/admin/flow-health` with the malformed `{error:"Access denied"}` body and relied on the old `EMPTY_FLOW_HEALTH` fallback to render the page; it now answers a valid 200 health payload, keeping the 403 case), this packet and its row file.
 
 - In `loadFlowHealth` (`adminOpsApi.ts:175-181`): when `flowHealthSchema.safeParse(healthPayload.health)` fails for **any** path, throw `new Error(FLOW_HEALTH_FALLBACK)` (replacing the `activationFunnel`-only branch); when `revenueSummarySchema.safeParse(revenuePayload.revenue)` fails, throw `new Error(REVENUE_FALLBACK)`. Keep the honest `baseline: null` path, and keep every optional schema field (`coverageGapsSummary`, `signInCodes`, `activationFunnel`, `drawerCounts`, `windowDays`, `banded`) so older valid answers still parse. Remove `EMPTY_FLOW_HEALTH` / `EMPTY_REVENUE` if nothing else imports them (check first).
 - Red-first tests in `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`:
@@ -52,4 +52,4 @@
 
 ## Status
 
-- ADMIN-flow-health-malformed-zero: registered by CEO review (D-085, D-515 stand-in, money and funnel numbers focus) on `docs/ceo-review-flow-health-malformed-zero-20261228`; `todo`, no implementation yet.
+- ADMIN-flow-health-malformed-zero: done — f744af3c9 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dcd4 — 2026-12-28 — branch agent/queue/admin-flow-health-malformed-zero — `loadFlowHealth` now throws `FLOW_HEALTH_FALLBACK` / `REVENUE_FALLBACK` on any `flowHealthSchema` / `revenueSummarySchema` parse failure (activationFunnel-only throw and `EMPTY_FLOW_HEALTH` / `EMPTY_REVENUE` removed; baseline-null path and optional fields kept); owns widened to `unmatchedCompanyDomains.test.tsx` (its `mount()` helper relied on the old fallback: a 200 malformed health payload now renders the error; the helper answers a valid 200 health payload, 403 case unchanged); red-first `flowHealth.goal.test.tsx`: 2 new tests failed before (zero funnel / "No revenue recorded yet") and pass after; `flowHealth.goal.test.tsx` + `unmatchedCompanyDomains.test.tsx` 2 files / 75 tests pass on head merged with main `c2a6df41f`; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; required CI and live readback pending (unverified).

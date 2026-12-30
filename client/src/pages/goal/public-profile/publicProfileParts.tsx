@@ -37,7 +37,7 @@ export function ViewAsToggle({ value, onChange }: { value: "you" | "visitor"; on
     <div className="flex rounded-g-control border border-g-hairline p-0.5 text-g-meta" role="tablist" aria-label="View as">
       {(["you", "visitor"] as const).map(option => (
         <button key={option} type="button" role="tab" aria-selected={value === option} onClick={() => onChange(option)}
-          className={cn("min-h-9 rounded-g-control px-3", value === option ? "bg-g-surface-hover text-g-ink" : "text-g-ink-2")}>
+          className={cn("min-h-9 rounded-g-control px-3 max-gdesk:min-h-11", value === option ? "bg-g-surface-hover text-g-ink" : "text-g-ink-2")}>
           {option === "you" ? "You" : "Visitor"}
         </button>
       ))}

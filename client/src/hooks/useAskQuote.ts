@@ -126,7 +126,11 @@ export function useAskQuote(url: string, enabled: boolean, options?: UseAskQuote
       const acceptedCost = payload.acceptedCost as AcceptedAskCost | undefined;
       // D-193 §5.8: the accepted cost must price the same units the quote charges;
       // a mismatch is an unpriceable ask, never a silently different charge.
-      if (acceptedCost && acceptedCost.units !== payload.cost) return null;
+      // P0 zero-balance: a wallet that cannot fund the ask answers units 0 while the
+      // ask still costs 1 (shortfall 1). That is a price with a gap - "this costs 1 and
+      // you have 0" - not a mismatch, so it must render as a price and a way to get the
+      // referral. Only an allocation claiming MORE units than the quote charges is one.
+      if (acceptedCost && acceptedCost.units > payload.cost) return null;
       return {
         cost: payload.cost,
         totalAvailable,

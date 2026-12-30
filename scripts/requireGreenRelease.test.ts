@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem, describeGitHubFailure } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, firstFailingAssertion, journeyRepairs, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem, describeGitHubFailure } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -457,10 +457,15 @@ describe("the waiting gate", () => {
     expect(c.now()).toBe(0);
   });
 
-  it("refuses when CI is still running at the timeout", async () => {
+  it("says a run was still going when its budget runs out, rather than calling it a refusal", async () => {
+    // RELEASE-gate-still-running (29 Dec 2026): on 29 Dec the gate gave up after 965 s on a CI run that was
+    // still in progress and printed REFUSED, which is the same word a red main gets. Different facts.
     const result = await runGate({ ...opts, ...clock(), gh: fake({ runs: [run({ status: "in_progress", conclusion: null })] }) });
     expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/timed out/);
+    expect(result.pending).toBe(true);
+    expect(result.reason).toMatch(/still running after \d+ s of its 2700 s wait/);
+    expect(result.reason).toMatch(/Nothing was refused: that run had not concluded/);
+    expect(result.reason).not.toMatch(/timed out/);
   });
 
   it("refuses when no CI run appears, and says how to start one for a [skip ci] commit", async () => {
@@ -705,16 +710,20 @@ describe("require-green-release.mjs as a process", () => {
     } finally { s.close(); }
   });
 
-  it("exits 1 for red CI, running CI past the timeout, and an unreachable API", async () => {
+  it("exits 1 for red CI and an unreachable API, and 75 for a run that was still going", async () => {
     const red = await serve(api([run({ conclusion: "failure" })], jobs({ "unit + component + route tests": { conclusion: "failure" } })));
     const running = await serve(api([run({ status: "in_progress", conclusion: null })], []));
     try {
       const a = await cli(red.base, "web");
       expect(a.code).toBe(1);
       expect(a.out).toContain("RELEASE GATE REFUSED (web)");
+      // RELEASE-gate-still-running: a budget that expires on a run still going is not a refusal, and the run page
+      // must not say it is. 75 is EX_TEMPFAIL, and the line names the elapsed wait and the run's state.
       const b = await cli(running.base, "api");
-      expect(b.code).toBe(1);
-      expect(b.out).toMatch(/timed out/);
+      expect(b.code).toBe(75);
+      expect(b.out).toContain("RELEASE GATE STILL RUNNING (api)");
+      expect(b.out).toMatch(/still running after \d+ s of its \d+ s wait/);
+      expect(b.out).not.toContain("RELEASE GATE REFUSED");
       const c = await cli("http://127.0.0.1:9", "api");
       expect(c.code).toBe(1);
     } finally { red.close(); running.close(); }
@@ -901,7 +910,9 @@ describe.each([
         // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
         // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
         // commit production already served and report success.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): a resolved target production already serves stops
+        // before the build, the gate reads or the production steps (8570365dca).
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live"]);
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
@@ -1789,5 +1800,163 @@ describe("a 403 says which of the two it is, and who read it", () => {
   it("still describes an ordinary error without the 403 vocabulary", () => {
     const line = describeGitHubFailure({ status: 502, message: "", headers: headers({}), reader: "the Actions installation token", path: "/compare/a...main" });
     expect(line).toBe("HTTP 502 for /compare/a...main as the Actions installation token");
+  });
+});
+
+describe("a spent GitHub limit refuses once and waits only for its reset (D-5200)", () => {
+  const epoch = Date.parse("2026-12-28T13:00:00.000Z");
+  const clock = () => { let t = epoch; return { now: () => t, sleep: async (ms: number) => { t += ms; } }; };
+  const opts = { sha: T, ref: "refs/heads/main", event: "push", target: "api", runId: "999", timeoutMs: 15 * 60_000, appearMs: 10 * 60_000, intervalMs: 120_000, log: () => {} };
+  const limit = (resetAtMs: number | null, message = "API rate limit exceeded for installation.") => new Response(JSON.stringify({ message }), {
+    status: 403,
+    headers: resetAtMs === null ? {} : { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(resetAtMs / 1000)) },
+  });
+  const clientFor = (answer: () => Response) => {
+    let reads = 0;
+    const client = gitHubClient({
+      apiUrl: "https://api.github.com", repo: "o/r", token: "t", sleep: async () => {},
+      fetchImpl: (async () => { reads += 1; return answer(); }) as never,
+    });
+    return { client, reads: () => reads };
+  };
+  const thrown = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error as { status?: number; resetAt?: number; message?: string });
+
+  it("keeps the HTTP status and the header's reset time on the error get rethrows", async () => {
+    const resetAt = epoch + 120_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.status).toBe(403);
+    expect(error?.resetAt).toBe(resetAt);
+    expect(error?.message).toMatch(/the limit is exhausted/);
+    expect(reads()).toBe(1);
+  });
+
+  it("keeps a reset named only in the response body", async () => {
+    const { client } = clientFor(() => limit(null, "API rate limit exceeded; resets at 2026-12-28T13:02:00.000Z"));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.resetAt).toBe(Date.parse("2026-12-28T13:02:00.000Z"));
+  });
+
+  it("stops runGate in one evaluation with (rate limited: not retried) when the limit names no reset", async () => {
+    const { client, reads } = clientFor(() => limit(null));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("sleeps to a reset inside the budget and passes on the next evaluation", async () => {
+    const resetAt = epoch + 200_000; // 200 s away, deliberately not the 120 s interval
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake();
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, ...c, gh });
+    expect(result).toMatchObject({ ok: true });
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+
+  it("refuses at once, naming its reset, when the reset is beyond the gate's remaining budget", async () => {
+    const resetAt = epoch + 10 * 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const c = clock();
+    const result = await runGate({ ...opts, timeoutMs: 5 * 60_000, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(result.reason).toContain(new Date(resetAt).toISOString());
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("refuses rather than waiting twice when the limit is still spent after its reset", async () => {
+    const first = epoch + 60_000;
+    let answers = 0;
+    const { client, reads } = clientFor(() => limit(first + (answers++ === 0 ? 0 : 60_000)));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(c.now()).toBe(first);
+    expect(reads()).toBe(2);
+  });
+
+  it("--once still never waits for CI: a reset wait ends at pending CI with a refusal", async () => {
+    const resetAt = epoch + 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake({ runs: [run({ status: "in_progress", conclusion: null })] });
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, once: true, ...c, gh });
+    expect(result.ok).toBe(false);
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+});
+
+// GATE-journey-repair (owner, 29 Dec 2026): the gate already accepts a repaired red - a failed run must itself be
+// re-run green, and a re-run keeps the run id and adds an attempt - so the verdict only ever sees the newest attempt
+// and a repair leaves no trace. These pin the record that says it happened. It refuses nothing: every case below is
+// still a pass, and the record is the only new thing.
+describe("a repaired journey red is recorded, and refuses nothing", () => {
+  const journey = (name: string, conclusion: string | null, id = 1): Job => ({
+    id,
+    name,
+    status: "completed",
+    conclusion,
+    head_sha: T,
+    steps: [{ name: "Journeys", status: "completed", conclusion }],
+  });
+  const runOf = (attempt: number) => ({ id: 52519517057, run_attempt: attempt });
+
+  it("records the shard that failed first, the attempt it failed in, and the attempt that passed", () => {
+    const records = journeyRepairs({
+      sha: NEWER,
+      head: T,
+      run: runOf(2),
+      jobsByAttempt: new Map([
+        [1, [journey("typecheck", "success"), journey("e2e journeys (shard 2/4)", "failure", 42)]],
+        [2, [journey("e2e journeys (shard 2/4)", "success", 42)]],
+      ]),
+      logs: new Map([[42, "Running 12 tests\n✘ referrer queue › keeps the notice (1200ms)\n"]]),
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ commit: NEWER, head: T, run_id: 52519517057, failed_attempt: 1, accepted_attempt: 2, shard: "e2e journeys (shard 2/4)" });
+    expect(records[0].assertion).toContain("referrer queue");
+  });
+
+  it("records nothing when the accepted run passed on its first attempt", () => {
+    expect(journeyRepairs({ sha: NEWER, head: T, run: runOf(1), jobsByAttempt: new Map([[1, [journey("e2e journeys (shard 1/4)", "failure")]]]) })).toEqual([]);
+  });
+
+  it("does not widen to the unit lane: a re-run unit shard is not a journey repair", () => {
+    expect(journeyRepairs({
+      sha: NEWER, head: T, run: runOf(2),
+      jobsByAttempt: new Map([[1, [journey("unit tests (shard 1/3)", "failure")]]]),
+    })).toEqual([]);
+  });
+
+  it("records the shard even when its log could not be read, with no assertion invented", () => {
+    const records = journeyRepairs({
+      sha: NEWER, head: T, run: runOf(3),
+      jobsByAttempt: new Map([[2, [journey("e2e journeys (shard 4/4)", "failure", 7)]]]),
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0].assertion).toBeNull();
+    expect(records[0].step).toBe("Journeys failure");
+  });
+
+  it("takes the failure line from a log, and invents nothing when there is none", () => {
+    expect(firstFailingAssertion("\u001b[31mError: expect(received).toBe(expected)\u001b[0m\n")).toBe("Error: expect(received).toBe(expected)");
+    expect(firstFailingAssertion("all good\n12 passed")).toBeNull();
+    expect(firstFailingAssertion(null)).toBeNull();
   });
 });

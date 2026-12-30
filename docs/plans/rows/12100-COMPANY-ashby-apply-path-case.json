@@ -1,0 +1,22 @@
+{
+  "id": "COMPANY-ashby-apply-path-case",
+  "title": "55 Ashby company pages say 'No jobs were returned by these checked careers sources.' while the catalog holds their jobs: each Ashby board's jobs apply on jobs.ashbyhq.com/<OrgName>/<uuid> in the org's display case while boardUrlsFor uses the lowercase token and withinBoard compares apply.pathname case-sensitively (server/companySeoSources.ts:159,178-181; shared/companySeo.ts:208-218) — compare the Ashby org path case-insensitively in both and add red-first pins (D-15000, D-1279, D-430, D-153, D-437, D-434, D-200, D-085)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-15000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/COMPANY-ashby-apply-path-case.md",
+  "lane": "company-ashby-apply-path-case",
+  "branch": "agent/queue/company-ashby-apply-path-case",
+  "owns": [
+    "server/companySeoSources.ts",
+    "server/companySeoSources.test.ts",
+    "shared/companySeo.ts",
+    "shared/companySeo.test.ts",
+    "docs/plans/COMPANY-ashby-apply-path-case.md",
+    "docs/plans/rows/12100-COMPANY-ashby-apply-path-case.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay), 29 Dec 2026, origin/main bc3ca7e19b; live https://skipwait.me reads 14:40-15:15 UTC. Evidence: GET /api/companies lists 875 companies; GET /api/company-seo/directory/<slug> for all 875 gave 659 ready and 216 not; /api/companies/<slug>/jobs returns jobs for 84 of the 216 and 78 still answered state empty, jobs [], total 0, indexable false on a re-read after the deploy settled; 55 of the 78 are Ashby boards (Astro Mechanica 50, ElevenLabs 65, GetYourGuide 76, Arq 41, Juicebox 40, Afterquery 39, Snyk 38, Deepgram 37, Mapbox 35, Stepful 33, Vetcove 28, Kombo 23, Kastle 19, ClassDojo 13, FlutterFlow 3, Accord 2 and 39 more; 2,494 jobs behind all 78 empty pages). Raw GET /explore/elevenlabs (200, title How to get a referral at ElevenLabs) carries 'Jobs at ElevenLabs No jobs were returned by these checked careers sources.' and 'Source 1: ashby careers source'; none of the 55 is in /sitemap-pages.xml (457 locs). All 55 have provider ashby and a lowercase boardToken; their catalog jobs apply on https://jobs.ashbyhq.com/<OrgName>/<uuid> whose first path segment equals the token only case-insensitively (55/55 case-insensitive, 0/55 exact), e.g. https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b. Code on main bc3ca7e19b: server/companySeoSources.ts:159 boardUrlsFor ashby returns https://jobs.ashbyhq.com/<token> (lowercase); :178-181 withinBoard compares apply.pathname.startsWith(base + \"/\") case-sensitively; :243-246 evidenceFromBoard drops a job that is neither withinDomain nor on the board path (jobs.ashbyhq.com is not elevenlabs.io); :389-390 readDirectory passes the stored catalog jobs to it; shared/companySeo.ts:205-218 repeats withinDomain/withinBoard, :297-299 the same check in the document schema (a fix must widen both). Tests: server/companySeoSources.test.ts:10,:195 use lowercase greenhouse fixtures; no Ashby display-case fixture exists. Not covered: docs/plans/rows/ (1,828), docs/decisions/ and open pull requests checked 29 Dec 2026; COMPANY-phenom-jobs-empty (D-1279, done) was phenom only; COMPANY-workday-seo-source (D-1291, done) added the Workday locale; open PR #6430 touches companySeoSources.ts but not withinBoard. Fix per packet docs/plans/COMPANY-ashby-apply-path-case.md: compare the Ashby board path case-insensitively in server/companySeoSources.ts withinBoard and shared/companySeo.ts withinBoard (same origin, first path segment equals token, path under it), keep other providers exact; red-first pins for a display-case Ashby apply path (state ready and schema parses), another org or lookalike host still dropped, non-Ashby unchanged. No server/API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/COMPANY-ashby-apply-path-case.md."
+}

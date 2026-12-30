@@ -2,8 +2,8 @@
 // worldwide company's open jobs from its own public careers board, a page at a time, with the
 // LinkedIn-style filters (q, posted, location, workMode, level, function; offset pages). Public and
 // signed-out like the search it follows; the query is Zod-validated, one client is rate limited, and
-// only a settled answer ("listed" or "none") is publicly cached. Off (DISCOVERED_JOBS_ENABLED false):
-// 404, nothing read.
+// only a settled answer ("listed" or "none") is publicly cached. DISCOVERED_JOBS_ENABLED is true
+// (shared/discoveredJobs.ts:17); while it is false the route answers 404 and nothing is read.
 import type { Express } from "express";
 import {
   DISCOVERED_JOBS_ENABLED,

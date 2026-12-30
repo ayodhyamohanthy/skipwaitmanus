@@ -9,6 +9,8 @@ import {
   directorySnapshotKey,
   parseSnapshotCountries,
   snapshotAge,
+  SNAPSHOT_FORMAT,
+  snapshotBodyBytes,
   snapshotHeaders,
   snapshotKey,
   snapshotUsable,
@@ -34,6 +36,27 @@ describe("the snapshot key", () => {
     expect(snapshotKey("abc123", "India")).toBe("jobs-first|abc123|India");
     expect(snapshotKey("abc123", null)).toBe("jobs-first|abc123|none");
     expect(snapshotKey("def456", "India")).not.toBe(snapshotKey("abc123", "India"));
+  });
+});
+
+describe("the snapshot key's format part", () => {
+  // PERF-snapshot-format-key: the key used to carry the full forty-character API_RELEASE, so every deploy started a
+  // new key space and orphaned the hourly warm - the seven-country warm at 19:25 on 29 Dec was unreachable by 19:40.
+  // A format version survives an ordinary deploy and still cannot carry a copy across a page-shape change.
+  it("is a format version, not a release sha, so a deploy does not orphan the stored copies", () => {
+    expect(SNAPSHOT_FORMAT).not.toMatch(/^[a-f0-9]{40}$/);
+    expect(snapshotKey(SNAPSHOT_FORMAT, "India")).toBe(`jobs-first|${SNAPSHOT_FORMAT}|India`);
+    expect(directorySnapshotKey(SNAPSHOT_FORMAT)).toBe(`directory|${SNAPSHOT_FORMAT}`);
+  });
+  it("normalises every shape a driver can hand back, and refuses what it cannot read", () => {
+    const bytes = new TextEncoder().encode(goodJson());
+    expect(snapshotBodyBytes(bytes.buffer)).toBeInstanceOf(ArrayBuffer);
+    expect(new TextDecoder().decode(snapshotBodyBytes(bytes)!)).toBe(goodJson());
+    expect(new TextDecoder().decode(snapshotBodyBytes(goodJson())!)).toBe(goodJson());
+    expect(new TextDecoder().decode(snapshotBodyBytes(Array.from(bytes))!)).toBe(goodJson());
+    expect(snapshotBodyBytes(null)).toBeNull();
+    expect(snapshotBodyBytes(42)).toBeNull();
+    expect(snapshotBodyBytes({ nope: true })).toBeNull();
   });
 });
 
@@ -79,6 +102,26 @@ describe("answering from a stored copy", () => {
     expect(response?.status).toBe(200);
     expect(response?.headers.get(SNAPSHOT_AGE_HEADER)).toBe("60");
     expect(await response?.text()).toBe(goodJson());
+  });
+
+  // PERF-snapshot-format-key: the miss this covers was silent for days. Every copy was stored, fresh and keyed to the
+  // serving build, and every request fell through to the container because the read validated whatever shape D1
+  // handed back while the write had validated a fresh ArrayBuffer. A driver that returns a string or a byte array
+  // must not turn a good copy into "invalid body".
+  it("serves a copy whose stored body came back as a string or a byte array rather than an ArrayBuffer", async () => {
+    const asString = { [snapshotKey("b1", "India")]: { body: goodJson() as unknown as ArrayBuffer, storedAt: NOW - 60_000, contentType: "application/json" } };
+    const fromString = await servePageSnapshot(new Request(url), context(store(asString)));
+    expect(fromString?.status).toBe(200);
+    expect(await fromString?.text()).toBe(goodJson());
+
+    const asBytes = { [snapshotKey("b1", "India")]: { body: new TextEncoder().encode(goodJson()) as unknown as ArrayBuffer, storedAt: NOW - 60_000, contentType: "application/json" } };
+    const fromBytes = await servePageSnapshot(new Request(url), context(store(asBytes)));
+    expect(fromBytes?.status).toBe(200);
+    expect(await fromBytes?.text()).toBe(goodJson());
+
+    const asArray = { [snapshotKey("b1", "India")]: { body: Array.from(new TextEncoder().encode(goodJson())) as unknown as ArrayBuffer, storedAt: NOW - 60_000, contentType: "application/json" } };
+    const fromArray = await servePageSnapshot(new Request(url), context(store(asArray)));
+    expect(fromArray?.status).toBe(200);
   });
 
   it("refuses an old copy rather than serving it as live", async () => {

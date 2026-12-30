@@ -46,3 +46,5 @@
 ## Status
 
 - DEPLOY-merging-publishes: todo — registered by CEO review, ZCode DeepSeek · d243, 28 Dec 2026 — docs/DEPLOY.md "What a merge publishes" section only.
+- DEPLOY-merging-publishes: in progress — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/deploy-merging-publishes.
+- DEPLOY-merging-publishes: done — ZCode DeepSeek · e86c — 2026-12-28 — branch agent/queue/deploy-merging-publishes: PR #6537 added `### What a merge publishes` to `docs/DEPLOY.md` before `### Retry a normal release` (7 lines added, no existing line changed) with the four D-3000 points — merging is publishing via the automatic deploy paths with the target re-resolved at execution; do not merge anything that must not be live (a path-scoped release marker is built first for an intermediate commit that must not be public); the served output (`<meta name="git-commit">` and `/api/health` `commitSha`, cache-busted) is the only proof a change is live; the queue lag is the separate `PROCESS-deploy-lag-structural` question. `queueJsonCanonical --check`, `taskRows --check` and `queueJsonCanonical.test.ts` + `decisionIdFiles.test.ts` (24/24) pass; required CI and landing follow.

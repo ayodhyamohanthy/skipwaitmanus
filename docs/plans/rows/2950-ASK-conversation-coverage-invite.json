@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-conversation-coverage-invite",
   "branch": "agent/queue/ask-conversation-coverage-invite",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2900",
   "dependsOn": [],
   "epic": "ROADMAP",

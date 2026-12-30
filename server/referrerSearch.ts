@@ -1,4 +1,4 @@
-// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (off).
+// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (true in shared/clientRouteFlags.ts; false is the one-line rollback).
 //
 // Flow (packet docs/plans/REFERRER-search.md):
 //  - A seeker opts in with an explicit approved snapshot and excluded companies; revoking records
@@ -306,7 +306,12 @@ export async function referrerSearchViewerAvailable(
     return await store.transaction(async tx => Boolean(await loadReferrerViewer(tx, userId, {
       operatorDomains: options.operatorDomains ?? (() => defaultOperatorDomains()),
     })));
-  } catch {
+  } catch (error) {
+    // A read that throws is not a verdict. Reporting it as "not eligible" told a person the product had
+    // refused them when the product could not tell, and nothing was written down. The verdict stays false
+    // (fail closed); the reason is recorded so the next occurrence names itself.
+    console.error("[ReferrerSearch] viewer availability read failed", { reason: "viewer_unavailable" });
+    captureServerError(error instanceof Error ? error : new Error("Referrer search viewer availability read failed"), { area: "referrer_search", reason: "viewer_unavailable" });
     return false;
   }
 }
@@ -1443,7 +1448,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
       async claimWeeklyNote(eventKey, input) {
         try {
           await tx.insert(tables.notifications).values({
-            userId: input.userId, category: "status", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
+            userId: input.userId, category: "referral", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
             title: input.title.slice(0, 180), body: input.body, eventKey, createdAt: input.createdAt,
           });
           return true;

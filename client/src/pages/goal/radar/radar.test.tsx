@@ -87,4 +87,31 @@ describe("/radar (RADAR-seeker-home, D-552)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
+
+  // D-9100 (RADAR-request-link-company-door): each card's Request a referral opens the company's own ask door.
+  it("points each card's Request a referral link at the company's ask door, never /ask?company=", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const requests = screen.getAllByRole("link", { name: "Request a referral" });
+    expect(requests).toHaveLength(2);
+    expect(requests.map(link => link.getAttribute("href"))).toEqual(["/explore/cedar-labs?open=1", "/explore/northwind?open=1"]);
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"));
+    expect(links.some(link => (link.getAttribute("href") ?? "").startsWith("/ask?company="))).toBe(false);
+  });
+
+  // D-6400 (RADAR-inline-link-targets): the ten inline links on /radar carry a 44px phone hit area.
+  it("gives the company heading, role, action and warm-paths links a 44px phone hit area", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const heading = screen.getByRole("link", { name: "Cedar Labs" });
+    expect(heading.className).toContain("max-gdesk:min-h-11");
+    expect(heading.className).toContain("max-gdesk:min-w-11");
+    expect(screen.getByRole("link", { name: "Staff Engineer" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Cedar Labs" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Northwind Traders" }).className).toContain("g-hit");
+    const requests = screen.getAllByRole("link", { name: "Request a referral" });
+    expect(requests).toHaveLength(2);
+    for (const link of requests) expect(link.className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: /See who you already know/ }).className).toContain("g-hit");
+  });
 });

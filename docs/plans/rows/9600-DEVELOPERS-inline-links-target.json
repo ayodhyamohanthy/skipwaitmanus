@@ -1,0 +1,20 @@
+{
+  "id": "DEVELOPERS-inline-links-target",
+  "title": "On /developers the two inline text links on a phone — Connected assistants (GoalDevelopers.tsx:22, href /assistants) and developer console (:79, href /developer-console) — are plain inline anchors (text-g-ink underline underline-offset-[3px] hover:no-underline) measuring 131.3x16 and 109.1x16 at 390x844 and 320x640 with ::after content none, the only visible targets under 44x44 on the page — give both a 44 px phone hit area and red-first pins (D-9600, D-1193, D-1422, D-1475, D-1368, D-566, D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEVELOPERS-inline-links-target.md",
+  "tier": 2,
+  "lane": "developers-inline-links-target",
+  "branch": "agent/queue/developers-inline-links-target",
+  "status": "done",
+  "syncedTo": "D-9600",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/developers/GoalDevelopers.tsx",
+    "client/src/pages/goal/developers/developersGoal.test.tsx",
+    "docs/plans/DEVELOPERS-inline-links-target.md",
+    "docs/plans/rows/9600-DEVELOPERS-inline-links-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — the public /developers page; D-1193, D-1422, D-1475, D-1368, D-566, D-1350, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main 3c5290398; live https://skipwait.me/developers page meta ba715dc34, headless Chromium signed out at 390x844, 320x640 and 1280x900; code read. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px. client/src/pages/goal/developers/GoalDevelopers.tsx:22 renders <Link href=\"/assistants\" className=\"text-g-ink underline underline-offset-[3px] hover:no-underline\">Connected assistants</Link> inside the Personal tokens fact; :79 renders <Link href=\"/developer-console\" className=\"text-g-ink underline underline-offset-[3px] hover:no-underline\">developer console</Link> in the closing Open platform paragraph; neither carries g-hit, min-h-11 or max-gdesk sizing. Measured live: 390x844 Connected assistants 131.3x16 and developer console 109.1x16 (display inline, ::after content none); 320x640 the same 131.3x16 and 109.1x16; 1280x900 the same 131.3x16 and 109.1x16 (desktop must stay unchanged by a max-gdesk class). Visible-target scan at 390x844 (a[href],button,input,select,textarea,[role='button'],[tabindex], checkVisibility with checkOpacity/checkVisibilityCSS, ::after expansion counted): these two links are the only visible targets under 44x44 — the 4 header links measuring 24 px wide are inside the closed phone menu and checkVisibility is false; the primary buttons carry touch large; no sideways scroll. Existing test client/src/pages/goal/developers/developersGoal.test.tsx asserts goal, MCP tools, words, code region and signed-out state and pins no target size. Not covered (28 Dec 2026, origin/main 3c5290398, docs/plans/rows/, docs/decisions/ and open PR files checked): no row, packet, decision or open PR names these two links or GoalDevelopers.tsx targets; A11Y-developers-code-region (D-566, done) covered the quick-start code block keyboard reachability and name only; open rows PREMIUM-inline-links-target, PROFILE-inline-controls-target, REFER-public-proof-what-link-target and INVITE-request-controls-targets are other pages; no open PR touches GoalDevelopers.tsx. Fix per packet docs/plans/DEVELOPERS-inline-links-target.md: give the Connected assistants link at GoalDevelopers.tsx:22 and the developer console link at :79 a 44 px phone hit area (max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center, or g-hit), keeping labels, hrefs, sentences and desktop boxes; red-first pins in client/src/pages/goal/developers/developersGoal.test.tsx assert both phone classes fail before and pass after while existing cases stay green; no change to behaviour beyond those two class strings, copy, routes, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/DEVELOPERS-inline-links-target.md."
+}

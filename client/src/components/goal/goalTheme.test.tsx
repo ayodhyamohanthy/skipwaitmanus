@@ -184,19 +184,23 @@ describe("dark colours meet the packet's AA bar", () => {
   });
 });
 
-describe("the default never follows the system setting", () => {
-  it("no theme source reads prefers-color-scheme", () => {
-    expect(themeSource).not.toContain("prefers-color-scheme");
-    expect(html).not.toContain("prefers-color-scheme");
+describe("the device colour scheme is the theme default", () => {
+  it("index.html and ThemeContext.tsx read prefers-color-scheme, and the token stylesheet stays static", () => {
+    expect(themeSource).toContain("prefers-color-scheme");
+    expect(html).toContain("prefers-color-scheme");
     expect(indexCss).not.toContain("prefers-color-scheme");
   });
 
-  it("index.html applies the saved choice before the root and app bundle", () => {
+  it("index.html applies the saved choice or the device default before the root and app bundle", () => {
     expect(html).toMatch(/localStorage\.getItem\(\s*["']sw-theme["']\s*\)/);
     const themeScript = html.indexOf('localStorage.getItem("sw-theme")');
     expect(themeScript).toBeGreaterThan(0);
     expect(themeScript).toBeLessThan(html.indexOf('<div id="root">'));
     expect(themeScript).toBeLessThan(html.indexOf('type="module"'));
+    const systemQuery = html.indexOf("prefers-color-scheme");
+    expect(systemQuery).toBeGreaterThan(0);
+    expect(systemQuery).toBeLessThan(html.indexOf('<div id="root">'));
+    expect(systemQuery).toBeLessThan(html.indexOf('type="module"'));
   });
 });
 

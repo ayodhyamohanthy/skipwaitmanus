@@ -224,6 +224,9 @@ describe("functions/jobs/[id]", () => {
     const html = await response.text();
     expect(html).toContain("Job not found");
     expect(html).not.toContain('rel="canonical"');
+    // STATUS-job-page-read: a job that is genuinely gone stays a 404; a failure that may pass is the 503 above.
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(response.headers.get("x-skipwait-job-page-failure")).toBeNull();
     expect(missing.next).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
     const malformed = context("not-a-job");
@@ -232,28 +235,83 @@ describe("functions/jobs/[id]", () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it("falls back to today's page unchanged on an API failure, a wrong job, a broken shell or a non-GET request", async () => {
+  // STATUS-job-page-read (29 Dec 2026): a role that could not be read is not a role that is gone. Every branch that
+  // used to answer the SPA shell with 200 now answers a 503 with Retry-After and the product's own retry page.
+  it("answers a failed read with a 503 retry page, never a 200 app shell", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const cases: Array<[() => { ctx: unknown; next: ReturnType<typeof vi.fn> }, { api?: string }?]> = [
-      [() => context("91-senior-software-engineer", { api: new Response("{}", { status: 503 }) })],
-      [() => context("91-senior-software-engineer", { api: "throw" })],
-      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { id: 91 } })) })],
-      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { ...JOB, id: 92 } })) })],
-      [() => context("91-senior-software-engineer", { shell: new Response(LANDING) })],
-      [() => context("91-senior-software-engineer", { shell: "throw" })],
+    const cases: Array<[string, Partial<Parameters<typeof context>[1]>]> = [
+      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }],
+      ["a network failure twice", { api: ["throw", "throw"] }],
+      ["a wrong job id", { api: [new Response(JSON.stringify({ job: { ...JOB, id: 92 } }), { status: 200 })] }],
+      ["a 400 answer", { api: [new Response("bad", { status: 400 })] }],
+      ["an unreadable payload", { api: [new Response(JSON.stringify({ job: { id: 91 } }), { status: 200 })] }],
+      ["an unreadable shell", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: new Response(LANDING) }],
+      ["a shell fetch failure", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: "throw" }],
     ];
-    for (const [arrange] of cases) {
+    for (const [label, options] of cases) {
       vi.unstubAllGlobals();
-      const { ctx, next } = arrange();
+      vi.restoreAllMocks();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { ctx, next } = context("91-senior-software-engineer", { ...options, landing: HOME_LANDING });
       const response = await run(ctx);
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(LANDING);
+      const html = await response.text();
+      expect(response.status, label).toBe(503);
+      expect(response.headers.get("retry-after"), label).toBe("60");
+      expect(response.headers.get("cache-control"), label).toBe("no-store");
+      expect(response.headers.get("x-skipwait-snapshot"), label).toBeNull();
+      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe("1");
+      expect(response.headers.get("x-robots-tag"), label).toBeNull();
+      expect(next, label).not.toHaveBeenCalled();
+      expect(html, label).toContain("<h1>We could not load this role</h1>");
+      expect(html, label).toContain("It may still be open. This is our side, not your link.");
+      expect(html, label).toContain('href="/jobs/91-senior-software-engineer"');
+      expect(html, label).not.toContain('rel="canonical"');
+      expect(html, label).not.toContain("landing");
     }
     vi.unstubAllGlobals();
     const post = context("91-senior-software-engineer", { method: "POST" });
     await run(post.ctx);
     expect(post.next).toHaveBeenCalledTimes(1);
+  });
+
+  // STATUS-job-page-read: the failure that matters most in the report - the same URL that served the generic app
+  // shell at 200 now names what happened, inside the page's own shell, and offers the same retry the app does.
+  it("renders the retry page inside the job shell and never leaves the home canonical on a job URL", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx } = context("91-senior-software-engineer", {
+      api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })],
+      landing: HOME_LANDING,
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(503);
+    expect(html).toContain("<title>We could not load this role — skipwait.me</title>");
+    expect(html).toContain('<meta name="description" content="This role did not load just now. It may still be open on skipwait.me." />');
+    expect(html).toContain("<h1>We could not load this role</h1>");
+    expect(html).toContain('<a href="/jobs/91-senior-software-engineer" class="underline text-g-ink-2">Try again</a>');
+    expect(html).toContain('<a href="/jobs" class="underline text-g-ink-2">Browse jobs</a>');
+    expect(html).toContain('<a href="/explore" class="underline text-g-ink-2">Browse companies</a>');
+    // The shell's own canonical and robots claim are removed: this URL is not the job and is not the home page.
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('<meta name="robots"');
+    expect(html).toContain('<div id="root">');
+    expect(html).not.toContain("Search jobs and ask a verified employee");
+  });
+
+  // STYLE-job-failure-page: the shell-less branch paints with the product's own classes and rules, never bare HTML.
+  it("paints the shell-less retry page with the product's own rules", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx } = context("91-senior-software-engineer", { api: ["throw", "throw"], shell: "throw" });
+    const response = await run(ctx);
+    expect(response.status).toBe(503);
+    const html = await response.text();
+    const style = /<style data-skipwait-job-critical>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
+    expect(style).toContain("--g-font-sans");
+    expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
+    expect(html).toContain('class="mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink"');
+    const tokens = [...html.matchAll(/class="([^"]*)"/g)].flatMap(match => match[1].split(/\s+/)).filter(Boolean);
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    expect([...new Set(tokens)].filter(token => !style.includes(selectorFor(token)))).toEqual([]);
   });
 
   it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
@@ -317,6 +375,27 @@ describe("functions/jobs/[id]", () => {
     expect(await response.text()).toContain("Job not found");
   });
 
+  // STYLE-job-failure-page (main's operator, 29 Dec 2026): the branch that answers a 404 when the shell could not be read
+  // used to be a bare document - no stylesheet, no classes - so it painted as black serif text with blue
+  // underlined links, the same defect reported on /explore/<slug> on 28 Dec.
+  it("paints the shell-less not-found page with the product's own rules", async () => {
+    const missing = context("404-role", { shell: "throw", api: [new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 })] });
+    const response = await run(missing.ctx);
+    expect(response.status).toBe(404);
+    const html = await response.text();
+    const style = /<style data-skipwait-job-critical>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
+    expect(style).toContain("--g-font-sans");
+    expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
+    const classes = /class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(classes).toContain("mx-auto max-w-[696px] px-4 py-6 text-g-body text-g-ink");
+    // Every class the document paints with has its rule in the inlined copy, so nothing is left to the browser.
+    const tokens = [...html.matchAll(/class="([^"]*)"/g)].flatMap(match => match[1].split(/\s+/)).filter(Boolean);
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    expect([...new Set(tokens)].filter(token => !style.includes(selectorFor(token)))).toEqual([]);
+    expect(html).toContain('href="/jobs"');
+    expect(html).toContain('href="/explore"');
+  });
+
   // SEO-tolerant-boundary (#5580): the API adding a field must never take the page down. On 25 Dec 2026
   // `lastSeenAt` reached the payload while this function was still built without it, .strict() rejected
   // the answer and every job URL served the fallback until the web caught up.
@@ -333,7 +412,7 @@ describe("functions/jobs/[id]", () => {
     expect(html).toContain("<h1>Senior Software Engineer</h1>");
   });
 
-  it("never retries a schema-invalid 200: one read and a marked fallback", async () => {
+  it("never retries a schema-invalid 200: one read and a 503 retry page", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { ctx, next, jobCalls } = context("91-senior-software-engineer", {
       api: [new Response(JSON.stringify({ job: { id: 91 } }), { status: 200 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })],
@@ -342,13 +421,15 @@ describe("functions/jobs/[id]", () => {
     const response = await run(ctx);
     const html = await response.text();
     expect(jobCalls).toHaveLength(1);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(response.status).toBe(200);
+    expect(next).not.toHaveBeenCalled();
+    // STATUS-job-page-read: an answer this build cannot parse is a failure to read the role, not proof the role is gone.
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(response.headers.get("x-skipwait-job-page-failure")).toBe("read");
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
-    // SEO-fallback-noindex: the body is the generic shell, not the job, so the URL is kept out of the index while the
-    // person still gets a 200. The 404 branch already sets noindex for its own case.
-    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    expect(response.headers.get("x-robots-tag")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(html).toContain("<h1>We could not load this role</h1>");
     expect(html).not.toContain('rel="canonical" href="https://skipwait.me/"');
   });
 
@@ -480,29 +561,4 @@ describe("functions/jobs/[id]", () => {
     expect(wrongHtml).not.toContain("data-skipwait-job-description");
   });
 
-  it("marks a real fallback with no-store and never leaves the home canonical on a job URL", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const cases: Array<[string, Partial<Parameters<typeof context>[1]>]> = [
-      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }],
-      ["a network failure twice", { api: ["throw", "throw"] }],
-      ["a wrong job id", { api: [new Response(JSON.stringify({ job: { ...JOB, id: 92 } }), { status: 200 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })] }],
-      ["a 400 answer", { api: [new Response("bad", { status: 400 }), new Response(JSON.stringify({ job: JOB }), { status: 200 })] }],
-      ["an unreadable shell", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: new Response(LANDING) }],
-      ["a shell fetch failure", { api: [new Response(JSON.stringify({ job: JOB }), { status: 200 })], shell: "throw" }],
-    ];
-    for (const [label, options] of cases) {
-      vi.restoreAllMocks();
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      const { ctx, next } = context("91-senior-software-engineer", { ...options, landing: HOME_LANDING });
-      const response = await run(ctx);
-      const html = await response.text();
-      expect(response.status, label).toBe(200);
-      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe("1");
-      expect(response.headers.get("x-skipwait-snapshot"), label).toBeNull();
-      expect(response.headers.get("cache-control"), label).toBe("no-store");
-      expect(next, label).toHaveBeenCalledTimes(1);
-      expect(html, label).not.toContain('rel="canonical" href="https://skipwait.me/"');
-      expect(html, label).toContain("home");
-    }
-  });
 });

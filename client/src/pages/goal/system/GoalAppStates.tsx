@@ -24,7 +24,7 @@ export default function GoalAppStates() {
           <span className="text-g-ink-3">Screen:</span>
           {APP_STATES.map(state => (
             <button key={state} type="button" onClick={() => show(state)} aria-pressed={view.state === state}
-              className={`min-h-8 rounded-full border px-3 text-g-meta ${view.state === state ? "border-g-ink bg-g-ink font-semibold text-g-on-primary" : "border-g-hairline text-g-ink-2 hover:bg-g-surface"}`}>
+              className={`min-h-8 max-gdesk:min-h-11 rounded-full border px-3 text-g-meta ${view.state === state ? "border-g-ink bg-g-ink font-semibold text-g-on-primary" : "border-g-hairline text-g-ink-2 hover:bg-g-surface"}`}>
               {state}
             </button>
           ))}
@@ -70,7 +70,7 @@ function Screen({ state, show }: { state: AppState; show: (s: AppState) => void 
     case "Not found":
       return <Center icon={<SearchX className="size-8" />} title="This door doesn't lead anywhere." text="The page may have moved, or the link was mistyped."><Link href="/explore" className="min-h-11 rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Explore companies</Link><Link href="/" className="min-h-11 rounded-g-tile border border-g-hairline px-4 py-2 text-g-label text-g-ink">Go home</Link></Center>;
     case "Something went wrong":
-      return <Center icon={<AlertTriangle className="size-8" />} title="Something went wrong on our side." text="Nothing you did. Your asks and messages are safe."><button type="button" onClick={() => show("Loading")} className="min-h-11 rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Try again</button><Link href="/support" className="min-h-11 rounded-g-tile border border-g-hairline px-4 py-2 text-g-label text-g-ink">Contact support</Link></Center>;
+      return <Center icon={<AlertTriangle className="size-8" />} title="Something went wrong on our side." text="Nothing you did. Your referral requests and messages are safe."><button type="button" onClick={() => show("Loading")} className="min-h-11 rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Try again</button><Link href="/support" className="min-h-11 rounded-g-tile border border-g-hairline px-4 py-2 text-g-label text-g-ink">Contact support</Link></Center>;
     case "Payment failed":
       return <Center icon={<CreditCard className="size-8 text-g-ink-3" />} title="Payment didn't go through." text="Your card was declined by your bank. You haven't been charged, and your plan hasn't changed."><Link href="/plans" className="min-h-11 rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Try another card</Link><Link href="/support" className="min-h-11 rounded-g-tile border border-g-hairline px-4 py-2 text-g-label text-g-ink">Contact support</Link><small className="text-g-meta text-g-ink-3">Some banks block international payments — check your card settings.</small></Center>;
     case "Loading":

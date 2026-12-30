@@ -106,8 +106,16 @@ const REVENUE = {
   recordedAt: "2026-09-02T06:00:00.000Z",
 };
 
-type Key = "health" | "revenue";
-function stub(overrides: Partial<Record<Key, Reply | (() => Promise<Reply>)>> = {}) {
+// D-4000: the Signup attribution split is a real read on this page; stub it with a valid
+// split so the panel renders its ready state (total 5 by default, changed per test).
+const signupSplit = (total: number) => ({
+  from: "2026-11-28", to: "2026-12-28", total,
+  experiments: [{ label: "none", signups: total }],
+  channels: [{ label: "none", signups: total }],
+});
+
+type Key = "health" | "revenue" | "signup" | "domains";
+function stub(overrides: Partial<Record<Key, Reply | (() => Reply | Promise<Reply>)>> = {}) {
   const pick = (key: Key, fallback: Reply): Promise<Reply> | Reply => {
     const value = overrides[key];
     return typeof value === "function" ? value() : value ?? fallback;
@@ -116,6 +124,8 @@ function stub(overrides: Partial<Record<Key, Reply | (() => Promise<Reply>)>> = 
     void init;
     if (url.includes("flow-health")) return pick("health", reply({ health: HEALTH, baseline: BASELINE })) as Promise<Reply> | Reply;
     if (url.includes("revenue")) return pick("revenue", reply({ revenue: REVENUE })) as Promise<Reply> | Reply;
+    if (url.includes("signup-attribution")) return pick("signup", reply({ split: signupSplit(5) })) as Promise<Reply> | Reply;
+    if (url.includes("unmatched-domains")) return pick("domains", reply({ domains: [], secondaryDomainReferrers: 0 })) as Promise<Reply> | Reply;
     return reply({ error: "unexpected" }, 404) as Reply;
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -264,6 +274,23 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     stub({ health: reply({ health: HEALTH, baseline: older }) });
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText(/Verified referrers: not reported · Available now: not reported · Paused or full: not reported/)).toBeTruthy();
+  });
+
+  // D-4100 (ADMIN-baseline-referred-missing-zero): a week whose older answer omits the
+  // optional referredWithin7Days field must read as not reported ("—"), never a measured 0.
+  it("shows a dash, not zero, for a week without referredWithin7Days (D-4100)", async () => {
+    const weekWithout = { weekStart: "2026-08-24", asks: 40, accepted: 12, passed: 9, expired: 5, declined: 0, withdrawn: 2, waiting: 12, uncovered: 4 };
+    const older = {
+      ...BASELINE,
+      weeks: [weekWithout, { ...BASELINE.weeks[0], weekStart: "2026-08-31", referredWithin7Days: 0 }],
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Baseline by UTC week" });
+    const absentCells = within(within(table).getByRole("row", { name: /2026-08-24/ })).getAllByRole("cell");
+    expect(absentCells[absentCells.length - 1].textContent).toBe("—");
+    const zeroCells = within(within(table).getByRole("row", { name: /2026-08-31/ })).getAllByRole("cell");
+    expect(zeroCells[zeroCells.length - 1].textContent).toBe("0");
   });
 
   it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
@@ -440,6 +467,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(panel.queryByText(/Refunded ₹/)).toBeNull();
   });
 
+  // D-2301 (ADMIN-baseline-plan-mix-labels): the plan mix names each paid plan the way
+  // /plans and /billing do, never the raw stored plan id with underscores turned into spaces.
+  it("names the paid plans in the Paying subscribers plan mix (D-2301)", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, subscribers: { paid: 3, trialing: 0, byPlan: [{ plan: "momentum", count: 2 }, { plan: "early_to_mid", count: 1 }] } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("Momentum")).toBeTruthy();
+    expect(panel.getByText("Early to Mid")).toBeTruthy();
+    expect(panel.queryByText("momentum")).toBeNull();
+    expect(panel.queryByText("early to mid")).toBeNull();
+  });
+
   // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
   // screen-reader users need to reach each scroll wrapper and hear which table it is
   // (axe scrollable-region-focusable).
@@ -489,15 +529,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText(/The baseline is unavailable in this session/)).toBeTruthy();
   });
 
-  it("re-checks with the same two requests", async () => {
+  it("re-checks the page's four aggregate reads", async () => {
     const fetchMock = stub();
     renderPage(<GoalAdminFlowHealth />);
     await screen.findByText("Requests created");
+    await waitFor(() => expect(calls(fetchMock, "signup-attribution")).toHaveLength(1));
+    await waitFor(() => expect(calls(fetchMock, "unmatched-domains")).toHaveLength(1));
     const before = fetchMock.mock.calls.length;
     fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 2));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 4));
     expect(calls(fetchMock, "flow-health")).toHaveLength(2);
     expect(calls(fetchMock, "revenue")).toHaveLength(2);
+    expect(calls(fetchMock, "signup-attribution")).toHaveLength(2);
+    expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
   });
 
   it("shows a loading state without claiming zero figures", async () => {
@@ -518,6 +562,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
     expect(screen.getByRole("alert").textContent).toContain("We could not load referral flow health");
+  });
+
+  // ADMIN-flow-health-malformed-zero (D-2210): a 200 answer that fails schema validation is a failed read, not zeros.
+  it("shows the failed load state for a 200 flow-health answer that fails schema validation, never a zero funnel", async () => {
+    stub({ health: reply({ health: { ...HEALTH, instrumentation: {} }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load referral flow health");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("Requests created")).toBeNull();
+    expect(screen.queryByText("No request waiting for coverage")).toBeNull();
+  });
+
+  it("shows the revenue error state for a 200 revenue answer that fails schema validation, never 'No revenue recorded yet'", async () => {
+    stub({ revenue: reply({ revenue: { ...REVENUE, totalsByCurrency: "bad" } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load revenue");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("No revenue recorded yet")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeNull();
+  });
+
+  it("still renders a valid earlier-generation answer without the optional sections", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.getByText("128")).toBeTruthy();
   });
 
   it("shows the denied wording without any metrics", async () => {
@@ -1011,5 +1083,44 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       expect(table.queryByRole("cell", { name: "0" })).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("goal /admin/flow-health Signup attribution re-check (D-4000)", () => {
+  const signupRegions = () => screen.queryAllByRole("region", { name: "Signup attribution" });
+
+  it("keeps one Signup attribution region and shows the refreshed total after each Re-check", async () => {
+    let total = 5;
+    const fetchMock = stub({ signup: () => reply({ split: signupSplit(total) }) });
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    await waitFor(() => expect(signupRegions()).toHaveLength(1));
+    expect(await within(signupRegions()[0]).findByText(/both equal the 5 signups in this range/)).toBeTruthy();
+
+    total = 9;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByText(/both equal the 9 signups in this range/)).toBeTruthy());
+    expect(signupRegions()).toHaveLength(1);
+    expect(within(signupRegions()[0]).queryByText(/both equal the 5 signups in this range/)).toBeNull();
+
+    total = 13;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByText(/both equal the 13 signups in this range/)).toBeTruthy());
+    expect(signupRegions()).toHaveLength(1);
+    expect(within(signupRegions()[0]).queryByText(/both equal the 9 signups in this range/)).toBeNull();
+    expect(calls(fetchMock, "signup-attribution")).toHaveLength(3);
+  });
+
+  it("refreshes the Unmatched work domains read on Re-check and keeps one region", async () => {
+    let referrers = 0;
+    const fetchMock = stub({ domains: () => reply({ domains: [], secondaryDomainReferrers: referrers }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const region = await screen.findByRole("region", { name: "Unmatched work domains" });
+    await waitFor(() => expect(region.textContent).toContain("0 verified referrers"));
+    referrers = 4;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Unmatched work domains" }).textContent).toContain("4 verified referrers"));
+    expect(screen.queryAllByRole("region", { name: "Unmatched work domains" })).toHaveLength(1);
+    expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
   });
 });

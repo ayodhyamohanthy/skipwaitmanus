@@ -21,10 +21,16 @@ describe("DEPLOY-tip-only", () => {
     // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept a dispatch as an alternative to the
     // resolve-target decision. Every automatic deploy is a dispatch, so that exemption discarded the decision and
     // five runs rebuilt the commit production already served while reporting success. A dispatch now obeys it too.
-    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true' && needs\.resolve-target\.outputs\.target != needs\.resolve-target\.outputs\.live\n/);
     expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
     // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
     expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): the gate now also stops when the resolved target is the
+    // commit production already serves, so a run that owes nothing never builds or gates. The deploy job keeps the
+    // is_tip condition alone and inherits that stop through migrate-db, so the chain has to be pinned - a gate that
+    // skipped without the jobs below it skipping would let a no-op build through, which is the shape this rule exists
+    // to end.
+    expect(workflow).toMatch(/\n  migrate-db:\n {4}needs: \[release-gate, /);
   });
 
   it("records the commit it deployed rather than assuming it got the tip", () => {

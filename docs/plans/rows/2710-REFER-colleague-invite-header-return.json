@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-colleague-invite-header-return",
   "branch": "agent/queue/refer-colleague-invite-header-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2201",
   "dependsOn": [],
   "epic": "ROADMAP",

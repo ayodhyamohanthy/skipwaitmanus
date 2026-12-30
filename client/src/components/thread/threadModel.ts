@@ -82,8 +82,8 @@ export function seekerWaitingCopy(request: Pick<ThreadRequest, "companyDomain" |
   if (request.referrerId !== null && !held) return `A verified ${employee} is reviewing your request. We'll notify you the moment it's accepted.`;
   // FIRSTVISIT-inbox-alerts: after an employee passes, the request page says so instead of plain Waiting.
   if (request.referrerId === null && !held && request.passedAt) return seekerPassedCopy(request);
-  if (request.queueStatus === "held_for_credit") return `A verified ${employee} can see asks now. ${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send yours.`;
-  if (request.queueStatus === "waiting_for_coverage") return `No verified ${employee} is available yet. Your ask waits at no cost, and when one can see it, ${creditUsedPhrase(ASK_LEVEL_COST_CLIENT)} — we'll notify you.`;
+  if (request.queueStatus === "held_for_credit") return `A verified ${employee} can see referral requests now. ${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send yours.`;
+  if (request.queueStatus === "waiting_for_coverage") return `No verified ${employee} is available yet. Your referral request waits at no cost, and when one can see it, ${creditUsedPhrase(ASK_LEVEL_COST_CLIENT)} — we'll notify you.`;
   const days = askDaysShown({ createdAt: request.createdAt }, nowMs);
   const when = days === null || days < 0 ? null : days === 0 ? "Expires today" : days === 1 ? "Expires tomorrow" : `Expires in ${days} days`;
   if (held) {

@@ -45,4 +45,5 @@
 
 ## Status
 
-- JOBS-search-job-link: registered — DeepSeek V4.1 Flash 1214 · 95ae — 2026-12-28 — branch docs/ceo-review-jobs-search-job-link-20261228
+- JOBS-search-job-link: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · c3fb — 2026-12-28 — branch agent/queue/jobs-search-job-link
+- JOBS-search-job-link: done — 4409d4d709 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · c3fb — 2026-12-28 — branch agent/queue/jobs-search-job-link; `JobsResultsPage.tsx` `changeFilters` reads a submitted query with the landing bar's `readJobLink` + `modeOfText` and hands a job link (ready or refused, incl. own-site) to `prepareJobsResultsReferral` + `go(jobsResultsAskHref)` → `/ask?jobUrl=` with `skipwait-ask-prefill`, while malformed/very long text, plain words, splits, typo correction, filters, sort, paging and `Paste a job link` stay unchanged; red-first `jobsSearchLinkHandoff.test.tsx` 10 failed / 9 passed before and 19/19 after; focused 5 files 232 passed; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; live readback after deploy unverified.

@@ -6,6 +6,8 @@
 // fixed place is clear. jsdom has no layout, so every box below comes from a table; the real geometry is
 // proved in a browser (design/goal-ui/captures/bug-2387/README.md).
 import React from "react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CookieConsent, { coversOnFirstScreen, nextCookiePlace } from "./CookieConsent";
@@ -284,5 +286,18 @@ describe("the floating cookie notice yields to the page's first step (BUG-2387)"
     expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
     expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+  });
+});
+
+// CONSENT-first-step-band (D-10002): the pinned phone card publishes --sw-consent-height and the landing's
+// first-screen height budget pays it, so the search form clears the card at 320x640, 360x640, 375x667 and 390x844.
+describe("the landing hero's first-screen height budget pays the consent band", () => {
+  const css = readFileSync(path.join(__dirname, "..", "index.css"), "utf8");
+  it("subtracts --sw-consent-height in both phone globe-stage calc() rules", () => {
+    expect(css).toContain("calc(100svh - 520px - var(--sw-consent-height, 0px))");
+    expect(css).toContain("calc(100svh - 416px - var(--sw-consent-height, 0px))");
+  });
+  it("lowers the small-phone floor only while the band is set, leaving a stored choice's layout as it was", () => {
+    expect(css).toContain("max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))");
   });
 });

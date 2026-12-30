@@ -43,9 +43,25 @@ function writeUrl(search: string, replace = false, keepPath = false) {
   window.dispatchEvent(new Event(URL_EVENT));
 }
 
-export function focusJobResult(id: number) {
+/**
+ * PERF-jobs-detail-rows (29 Dec 2026): on a phone the result rows are not rendered while a job's sheet is open,
+ * so the row a keyboard user came from does not exist at the moment the dialog hands focus back and focus fell to
+ * the body. The id is held at module scope, not in the page, because closing the sheet navigates and the page can
+ * remount - the same reason this lives beside the navigation state rather than in the page.
+ */
+let pendingFocusId: number | null = null;
+
+function focusRow(id: number): boolean {
   // The row's Details button (D-562): the title is the posting link, so focus returns to the control that opened the panel.
-  document.getElementById(`jobs-result-details-${id}`)?.focus({ preventScroll: true });
+  const row = document.getElementById(`jobs-result-details-${id}`);
+  if (!row) return false;
+  row.focus({ preventScroll: true });
+  return true;
+}
+
+export function focusJobResult(id: number) {
+  pendingFocusId = id;
+  if (focusRow(id)) pendingFocusId = null;
 }
 
 /** URL is the single filter/selection/page source; Query's per-filter cache retains loaded pages. */
@@ -64,6 +80,27 @@ export function useJobsResultsNavigation() {
   useEffect(() => {
     if (!state.error) writeUrl(buildJobsResultsSearch(state.filters, state.selectedId, state.page), true, keepPath);
   }, [state, keepPath]);
+  // Focus returns to the row once it exists again: retried frame by frame after each commit, for about half a
+  // second, and dropped if the row never comes back (a close that lands on a page without that row).
+  useEffect(() => {
+    if (pendingFocusId === null) return;
+    const id = pendingFocusId;
+    let frames = 0;
+    let held = 0;
+    let frame = requestAnimationFrame(function attempt() {
+      const row = document.getElementById(`jobs-result-details-${id}`);
+      // Insist: the dialog's own focus restore can land after the row appears, so a single successful focus is
+      // not enough - keep putting focus back until it holds for a few frames.
+      if (row) {
+        if (document.activeElement !== row) row.focus({ preventScroll: true });
+        held = document.activeElement === row ? held + 1 : 0;
+        if (held >= 3) { pendingFocusId = null; return; }
+      }
+      if (frames++ > 45) { pendingFocusId = null; return; }
+      frame = requestAnimationFrame(attempt);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   return {
     ...state,
     // A filter or sort change resets to numbered page 1 (D-612) and belongs to the listing, so it leaves a role's path.
@@ -78,6 +115,9 @@ export function useJobsResultsNavigation() {
       writeUrl(buildJobsResultsSearch(state.filters, state.selectedId, page), replace);
     },
     close: () => {
+      // PERF-jobs-detail-rows: the dialog unmounts with the selection, so its own close-focus hook does not run on
+      // this path; the row to return to is recorded here, before the selection clears.
+      if (state.selectedId !== null) pendingFocusId = state.selectedId;
       if (modalEntry.current === search) window.history.back();
       else writeUrl(buildJobsResultsSearch(state.filters, null, state.page), true);
     },

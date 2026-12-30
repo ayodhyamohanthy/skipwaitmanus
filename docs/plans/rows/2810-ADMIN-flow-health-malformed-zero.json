@@ -6,13 +6,14 @@
   "tier": 2,
   "lane": "admin-flow-health-malformed-zero",
   "branch": "agent/queue/admin-flow-health-malformed-zero",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2210",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/goal/admin-ops/adminOpsApi.ts",
     "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx",
     "docs/plans/ADMIN-flow-health-malformed-zero.md",
     "docs/plans/rows/2810-ADMIN-flow-health-malformed-zero.json"
   ],

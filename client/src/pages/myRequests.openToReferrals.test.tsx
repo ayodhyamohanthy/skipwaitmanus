@@ -141,7 +141,7 @@ describe("OPEN interest inbox tabs on /requests", () => {
     renderPage();
     await screen.findByText("Globex");
     fireEvent.click(screen.getByRole("tab", { name: /Shortlisted/ }));
-    expect(screen.getByText("No accepted requests yet.")).toBeTruthy();
+    expect(screen.getByText("No accepted referrals yet.")).toBeTruthy();
   });
 
   it("keeps the existing Active and Closed layout and skips the inbox request while the switch is off", async () => {

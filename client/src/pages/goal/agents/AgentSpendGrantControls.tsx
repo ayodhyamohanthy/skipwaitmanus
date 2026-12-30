@@ -41,7 +41,7 @@ const STOPPED = "Payment access is off. This agent cannot spend referrals or pre
 export type AgentSpendGrantControlsProps = {
   agentId: number;
   agentName: string;
-  /** Defaults to the contract switch, which is off until AGENT-PAY-release. */
+  /** Defaults to the contract switch AGENT_PAYMENT_GRANTS_ENABLED, which is on in production (wrangler.jsonc). */
   enabled?: boolean;
   /** Test override for the per-agent endpoint; production uses /api/seeker/agents/:id/payment-grant. */
   endpoint?: string;

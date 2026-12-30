@@ -1,5 +1,5 @@
 // Goal /settings > Account: the work-email next step, the D-057 continuity controls (behind
-// REFERRER_CONTINUITY_ENABLED; off by default), device sessions and the account-deletion review request.
+// REFERRER_CONTINUITY_ENABLED; on in wrangler.jsonc:121, runtimeFlag default off), device sessions and the account-deletion review request.
 // Next step is chosen, not stacked: the continuity panel and sheets add no second black primary.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";
@@ -14,6 +14,7 @@ import { PersonalLoginSheet } from "@/components/continuity/PersonalLoginSheet";
 import { ReferrerContinuityPanel } from "@/components/continuity/ReferrerContinuityPanel";
 import { useInvalidateReferrerContinuity, useReferrerContinuityState } from "@/hooks/useReferrerContinuity";
 import { captureSettingsContinuityFragment, type ContinuityLinkFragment } from "@/lib/referrerContinuityApi";
+import { seekerForgotPasswordHref } from "@/lib/seekerPasswordReturn";
 import { DeleteAccountPanel, SessionsPanel } from "./accountPanels";
 
 // Read and strip a linking return before first render/network/telemetry; kept in memory only.
@@ -40,7 +41,7 @@ function workEmailNextStep(accessPending: boolean, accessError: boolean, accessF
     <GoalNextStep reason="A verified company email unlocks private Job Referrer access. It is never shown to Job Seekers.">
       <p className="mt-3 text-g-label text-g-ink">No verified work email yet</p>
       <p className="mt-1 text-g-meta text-g-ink-2">Use a company email and confirm the one-time code to unlock Job Referrer mode.</p>
-      <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href="/verify">Add work email</Link></GoalButton>
+      <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/settings?section=account")}`}>Add work email</Link></GoalButton>
     </GoalNextStep>
   );
 }
@@ -81,7 +82,7 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
           <section className="mt-8">
             <h3 className="text-g-heading text-g-ink">Password</h3>
             <p className="mt-2 text-g-meta text-g-ink-2">Save a password so next time is one tap. You can also use Forgot password to set one.</p>
-            <GoalButton className="mt-4" variant="outline" asChild><Link href="/forgot-password">Set or change password</Link></GoalButton>
+            <GoalButton className="mt-4" variant="outline" asChild><Link href={seekerForgotPasswordHref("/settings?section=account")}>Set or change password</Link></GoalButton>
           </section>
         ) : null}
 
@@ -138,7 +139,7 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
           {verified ? <GoalVerifiedMark as="p">{`Verified · ${access.data.workEmailDomain ?? "work email"}`}</GoalVerifiedMark> : <p className="text-g-meta text-g-ink-2">No verified work email yet.</p>}
           {verified
             ? <GoalButton variant="outline" size="sm" asChild><Link href="/referrer">Switch to Job Referrer mode</Link></GoalButton>
-            : <GoalButton variant="outline" size="sm" asChild><Link href="/verify">Add work email</Link></GoalButton>}
+            : <GoalButton variant="outline" size="sm" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/settings?section=account")}`}>Add work email</Link></GoalButton>}
         </div>
       ) : null}
       {continuityNextStep && access.isError ? (
@@ -165,7 +166,7 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
         <section className="mt-8">
           <h3 className="text-g-heading text-g-ink">Password</h3>
           <p className="mt-2 text-g-meta text-g-ink-2">Save a password so next time is one tap. You can also use Forgot password to set one.</p>
-          <GoalButton className="mt-4" variant="outline" asChild><Link href="/forgot-password">Set or change password</Link></GoalButton>
+          <GoalButton className="mt-4" variant="outline" asChild><Link href={seekerForgotPasswordHref("/settings?section=account")}>Set or change password</Link></GoalButton>
         </section>
       ) : null}
 
