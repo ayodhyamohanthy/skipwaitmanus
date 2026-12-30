@@ -166,6 +166,8 @@ describe("REFER-door-signin-finish-telemetry: GoalOtpSignIn", () => {
     expect(telemetry.signInFinish).toHaveBeenCalledTimes(1);
 
     cleanup();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
     telemetry.signInFinish.mockReset();
     stubFetch(url => url === "/api/auth/otp/verify" ? fail(400, { error: "That code is not correct." }) : ok({ sent: true }));
     const refused = vi.fn();
