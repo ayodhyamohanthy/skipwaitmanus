@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-request-detail: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `bb8706e1c42e10b397efee94751001b13e0054c9`.
+- AGENT-ACT-request-detail: in progress — DeepSeek · 0152 — 2026-12-30 — branch agent/queue/agent-act-request-detail.
