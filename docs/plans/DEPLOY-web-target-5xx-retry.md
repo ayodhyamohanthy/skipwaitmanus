@@ -47,3 +47,4 @@
 ## Status
 
 - DEPLOY-web-target-5xx-retry: registered — DeepSeek · c4cf — 2026-12-30 — CEO review (D-085, D-515 stand-in, open GitHub issues labelled bug or incident that no queue row covers yet); repair and its red-first tests pending a separate assignment.
+- DEPLOY-web-target-5xx-retry: in progress — ZCode · ad8d — 2026-12-30 — branch agent/queue/deploy-web-target-5xx-retry
