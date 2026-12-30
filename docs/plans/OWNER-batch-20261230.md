@@ -27,7 +27,7 @@ these tables too: `REACH-dashboard`, `PRIVACY-erasure-release`, `ALERTS-whatsapp
 | `GROUP-provider` | Decide the Chargebee catalog change for the Credit Grants ledger funding route: a credit unit and a credit-grant item price (new SKU/price/term). | Return to todo for the §6.2 TEST proof; no activation. | `docs/plans/GROUP-plan-split.md` |
 | `I18N-hindi` | Founder-batch human review of the Hindi catalogue (money, credit, legal and trust keys). | Flip `reviewed: true` on the last commit and land. | `docs/plans/QUALITY-ten-gaps.md` |
 | `FREE-credits-card-release` | Record your yes on the verified-card free-allowance rule after the Chargebee TEST-site proof. | Record the yes and the live read-back. | `docs/plans/FREE-credits-card-release.md` |
-| `QA-verify-fixed-bug-issues` | Confirm #2935, #2914, #2890 and #2850 with the Google account picker on Android. | Close the four issues. | `docs/plans/QA-verify-fixed-bug-issues.md` |
+| `QA-verify-fixed-bug-issues` | Confirm #2935 and #2914 with the Google account picker on Android (#2890 and #2850 are already closed on GitHub, 22 Dec 2026). | Close the two open issues. | `docs/plans/QA-verify-fixed-bug-issues.md` |
 
 ## (2) Owner account, credential or setting actions
 

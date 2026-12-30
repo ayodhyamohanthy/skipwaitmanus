@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-referrer-handoff",
   "branch": "agent/queue/agent-act-referrer-handoff",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3100000",
   "dependsOn": [],
   "epic": "ROADMAP",
