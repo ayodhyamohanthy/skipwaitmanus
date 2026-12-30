@@ -1,0 +1,22 @@
+{
+  "id": "KEYWORD-demand-admin-ranking",
+  "title": "The KEYWORD-demand admin ranking has no screen: GET /api/admin/company-referral-demand went live on 23 Dec (PR #4838, 1a1741047; shared/companyReferralDemand.ts:10,33-43; server/companyReferralDemandRoutes.ts:161-180, admin-only, limit 1..200) but no client or admin-ops file calls it (0 hits for company-referral-demand / companyReferralDemand in client/src), so an administrator cannot see which companies people asked to be referred at while no verified employee exists (D-064) - add an admin panel on /admin/flow-health (GoalAdminFlowHealth.tsx) that loads the route through adminOpsApi.ts and renders the distinct-seeker ranking (companySlug, seekers, firstAskedAt, lastAskedAt) with honest loading, empty, unavailable and retry states and no person, email or request text, with red-first pins",
+  "row": "ROADMAP",
+  "packet": "docs/plans/KEYWORD-demand-admin-ranking.md",
+  "tier": 2,
+  "lane": "keyword-demand-admin-ranking",
+  "branch": "agent/queue/keyword-demand-admin-ranking",
+  "status": "todo",
+  "syncedTo": "D-1700000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+    "client/src/pages/goal/admin-ops/CompanyReferralDemandPanel.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/companyReferralDemand.goal.test.tsx",
+    "docs/plans/KEYWORD-demand-admin-ranking.md",
+    "docs/plans/rows/1700001-KEYWORD-demand-admin-ranking.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main e95d853997; live API/web 04c188b2a5b568d9fbee4095b026773ad969a71b (builtAt 2026-12-30T17:10:02.512Z); code read and live probes. Evidence: shared/companyReferralDemand.ts:10 ADMIN_COMPANY_REFERRAL_DEMAND_PATH /api/admin/company-referral-demand; :33-38 adminCompanyReferralDemandRowSchema {companySlug, seekers, firstAskedAt, lastAskedAt}; :41-43 adminCompanyReferralDemandResponseSchema {companies}. server/companyReferralDemandRoutes.ts:161-180 serves GET (401 'Sign in first.' without a session; 403 'Not allowed.' for a non-admin at :170; limit clamped 1..200 default 50 at :20-21,171-172; ranked by distinct actorUserId per company slug from operationalActivityLogs action company_referral_demand.request at :18,83-99; 503 'We could not load that right now.' on a store failure); live probe 30 Dec 2026 ~17:03 UTC: GET /api/admin/company-referral-demand no session -> 401 'Sign in first.', Cache-Control private, no-store. No caller: client/src has 0 occurrences of company-referral-demand / companyReferralDemand. Existing /admin/flow-health: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:1-22 composes panels (GoalSignupAttributionPanel :208, UnmatchedCompanyDomains :210, GoalFlowBaselinePanel :212); adminOpsApi.ts:115-164 loadFlowHealth fetches /api/admin/flow-health with credentials include; GoalFlowBaselinePanel reads the D-064 corridor from pending requests, not the wish rows. PR #4838 body: 'admin ranking only', 'Not in this change: ... the admin screen'. Not covered: no row, decision, packet or open PR mentions company referral demand or its admin ranking; nearest rows are the D-064 flow-health/supply reads and D-086 EXPLORE-demand-list-visible (done), none reading the wish rows. Fix: add loadCompanyReferralDemand() in adminOpsApi.ts (GET /api/admin/company-referral-demand with credentials include, strict adminCompanyReferralDemandResponseSchema parse, admin error mapping); add CompanyReferralDemandPanel.tsx rendering the {companies} ranking (slug, distinct seekers, first/last asked) with loading skeleton, honest empty, unavailable + retry and company links, no person/email/request text, 390 and 1280; mount it in GoalAdminFlowHealth.tsx beside the baseline panel with its own query key and existing re-check; red-first companyReferralDemand.goal.test.tsx; packet docs/plans/KEYWORD-demand-admin-ranking.md."
+}

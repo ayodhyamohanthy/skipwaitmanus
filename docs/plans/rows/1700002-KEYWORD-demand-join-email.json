@@ -1,0 +1,23 @@
+{
+  "id": "KEYWORD-demand-join-email",
+  "title": "The KEYWORD-demand promise is unkept: shared/companyReferralDemand.ts:50-52 answers 'Saved. We will email you when a verified <Company> employee joins SkipWait and can see your request.' but no code reads the company_referral_demand.request rows (server/companyReferralDemandRoutes.ts:18-19,57-99) except the admin ranking, so no email is ever sent when a verified employee joins - wire the promised notice into the existing daily seeker digest sweep (server/seekerJobAlertsSweep.ts:1-13; one combined email per person per UTC day, D-060; ALERTS_DIGEST_ENABLED true) by reading the demand rows, resolving slug to company domains and whether a verified employee exists, adding one digest item/line through the existing sendTransactionalEmail and receipt/lease (no second mechanism), and make the sentence true for a wish that carries no request row (D-153), with red-first tests",
+  "row": "ROADMAP",
+  "packet": "docs/plans/KEYWORD-demand-join-email.md",
+  "tier": 2,
+  "lane": "keyword-demand-join-email",
+  "branch": "agent/queue/keyword-demand-join-email",
+  "status": "todo",
+  "syncedTo": "D-1700000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/companyReferralDemandJoin.ts",
+    "server/companyReferralDemandJoin.test.ts",
+    "server/seekerJobAlertsSweep.ts",
+    "server/seekerJobAlerts.test.ts",
+    "shared/companyReferralDemand.ts",
+    "docs/plans/KEYWORD-demand-join-email.md",
+    "docs/plans/rows/1700002-KEYWORD-demand-join-email.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main e95d853997; live API/web 04c188b2a5b568d9fbee4095b026773ad969a71b (builtAt 2026-12-30T17:10:02.512Z); code read and live probes. Evidence: shared/companyReferralDemand.ts:50-52 companyReferralDemandMessage(companyName) returns 'Saved. We will email you when a verified <Company> employee joins SkipWait and can see your request.'; server/companyReferralDemandRoutes.ts:145-153 returns it on every successful save to any signed-in caller (live probe 30 Dec 2026 ~17:03 UTC: POST /api/company-referral-demand no session -> 401 'Sign in to save this.', Cache-Control private, no-store). A save writes one operationalActivityLogs row: action company_referral_demand.request (:18), resourceType company_referral_demand (:19), resourceId the company slug, metadata JSON {source, roleUrl, companyName} (:57-81); the only reader is ranked (:83-99) for the admin route. Grep across server and shared: COMPANY_REFERRAL_DEMAND_ACTION and company_referral_demand.request occur only in that route and its test; no notification, digest or email code reads the demand rows. Join-time hooks today: notifySeekerAlertsForCompanyDomain at privateReferralRoutes.ts:1096,1105 (companyDirectory.ts:297-301 -> db.ts:878-895, in-app slot_open notices for saved job watches only) and notifyJoinCoverage at privateReferralRoutes.ts:401-408,1097,1106 (gated off by JOIN_COVERAGE_NOTICE_ENABLED=false, shared/joinCoverageNotice.ts:8, owner row JOIN-coverage-notice-release); neither reads demand rows. Existing digest path: server/seekerJobAlertsSweep.ts:1-13 one combined email per canonical person per UTC day (durable receipt/lease) for watched companies whose insider became reachable and new matching jobs; ALERTS_DIGEST_ENABLED=true (shared/seekerJobAlerts.ts:7); scheduled at scheduledJobRegistry.ts:285-288; covered by server/seekerJobAlerts.test.ts. PR #4838: the email me when a referrer joins send 'must go through the existing digest path rather than a second mechanism'. The demand row is a wish (no request row), so the live sentence and the digest line must be true for a wish (D-153). Not covered: no row, decision, packet or open PR mentions company referral demand or the join email; nearest join-notice rows are JOIN-coverage-notice-release (owner) and done ALERTS rows. Fix: new server/companyReferralDemandJoin.ts reading the demand rows, resolving slug -> company domains and whether a verified employee exists (sandbox/operator excluded, store failure never breaks the sweep); include one demand notice in the existing combined digest in seekerJobAlertsSweep.ts using its existing zero-items rule, (canonicalPersonId, utcDay) receipt/lease cap and sendTransactionalEmail with unsubscribe footer (no new scheduler/second mechanism); add the shared digest sentence beside companyReferralDemandMessage and keep promise and line agreeing for a wish with no request; red-first server/companyReferralDemandJoin.test.ts and server/seekerJobAlerts.test.ts pins; packet docs/plans/KEYWORD-demand-join-email.md."
+}
