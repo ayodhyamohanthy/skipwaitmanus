@@ -20,7 +20,7 @@ import {
   GoalNextStep,
   GoalNum,
 } from "@/components/goal";
-import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
+import { CompanyDemandLine, DemandHelpLine } from "@/components/demand/CompanyDemandLine";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
 import { useCompanyResponseSignal } from "@/lib/companyResponseSignal";
@@ -324,8 +324,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         </div>
         {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-3"><span><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">Company dashboard</Link>.</span><span aria-hidden="true" className="max-gdesk:hidden">·</span><ReferrerVerifyLink companyDomain={company.domains[0]} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">{`Work at ${company.name}? Verify your work email`}</ReferrerVerifyLink></div> : null}
 
-        {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
+        {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off.
+            EXPLORE-seo-demand-help (D-81000): the SEO document branch keeps the demand line's employee help link
+            (DemandHelpLine, same copy/link/event as CompanyDemandLine) and adds no second demand read. */}
+        {openingOnly ? null : seoDocument ? demand ? <div className="mt-6 space-y-2 text-g-meta text-g-ink-2"><p>{demand}</p><DemandHelpLine companyName={company.name} companyDomain={company.domains[0]} /></div> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} companyDomain={company.domains[0]} />}
         {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
         {/* COMPANY-reply-signal (D-556): banded, dated, shown only at 3 or more decisions. */}
