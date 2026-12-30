@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assertReadOnly, STATEMENTS } from "./funnelRead.mjs";
+import { assertReadOnly, GROUPS, STATEMENTS } from "./funnelRead.mjs";
 
 /**
  * FUNNEL-read is read-only by construction, and these are the two constructions that can be broken
@@ -16,6 +16,15 @@ describe("funnelRead (read-only, counts only)", () => {
       expect(sql.trim().slice(0, 6).toUpperCase(), label).toBe("SELECT");
       expect(writes.test(sql.replace(/'[^']*'/g, "''")), label).toBe(false);
     }
+  });
+
+  it("keeps every statement inside a named group, so a dispatch cannot choose one", () => {
+    expect(GROUPS.length).toBeGreaterThan(0);
+    for (const group of GROUPS) {
+      expect(group.name).toMatch(/^[a-z0-9-]+$/);
+      expect(group.statements.length, group.name).toBeGreaterThan(0);
+    }
+    expect(GROUPS.flatMap(group => group.statements)).toHaveLength(STATEMENTS.length);
   });
 
   it("refuses a statement that is not a read", () => {
