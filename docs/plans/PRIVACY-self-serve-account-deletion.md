@@ -1,55 +1,68 @@
 # PRIVACY-self-serve-account-deletion: the store gap and what closes it
 
-Status: gap statement and requirements only. Not built. Registered for the P0 lane, not
-for the wrapper work that found it.
+**Registration only · 28 Dec 2026 · `todo` · Tier 1 · ROADMAP.** [Decision](../decisions/D-2023.md) · `agent/queue/privacy-self-serve-account-deletion` · no dependencies. Implementation needs a separate assignment.
 
-## The gap, in one paragraph
+**Human:** A person who wants to leave opens `/settings` > Delete account and finds only a review request — its own confirmation says "This creates a review request. It does not immediately delete your account, resume, payments, or security records." (`client/src/pages/goal/settings/accountPanels.tsx:63-77`). `docs/STORE-COMPLIANCE.md:29-31` records this as failing the store self-serve deletion pass condition, live `/privacy` simultaneously promises "Export or delete your data anytime from Settings." (`client/src/pages/TrustPrivacy.tsx:20`), and the packet that names the gap (`docs/plans/PRIVACY-self-serve-account-deletion.md`) has no row or decision in the register, so no lane can pick it.
 
-Both stores require a person to be able to start deleting their own account from inside the
-app, and both check that a web path exists. Today the product offers a **review request**,
-not deletion: `/settings` > Delete account says "Ask for your account to be deleted. We
-review deletion requests rather than silently removing records that may need payment
-reconciliation or security handling", and its own confirmation says "This creates a review
-request. It does not immediately delete your account, resume, payments, or security
-records." Play accepts a request path plus a web link. Apple's 5.1.1(v) expects the app to
-let the person initiate deletion themselves, so the same path is an iOS rejection risk. The
-gap is the same for the website; the stores are what make it expensive.
+## Evidence (28 Dec 2026, origin/main `3ac172eca`; live reads and source read)
 
-## What a self-serve path needs
+- **The store bar.** `docs/STORE-COMPLIANCE.md:22-31` §2 pass condition: a signed-in person can start deletion in the app and the flow states what is deleted, what is kept and for how long; a signed-out reviewer can open a public web page that explains the same path; the store declaration names it. Its status today: "fails the self-serve part. `/settings` > Delete account creates a review request, and its own copy says it does not delete."
+- **The settings panel only files a request.** `client/src/pages/goal/settings/accountPanels.tsx:63-77` renders "Ask for your account to be deleted. We review deletion requests rather than silently removing records that may need payment reconciliation or security handling.", then an `alertdialog` "Request account deletion review?" / "This creates a review request. It does not immediately delete your account, resume, payments, or security records." with `Request review`; `requestErasure` posts `POST /api/privacy/requests/erasure` (`client/src/components/settings/settingsApi.ts:127-129`).
+- **The server only creates a review request.** `server/privateReferralRoutes.ts:954-961` calls `createPrivacyErasureRequest`, which inserts a `privacyRequests` row with `status: "requested"` (`server/db.ts:1863-1875`). Only the admin route moves it to `in_review` and runs erasure (`server/privateReferralRoutes.ts:2437-2481`); `runPrivacyErasure` refuses any request not already `in_review` (`server/privacyErasure.ts:71-98`).
+- **The erasure machinery is built and live.** `ERASURE_COMPLETION_ENABLED` is `"true"` in `wrangler.jsonc:114`; the eight audited, idempotent steps (`shared/privacyErasure.ts:21-40`; `server/privacyErasureSteps.ts:96-150`) keep ledger/payment/refund/invoice rows with only the opaque erased-person id, with no name, email or provider identity (`server/privacyErasureSteps.ts:1-9`), and refuse the founder (`:88`). The self-serve flow is a door onto this workflow, not a new deletion backend.
+- **No public deletion page exists.** Live `GET https://skipwait.me/account-deletion` returns HTTP 404 (it falls through to the site shell); `shared/publicRoutes.ts` and `client/src/App.tsx` have no account-deletion route.
+- **Live copy contradicts the flow.** `GET https://skipwait.me/privacy` serves "Export or delete your data anytime from Settings." (`TrustPrivacy.tsx:20`) beside "request account deletion review anytime from Settings" (`:73`) and "lets you request account deletion review. Requests are reviewed rather than silently deleting records that may need reconciliation or security handling." (`:77`). `/help` (`client/src/pages/goal/support/supportContent.ts:63`) and `/support` (`client/src/pages/Support.tsx:22`) repeat the review-request wording.
+- **The packet was never queued.** `docs/plans/PRIVACY-self-serve-account-deletion.md:3-4` says "Registered for the P0 lane", but no row in `docs/plans/rows/` and no `docs/decisions/D-*.md` names it on origin/main `3ac172eca`, and no open pull request's changed files touch it (checked 96 open PRs, 28 Dec 2026).
+- **Not covered by another carrier:** `PRIVACY-erasure-workflow` (D-436), `PRIVACY-erasure-decline` (D-534), `PRIVACY-erasure-recovery` (D-436/D-481), `QA-final-privacy` (D-1387) and the admin privacy-request UI cover review, decline, recovery and admin completion; none adds a self-serve door, a public deletion page, or the `/help`/`/support` wording.
 
-1. **A real confirmation step**, not a request form: the person states they want the account
-   deleted, sees exactly what will be deleted, and confirms. A typed confirmation (their
-   email or the word DELETE) is the cheap guard against a mis-tap.
-2. **What is deleted, named in the confirmation:** the account and sign-in identities, the
-   profile and resume, referral requests and their messages, saved jobs and searches, push
-   subscriptions, and any employer account the same person holds.
-3. **What is kept, and for how long, named in the same place:** records that a legal or
-   payment obligation requires (invoices and payment records for the statutory period,
-   fraud and abuse evidence, an open dispute), with the retention period and the reason.
-   Anything kept must be unlinked from the person where the law allows it.
-4. **A grace period that is stated, not implied:** either immediate deletion, or a short
-   window in which the account can be restored by signing in. Say which, in the copy.
-5. **The web link the store checks:** a public page at a stable URL (today
-   `https://skipwait.me/settings` is behind sign-in, which a store reviewer cannot reach).
-   Play's data-deletion requirement wants a link a reviewer can open; the honest shape is a
-   short public page that explains the in-app path and offers the request form for people
-   who cannot sign in.
-6. **Proof it happened:** the person gets a confirmation, and the deleted state is real
-   server-side, not a UI flag. The existing erasure chain (`PRIVACY-erasure-recovery-*`)
-   already does the server-side work; this row is the person-facing door onto it.
+## What to build (`owns`)
+
+`client/src/pages/goal/settings/accountPanels.tsx`, `client/src/components/settings/settingsApi.ts`, `client/src/pages/settingsGoal.test.tsx`, `client/src/pages/settings.accessError.test.tsx`, `client/src/pages/settings.workEmail.test.tsx`, `client/src/pages/AccountDeletion.tsx` (new), `client/src/pages/accountDeletion.test.tsx` (new), `client/src/App.tsx` (route only), `shared/publicRoutes.ts`, `shared/sitemap.ts`, `shared/privacyErasure.ts`, `functions/_middleware.ts`, `scripts/prerender-public-pages.tsx`, `server/sitemapRoutes.test.ts`, `server/privateReferralRoutes.ts`, `server/selfServeErasure.ts` (new), `server/selfServeErasure.test.ts` (new), `server/privacyErasureSteps.ts`, `server/privacyErasure.ts`, `server/privacyRoutes.test.ts`, `client/src/pages/goal/support/supportContent.ts`, `client/src/pages/goal/support/supportGoal.test.tsx`, `client/src/pages/Support.tsx`, `client/src/pages/support.promises.test.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, this packet and its row file.
+
+- **`/settings` self-serve step (`accountPanels.tsx`).** Replace the request-review copy and confirm step with a real deletion step: name what is deleted (account and sign-ins, profile and preferences, resumes/documents/exports, referral requests closed or withdrawn through the existing transitions, messages replaced, alerts/saved roles/assistant tokens/employer account) and what is kept (payment, refund and invoice records, and fraud/security records, which keep only an internal record id after identity removal — use the live erasure steps' facts, never invented claims); require typing `DELETE` **exactly** before the destructive button enables; state that deletion is immediate and cannot be undone; keep 44x44 targets, keyboard reachability, busy/offline/error states, and a plain `role="alert"` sentence on failure; on completion clear the client session and show a deleted confirmation with a link home; on a paused/failed result state why and what to do next. Do not leave any "Request review" wording or path in the account-deletion UI.
+- **Self-serve route and service.** Add a session-only `POST /api/privacy/account/delete` in `server/privateReferralRoutes.ts` and `server/selfServeErasure.ts`, using the existing `completePrivacyErasure`/`runPrivacyErasure` pipeline. A strict body `{ confirm: "DELETE" }`: unauthenticated → 401; missing/wrong confirmation → 400 and nothing changed. Before any mutation, refuse with 409 and a plain sentence (account and session untouched) when the existing erasure workflow would stop with open work: an own request an employee has claimed or accepted and not yet marked Referred, or held work that cannot be released. Otherwise move the requester's erasure request (create/reuse through `createPrivacyErasureRequest`) to `in_review` with a self-serve note/source, run the erasure, and return a strict typed result (add its schema to `shared/privacyErasure.ts`): a completed deletion returns the deleted result (the erasure's own `endAccess` already invalidates sessions); an incomplete run after steps began returns a plain failure sentence, is recorded/alerted (never silent), leaves the request `in_review` for the existing recovery/admin path, and tells the person to contact support. The founder remains refused (D-400). Existing admin review, decline, recovery, the `/api/privacy/requests/erasure` review-request route and all erasure step definitions stay unchanged.
+- **Public page `/account-deletion`.** New `client/src/pages/AccountDeletion.tsx` at `/account-deletion` (public-policy shell used by `/privacy`; no-JS readable): the in-app path (sign in → Settings → Delete account → type DELETE), what is deleted, what is kept and why, and the support email for a person who cannot sign in. Add it to `shared/publicRoutes.ts` and a snapshot to `scripts/prerender-public-pages.tsx` (D-443), and update the `/help` answer (`supportContent.ts:63`) and `/support` card (`Support.tsx:22`) to describe the self-serve path once it is live.
+- **Red-first tests.** `server/selfServeErasure.test.ts` (new): 401, 400 wrong/missing confirmation with nothing changed, 409 blocked request before any mutation with session intact, 200 completed deleting the account through the erasure pipeline once, founder refusal, repeat/completed idempotency, incomplete-result plain sentence and audit; existing `server/privacyRoutes.test.ts` review-request tests stay green. `client/src/pages/settingsGoal.test.tsx`, `settings.accessError.test.tsx`, `settings.workEmail.test.tsx`: typed confirmation disabled until exact `DELETE`; completed/error/offline states; old review wording gone. `client/src/pages/accountDeletion.test.tsx` (new): public facts, route, support path, 44px control. `supportGoal.test.tsx` and `support.promises.test.tsx`: update only expectations that pin old wording.
+- **Not in scope:** no change to the erasure step definitions, ledger/payment/refund/invoice logic, prices, money, the admin erasure workflow, schema, migration, switches, environment keys, dependencies, login rule, identity, Privacy Policy or other legal text, or ranking order. `/privacy` is owner-owned (D-434 (3)) and stays untouched here.
+
+## Owner wording (`plan §6` for the owner; not changed by this row)
+
+- `/privacy` summary bullet `TrustPrivacy.tsx:20` says "Export or delete your data anytime from Settings." — false today; after this row it should be re-read, and sections 08-09 (`:73,77`) still say "request account deletion review". These are Privacy text; list the exact replacement lines for the owner's one-line yes.
+- The retention sentence in the deletion confirmation names what is kept and for how long; confirm the approved retention period for payment/refund/invoice and fraud/security records (today the code keeps ledger/payment rows with the opaque erased id and no stated period; `server/privacyErasureSteps.ts:1-9`, `TrustPrivacy.tsx:73`). If the owner has not given a period, use the existing Privacy sentence ("kept while your account is active and as needed for fraud prevention and financial records") rather than inventing a number.
+
+## 10/10 precheck (D-437)
+
+- **Truth (D-153):** confirmation copy matches the live erasure steps and the existing Privacy facts; no "review" wording survives in the deletion UI; the public page says exactly what happens and what cannot be undone.
+- **Any entry path, device and state:** signed-in `/settings` on desktop and 390 px phone (field is 44 px+, destructive button reachable by keyboard, focus returns on close), signed-out `/account-deletion` read without JS, paused/409, failure, offline, busy and completed states all have plain words and a next step.
+- **Accessibility:** confirmation field has a persistent label and `aria-describedby`; error is `role="alert"`; destructive confirm is never enabled by a mis-tap alone.
+- **Privacy and security:** confirmation value and account email are never logged; session-only route; the erasure's existing founder refusal and audit records apply.
+- **Agent/LLM (D-443):** `/account-deletion` is real HTML with matching facts, listed in public routes and prerendered, linked from `/help` and `/support`.
+
+## Acceptance
+
+- Red-first tests above fail before and pass after; existing privacy/erasure, settings and support tests stay green; `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, focused vitest, `pnpm build` and required CI on the exact head pass (D-082).
+- The erasure step definitions, ledger/payment/refund rules, admin erasure workflow, schema, migration, switches, environment keys, dependencies, prices, money, login rule, identity, Privacy Policy/legal text and ranking order are unchanged.
+- Live check: signed-in test account deletion completes and the `/account-deletion` page is readable signed-out at 1280 and 390; `/privacy` text is unchanged until the owner's yes.
 
 ## Why it is not the wrapper's job
 
-The wrapper only opens skipwait.me. Nothing about a TWA changes the deletion path, and
-building a second deletion flow inside the wrapper would create two truths. The fix belongs
-where the account lives.
+The wrapper only opens skipwait.me. Nothing about a TWA changes the deletion path, and building a second deletion flow inside the wrapper would create two truths. The fix belongs where the account lives.
 
 ## What the stores actually check, so the acceptance is written down
 
-- **Play:** a way to request account deletion from inside the app, plus a web link, named
-  in the Data safety declaration. A request-with-review satisfies this today if the copy
-  says so and the link exists.
-- **Apple:** 5.1.1(v) requires apps that support account creation to let the user initiate
-  deletion in the app. A review queue the user cannot complete is the rejection risk. This
-  only matters if an iOS build ever exists, which Guideline 4.2 already makes unlikely for
-  a wrapper.
+- **Play:** a way to request account deletion from inside the app, plus a web link, named in the Data safety declaration. A request-with-review satisfies this today if the copy says so and the link exists; this row closes the stricter self-serve pass condition in `docs/STORE-COMPLIANCE.md` §2 and gives the web link a page that exists.
+- **Apple:** 5.1.1(v) requires apps that support account creation to let the user initiate deletion in the app. A review queue the user cannot complete is the rejection risk. This only matters if an iOS build ever exists, which Guideline 4.2 already makes unlikely for a wrapper.
+
+## Sources
+
+- Code on origin/main `3ac172eca`: `client/src/pages/goal/settings/accountPanels.tsx:63-77`; `client/src/components/settings/settingsApi.ts:127-129`; `server/privateReferralRoutes.ts:954-961,2437-2481`; `server/db.ts:1863-1875`; `server/privacyErasure.ts:71-98`; `server/privacyErasureSteps.ts:1-9,88,96-150`; `shared/privacyErasure.ts:21-40`; `wrangler.jsonc:114`; `client/src/pages/TrustPrivacy.tsx:20,73,77`; `client/src/pages/goal/support/supportContent.ts:63`; `client/src/pages/Support.tsx:22`; `docs/STORE-COMPLIANCE.md:22-31`; `docs/plans/PRIVACY-self-serve-account-deletion.md:3-4`.
+- Live reads 28 Dec 2026: `GET https://skipwait.me/privacy` contains "Export or delete your data anytime from Settings." and the review-request lines; `GET https://skipwait.me/account-deletion` answers HTTP 404.
+- Decisions: D-2023, D-436, D-481, D-400, D-153, D-443, D-437, D-434, D-200, D-085, D-515.
+
+## Status
+
+- PRIVACY-self-serve-account-deletion: built — ZCode DeepSeek · 6572 — 2026-12-28 — PR #6520 — red-first server/selfServeErasure.test.ts and settings/accountDeletion tests; 9 focused files 87/87 pass; tsc, build, token audit, migration lint and deploy triggers pass; full local suite 34,682 passed with 10 unrelated env/main failures; live check pending after merge — branch `agent/queue/privacy-self-serve-account-deletion`
+- PRIVACY-self-serve-account-deletion: landed — DeepSeek V4.1 Flash 1214 · 1214 — 2026-12-28 — status re-sync (D-942): PR #6520 merged as `e02e3b936` (in main `72aebcecb`), required checks green on head `de65e1bf8`; row status set to done. Live leg still pending deploy: live web/API `1b0c31f15` predates `e02e3b936`, so `GET https://skipwait.me/account-deletion` still answers HTTP 404 (the signed-out page and the signed-in Settings deletion flow are verified on the merged tree only); re-read `/account-deletion` at 1280 and 390 once the deploy carries `e02e3b936`.
+- PRIVACY-self-serve-account-deletion: verification re-sync (D-986) — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 99c0 — 2026-12-28 — verified PR #6520 (merge `e02e3b936`, in main) on its merged tree: `server/selfServeErasure.ts` + session-only `POST /api/privacy/account/delete` (strict `{ confirm: "DELETE" }`; 401/400/409/403/500; reuses the existing audited `completePrivacyErasure`/`runPrivacyErasure`, founder refused), typed-`DELETE` gate in `accountPanels.tsx` with no "Request review" wording, public `/account-deletion` (`AccountDeletion.tsx`, `shared/publicRoutes.ts`, `shared/sitemap.ts`, `functions/_middleware.ts`, `scripts/prerender-public-pages.tsx`, `client/src/App.tsx:366`), `/help` + `/support` copy; 13 focused test files 218/218 pass (selfServeErasure 11, privacyRoutes 8, settingsGoal 21, settings.accessError 1, settings.workEmail 4, accountDeletion 1, sitemapRoutes 17, supportGoal + support.promises + privacyErasure + privacyErasureSteps + seoRouteCoverage + goalUiCoverage 155); `pnpm build` emits `dist/public/account-deletion.html` and the JS-disabled render at 1280 and 390 shows the full page with no horizontal overflow; token audit, migration lint, deploy triggers and row canonical check pass; live `/privacy` text unchanged. Remaining live legs NOT verified, so the row stays open (todo) on the fresh carrier `agent/queue/privacy-self-serve-account-deletion-20261228` — the D-942 status re-sync PR #6567 set it done while these legs were unverified, and a merged pull request alone never marks the row done: (1) live `GET https://skipwait.me/account-deletion` still HTTP 404 at 12:55 UTC — live web/API `1b0c31f15` predates `e02e3b936` and Deploy API run 52296883390 was refused ("no commit among main's newest 25 has journey evidence"); re-read signed-out at 1280 and 390 once the deploy carries this change; (2) signed-in test-account deletion not run — it waits for the disposable test account the founder names (PRIVACY-erasure-release at owner; QA-final-privacy never erases the demo seeker), so the next session reports that leg blocked instead of rebuilding.
+
+- PRIVACY-self-serve-account-deletion: moved todo -> owner — ZCode DeepSeek · 3ce7 — 2026-12-28 — merged PR #6520 (e02e3b936) verified on main 70f17fbd0 and live web+API 5e9b158b9: focused tests 8 files 116/116 pass; live POST /api/privacy/account/delete 401 signed out; live GET /account-deletion 200 signed out at 1280x900 and 390x844 with JS on and off (DELETE steps, deleted/kept facts, support@skipwait.me, 0 overflow, 0 console errors; headless Chromium, no BrowserStack session); live /help and /support self-serve wording, /privacy unchanged; release condition: the founder names the disposable test account (PRIVACY-erasure-release), then set todo on agent/queue/privacy-self-serve-account-deletion-20261228 and run the signed-in deletion check.

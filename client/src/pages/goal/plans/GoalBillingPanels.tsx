@@ -64,7 +64,7 @@ export function PlanSection({ summary, onCancelRenewal }: { summary: CreditSumma
       </div>
       {onCancelRenewal ? (
         <div className="mt-4">
-          <button type="button" onClick={onCancelRenewal} className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Cancel renewal</button>
+          <button type="button" onClick={onCancelRenewal} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Cancel renewal</button>
         </div>
       ) : null}
     </section>

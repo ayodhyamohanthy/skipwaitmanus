@@ -21,6 +21,7 @@ import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
 import { refusedCareerHost, refusedSourceHost, type RefusedCareerHost } from "./jobSources/sourceAdmission";
+import { HOSTED_JOB_PLATFORMS } from "../shared/referralUrl";
 
 /** Jobs a public document lists; the rest are counted in `total` and flagged `truncated`. */
 export const COMPANY_SEO_JOB_LIMIT = 50;
@@ -145,6 +146,12 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
       if (!SAFE_HOST.test(host)) return [];
       return [`https://${host}/sitemap.xml`];
     }
+    // JOBS-radancy (owner, 22 Dec 2026): the token is the host, and the board is that host's own search page.
+    case "radancy": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/en/search-jobs`];
+    }
   }
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
@@ -169,11 +176,46 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 /** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
 const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+/** COMPANY-greenhouse-apply-host: Greenhouse's own board hosts - canonical, regional (`job-boards.<region>`) and embed. */
+const GREENHOUSE_BOARD_HOST = /^(?:boards|job-boards(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?)\.greenhouse\.io$/i;
+const GREENHOUSE_REGIONAL_HOST = /^job-boards\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.greenhouse\.io$/i;
+
+/** The board's token and base path on a Greenhouse board URL (`https://job-boards.greenhouse.io/<token>`). */
+function greenhouseBoardPath(board: URL): { token: string; base: string } | null {
+  if (!GREENHOUSE_BOARD_HOST.test(board.hostname)) return null;
+  const base = board.pathname.replace(/\/$/, "");
+  if (!base.startsWith("/") || base.length < 2 || base.slice(1).includes("/")) return null;
+  return { token: base.slice(1), base };
+}
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's postings apply on a regional Greenhouse host under the same
+ * `/<token>` path, or through the embed job-app path whose `for` query is the board's own token. A lookalike host,
+ * another token's path or another token's embed stays dropped: never a suffix match on an arbitrary host.
+ */
+function withinGreenhouseBoard(apply: URL, board: URL): boolean {
+  const greenhouse = greenhouseBoardPath(board);
+  if (!greenhouse) return false;
+  const onBoardPath = (pathname: string) => pathname === greenhouse.base || pathname.startsWith(`${greenhouse.base}/`);
+  if (GREENHOUSE_REGIONAL_HOST.test(apply.hostname) && onBoardPath(apply.pathname)) return true;
+  return apply.hostname === "boards.greenhouse.io"
+    && apply.pathname === "/embed/job_app"
+    && apply.searchParams.get("for") === greenhouse.token;
+}
 function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (provider === "greenhouse" && withinGreenhouseBoard(apply, board)) return true;
   if (apply.origin !== board.origin) return false;
   const base = board.pathname.replace(/\/$/, "");
   const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
   if (onBoardPath(apply.pathname)) return true;
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in its display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs). Same host, same
+  // org segment, compared case-insensitively; every other provider keeps the exact path.
+  if (provider === "ashby") {
+    const lowerPath = apply.pathname.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) return true;
+  }
   if (provider !== "workday") return false;
   // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
   const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
@@ -188,6 +230,9 @@ type RawJob = { externalId: string; title: string; locations: readonly string[];
  * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
  * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
  * a caller link: a posting on any other host is still dropped.
+ * COMPANY-greenhouse-apply-host: the same rule covers a Greenhouse board whose postings apply on the employer's own
+ * careers host (www.pinterestcareers.com). A Greenhouse host is shared by every employer, so it never counts as the
+ * employer's own host; the board-path rules accept only the board's own token there.
  */
 function payloadApplyHost(jobs: readonly RawJob[]): string | null {
   const counts = new Map<string, number>();
@@ -202,6 +247,21 @@ function payloadApplyHost(jobs: readonly RawJob[]): string | null {
     if (count > bestCount) { best = host; bestCount = count; }
   });
   return best;
+}
+
+const hostedPlatformHost = (host: string) => HOSTED_JOB_PLATFORMS.some(platform => host === platform || host.endsWith(`.${platform}`));
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's employer apply host is the host most of its payload applies
+ * on (www.pinterestcareers.com), the same D-1277 rule phenom uses. It must be a real Greenhouse board and never a
+ * shared job platform (Greenhouse's own regional hosts, Workday, etc.) - those are shared by every employer - so the
+ * board's own token path and embed rules handle them.
+ */
+function employerApplyHostFor(provider: JobCatalogProvider, jobs: readonly RawJob[], boards: readonly URL[]): string | null {
+  if (provider === "phenom") return payloadApplyHost(jobs);
+  if (provider !== "greenhouse" || !boards.some(board => GREENHOUSE_BOARD_HOST.test(board.hostname))) return null;
+  const host = payloadApplyHost(jobs);
+  return host !== null && !hostedPlatformHost(host) ? host : null;
 }
 
 function sortNewestFirst(jobs: CompanySeoJob[]): CompanySeoJob[] {
@@ -227,7 +287,7 @@ export function evidenceFromBoard(input: {
   if (!name || boardUrls.length === 0) return null;
   const boards = boardUrls.map(url => new URL(url));
   const sourceKeys = boards.map((_, index) => `${input.provider}-${index + 1}`);
-  const phenomApplyHost = input.provider === "phenom" ? payloadApplyHost(input.jobs) : null;
+  const employerApplyHost = employerApplyHostFor(input.provider, input.jobs, boards);
   const used = new Set<number>();
   const seen = new Set<string>();
   const jobs: CompanySeoJob[] = [];
@@ -236,8 +296,8 @@ export function evidenceFromBoard(input: {
     try { apply = new URL(raw.applyUrl); } catch { continue; }
     const onDomain = withinDomain(apply.hostname, input.domain);
     const boardIndex = boards.findIndex(board => withinBoard(apply, board, input.provider));
-    const onPhenomApplyHost = phenomApplyHost !== null && apply.hostname === phenomApplyHost;
-    if (!onDomain && boardIndex < 0 && !onPhenomApplyHost) continue;
+    const onEmployerApplyHost = employerApplyHost !== null && apply.hostname === employerApplyHost;
+    if (!onDomain && boardIndex < 0 && !onEmployerApplyHost) continue;
     const index = boardIndex >= 0 ? boardIndex : 0;
     const title = plain(raw.title, 300);
     if (!title) continue;

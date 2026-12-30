@@ -94,8 +94,8 @@ describe("catalog jobs goal page", () => {
     expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
-    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
-    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?)/.test(String(url)))).toBe(true);
+    // Only public reads: the results, the selected job's description and (D-9994) the listed company's detail.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?|companies\/[a-z0-9-]+$)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
@@ -293,8 +293,45 @@ describe("catalog jobs goal page", () => {
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(row));
+    // PERF-jobs-detail-rows: the rows leave the layout while the sheet is open, so the control that comes back is
+    // a fresh node with the same id - the intent is that focus returns to this row's Details button, not that the
+    // DOM node survives.
+    const returned = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    await waitFor(() => expect(document.activeElement).toBe(returned));
+    expect((document.activeElement as HTMLElement).id).toMatch(/^jobs-result-details-/);
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
+  });
+
+  it("renders no result rows behind an open phone sheet, and renders them when it closes (PERF-jobs-detail-rows)", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    expect(screen.getAllByRole("button", { name: /^Details for / }).length).toBeGreaterThan(1);
+    row.focus(); await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    // Behind a fixed inset-0 sheet nothing is visible, so nothing is built or laid out. Read the DOM, not the
+    // accessibility tree: the dialog marks everything outside it aria-hidden, so a role query cannot tell a
+    // rendered row from an unrendered one.
+    const rowsInDom = () => document.querySelectorAll('[data-testid="goal-list-row"]').length;
+    expect(rowsInDom()).toBe(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(rowsInDom()).toBeGreaterThan(1));
+  });
+
+  it("keeps the list behind a role that is not in these results, so the way out is on screen (PERF-jobs-detail-rows)", async () => {
+    desktop = false;
+    window.history.replaceState(null, "", "/jobs?job=999001");
+    const page = resultPage();
+    // Only the single-role read misses; the results page still answers, or the page never gets as far as the panel.
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => /^\/api\/jobs\/\d+$/.test(String(input))
+      ? new Response("null", { status: 404, headers: { "content-type": "application/json" } })
+      : jsonResponse(page)));
+    mount();
+    // The panel offers no way out of its own: "choose another role" only means something if the roles are there.
+    await screen.findByText("This job is not in these results. Choose another role or reset your search.");
+    expect(document.querySelectorAll('[data-testid="goal-list-row"]').length).toBeGreaterThan(1);
   });
 
   it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {

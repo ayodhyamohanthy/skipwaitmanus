@@ -49,10 +49,15 @@ describe("Zod jitless head bootstrap (PERF-zod-eval-csp-report)", () => {
   const clientRoot = path.join(__dirname, "..", "..");
   type GlobalZodConfig = { jitless?: boolean; memoizer?: Record<string, never> };
 
-  it("loads the external same-origin /zod-jitless.js in <head> before the entry module", () => {
+  it("loads the external same-origin /zod-jitless.js in <head> before the entry module, without blocking paint", () => {
     const html = fs.readFileSync(path.join(clientRoot, "index.html"), "utf8");
-    const tag = html.match(/<script\s+src="\/zod-jitless\.js"><\/script>/);
+    const tag = html.match(/<script\s+src="\/zod-jitless\.js"[^>]*><\/script>/);
     expect(tag, "client/index.html loads /zod-jitless.js").not.toBeNull();
+    // PERF-zod-jitless-blocking (29 Dec 2026): a plain classic script in <head> blocks first paint on every
+    // route. It has to be deferred - and deferred is safe for the flag, because a deferred classic script and
+    // a module script both run after parsing in document order, so this one still executes before the entry
+    // module that follows it. Both halves are asserted: deferred, and earlier in the document.
+    expect(tag![0], "/zod-jitless.js is deferred, so it never blocks first paint").toContain("defer");
     const entry = html.indexOf('<script type="module" src="/src/main.tsx"></script>');
     expect(entry, "the entry module script is in client/index.html").toBeGreaterThan(-1);
     expect(html.indexOf(tag![0])).toBeLessThan(entry);

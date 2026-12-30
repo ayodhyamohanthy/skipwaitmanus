@@ -40,7 +40,16 @@ export function documentLangFor(path: string, storeLanguage: LanguageCode): stri
  * catalogue. English stays in the HTML as the pre-hydration label; this only upgrades it.
  */
 export function skipLinkLabel(code: string): string {
-  return translate(code as LanguageCode, "shell.a11y.skipLink").text;
+  return skipLinkTranslation(code).text;
+}
+
+/**
+ * The label and whether it fell back to English. The served HTML already carries the route's own
+ * label (scripts/prerenderSeo.ts rewrites it per route); this covers a client-side move between a
+ * locale landing and an English page, where the anchor is not re-fetched.
+ */
+export function skipLinkTranslation(code: string): { text: string; fellBack: boolean } {
+  return translate(code as LanguageCode, "shell.a11y.skipLink");
 }
 
 /** The active catalogue language, and a `t()` bound to it. */
@@ -51,7 +60,13 @@ export function useT() {
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang as LanguageCode);
     const skip = document.getElementById("sw-skip-link");
-    if (skip) skip.textContent = skipLinkLabel(lang);
+    if (skip) {
+      const label = skipLinkTranslation(lang);
+      skip.textContent = label.text;
+      // Own-language rule: English words inside a Spanish or Portuguese document declare themselves.
+      if (label.fellBack && lang !== "en") skip.setAttribute("lang", "en");
+      else skip.removeAttribute("lang");
+    }
     void loadLanguageFont(code);
   }, [code]);
   return useCallback((keyPath: string, params?: TranslateParams, count?: number) => translate(code, keyPath, params, count).text, [code]);

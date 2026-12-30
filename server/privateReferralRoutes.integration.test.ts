@@ -718,3 +718,50 @@ describe("DELETE /api/documents/:attachmentId (ASK-resume-remove, D-1263)", () =
     } finally { error.mockRestore(); }
   });
 });
+
+describe("claimed review passed state (REFER-claimed-review-passed-state, D-4250)", () => {
+  function setup(options: { stillOpen?: boolean } = {}) {
+    const app = express();
+    app.use(express.json());
+    const identities = new Map([
+      ["passer", { account: { id: 2, openId: "workos-passer" }, primaryEmail: { emailAddress: "employee@acme.com", verification: { status: "verified" } } }],
+      ["other", { account: { id: 4, openId: "workos-other" }, primaryEmail: { emailAddress: "other@acme.com", verification: { status: "verified" } } }],
+    ]);
+    const getReferrerPassedRequestState = vi.fn(async (userId: number, requestId: number) =>
+      userId === 2 && requestId === 501 ? { stillOpen: options.stillOpen !== false } : undefined);
+    registerPrivateReferralRoutes(app, {
+      getBlockedReferralRequestIds: async () => new Set<number>(),
+      resolveIdentity: async req => identities.get(String(req.header("x-test-user"))),
+      // After a private pass the claimed detail no longer returns the request; the pass row is the only signal.
+      getClaimedCompanyReferralDetail: async () => undefined,
+      getReferrerPassedRequestState,
+    } as unknown as PrivateReferralRouteDeps);
+    return { app, getReferrerPassedRequestState };
+  }
+
+  it("returns the caller's own passed state, private and never the not-available error", async () => {
+    const { app } = setup();
+    const response = await request(app).get("/api/company-referrals/501").set("x-test-user", "passer");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ request: null, passedByYou: true, stillOpen: true });
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("reports a passed request that is no longer open", async () => {
+    const { app } = setup({ stillOpen: false });
+    const response = await request(app).get("/api/company-referrals/501").set("x-test-user", "passer");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ request: null, passedByYou: true, stillOpen: false });
+  });
+
+  it("keeps the 404 for another account, another request and a signed-out caller", async () => {
+    const { app, getReferrerPassedRequestState } = setup();
+    const other = await request(app).get("/api/company-referrals/501").set("x-test-user", "other");
+    expect(other.status).toBe(404);
+    expect(other.body.error).toBe("This private request is not assigned to your verified employee account");
+    expect((await request(app).get("/api/company-referrals/999").set("x-test-user", "passer")).status).toBe(404);
+    expect((await request(app).get("/api/company-referrals/501")).status).toBe(401);
+    expect(getReferrerPassedRequestState).toHaveBeenCalledWith(4, 501);
+    expect(getReferrerPassedRequestState).toHaveBeenCalledWith(2, 999);
+  });
+});

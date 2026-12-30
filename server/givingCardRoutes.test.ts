@@ -9,7 +9,7 @@ import {
   givingCardRequestPath, givingCardVanityPath, type GivingCard, type GivingCardSettings,
 } from "../shared/givingCard";
 import {
-  composeGivingCardFacts, referredRequestsForGivingCard, registerGivingCardRoutes,
+  composeGivingCardFacts, createGivingCardStore, referredRequestsForGivingCard, registerGivingCardRoutes,
   type GivingCardOutcomeRow, type GivingCardRouteDeps, type GivingCardRequestRow,
 } from "./givingCardRoutes";
 import { DESIRED_COLUMNS } from "./schemaReconcile";
@@ -284,5 +284,34 @@ describe("giving card public routes (D-557)", () => {
       interviews: { total: 1, verified: 1, reported: 0 },
       hired: { total: 1, verified: 1, reported: 0 },
     });
+  });
+});
+
+describe("giving card request store read (D-675000)", () => {
+  const storeFor = (
+    settings: GivingCardSettings,
+    resolve: (requestId: number, viewerUserId: number) => Promise<number | null> = async (requestId, viewer) => requestId === 1 && viewer === 7 ? 7 : null,
+  ) => createGivingCardStore({
+    now: () => NOW,
+    loadSettings: async () => settings,
+    loadCard: async () => CARD,
+    resolveRequestReferrer: resolve,
+  });
+
+  it("answers the beside-name card only for the viewer's own post-approval request when the referrer opted in", async () => {
+    const store = storeFor({ ...GIVING_CARD_DEFAULT_SETTINGS, enabled: true, showBesideName: true });
+    expect(await store.requestCard(1, 7)).toEqual({ card: CARD });
+    expect(await store.requestCard(1, 8)).toBeNull();
+    expect(await store.requestCard(2, 7)).toBeNull();
+  });
+
+  it("returns null when the referrer has not opted in beside the name", async () => {
+    for (const settings of [
+      { ...GIVING_CARD_DEFAULT_SETTINGS, enabled: false, showBesideName: true },
+      { ...GIVING_CARD_DEFAULT_SETTINGS, enabled: true, showBesideName: false },
+    ]) {
+      const store = storeFor(settings);
+      expect(await store.requestCard(1, 7)).toBeNull();
+    }
   });
 });

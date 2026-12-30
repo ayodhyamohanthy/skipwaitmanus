@@ -7,6 +7,10 @@
  * Fixed glossary: "referral" is always "indicação"; the brand skipwait.me is never translated.
  */
 import type { Guide } from "./guides";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../../../shared/planFamily";
+
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every free-allowance claim carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " com um cartão verificado" : "";
 
 export type PtBrGuide = Guide & { readonly lang: "pt-BR"; readonly twin: string };
 
@@ -81,7 +85,7 @@ const PT_BR_HOW_TO_ASK: PtBrGuide = {
     {
       heading: "Uma forma de pedir sem ter um contato",
       paragraphs: [
-        "No skipwait.me você pode enviar uma solicitação de indicação privada para uma vaga específica. Somente funcionários verificados daquela empresa a veem, seu nome fica oculto até que um indicador aceite, os indicadores nunca são pagos e um funcionário verificado sempre pode recusar. Você tem 3 indicações grátis por mês, e o custo aparece antes do envio. Leia o que é o skipwait.me em [O que é o skipwait.me](/what-is-skipwait).",
+        `No skipwait.me você pode enviar uma solicitação de indicação privada para uma vaga específica. Somente funcionários verificados daquela empresa a veem, seu nome fica oculto até que um indicador aceite, os indicadores nunca são pagos e um funcionário verificado sempre pode recusar. Você tem 3 indicações grátis por mês${VERIFIED_CARD}, e o custo aparece antes do envio. Leia o que é o skipwait.me em [O que é o skipwait.me](/what-is-skipwait).`,
       ],
     },
   ],
@@ -158,7 +162,7 @@ const PT_BR_CHOOSING: PtBrGuide = {
     {
       heading: "Como o skipwait.me lida com essas questões?",
       paragraphs: [
-        "No skipwait.me, o e-mail de trabalho do funcionário que indica é verificado. Seu nome e seu currículo ficam ocultos até que um indicador aceite. Os indicadores nunca são pagos. Todos os meses você tem 3 indicações grátis, e o preço aparece antes do envio. Não há garantia de indicação nem de entrevista. Anote as respostas destas quatro verificações para cada serviço, lado a lado, e experimente primeiro o que tiver as respostas mais claras.",
+        `No skipwait.me, o e-mail de trabalho do funcionário que indica é verificado. Seu nome e seu currículo ficam ocultos até que um indicador aceite. Os indicadores nunca são pagos. Todos os meses você tem 3 indicações grátis${VERIFIED_CARD}, e o preço aparece antes do envio. Não há garantia de indicação nem de entrevista. Anote as respostas destas quatro verificações para cada serviço, lado a lado, e experimente primeiro o que tiver as respostas mais claras.`,
       ],
     },
   ],

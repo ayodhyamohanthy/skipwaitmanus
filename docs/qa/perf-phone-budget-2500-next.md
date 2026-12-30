@@ -304,3 +304,61 @@ inbox 2343.4 within ms. Issue #2239 stays open; the row stays todo on the fresh 
 `agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227-20261228-20261228-20261228-20261228`;
 next cuts: explore and referrer-home.
 
+## 28 Dec 2026, round 13: route-specific shared chunks and the referrer DM-kit flag
+
+The last valid CI sample (run 52203269743) left 2 overruns: `/explore` 2659.5 ms and `/referrer-home` 2549.9 ms.
+The local production-build Slow-4G trace (390×844, 4× CPU, cache disabled, mocked instant APIs) showed two costs
+on those routes' critical path: on `/explore` 26 preloaded chunks queued on the HTTP/1.1 6-connection limit, and
+the brand fonts still downloading when React committed, so `html.sw-boot` (visibility:hidden) held the reveal until
+~2.0–2.1 s; on `/referrer-home` the route chunk statically pulled the DM-kit contracts and the QR encoder even
+though only the lazy `ReferrerDmKit` panel uses them.
+
+Changes:
+
+- **Route-specific shared chunks (`vite.config.ts` `manualChunks`).** `explore-common` gathers the modules only
+  `/explore`'s first paint needs with no other perf route (`locationSearch`, `preferredLocation`,
+  `useLocationDefault`, `locationDefault`, `explorePrefetch`, `abortSignals`, `companyDirectory`, `findModel`,
+  `useCompanySearch`, `universalSearch`, `discoveredJobs`, `discoveryHandoff`, `jobLinkHosts`, `searchRequest`,
+  `useIsDesktop`, plus `jobsResults` merged by Rollup). `search-common` gathers the hand-off modules the landing
+  already shares with `/explore` (`search`, `referralUrl`, `askPrefill`, `askPrefillTtl`, `extensionHandoff`).
+  `requests-common` holds `referralCircles`, `requestSharing`, `ownEmployer`, `askInvites`, `openAskSlots`,
+  `requestsApi`, `askView`, `threadModel` and `flags` — Rollup had merged the first three into goal-common, so every
+  route downloaded them. `referrer-common` pairs `referrerData` with `landedJourney`. `shared/alerts`,
+  `shared/clientRouteFlags` and `shared/planEntitlements` are pinned in goal-common so the entry does not pull
+  `requests-common` back into every route.
+- **Referrer DM-kit switch split.** `REFERRER_DM_KIT_ENABLED` now lives in `shared/referrerDmKitFlag.ts` (re-exported
+  unchanged from `shared/referrerDmKit.ts`); `GoalReferrerHome.tsx` imports the flag module, so the route chunk no
+  longer carries `shared/referrerDmKit.ts` and `shared/qrCode.ts` (12.4 KB source) that only the lazily loaded
+  `ReferrerDmKit` panel needs.
+
+Modulepreload graph and total JS brotli (entry + modulepreloads, built `pnpm build`):
+
+| Route | Modulepreloads before → after | JS brotli before → after |
+|---|---:|---:|
+| `/` | 22 → 18 | 208.7 → 205.7 KB |
+| `/explore` | 26 → 9 | 198.8 → 194.4 KB |
+| `/requests` | 15 → 10 | 187.7 → 186.7 KB |
+| `/referrer-home` | 9 → 8 | 187.9 → 183.4 KB |
+| `/queue` | 19 → 19 | 193.9 → 192.4 KB |
+| `/inbox` | 9 → 9 | 182.0 → 180.5 KB |
+
+Local Slow-4G mock (production build, 390×844, 4× CPU, cache disabled, mocked instant APIs; host load 34–43):
+`/referrer-home` median 2045 ms over 5 runs (2005–2100; baseline median 2250 ms, 2226–2323) and `/explore` median
+2163 ms over 5 runs (2136–2286; baseline 2052–2260 ms measured under lower host load). On both routes the reveal
+(`sw-boot` removed) now lands at the first React commit instead of waiting for the brand fonts: bootRemoved ==
+rootChild in every run (previously 100–290 ms later on `/explore`). `pnpm check`, `pnpm build`, and the focused
+suites `scripts/routePreload.test.ts`, `scripts/perfBudget.test.ts`, `scripts/prerenderOutput.test.ts`,
+`client/src/pages/explore.test.tsx`, `client/src/pages/referrerHomeGoal.test.tsx`,
+`client/src/pages/referrerHome.test.tsx`, `shared/referrerDmKit.test.ts`,
+`client/src/components/referrer-home/referrerDmKit.test.tsx`,
+`client/src/components/referrer-home/goalReferralLinkPanel.test.tsx` pass (365/365). The matching CI perf-budget
+sample on the new head and issue #2239 remain open.
+
+
+Verification re-sync (28 Dec 2026, D-986): PR #6434 merged as `53bd4be11` (in main). Its CI perf-budget sample
+(run 52237240396, artifact `perf-budget-52237240396-1-shard1`, source `0a232cddd` = merge of head `6fcc5c8ff` into
+main `9a4af6bb5`, 6/6 valid routes, 0 integrity failures, 0 overruns) meets the 2500 ms budget on all six routes:
+home 2252.6, explore 2469.1, requests 2300.0, referrer-home 2253.7, queue 2295.5, inbox 2204.2 ms. Issue #2239 is
+CLOSED (completed) with the closing evidence comment. Live site answers 200 on all six routes; live commit
+`f6ed86889` is older than the merge `53bd4be11` (live release `f6ed8688` red lights 4 holds landings, not this
+acceptance). Row marked done.

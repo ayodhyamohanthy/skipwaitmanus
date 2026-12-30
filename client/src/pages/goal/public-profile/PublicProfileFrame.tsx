@@ -10,7 +10,7 @@ export function PublicProfileFrame({ screen, right, children }: { screen: string
     <div data-skipwait-screen={screen} data-goal-page="public-profile" className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 gdesk:px-5">
-          <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center"><GoalBrandMark /></a>
+          <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex shrink-0 items-center"><GoalBrandMark /></a>
           {right}
         </div>
       </header>

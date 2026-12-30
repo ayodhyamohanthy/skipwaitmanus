@@ -282,7 +282,7 @@ describe("Goal /referrer-home", () => {
     stubHome({ verified: false });
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
     expect(screen.queryByTestId("goal-referrer-sample-rows")).toBeNull();
   });
 
@@ -314,7 +314,7 @@ describe("Goal /referrer-home", () => {
     stubHome({ verified: false });
     const { unmount } = renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
     unmount();
     stubHome({ fresh: [] });
     renderWithQuery(<ReferrerHome />);
@@ -381,6 +381,55 @@ describe("Goal /referrer-home", () => {
     expect(await screen.findByText("New referral requests are paused. Open conversations remain available.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Resume$/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT" && String(call[1]?.body).includes('"paused":false'))).toBeTruthy());
+  });
+
+  // REFER-home-paused-empty-copy (D-153): a paused first-time employee must not read that
+  // referral requests "now reach" them; the first-use body reflects the pause and keeps the profile action.
+  it("tells a paused first-time employee that new referral requests are paused", async () => {
+    stubHome({ fresh: [], neverReviewed: true, paused: true, profileHandle: "kavya-menon" });
+    renderWithQuery(<ReferrerHome />);
+    const empty = await screen.findByTestId("goal-empty-state");
+    expect(empty.textContent).toContain("Your first referral request will appear here.");
+    expect(empty.textContent).toContain("New referral requests are paused. Resume when you are ready. Open conversations remain available.");
+    expect(empty.textContent).not.toContain("now reach you privately");
+    expect(screen.getByText("New referral requests are paused. Open conversations remain available.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/p/kavya-menon");
+  });
+
+  it("replaces the paused first-use sentence with the active one after Resume succeeds", async () => {
+    const fetchMock = stubHome({ fresh: [], neverReviewed: true, paused: true });
+    renderWithQuery(<ReferrerHome />);
+    const empty = await screen.findByTestId("goal-empty-state");
+    expect(empty.textContent).toContain("New referral requests are paused. Resume when you are ready. Open conversations remain available.");
+    fireEvent.click(screen.getByRole("button", { name: /Resume$/ }));
+    await waitFor(() => expect(screen.getByTestId("goal-empty-state").textContent).toContain("Referral requests for Wipro now reach you privately. Share your profile when you are ready."));
+    expect(screen.getByTestId("goal-empty-state").textContent).not.toContain("Resume when you are ready");
+    expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT" && String(call[1]?.body).includes('"paused":false'))).toBeTruthy();
+  });
+
+  it("keeps the paused first-use sentence when Resume fails", async () => {
+    const fetchMock = stubHome({ fresh: [], neverReviewed: true, paused: true });
+    const homeImplementation = fetchMock.getMockImplementation();
+    if (!homeImplementation) throw new Error("Expected the home stub implementation.");
+    fetchMock.mockImplementation((url, init) => String(url).endsWith("/referrer-preferences") && init?.method === "PUT"
+      ? Promise.resolve({ ok: false, status: 500, json: async () => ({ error: "We could not save your referrer settings" }) })
+      : homeImplementation(url, init));
+    renderWithQuery(<ReferrerHome />);
+    const empty = await screen.findByTestId("goal-empty-state");
+    expect(empty.textContent).toContain("New referral requests are paused. Resume when you are ready. Open conversations remain available.");
+    fireEvent.click(screen.getByRole("button", { name: /Resume$/ }));
+    expect(await screen.findByText("We could not save your referrer settings")).toBeTruthy();
+    const after = screen.getByTestId("goal-empty-state");
+    expect(after.textContent).toContain("New referral requests are paused. Resume when you are ready. Open conversations remain available.");
+    expect(after.textContent).not.toContain("now reach you privately");
+  });
+
+  it("keeps pending rows visible while paused", async () => {
+    stubHome({ fresh: [ask(31, Date.now() - DAY)], paused: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("New referral requests are paused. Open conversations remain available.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /R-8F3K2/ })).toBeTruthy();
+    expect(screen.queryByTestId("goal-empty-state")).toBeNull();
   });
 
   it.each([false, null])("shows an honest empty state without samples when neverReviewed is %s", async (neverReviewed) => {
@@ -723,7 +772,30 @@ describe("Goal /referrer-home prefetched zero confirms with one fresh read (D-14
     expect(screen.getByRole("link", { name: "Share my profile" }).getAttribute("href")).toBe("/p/quiet-falcon");
     expect(screen.queryByTestId("goal-count-checking")).toBeNull();
     expect(screen.queryByTestId("goal-waiting-checking")).toBeNull();
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("0Expiring soon");
     expect(bundleReads(fetchMock)).toBe(1);
+  });
+
+  it("shows Checking… on the Expiring soon card while a prefetched empty bundle awaits its confirming read", async () => {
+    putPrefetch(bundle());
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.includes("home-bundle")) return new Promise<Response>(() => {});
+      if (path.includes("/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", openReferralsAvailable: true, referrerSearchAvailable: true });
+      if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
+      if (path.includes("/open-referrals/referrer/cards")) return ok({ companySlug: "wipro", companyName: "Wipro", cards: [], nextCursor: null });
+      if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(Date.now() - 20 * DAY), referralCapacity: 3, handle: "quiet-falcon" } });
+      if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: 0, approved: 0, introductions: 0, interviews: 0, offers: 0, repliedWithin3DaysPct: null } });
+      if (path.endsWith("/referrer/home")) return ok({ home: { capacity: { total: 3, allocated: 0, usedThisMonth: 0, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 } });
+      if (path.endsWith("/referrer-preferences")) return ok({ preferences });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Referral requests waiting")).toBeTruthy();
+    expect(screen.getByText("Referral requests waiting").parentElement?.textContent).toBe("Checking…Referral requests waiting");
+    expect(screen.getByText("Expiring soon").parentElement?.textContent).toBe("Checking…Expiring soon");
+    expect(screen.queryByText("Your first referral request will appear here.")).toBeNull();
   });
 
   it("renders a prefetched non-zero bundle as it is and starts no confirming read", async () => {

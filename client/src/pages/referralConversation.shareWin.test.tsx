@@ -58,7 +58,7 @@ describe("Seeker win card on the thread", () => {
     const writeText = clipboard();
     renderPage();
     const card = await screen.findByTestId("share-win-card");
-    expect(within(card).getByText("Your ask was accepted at Quillmint. Tell people if you want to – it is always your choice.")).toBeTruthy();
+    expect(within(card).getByText("Your referral request was accepted at Quillmint. Tell people if you want to – it is always your choice.")).toBeTruthy();
     expect(within(card).getByText("Accepted")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Copy card as text" }));
     fireEvent.click(within(card).getByRole("button", { name: "Copy for LinkedIn" }));

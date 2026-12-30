@@ -136,6 +136,16 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(blob).toContain("When is a referral request charged, and what is the refund window?");
   });
 
+  // COPY-guides-ask-words (D-10001, D-180): the guides call it a "referral request", never the retired noun "ask".
+  it("the guides call a referral request a request, never an ask", async () => {
+    const guides = await import("@/content/guides");
+    const blob = JSON.stringify(guides.GUIDES);
+    expect(blob).not.toMatch(/\b(?:whole|general|each) ask\b/i);
+    expect(blob).toContain("That is the whole referral request.");
+    expect(blob).toContain("than a general request for help finding a job");
+    expect(blob).toContain("since each referral request uses someone's goodwill");
+  });
+
   it("the guides include the calm employer-rules answer (D-323)", async () => {
     const guides = await import("@/content/guides");
     const guide = guides.guideFor("/how-employees-refer-candidates");

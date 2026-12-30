@@ -47,7 +47,7 @@ import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -80,7 +80,7 @@ export default function Ask() {
   })();
   const directoryCompany = slugCompany ?? urlCompany;
 
-  const composer = useAskComposer(directoryCompany);
+  const composer = useAskComposer(directoryCompany, { companyLookupPending: directory.isPending });
   const company = composer.discoveredCompany ? null : directoryCompany;
   // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
   const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
@@ -173,7 +173,7 @@ export default function Ask() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2">Put the link back</button></p>
+                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Put the link back</button></p>
                 )}
               </div>
             ) : null}
@@ -198,6 +198,13 @@ export default function Ask() {
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{authPending ? "The cost and your balance show once sign-in is checked." : composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
+                {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+                {composer.creditGap ? (
+                  <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+                    You have no referral to use for this request yet.{" "}
+                    <Link href={composer.creditGap.href} onClick={composer.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+                  </p>
+                ) : null}
                 {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
@@ -248,7 +255,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
   return (
     <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
       <div className="grid gap-2">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">01 · Official job posting</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">{isJobsListPreview(composer.jobLinkPreview) ? "01 · Jobs list" : "01 · Official job posting"}</p>
         <GoalField
           label={composer.linkOptional ? "Job link (optional)" : "Job link"}
           htmlFor={linkId}
@@ -284,7 +291,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           </div>
         ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">{`The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">{composer.postRules.length > 0
+            ? "The employee who posted this role sees your referral request and decides it alone, because the post has rules. If they pass, it closes with the line they give and does not open to other verified referrers at the company."
+            : `The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
         ) : null}
       </div>
 

@@ -1,0 +1,23 @@
+{
+  "id": "JOIN-coverage-notice-release",
+  "title": "The join-time seeker notice is built and off with no finishing row: PR #6451 shipped JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag(\"JOIN_COVERAGE_NOTICE_ENABLED\", false) (shared/joinCoverageNotice.ts:8) telling seekers with an open request at a company when a verified employee joins (server/privateReferralRoutes.ts:395-408,1058,1067; server/db.ts:820-830), but the key is absent from wrangler.jsonc, .env.example and src/worker.ts CONTAINER_ENV_KEYS so a flip cannot reach the container, and no row, packet or decision names the switch — owner reads the two sentences, then add the Worker passthrough, flip the switch and prove the notice on the sandbox and live (D-2700, D-481, D-865, D-1505, D-064, D-153, D-437, D-434, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOIN-coverage-notice-release.md",
+  "tier": 2,
+  "lane": "join-coverage-notice-release",
+  "branch": "agent/queue/join-coverage-notice-release",
+  "status": "owner",
+  "syncedTo": "D-2700",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "src/worker.ts",
+    "wrangler.jsonc",
+    ".env.example",
+    "server/configContract.test.ts",
+    "docs/plans/JOIN-coverage-notice-release.md",
+    "docs/plans/rows/3200-JOIN-coverage-notice-release.json",
+    "docs/plans/FINAL-open-all.md"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version list: a switched-off feature with no finishing row), 28 Dec 2026, main 06d365647. Evidence: PR #6451 (merge e2f08b198, commit a2d792e38) built the join-time notice — shared/joinCoverageNotice.ts:8 JOIN_COVERAGE_NOTICE_ENABLED = runtimeFlag(\"JOIN_COVERAGE_NOTICE_ENABLED\", false), :20-27 the copy (title/subject 'A verified employee just joined <company>', body 'Your referral request at <company> is waiting for them. Nothing has been claimed yet.'), :36-47 seekersWithOpenRequests; shared/runtimeFlag.ts:43 static VITE map entry; server/privateReferralRoutes.ts:395-408 notifyJoinCoverage gated at :396 sends one in-app notice and a best-effort email per waiting seeker with an address, called at :1058 and :1067; server/db.ts:820-830 seekersWithOpenRequestsAtCompany; server/notificationKinds.ts:2 join_coverage; server/joinCoverageNotice.test.ts 8 tests. Ships off: JOIN_COVERAGE_NOTICE_ENABLED is absent from wrangler.jsonc vars, .github/workflows/deploy-pages.yml and .env.example, and src/worker.ts:5-51 CONTAINER_ENV_KEYS forwards the sibling runtime flags (:14-16 ERASURE_COMPLETION_ENABLED, AGENT_PAYMENT_GRANTS_ENABLED, WEB_PUSH_ENABLED …) but not JOIN_COVERAGE_NOTICE_ENABLED; src/worker.ts:59-65 copies only allowlisted keys to the container, so a wrangler.jsonc flip alone leaves the server reading undefined and the default false. Red main server/configContract.test.ts fails on 06d365647 (CI run 52262183555) with 'undeclared config keys (add to .env.example): VITE_JOIN_COVERAGE_NOTICE_ENABLED'; open PRs #6498 and #6503 add the blank .env.example lines and leave wrangler.jsonc untouched (build fix, not a finishing row). Not covered (28 Dec 2026, main 06d365647; docs/plans/rows/, docs/plans/, docs/decisions/ and 120 open PRs checked): JOIN-coverage-notice appears only in D-2200.md:18 and row 2700's Not covered notes naming PR #6451; no row, packet or decision names the switch or a release row; no open PR adds one or touches the join-notice code. Release condition (owner): the owner reads the two sentences in shared/joinCoverageNotice.ts:20-27; if he asks for different words, stop and report. After his yes the row returns to todo: add \"JOIN_COVERAGE_NOTICE_ENABLED\" to CONTAINER_ENV_KEYS in src/worker.ts beside the runtime flags with a pinning test in server/configContract.test.ts; add \"JOIN_COVERAGE_NOTICE_ENABLED\": \"true\" to wrangler.jsonc vars beside :114-121 keeping the shared default false and .env.example blank; sandbox proof on D-393 (work-email verification at a company with a waiting pending request sends the seeker one in-app notice and one email with the exact sentences; no address -> in-app only; no waiting request -> nothing; joining employee excluded; fail-soft) then live readback after deploy; rollback remove the var or set false. Focused tests server/joinCoverageNotice.test.ts, shared/runtimeFlag.test.ts, server/configContract.test.ts; pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, pnpm build and required CI on the exact head. No change to the notice sentences, send path, shared/joinCoverageNotice.ts behaviour, server/privateReferralRoutes.ts, server/db.ts, server/notificationKinds.ts, another switch, .env.example values, schema, migration, dependency, price, money, login rule, identity, privacy, legal text or ranking order."
+}

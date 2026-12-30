@@ -588,7 +588,7 @@ export default function GoalSkippy() {
           <form className="mt-3 flex gap-2" onSubmit={onSubmitText}>
             <input
               aria-label={step === "job_link" ? "Job link" : "Job description"}
-              className="h-(--g-control-h) flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3"
+              className="h-(--g-control-h) flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3 max-gdesk:h-12"
               maxLength={20000}
               placeholder={step === "job_link" ? "Paste the job link…" : "Paste the job description…"}
               value={text}

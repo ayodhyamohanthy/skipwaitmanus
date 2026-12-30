@@ -14,7 +14,7 @@ import { DeferredMount } from "@/components/DeferredMount";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
-import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
+import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKitFlag";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
@@ -110,6 +110,11 @@ function RequestTitle({ item }: { item: InboxRow }) {
 
 function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: number; onRetry: () => void }) {
   const company = view.company;
+  const emptyBody = view.isNew
+    ? view.paused
+      ? "New referral requests are paused. Resume when you are ready. Open conversations remain available."
+      : `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.`
+    : "Your queue is clear for now.";
   return (
     <section aria-labelledby="referrer-requests-heading" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -130,37 +135,51 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
         // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
-          body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
+          body={emptyBody}
           action={view.isNew ? { label: "Share my profile", href: profileHref(view.profileHandle) } : undefined}
         />
       ) : (
-        <ul className="grid gap-2">
-          {view.waiting.map(item => {
-            const countdown = askCountdown(item, nowMs);
-            const files = item.attachmentCount ?? 0;
-            const companyName = company?.name ?? item.companyDomain;
-            const requestComplete = item.askStrength === "strong";
-            return (
-              <li key={item.id} className="min-w-0">
-                <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
-                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
-                  <span className="min-w-0 flex-1">
-                    <RequestTitle item={item} />
-                    <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
-                      {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
-                      {displayJobFunction(item.jobFunction) ?? companyName}
-                      {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
-                      {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
-                      {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+        <>
+          {view.waitingUnavailable ? (
+            // REFER-home-saved-read-notice (D-2300): a failed saved-ask read (scope=saved) must not hide behind the
+            // fresh rows that did load. Keep the rows and name the missing saved requests above them, with the same
+            // retry the empty-list error uses, as /inbox does for its partial failure.
+            <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-g-tile border border-g-hairline p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block text-g-label text-g-ink">Some referral requests could not load.</span>
+                <span className="block text-g-meta text-g-ink-2">Check your connection and try again.</span>
+              </span>
+              <GoalButton size="sm" variant="ghost" onClick={onRetry}>Try again</GoalButton>
+            </div>
+          ) : null}
+          <ul className="grid gap-2">
+            {view.waiting.map(item => {
+              const countdown = askCountdown(item, nowMs);
+              const files = item.attachmentCount ?? 0;
+              const companyName = company?.name ?? item.companyDomain;
+              const requestComplete = item.askStrength === "strong";
+              return (
+                <li key={item.id} className="min-w-0">
+                  <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
+                    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
+                    <span className="min-w-0 flex-1">
+                      <RequestTitle item={item} />
+                      <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
+                        {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
+                        {displayJobFunction(item.jobFunction) ?? companyName}
+                        {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
+                        {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
+                        {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
+                      </span>
                     </span>
-                  </span>
-                  {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
-                  <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
+                    <ArrowRight className="size-4 shrink-0 text-g-ink-3" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -168,20 +187,31 @@ function Waiting({ view, nowMs, onRetry }: { view: ReferrerHomeView; nowMs: numb
 
 // Goal-local re-verify sentence. The goal page keeps its own copy instead of importing the
 // kit page's formatter and regex-patching the retired noun out of it afterwards.
-function reverifyCopyGoal(company: string, daysLeft: number | null): string {
-  if (daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
+function reverifyCopyGoal(company: string, daysLeft: number | null, reverifyNow = false): string {
+  if (reverifyNow || daysLeft === null || daysLeft <= 0) return `Re-verify your ${company} email now to keep receiving referral requests.`;
   return `Re-verify your ${company} email within ${daysLeft} ${daysLeft === 1 ? "day" : "days"} to keep receiving referral requests.`;
 }
 
-function ReverifyNotice({ companyName, daysLeft }: { companyName: string; daysLeft: number | null }) {
-  const message = reverifyCopyGoal(companyName, daysLeft);
+/**
+ * REFER-home-reverify-context (D-33000): the Re-verify link carries the company the notice names and the
+ * referrer home it came from, so /verify opens with that company selected instead of the bare directory picker.
+ */
+export function reverifyHref(domain: string | null | undefined): string {
+  const company = domain?.trim();
+  return company
+    ? `/verify?company=${encodeURIComponent(company)}&returnTo=%2Freferrer-home`
+    : "/verify?returnTo=%2Freferrer-home";
+}
+
+function ReverifyNotice({ companyName, daysLeft, reverifyNow = false, domain }: { companyName: string; daysLeft: number | null; reverifyNow?: boolean; domain?: string | null }) {
+  const message = reverifyCopyGoal(companyName, daysLeft, reverifyNow);
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
       <span role="status" className="flex items-center gap-2 text-g-meta text-g-ink">
         <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
         {message}
       </span>
-      <GoalButton variant="ghost" size="sm" asChild><Link href="/verify">Re-verify</Link></GoalButton>
+      <GoalButton variant="ghost" size="sm" asChild><Link href={reverifyHref(domain)}>Re-verify</Link></GoalButton>
     </div>
   );
 }
@@ -259,6 +289,12 @@ export default function GoalReferrerHome() {
   const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
+  // HOME-unconfirmed-zero: a bundle already in hand when this page mounted was not read on this visit, whatever route it
+  // arrived by, so its zero is unconfirmed. Anything the query updates after mount is a read this page can stand behind.
+  const mountedAt = useRef(Date.now());
+  // A prefetched bundle is unconfirmed however late it lands: it was assembled before the page mounted, so D-1440's one
+  // confirming read still has to happen for it. Anything else counts once the query has updated after mount.
+  const readConfirmed = home.dataUpdatedAt > mountedAt.current && home.data?.fromPrefetch !== true;
   // D-057 (D-901): once the in-session work-email code is confirmed, re-read the home now this session passes the gate.
   useEffect(() => {
     if (referrerAccess.status === "verified" && home.data?.access.codeRequired) void home.refetch();
@@ -270,13 +306,13 @@ export default function GoalReferrerHome() {
   const prefetchConfirmAttempted = useRef<ReferrerHomeData | null>(null);
   useEffect(() => {
     const data = home.data;
-    if (!data || data.fromPrefetch !== true || home.isFetching || data.access.codeRequired) return;
+    if (!data || readConfirmed || home.isFetching || data.access.codeRequired) return;
     if (prefetchConfirmAttempted.current === data) return;
-    const view = deriveReferrerHome(data, Date.now());
+    const view = deriveReferrerHome(data, Date.now(), { confirmed: readConfirmed });
     if (!view.verified || view.waitingUnavailable || view.waiting.length > 0 || view.waitingConfirmed) return;
     prefetchConfirmAttempted.current = data;
     void home.refetch();
-  }, [home.data, home.isFetching, home.refetch]);
+  }, [home.data, home.isFetching, home.refetch, readConfirmed]);
   const pause = useMutation({
     mutationFn: (paused: boolean) => saveReferrerPreferences(fetchToken, { paused }),
     onSuccess: preferences => queryClient.setQueryData<ReferrerHomeData>(queryKey, current => (current ? { ...current, preferences } : current)),
@@ -296,8 +332,11 @@ export default function GoalReferrerHome() {
   }
 
   const nowMs = Date.now();
-  const view = home.data ? deriveReferrerHome(home.data, nowMs) : null;
+  const view = home.data ? deriveReferrerHome(home.data, nowMs, { confirmed: readConfirmed }) : null;
   const company = view?.company ?? null;
+  // REFER-home-expiring-soon-truth: one shared truth state for both head-count cards, so a failed or unconfirmed
+  // waiting read never leaves "Expiring soon" printing a number beside the waiting card's dash or "Checking…".
+  const waitingCountState = view === null ? undefined : view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking";
   // D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; never the
   // load error and its retry that can never pass the session gate.
   const stepUpAccess = referrerAccess.status === "code_required"
@@ -341,10 +380,10 @@ export default function GoalReferrerHome() {
         ) : !view || !view.verified ? (
           <>
             <GoalNextStep reason="Verify your work email to review referral requests from your company.">
-              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify work email</Link></GoalButton>
+              <GoalButton variant="primary" touch="large" asChild><Link href="/verify?returnTo=%2Freferrer-home">Verify work email</Link></GoalButton>
             </GoalNextStep>
             <GoalEmptyState className="mt-3" title="Verify a work email to begin." body="A one-time work-email code confirms your company. Your identity stays hidden until you accept a referral request." />
-            <GoalButton className="mt-2" variant="ghost" asChild><Link href="/verify">Become a referrer</Link></GoalButton>
+            <GoalButton className="mt-2" variant="ghost" asChild><Link href="/verify?returnTo=%2Freferrer-home">Become a referrer</Link></GoalButton>
           </>
         ) : (
           <>
@@ -356,7 +395,7 @@ export default function GoalReferrerHome() {
               )}
             </GoalNextStep>
 
-            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} /> : null}
+            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} reverifyNow={view.reverifyNow} domain={home.data?.access.domain} /> : null}
             {view.paused ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
                 <p role="status" className="flex items-center gap-2 text-g-meta text-g-ink"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-g-amber" />New referral requests are paused. Open conversations remain available.</p>
@@ -371,10 +410,10 @@ export default function GoalReferrerHome() {
               <CountCard
                 label="Referral requests waiting"
                 value={view.waiting.length}
-                state={view.waitingUnavailable ? "unavailable" : view.waitingConfirmed ? "number" : "checking"}
+                state={waitingCountState}
                 icon={<Inbox className="size-4" aria-hidden="true" />}
               />
-              <CountCard label="Expiring soon" value={view.expiringSoon} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
+              <CountCard label="Expiring soon" value={view.expiringSoon} state={waitingCountState} icon={<CalendarClock className="size-4" aria-hidden="true" />} />
               <section className="rounded-g-tile border border-g-hairline p-4">
                 {view.left === null || view.capacity === null ? (
                   <GoalErrorState

@@ -333,3 +333,11 @@ describe("list_my_requests reviewState for grants (D-1157)", () => {
     expect(shapeRequest({ id: 1, reviewState: "bogus" })).not.toHaveProperty("reviewState");
   });
 });
+
+describe("COPY-server-ask-words (D-32000): MCP tool descriptions use referral-request wording", () => {
+  it("describes list_my_resumes and propose_ask without the noun ask", () => {
+    const byName = Object.fromEntries(MCP_TOOLS.map(tool => [tool.name, tool.description]));
+    expect(byName.list_my_resumes).toBe("List the signed-in member's own uploaded resume documents (ids and file names only) that can be attached to a referral request. Read-only.");
+    expect(byName.propose_ask).toBe("Propose a referral request for the member. This does NOT send anything and spends nothing: it creates a pending approval the member must approve in skipwait.me, where the exact credit cost is shown. The member's approval is the only thing that sends it. You do not choose a referrer.");
+  });
+});

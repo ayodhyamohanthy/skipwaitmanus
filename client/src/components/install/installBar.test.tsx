@@ -8,6 +8,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallBar, MOBILE_INSTALL_BAR } from "./InstallBar";
+import { INSTALL_COPY, type InstallCopy } from "./installCopy";
 import { InstallPrompt } from "./InstallPrompt";
 import { useInstallMenuItem } from "./InstallMenuOffer";
 import { GoalMoreMenu } from "@/components/goal/GoalMoreMenu";
@@ -478,5 +479,18 @@ describe("install bar over the phone bottom navigation (owner, 21 Dec 2026)", ()
     expect(region?.getAttribute("aria-label")).toBe(BAR_NAME);
     // The short copy is what the bar renders; the full sentence stays the accessible name above.
     expect(region?.querySelector("p")?.textContent).toBe("Save to home screen");
+  });
+});
+
+// I18N-install-locale: the home-screen offer shows on /es and /pt-br too, and every one of its words
+// was an English module constant. This pins the two localised sets to the English one, so a string
+// added later cannot be left English-only without this failing.
+describe("install copy in the localised languages", () => {
+  it("carries every English string in Spanish and Portuguese", () => {
+    const keys = Object.keys(INSTALL_COPY.en) as (keyof InstallCopy)[];
+    for (const locale of ["es", "pt-BR"] as const) {
+      for (const key of keys) expect(INSTALL_COPY[locale][key], `${locale}.${key}`).toBeTruthy();
+      for (const key of keys) expect(INSTALL_COPY[locale][key], `${locale}.${key}`).not.toBe(INSTALL_COPY.en[key]);
+    }
   });
 });

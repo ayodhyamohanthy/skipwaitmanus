@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { GoalButton, GoalNum, GoalSearchInput, GoalTextInput } from "@/components/goal";
 import {
   JOBS_RESULTS_MAX_COMPANIES,
@@ -11,6 +10,22 @@ import {
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
+
+// PERF-jobs-filters-sheet: the mobile sheet's Radix dialog is its own module, imported when the
+// Filters button is tapped, so the catalogue's first-load graph no longer carries Radix.
+const JobsFiltersSheet = lazy(() => import("./JobsFiltersSheet").then(module => ({ default: module.JobsFiltersSheet })));
+
+/** The tap's immediate answer while the sheet module loads; no dialog role, so focus stays on the button. */
+function FiltersSheetLoading() {
+  return (
+    <div aria-busy="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink">
+      <header className="shrink-0 border-b border-g-hairline px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <p className="text-g-heading">Filter jobs</p>
+        <p className="mt-1 text-g-meta text-g-ink-2">Loading filters…</p>
+      </header>
+    </div>
+  );
+}
 
 export const WORK_MODE_LABELS = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote", unknown: "Work mode not specified" } as const;
 export const EMPLOYMENT_TYPE_LABELS = { full_time: "Full-time", part_time: "Part-time", contract: "Contract", temporary: "Temporary", internship: "Internship" } as const;
@@ -200,6 +215,7 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
 }) {
   const [query, setQuery] = useState(filters.q);
   const [open, setOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { setQuery(filters.q); }, [filters.q]);
   const update = (key: "location" | "workMode" | "level" | "function" | "posted" | "employmentType" | "industry" | "sort", value: string) => {
     // Native selects carry strings; the shared URL boundary validates/narrows every value.
@@ -274,26 +290,24 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
           <GoalButton className="min-h-11" onClick={reset}>Reset filters</GoalButton>
           <GoalButton className="min-h-11" onClick={onPaste}>Paste a job link</GoalButton>
         </div>
-      </div> : <Dialog.Root open={open} onOpenChange={setOpen}>
+      </div> : <>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-          <Dialog.Trigger asChild><GoalButton variant="outline" touch="large">Filters{activeCount ? <GoalNum>{activeCount}</GoalNum> : null}</GoalButton></Dialog.Trigger>
+          <GoalButton ref={filtersButton} variant="outline" touch="large" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>Filters{activeCount ? <GoalNum>{activeCount}</GoalNum> : null}</GoalButton>
           <GoalButton touch="large" onClick={onPaste}>Paste a job link</GoalButton>
         </div>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-g-scrim" />
-          <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink motion-reduce:animate-none">
-            <header className="shrink-0 border-b border-g-hairline px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
-              <Dialog.Title className="text-g-heading">Filter jobs</Dialog.Title>
-              <Dialog.Description className="mt-1 text-g-meta text-g-ink-2">Changes update your results immediately.</Dialog.Description>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{fields}{countHelp}</div>
-            <footer className="flex shrink-0 flex-wrap justify-between gap-2 border-t border-g-hairline px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <GoalButton touch="large" onClick={reset}>Reset filters</GoalButton>
-              <Dialog.Close asChild><GoalButton variant="outline" touch="large">Close filters</GoalButton></Dialog.Close>
-            </footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>}
+        {open ? <Suspense fallback={<FiltersSheetLoading />}>
+          <JobsFiltersSheet
+            open
+            onOpenChange={setOpen}
+            returnFocusTo={filtersButton}
+            title="Filter jobs"
+            description="Changes update your results immediately."
+            footer={<GoalButton touch="large" onClick={reset}>Reset filters</GoalButton>}
+          >
+            {fields}{countHelp}
+          </JobsFiltersSheet>
+        </Suspense> : null}
+      </>}
     </div>
   );
 }

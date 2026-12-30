@@ -23,6 +23,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
@@ -127,6 +128,7 @@ export type PublicPage = {
 export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/terms", load: () => import("../client/src/pages/Terms") },
   { route: "/privacy", load: () => import("../client/src/pages/TrustPrivacy") },
+  { route: "/account-deletion", load: () => import("../client/src/pages/AccountDeletion") },
   { route: "/refunds", load: () => import("../client/src/pages/RefundPolicy") },
   { route: "/cancellations", load: () => import("../client/src/pages/CancellationPolicy") },
   { route: "/shipping", load: () => import("../client/src/pages/ShippingPolicy") },
@@ -259,7 +261,12 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .filter(item => item.hreflang !== "x-default" && item.path !== ssrPath)
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
-  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
+  // I18N-crawler-nav-own-language: this block is English in every locale and stays English on purpose.
+  // Its links go to English pages (policies, guides, company pages), so a Spanish label would promise a
+  // Spanish page and deliver an English one - worse than announcing it honestly. What it must not do is
+  // inherit the document's language: on /es and /pt-br that made a screen reader read ~45 English link
+  // labels with Spanish phonetics. lang="en" on the block is the own-language rule, not a missing translation.
+  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only" lang="en"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only" lang="en">${homeLinks(policyLinks)}</div>`;
   const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
@@ -363,7 +370,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/plans",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="plans"><h1>Plans and credits.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. More credits are sold on the credits page, and a credit you buy never expires. ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/premium">Buy credits</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`
-        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
+        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}; no carry-forward, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
     },
     {
       route: "/referrer",
@@ -373,7 +380,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/employer",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP} and can add more referral requests with a plan, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`
-        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get 3 free referrals every month, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
+        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP}, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
     },
     {
       // QUALITY-public-agent-read (D-528, D-443): the goal /help page's own
@@ -479,7 +486,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/company/claim",
-      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral requests for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: referral requests answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered referral requests qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       route: "/circles",
@@ -497,7 +504,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     // below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/requests",
-      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referral requests answered.</h1><p>Where each request stands and what happens next.</p><p>Pending, shortlisted, referred and closed requests stay in one place.</p></main>`,
+      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referrals answered.</h1><p>Where each referral stands and what happens next.</p><p>Pending, shortlisted, referred and closed referrals stay in one place.</p></main>`,
     },
     {
       route: "/billing",
@@ -558,7 +565,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/onboarding",
-      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your referral request), show your work and say where you can work.</p></main>`,
     },
     {
       route: "/profile",

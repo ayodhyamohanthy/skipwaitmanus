@@ -38,7 +38,7 @@ function SignedOutPanel({ mode }: { mode: Mode }) {
       <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{mode === "request" ? "It does not create a referral request." : "They choose whether to verify and help."}</p>
       <div className="mt-5">
         {mode === "request"
-          ? <SignInButton className="inline-flex h-(--g-control-h) items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
+          ? <SignInButton className="inline-flex h-(--g-control-h) max-gdesk:min-h-11 items-center justify-center gap-2 rounded-g-control bg-g-ink px-[14px] text-g-label text-white">Sign in</SignInButton>
           : <GoalButton variant="primary" asChild><Link href={referDoorHref("/invite?mode=invite")}>Sign in with work email</Link></GoalButton>}
       </div>
       <p className="sr-only">{copy.goal}</p>
@@ -90,7 +90,7 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
           <datalist id="goal-launch-companies">{companies.map(item => <option key={item.slug} value={item.name} />)}</datalist>
         </GoalField>
         <GoalField label="Work function" htmlFor="goal-invite-function">
-          <select id="goal-invite-function" aria-label="Work function" value={jobFunction ?? ""} onChange={event => { setJobFunction(parseJobFunction(event.target.value)); if (request.isError) request.reset(); }} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-white px-3 text-g-body text-g-ink outline-none focus:border-g-ink">
+          <select id="goal-invite-function" aria-label="Work function" value={jobFunction ?? ""} onChange={event => { setJobFunction(parseJobFunction(event.target.value)); if (request.isError) request.reset(); }} className="h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-white px-3 text-g-body text-g-ink outline-none focus:border-g-ink max-gdesk:h-12">
             <option value="">Choose a function</option>
             {JOB_FUNCTIONS.map(item => <option key={item} value={item}>{item}</option>)}
           </select>
@@ -108,12 +108,14 @@ function RequestPanel({ fetchToken, onOtherPath }: { fetchToken: TokenSource; on
 function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: string | null }) {
   const invite = useQuery({ queryKey: ["personal-invite", userId], queryFn: () => fetchPersonalInviteCode(fetchToken), retry: 1, refetchOnWindowFocus: false });
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   // FIRSTVISIT-invite-links (D-561): every signed-in account gets an attributed link; never
   // fall back to the generic /verify with no invite code.
   const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : "";
+  useEffect(() => { setCopyFailed(false); }, [link]);
   const flash = () => { setCopied(true); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1500); };
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const shareOrCopy = async () => {
@@ -122,8 +124,15 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
       try { await navigator.share({ title: "Join me on skipwait.me", text: SHARE_TEXT, url: link }); } catch { /* share sheet dismissed */ }
       return;
     }
-    try { await navigator.clipboard.writeText(link); } catch { /* clipboard unavailable: the link stays visible to copy by hand */ }
-    flash();
+    try {
+      if (typeof navigator.clipboard?.writeText !== "function") throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(link);
+      setCopyFailed(false);
+      flash();
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
   };
 
   return (
@@ -142,6 +151,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
             <GoalButton variant="ghost" size="xs" className="max-gdesk:min-w-11" aria-label={canShare ? "Share invitation link" : "Copy invitation link"} onClick={() => { void shareOrCopy(); }}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : canShare ? <Share2 className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}</GoalButton>
           </div>
           {copied ? <p role="status" className="text-g-meta text-g-ink-3">Copied</p> : null}
+          {copyFailed ? <p role="status" className="text-g-meta text-g-ink-3">Copy isn’t available here. Select the link above and copy it.</p> : null}
           <div><GoalButton variant="primary" asChild leadingIcon={Mail}><a href={`mailto:?subject=${encodeURIComponent("Private referrals at your company")}&body=${encodeURIComponent(`${SHARE_TEXT} ${link}`)}`}>Email invite</a></GoalButton></div>
         </div>
       )}

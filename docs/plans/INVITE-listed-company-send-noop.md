@@ -57,4 +57,4 @@
 
 ## Status
 
-- INVITE-listed-company-send-noop: in progress — ZCode DeepSeek V4.1 Flash · f775 — 2026-12-28 — branch agent/queue/invite-listed-company-send-noop
+- INVITE-listed-company-send-noop: done — ZCode · e1ad — 2026-12-28 — fix landed in PR #6354 as f4966c586 (main c9e581c35): `GoalInvite.tsx` listed-company tap alert + red-first test; focused `goalInvite.test.tsx` 18/18 green on c9e581c35; fixture probe (vite dev, mocked APIs, signed-in seeker) at 390x844 and 1280x900 on `/invite` with `wipro` typed: no alert before the tap, clicking Send shows “Wipro already has a door on skipwait.me. Use “Open it” above to go to its page.”, 0 POSTs to `/api/company-suggestions`, alert clears on typing `Acme Labs`, no sideways overflow; live readback UNVERIFIED live — live web and API measured at f6ed8688, which does not contain f4966c586, while main is c9e581c35 and the deploy pipeline lags behind main; no rebuild.

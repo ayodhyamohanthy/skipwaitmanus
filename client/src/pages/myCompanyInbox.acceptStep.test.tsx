@@ -35,6 +35,8 @@ const answer = (payload: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, j
 
 function stubFetch({ holdPreview = false }: { holdPreview?: boolean } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/pre-accept-question")) return answer({ state: "unavailable" });
+    if (url.includes("/claim") && init?.method === "POST") return answer({ requestId: url.includes("/42/") ? 42 : 41, claimed: true, replayed: false });
     if (url.includes("/one-click-review") && init?.method === "POST") return answer({ status: "approved", vouchBasis: JSON.parse(String(init.body)).vouchBasis ?? null, replayed: false });
     if (url.includes("/preview")) return holdPreview ? new Promise(() => {}) : answer({ request: previewOf(url.includes("/42/") ? 42 : 41) });
     if (url.includes("/inbox?scope=new")) return answer({ requests: [first, second] });
@@ -229,5 +231,61 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(row?.className).toContain("pb-[var(--sw-consent-height,0px)]");
     expect(row?.className).toContain("scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
     expect(row && within(row).getByRole("button", { name: /Pass privately/ })).toBeTruthy();
+  });
+});
+
+// REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while the viewer
+// holds a current claim event, and no live surface wrote one. Opening a pending request on the queue claims it once
+// (the idempotent claim:<userId> operation), then remounts the panel so it reads can_ask; a refusal stays honest.
+describe("opening a pending request claims it for review (REFER-clarify-claim-event)", () => {
+  const deadline = new Date(Date.now() + 60 * 60_000).toISOString();
+  const claimPosts = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url, init]) => String(url).includes("/claim") && (init as RequestInit | undefined)?.method === "POST");
+
+  function stubClarifyFetch({ refuseClaim = false } = {}) {
+    let claimed = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/pre-accept-question") && init?.method !== "POST") return answer(claimed ? { state: "can_ask", claimEventId: 77, replyDeadlineAt: deadline } : { state: "unavailable" });
+      if (url.includes("/claim") && init?.method === "POST") {
+        if (refuseClaim) return { ok: false, status: 409, json: async () => ({ error: "You can hold 5 asks at once. Accept or pass one of them first." }) };
+        claimed = true;
+        return answer({ requestId: url.includes("/42/") ? 42 : 41, claimed: true, replayed: false });
+      }
+      if (url.includes("/preview")) return answer({ request: previewOf(url.includes("/42/") ? 42 : 41) });
+      if (url.includes("/inbox?scope=new")) return answer({ requests: [first, second] });
+      if (url.includes("/inbox?scope=saved")) return answer({ requests: [] });
+      if (url.includes("/api/referrer/home")) return answer({ home: { routing: { state: "active" } } });
+      if (url.includes("/api/referrer-preferences")) return answer({ preferences: { notifyNewAsk: false } });
+      return answer({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyCompanyInbox /></QueryClientProvider>);
+
+  it("selecting a pending request posts the claim once and the released panel then offers the anonymous question", async () => {
+    const fetchMock = stubClarifyFetch();
+    mount();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Product Designer/ }))[0]);
+    const ask = await screen.findByRole("button", { name: "Ask one anonymous question" });
+    expect(claimPosts(fetchMock)).toHaveLength(1);
+    expect(String(claimPosts(fetchMock)[0]?.[0])).toBe("/api/company-referrals/41/claim");
+    expect(claimPosts(fetchMock)[0]?.[1]).toMatchObject({ method: "POST" });
+    // Opening the composer and re-rendering the same review posts no second claim.
+    fireEvent.click(ask);
+    expect(await screen.findByLabelText("Your question")).toBeTruthy();
+    expect(claimPosts(fetchMock)).toHaveLength(1);
+  });
+
+  it("a refused claim shows its existing message and the request stays readable and decidable", async () => {
+    const fetchMock = stubClarifyFetch({ refuseClaim: true });
+    mount();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Product Designer/ }))[0]);
+    expect(await screen.findByText("You can hold 5 asks at once. Accept or pass one of them first.")).toBeTruthy();
+    await waitFor(() => expect(document.body.textContent).toContain("I led Quillmint-scale product launches"));
+    expect(screen.queryByRole("button", { name: "Ask one anonymous question" })).toBeNull();
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    await waitFor(() => expect(opener.getAttribute("aria-disabled")).not.toBe("true"));
+    expect(claimPosts(fetchMock)).toHaveLength(1);
   });
 });

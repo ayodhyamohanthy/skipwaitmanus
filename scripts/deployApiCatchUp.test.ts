@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
-import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-api-catch-up (D-541): a Deploy API run refused while main CI was cancelled or red ships by
 // itself once a later main CI is green, never over a rollback or a real deploy failure.
@@ -12,6 +12,8 @@ const CATCH_UP = workflowText("deploy-api-catch-up.yml");
 
 const LIVE = "a".repeat(40);
 const HEAD = "b".repeat(40);
+// The web's own push paths, read from deploy-pages.yml the same way the decision reads them.
+const WEB = webPathsOf(workflowText("deploy-pages.yml"));
 const base = {
   ciConclusion: "success",
   ciEvent: "push",
@@ -21,6 +23,7 @@ const base = {
   liveSha: LIVE,
   liveIsAncestor: true,
   changedFiles: ["docs/DEPLOY.md", "server/db.ts"],
+  webPaths: WEB,
   paths: apiPathsOf(readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8")),
   rollback: "none",
   activeDeploy: false,
@@ -102,8 +105,28 @@ describe("the owed-deploy decision", () => {
   it("skips with a warning when the live commit is not an ancestor of the head", () => {
     expect(decideApiCatchUp({ ...base, liveIsAncestor: false })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/not an ancestor/) });
   });
-  it("skips when nothing on an API path changed since the live commit", () => {
-    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  it("skips when nothing on an API path or a web path changed since the live commit", () => {
+    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  });
+  // DEPLOY-client-only-merge (29 Dec 2026, owner): the web deploys the commit the live API runs, so a merge that
+  // touches only client paths has no route to the live site unless the API deploy carries it.
+  it("deploys for a client-only change, because the web cannot ship it otherwise", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.notice).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change, but 1 web-path file\(s\) changed, e\.g\. client\/src\/App\.tsx/);
+    expect(decision.reason).toMatch(/client-only merge/);
+  });
+  it("does not deploy for a change on neither path, even with the API behind", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "docs/plans/ROW.json"] });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change/);
+  });
+  it("still treats an API-path change as the primary reason when both paths changed", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["server/db.ts", "client/src/App.tsx"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.reason).toMatch(/1 API-path file\(s\) changed, e\.g\. server\/db\.ts/);
+    expect(decision.reason).not.toMatch(/client-only merge/);
   });
   it("skips with a warning while a rollback is in force or under way", () => {
     expect(decideApiCatchUp({ ...base, rollback: "in-force" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/rollback is in force/) });
@@ -266,8 +289,31 @@ describe("the catch-up workflow", () => {
     const catchUp = workflowText("deploy-api-catch-up.yml");
     expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
     const reconcile = workflowText("deploy-reconcile.yml");
-    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    // DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so a reconcile that waited only for a CI
+    // completion never heard about the thing that moves the API. On 29 Dec 2026 the API shipped 506311f1c at 00:04Z
+    // and the web stayed on 3f6b3cc5c until a person dispatched it. Reconcile now also fires on a completed Deploy API
+    // run - and it still decides first: the dispatch is gated on the queue guard and the failure bound, never
+    // unconditional, which is what this assertion is about.
+    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI", "Deploy API \(Cloudflare Containers\)"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
   });
+  // DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): a workflow_run caused by the Actions bot's own token raises
+  // no run, so a reconcile that listens for a completed Deploy API run never hears the deploys this repo starts
+  // itself. The deploy has to raise it, and only after it has shipped a runtime change.
+  it("raises the reconcile itself once it has shipped a runtime deploy", () => {
+    const lines = API.split("\n");
+    const marker = lines.findIndex(l => /- name: Update deployed runtime marker/.test(l));
+    const raise = lines.findIndex(l => /- name: Raise the reconcile so the web follows this deploy/.test(l));
+    expect(marker).toBeGreaterThan(-1);
+    expect(raise).toBeGreaterThan(marker);
+    const step = lines.slice(raise, raise + 6).join("\n");
+    expect(step).toContain("if: steps.changes.outputs.classification == 'runtime'");
+    expect(step).toContain("run: gh workflow run deploy-reconcile.yml --ref main");
+    // One dispatch, and it is this one: a second would double every deploy's runner spend.
+    expect(lines.filter(l => /gh workflow run deploy-reconcile\.yml/.test(l))).toEqual([
+      "        run: gh workflow run deploy-reconcile.yml --ref main",
+    ]);
+  });
+
   it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
     // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
     // deploy-api.yml; the assertion script the deploy job runs must match the workflow it guards, or every

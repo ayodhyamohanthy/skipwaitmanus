@@ -150,6 +150,14 @@ describe("goal /messages: inbox", () => {
     expect(screen.queryByRole("link", { name: /Find referrers/ })).toBeNull();
   });
 
+  it("gives the My requests link a 44px phone hit area (D-9980)", async () => {
+    render(<Messages />);
+    await screen.findAllByTestId("goal-chat-row");
+    const link = within(screen.getByRole("main")).getByRole("link", { name: "My requests" });
+    expect(link.getAttribute("href")).toBe("/requests");
+    expect(link.className).toMatch(/\bg-hit\b/);
+  });
+
   it("shows loading while the chats are on their way", async () => {
     let release: () => void = () => {};
     server.listReply = () => new Promise(resolve => { release = () => resolve({ status: 200, body: { threads: server.threads } }); });

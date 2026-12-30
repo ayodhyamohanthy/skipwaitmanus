@@ -13,7 +13,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
-import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerInboxCount, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
@@ -86,7 +86,7 @@ function StepProgress({ current }: { current: number }) {
   );
 }
 
-function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSaved, online }: { initial: ReferrerPreferences; companyName: string; profileHandle: string | null; fetchToken: TokenSource; onSaved: () => void; online: boolean }) {
+function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSaved, online, waitingCount }: { initial: ReferrerPreferences; companyName: string; profileHandle: string | null; fetchToken: TokenSource; onSaved: () => void; online: boolean; waitingCount: number }) {
   const [step, setStep] = useState(() => hasReferrerPreferences(initial) ? 3 : 0);
   const [areas, setAreas] = useState<string[]>(initial.preferAreas);
   const [levels, setLevels] = useState<string[]>(initial.preferLevels);
@@ -103,11 +103,29 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
     "Choose whether to receive emails when new referral requests arrive.",
     "Your preferences are saved. You can update them whenever you need.",
   ][step];
+  // REFER-verify-waiting-requests (D-9999): a newly verified referrer is told, in the same breath,
+  // that verification has already put their company's waiting requests in their queue (48-hour
+  // decision clock, D-038-A). Only a real count from their own inbox is shown; loading, zero or a
+  // failed read keeps today's wizard and its "Go to referrer home" primary exactly as they are.
+  const waiting = Math.max(0, waitingCount);
+  const waitingLine = waiting === 0
+    ? null
+    : `${waiting === 1 ? "1 referral request is waiting for your review" : `${waiting} referral requests are waiting for your review`} at ${companyName}.`;
+  const reviewLabel = waiting === 1 ? "Review the request" : `Review ${waiting} requests`;
+  // With a request waiting, the review link is the screen's one black commit; the wizard's own
+  // steps stay reachable as secondary outline actions.
+  const wizardPrimary = waiting > 0 ? "outline" : "primary";
 
   return (
     <div className="max-w-[760px]">
       <StepProgress current={step} />
-      <GoalNextStep reason={stepReason}>
+      <GoalNextStep reason={waitingLine ?? stepReason}>
+        {waiting > 0 && step !== 3 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <GoalButton variant="primary" touch="large" asChild><Link href="/queue">{reviewLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+            <p className="text-g-meta text-g-ink-2">Or finish setting your preferences below first.</p>
+          </div>
+        ) : null}
         {step === 0 ? (
           <section className="mt-3">
             <h3 className="text-g-heading text-g-ink">Which roles can you judge?</h3>
@@ -117,7 +135,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
               <ChipGroup label="Levels" options={JOB_LEVELS} selected={levels} onToggle={value => setLevels(current => toggleItem(current, value))} />
             </div>
             <footer className="mt-6 flex justify-end">
-              <GoalButton variant="primary" touch="large" disabledReason={areas.length === 0 ? "Pick at least one area" : undefined} onClick={() => setStep(1)}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
+              <GoalButton variant={wizardPrimary} touch="large" disabledReason={areas.length === 0 ? "Pick at least one area" : undefined} onClick={() => setStep(1)}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
             </footer>
           </section>
         ) : null}
@@ -132,7 +150,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             <p className="mt-4 rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink-2">When paused, you will not receive new referral-request emails.</p>
             <footer className="mt-6 flex justify-between">
               <GoalButton variant="ghost" onClick={() => setStep(0)}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
-              <GoalButton variant="primary" touch="large" onClick={() => setStep(2)}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
+              <GoalButton variant={wizardPrimary} touch="large" onClick={() => setStep(2)}>Continue<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
             </footer>
           </section>
         ) : null}
@@ -149,7 +167,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             {save.isError ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{save.error.message || "We could not save your preferences."}</p> : null}
             <footer className="mt-6 flex justify-between">
               <GoalButton variant="ghost" onClick={() => setStep(1)}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
-              <GoalButton variant="primary" touch="large" busy={save.isPending} busyLabel="Saving…" disabledReason={!online ? "Reconnect to save your referral preferences." : undefined} onClick={() => save.mutate()}>Finish<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
+              <GoalButton variant={wizardPrimary} touch="large" busy={save.isPending} busyLabel="Saving…" disabledReason={!online ? "Reconnect to save your referral preferences." : undefined} onClick={() => save.mutate()}>Finish<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
             </footer>
           </section>
         ) : null}
@@ -163,7 +181,14 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             <div className="mt-5 flex flex-wrap gap-2">
               <GoalButton variant="ghost" onClick={() => setStep(0)}>Edit</GoalButton>
               <GoalButton variant="outline" asChild><Link href={profileHandle ? `/p/${encodeURIComponent(profileHandle)}` : "/profile?focus=handle"}>Share my profile</Link></GoalButton>
-              <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-home">Go to referrer home<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+              {waiting > 0 ? (
+                <>
+                  <GoalButton variant="outline" asChild><Link href="/referrer-home">Go to referrer home</Link></GoalButton>
+                  <GoalButton variant="primary" touch="large" asChild><Link href="/queue">{reviewLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+                </>
+              ) : (
+                <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-home">Go to referrer home<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+              )}
             </div>
           </section>
         ) : null}
@@ -188,6 +213,10 @@ export default function GoalReferrerSetup() {
   const referrerAccess = useReferrerAccess();
   const verified = referrerAccess.status === "verified";
   const setup = useQuery({ queryKey: ["referrer-setup", userId ?? null], queryFn: () => fetchSetup(fetchToken), enabled: Boolean(isSignedIn) && verified, retry: 1, refetchOnWindowFocus: false, staleTime: Infinity });
+  // REFER-verify-waiting-requests (D-9999): the requests verification just handed this referrer.
+  // A failed read is an error state (count unknown, no line), never a zero.
+  const inboxCount = useQuery({ queryKey: ["referrer-setup-inbox", userId ?? null], queryFn: () => fetchReferrerInboxCount(fetchToken), enabled: Boolean(isSignedIn) && verified, retry: false, refetchOnWindowFocus: false });
+  const waitingCount = inboxCount.data ?? 0;
   const data = setup.data;
   const companyName = verified && data?.access.verified ? (data.access.domain ? companyIdentity(data.access).name : "your company") : null;
 
@@ -291,6 +320,7 @@ export default function GoalReferrerSetup() {
               profileHandle={data.handle}
               fetchToken={fetchToken}
               online={online}
+              waitingCount={waitingCount}
               onSaved={() => { void queryClient.invalidateQueries({ queryKey: ["referrer-home"] }); void queryClient.invalidateQueries({ queryKey: ["referrer-setup"] }); }}
             />
             {/* WALL-refer-from-careers (D-568): offered right after the work-email code on setup. */}

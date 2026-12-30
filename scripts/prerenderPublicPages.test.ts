@@ -7,6 +7,8 @@ import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_N
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
+import { FREE_PLAN } from "../shared/planCatalog";
 import { escapeHtml } from "./prerenderSeo";
 
 const template =
@@ -340,6 +342,37 @@ describe("public footer and /plans title say referral, never credit (D-588)", ()
   });
 });
 
+// PLANS-snapshot-verified-card (D-90000, D-219 (3), D-079, D-443, D-153): the /plans snapshot is
+// the HTML a no-JS reader, a crawler or an LLM reads, so it states the verified-card free-allowance
+// condition and no carry-forward like every other money surface.
+describe("the /plans snapshot states the verified-card free-allowance condition (D-90000)", () => {
+  const plans = () => publicSnapshots().find(snapshot => snapshot.route === "/plans")!;
+
+  it("names the verified card, no carry-forward and the open-request cap while the card check is on", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const markup = plans().markup;
+    expect(markup).toContain("with a verified card");
+    expect(markup).not.toMatch(/no card needed/i);
+    expect(markup).toContain("no carry-forward");
+    expect(markup).toContain(`up to ${FREE_PLAN.openRequests} can be open at once`);
+  });
+
+  it("keeps the /plans snapshot in referral words, never credits (D-588)", () => {
+    expect(plans().markup).not.toMatch(/\bcredits?\b/i);
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079): the production /employer snapshot states the free
+// allowance too, so it carries the same verified-card condition while the card check is on.
+describe("the /employer snapshot states the verified-card free-allowance condition (D-150000)", () => {
+  it("carries the condition while the card check is on", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(employer.markup).toContain("with a verified card");
+    expect(employer.markup).not.toMatch(/no card needed/i);
+  });
+});
+
 // D-048-F-static-frame: the prerender path never fetches, with every goal
 // surface id forced on (VITE_GOAL_SURFACES=all), and each page still renders
 // its own text. A page that starts fetching during prerender fails here
@@ -396,5 +429,80 @@ describe("COPY-ask-words-request-path: the request path says referral request, n
     const requestRoute = route("/request");
     expect(requestRoute.description).toBe("Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.");
     expect(requestRoute.description.length).toBeLessThanOrEqual(160);
+  });
+});
+
+// COPY-onboarding-ask-words (D-180, D-5400): the no-JS /onboarding snapshot uses the public noun "referral request".
+describe("COPY-onboarding-ask-words: the /onboarding snapshot calls the referral request a referral request", () => {
+  it("carries the referral-request wording and none of the old ask phrases", () => {
+    const onboarding = entrySnapshots().find(page => page.route === "/onboarding");
+    expect(onboarding?.markup).toContain("after they accept your referral request");
+    expect(onboarding?.markup).not.toContain("accept your ask");
+  });
+});
+
+// I18N-chrome-locale: the header is chrome, not page copy, so "Sign in" was the one string a Spanish
+// or Portuguese visitor still met in English in the first screen they saw. The label now comes from the
+// landing content like the nav links beside it, which also fixes the prerendered island and snapshot.
+describe("locale landings translate their header chrome", () => {
+  // The header renders in the island (see landingIsland), not in the #root snapshot, so the island is
+  // where the served HTML carries this label.
+  it("gives the Spanish island the Spanish sign-in label", () => {
+    expect(landingIsland("es")).toContain("Iniciar sesión");
+    expect(landingIsland("es")).not.toContain(">Sign in<");
+  });
+
+  it("gives the Portuguese island the Portuguese sign-in label", () => {
+    expect(landingIsland("pt-BR")).toContain("Entrar");
+    expect(landingIsland("pt-BR")).not.toContain(">Sign in<");
+  });
+
+  it("leaves the English landing on the English label", () => {
+    expect(landingIsland("en")).toContain(">Sign in<");
+  });
+});
+
+// I18N-skip-link-served: the skip link is the first Tab stop on every page and it is written in the SPA
+// template, so every route shipped the English words inside a Spanish or Portuguese document - and with no
+// lang of its own, a screen reader read them with Spanish phonetics. renderPublicPage rewrites it per route.
+describe("the served skip link speaks the document's language", () => {
+  // The real artefact, not a stand-in: this reads the SPA template the build actually rewrites. A
+  // hand-written anchor here would pass while client/index.html drifted, which is the one failure
+  // this test exists to catch.
+  const templateHtml = readFileSync(join(__dirname, "../client/index.html"), "utf8");
+
+  it("finds the anchor in the real template, so the assertions below are about the shipped markup", () => {
+    expect(templateHtml).toMatch(/<a[^>]*id="sw-skip-link"[^>]*>Skip to main content<\/a>/);
+  });
+
+  it("writes the Spanish label into the /es document", () => {
+    const html = renderPublicPage(templateHtml, route("/es"), "<main>hola</main>");
+    expect(html).toContain("Saltar al contenido principal");
+    expect(html).not.toContain("Skip to main content");
+    // Translated, so the anchor needs no own-language declaration.
+    expect(html).not.toMatch(/<a[^>]*id="sw-skip-link"[^>]*\blang=/);
+  });
+
+  it("writes the Portuguese label into the /pt-br document", () => {
+    const html = renderPublicPage(templateHtml, route("/pt-br"), "<main>olá</main>");
+    expect(html).toContain("Pular para o conteúdo principal");
+    expect(html).not.toContain("Skip to main content");
+  });
+
+  it("leaves the English label on the English page", () => {
+    const html = renderPublicPage(templateHtml, route("/"), "<main>hi</main>");
+    expect(html).toContain("Skip to main content");
+  });
+});
+
+// I18N-crawler-nav-own-language: the screen-reader-only site nav is English in every locale because it
+// links to English pages. It must say so on itself rather than inherit lang="es" or lang="pt-BR".
+describe("the crawler-only site nav declares its own language", () => {
+  it("carries lang=en on the localised snapshots", () => {
+    for (const locale of ["es", "pt-BR"] as const) {
+      const snapshot = landingSnapshot(policyLinks, undefined, locale);
+      expect(snapshot).toContain('aria-label="More of skipwait.me" class="sr-only" lang="en"');
+      expect(snapshot).toContain('<div class="sr-only" lang="en">');
+    }
   });
 });

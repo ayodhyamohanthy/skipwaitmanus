@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Share } from "lucide-react";
 import { GoalButton } from "@/components/goal/GoalButton";
+import { useInstallCopy } from "./installCopy";
 import { GoalSheet } from "@/components/goal/GoalSheet";
 
 import { INSTALL_SUCCESS_EVENT, takePendingInstallSuccess } from "@/lib/appBadge";
@@ -37,20 +38,21 @@ export function InstallSheet({ mode, busy = false, error = "", onInstall, onClos
   onInstall?: () => void;
   onClose: () => void;
 }) {
+  const copy = useInstallCopy();
   if (!mode) return null;
   return (
-    <GoalSheet open onOpenChange={open => { if (!open) onClose(); }} title="Keep SkipWait one tap away" description="Add SkipWait to your home screen to return to your referrals.">
+    <GoalSheet open onOpenChange={open => { if (!open) onClose(); }} title={copy.sheetTitle} description={copy.sheetBody}>
       <div className="max-h-[70dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         {mode === "ios" ? (
           <ol className="my-4 list-decimal space-y-3 pl-6 text-g-body text-g-ink">
-            <li>Tap Share in Safari’s toolbar.<Share aria-hidden="true" className="ml-2 inline size-4" /></li>
-            <li>Choose Add to Home Screen, then Add.</li>
+            <li>{copy.iosShareStep}<Share aria-hidden="true" className="ml-2 inline size-4" /></li>
+            <li>{copy.iosAddStep}</li>
           </ol>
-        ) : <p className="my-4 text-g-body text-g-ink-2">Your browser will ask you to confirm.</p>}
+        ) : <p className="my-4 text-g-body text-g-ink-2">{copy.androidConfirm}</p>}
         {error ? <p role="status" className="my-4 text-g-meta text-g-ink-2">{error}</p> : null}
         <div className="grid gap-2">
-          {mode === "android" ? <GoalButton variant="primary" touch="large" className="h-auto min-h-12 whitespace-normal py-3" busy={busy} busyLabel="Opening installation…" disabledReason={error ? "Use your browser’s menu to install later." : undefined} onClick={onInstall}>Add to home screen</GoalButton> : null}
-          <GoalButton variant={mode === "ios" ? "primary" : "ghost"} touch="large" onClick={onClose}>{mode === "ios" ? "Done" : "Not now"}</GoalButton>
+          {mode === "android" ? <GoalButton variant="primary" touch="large" className="h-auto min-h-12 whitespace-normal py-3" busy={busy} busyLabel={copy.opening} disabledReason={error ? copy.useMenu : undefined} onClick={onInstall}>{copy.addLabel}</GoalButton> : null}
+          <GoalButton variant={mode === "ios" ? "primary" : "ghost"} touch="large" onClick={onClose}>{mode === "ios" ? copy.done : copy.notNow}</GoalButton>
         </div>
       </div>
     </GoalSheet>

@@ -50,6 +50,20 @@ payment, a legal text or an account (D-434 (3)).
   where it makes a claim.
 - **A wrapper is not exempt:** a Trusted Web Activity declares the website's collection,
   not "nothing collected".
+- **Inventory:** [`docs/STORE-DATA-SAFETY.md`](./STORE-DATA-SAFETY.md) lists every third-party host
+  the enforced CSP allows and every client script loader, each with its configuring variable, live
+  state, consent gate, data received and `/privacy` naming, plus the server-side processors and the
+  deletion and encryption answers. `scripts/storeDataSafety.test.ts` fails when a CSP host, loader
+  host, configuring variable or either answer is missing.
+- **Status (30 Dec 2026):** meets the inventory and the two answers — the inventory exists, deletion
+  (request/review today, self-serve is `PRIVACY-self-serve-account-deletion`, owner-held) and
+  encryption (in transit and at rest, with the facts it rests on) are answered, and the live read is
+  dated with the bundle path and commit sha. **Does not yet meet the policy match:** the live
+  `/privacy` names Microsoft Clarity (not configured live) and does not name Mixpanel or Google One
+  Tap (both configured live), `cdn.usefathom.com` is allowed with no loader, Web Push and the Resend
+  fallback are unnamed; the Privacy wording that fixes the mismatches is legal text and stays with
+  the owner (D-434 (3)); the store declaration forms are unfilled (D-1237). Findings 1–9 are in
+  `docs/STORE-DATA-SAFETY.md`.
 
 ## 5. Permissions
 

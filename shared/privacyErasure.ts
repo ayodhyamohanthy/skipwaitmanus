@@ -181,3 +181,13 @@ export const ERASURE_COMPLETE_EMAIL = {
     "If you did not ask for this, contact support@skipwait.me.",
   ],
 } as const;
+
+// PRIVACY-self-serve-account-deletion (D-2023): the account holder can start deletion themselves from
+// /settings. The destructive request requires the exact typed word, and a completed run answers only
+// { deleted: true }; paused and incomplete runs answer the route's ordinary error shape with words.
+export const SELF_SERVE_DELETE_CONFIRMATION = "DELETE" as const;
+export const selfServeDeletionRequestSchema = z.strictObject({
+  confirm: z.literal(SELF_SERVE_DELETE_CONFIRMATION),
+});
+export const selfServeErasureResultSchema = z.strictObject({ deleted: z.literal(true) });
+export type SelfServeErasureResult = z.infer<typeof selfServeErasureResultSchema>;

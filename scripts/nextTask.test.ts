@@ -124,7 +124,12 @@ const restatedLevels = (tasks: ReturnType<typeof task>[], register: RegisterEntr
  * `done`, `in-review` and `owner` rows are not ordinary build candidates. Shared files (D-314) and busy lanes
  * (D-399) never hold another row's build; isolated worktrees and integration preserve both changes.
  * D-509 (owner, Dec 10 2026) puts a level above that order: the highest level with such a row is handed first, and
- * "first row in order" holds inside one level (`restatedLevels` above).
+ * "first row in order" holds inside one level (`restatedLevels` above). A held P0 row's build-ahead counts as P0,
+ * so P0 hands its work ahead before any ready row at a lower level; P1 to P3 hand ready work first and work ahead
+ * only once no level has a ready row left.
+ * D-315 (owner, Nov 10 2026): when nothing at a level is ready, the oldest row at that level held only by unfinished
+ * dependencies is worked ahead on its own branch — as a `build`, an `architect` row, or its `resync` when a newer
+ * decision names it — except that a row waiting on a dependency parked at `owner` comes after every other one (D-399).
  *
  * The first version of this property returned early on `stop`/`wait` (zero assertions), asserted `build`
  * unconditionally (so a legitimate architect-first registry failed) and let a `resync`/`architect` re-hand of a
@@ -138,7 +143,8 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
   const stale = (t: ReturnType<typeof task>) => newestAffectingDecision(t, register) !== null;
   // D-509: the highest level with a row to hand comes first; inside a level, the first row in list order.
   const level = restatedLevels(tasks, register);
-  for (let at = 0; at < 4; at += 1) {
+  // Ready work at one level: every dependency done, stale first (resync), then architect, then todo.
+  const readyAt = (at: number): Outcome | null => {
     for (const t of tasks) {
       if (t.status === "done" || level.get(t.id) !== at || unmet(t).length) continue;
       if (stale(t) && t.status !== "owner") return { kind: "resync", id: t.id };
@@ -146,12 +152,32 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
       if (t.status !== "todo") continue;
       return { kind: "build", id: t.id };
     }
-  }
-  // D-399: with nothing else eligible, the first in-sync row parked at `owner` that has a packet is built ahead
-  // (never landed: an `owner` row gets no review, fix or landing). A stale one stays with the owner (D-202).
-  for (let at = 0; at < 4; at += 1) {
+    return null;
+  };
+  // D-315 work ahead at one level: the oldest row held only by unfinished dependencies, rows whose unmet dependency
+  // waits for the owner last (D-399); a stale row is re-synced first (D-202). With none, the first in-sync row
+  // parked at `owner` that has a packet is built ahead (never landed). A stale owner row stays with the owner.
+  const aheadAt = (at: number): Outcome | null => {
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const held = tasks.filter(t => (t.status === "todo" || t.status === "architect") && level.get(t.id) === at && unmet(t).length > 0 && !(t as { needsAccess?: unknown }).needsAccess);
+    const parkedDep = (t: ReturnType<typeof task>) => unmet(t).some(d => byId.get(d)?.status === "owner");
+    for (const t of [...held.filter(t => !parkedDep(t)), ...held.filter(parkedDep)]) {
+      if (stale(t)) return { kind: "resync", id: t.id };
+      if (t.status === "architect") return { kind: "architect", id: t.id };
+      return { kind: "build", id: t.id };
+    }
     const parked = tasks.find(t => level.get(t.id) === at && t.status === "owner" && typeof t.packet === "string" && !stale(t));
-    if (parked) return { kind: "build", id: parked.id };
+    return parked ? { kind: "build", id: parked.id } : null;
+  };
+  const p0 = readyAt(0) ?? aheadAt(0);
+  if (p0) return p0;
+  for (let at = 1; at < 4; at += 1) {
+    const ready = readyAt(at);
+    if (ready) return ready;
+  }
+  for (let at = 1; at < 4; at += 1) {
+    const ahead = aheadAt(at);
+    if (ahead) return ahead;
   }
   return { kind: "none", id: null };
 };
@@ -166,7 +192,7 @@ describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
     // and assert that the first eligible row was handed in one particular kind, so a legitimate change to any of
     // those rows turned main red and - because a deploy only takes a commit whose own CI is green - blocked every
     // deploy behind it (24 Dec 2026: row SEARCH-universal, with two merged fixes waiting on a green commit). The
-    // resolver's behaviour is pinned on fixtures in the next test and on the 16 fixed boards after it. What stays
+    // resolver's behaviour is pinned on fixtures in the next test and on the 18 fixed boards after it. What stays
     // here is the half that is a property of the resolver rather than of the data: the picker and the independent
     // oracle agree on the real registry, the row it hands is one it may hand, and the D-202 badge matches the
     // register. If the registry itself is in a state nobody expected, that is `validateAssignments` and the
@@ -176,10 +202,12 @@ describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
     const oracle = emptyBoardEligibleRow(real.tasks, realRegister);
     expect(outcomeOf(first)).toEqual(oracle);
     expect(oracle.kind).not.toBe("none");
-    const picked = (first as { task: { id: string; status: string; dependsOn?: string[] } }).task;
+    const picked = (first as { task: { id: string; status: string; dependsOn?: string[] }; ahead?: string[] }).task;
     expect(picked.status).not.toBe("done");
     const doneIds = new Set(real.tasks.filter((t: { id?: string; status?: string }) => t.status === "done").map((t: { id?: string }) => t.id));
-    expect((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual([]);
+    // D-315: a row handed ahead of unfinished dependencies names exactly those dependencies on `ahead`; any other
+    // pick has them all done.
+    expect((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual((first as { ahead?: string[] }).ahead ?? []);
     expect(newestAffectingDecision(picked, realRegister) === null).toBe(oracle.kind !== "resync");
   });
 
@@ -196,7 +224,7 @@ describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
     expect(outcomeOf(pick(cleared, { register: stamped }))).toEqual(emptyBoardEligibleRow(cleared, stamped));
   });
 
-  it("restates the first-pick property on 16 fixed boards, each rejecting a specific wrong picker", () => {
+  it("restates the first-pick property on 18 fixed boards, each rejecting a specific wrong picker", () => {
     // The wrong pickers the first version of the property let through (owner findings, PR #952, 2026-11-02):
     // returning the second or the last eligible row, handing a closed, `in-review` or `owner` row, handing a row
     // whose dependency is not done, answering `none`/`wait` while work is outstanding, never answering `architect`,
@@ -224,6 +252,11 @@ describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
       // not even as a `resync`, because the badge is a hand-out and an `owner` row is not handed at all.
       { name: "stale owner row is never handed as resync", tasks: [task("A", { status: "owner", syncedTo: "D-1" })], register: staleOne, expect: { kind: "none", id: null } },
       { name: "row stamped at the newest decision is a build", tasks: [task("A", { syncedTo: "D-2" })], register: staleOne, expect: { kind: "build", id: "A" } },
+      // D-315: a row held only by a dependency parked at `owner` has no ready row at its level, so the oldest such row
+      // is worked ahead of its dependency (never landed until the dependency is done).
+      { name: "row held only by an owner dependency is built ahead", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "owner" })], expect: { kind: "build", id: "A" } },
+      // D-315/D-399: rows ahead whose dependency is not parked at `owner` come before one waiting on the owner's row.
+      { name: "rows ahead wait on an owner dependency last", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "owner" }), task("C", { dependsOn: ["D"] }), task("D", { dependsOn: ["E"] }), task("E", { status: "owner" })], expect: { kind: "build", id: "C" } },
     ];
     const answers = boards.map(board => {
       const actual = outcomeOf(pick(board.tasks, { register: board.register ?? [] }));
@@ -232,8 +265,8 @@ describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
       return `${actual.kind}:${actual.id}`;
     });
     // The boards pin every handable kind and are not one repeated answer, so a property that answered a constant —
-    // `none`, `wait`, or always the first or the last row — cannot satisfy all 16 lines above.
-    expect(answers).toHaveLength(16);
+    // `none`, `wait`, or always the first or the last row — cannot satisfy all 18 lines above.
+    expect(answers).toHaveLength(18);
     expect(new Set(answers).size).toBeGreaterThanOrEqual(6);
     for (const kind of ["none", "build", "architect", "resync"]) expect(answers.some(a => a.startsWith(`${kind}:`))).toBe(true);
   });

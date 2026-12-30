@@ -264,8 +264,57 @@ export default defineConfig(({ mode }) => ({
         // PERF-phone-budget-2500-next: the icon-per-chunk split and the many tiny shared goal modules
         // cost each route 10-20 extra HTTP/1.1 requests; one icons chunk and one common goal chunk cut
         // those waves for a few extra KB of brotli (the modules are already on most signed-in routes).
+        // PERF-phone-budget-2500-next (28 Dec): /explore still preloaded 26 chunks and paid a request
+        // queue wave per small module. The explore-only first-paint modules now meet in one
+        // explore-common chunk, the search hand-off shared with the landing in search-common, and the
+        // requests-only modules (previously dragged into every route by goal-common) in requests-common.
         manualChunks(id) {
           if (id.includes("lucide-react/dist/esm/icons/")) return "icons";
+          const exploreCommon = [
+            "/shared/locationSearch.ts",
+            "/client/src/lib/preferredLocation.ts",
+            "/client/src/lib/useLocationDefault.ts",
+            "/shared/locationDefault.ts",
+            "/client/src/lib/explorePrefetch.ts",
+            "/client/src/lib/abortSignals.ts",
+            "/client/src/lib/companyDirectory.ts",
+            "/client/src/pages/explore/findModel.ts",
+            "/client/src/pages/explore/useCompanySearch.ts",
+            "/client/src/pages/explore/universalSearch.ts",
+            "/shared/discoveredJobs.ts",
+            "/client/src/pages/explore/discoveryHandoff.ts",
+            "/shared/jobLinkHosts.ts",
+            "/client/src/lib/searchRequest.ts",
+            "/client/src/components/goal/useIsDesktop.ts",
+          ];
+          if (exploreCommon.some(suffix => id.endsWith(suffix))) return "explore-common";
+          const searchCommon = [
+            "/shared/search.ts",
+            "/shared/referralUrl.ts",
+            "/client/src/lib/askPrefill.ts",
+            "/client/src/lib/askPrefillTtl.ts",
+            "/shared/extensionHandoff.ts",
+          ];
+          if (searchCommon.some(suffix => id.endsWith(suffix))) return "search-common";
+          const requestsCommon = [
+            "/shared/referralCircles.ts",
+            "/shared/requestSharing.ts",
+            "/shared/ownEmployer.ts",
+            "/shared/askInvites.ts",
+            "/shared/openAskSlots.ts",
+            "/client/src/components/requests/requestsApi.ts",
+            "/client/src/components/requests/askView.ts",
+            "/client/src/components/thread/threadModel.ts",
+            "/client/src/lib/flags.ts",
+          ];
+          if (requestsCommon.some(suffix => id.endsWith(suffix))) return "requests-common";
+          // PERF-phone-budget-2500-next: referrer-home's data boundary and the thank-you wall contract it
+          // parses meet in one chunk (9 -> 8 preloads) and land on no other perf route.
+          const referrerCommon = [
+            "/client/src/components/referrer-home/referrerData.ts",
+            "/shared/landedJourney.ts",
+          ];
+          if (referrerCommon.some(suffix => id.endsWith(suffix))) return "referrer-common";
           const common = [
             "/client/src/components/goal/GoalListRow.tsx",
             "/client/src/components/goal/GoalStates.tsx",
@@ -296,10 +345,14 @@ export default defineConfig(({ mode }) => ({
             "/shared/jobCatalog.ts",
             "/shared/signedInRouteMeta.ts",
             "/shared/landingMeta.ts",
-            "/shared/referralCircles.ts",
             "/shared/openToReferrals.ts",
-            "/shared/requestSharing.ts",
             "/shared/skippyAccess.ts",
+            // Transitive deps that Rollup otherwise merges into requests-common and so drags every route
+            // into that chunk: entry needs alerts (referrerSignIn) and clientRouteFlags, and the landing
+            // and /requests already load planEntitlements as its own chunk.
+            "/shared/alerts.ts",
+            "/shared/clientRouteFlags.ts",
+            "/shared/planEntitlements.ts",
           ];
           return common.some(suffix => id.endsWith(suffix)) ? "goal-common" : undefined;
         },

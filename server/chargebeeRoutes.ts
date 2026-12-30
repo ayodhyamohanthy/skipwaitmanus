@@ -73,7 +73,7 @@ type Deps = {
   createCardValidationPage?: (input: { userId: number; email?: string | null; name?: string | null; origin: string }) => Promise<{ url: string }>;
   /** D-079: a failure to create that page reaches the owner at once (validation is broken until fixed). */
   alertCardValidationPageError?: (error: unknown) => Promise<unknown>;
-  /** BANDED-checkout (D-367): banded plan and extra-referral checkout, behind BANDED_SALES_ENABLED (off). */
+  /** BANDED-checkout (D-367): banded plan and extra-referral checkout, behind BANDED_SALES_ENABLED ("true" in wrangler.jsonc; false is the one-line rollback). */
   banded?: Omit<BandedRouteDeps, "resolveIdentity" | "recordActivity">;
   /** GROUP-payments (§6.5, D-413): durable group payment dispatch; owned=false leaves legacy obligations unchanged. */
   settleGroupPayment?: (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome>;

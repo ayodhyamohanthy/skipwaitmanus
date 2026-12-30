@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seeker-conversation-message-field",
   "branch": "agent/queue/seeker-conversation-message-field",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1902",
   "dependsOn": [],
   "epic": "ROADMAP",

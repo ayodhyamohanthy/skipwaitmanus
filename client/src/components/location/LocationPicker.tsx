@@ -56,7 +56,7 @@ export function LocationPicker({ id, value, onChange, label = "Location", placeh
         className={embedded ? "g-focus-inner h-12 min-w-0 rounded-none border-0 bg-transparent px-0" : "h-11 min-w-0 max-gdesk:h-12"} onFocus={() => { setLookup(true); setOpen(true); }} onKeyDown={keyDown}
         onCompositionStart={() => { setComposing(true); setActive(-1); }} onCompositionEnd={() => { setComposing(false); setOpen(true); }}
         onChange={event => { setLookup(true); onChange(event.target.value); setActive(-1); setOpen(true); }} />
-      {value ? <GoalButton type="button" variant="ghost" touch="large" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onChange(""); setActive(-1); input.current?.querySelector("input")?.focus(); }}>Clear</GoalButton> : null}
+      {value ? <GoalButton type="button" variant="ghost" touch="large" className="max-gdesk:min-w-11" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onChange(""); setActive(-1); input.current?.querySelector("input")?.focus(); }}>Clear</GoalButton> : null}
     </div>
     {open ? <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto overscroll-contain rounded-g-popover border border-g-control-edge bg-g-surface p-1 text-g-meta text-g-ink">
       <ul id={listId} role="listbox" aria-label={`${label} suggestions`}>

@@ -9,7 +9,7 @@ import { NETWORK_ERROR, type ReferralRequest } from "@/components/requests/reque
 import { readApiJson } from "@/lib/apiResponse";
 
 /** The kit's opening line — the seeker edits it before anything is sent. */
-export const DEFAULT_THANK_YOU = "Thank you for taking a chance on my ask — I really appreciate you opening the door.";
+export const DEFAULT_THANK_YOU = "Thank you for taking a chance on my referral request — I really appreciate you opening the door.";
 
 /** The note reached the row but not the conversation: say so, and let them retry. */
 export const UNDELIVERED_ERROR = "We could not send your thank-you just now. It is saved — press Send thanks again.";

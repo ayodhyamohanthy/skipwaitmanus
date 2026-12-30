@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-baseline-referred-missing-zero",
+  "title": "On /admin/flow-health the D-018 baseline weekly table shows an absent 'Referred ≤7d' count as 0: GoalFlowBaselinePanel.tsx:53 renders number(week.referredWithin7Days ?? 0) while the field is optional for older API answers (shared/flowBaseline.ts:38), the window tile for the sibling percentage shows '—' when absent (:65), and totalOr prints 'not reported' for other absent fields (:38) — render '—' for an absent weekly count and add a red-first pin (D-4100, D-018, D-038-B, D-153, D-437, D-434, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-referred-missing-zero.md",
+  "tier": 2,
+  "lane": "admin-baseline-referred-missing-zero",
+  "branch": "agent/queue/admin-baseline-referred-missing-zero",
+  "status": "done",
+  "syncedTo": "D-4100",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-baseline-referred-missing-zero.md",
+    "docs/plans/rows/4100-ADMIN-baseline-referred-missing-zero.json"
+  ],
+  "note": "CEO review (money and funnel numbers; D-085, D-515 stand-in), 28 Dec 2026, origin/main 5e9b158b9. Evidence: client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:52-53 renders the weekly table row end as number(week.referredWithin7Days ?? 0) under the 'Referred ≤7d' head, so a week whose answer has no referredWithin7Days value shows 0. shared/flowBaseline.ts:38 keeps referredWithin7Days optional so older API answers parse (the server sets it on every bucket: server/flowBaseline.ts:336,187; server/flowBaseline.test.ts:409,751,775). The panel already renders the sibling absent value honestly: :65 shows '—' when referredWithin7DaysPct is undefined, :38 totalOr prints 'not reported' for absent coverageSummary fields, :26-28 fall older answers back to the top-12 slices. So an unmeasured weekly count is presented as a measured zero (D-153; the baseline's own comment 'an unmeasured median is unknown, never zero' at shared/flowBaseline.ts:153-158). Not covered: ADMIN-north-star-pct (1092), ADMIN-baseline-weekly-scope (1230), ADMIN-baseline-hired-outcome (1156) and ADMIN-baseline-no-transition-buckets (1621) fix other defects; no row, packet, decision or open PR names the ?? 0 fallback or this column; open PR #6563 touches line 91 of the same file (paid plan names). Fix per packet docs/plans/ADMIN-baseline-referred-missing-zero.md: render week.referredWithin7Days === undefined ? '—' : number(week.referredWithin7Days) at GoalFlowBaselinePanel.tsx:53, add a red-first test in flowHealth.goal.test.tsx (absent field renders —, not 0; present value keeps its number), keep every other cell/column/panel/sentence unchanged; no server, schema, route, API, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/ADMIN-baseline-referred-missing-zero.md."
+}

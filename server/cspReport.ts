@@ -1,7 +1,5 @@
-import * as Sentry from "@sentry/node";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { isServerSentryActive } from "./sentry";
 
 // D-100.csp-report: the report-only CSP (server/securityHeaders.ts) posts its
 // violations here. globalSecurityHeaders answers this route before any body
@@ -206,13 +204,11 @@ export function createCspReportCounter(options: { emit: CspReportEmit; now?: () 
   };
 }
 
-function emitToLogAndSentry(event: CspReportEvent): void {
+/** Report-only violations are telemetry, never a user-facing failure: the policy blocks nothing, so the log line is
+ * the whole record and nothing is sent to the error tracker. Seventy Sentry issues and 799 events came from this
+ * capture and no user could ever have been affected by one (triage 30 Dec 2026). */
+function emitToLog(event: CspReportEvent): void {
   console.warn(`[csp-report] ${event.message}`);
-  if (!isServerSentryActive()) return;
-  Sentry.captureMessage(event.message, {
-    level: "warning",
-    tags: { csp_directive: event.directive, csp_blocked_host: event.blockedHost, csp_day: event.day },
-  });
 }
 
 function finish(res: Response, status: number): void {
@@ -262,5 +258,5 @@ export function createCspReportHandler(counter: CspReportCounter): (req: Request
   };
 }
 
-/** The live handler: one process-wide counter, scrubbed log line plus Sentry message. */
-export const handleCspReport = createCspReportHandler(createCspReportCounter({ emit: emitToLogAndSentry }));
+/** The live handler: one process-wide counter and a scrubbed log line. */
+export const handleCspReport = createCspReportHandler(createCspReportCounter({ emit: emitToLog }));

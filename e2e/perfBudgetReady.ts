@@ -111,6 +111,10 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
     return box.width > 0 && box.height > 0 && (!inViewport || (box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth));
   };
   const screen = (name: string) => document.querySelector(`[data-skipwait-screen="${name}"]`);
+  // An external reimplementation of this predicate must keep this first requirement: on home the root is
+  // [data-testid="goal-mobile-landing"], and a check written against the hero island alone returns false forever -
+  // it did for a whole hour on 30 Dec 2026, and it read as "the predicate never becomes true" rather than as a
+  // missing condition. Everything below hangs off `root`.
   const root = id === "home" ? document.querySelector('[data-testid="goal-mobile-landing"]')
     : id === "explore" ? screen("find-a-referral") : id === "requests" ? screen("my-requests")
     : id === "queue" ? document.querySelector("main") : screen(id);

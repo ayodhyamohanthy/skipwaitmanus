@@ -1,7 +1,7 @@
 import { DrizzleQueryError, type SQL } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { companyDomains, profiles } from "../drizzle/schema";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
 import { unmatchedWorkDomainsResponseSchema } from "../shared/companies";
 import { getDb } from "./db";
 import { CompanyConflictError, createCompany, loadUnmatchedWorkDomainReport, planDomainChanges, planUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
@@ -26,7 +26,7 @@ const createInput = {
   primaryDomain: "acme.com",
 };
 
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 describe("company directory admin duplicate fidelity (FND-3)", () => {
   it("answers a create that races another writer with its intended conflict when the driver error is wrapped", async () => {
@@ -44,6 +44,7 @@ const verifiedAt = new Date("2026-10-01T00:00:00.000Z");
 const referrer = (domain: string | null, date: Date | null = verifiedAt) => ({ domain, verifiedAt: date });
 const owned = (domain: string, companyId = 1, isPrimary = true, status: "listed" | "hidden" = "listed") => ({ domain, companyId, isPrimary, status, name: companyId === 1 ? "Acme" : "Acme Labs" });
 const suggestion = { id: 1, name: "Acme", primaryDomain: "acme.com", matchedDomain: "acme.com" };
+const clockMs = Date.parse("2026-10-20T00:00:00Z");
 
 describe("unmatched work-domain contract", () => {
   const domain = { domain: "alumni.acme.com", verifiedReferrers: 2, firstVerifiedAt: verifiedAt.toISOString() };
@@ -71,10 +72,11 @@ describe("unmatched work-domain contract", () => {
 });
 
 describe("admin-only unmatched-domain suggestions and historical scope", () => {
+  beforeEach(() => { vi.stubEnv("REVERIFY_ENFORCE", "true"); });
   it("keeps unmatched subdomains unowned while suggesting the listed company with counts only", () => {
     const report = planUnmatchedWorkDomainReport([
       referrer(" Alumni.Acme.COM "), referrer("alumni.acme.com", new Date("2026-10-02T00:00:00.000Z")), referrer("other.example"),
-    ], [owned("acme.com")]);
+    ], [owned("acme.com")], { nowMs: clockMs });
     expect(report).toEqual({ domains: [
       { domain: "alumni.acme.com", verifiedReferrers: 2, firstVerifiedAt: verifiedAt.toISOString(), suggestedCompany: suggestion },
       { domain: "other.example", verifiedReferrers: 1, firstVerifiedAt: verifiedAt.toISOString(), suggestedCompany: null },
@@ -85,7 +87,7 @@ describe("admin-only unmatched-domain suggestions and historical scope", () => {
   it("uses the longest exact owned suffix, including explicitly owned secondary domains", () => {
     const report = planUnmatchedWorkDomainReport([referrer("staff.labs.acme.com"), referrer("staff.acme.co.in")], [
       owned("acme.com"), owned("acme.co.in", 1, false), owned("labs.acme.com", 2),
-    ]);
+    ], { nowMs: clockMs });
     expect(report.domains.find(row => row.domain === "staff.labs.acme.com")?.suggestedCompany).toEqual({ id: 2, name: "Acme Labs", primaryDomain: "labs.acme.com", matchedDomain: "labs.acme.com" });
     expect(report.domains.find(row => row.domain === "staff.acme.co.in")?.suggestedCompany).toEqual({ ...suggestion, matchedDomain: "acme.co.in" });
   });
@@ -93,7 +95,7 @@ describe("admin-only unmatched-domain suggestions and historical scope", () => {
   it("does not guess a root domain, cross a label boundary or suggest hidden owners", () => {
     const report = planUnmatchedWorkDomainReport([
       referrer("notacme.com"), referrer("acme.com.attacker.example"), referrer("acme.net"), referrer("acme.com"), referrer("staff.secret.example"),
-    ], [owned("careers.acme.com"), owned("secret.example", 2, true, "hidden")]);
+    ], [owned("careers.acme.com"), owned("secret.example", 2, true, "hidden")], { nowMs: clockMs });
     expect(report.domains).toHaveLength(5);
     expect(report.domains.every(row => row.suggestedCompany === null)).toBe(true);
   });
@@ -101,7 +103,7 @@ describe("admin-only unmatched-domain suggestions and historical scope", () => {
   it("withholds an ambiguous longest suffix instead of falling back to a broader owner", () => {
     const report = planUnmatchedWorkDomainReport([referrer("staff.labs.acme.com")], [
       owned("acme.com"), owned("labs.acme.com", 1, false), owned("labs.acme.com", 2),
-    ]);
+    ], { nowMs: clockMs });
     expect(report.domains[0]?.suggestedCompany).toBeNull();
   });
 
@@ -109,7 +111,7 @@ describe("admin-only unmatched-domain suggestions and historical scope", () => {
     const report = planUnmatchedWorkDomainReport([
       referrer("acme.com"), referrer("ACME.CO.IN"), referrer("acme.co.in"), referrer("acme.co.in", null),
       referrer("hidden.example"), referrer("staff.acme.co.in"), referrer("unmapped.example"), referrer(null),
-    ], [owned("acme.com"), owned("acme.co.in", 1, false), owned("hidden.example", 2, false, "hidden")]);
+    ], [owned("acme.com"), owned("acme.co.in", 1, false), owned("hidden.example", 2, false, "hidden")], { nowMs: clockMs });
     expect(report.secondaryDomainReferrers).toBe(2);
     expect(report.domains.map(row => row.domain)).toEqual(["staff.acme.co.in", "unmapped.example"]);
     expect(Object.keys(report).sort()).toEqual(["domains", "secondaryDomainReferrers"]);
@@ -120,20 +122,91 @@ describe("admin-only unmatched-domain suggestions and historical scope", () => {
     expect(planDomainChanges([{ domain: "acme.com", isPrimary: true }, { domain: "staff.acme.com", isPrimary: false }], ["staff.acme.com"], [])).toEqual({ insert: [], delete: [] });
   });
 
-  it("loads the report with SELECT-only reads and excludes unverified/non-referrer profiles at SQL admission", async () => {
+  it("loads the report with the page's verified-referrer rule and joins the suspension flags", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const now = new Date("2026-12-28T12:00:00.000Z");
+    const day = 24 * 60 * 60 * 1000;
+    const ago = (days: number) => new Date(now.getTime() - days * day);
+    const rows = [
+      { domain: "stale.example", verifiedAt: ago(40), bouncedAt: null, userSuspended: false, personSuspended: false },
+      { domain: "bounced.example", verifiedAt: ago(2), bouncedAt: ago(1), userSuspended: false, personSuspended: false },
+      { domain: "suspended.example", verifiedAt: ago(2), bouncedAt: null, userSuspended: true, personSuspended: false },
+      { domain: "person-suspended.example", verifiedAt: ago(2), bouncedAt: null, userSuspended: false, personSuspended: true },
+      { domain: "reviewer.skipwait.me", verifiedAt: ago(2), bouncedAt: null, userSuspended: false, personSuspended: false },
+      { domain: "fresh.example", verifiedAt: ago(8), bouncedAt: null, userSuspended: false, personSuspended: false },
+      { domain: "fresh.example", verifiedAt: ago(2), bouncedAt: null, userSuspended: false, personSuspended: false },
+      { domain: "acme.co.in", verifiedAt: ago(2), bouncedAt: null, userSuspended: false, personSuspended: false },
+      { domain: "acme.co.in", verifiedAt: ago(40), bouncedAt: null, userSuspended: false, personSuspended: false },
+    ];
     const filters: SQL[] = [];
-    const from = vi.fn((table: typeof profiles | typeof companyDomains) => ({
-      where: async (predicate: SQL) => { filters.push(predicate); return [referrer("acme.co.in")]; },
-      innerJoin: async () => [owned("acme.com"), owned("acme.co.in", 1, false)],
-    }));
+    const joins: unknown[] = [];
+    const from = vi.fn((table: typeof profiles | typeof companyDomains) => {
+      if (table === profiles) {
+        return {
+          innerJoin: (joined: unknown) => {
+            joins.push(joined);
+            return { leftJoin: (person: unknown) => { joins.push(person); return { where: async (predicate: SQL) => { filters.push(predicate); return rows; } }; } };
+          },
+        };
+      }
+      return { innerJoin: async () => [owned("acme.com"), owned("acme.co.in", 1, false)] };
+    });
     const select = vi.fn(() => ({ from }));
     vi.mocked(getDb).mockResolvedValue({ select } as never);
-    expect(await loadUnmatchedWorkDomainReport()).toEqual({ domains: [], secondaryDomainReferrers: 1 });
+    const report = await loadUnmatchedWorkDomainReport(now);
+    expect(report.domains.map(row => row.domain)).toEqual(["fresh.example"]);
+    expect(report.domains[0]).toMatchObject({ verifiedReferrers: 2, firstVerifiedAt: ago(8).toISOString(), suggestedCompany: null });
+    expect(report.secondaryDomainReferrers).toBe(1);
     expect(select).toHaveBeenCalledTimes(2);
     expect(from.mock.calls.map(([table]) => table)).toEqual([profiles, companyDomains]);
-    const predicates = filters.map(predicate => new MySqlDialect().sqlToQuery(predicate));
-    expect(predicates).toEqual([expect.objectContaining({
+    expect(joins).toEqual([users, canonicalPeople]);
+    expect(filters.map(predicate => new MySqlDialect().sqlToQuery(predicate))).toEqual([expect.objectContaining({
       sql: expect.stringMatching(/`profiles`\.`accountType` = \? and `profiles`\.`workEmailVerifiedAt` is not null/), params: ["referrer"],
     })]);
+  });
+});
+
+describe("unmatched work-domain verified-referrer freshness and scope (D-5100)", () => {
+  const nowMs = Date.parse("2026-12-28T12:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+  const ago = (days: number) => new Date(nowMs - days * day);
+  const row = (domain: string | null, patch: { verifiedAt?: Date | null; bouncedAt?: Date | null; userSuspended?: boolean; personSuspended?: boolean; paused?: boolean } = {}) => ({
+    domain, verifiedAt: patch.verifiedAt === undefined ? ago(2) : patch.verifiedAt, bouncedAt: patch.bouncedAt ?? null,
+    userSuspended: patch.userSuspended ?? false, personSuspended: patch.personSuspended ?? false, paused: patch.paused ?? false,
+  });
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+
+  it("excludes stale, bounced, suspended user/person and operator-domain profiles and keeps fresh external referrers", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const report = planUnmatchedWorkDomainReport([
+      row("stale.example", { verifiedAt: ago(40) }),
+      row("bounced.example", { bouncedAt: ago(1) }),
+      row("suspended.example", { userSuspended: true }),
+      row("person-suspended.example", { personSuspended: true }),
+      row("reviewer.skipwait.me"),
+      row("skipwait.me"),
+      row("fresh.example", { verifiedAt: ago(8) }),
+      row("fresh.example"),
+      row("paused.example", { paused: true }),
+      row("acme.co.in", { verifiedAt: ago(5) }),
+      row("ACME.CO.IN"),
+      row("acme.co.in", { verifiedAt: ago(40) }),
+    ], [owned("acme.com"), owned("acme.co.in", 1, false)], { nowMs, operatorDomains: operator });
+    expect(report.domains.map(item => item.domain)).toEqual(["fresh.example", "paused.example"]);
+    expect(report.domains[0]).toMatchObject({ verifiedReferrers: 2, firstVerifiedAt: ago(8).toISOString(), suggestedCompany: null });
+    expect(report.domains[1]).toMatchObject({ verifiedReferrers: 1, suggestedCompany: null });
+    expect(report.secondaryDomainReferrers).toBe(2);
+  });
+
+  it("keeps a fresh paused or at-capacity referrer counted as verified", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const report = planUnmatchedWorkDomainReport([row("paused.example", { paused: true })], [], { nowMs, operatorDomains: operator });
+    expect(report.domains).toEqual([{ domain: "paused.example", verifiedReferrers: 1, firstVerifiedAt: ago(2).toISOString(), suggestedCompany: null }]);
+  });
+
+  it("counts every verified external referrer while REVERIFY_ENFORCE is off", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    const report = planUnmatchedWorkDomainReport([row("stale.example", { verifiedAt: ago(40) })], [], { nowMs, operatorDomains: operator });
+    expect(report.domains.map(item => item.domain)).toEqual(["stale.example"]);
   });
 });

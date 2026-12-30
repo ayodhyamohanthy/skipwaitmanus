@@ -92,4 +92,10 @@ describe("SEEKER-request-inline-touch-targets: seeker conversation links carry a
     expectPhoneBox(thank);
     expect(thank.getAttribute("href")).toBe("/landed?request=601");
   });
+
+  it("gives the accepted conversation's Message field the 48px phone height (SEEKER-conversation-message-field)", async () => {
+    renderConversation({ ...base, status: "approved", referrerId: 77 }, { canMessage: true });
+    const field = await screen.findByLabelText("Message");
+    expect(field.className).toContain("max-gdesk:h-12");
+  });
 });

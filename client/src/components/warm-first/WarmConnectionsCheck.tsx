@@ -106,7 +106,7 @@ export function WarmConnectionsCheck({ company, roleTitle, lazy = false }: { com
 
   return (
     <div className="mt-3">
-      <label className="flex items-start gap-3 text-g-label text-g-ink">
+      <label className="flex items-start gap-3 text-g-label text-g-ink max-gdesk:min-h-11">
         <input type="checkbox" checked={consented} onChange={event => setConsented(event.target.checked)} className="mt-1 size-4 shrink-0 accent-g-ink" />
         <span>Read my file in this browser only. Nothing in it is uploaded, saved or used to contact anyone.</span>
       </label>

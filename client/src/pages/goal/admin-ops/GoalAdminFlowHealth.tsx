@@ -1,8 +1,9 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
-// aggregate reports. Domain review (D-490 A1) has its own read and action.
-import { useQuery } from "@tanstack/react-query";
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check reloads every aggregate
+// report on the page. Domain review (D-490 A1) has its own read and action.
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
+import { adminKeys } from "@/components/admin/adminApi";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalNum } from "@/components/goal/GoalNum";
@@ -75,9 +76,12 @@ export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  const queryClient = useQueryClient();
+  const signupFetching = useIsFetching({ queryKey: ["admin-signup-attribution"] });
+  const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   const reach = useReachReport();
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
-  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
   const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
@@ -100,6 +104,8 @@ export default function GoalAdminFlowHealth() {
     void report.refetch();
     if (reach.enabled && reach.online) void reach.query.refetch();
     if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
+    void queryClient.invalidateQueries({ queryKey: ["admin-signup-attribution"] });
+    void queryClient.invalidateQueries({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   };
 
   return (
@@ -107,7 +113,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching) || signupFetching > 0 || domainsFetching > 0} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {!reach.online ? (
@@ -122,7 +128,7 @@ export default function GoalAdminFlowHealth() {
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
             <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Accepted, passed or declined, factually recorded." />
-            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
+            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found." />
           </section>
           <p className="mt-3">
             {health.funnel.waitingForCoverage > 0
@@ -199,9 +205,9 @@ export default function GoalAdminFlowHealth() {
             </OpsPanel>
           ) : null}
 
-          <GoalSignupAttributionPanel key={userId} className="mt-5" />
+          <GoalSignupAttributionPanel key={`signup-attribution-${userId}`} className="mt-5" />
 
-          <UnmatchedCompanyDomains key={userId} />
+          <UnmatchedCompanyDomains key={`unmatched-domains-${userId}`} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
 

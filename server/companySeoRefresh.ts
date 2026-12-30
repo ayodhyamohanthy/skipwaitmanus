@@ -3,8 +3,8 @@
 // listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
-// Off (COMPANY_SEO_ENABLED false): nothing is read or written.
-import { COMPANY_SEO_ENABLED, createCompanySeoResolver, type CompanySeoLookup } from "../shared/companySeo";
+// On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false nothing is read or written.
+import { COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, createCompanySeoResolver, type CompanySeoLookup } from "../shared/companySeo";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
@@ -16,14 +16,28 @@ import type { CompanySeoStore } from "./companySeoStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 
 export const COMPANY_SEO_REFRESH_BATCH = 25;
-export const COMPANY_SEO_REFRESH_CONCURRENCY = 4;
+/**
+ * JOBS-seo-refresh-demand (owner, 29 Dec 2026): 2, not 4. Each item is capped at 12 s, so a 25-item run is at most four
+ * rounds at 4 and about thirteen at 2 - both fit the hourly window, so halving peak concurrent load on the shared
+ * process costs nothing in cycle time. The refresher runs in the same process that serves the API, and scheduled work
+ * competing with requests is the leading suspicion behind the job-detail stalls measured on 29 Dec 2026.
+ */
+export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
+/** JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. */
+export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
 
 export type CompanySeoRefreshDeps = {
   enabled?: () => boolean;
-  store: () => Pick<CompanySeoStore, "listRefreshDue" | "reserveRefresh">;
+  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "reserveRefresh">;
+  /**
+   * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how many people have a live referral request at each domain, for the
+   * domains given. That is the only demand signal the product records - people asking for a referral, not page views or
+   * searches, and neither of those is measured anywhere. Optional: a run without it keeps the oldest-first order.
+   */
+  demandOf?: (domains: readonly string[], nowMs: number) => Promise<Map<string, number>>;
   service: () => Pick<CompanySeoService, "refresh">;
   loadDirectory: () => Promise<CompanySeoDirectoryView>;
   /** Listed primary directory domains with no inventory row, binary order. */
@@ -52,12 +66,52 @@ function withDeadline<T>(start: (signal: AbortSignal) => Promise<T>, ms: number)
   });
 }
 
+/**
+ * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the queue, demanded first. `candidates` arrives oldest-first from the
+ * store, so the sort is stable on equal demand and the oldest page still wins a tie - the previous rule survives as the
+ * tiebreak rather than as the rule. A domain with no demand entry sorts with the zeros, in its original order.
+ */
+export function orderRefreshQueue(
+  candidates: readonly string[],
+  demand: ReadonlyMap<string, number>,
+  limit: number,
+): string[] {
+  const ranked = candidates.map((domain, index) => ({ domain, index, people: demand.get(domain) ?? 0 }));
+  ranked.sort((a, b) => (b.people - a.people) || (a.index - b.index));
+  return ranked.slice(0, Math.max(0, limit)).map(entry => entry.domain);
+}
+
 export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: JobRunContext) => Promise<JobRunOutput> {
   const enabled = deps.enabled ?? (() => COMPANY_SEO_ENABLED);
   return async ({ nowMs }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     const store = deps.store();
-    const due = await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);
+    // JOBS-seo-refresh-demand (owner, 29 Dec 2026): read a window wide enough to rank, then spend the batch on the pages
+    // people actually ask about. A store without the wider scan keeps the old oldest-first behaviour exactly.
+    const candidates = store.listRefreshCandidates
+      ? await store.listRefreshCandidates(COMPANY_SEO_REFRESH_CANDIDATES, nowMs)
+      : await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);
+    // The queue-depth line, in the shape that makes the mismatch visible without sampling: how deep the queue is, what
+    // the batch is, what the document claims, and the cycle that implies. `atLeast` because the window is capped.
+    if (candidates.length >= COMPANY_SEO_REFRESH_BATCH) {
+      console.warn("[company-seo-refresh] queue behind", {
+        dueAtLeast: candidates.length, windowCapped: candidates.length >= COMPANY_SEO_REFRESH_CANDIDATES,
+        batch: COMPANY_SEO_REFRESH_BATCH, concurrency: COMPANY_SEO_REFRESH_CONCURRENCY,
+        validityHours: COMPANY_SEO_MAX_AGE_MS / 3_600_000,
+        cycleHoursAtThisDepth: Number((candidates.length / COMPANY_SEO_REFRESH_BATCH).toFixed(1)),
+      });
+    }
+    let due: string[];
+    if (deps.demandOf && candidates.length > 0) {
+      try {
+        due = orderRefreshQueue(candidates, await deps.demandOf(candidates, nowMs), COMPANY_SEO_REFRESH_BATCH);
+      } catch {
+        // A demand read that fails must not stop the refresh: the queue falls back to the order it arrived in.
+        due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+      }
+    } else {
+      due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+    }
     const missing = due.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - due.length) : [];
     const domains = Array.from(new Set([...due, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
     if (domains.length === 0) return { processed: 0, failed: 0 };
@@ -98,6 +152,29 @@ export function createDefaultCompanySeoRefresh(): (context: JobRunContext) => Pr
   return createCompanySeoRefresh({
     store: () => createMysqlCompanySeoStore(getDb),
     service: defaultCompanySeoService,
+    // JOBS-seo-refresh-demand (owner, 29 Dec 2026): the D-086 demand list is the only demand the product records. It is
+    // read for the candidate window only, and a failure falls back to oldest-first rather than stopping the run.
+    demandOf: async (domains, nowMs) => {
+      const { loadCompanyDemand } = await import("./companyDemand");
+      const view = await loadCompanySeoDirectory(await resolveCompanySource());
+      // A directory record names its primary domain; that is the key the queue is ordered by.
+      const byDomain = new Map<string, { slug: string; name: string }>();
+      for (const record of view.records) {
+        const domain = record.primaryDomain.toLowerCase();
+        if (domain && !byDomain.has(domain)) byDomain.set(domain, { slug: record.slug, name: record.slug });
+      }
+      const wanted = domains.filter(domain => byDomain.has(domain));
+      if (wanted.length === 0) return new Map();
+      const companies = wanted.map(domain => ({ ...byDomain.get(domain)!, domains: [domain] as readonly string[] }));
+      const rows = await loadCompanyDemand(companies, nowMs);
+      const domainOfSlug = new Map(wanted.map(domain => [byDomain.get(domain)!.slug, domain]));
+      const demand = new Map<string, number>();
+      for (const row of rows) {
+        const domain = domainOfSlug.get(row.slug);
+        if (domain) demand.set(domain, row.people);
+      }
+      return demand;
+    },
     loadDirectory: async () => loadCompanySeoDirectory(await resolveCompanySource()),
     listUninventoried: createMysqlUninventoriedDirectoryDomains(getDb),
   });

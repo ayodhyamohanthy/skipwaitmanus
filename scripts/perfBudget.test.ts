@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS } from "./perf-budget.mjs";
+import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, USABLE_BUDGET_MS, CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, PERF_RUNS, judgeControl, medianOfTimes } from "./perf-budget.mjs";
 
 const HOME = { id: "public-home", audience: "public", path: "/", readiness: "home-content" };
 const REQUESTS = { id: "seeker-requests", audience: "seeker", path: "/requests", readiness: "requests-content" };
@@ -28,6 +28,41 @@ function expectFailure(result: ReturnType<typeof buildPerfReport>, code: string)
   expect(result.ok).toBe(false);
   expect(result.integrityFailures).toEqual(expect.arrayContaining([expect.objectContaining({ code })]));
 }
+
+describe("usable-ms beside the real-page budget (PERF-budget-usable)", () => {
+  it("reports a usable budget of its own and leaves the real-page budget alone", () => {
+    expect(USABLE_BUDGET_MS).toBe(1500);
+    expect(REAL_PAGE_BUDGET_MS).toBe(2500);
+    const result = homeReport({ realPageMs: 2900, usableMs: 503 });
+    // The page finished its graph late and was usable early: the persisted budget still judges it, unchanged.
+    expect(result.budgetMs).toBe(2500);
+    expect(result.overruns).toEqual([expect.objectContaining({ id: HOME.id, realPageMs: 2900, budgetMs: 2500 })]);
+    expect(result.usableOverruns).toEqual([]);
+    expect(result.usableSummary).toContain("1500 ms budget");
+  });
+
+  it("flags a hero that only becomes usable after the graph, without touching the real-page verdict", () => {
+    const result = homeReport({ realPageMs: 2400, usableMs: 2900 });
+    expect(result.overruns).toEqual([]);
+    expect(result.usableOverruns).toEqual([expect.objectContaining({ id: HOME.id, usableMs: 2900, budgetMs: 1500 })]);
+    expect(result.usableSummary).toContain("1 overruns");
+    // Nothing goes green by deletion: the real-page verdict is exactly what it was before this reading existed.
+    expect(result.ok).toBe(true);
+  });
+
+  it("prints both numbers per route so one cannot be read as the other", () => {
+    const result = report();
+    expect(result.markdown).toContain("| Route | Audience | Path | Real page (ms) | Usable (ms) |");
+    expect(result.markdown.split("\n")[0]).toContain(`${REAL_PAGE_BUDGET_MS} ms real-page budget`);
+    expect(result.markdown.split("\n")[1]).toContain(`${USABLE_BUDGET_MS} ms budget`);
+  });
+
+  it("reports a route with no usable reading as a dash rather than inventing one", () => {
+    const result = homeReport({ realPageMs: 2400 });
+    expect(result.routes[0].usableMs).toBeNull();
+    expect(result.usableOverruns).toEqual([]);
+  });
+});
 
 describe("phone real-page performance report", () => {
   it("persists report mode and the unchanged 2500 ms budget", () => {
@@ -184,5 +219,60 @@ describe("phone real-page performance report", () => {
     expect(result.markdown).toContain("missing_route");
     expect(result.markdown).toContain(QUEUE.id);
     expect(result.markdown).toContain("2700");
+  });
+});
+
+describe("perf budget control", () => {
+  const clean = { cpuMs: 12, healthMs: 120, healthStatus: 200, assetMs: 240, assetStatus: 200 };
+
+  it("judges the run when the control is inside its own budget", () => {
+    const verdict = judgeControl([clean]);
+    expect(verdict.conclusive).toBe(true);
+    expect(verdict.reason).toBeNull();
+  });
+
+  it("refuses to judge a loaded runner, names the control and prints its numbers", () => {
+    const verdict = judgeControl([clean, { cpuMs: 12, healthMs: 2400, healthStatus: 200, assetMs: 300, assetStatus: 200 }]);
+    expect(verdict.conclusive).toBe(false);
+    expect(verdict.reason).toContain("inconclusive: runner under load");
+    expect(verdict.reason).toContain("/api/health 2400ms");
+    expect(verdict.worst.healthMs).toBe(2400);
+  });
+
+  it("treats a control that did not answer 200 as unjudgeable too", () => {
+    const verdict = judgeControl([{ ...clean, assetStatus: 503 }]);
+    expect(verdict.conclusive).toBe(false);
+    expect(verdict.reason).toContain("answered 503");
+  });
+
+  it("refuses to judge a CPU-starved runner even when the I/O controls are fast", () => {
+    const verdict = judgeControl([{ ...clean, cpuMs: 900 }]);
+    expect(verdict.conclusive).toBe(false);
+    expect(verdict.reason).toContain("cpu workload 900ms");
+    expect(verdict.reason).toContain("inconclusive: runner under load");
+  });
+
+  it("keeps the absolute page budget where it is: no ratio, no raised number", () => {
+    expect(REAL_PAGE_BUDGET_MS).toBe(2500);
+    expect(CONTROL_BUDGET_MS).toBe(1500);
+    expect(CONTROL_CPU_BUDGET_MS).toBe(150);
+  });
+});
+
+describe("median of three", () => {
+  it("takes the middle sample, so one slow run does not fail a page and one fast run does not save it", () => {
+    expect(medianOfTimes([2400, 2600, 2500])).toBe(2500);
+    expect(medianOfTimes([2600, 2700, 2650])).toBe(2650);
+    expect(medianOfTimes([2400, 2450, 2400])).toBe(2400);
+  });
+
+  it("takes the upper of an even count, so a missing sample cannot make a page look faster", () => {
+    expect(medianOfTimes([2400, null, 2600])).toBe(2600);
+    expect(medianOfTimes([2600, 2400])).toBe(2600);
+    expect(medianOfTimes([null, null, null])).toBeNull();
+  });
+
+  it("measures each route three times", () => {
+    expect(PERF_RUNS).toBe(3);
   });
 });

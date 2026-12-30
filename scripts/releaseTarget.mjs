@@ -55,6 +55,22 @@ async function skipReason({ gh, sha, first }) {
  * pull-request run of its second parent: a push to main has no journey lane at all.
  */
 export async function journeyEvidence({ gh, sha }) {
+  // MERGE-QUEUE-evidence (29 Dec 2026): with a merge queue, GitHub tests the merged tree on a gh-readonly-queue
+  // branch and then advances main to exactly that commit. The commit's own merge_group run is therefore evidence
+  // about its own bytes - strictly better than a pull request's run of a tree that differs by whatever entered the
+  // queue ahead of it. The release gate already accepts such a run (releaseEvidence: RELEASE_EVENTS plus
+  // MERGE_QUEUE_BRANCH); this is the resolver reading the same rule, so enabling the queue does not leave the
+  // resolver refusing every queue merge. A skipped journey lane is still not evidence: journeyProblem applies.
+  const own = await gh.ciRunsOf(sha);
+  const queued = own
+    .filter(r => r.path === CI_WORKFLOW && r.event === "merge_group" && /^gh-readonly-queue\//.test(r.head_branch ?? "") && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)[0];
+  if (queued) {
+    const jobs = await gh.ciJobs(queued.id);
+    if (!journeyProblem(jobs, sha, `merge-queue CI run ${queued.id}`)) {
+      return { qualified: true, run: queued, head: sha, why: `its own merge-queue CI run ${queued.id} tested this exact tree with the journeys executed` };
+    }
+  }
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
   const [first, head] = parents;
@@ -107,11 +123,76 @@ export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES, ex
 }
 
 /**
+ * RELEASE-head-first (28 Dec 2026): main's head is the target almost every time, and reading it first costs one list
+ * read plus the head's own runs instead of building a 25-candidate list and walking it. On 28 Dec the walk hit its
+ * 90-second budget after 17 of 25 candidates because the API pool was exhausted, and production stayed pinned at
+ * 66e0c00c5 with nothing wrong with the code. This is the fast path only: when head does not qualify, the walk below
+ * runs exactly as it did, with the same cap and the same budget, because head-only would turn "the newest commit has
+ * a red check" into "nothing deploys until someone fixes it".
+ */
+async function headTarget({ gh, deployed, isAncestor }) {
+  const newest = (await gh.recentMainRuns(1)).filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)[0];
+  if (!newest) return null;
+  const sha = newest.head_sha;
+  if (sha === deployed) return { target: sha, gap: [], nothingOwed: true };
+  if (!isAncestor(deployed, sha)) return null;
+  const own = (await gh.ciRunsOf(sha)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request");
+  if (!own.some(r => r.status === "completed" && r.conclusion === "success")) return null;
+  const evidence = await journeyEvidence({ gh, sha });
+  if (!evidence.qualified) return null;
+  return { target: sha, gap: [], run: runLabel(evidence.run) };
+}
+
+/**
  * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
  * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
  */
+/**
+ * RELEASE-walk-reads-once (29 Dec 2026): a walk re-reads the same objects for candidate after candidate - the first
+ * parent of one candidate is the candidate after it, a merge's first-parent chain back to its pull request's merge
+ * base overlaps the next merge's, and one pull request's jobs are read once per merge that borrows them. On 28 Dec
+ * that cost 223 reads for 11 candidates, about 20 each, and the walk spent its whole 90s budget 16 candidates short
+ * of the fix production was waiting for (deploy run 52360066219). Memoizing the read calls changes no decision: the
+ * same read answers the same question for the length of one walk, and a cached read is not counted, so the budget
+ * buys candidates instead of repeats.
+ */
+const WALK_READS = new Set(["commitParents", "ciRunsOf", "ciJobs", "commitTree", "compareFiles", "mergeBase", "prRuns", "recentMainRuns", "greenMainRuns"]);
+
+function memoizedReads(gh) {
+  const cache = new Map();
+  return new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function" || !WALK_READS.has(property)) return value;
+      return (...args) => {
+        const key = `${String(property)}:${args.map(arg => String(arg)).join(":")}`;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        const pending = Promise.resolve()
+          .then(() => value.apply(target, args))
+          .catch(error => { cache.delete(key); throw error; });
+        cache.set(key, pending);
+        return pending;
+      };
+    },
+  });
+}
+
 export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP, budgetMs = WALK_BUDGET_MS, now = Date.now }) {
   if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
+  // Count what this costs. A walk that runs out of time should say how much it spent, not only what it never reached:
+  // on 28 Dec the message named the symptom and left the cause to be inferred from a separate rate-limit measurement.
+  let reads = 0;
+  const counted = new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function") return value;
+      return (...args) => { reads += 1; return value.apply(target, args); };
+    },
+  });
+  gh = memoizedReads(counted);
+  const head = await headTarget({ gh, deployed, isAncestor });
+  if (head) return head;
   const green = (await gh.greenMainRuns(cap))
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
     .sort((a, b) => b.id - a.id)
@@ -149,7 +230,16 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     }
     if (candidate.green) {
       const evidence = await journeyEvidence({ gh, sha });
-      if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+      // RELEASE-walk-cost-is-visible (owner, 28 Dec 2026): the truncation message already counts its reads, so a
+      // walk that stops inside its budget says nothing about how close it was - and 65 s of a 90 s budget on a
+      // quiet pool is the warning, not the truncation that comes after it. The successful walk reports the same
+      // numbers the truncation would.
+      if (evidence.qualified) {
+        return {
+          target: sha, gap, run: runLabel(evidence.run),
+          walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+        };
+      }
       gap.push({ sha, why: evidence.why });
       continue;
     }
@@ -161,7 +251,12 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       continue;
     }
     const evidence = await sameTreePrEvidence({ gh, sha, expired });
-    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run), sameTree: true };
+    if (evidence.qualified) {
+      return {
+        target: sha, gap, run: runLabel(evidence.run), sameTree: true,
+        walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+      };
+    }
     gap.push({ sha, why: evidence.why });
   }
   // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
@@ -170,7 +265,7 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
     return {
       target: null,
       gap: [...gap, ...unreached.map(c => ({ sha: c.sha, why: `not reached: the walk stopped at its ${Math.round(budgetMs / 1000)}s budget` }))],
-      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"}; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
+      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"} and ${reads} GitHub reads; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
       budgetExhausted: true,
     };
   }
@@ -218,6 +313,10 @@ async function main() {
   // The human lines go to stderr, where they still land in the run log.
   const lines = targetLines(result);
   console.log(lines.stdout);
+  if (result.walk) {
+    const { examined, candidates, reads, elapsedMs, budgetMs: budget } = result.walk;
+    console.error(`deploy walk: examined ${examined} of ${candidates} candidate${candidates === 1 ? "" : "s"} in ${reads} GitHub reads and ${(elapsedMs / 1000).toFixed(1)}s of its ${Math.round(budget / 1000)}s budget`);
+  }
   for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");

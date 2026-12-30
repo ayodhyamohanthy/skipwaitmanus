@@ -1,0 +1,20 @@
+{
+  "id": "ALERTS-inline-buttons-target",
+  "title": "On /alerts three inline text buttons are below the 44x44 phone target rule: the error state's 'Try again' (GoalAlerts.tsx:167, 34.2x40 at 390x844), the withdrawn notice's 'Back to alerts' (:184, 91x20) and the next-step block's 'Mark all read' (:192-193, 77.3x20) — give all three a 44 px phone hit area and red-first pins (D-3501, D-1350, D-1368, D-1193, D-1422, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-inline-buttons-target.md",
+  "tier": 2,
+  "lane": "alerts-inline-buttons-target",
+  "branch": "agent/queue/alerts-inline-buttons-target",
+  "status": "done",
+  "syncedTo": "D-3501",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/pages/alertsGoal.test.tsx",
+    "docs/plans/ALERTS-inline-buttons-target.md",
+    "docs/plans/rows/3701-ALERTS-inline-buttons-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1350, D-1368, D-1193, D-1422, D-437, D-153, D-434, D-200), 28 Dec 2026, origin/main 50af58325; local Vite dev server from main, mocked API, 390x844 and 1280x900. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px. client/src/pages/goal/alerts/GoalAlerts.tsx:167 renders the load-error Try again as <button type=button className=\"text-g-ink underline underline-offset-[3px]\" onClick={() => { void notifications.refetch(); }}>Try again</button>; :184 renders the withdrawn notice's Back to alerts as <button type=button className=\"mt-3 text-g-label text-g-ink underline underline-offset-[3px]\" onClick={() => setWithdrawnNotice(null)}>Back to alerts</button>; :192-193 renders the next-step block's Mark all read as <button type=button className=\"text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink\" ...>Mark all read</button>. None carries g-hit, min-h-11 or any max-gdesk sizing. Measured on the probe (auth.me signed-in seeker; /api/notifications 500 { error: We could not load your alerts } for the error state, one unread notification for the list, one requestWithdrawn: true notification clicked for the withdrawn notice): 390x844 Try again measures 34.2x40 (transient before the shell badge mounts; the badge overwrite is D-2021), Back to alerts 91x20, Mark all read 77.3x20; 1280x900 Back to alerts 91x20, Mark all read 77.3x20 (desktop boxes must stay unchanged by max-gdesk classes or g-hit). Not covered (28 Dec 2026, origin/main 50af58325, docs/plans/rows and open PR files checked): no row, packet, decision or open PR names these three buttons for target sizes; REFER-journey-touch-targets (D-1350, done) covered /alerts Choose what notifies you link only; ALERTS-badge-error-overwrite (D-2021, done) is the shared query error overwrite, not target sizes; SEEKER-touch-targets (D-1193), EXPLORE-results-touch-targets (D-1368) and SEEKER-request-inline-touch-targets (D-1422) are other surfaces; no open PR touches GoalAlerts.tsx. Fix per packet docs/plans/ALERTS-inline-buttons-target.md: give the three inline text buttons in GoalAlerts.tsx (:167 Try again, :184 Back to alerts, :192-193 Mark all read) a 44 px phone hit area (g-hit, the same mechanism D-1368 used on the sibling /explore links, or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center) keeping labels, handlers, surrounding copy and the desktop boxes unchanged; red-first tests in client/src/pages/alertsGoal.test.tsx: the error state's Try again button, the withdrawn notice's Back to alerts button and the next-step block's Mark all read button carry the phone hit-area class (fails before), keep the existing alerts cases green; no change to the server, API shape, copy, routes, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/ALERTS-inline-buttons-target.md."
+}
