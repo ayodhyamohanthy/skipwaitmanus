@@ -1342,6 +1342,7 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     givingCard: {
       owner: (userId, origin) => givingCardStore.owner(userId, origin),
       save: (userId, settings, origin) => givingCardStore.save(userId, settings, origin),
+      request: (viewerUserId, requestId) => givingCardStore.requestCard(requestId, viewerUserId),
     },
     /**
      * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the grant owner's own Opportunity

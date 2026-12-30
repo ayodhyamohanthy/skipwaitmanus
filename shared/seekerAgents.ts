@@ -16,7 +16,7 @@ import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferra
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
-import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
+import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { lockedAskAttachmentSchema } from "./referrerAskView";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
@@ -1276,9 +1276,11 @@ export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
  * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
  * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
  * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
- * routes parse with them and never copy their fields.
+ * routes parse with them and never copy their fields. AGENT-ACT-giving-card-request (D-675000)
+ * re-exports the person's strict public-card `givingCardPublicResponseSchema` for the accepted
+ * request's beside-name card the same way.
  */
-export { givingCardOwnerResponseSchema, givingCardWriteSchema };
+export { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema };
 
 /**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
@@ -1670,6 +1672,8 @@ export const AGENT_ERROR = {
   givingCardVerifiedOnly: "Verify your company email to share your giving card.",
   /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
   givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card-request (D-675000): the beside-name card is not available for the request. */
+  givingCardNotAvailable: "This giving card is not available.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the person has no verified work email, so there is no referral record to read. */
