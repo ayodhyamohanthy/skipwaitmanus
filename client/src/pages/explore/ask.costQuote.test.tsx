@@ -430,7 +430,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 referral once you add one, spent only when a verified employee can see it"));
     expect(quoteCalls(fetchMock)).toHaveLength(0);
   });
 
@@ -444,7 +444,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 referrals once you add them, spent only when a verified employee can see it"));
     expect(within(drawer).queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(within(drawer).getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBeNull();
     expect(recoveryComposer?.topUp).toBeNull();
@@ -494,7 +494,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
@@ -515,7 +515,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
     fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Built the onboarding flow end to end." } });
@@ -530,7 +530,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     await screen.findByText(/Nothing was sent and nothing was charged/);
     expect(screen.queryByText(/nothing was spent/i)).toBeNull();
     // D-176: retain refusal/requote recovery without exposing directory availability.
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(screen.getByRole("button", { name: /send referral request/i })).toBeTruthy();
     expect(screen.getByLabelText(/job link/i)).toHaveProperty("value", LINK);
@@ -572,7 +572,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     // Simulate return to /ask
     renderPage(<Ask />);
     await waitFor(() => expect((screen.getByLabelText(/job link/i) as HTMLInputElement).value).toBe(LINK));
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect((screen.getByPlaceholderText(/One result/) as HTMLInputElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent.");
     expect(screen.getByText("selected-resume.pdf")).toBeTruthy();
     expectNonDefaultWorkSelected();
