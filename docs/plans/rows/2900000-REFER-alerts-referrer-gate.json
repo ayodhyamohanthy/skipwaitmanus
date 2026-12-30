@@ -1,13 +1,13 @@
 {
   "id": "REFER-alerts-referrer-gate",
-  "title": "The signed-out and session-expired /alerts gate offers only the shared Sign in (openSignIn -> /sign-in?returnTo=%2Falerts, the seeker-default chooser with no /refer door or work-email path) and its empty next step gives a verified referrer the seeker's 'Explore companies' link and seeker-framed copy - add the D-716 work-email door link and passkey link to the gate and make the empty state role-aware (-> /queue) (D-2800000, D-716, D-6000, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "title": "The signed-out and session-expired /alerts gate offers only the shared Sign in (openSignIn -> /sign-in?returnTo=%2Falerts, the seeker-default chooser with no /refer door or work-email path) and its empty next step gives a verified referrer the seeker's 'Explore companies' link and seeker-framed copy - add the D-716 work-email door link and passkey link to the gate and make the empty state role-aware (-> /queue) (D-2900000, D-716, D-6000, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/REFER-alerts-referrer-gate.md",
   "tier": 2,
   "lane": "refer-alerts-referrer-gate",
   "branch": "agent/queue/refer-alerts-referrer-gate",
   "status": "todo",
-  "syncedTo": "D-2800000",
+  "syncedTo": "D-2900000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
@@ -15,7 +15,7 @@
     "client/src/pages/alertsGoal.test.tsx",
     "client/src/pages/loginRule.test.tsx",
     "docs/plans/REFER-alerts-referrer-gate.md",
-    "docs/plans/rows/2800000-REFER-alerts-referrer-gate.json"
+    "docs/plans/rows/2900000-REFER-alerts-referrer-gate.json"
   ],
   "note": "CEO review (D-085, D-515 stand-in - referrer journey: sign-in, review, accept on desktop and phone), 30 Dec 2026, origin/main fbc1e2438e; live API 6745e7a5672786eda5bf76f079957145a4bb7ee0, web 42454bf71d44a64673b6dadcd80efdc34e3463f7. Evidence: /alerts is a referrer surface (GoalAlerts.tsx:113 useReferrerAccess, :184 GoalWorkEmailStepUp for code_required, :114-118 referral/message alerts -> /inbox for a verified referrer, shell nav and AlertsTabBadge). AlertsSignedOut (GoalAlerts.tsx:33-45) renders one action (:42 SignInButton -> openSignIn -> signInPagePath -> /sign-in?returnTo=... without intent, auth.tsx:99-105,245-262; shared/authReturnTo.ts:47-50); a 401 keeps the same screen (:170,180). Live 30 Dec 2026: signed-out /alerts at 390x844 and 1280x900 answers 200 with controls 'Sign in -> /sign-in?returnTo=%2Falerts | Sign in' and no /refer link, work-email path or passkey; /sign-in?returnTo=%2Falerts at 1280 selects Find a referral (I am looking for a job) and shows 'Use your personal email or Google ... Email me a sign-in link ... Continue with Google'; at 390 it asks What brings you here?. D-716 (REFER-inbox-conversation-signin, row 1157, done 1c94383f3) fixed the sibling gates: GoalInbox.tsx:148-163 keeps Sign in and adds referDoorHref(\"/inbox\") 'sign in with your work email' + ReferrerPasskeySignInLink; loginRule.test.tsx:187-197 pins GoalInbox and SeekerConversation; GoalAlerts.tsx is in no pin and imports SignInButton (:4). Empty state GoalAlerts.tsx:226-231: 'You are all caught up.'/'No notifications yet.', seeker-framed body (:229 'a referrer replying to one of your requests'), primary 'Explore companies' -> /explore (:230) with access.status not consulted, while FIRSTVISIT-inbox-alerts (row 0119, done a45081d23) gave the Inbox the role-aware empty state. Tests: alertsGoal.test.tsx:17 mocks useReferrerAccess verified for every case; :152-158 asserts Explore companies under it; :161-165 asserts only Sign in; no test names a referrer path on /alerts. Not covered: D-716 /inbox + /conversation; D-440 Inbox role-aware empty state; D-6000 alert destination routing; D-1350/D-3701 target sizes; D-2410 shared-query error overwrite; open PR #7241 (REFER-signin-role-door, D-1800000) owns GoalSignInPage.tsx only and does not name /alerts. Fix per packet docs/plans/REFER-alerts-referrer-gate.md: in AlertsSignedOut add the referDoorHref(\"/alerts\") work-email link and the ReferrerPasskeySignInLink returnTo=\"/alerts\" primary={false} beside the existing Sign in (GoalInbox.tsx:155-163 pattern); in the empty next-step block use access.status === 'verified' for a role-aware heading/body and a primary /queue link with no Explore companies link, leaving the seeker block and unknown verdicts unchanged; per-test verdict in alertsGoal.test.tsx with red-first cases and extend the D-716 pin in loginRule.test.tsx to GoalAlerts.tsx; no change to GoalSignInPage.tsx (PR #7241), the signed-in routing, server, API, routes, schema, migration, switches, env keys, dependencies, prices, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/REFER-alerts-referrer-gate.md."
 }

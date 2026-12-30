@@ -1,6 +1,6 @@
 # REFER-alerts-referrer-gate: the signed-out `/alerts` gate has no work-email path, and its empty next step sends a referrer to Explore companies
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2800000.md) · row `docs/plans/rows/2800000-REFER-alerts-referrer-gate.json` · branch `agent/queue/refer-alerts-referrer-gate`.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2900000.md) · row `docs/plans/rows/2900000-REFER-alerts-referrer-gate.json` · branch `agent/queue/refer-alerts-referrer-gate`.
 
 **Human:** a referrer opening their alerts — on a new device, after their session expired, or after a quiet week — is treated like a job seeker: the only sign-in action lands on the shared sign-in page with the personal-email/Google form selected at 1280, and when nothing is unread, "Your next step" offers **Explore companies** (the seeker's page) with a sentence written for seekers. The Inbox was given the work-email path and a role-aware empty state; `/alerts` was not.
 
@@ -16,7 +16,7 @@
 
 ## What to build (`owns`)
 
-`client/src/pages/goal/alerts/GoalAlerts.tsx`, `client/src/pages/alertsGoal.test.tsx`, `client/src/pages/loginRule.test.tsx`, this packet and `docs/plans/rows/2800000-REFER-alerts-referrer-gate.json`.
+`client/src/pages/goal/alerts/GoalAlerts.tsx`, `client/src/pages/alertsGoal.test.tsx`, `client/src/pages/loginRule.test.tsx`, this packet and `docs/plans/rows/2900000-REFER-alerts-referrer-gate.json`.
 
 1. **Signed-out and session-expired gate (`AlertsSignedOut`, `GoalAlerts.tsx:33-45`)** — keep the primary `Sign in` and add the referrer work-email path exactly as `GoalInbox.tsx:155-163` does: a `referDoorHref("/alerts")` link ("Give referrals? You can sign in with your work email", the shared inline-link class) and `ReferrerPasskeySignInLink returnTo="/alerts" primary={false}` (lazy import as `GoalInbox.tsx:38`). Never leave `openSignIn()` as the gate's only door; the existing `Sign in` stays the one primary.
 2. **Empty next step (`GoalAlerts.tsx:226-231`)** — when `access.status === "verified"`, render a role-aware next step (a heading and body about the alerts list being clear for their company's referral requests, and a primary link to `/queue` labelled as `GoalInbox.tsx:74` / `GoalReferrerHome` already label it, e.g. "Review new requests" → `/queue`), with no `Explore companies` link and no seeker-framed body; an unverified reader keeps today's block and copy unchanged; a `checking`/`error` verdict keeps today's block (never the referrer CTA on an unknown verdict).
