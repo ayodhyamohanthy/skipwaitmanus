@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // D-086.mount packet §5.3: the demand line and list are mounted behind the same
-// switch as their components. Off (the shipped state) both pages render exactly
-// as before and nothing reads /api/company-demand; on, the line sits outside any
-// next-step block on the company page, adds no black commit, and the list shows
-// only in the browse state without touching the directory's order.
+// switch as their components. On (the shipped state: COMPANY_DEMAND_PUBLIC_ENABLED
+// = true, shared/companyDemand.ts:17; COMPANY_DEMAND_ADMIN_ENABLED = true,
+// shared/companyDemand.ts:19) the line sits outside any next-step block on the
+// company page, adds no black commit, and the list shows only in the browse state
+// without touching the directory's order; off, both pages render as before and
+// nothing reads /api/company-demand.
 //
 // assertGoalPage is not called here: both pages satisfy it only after
 // D-048-p3-live-review-find lands (this row's dependency), so this test pins the
