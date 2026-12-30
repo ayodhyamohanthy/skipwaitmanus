@@ -1,0 +1,19 @@
+{
+  "id": "OWNER-batch-access-rows",
+  "title": "The 2026-12-30 owner batch page lists 34 owner-parked rows and calls them the only items the queue cannot start without the owner, while 15 more todo rows are owner-bound (10 with needsAccess, 5 depending on an owner row) and appear nowhere on the page - add them and correct the sentence and its count (D-2000000, D-1000000, D-1028, D-434, D-437, D-153, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OWNER-batch-access-rows.md",
+  "tier": 2,
+  "lane": "owner-batch-access-rows",
+  "branch": "agent/queue/owner-batch-access-rows",
+  "status": "todo",
+  "syncedTo": "D-2000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/OWNER-batch-20261230.md",
+    "docs/plans/OWNER-batch-access-rows.md",
+    "docs/plans/rows/2000000-OWNER-batch-access-rows.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the board's red, blocked and re-sync rows), 30 Dec 2026, origin/main e95d8539975de5dfbb289d74b02690ab40b5e65a; register and code read, greps. Evidence: docs/plans/OWNER-batch-20261230.md (D-1000000, commit c64375be23, merged PR #7230 as 112bbd49fb) carries two tables (:11-53) with 34 distinct row ids (16 one-line decisions, 18 owner account/credential/setting actions); its Why one batch paragraph (:58-61) says these 34 rows are the only items the queue cannot start without the owner, and its closing line (:68) says one read covers all 33. On e95d853997, 55 open rows exist: 34 status owner, 10 todo carrying needsAccess (skipped by the picker at scripts/nextTaskCore.mjs:1796, board state needs-access at :2433, D-1028) and 5 todo transitively depending on an owner row; the 15 are absent from the page (grep of each id returns 0): QA-test-inbox-signin (testmail-inbox), QA-test-inbox (testmail-inbox), REFER-otp-landing-repeat (testmail-inbox), JOBS-coverage-report (admin-session), JOBS-company-registries-wire (admin-session), AUDIT-chat-money-guard (demo-accounts), OUTCOME-capture-wire (demo-accounts), REFER-inbox-home-stepup (demo-personal-login), JOURNEY-referrer-10 (founder-device-and-referral-evidence), MOBILE-assetlinks-signing-keys (play-app-signing-fingerprint); SEARCH-universal -> QA-device-cloud, JOURNEY-seeker-10 -> SEARCH-universal, D-057-referrer-continuity.employment-release -> D-057-referrer-continuity.release, PAYFORWARD-ui-release -> D-057-referrer-continuity.employment-release, PROCESS-decision-id-allocation -> PROCESS-decision-id-assign-push-blocked. The other 6 open rows are in sessions hands (JOBS-workday-count-unobservable, AGENT-ACT-skippie-access, AGENT-ACT-agent-payment-grant, AGENT-ACT-referrer-search, AGENT-ACT-referrer-claim, MONEY-free-card-claims-landing-locales). The 8 owner rows that also carry needsAccess are already listed in the page. Fix per packet docs/plans/OWNER-batch-access-rows.md: add section (3) to docs/plans/OWNER-batch-20261230.md with table 3a (the 10 needsAccess rows: Row | needsAccess | what only the owner can supply | what it unblocks | packet) and table 3b (the 5 owner-dependency rows: Row | waits on | what it unblocks | packet), correct the Why one batch sentence to name all 49 owner-bound rows of 55 open on e95d853997, and change all 33 to all 34 at :68; tables (1)-(2), every other line, the older batch page, every row file, packet, branch and PR stay unchanged. Out of scope: any row status/needsAccess/dependsOn/syncedTo change, any code, switch, schema, migration, env key, dependency, price, money, login, identity, privacy, legal text or ranking change. Packet docs/plans/OWNER-batch-access-rows.md."
+}
