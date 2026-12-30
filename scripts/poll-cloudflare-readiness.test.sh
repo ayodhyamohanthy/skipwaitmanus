@@ -22,8 +22,17 @@ run '503|application/json|old|reconciling' 1
 # the expected sha instead of reading as a readiness failure.
 : >"$SEQ/count";printf '%s\n' '200|application/json|other|ready'>"$SEQ/data"
 set +e;out=$(poll_cloudflare_readiness x good);r=$?;set -e
-[[ $r == 1 ]] || exit 1
+[[ $r == 4 ]] || exit 1
 grep -q 'identity mismatch' <<<"$out"
 grep -q 'not the expected good' <<<"$out"
 grep -q 'sha=other' <<<"$out"
+# DEPLOY-verdict-names-what-happened (30 Dec 2026): the caller decides the verdict from what it sees, and only the
+# "failed" verdict may roll back. These cases use real commits from this repository.
+head_commit=$(git rev-parse HEAD)
+parent_commit=$(git rev-parse HEAD~1)
+[[ "$(classify_deploy_identity "$head_commit" "$head_commit" "")" == converged ]] || exit 1
+[[ "$(classify_deploy_identity "$head_commit" "$head_commit" "$parent_commit")" == shipped ]] || exit 1
+[[ "$(classify_deploy_identity "$parent_commit" "$head_commit" "$parent_commit")" == superseded ]] || exit 1
+[[ "$(classify_deploy_identity "$head_commit" "$parent_commit" "$parent_commit")" == failed ]] || exit 1
+[[ "$(classify_deploy_identity "$head_commit" "" "")" == failed ]] || exit 1
 echo ok
