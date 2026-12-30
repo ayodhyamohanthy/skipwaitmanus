@@ -51,4 +51,4 @@
 
 ## Status
 
-- MOBILE-custom-dialog-back: registered — DeepSeek · fb9c — 2026-12-30 — CEO review (D-085, D-515 stand-in, referrer journey — sign-in, review, accept; mobile PWA standard items 6 and 12); repair and its red-first tests pending a separate assignment.
+- MOBILE-custom-dialog-back: done — ef5690090b — DeepSeek V4.1 Flash · bb75 — 2026-12-30 — branch agent/queue/mobile-custom-dialog-back — useSheetBackClose adopted in GoalSetupDialog, the employer Sponsor sheet, the admin credit-revocation confirm and both payment-review confirm dialogs; red-first customDialogBack.test.tsx (4 failed on main's source, 4 pass after); focused suites 449/449 pass; `pnpm check`, design-token-audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI and the live Back readback remain.

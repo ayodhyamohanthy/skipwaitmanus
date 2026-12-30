@@ -202,7 +202,7 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   const official: BoardProbe[] = [];
   const officialKeys = new Set<string>();
   let site: CareersSite | null = null;
-  // Off (CAREERS_SITE_ENABLED false): the company's own site is not checked and the lookup is unchanged.
+  // On (CAREERS_SITE_ENABLED true, shared/careersSite.ts:12); while it is false the company's own site is not checked and the lookup is unchanged.
   const checkSite = deps.careersSite ?? CAREERS_SITE_ENABLED;
   let siteSettled = !checkSite;
   const all = Promise.all([

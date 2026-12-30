@@ -97,6 +97,15 @@ import {
   agentTalentHideListSchema,
   agentTalentHideAddResultSchema,
   agentTalentHideRemoveResultSchema,
+  AGENT_TALENT_CONSENT_UNAVAILABLE,
+  agentTalentConsentStateSchema,
+  agentTalentAccessHistorySchema,
+  agentTalentConsentGrantSchema,
+  agentTalentConsentRevokeSchema,
+  agentTalentConsentRevokeEmployerSchema,
+  agentTalentConsentGrantResultSchema,
+  agentTalentConsentRevokeResultSchema,
+  agentTalentConsentRevokeEmployerResultSchema,
   agentProgressResultSchema,
   agentWithdrawResultSchema,
   agentConversationViewSchema,
@@ -228,6 +237,10 @@ import {
   agentOpportunityRulesResponseSchema,
   agentOpportunityRenewedResponseSchema,
   agentOpportunityClosedResponseSchema,
+  agentReferrerPreferencesPatchSchema,
+  agentReferrerPreferencesResponseSchema,
+  type AgentReferrerPreferencesPatch,
+  type AgentReferrerPreferencesStoreView,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -679,6 +692,29 @@ export type SeekerAgentRouteDeps = {
     list: (userId: number) => Promise<Array<{ id: number; companyId: number | null; companyName: string; companyDomain: string | null; createdAt: Date }>>;
     add: (userId: number, input: { companyId?: number | null; companyName?: string | null; companyDomain?: string | null }) => Promise<{ id: number; companyId: number | null; companyName: string; companyDomain: string | null; created: boolean }>;
     remove: (userId: number, hideId: number) => Promise<{ removed: boolean }>;
+  };
+  /**
+   * D-443 (2), D-1953 (AGENT-ACT-talent-consent): the person's own employer talent-discovery
+   * consent state, access history, opt-in, opt-out and one-employer revocation
+   * (`getTalentConsentState`, `listTalentAccessHistory`, `grantTalentDiscoveryConsent`,
+   * `revokeTalentDiscoveryConsent`, `revokeTalentEmployerAccess` in server/db.ts), always on the
+   * grant owner's user id. The consent rules, policy version, fields, history and revocations stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  talentConsent?: {
+    state: (userId: number) => Promise<{
+      policyVersion: string; availableFields: string[]; audience: string; purpose: string; retentionDays: number; contactFlow: string;
+      paidUnlockInvolved: boolean; unlockCreditCost: number; unlockDays: number; active: boolean; selectedFields: string[];
+      history: Array<{ id: number; policyVersion: string; disclosedFields: string; source: string; grantedAt: Date | null; revokedAt: Date | null; revocationReason: string | null }>;
+      hides: Array<{ id: number; companyId: number | null; companyName: string; companyDomain: string | null; createdAt: Date }>;
+    }>;
+    accessHistory: (userId: number) => Promise<Array<{
+      id: number; employerUserId: number; employerCompanyName: string; consentPolicyVersion: string; disclosedFields: string;
+      unlockedAt: Date; expiresAt: Date; revokedAt: Date | null; revocationReason: string | null;
+    }>>;
+    grant: (userId: number, input: { policyVersion: string; disclosedFields: string[]; source: string }) => Promise<{ active: boolean; consentId: number; disclosedFields: string[] }>;
+    revoke: (userId: number, reason?: string) => Promise<{ active: boolean }>;
+    revokeEmployer: (userId: number, employerUserId: number) => Promise<{ revoked: boolean }>;
   };
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
@@ -1244,6 +1280,17 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     get: (userId: number) => Promise<{ state: "ok"; view: ReferrerSearchVisibilityView } | { state: "unavailable" }>;
     set: (userId: number, input: ReferrerSearchVisibilityInput) => Promise<SeekerVisibilityResult>;
+  };
+  /**
+   * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the person's own referral
+   * settings (`getReferrerPreferences`, `updateReferrerPreferences` in server/db.ts),
+   * always on the grant owner's user id; defaults, taxonomy filtering and the
+   * profiles row write stay single-sourced. Optional so an older caller answers 503
+   * until wired; null when the store or database is unavailable.
+   */
+  referrerPreferences?: {
+    read: (userId: number) => Promise<AgentReferrerPreferencesStoreView | null>;
+    update: (userId: number, input: AgentReferrerPreferencesPatch) => Promise<AgentReferrerPreferencesStoreView | null>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -2630,6 +2677,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
       return referrerSearchVisibilityUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-preferences (D-443 (2), D-200000): the grant owner's own referral settings ----
+  // Same store the person's /api/referrer-preferences routes call: defaults, taxonomy filtering and the
+  // profiles row write stay single-sourced (getReferrerPreferences / updateReferrerPreferences). Any live
+  // grant reads the grant owner's own settings; changing them needs the `send` scope. Off answers 404
+  // before identity, body or store work. The audit detail names only the outcome and the changed setting
+  // keys, never a value.
+  const referrerPreferencesLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerPreferencesUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreferencesUnavailable });
+  const REFERRER_PREFERENCE_KEYS = ["referralCapacity", "preferAreas", "preferLevels", "referrerVisibility", "notifyNewAsk", "notifyDigest", "paused"] as const;
+
+  app.get("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
+    const action = "agent.referrer_preferences_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerPreferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+    try {
+      const stored = await deps.referrerPreferences.read(grant.userId);
+      if (!stored) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerPreferencesUnavailable(res);
+      }
+      const body = agentReferrerPreferencesResponseSchema.parse({ preferences: stored });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+  });
+
+  app.put("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
+    const action = "agent.referrer_preferences_update";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerPreferencesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreferencesScope });
+    }
+    const parsed = agentReferrerPreferencesPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your referral settings and try again." });
+    }
+    if (!deps.referrerPreferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
+    }
+    const changed = REFERRER_PREFERENCE_KEYS.filter(key => parsed.data[key] !== undefined).join(",");
+    try {
+      const stored = await deps.referrerPreferences.update(grant.userId, parsed.data);
+      if (!stored) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+        return referrerPreferencesUnavailable(res);
+      }
+      const body = agentReferrerPreferencesResponseSchema.parse({ preferences: stored });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: changed });
+      return noStore(res).status(200).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return referrerPreferencesUnavailable(res);
     }
   });
 
@@ -4088,6 +4203,233 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "failure", detail: `hide ${hideId}` });
       return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.remove });
+    }
+  });
+
+  // ---- AGENT-ACT-talent-consent (D-443 (2), D-1953): the person's own employer talent-discovery consent ----
+  // Same store functions the person's tRPC talentConsent procedures call: the policy version, fields,
+  // active-job-seeker gate, access history and immediate revocations stay single-sourced. Any live grant
+  // may read the grant owner's own state and access history; opting in, opting out or revoking one
+  // employer needs `send`. The audit carries only counts and flags: never a field value, employer name,
+  // employer id, policy text or reason text.
+  const talentConsentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const TALENT_CONSENT_INVALID = "Check your talent-discovery consent settings and try again";
+  const consentFieldsOf = (raw: unknown): string[] => {
+    if (Array.isArray(raw)) return raw.map(String);
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
+  /**
+   * D-443 (2), D-1953: the grant owner's own talent-discovery consent state through the person's
+   * own store. Any live grant may read it; the response carries only the person's own consent,
+   * history and hide rows with dates as ISO and field lists parsed.
+   */
+  app.get("/api/agent/v1/talent-consent", talentConsentLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_consent_read");
+    if (!grant) return;
+    if (!deps.talentConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+    try {
+      const state = await deps.talentConsent.state(grant.userId);
+      const view = agentTalentConsentStateSchema.parse({
+        policyVersion: state.policyVersion,
+        availableFields: state.availableFields,
+        audience: state.audience,
+        purpose: state.purpose,
+        retentionDays: state.retentionDays,
+        contactFlow: state.contactFlow,
+        paidUnlockInvolved: state.paidUnlockInvolved,
+        unlockCreditCost: state.unlockCreditCost,
+        unlockDays: state.unlockDays,
+        active: state.active,
+        selectedFields: state.selectedFields,
+        history: state.history.map(row => ({
+          id: row.id,
+          policyVersion: row.policyVersion,
+          disclosedFields: consentFieldsOf(row.disclosedFields),
+          source: row.source,
+          grantedAt: isoOf(row.grantedAt),
+          revokedAt: isoOf(row.revokedAt),
+          revocationReason: row.revocationReason,
+        })),
+        hides: state.hides.map(row => ({
+          id: row.id,
+          companyId: row.companyId,
+          companyName: row.companyName,
+          companyDomain: row.companyDomain,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+  });
+
+  /**
+   * D-443 (2), D-1953: the grant owner's own employer access history, newest first, through the
+   * person's own list. Any live grant may read it; the rows carry only the person's own unlocks.
+   */
+  app.get("/api/agent/v1/talent-consent/access-history", talentConsentLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_access_history_read");
+    if (!grant) return;
+    if (!deps.talentConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_access_history_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+    try {
+      const rows = await deps.talentConsent.accessHistory(grant.userId);
+      const view = agentTalentAccessHistorySchema.parse({
+        history: rows.map(row => ({
+          id: row.id,
+          employerUserId: row.employerUserId,
+          employerCompanyName: row.employerCompanyName,
+          consentPolicyVersion: row.consentPolicyVersion,
+          disclosedFields: consentFieldsOf(row.disclosedFields),
+          unlockedAt: isoOf(row.unlockedAt) ?? "",
+          expiresAt: isoOf(row.expiresAt) ?? "",
+          revokedAt: isoOf(row.revokedAt),
+          revocationReason: row.revocationReason,
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_access_history_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_access_history_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+  });
+
+  /**
+   * D-443 (2), D-1953: opts the grant owner in through the person's own store with `source: "agent"`
+   * fixed server-side. Needs the `send` scope; the store's policy, field, profile and account gates
+   * answer themselves.
+   */
+  app.post("/api/agent/v1/talent-consent/grant", talentConsentLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_consent_granted");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+    }
+    const parsed = agentTalentConsentGrantSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+    }
+    if (!deps.talentConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+    try {
+      const result = await deps.talentConsent.grant(grant.userId, {
+        policyVersion: parsed.data.policyVersion,
+        disclosedFields: parsed.data.disclosedFields,
+        source: "agent",
+      });
+      const view = agentTalentConsentGrantResultSchema.parse({
+        consent: { active: result.active === true, consentId: result.consentId, disclosedFields: result.disclosedFields },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "success", detail: `active true fields ${view.consent.disclosedFields.length}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Review the current talent-discovery consent before opting in") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "policy mismatch" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      if (message === "Choose at least one field to share") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "no valid field" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      if (message === "Complete an active Job Seeker profile before opting in") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "not an active job seeker" });
+        return noStore(res).status(409).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+  });
+
+  /**
+   * D-443 (2), D-1953: opts the grant owner out immediately through the person's own store; an
+   * empty body defaults the reason to `seeker_opt_out`. Needs the `send` scope; the audit never
+   * records the reason text.
+   */
+  app.post("/api/agent/v1/talent-consent/revoke", talentConsentLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_consent_revoked");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+    }
+    const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
+    const nonJsonBody = contentType !== "" && !contentType.includes("application/json");
+    const parsed = agentTalentConsentRevokeSchema.safeParse(nonJsonBody ? null : req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+    }
+    if (!deps.talentConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+    try {
+      const result = await deps.talentConsent.revoke(grant.userId, parsed.data.reason ?? "seeker_opt_out");
+      const view = agentTalentConsentRevokeResultSchema.parse({ active: result.active });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "success", detail: `active ${view.active}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+  });
+
+  /**
+   * D-443 (2), D-1953: revokes one employer's access for the grant owner through the person's own
+   * store. Needs the `send` scope; the audit never names the employer or its id.
+   */
+  app.post("/api/agent/v1/talent-consent/revoke-employer", talentConsentLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_employer_revoked");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+    }
+    const parsed = agentTalentConsentRevokeEmployerSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+    }
+    if (!deps.talentConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+    }
+    try {
+      const result = await deps.talentConsent.revokeEmployer(grant.userId, parsed.data.employerUserId);
+      const view = agentTalentConsentRevokeEmployerResultSchema.parse({ revoked: result.revoked });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "success", detail: `revoked ${view.revoked}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
     }
   });
 
