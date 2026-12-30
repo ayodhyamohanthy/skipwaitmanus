@@ -2,10 +2,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { PASS_REASON_OPTIONS } from "../shared/passReasons";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest, createdDraft,
   createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
+  referrerClaimReleaseBody, resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -230,6 +231,18 @@ describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () =>
     expect(script).toContain("resumeBudgetSpentNote");
     expect(script).toContain("resumeBudgetVerdict");
     expect(script).toContain("skipSpentResumeAutofill");
+  });
+
+  it("captures the queue label at both viewports in one page load and releases the run referrer's claim (QA-live-agent-seeker-approves)", () => {
+    const body = referrerClaimReleaseBody();
+    expect(body).toEqual({ decision: "declined", declineReason: "cannot_support", passReason: "only_refer_known" });
+    expect(PASS_REASON_OPTIONS.some(option => option.code === body.passReason)).toBe(true);
+    expect(["role_not_a_fit", "cannot_support", "timing"]).toContain(body.declineReason);
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("referrerClaimReleaseBody");
+    expect(script).toContain("/one-click-review");
+    expect(script).toContain("queue-assistant-label-${viewport.width}.png");
+    expect(script).not.toContain('route: `/queue?request=${request1}`');
   });
 
   it("wires the resume-autofill steps into the live agent journey", () => {

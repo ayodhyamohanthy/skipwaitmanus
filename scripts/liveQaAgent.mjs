@@ -258,3 +258,12 @@ export function resumeBudgetVerdict(admittedAfterFour, sawRateLimit) {
   if (!sawRateLimit) return { ok: false, detail: `no 429 after ${4 + admittedAfterFour} admitted calls` };
   return { ok: true, detail: `${4 + admittedAfterFour} calls admitted this hour before the shared limit${admittedAfterFour < 16 ? " (earlier calls this hour used the rest)" : ""}; next on the agent path 429 with Retry-After` };
 }
+
+/**
+ * QA-live-agent-seeker-approves: the queue label capture opens the ask, which claims it for the demo
+ * referrer, and a claimed ask cannot be withdrawn by its seeker (D-050). The run's own referrer releases
+ * the claim with the real pass action (a valid pass reason and decline reason) so the seeker can withdraw.
+ */
+export function referrerClaimReleaseBody() {
+  return { decision: "declined", declineReason: "cannot_support", passReason: "only_refer_known" };
+}
