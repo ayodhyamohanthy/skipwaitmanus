@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "analytics-drawer-counter-scope",
   "branch": "agent/queue/analytics-drawer-counter-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3200000",
   "dependsOn": [],
   "epic": "ROADMAP",

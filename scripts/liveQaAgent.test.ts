@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
   resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
@@ -79,6 +79,16 @@ describe("live agent response projections", () => {
     expect(autoSendFailure({ status: 201, body: { request: { status: "pending", note: "Contact a@b.co or https://x.test/y" } } })).toBe("HTTP 201, pending — Contact [email] or [link]");
     expect(autoSendFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost_changed" } })).toBe("HTTP 409 cost_changed — The cost changed. Nothing was spent.");
     expect(autoSendFailure({ status: 500, body: null })).toBe("HTTP 500");
+  });
+
+  it("counts only request ids that were not in the baseline read (QA-live-agent-seeker-approves)", () => {
+    const baseline = new Set([1, 2, 3]);
+    expect(newRequestIds([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 9 }], baseline)).toEqual([9]);
+    expect(newRequestIds([{ id: 2 }, { id: 9 }, { id: 10 }], baseline)).toEqual([9, 10]);
+    expect(newRequestIds([{ id: 1 }, { id: 2 }], baseline)).toEqual([]);
+    expect(newRequestIds([{ id: 0 }, { id: "9" }, null, { id: 9 }], baseline)).toEqual([9]);
+    expect(newRequestIds(null, baseline)).toEqual([]);
+    expect(newRequestIds([{ id: 9 }], null)).toEqual([]);
   });
 
   it("requires the D-142 assistant label and the exact free-cycle debit row", () => {

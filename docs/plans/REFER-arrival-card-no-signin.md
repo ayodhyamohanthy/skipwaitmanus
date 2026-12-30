@@ -53,4 +53,4 @@ On the arrival link the initial page carries the header **Sign in**, the policy 
 
 ## Status
 
-- REFER-arrival-card-no-signin: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in) — 31 Dec 2026, origin/main `7eccbc65ab8017f6fefc83f383edaf0f6926e0b0`.
+- REFER-arrival-card-no-signin: in progress — DeepSeek · f0c1 — 2026-12-31 — branch agent/queue/refer-arrival-card-no-signin
