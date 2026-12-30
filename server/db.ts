@@ -176,7 +176,7 @@ import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
 import { seekersWithOpenRequests } from "../shared/joinCoverageNotice";
-import { decideAdminReferralApproval } from "./adminReferralApproval";
+import { AdminCannotAcceptClaimedReferralError, decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
 // VOUCH-backend (D-572 §3.7): send-time evidence snapshot helpers run inside the creation transaction.
@@ -5555,6 +5555,33 @@ export async function confirmReferredBySeeker(tx: LedgerTx, requestId: number, n
   return { confirmed: true };
 }
 
+/** BUG-7035 (#7035): the referrer journey's Step back answered the masked database error while the API container
+ * rolled, because one dropped connection or deadlock rolled the transaction back whole. A transient blip leaves
+ * nothing written, so the same step-back may be attempted once more; anything else is thrown on the first try. */
+const STEP_BACK_RETRY_CODES = new Set(["ER_LOCK_DEADLOCK", "ER_LOCK_WAIT_TIMEOUT", "PROTOCOL_CONNECTION_LOST", "ECONNRESET", "EPIPE"]);
+const STEP_BACK_RETRY_ERRNOS = new Set([1205, 1213, 2006, 2013]);
+export function isTransientStepBackError(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current: unknown = error;
+  while (typeof current === "object" && current !== null && !seen.has(current) && seen.size < 16) {
+    seen.add(current);
+    const typed = current as { code?: unknown; errno?: unknown; cause?: unknown };
+    if (typeof typed.code === "string" && STEP_BACK_RETRY_CODES.has(typed.code)) return true;
+    if (typeof typed.errno === "number" && STEP_BACK_RETRY_ERRNOS.has(typed.errno)) return true;
+    current = typed.cause;
+  }
+  return false;
+}
+
+async function withStepBackRetry<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isTransientStepBackError(error)) throw error;
+    return operation();
+  }
+}
+
 /** Route-facing wrappers (D-038-B): the Tx functions above are timer-facing and
  * take the ledger transaction; the referral-action routes carry the signed-in
  * user, so these open the transaction, prove the actor owns the ask, then
@@ -5562,11 +5589,11 @@ export async function confirmReferredBySeeker(tx: LedgerTx, requestId: number, n
  * 404, never another person's state. */
 export async function stepBackFromReferralForUser(userId: number, requestId: number, nowMs: number): Promise<{ lapsed: boolean; reason?: string }> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  return db.transaction(async tx => {
+  return withStepBackRetry(() => db.transaction(async tx => {
     const owner = (await tx.select({ referrerId: referralRequests.referrerId }).from(referralRequests).where(eq(referralRequests.id, requestId)).limit(1).for("update"))[0];
     if (!owner || owner.referrerId !== userId) throw new Error("Referral Request not in your account");
     return stepBackFromReferral(tx, requestId, nowMs);
-  });
+  }));
 }
 
 export async function extendReferredDeadlineForUser(userId: number, requestId: number, nowMs: number): Promise<{ extended: boolean; replayed?: boolean }> {
@@ -8263,8 +8290,22 @@ export async function resolveAdminApproval(adminUserId: number, itemKind: AdminA
     const row = rows[0];
     if (!row) throw new Error("This referral request could not be found");
     const nextStatus = decideAdminReferralApproval(row, decision);
-    const updated = await tx.update(referralRequests).set({ status: nextStatus }).where(and(eq(referralRequests.id, itemId), eq(referralRequests.status, "pending"), ...(nextStatus === "approved" ? [isNull(referralRequests.referrerId)] : [])));
-    if (Number(updated[0]?.affectedRows ?? 0) !== 1) throw new Error("This record was already resolved");
+    // ADMIN-approval-through-the-primitive (30 Dec 2026): this branch wrote the status directly, so an admin
+    // decision left no referralTransitionEvents row, no revision bump, no document-grant revocation on a decline
+    // and no availability-slot release - an approval that no funnel number could see. It lands through the same
+    // primitive as every other transition now, so the log is the history of the row and not a partial one.
+    await transitionReferralRequestTx(tx, {
+      requestId: itemId,
+      actorUserId: adminUserId,
+      action: decision === "approved" ? "approve" : "decline",
+      operationKey: `admin:${decision}:${adminUserId}`,
+      toStatus: nextStatus,
+      allowedFrom: ["pending"],
+      // The queue's own rule, checked against the row the primitive locks: an administrator can never accept a
+      // request a verified employee claimed. decideAdminReferralApproval already refuses it; this keeps the rule
+      // true at the write as well, which is where the primitive re-reads the row.
+      authorize: current => { if (nextStatus === "approved" && current.referrerId !== null) throw new AdminCannotAcceptClaimedReferralError(); },
+    });
     await tx.insert(operationalActivityLogs).values({ actorUserId: adminUserId, action: `admin.approval_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: String(itemId), companyDomain: row.companyDomain, metadata: JSON.stringify(trimmedNote ? { status: nextStatus, note: trimmedNote } : { status: nextStatus }) });
     return { kind: itemKind, id: itemId, status: nextStatus as AdminApprovalQueueStatus };
   });

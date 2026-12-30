@@ -47,10 +47,13 @@ describe("GoalAppShell with a code_required verified referrer (D-057)", () => {
     expect(screen.queryAllByTestId("goal-give-referral").length).toBe(0);
   });
 
-  it.each(["verified", "code_required", "checking", "unverified"] as const)("hides allowance on the referrer side of an inbox conversation while access is %s", referrer => {
+  it.each(["verified", "code_required", "checking", "unverified"] as const)("shows the count as plain text on the referrer side of an inbox conversation while access is %s (D-222)", referrer => {
     state.referrer = referrer;
     render(<GoalAppShell active="inbox" pageTitle="Conversation" referrerSurface><p>Referrer conversation</p></GoalAppShell>);
-    expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills).toHaveLength(2);
+    for (const pill of pills) expect(pill.tagName).not.toBe("A");
+    expect(screen.queryAllByRole("link", { name: "9 referrals left. Open plan details" })).toHaveLength(0);
     expect(screen.getByRole("banner").className).not.toContain("88px");
   });
 

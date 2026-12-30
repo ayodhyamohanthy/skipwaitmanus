@@ -45,6 +45,8 @@ export type ScheduledJobsRouteDeps = {
    * hour. Absent = nothing logged. The tick never fails on it: it is a diagnostic, not a job.
    */
   logPoolFacts?: (nowMs: number) => Promise<void>;
+  /** Referral-title warn counts for the last hour, same hourly cadence and the same rule: never fails a tick. */
+  logReferralTitleWarns?: (nowMs: number) => Promise<void>;
   /** On-demand read-only money check; defaults to the real audit. */
   runMoneyCheck?: (nowMs: number) => Promise<MoneyCheckRunResult>;
   /** Sends one fixed test alert through the real alert sender; defaults to sendAdminAlertEmail. */
@@ -119,10 +121,11 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
     const tickJobs = scope === undefined ? jobs : jobs.filter(job => jobInTickScope(job.name, scope));
     // POOL-headroom-facts (30 Dec 2026): the ceiling and the peak, in the container's console capture, once an hour.
     // Placed before the jobs run so the reading is of a quiet moment rather than of the tick's own work.
-    const logPoolFacts = deps.logPoolFacts;
-    if (logPoolFacts && scope !== "sweeps" && nowMs - poolFactsLoggedAt >= 60 * 60_000) {
+    const logPoolFacts = deps.logPoolFacts, logReferralTitleWarns = deps.logReferralTitleWarns;
+    if ((logPoolFacts || logReferralTitleWarns) && scope !== "sweeps" && nowMs - poolFactsLoggedAt >= 60 * 60_000) {
       poolFactsLoggedAt = nowMs;
-      try { await logPoolFacts(nowMs); } catch { /* a diagnostic never fails a tick */ }
+      if (logPoolFacts) { try { await logPoolFacts(nowMs); } catch { /* a diagnostic never fails a tick */ } }
+      if (logReferralTitleWarns) { try { await logReferralTitleWarns(nowMs); } catch { /* a diagnostic never fails a tick */ } }
     }
     const tick = heartbeat(scope);
     tick.start();

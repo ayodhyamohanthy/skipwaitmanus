@@ -25,6 +25,7 @@ import {
   sourceHostAllowed,
   summarizeReferrerTracker,
   type ReferrerBonusTracker,
+  type ReferrerBonusTrackerResponse,
 } from "../shared/referralBonus";
 import { COMPANY_SLUG_PATTERN } from "../shared/companies";
 import { referralRequests, referralTransitionEvents } from "../drizzle/schema";
@@ -69,6 +70,41 @@ async function defaultReferrerTracker(userId: number): Promise<ReferrerBonusTrac
     tracker: summarizeReferrerTracker(rows.map(row => ({ status: row.status, acceptedByYou: acceptedIds.has(Number(row.id)) }))),
     domain: access.workEmailDomain,
   };
+}
+
+/** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the typed outcome of one private tracker read. */
+export type ReferrerBonusTrackerLoadResult =
+  | { ok: true; response: ReferrerBonusTrackerResponse }
+  | { ok: false; reason: "unverified" }
+  | { ok: false; reason: "unavailable"; cause: "store" | "error" };
+
+export type ReferrerBonusTrackerLoadOptions = {
+  referrerTracker?: (userId: number) => Promise<ReferrerBonusTrackerData | undefined>;
+  store?: () => Promise<ReferralBonusStore | undefined>;
+  now?: () => Date;
+};
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the one reader for a verified referrer's own
+ * private tracker and their employer's fresh, own-domain published bonus. It owns the verified-work-email
+ * check, `summarizeReferrerTracker`, the store lookup, the `sourceHostAllowed` + `isFresh` match and the
+ * strict `referrerBonusTrackerResponseSchema.parse`, so the person's GET /api/referrer/bonus-tracker route
+ * and the grant route GET /api/agent/v1/referrer/bonus-tracker read the same data with the same rules.
+ */
+export async function loadReferrerBonusTracker(userId: number, options: ReferrerBonusTrackerLoadOptions = {}): Promise<ReferrerBonusTrackerLoadResult> {
+  try {
+    const data = await (options.referrerTracker ?? defaultReferrerTracker)(userId);
+    if (!data) return { ok: false, reason: "unverified" };
+    const store = await (options.store ?? defaultReferralBonusStore)();
+    if (!store) return { ok: false, reason: "unavailable", cause: "store" };
+    const at = (options.now ?? (() => new Date()))();
+    // The employer's own published figure only when its source sits on the caller's verified company domain.
+    const bonus = (await store.listPublished(at))
+      .find(entry => sourceHostAllowed(entry.bonus.sourceUrl, [data.domain]) && isFresh(entry.bonus.checkedAt, at))?.bonus ?? null;
+    return { ok: true, response: referrerBonusTrackerResponseSchema.parse({ tracker: data.tracker, bonus }) };
+  } catch {
+    return { ok: false, reason: "unavailable", cause: "error" };
+  }
 }
 
 export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRouteDeps) {
@@ -131,19 +167,12 @@ export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRou
     if (!enabled()) return off(res);
     const identity = await deps.resolveIdentity(req);
     if (!identity) return res.status(401).set("Cache-Control", "no-store").json({ error: "Sign in to view your referral progress" });
-    try {
-      const data = await (deps.referrerTracker ?? defaultReferrerTracker)(identity.account.id);
-      if (!data) return res.status(403).set("Cache-Control", "no-store").json({ error: "Verify your work email to view your referral progress" });
-      const store = await requireStore(res);
-      if (!store) return;
-      const at = now();
-      // The employer's own published figure only when its source sits on the caller's verified company domain.
-      const bonus = (await store.listPublished(at))
-        .find(entry => sourceHostAllowed(entry.bonus.sourceUrl, [data.domain]) && isFresh(entry.bonus.checkedAt, at))?.bonus ?? null;
-      res.set("Cache-Control", "private, no-store").json(referrerBonusTrackerResponseSchema.parse({ tracker: data.tracker, bonus }));
-    } catch {
-      res.status(503).set("Cache-Control", "no-store").json({ error: "We could not load your referral progress" });
+    const result = await loadReferrerBonusTracker(identity.account.id, { referrerTracker: deps.referrerTracker, store: loadStore, now });
+    if (!result.ok) {
+      if (result.reason === "unverified") return res.status(403).set("Cache-Control", "no-store").json({ error: "Verify your work email to view your referral progress" });
+      return res.status(503).set("Cache-Control", "no-store").json({ error: result.cause === "store" ? "We could not load referral bonuses" : "We could not load your referral progress" });
     }
+    res.set("Cache-Control", "private, no-store").json(result.response);
   });
 
   app.post("/api/company-bonuses/:slug/reports", async (req, res) => {
