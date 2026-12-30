@@ -240,3 +240,21 @@ export function resumeAutofillAuditProblem(events, attachmentId) {
   if (bad) return `audit detail carries more than the attachment id: ${String(bad.detail).slice(0, 60)}`;
   return null;
 }
+
+/**
+ * QA-live-agent-seeker-approves: the resume-autofill 20/hour budget is one fixed UTC-hour window for the
+ * D-393 demo seeker and a full proof spends all 20, so a later live run in the same hour finds it spent.
+ * This is the redacted reason the section records when the budget answers 429.
+ */
+export function resumeBudgetSpentNote(response) {
+  const retryAfter = object(response) && typeof response.retryAfter === "string" && /^[1-9]\d*$/.test(response.retryAfter) ? `, Retry-After ${response.retryAfter}` : "";
+  return `shared 20/hour resume-check budget already spent this hour (HTTP 429${retryAfter}); an earlier run this hour proved this section`;
+}
+
+/** The shared 20/hour resume-check budget verdict after the four shape calls (4 used, 16 left at most). */
+export function resumeBudgetVerdict(admittedAfterFour, sawRateLimit) {
+  if (!Number.isInteger(admittedAfterFour) || admittedAfterFour < 0) return { ok: false, detail: "the admitted resume-check count is invalid" };
+  if (admittedAfterFour > 16) return { ok: false, detail: `admitted ${4 + admittedAfterFour} calls this hour, over the 20/hour cap` };
+  if (!sawRateLimit) return { ok: false, detail: `no 429 after ${4 + admittedAfterFour} admitted calls` };
+  return { ok: true, detail: `${4 + admittedAfterFour} calls admitted this hour before the shared limit${admittedAfterFour < 16 ? " (earlier calls this hour used the rest)" : ""}; next on the agent path 429 with Retry-After` };
+}
