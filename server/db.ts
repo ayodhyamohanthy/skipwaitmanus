@@ -176,7 +176,7 @@ import { publicDisplayNameOf, publicFirstNameOf } from "./publicName";
 import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
 import { seekersWithOpenRequests } from "../shared/joinCoverageNotice";
-import { decideAdminReferralApproval } from "./adminReferralApproval";
+import { AdminCannotAcceptClaimedReferralError, decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
 // VOUCH-backend (D-572 §3.7): send-time evidence snapshot helpers run inside the creation transaction.
@@ -8290,8 +8290,22 @@ export async function resolveAdminApproval(adminUserId: number, itemKind: AdminA
     const row = rows[0];
     if (!row) throw new Error("This referral request could not be found");
     const nextStatus = decideAdminReferralApproval(row, decision);
-    const updated = await tx.update(referralRequests).set({ status: nextStatus }).where(and(eq(referralRequests.id, itemId), eq(referralRequests.status, "pending"), ...(nextStatus === "approved" ? [isNull(referralRequests.referrerId)] : [])));
-    if (Number(updated[0]?.affectedRows ?? 0) !== 1) throw new Error("This record was already resolved");
+    // ADMIN-approval-through-the-primitive (30 Dec 2026): this branch wrote the status directly, so an admin
+    // decision left no referralTransitionEvents row, no revision bump, no document-grant revocation on a decline
+    // and no availability-slot release - an approval that no funnel number could see. It lands through the same
+    // primitive as every other transition now, so the log is the history of the row and not a partial one.
+    await transitionReferralRequestTx(tx, {
+      requestId: itemId,
+      actorUserId: adminUserId,
+      action: decision === "approved" ? "approve" : "decline",
+      operationKey: `admin:${decision}:${adminUserId}`,
+      toStatus: nextStatus,
+      allowedFrom: ["pending"],
+      // The queue's own rule, checked against the row the primitive locks: an administrator can never accept a
+      // request a verified employee claimed. decideAdminReferralApproval already refuses it; this keeps the rule
+      // true at the write as well, which is where the primitive re-reads the row.
+      authorize: current => { if (nextStatus === "approved" && current.referrerId !== null) throw new AdminCannotAcceptClaimedReferralError(); },
+    });
     await tx.insert(operationalActivityLogs).values({ actorUserId: adminUserId, action: `admin.approval_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: String(itemId), companyDomain: row.companyDomain, metadata: JSON.stringify(trimmedNote ? { status: nextStatus, note: trimmedNote } : { status: nextStatus }) });
     return { kind: itemKind, id: itemId, status: nextStatus as AdminApprovalQueueStatus };
   });
