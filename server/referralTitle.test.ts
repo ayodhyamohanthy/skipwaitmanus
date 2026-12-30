@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { resolveReferralRoleTitle } from "./referralTitle";
+import { degradationLogLine, resolveReferralRoleTitle, takeDegradationCounts } from "./referralTitle";
 import { captureServerError } from "./sentry";
 
 vi.mock("./jobLinkPreview", () => ({ previewJobLink: vi.fn() }));
@@ -161,5 +161,23 @@ describe("resolveReferralRoleTitle", () => {
     expect(context).toEqual({ area: "referral_title", reason: "preview_failed" });
     expect(JSON.stringify([warn.mock.calls, context])).not.toMatch(/secret|person@|Private role/);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // A warn per request is not a signal anyone can watch: the three expected reasons are counted in process and the
+  // hourly tick prints one line with the count per reason, zeros included.
+  it("counts the expected reasons for the hourly line, and prints the third as zero when it did not happen", async () => {
+    takeDegradationCounts();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stale = vi.fn(async () => snapshot({ status: "unreachable" }));
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: stale });
+    const unfetched = vi.fn(async () => snapshot({ status: "fresh", fetched: false }));
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: unfetched });
+    const counted = takeDegradationCounts();
+    expect(counted).toMatchObject({ not_fresh: 1, not_fetched: 1, timeout: 0 });
+    expect(degradationLogLine(counted)).toBe("[referral-title] warns last hour timeout=0 not_fresh=1 not_fetched=1");
+    // Read and reset: the next line describes the next hour, not a running total.
+    expect(takeDegradationCounts()).toEqual({ timeout: 0, not_fresh: 0, not_fetched: 0 });
+    expect(degradationLogLine(takeDegradationCounts())).toBe("[referral-title] warns last hour timeout=0 not_fresh=0 not_fetched=0");
+    warn.mockRestore();
   });
 });
