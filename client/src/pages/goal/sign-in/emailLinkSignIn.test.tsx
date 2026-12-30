@@ -325,13 +325,20 @@ describe("D-406 seeker email sign-in", () => {
     expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
   });
 
-  it("referrer side keeps the work-email code only: no personal email, password, social or passkey control", () => {
+  it("Give a referral meets the /refer door; ?intent=referrer keeps the work-email code only: no personal email, password, social or passkey control", () => {
     passkeys.enabled = true;
     openAt();
     stubFetch(() => ({ status: 200, body: {} }));
     render(<GoalSignInPage emailLinkEnabled />);
     passkeys.autofill.mockClear();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByTestId("referrer-work-email-otp")).toBeNull();
+    cleanup();
+    openAt("", "?intent=referrer");
+    stubFetch(() => ({ status: 200, body: {} }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    passkeys.autofill.mockClear();
     expect(passkeys.autofill).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Company email").getAttribute("autocomplete")).toBe("email");
     expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();

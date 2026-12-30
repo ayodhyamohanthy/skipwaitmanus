@@ -19,7 +19,7 @@ function stubAssign() {
 }
 
 describe("SignIn", () => {
-  it("renders the released goal design with intent choice and WorkOS continuations", () => {
+  it("renders the released goal design; Give a referral opens the /refer door, whose work-email destination keeps the login rule", () => {
     const assign = stubAssign();
     render(<SignIn />);
     expect(screen.getByRole("heading", { name: "Sign in to find or give a referral." })).toBeTruthy();
@@ -27,24 +27,30 @@ describe("SignIn", () => {
     expect(screen.queryByText("YOUR DOOR STARTS HERE")).toBeNull();
     expect(screen.queryByAltText(/open blue door/)).toBeNull();
     expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
-    // FOUNDER-LOCKED login rule (Oct 16 2026, D-494 released): Give a referral = work-email first sign-in,
-    // never a personal email or social option.
+    // REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): the referrer role choice meets
+    // the employer-policy door first, carrying the safe returnTo.
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    cleanup();
+    // FOUNDER-LOCKED login rule (Oct 16 2026, D-494 released): the door's own commit destination,
+    // ?intent=referrer, is work-email first sign-in, never a personal email or social option.
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?intent=referrer" });
+    render(<SignIn />);
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Sign in with your company email. A one-time code proves where you work.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub)/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Continue with email/ })).toBeNull();
     expect(screen.getByLabelText("Company email")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send sign-in code" })).toBeTruthy();
-    expect(assign).not.toHaveBeenCalled();
   });
 
   // D-408 (2): the released referrer passkey switch checks availability, never showing a dead control
   // while availability is off; personal email, social and password stay absent.
-  it("Give a referral is availability-gated for the released referrer passkey and offers no password or social login", async () => {
+  it("the referrer work-email form is availability-gated for the released referrer passkey and offers no password or social login", async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
-    vi.stubGlobal("fetch", fetchMock);    render(<SignIn />);
-    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?intent=referrer" });
+    render(<SignIn />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
@@ -71,7 +77,10 @@ describe("SignIn", () => {
     expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(document.querySelector("input[type=password]")).toBeTruthy();
     expect(screen.queryByLabelText("Six-digit code")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    cleanup();
+    // The door's own ?intent=referrer destination opens the work-email form directly.
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?intent=referrer" });
+    render(<SignIn />);
     expect(screen.getByLabelText("Company email")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
@@ -153,6 +162,53 @@ describe("SignIn", () => {
   it("ships no design-preview scaffolding", () => {
     render(<SignIn />);
     expect(screen.queryByText(/whole flow|design preview|preview/i)).toBeNull();
+  });
+});
+
+// REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): choosing the referrer side on the
+// shared /sign-in page meets the /refer employer-policy door first, keeping the safe returnTo.
+describe("REFER-signin-role-door: the desktop referrer role choice opens the /refer door", () => {
+  function openAt(search: string, assign: ReturnType<typeof vi.fn>) {
+    window.history.replaceState({}, "", `/sign-in${search}`);
+    vi.stubGlobal("location", { ...window.location, assign, search });
+  }
+
+  it("Give a referral navigates to /refer with the default referrer-setup returnTo", () => {
+    const assign = vi.fn();
+    openAt("", assign);
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Company email")).toBeNull();
+  });
+
+  it("carries a safe same-origin returnTo through the door", () => {
+    const assign = vi.fn();
+    openAt(`?returnTo=${encodeURIComponent("/referrer?request=9")}`, assign);
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer%3Frequest%3D9");
+  });
+
+  it.each(["https://evil.example", "//evil.example"])("falls back to /referrer-setup for the unsafe returnTo %s", unsafe => {
+    const assign = vi.fn();
+    openAt(`?returnTo=${encodeURIComponent(unsafe)}`, assign);
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+  });
+
+  it("?intent=referrer is the door's commit destination: it renders the work-email form and the selected card is a no-op", () => {
+    const assign = vi.fn();
+    openAt(`?intent=referrer&returnTo=${encodeURIComponent("/referrer?request=9")}`, assign);
+    render(<SignIn />);
+    expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
   });
 });
 
