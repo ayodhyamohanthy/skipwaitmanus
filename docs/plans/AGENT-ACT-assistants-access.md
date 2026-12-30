@@ -64,3 +64,4 @@
 ## Status
 
 - AGENT-ACT-assistants-access: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `b05ea5e8ece8077eab958aa66eb67dca6449ea0b`.
+- AGENT-ACT-assistants-access: in progress — DeepSeek V4.1 Flash 1214 · 3165 — 2026-12-30 — branch agent/queue/agent-act-assistants-access
