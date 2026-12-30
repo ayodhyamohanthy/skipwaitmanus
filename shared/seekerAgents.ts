@@ -1672,6 +1672,10 @@ export const AGENT_ERROR = {
   referrerImpactMeUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the private impact summary is unavailable right now. */
   referrerImpactMeUnavailable: "Your private referral impact is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the person has no verified work email, so there is no private impact summary to read. */
+  referrerImpactUnverified: "Verify your company email to view your private impact",
+  /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
+  referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -2015,3 +2019,26 @@ export const agentReferrerImpactMeResponseSchema = z.strictObject({
 });
 export type AgentReferrerImpactMeResponse = z.infer<typeof agentReferrerImpactMeResponseSchema>;
 export type AgentReferrerImpactMeSummary = AgentReferrerImpactMeResponse["summary"];
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the grant owner's own private impact
+ * summary, the same shape the person's GET /api/referrer/impact-summary route and `/referrer/impact`
+ * page read (`summarizeReferrerImpact`): the eight non-negative counts and at most five recent
+ * accepted asks (id, company domain, accepted date). No seeker identity, resume or document.
+ */
+export const agentReferrerImpactSummaryResponseSchema = z.strictObject({
+  acceptedReferrals: z.number().int().nonnegative(),
+  introductions: z.number().int().nonnegative(),
+  activeConversations: z.number().int().nonnegative(),
+  outcomesShared: z.number().int().nonnegative(),
+  pendingRequests: z.number().int().nonnegative(),
+  declinedRequests: z.number().int().nonnegative(),
+  unreadMessages: z.number().int().nonnegative(),
+  creditsRemaining: z.number().int().nonnegative(),
+  recentAccepted: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    companyDomain: z.string(),
+    acceptedAt: z.string(),
+  })).max(5),
+});
+export type AgentReferrerImpactSummary = z.infer<typeof agentReferrerImpactSummaryResponseSchema>;

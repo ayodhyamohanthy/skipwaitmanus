@@ -429,7 +429,7 @@ describe("the mount (the composer's sent state)", () => {
     // The next request in this session neither asks again nor shows the sheet; the server would say no anyway
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     const row = await screen.findByTestId("goal-company-wipro");
     fireEvent.click(within(row).getByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();
