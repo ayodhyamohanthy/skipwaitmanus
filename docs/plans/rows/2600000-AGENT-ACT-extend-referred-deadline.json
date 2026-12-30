@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-ACT-extend-referred-deadline.md",
   "tier": 2,
   "lane": "agent-act-extend-referred-deadline",
-  "branch": "agent/queue/agent-act-extend-referred-deadline",
+  "branch": "agent/queue/agent-act-extend-referred-deadline-20261231",
   "status": "todo",
   "syncedTo": "D-2600000",
   "dependsOn": [],
