@@ -308,6 +308,7 @@ import {
   agentReferrerSlackWebhookConnectResponseSchema,
   agentReferrerSlackWebhookDisconnectResponseSchema,
   agentPaymentGrantStateSchema,
+  agentAgentEventsResponseSchema,
   agentReferrerReviewBodySchema,
   agentReferrerOneClickReviewBodySchema,
   agentReferrerReviewResponseSchema,
@@ -2056,6 +2057,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.me", outcome: "success" });
     noStore(res).json({ agent: grantView(grant, false, nowMs(), autoSendOn()) });
+  });
+
+  // ---- AGENT-ACT-agent-events (D-443 (2), D-21000000): the calling grant's own activity events ----
+  // Same `store.listEvents(grant.userId, grant.id, 100)` rows and `eventView` shape the person's
+  // GET /api/seeker/agents/:id/events route and the /agents Activity panel show, always on the
+  // calling grant's own owner id and grant id (query parameters ignored). Read-only, any live grant
+  // (no scope); the audit detail carries the outcome only, never an event row's detail, action,
+  // request id or company domain.
+  const agentEventsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/events", agentEventsLimit, async (req, res) => {
+    const action = "agent.events_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    try {
+      const events = await deps.store.listEvents(grant.userId, grant.id, 100);
+      const view = agentAgentEventsResponseSchema.parse({ events: events.map(eventView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.agentEventsUnavailable });
+    }
   });
 
   // ---- AGENT-ACT-agent-payment-grant (D-443 (2), D-770000): the calling grant's own payment grant ----

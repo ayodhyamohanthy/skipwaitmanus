@@ -628,6 +628,27 @@ export type AgentEventView = {
 };
 
 /**
+ * D-443 (2), AGENT-ACT-agent-events (D-21000000): one row of the calling grant's own activity
+ * events on the grant surface — the same fields `AgentEventView` and `eventView` map for the
+ * person's GET /api/seeker/agents/:id/events route and the /agents Activity panel.
+ */
+export const agentAgentEventSchema = z.strictObject({
+  id: z.number().int().positive(),
+  agentName: z.string(),
+  action: z.string(),
+  outcome: z.enum(["success", "denied", "failure"]),
+  detail: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AgentAgentEvent = z.infer<typeof agentAgentEventSchema>;
+
+/** GET /api/agent/v1/events: the calling grant's own activity events, the same { events } the person route answers. */
+export const agentAgentEventsResponseSchema = z.strictObject({
+  events: z.array(agentAgentEventSchema),
+});
+export type AgentAgentEventsResponse = z.infer<typeof agentAgentEventsResponseSchema>;
+
+/**
  * D-443 (2), D-764 (AGENT-ACT-profile): strict body for `PUT /api/agent/v1/profile`.
  * Every field is optional and bounded to what `updateMyProfile` accepts; handle
  * uniqueness, the reserved words, the open-to ceiling, visibility and trimming stay
@@ -2139,6 +2160,8 @@ export const AGENT_ERROR = {
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
   paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-agent-events (D-21000000): the agent activity-events read is unavailable right now. */
+  agentEventsUnavailable: "Your agent activity is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): extending a referral deadline needs the `send` scope. */
   extendDeadlineScope: "This agent cannot extend a referral deadline",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner has no verified work email. */
