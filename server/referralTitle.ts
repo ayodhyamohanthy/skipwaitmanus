@@ -34,18 +34,26 @@ export const COUNTED_DEGRADATIONS = ["timeout", "not_fresh", "not_fetched"] as c
 export function takeDegradationCounts(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const reason of COUNTED_DEGRADATIONS) counts[reason] = degradationCounts.get(reason) ?? 0;
+  // POOL/REFERRAL-title-split: the reasons that still reach the error tracker are counted too. Without them the line
+  // said "three expected reasons were quiet" and could not say why the issue was still firing - which is exactly the
+  // question the six events after 05:23Z on 30 Dec left open.
+  for (const [reason, count] of degradationCounts) if (count > 0 && !(reason in counts)) counts[reason] = count;
   degradationCounts.clear();
   return counts;
 }
 
 /** One stable prefix, greppable next to [pool-facts]. Printed every hour, zeros included. */
 export function degradationLogLine(counts: Record<string, number>): string {
-  return `[referral-title] warns last hour ${COUNTED_DEGRADATIONS.map(reason => `${reason}=${counts[reason] ?? 0}`).join(" ")}`;
+  const ordered = [...COUNTED_DEGRADATIONS, ...Object.keys(counts).filter(reason => !(COUNTED_DEGRADATIONS as readonly string[]).includes(reason)).sort()];
+  return `[referral-title] warns last hour ${ordered.map(reason => `${reason}=${counts[reason] ?? 0}`).join(" ")}`;
 }
 
 function reportReferralTitleFailure(reason: ReferralTitleFailure): void {
   console.warn("[referral-title] optional metadata unavailable", { reason });
-  if (EXPECTED_DEGRADATION.has(reason)) { degradationCounts.set(reason, (degradationCounts.get(reason) ?? 0) + 1); return; }
+  // Every reason is counted, not only the silenced ones: the hourly line has to be able to say which class is still
+  // firing, because the Sentry capture of the others cannot be read back (P8 adds the tag that fixes that).
+  degradationCounts.set(reason, (degradationCounts.get(reason) ?? 0) + 1);
+  if (EXPECTED_DEGRADATION.has(reason)) return;
   // Never pass a provider error, URL, title or identity to logs/Sentry.
   captureServerError(new Error("Optional referral title unavailable"), { area: "referral_title", reason });
 }
