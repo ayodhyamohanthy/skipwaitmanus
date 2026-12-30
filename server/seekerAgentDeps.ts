@@ -61,6 +61,9 @@ import { createGivingCardStore } from "./givingCardRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
 import { createWallReferrerLinkSettings } from "./wallReferrerLinkRoutes";
 import { loadSeekerRadarFromDb } from "./seekerRadarRoutes";
+import { WARM_PATH_FINDER_ENABLED } from "../shared/warmPathFinder";
+import { drizzleOwnEmployerStore } from "./ownEmployerGuard";
+import { loadOwnEmployerDomains } from "./warmPathDomains";
 import { closeCompanyOpportunity, getVerifiedWorkEmailAccess, listMyCompanyOpportunities, publishCompanyOpportunity, renewCompanyOpportunity } from "./db";
 import { lastPosterOpportunityAskRules, listOpportunityAskRules, savePublishedOpportunityAskRules, updatePosterOpportunityAskRules, withOpportunityAskRules } from "./opportunityAskRulesStore";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
@@ -388,7 +391,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -1070,6 +1073,20 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       read: userId => wallLinkSettings.read(userId),
       save: (userId, input) => wallLinkSettings.save(userId, input),
       revoke: userId => wallLinkSettings.revoke(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the grant owner's own verified
+     * employer domains through the same `loadOwnEmployerDomains` loader and
+     * `drizzleOwnEmployerStore` reads the person's `/api/account/own-employer-domains` route
+     * uses, always on the grant owner's user id; WARM_PATH_FINDER_ENABLED is the switch and
+     * a missing database answers null.
+     */
+    ownEmployerDomains: {
+      enabled: () => WARM_PATH_FINDER_ENABLED,
+      read: async (userId: number) => {
+        const db = await getDb();
+        return db ? loadOwnEmployerDomains(userId, drizzleOwnEmployerStore(db)) : null;
+      },
     },
     /**
      * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings,
