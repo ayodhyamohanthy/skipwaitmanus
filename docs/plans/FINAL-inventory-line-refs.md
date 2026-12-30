@@ -1,6 +1,6 @@
 # FINAL-inventory-line-refs: 4 stale source references in the D-481 list's own inventory
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-10000000.md) · `agent/queue/final-inventory-line-refs` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-12000000.md) · `agent/queue/final-inventory-line-refs` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A session or the owner follows `wrangler.jsonc:111-113` for the Skippy agent access switches, `:114` for erasure completion, `:121` for the free-allowance card, or `server/db.ts:6517` for the `freeCreditsLockedFor` caller and lands on a Chargebee TEST-site comment, `CHARGEBEE_SITE`, a blank line, or a blank line — the `## 0. Inventory` table of the D-481 final-version list still carries line numbers from before `wrangler.jsonc` and `server/db.ts` grew.
 
