@@ -206,6 +206,7 @@ import {
   agentPersonalInviteClaimInputSchema,
   agentPersonalInviteClaimResponseSchema,
   type AgentPersonalInviteClaimReward,
+  agentRequestShareResolveBodySchema,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsResponseSchema,
@@ -459,12 +460,14 @@ import { SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
 import {
   REQUEST_SHARING_ENABLED,
   requestShareCreateInputSchema,
+  requestShareResolveResponseSchema,
   requestShareRevokeInputSchema,
   type RequestShareCreateResponse,
   type RequestShareOwnerMetadata,
   type RequestSharePreview,
 } from "../shared/requestSharing";
 import { requestShareFailure } from "./requestSharing";
+import type { RequestShareResolveOutcome } from "./requestShareStore";
 import {
   REFERRAL_CIRCLES_ENABLED, extractReferralCircleInviteCode, referralCircleCreateInputSchema,
   referralCircleCreateResponseSchema, referralCircleJoinInputSchema, referralCircleJoinResponseSchema,
@@ -696,6 +699,8 @@ export type SeekerAgentRouteDeps = {
    */
   shareLinks?: {
     enabled?: () => boolean;
+    access?: (userId: number) => Promise<unknown>;
+    resolve?: (input: { userId: number; token: string }) => Promise<RequestShareResolveOutcome>;
     preview: (input: { userId: number; requestId: number }) => Promise<RequestSharePreview>;
     metadata: (input: { userId: number; requestId: number }) => Promise<RequestShareOwnerMetadata>;
     create: (input: { userId: number; requestId: number; operationId: string; publicationDigest: string }) => Promise<RequestShareCreateResponse>;
@@ -5056,6 +5061,49 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const failure = requestShareFailure(error);
       shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
       return shareFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-request-share-resolve (D-443 (2), D-17000000): resolve a shared waiting request link ----
+  // Same request-share store `resolve` read-only eligibility check, `REQUEST_SHARING_ENABLED` gate
+  // and `requestShareResolveResponseSchema` answer the person's POST /api/request-shares/:token/resolve
+  // route uses, always on the grant owner's own id. Any live grant may call it and a verified work
+  // email is required. The token travels only in the strict body and never enters the audit event,
+  // error or log; the audit records the outcome only.
+  const shareResolveLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/request-shares/resolve", shareResolveLimit, async (req, res) => {
+    const action = "agent.request_share_resolved";
+    if (!deps.enabled() || !shareLinksOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = agentRequestShareResolveBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.shareResolveInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.shareResolveUnavailable });
+    };
+    const shareLinks = deps.shareLinks;
+    if (!shareLinks || typeof shareLinks.access !== "function" || typeof shareLinks.resolve !== "function") return unavailable();
+    let access: unknown;
+    try {
+      access = await shareLinks.access(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (!access) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareResolveUnverified });
+    }
+    try {
+      const result = await shareLinks.resolve({ userId: grant.userId, token: parsed.data.token });
+      const view = requestShareResolveResponseSchema.parse(result.response);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(view);
+    } catch {
+      return unavailable();
     }
   });
 

@@ -19,6 +19,7 @@ import {
   referHandoffColleagueEmailSchema, referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema,
 } from "./referHandoff";
 import { inboxDirectFlagSchema } from "./requestInboxLink";
+import { requestShareTokenSchema } from "./requestSharing";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { vouchBasisSchema, type VouchBasis } from "./referralVouch";
@@ -1171,6 +1172,16 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-17000000 (AGENT-ACT-request-share-resolve): strict body for
+ * `POST /api/agent/v1/request-shares/resolve`. The token travels only in this body, never a URL,
+ * log or audit; the answer reuses the person route's `requestShareResolveResponseSchema`.
+ */
+export const agentRequestShareResolveBodySchema = z.strictObject({
+  token: requestShareTokenSchema,
+});
+export type AgentRequestShareResolveBody = z.infer<typeof agentRequestShareResolveBodySchema>;
+
+/**
  * D-443 (2), D-983 (AGENT-ACT-personal-invite): the grant owner's own personal invite link as the
  * agent route answers it — the same `invite.inviteCode` field the person's `/api/personal-invites/me`
  * route carries, without the legacy `locked` boolean. The code is the person's own shareable link
@@ -1741,6 +1752,12 @@ export const AGENT_ERROR = {
   confirmReferredScope: "This agent cannot confirm referrals",
   /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
   shareLinkScope: "This agent cannot share referral requests",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the body is not the strict share-token shape. */
+  shareResolveInvalid: "A share link token is required",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the grant owner has no verified work email, so a shared request link cannot be resolved for them. */
+  shareResolveUnverified: "Verify your work email to check this shared request",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the request-share store is unavailable right now. */
+  shareResolveUnavailable: "Checking this shared request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
   shareCardScope: "This agent cannot manage your win share link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): changing the person's public referrals link needs the `send` scope. */
