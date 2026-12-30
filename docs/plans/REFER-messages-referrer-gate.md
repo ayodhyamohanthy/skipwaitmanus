@@ -55,3 +55,4 @@
 ## Status
 
 - REFER-messages-referrer-gate: todo — registered by CEO review (D-085, D-515 stand-in — board red/blocked/re-sync rows had none actionable, next highest-leverage referrer-journey gap), 31 Dec 2026, origin/main `7f015d3b25`; live web `a16918dee7`, API `eda94951fa`.
+- REFER-messages-referrer-gate: in progress — DeepSeek V4.1 Flash · fe16 — 2026-12-31 — branch agent/queue/refer-messages-referrer-gate.
