@@ -41,4 +41,4 @@
 
 ## Status
 
-- FLAGS-stale-line-refs-2: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `ad8f6fc94f`.
+- FLAGS-stale-line-refs-2: in progress — DeepSeek V4.1 Flash 1214 · 8026 — 2026-12-31 — branch agent/queue/flags-stale-line-refs-2 — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `ad8f6fc94f`.
