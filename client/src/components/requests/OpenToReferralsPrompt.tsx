@@ -2,7 +2,7 @@
 // settings, chooses up to 5 directory companies and 10 open roles each, previews the exact
 // ceiling card ("The most a verified employee at <Company> can see") and grants consent only
 // after that preview. The consent box starts unticked and disabled and unticks when the
-// selection changes. The switch ships off: no fetch, no UI.
+// selection changes. OPEN_TO_REFERRALS_ENABLED is on (shared/openToReferrals.ts): if false, no fetch, no UI.
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";

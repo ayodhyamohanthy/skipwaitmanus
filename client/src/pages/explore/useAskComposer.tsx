@@ -719,8 +719,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, discoverySelection, directoryCompany, isAskPage]);
 
-  // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
-  // makes no request and changes no check until the release row flips it. On a
+  // D-094 item 2 (D-264 (2), packet §4.2–4.4): JOB_LINK_PREFILL_ENABLED is on
+  // (jobLinkPrefill.ts), so this asks the preview route; false is the one-line rollback. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
