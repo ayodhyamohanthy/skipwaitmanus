@@ -52,17 +52,46 @@ these tables too: `REACH-dashboard`, `PRIVACY-erasure-release`, `ALERTS-whatsapp
 | `P1-job-source-create-bounded` | One admin `POST /api/admin/job-sources` for a slow board (422 within 20 s, writes nothing). | Close the row. | `docs/plans/rows/1405-P1-job-source-create-bounded.json` |
 | `PROCESS-deploy-lag-structural` | Read the decision brief and pick one: batch merges into one deploy, speed CI, or accept ~15 minutes behind as the definition of live. | No code change today; the brief records which option. | `docs/plans/PROCESS-deploy-lag-structural.md` |
 
+## (3) What waits on the owner's own access or on an owner row
+
+These rows are `todo` and not handed out by the picker: the owner holds the access their closure needs (`needsAccess`, D-1028) or they depend on an `owner` row. They are not in tables (1)–(2), so one read of this page covers them too.
+
+### (3a) Rows carrying `needsAccess` (10)
+
+| Row | `needsAccess` | What only the owner can supply | What it unblocks | Packet |
+|---|---|---|---|---|
+| `QA-test-inbox-signin` | `testmail-inbox` | Check the Testmail namespace plan/quota/delivery (`TESTMAIL_NAMESPACE` on the Worker and the Actions `TESTMAIL_API_KEY` read the same namespace; sends return 200, the poll sees 0 matches in 120 s since 24 Dec) | Live `inbox-signin` proof 8/8 | `docs/plans/FINAL-open-all.md` §4.2.2 |
+| `QA-test-inbox` | `testmail-inbox` | The same Testmail delivery check | `live-qa.yml mode=inbox` run and redacted summary | `docs/plans/FINAL-open-all.md` §4.2.3 |
+| `REFER-otp-landing-repeat` | `testmail-inbox` | The same delivery check (the fixed sandbox referrer's inbox receives a code) | Live same-tab check at 1280/390 after a work-email code sign-in | `docs/plans/REFER-otp-landing-repeat.md` |
+| `JOBS-coverage-report` | `admin-session` | One administrator session on production and a test send of the Monday ops email | Signed-in live admin panel/API readback, account change/recovery, keyboard/screen-reader, 1280/390/320 captures, ops email | `docs/plans/JOBS-global-search.md` §4.7 |
+| `JOBS-company-registries-wire` | `admin-session` | One administrator session for the import preview readback; the Companies House key | `POST /api/admin/companies/import` registry-match readback; Companies House stays `no_key` until the key is set | `docs/plans/JOBS-company-registries-wire.md` |
+| `AUDIT-chat-money-guard` | `demo-accounts` | The D-393 sandbox demo accounts (repository secrets) and a sandbox conversation | 1280/390 captures of the money-request notice and the one-tap report reaching the admin queue | `docs/plans/GAPS-dec9.md` |
+| `OUTCOME-capture-wire` | `demo-accounts` | The live demo accounts (or a seeded due-stage conversation) | 1280/390 captures of the outcome-capture prompt at a due stage | `docs/plans/OUTCOME-capture-wire.md` |
+| `REFER-inbox-home-stepup` | `demo-personal-login` | A personal-login verified-referrer account and credentials | Live 1280/390 step-up code and both surfaces open with the referring side visible | `docs/plans/REFER-inbox-home-stepup.md` |
+| `JOURNEY-referrer-10` | `founder-device-and-referral-evidence` | The founder's own device for the real VoiceOver/TalkBack traversal, his work-inbox code and one genuine confirmed employer referral | Closure of the referrer 10/10 journey | `docs/plans/GROWTH-playbook.md` |
+| `MOBILE-assetlinks-signing-keys` | `play-app-signing-fingerprint` | The two signing-certificate SHA-256 values (Play Console App integrity and the upload keystore) | Add the second fingerprint to `/.well-known/assetlinks.json` with a red-first pin | `docs/plans/MOBILE-assetlinks-signing-keys.md` |
+
+### (3b) Rows waiting on an owner row (5)
+
+| Row | Waits on | What it unblocks once that row frees | Packet |
+|---|---|---|---|
+| `SEARCH-universal` | `QA-device-cloud` (owner) | The remaining device evidence; nothing left to build ahead of it | `docs/plans/SEARCH-universal.md` |
+| `JOURNEY-seeker-10` | `SEARCH-universal` → `QA-device-cloud` | The signed-in seeker 10/10 journey | `docs/plans/GROWTH-playbook.md` |
+| `D-057-referrer-continuity.employment-release` | `D-057-referrer-continuity.release` (owner) | The release proof (switches already on) | `docs/plans/D-057-referrer-continuity-employment-release.md` |
+| `PAYFORWARD-ui-release` | `D-057-referrer-continuity.employment-release` | The Pay-It-Forward card proof and `PAY_FORWARD_INSIDER_ENABLED` flip | `docs/plans/NETWORK-growth-and-zero-begging.md` |
+| `PROCESS-decision-id-allocation` | `PROCESS-decision-id-assign-push-blocked` (owner) | The placeholder-on-main proof | `docs/plans/PROCESS-decision-id-allocation.md` |
+
 ## Why one batch
 
 D-434 (3) reserves spending, real payments, live prices, Terms and Privacy text, anything done in the owner's
 name, and the founder-locked sign-in rule and super administrator to the owner, and asks him in one batch for a
-one-line yes; steps that need his own devices or accounts are his too. On main `e84d6b9dc` every open P0/P1 row
-that is not held by another session or waiting on a dependency is parked at `owner`: these 34 rows are the only
-items the queue cannot start without him. This page puts each ask, its outcome and its packet in one place so one
-owner read can free them.
+one-line yes; steps that need his own devices or accounts are his too. On main `e95d853997` the owner holds 49 of
+the 55 open rows: 34 are parked at `owner` in tables (1)–(2), 10 are `todo` with `needsAccess` in (3a), and 5 are
+`todo` rows that wait on an `owner` row in (3b). This page puts each ask, its outcome and its packet in one place
+so one owner read can free them.
 
 ## Unchanged
 
 No code, switch, price, money, login, identity, privacy or legal-text change; no row leaves `owner` until the
 owner answers. The rows' packets and open PRs stay as they are. `docs/plans/OWNER-batch-20261218.md` stays as
-history (its 7 rows are repeated above so one read covers all 33).
+history (its 7 rows are repeated above so one read covers all 34).
