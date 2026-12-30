@@ -266,11 +266,13 @@ import {
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
   agentReferrerMonthlyHomeResponseSchema,
+  agentReferrerAccessResponseSchema,
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
+  type AgentReferrerAccessResponse,
   type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
   agentReferrerSlackWebhookStatusSchema,
@@ -1440,6 +1442,16 @@ export type SeekerAgentRouteDeps = {
    */
   referrerHome?: {
     load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
+  };
+  /**
+   * D-443 (2), D-620000 (AGENT-ACT-referrer-access): the person's own work-email access verdict
+   * (`verifiedCompanyAccess`, `workEmailDomain`, `companyName`, `companyInitials`, optional
+   * `reverifyRequired`), through the same `getVerifiedWorkEmailAccess` + `attachCompanyIdentities`
+   * helpers the person's GET /api/company-referrals/access route uses, always on the grant owner's
+   * own user id. Optional so an older caller answers 503 until wired.
+   */
+  referrerAccess?: {
+    load: (userId: number) => Promise<AgentReferrerAccessResponse>;
   };
   /**
    * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
@@ -3092,6 +3104,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-access (D-443 (2), D-620000): the grant owner's own work-email access verdict ----
+  // Same `getVerifiedWorkEmailAccess` + `attachCompanyIdentities` helpers the person's
+  // GET /api/company-referrals/access route uses, always on the grant owner's own id. Read-only: any
+  // live grant reads; no scope is needed. An unverified person gets the honest 200 with
+  // `verifiedCompanyAccess: false` and null fields, never a 403; no query extras are accepted.
+  // The audit event carries only the outcome — never the domain, company, initials, verified boolean
+  // or reverifyRequired.
+  const referrerAccessLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/access", referrerAccessLimit, async (req, res) => {
+    const action = "agent.referrer_access_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerAccess) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
+    }
+    try {
+      const verdict = agentReferrerAccessResponseSchema.parse(await deps.referrerAccess.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(verdict);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
     }
   });
 
