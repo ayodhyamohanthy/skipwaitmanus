@@ -210,7 +210,7 @@ export function buildTailoredResumeText(resumeText: string, confirmedSkills: str
 /* The state machine.                                                   */
 /* ------------------------------------------------------------------ */
 
-const ASK_ANYWAY = "You can still send your ask with your own note.";
+const ASK_ANYWAY = "You can still send your referral request with your own note.";
 
 function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -252,7 +252,7 @@ export async function advanceSkippieSeeker(userId: number, current: SkippieSessi
   const session: SkippieSession = { ...current };
   const say = (...replies: string[]): Out => ({ session, replies });
 
-  if (input.kind === "restart") return { session: newSkippieSession(), replies: ["Fresh start. Which company do you want a referral at? Paste the job link and I'll help you make the strongest ask."] };
+  if (input.kind === "restart") return { session: newSkippieSession(), replies: ["Fresh start. Which company do you want a referral at? Paste the job link and I'll help you make the strongest referral request."] };
 
   switch (session.step) {
     case "job_link": {
@@ -362,7 +362,7 @@ export async function advanceSkippieSeeker(userId: number, current: SkippieSessi
         const text = buildTailoredResumeText(session.resumeText!, confirmed);
         session.tailor = { additions: session.tailor!.additions, generatedText: text };
         session.step = "tailor_review";
-        return say("Here's the tailored resume. It's your original resume plus only the skills you confirmed - nothing else changed. Read it, then choose: use it for this ask, or keep your original.", text);
+        return say("Here's the tailored resume. It's your original resume plus only the skills you confirmed - nothing else changed. Read it, then choose: use it for this referral request, or keep your original.", text);
       }
       return say("Answer yes or no for each skill, then build the tailored resume.");
     }
@@ -373,7 +373,7 @@ export async function advanceSkippieSeeker(userId: number, current: SkippieSessi
         session.step = "fit";
         return say("No changes made - your original resume stays. Write your note or use the draft.");
       }
-      if (input.kind !== "tailor_approve") return say("Use the tailored resume for this ask, or keep your original?");
+      if (input.kind !== "tailor_approve") return say("Use the tailored resume for this referral request, or keep your original?");
       const text = session.tailor?.generatedText;
       if (!text) return say("There's no tailored resume yet.");
       const originalName = session.attachmentName ?? "original resume";
@@ -385,7 +385,7 @@ export async function advanceSkippieSeeker(userId: number, current: SkippieSessi
       session.resumeText = text;
       const analyzed = await runFitAnalysis(userId, session, deps);
       analyzed.step = "fit";
-      return { session: analyzed, replies: [`Saved "${saved.fileName}" and set it as the resume for this ask. Your original "${originalName}" is untouched.`, ...fitReplies(analyzed)] };
+      return { session: analyzed, replies: [`Saved "${saved.fileName}" and set it as the resume for this referral request. Your original "${originalName}" is untouched.`, ...fitReplies(analyzed)] };
     }
 
     case "quote": {
@@ -462,7 +462,7 @@ export async function advanceSkippieSeeker(userId: number, current: SkippieSessi
     }
 
     case "done": {
-      return say("Your ask is already in. Start over if you want to ask at another company.");
+      return say("Your referral request is already in. Start over if you want to ask at another company.");
     }
   }
 }
