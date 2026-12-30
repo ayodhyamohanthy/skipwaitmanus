@@ -1103,7 +1103,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
           const problems: string[] = [];
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
-          if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
+          // ASK-scroll-lock-contract: the open-state scroll attempt is recorded above and deliberately not
+          // asserted. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and touchmove do
+          // not scroll a document either - so "the background did not move" proves nothing about the lock, and
+          // "it did move" is not a defect. The lock is asserted where it actually is: overflow hidden on the body
+          // and the lock attribute, checked while the sheet is open.
           if (!closedAfter.scrollMoved) {
             problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
           }
