@@ -51,3 +51,4 @@
 ## Status
 
 - REFER-door-signin-finish-telemetry: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `a8178a0d1e6ff3fcac6188f286c69b3dbf24126b`; live API `a16918dee7867a7d9e4e40467cae624b697a7e8b`, web `6530a7f75c2308f9382ef53ac897e5f7925526a6`.
+- REFER-door-signin-finish-telemetry: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-door-signin-finish-telemetry
