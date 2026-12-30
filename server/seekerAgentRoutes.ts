@@ -221,6 +221,7 @@ import {
   agentEmployerTalentResponseSchema,
   agentEmployerTalentProfileResponseSchema,
   type AgentEmployerTalentProfile,
+  agentEmployerTalentIntroResponseSchema,
   agentEmployerOpportunitiesResponseSchema,
   agentEmployerOpportunityPostSchema,
   agentEmployerOpportunityPostResponseSchema,
@@ -1366,9 +1367,11 @@ export type SeekerAgentRouteDeps = {
    * store the person's `POST /api/employer/opportunities` calls. D-85000
    * (AGENT-ACT-employer-talent-profile) adds `talentProfile`, the same `resolveEmployerTalentRef` +
    * `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls; reading an
-   * already-unlocked profile spends nothing. Unlocking a profile, buying unlock credits, sponsoring
-   * a role, requesting an intro, opening an employer account and ATS connections stay person-only.
-   * Optional so an older caller answers 503 until wired.
+   * already-unlocked profile spends nothing. D-35000000 (AGENT-ACT-employer-talent-intro) adds
+   * `talentIntro`, the same `resolveEmployerTalentRef` + `requestEmployerTalentIntro` store and
+   * seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls. Unlocking
+   * a profile, buying unlock credits, sponsoring a role, opening an employer account and ATS
+   * connections stay person-only. Optional so an older caller answers 503 until wired.
    */
   employerTools?: {
     account: (userId: number) => Promise<AgentEmployerAccountSourceRow | undefined>;
@@ -1378,6 +1381,7 @@ export type SeekerAgentRouteDeps = {
     isEmployer: (userId: number) => Promise<boolean>;
     publishOpportunity: (userId: number, input: AgentEmployerOpportunityPostInput) => Promise<AgentEmployerOpportunityPostResponse["opportunity"]>;
     talentProfile?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentProfileLookup | undefined>;
+    talentIntro?: (userId: number, displayRef: string) => Promise<{ status: "created" | "existing" | "requires_unlock" | "not_found" }>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -10130,10 +10134,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // talent profile detail (GET /api/agent/v1/employer/talent/:displayRef): any live grant, approved
   // employer only, the same resolveEmployerTalentRef + getUnlockedProfile store, spending nothing;
   // 404 Talent profile not found for an unknown or foreign ref, 402 Unlock this profile with credits
-  // before viewing it when no active consented unlock exists. Unlocking a profile, buying
-  // unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS
-  // connections stay person-only. The audit detail carries only the outcome — never a company name,
-  // billing email, talent row, profile field, unlock date, opportunity title or spend amount.
+  // before viewing it when no active consented unlock exists. D-35000000 adds the grant owner's own
+  // intro request to an unlocked talent profile (`POST /api/agent/v1/employer/talent/:displayRef/intro`):
+  // the `send` scope, approved employer only, the same resolveEmployerTalentRef + requestEmployerTalentIntro
+  // store and seeker notification the person's button calls, debiting no credits. Unlocking a profile,
+  // buying unlock credits, sponsoring a role, opening an employer account and ATS connections stay
+  // person-only. The audit detail carries only the outcome — never a company name, billing email, talent
+  // row, profile field, unlock date, opportunity title or spend amount.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
     const out: { query?: string; location?: string } = {};
@@ -10285,6 +10292,59 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  // D-35000000 (AGENT-ACT-employer-talent-intro): the grant owner's own intro request to an unlocked
+  // talent profile through the same `resolveEmployerTalentRef` + `requestEmployerTalentIntro` store and
+  // the same seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls — the
+  // platform re-pings the seeker with an explicit intro request; never a direct email, debits no credits
+  // (the credit was spent at unlock). Needs the `send` scope; the body is not read. The audit event names
+  // only the outcome, never the displayRef, seeker id, company or profile field.
+  app.post("/api/agent/v1/employer/talent/:displayRef/intro", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_talent_intro";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerIntroScope });
+    }
+    const employerTools = deps.employerTools;
+    if (!employerTools?.talentIntro) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
+    }
+    try {
+      if (!(await employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
+    }
+    const displayRef = typeof req.params.displayRef === "string" ? req.params.displayRef : "";
+    if (!/^tal_[A-Za-z0-9_-]{20,60}$/.test(displayRef)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+    }
+    try {
+      const result = await employerTools.talentIntro(grant.userId, displayRef);
+      if (result.status === "not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+      }
+      if (result.status === "requires_unlock") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.employerIntroRequiresUnlock });
+      }
+      const view = agentEmployerTalentIntroResponseSchema.parse({ requested: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(result.status === "created" ? 201 : 200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
     }
   });
 
