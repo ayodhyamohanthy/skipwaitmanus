@@ -1,6 +1,6 @@
 # REFER-queue-detail-decision-deadline: the queue's request detail never shows the 48-hour decision deadline the queue's own auto-claim starts
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-25000000.md) · row `docs/plans/rows/25000000-REFER-queue-detail-decision-deadline.json` · branch `agent/queue/refer-queue-detail-decision-deadline`.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50000000.md) · row `docs/plans/rows/50000000-REFER-queue-detail-decision-deadline.json` · branch `agent/queue/refer-queue-detail-decision-deadline`.
 
 **Human:** a verified employee on `/queue` opens a pending request to read it before deciding. Opening it claims it for them (D-4600) and starts the 48-hour decision clock (D-038 (a): the claim lapses after 48 h, the ask returns to colleagues and the claim spends no credit), but the request detail says nothing about any deadline. The preview was read before the claim and is never read again; the server would now return `decisionDueAt` because the viewer holds the claim. On a phone the list — the only place the queue can print "Decide within N hours" — is hidden while the detail is open, so a referrer reviewing a request on a phone is never told it lapses (or is already due).
 
@@ -50,7 +50,7 @@
 ## Sources
 
 - Code on origin/main `eecce05d7fa24d67dd53deac6218cb15297679fb`: `client/src/pages/MyCompanyInbox.tsx:87,117-124,132-137,315-326,367-382,605,611-613,620-622,630,641,687-730`; `server/db.ts:3984-4015,4036,4040,4066-4068,4078,5148,5195,5197,5227-5233`; `server/privateReferralRoutes.ts:2270,2318`; `shared/referral.ts:107,112,115,198-202`; `shared/askNoExpiry.ts:15`; `client/src/components/referrer/ClaimedReview.tsx:33-38,83,108`; `client/src/pages/conversation/ReferrerConversation.tsx:52-57,287,305`; `client/src/pages/myCompanyInbox.pendingStates.test.tsx:324-336`; `client/src/pages/myCompanyInbox.acceptStep.test.tsx:242-281`.
-- Decisions: D-038, D-038-A, D-4600, D-35000, D-25000, D-4700, D-1163, D-153, D-437, D-434, D-200, D-085, D-515, D-25000000.
+- Decisions: D-038, D-038-A, D-4600, D-35000, D-25000, D-4700, D-1163, D-153, D-437, D-434, D-200, D-085, D-515, D-50000000.
 - Live probe, 31 Dec 2026: `GET https://skipwait.me/api/health/ready` → `f4a874f03c084bcb41870a9633ad003238723d45`; `/build-info.json` targetSha the same, builtAt `2026-12-30T21:30:50.218Z`.
 
 ## Status
