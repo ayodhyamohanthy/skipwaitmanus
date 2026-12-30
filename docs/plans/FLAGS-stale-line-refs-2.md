@@ -41,4 +41,5 @@
 
 ## Status
 
-- FLAGS-stale-line-refs-2: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `ad8f6fc94f`.
+- FLAGS-stale-line-refs-2: in progress — DeepSeek V4.1 Flash 1214 · 8026 — 2026-12-31 — branch agent/queue/flags-stale-line-refs-2 — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `ad8f6fc94f`.
+- FLAGS-stale-line-refs-2: done — 7b059bd38a — DeepSeek V4.1 Flash 1214 · 8026 — 2026-12-31 — branch agent/queue/flags-stale-line-refs-2 — all 4 listed `wrangler.jsonc:<line>` references corrected to their live switch lines, comment-only (no executable line changed): `shared/reasonsCoach.ts:8` `:120` → `:126` (`REASONS_COACH_ENABLED`), `server/db.ts:6794` `:132` → `:138` (`REFERRER_PREFERENCE_ROUTING_ENABLED`), `client/src/index.css:526` `:126` → `:132` (`SHARE_IMPACT_CARD_ENABLED`), `server/scheduledJobsContract.test.ts:81` `:142` → `:148` (`FIRSTVISIT_EMAIL_STEPS_ENABLED`). `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build` and focused vitest (`server/scheduledJobsContract.test.ts` 12/12) pass on the branch merged with main; required CI on the exact head is the proof of record.
