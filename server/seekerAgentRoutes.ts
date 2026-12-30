@@ -244,6 +244,7 @@ import {
   agentCompanyAlertDeleteResponseSchema,
   type AgentCompanyAlertView,
   agentPushSettingsResponseSchema,
+  agentAssistantAccessResponseSchema,
   agentAssistantConnectionsResponseSchema,
   agentAssistantTokensResponseSchema,
   agentAssistantActivityResponseSchema,
@@ -359,7 +360,7 @@ import { SeekerSetupResumeError } from "./seekerSetup";
 import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
 import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyPaymentReceipts, listMyPrivacyRequests, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
-import { getApprovalExpiresAtMs, type AssistantConnection, type AssistantToken, type DeveloperApp } from "../shared/assistant";
+import { getApprovalExpiresAtMs, type AssistantAccess, type AssistantConnection, type AssistantToken, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
@@ -1485,6 +1486,16 @@ export type SeekerAgentRouteDeps = {
     listTokens: (userId: number) => Promise<AssistantToken[]>;
     revokeToken: (userId: number, tokenId: number) => Promise<{ revoked: true; id: number }>;
     listActivity: (userId: number) => Promise<AgentAssistantActivityEvent[]>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-assistants-access (D-630000): the grant owner's own assistant access
+   * readout through the same `getAssistantAccess` store and strict
+   * `agentAssistantAccessResponseSchema` the person's GET /api/assistants/access route and
+   * /assistants page use, always on the grant owner's user id. Optional so an older caller
+   * answers 503.
+   */
+  assistantsAccess?: {
+    load: (userId: number) => Promise<AssistantAccess>;
   };
   /**
    * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the grant owner's own Opportunity Wall
@@ -9554,6 +9565,30 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-assistants-access (D-443 (2), D-630000): the grant owner's own assistant access ----
+  // Same getAssistantAccess readout the person's GET /api/assistants/access route and /assistants
+  // page read, always on the grant owner's own user id. Any live grant reads; the audit detail
+  // carries the outcome only, never the plan, planLabel, tier or hasAccess.
+  app.get("/api/agent/v1/assistants/access", assistantsLimit, async (req, res) => {
+    const action = "agent.assistant_access_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.assistantsAccess) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantAccessUnavailable });
+    }
+    try {
+      const access = await deps.assistantsAccess.load(grant.userId);
+      const view = agentAssistantAccessResponseSchema.parse(access);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantAccessUnavailable });
     }
   });
 
