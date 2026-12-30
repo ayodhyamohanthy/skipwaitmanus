@@ -18,6 +18,7 @@ import { MONEY_GOAL_LINE } from "./adminMoneyCopy";
 import GoalPaymentReviewRow from "./GoalPaymentReviewRow";
 import GroupPlanReview from "@/components/admin/GroupPlanReview";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
 
@@ -39,6 +40,9 @@ export default function GoalAdminPayments() {
   // An open row confirm dialog owns the one black commit while it is open (D-150).
   // Keyed by row so a repeated or late notification cannot release another row's.
   const [openRowDialogs, setOpenRowDialogs] = useState<ReadonlySet<number>>(() => new Set());
+  // MOBILE-custom-dialog-back (D-217530): the confirm credit revocation dialog owns one marked history
+  // entry, so the phone's back gesture closes it in place and keeps /admin/payments.
+  useSheetBackClose(refundTarget !== null, () => setRefundTarget(null));
 
   const load = async () => {
     if (!isSignedIn) return;

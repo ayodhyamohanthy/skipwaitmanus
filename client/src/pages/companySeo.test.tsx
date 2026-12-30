@@ -9,10 +9,12 @@ import type * as Goal from "@/components/goal";
 import type * as SeoContract from "@shared/companySeo";
 import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
+import { trackClarityEvent } from "@/lib/clarity";
 import ExploreCompany from "./ExploreCompany";
 
 const flags = vi.hoisted(() => ({ enabled: true }));
 const openings = vi.hoisted(() => ({ posts: [] as PublicOpportunityPost[] }));
+const referrerAccess = vi.hoisted(() => ({ state: { status: "signed-out" } as { status: string; access?: { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null } } }));
 vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof SeoContract>(),
   get COMPANY_SEO_ENABLED() { return flags.enabled; },
@@ -23,8 +25,9 @@ vi.mock("@/components/goal", async importOriginal => ({
 }));
 // PERF-phone-budget-2500-next: CompanySeoDirectory imports GoalAppShell directly, so the stub is registered on its module too.
 vi.mock("@/components/goal/GoalAppShell", () => ({ GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main> }));
-vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
-vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+// EXPLORE-seo-demand-help (D-81000): the real CompanyDemandLine module renders the help line (DemandHelpLine) under the
+// SEO demand sentence; the mock that used to null it is removed so the live SEO demand path is covered.
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => referrerAccess.state }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
 vi.mock("@/lib/companyOpportunities", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
@@ -67,6 +70,8 @@ function mount(path = "/explore/example-works") {
 beforeEach(() => {
   flags.enabled = true;
   openings.posts = [];
+  referrerAccess.state = { status: "signed-out" };
+  vi.mocked(trackClarityEvent).mockClear();
   vi.spyOn(Date, "now").mockReturnValue(now);
   window.history.replaceState({}, "", "/explore/example-works");
 });
@@ -365,5 +370,71 @@ describe("SEO company page initials badge", () => {
     await screen.findByRole("heading", { name: job.title });
     expect(badgeInitials()).toBe("KF");
     expect(badgeInitials()).not.toBe("KO");
+  });
+});
+
+// EXPLORE-seo-demand-help (D-81000): a company page whose SEO document carries a demand state renders the demand
+// sentence from that document and must keep the demand line's help link ("Work at <Company>? Verify your work email
+// to help.") and its demand_help_clicked event, the same ones CompanyDemandLine renders on the non-SEO path.
+describe("SEO company page demand help line (D-81000)", () => {
+  type Demand = { state: "none" } | { state: "few" } | { state: "count"; people: number };
+  const withDemand = (demand: Demand): CompanySeoDocument => {
+    const base = documentFor();
+    if (base.state === "not_found") throw new Error("expected an identified SEO document");
+    return { ...base, demand };
+  };
+  const mountDocument = (document: CompanySeoDocument) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? document : { company }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    return fetchMock;
+  };
+
+  it("pairs a 'few' demand sentence with the state-aware help link and its click event (signed out)", async () => {
+    const fetchMock = mountDocument(withDemand({ state: "few" }));
+    expect(await screen.findByText("A few people are asking for a referral at Example Works.")).toBeTruthy();
+    expect(screen.getAllByText(/asking for a referral at Example Works\./)).toHaveLength(1);
+    const help = screen.getByTestId("demand-help-line");
+    expect(help.textContent).toContain("Work at Example Works?");
+    const link = within(help).getByRole("link", { name: "Verify your work email to help." });
+    expect(link.getAttribute("href")).toBe("/refer");
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-demand/"))).toBe(false);
+    fireEvent.click(link);
+    expect(trackClarityEvent).toHaveBeenCalledWith("demand_help_clicked");
+  });
+
+  it("renders the count sentence and the help link for a counted demand", async () => {
+    mountDocument(withDemand({ state: "count", people: 3 }));
+    expect(await screen.findByText("3 people are asking for a referral at Example Works.")).toBeTruthy();
+    expect(within(screen.getByTestId("demand-help-line")).getByRole("link", { name: "Verify your work email to help." }).getAttribute("href")).toBe("/refer");
+    expect(screen.getAllByText(/asking for a referral at Example Works\./)).toHaveLength(1);
+  });
+
+  it("sends a signed-in unverified account to /verify with the company preselected", async () => {
+    referrerAccess.state = { status: "unverified", access: { verified: false, domain: "", companyName: null, companyInitials: null } };
+    mountDocument(withDemand({ state: "few" }));
+    expect(await screen.findByText("A few people are asking for a referral at Example Works.")).toBeTruthy();
+    expect(within(screen.getByTestId("demand-help-line")).getByRole("link", { name: "Verify your work email to help." }).getAttribute("href")).toBe("/verify?company=example.com");
+  });
+
+  it("gives a verified employee of the same company the queue link", async () => {
+    referrerAccess.state = { status: "verified", access: { verified: true, domain: "example.com", companyName: "Example Works", companyInitials: "EW" } };
+    mountDocument(withDemand({ state: "few" }));
+    expect(await screen.findByText("A few people are asking for a referral at Example Works.")).toBeTruthy();
+    expect(within(screen.getByTestId("demand-help-line")).getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
+  });
+
+  it("renders neither the sentence nor the help line when the document carries no demand", async () => {
+    mountDocument(documentFor());
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByText(/asking for a referral at Example Works\./)).toBeNull();
+    expect(screen.queryByTestId("demand-help-line")).toBeNull();
+  });
+
+  it("renders neither the sentence nor the help line for demand state none", async () => {
+    mountDocument(withDemand({ state: "none" }));
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByText(/asking for a referral at Example Works\./)).toBeNull();
+    expect(screen.queryByTestId("demand-help-line")).toBeNull();
   });
 });
