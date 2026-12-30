@@ -63,4 +63,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-monthly-home: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `7c01649bb876dfe6bfbf0cdb6003581cf3b31863`.
+- AGENT-ACT-referrer-monthly-home: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-30 — branch agent/queue/agent-act-referrer-monthly-home
