@@ -43,7 +43,7 @@ import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
 import { SkippyEntry } from "./explore/SkippyEntry";
 
-const SUBTITLE = "Where each request stands and what happens next.";
+const SUBTITLE = "Where each referral stands and what happens next.";
 
 /**
  * The row's third line (my-asks comp): the next real step in plain words. Only
@@ -62,9 +62,9 @@ function askNextLine(request: ReferralRequest, nowMs: number, company: string): 
   if ((request.status === "approved" || request.status === "intro_made") && request.unreadMessageCount > 0) return requestNote(request, nowMs);
   if (request.status === "approved") return `Your referrer submits it through ${company}’s process, then marks it Referred.`;
   if (request.status === "intro_made") return `Watch your email for ${company}’s recruiters. Companies decide hiring.`;
-  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this request.";
-  if (request.status === "withdrawn") return "You withdrew this request.";
-  if (request.status === "closed") return request.referrerId ? "This request is closed." : "No verified employee picked it up in time.";
+  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this referral.";
+  if (request.status === "withdrawn") return "You withdrew this referral.";
+  if (request.status === "closed") return request.referrerId ? "This referral is closed." : "No verified employee picked it up in time.";
   return requestNote(request, nowMs);
 }
 
@@ -131,7 +131,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         >
           <span className="min-w-0 truncate text-g-label text-g-ink">{company.name}</span>
           <span className="justify-self-end"><GoalStatus status={view.status} label={view.label} stepper={view.stepper} /></span>
-          <span className="min-w-0 truncate text-g-meta text-g-ink-2">{request.title || "Referral request"}</span>
+          <span className="min-w-0 truncate text-g-meta text-g-ink-2">{request.title || "Referral"}</span>
           <span className="justify-self-end whitespace-nowrap text-g-meta text-g-ink-3">{view.verb} <GoalNum>{day}</GoalNum></span>
           <span className="col-span-2 mt-1 min-w-0 text-g-meta text-g-ink-3">{askNextLine(request, nowMs, company.name)}</span>
         </Link>
@@ -139,7 +139,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         <Suspense fallback={null}><ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
         {REQUEST_SHARING_ENABLED && request.status === "pending" ? <Suspense fallback={null}><RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /></Suspense> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
-          <Suspense fallback={null}><AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
+          <Suspense fallback={null}><AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
         ) : null}
         {/* REFER-coverage-invite-sender (D-1004): the company-coverage invitation for a waiting request, separate from the ask link. */}
         {waitingForInvite && request.coverageInviteCode ? <Suspense fallback={null}><CoverageInviteSheet companyName={company.name} companyDomain={request.companyDomain} coverageInviteCode={request.coverageInviteCode} /></Suspense> : null}
@@ -154,21 +154,21 @@ function PageHeading({ slots, loading, failed = false, onReload, showAction = tr
   return (
     <header className="grid gap-1 px-4 pt-6 pb-1 gdesk:px-5 gdesk:pt-7 gdesk:pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-g-display text-g-ink">Get your referral requests answered.</h1>
+        <h1 className="text-g-display text-g-ink">Get your referrals answered.</h1>
         {showAction ? (
           <GoalButton variant="ghost" asChild>
-            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New request</Link>
+            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New referral</Link>
           </GoalButton>
         ) : null}
       </div>
       <p className="text-g-body text-g-ink-2">{SUBTITLE}</p>
       {loading || failed ? null : slots ? (
         <p data-testid="asks-slots" className="mt-1 text-g-meta text-g-ink-2">
-          Open requests <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
+          Open referrals <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
         </p>
       ) : (
         <p data-testid="asks-slots-error" className="mt-1 flex items-center gap-2 text-g-meta text-g-ink-2">
-          Open requests didn’t load.
+          Open referrals didn’t load.
           <GoalButton size="xs" variant="ghost" onClick={onReload}>Reload</GoalButton>
         </p>
       )}
@@ -184,10 +184,10 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
     ?? requests.find(request => !isClosedRequest(request));
   const referred = target?.status === "intro_made";
   const unread = target?.status === "approved" && target.unreadMessageCount > 0;
-  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View request" : "Find a company";
+  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View referral" : "Find a company";
   const detail = referred ? "Open the conversation to check the referral update and any next steps."
-    : unread ? "Your accepted request has an unread update. Open the conversation to read it."
-    : target ? "Open your request to see its latest status and what happens next."
+    : unread ? "Your accepted referral has an unread update. Open the conversation to read it."
+    : target ? "Open your referral to see its latest status and what happens next."
     : "Find a company and write a referral request. You’ll see the cost before sending.";
   return (
     <section aria-labelledby="requests-next-step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
@@ -217,9 +217,9 @@ function tabSlug(tab: OpenReferralTab): string {
 }
 
 function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { title: string; body: string } {
-  if (tab === "Pending") return { title: "No requests waiting on a referrer.", body: "When you send a referral request, it waits here until a verified employee decides." };
-  if (tab === "Shortlisted") return { title: "No accepted requests yet.", body: "When a referrer accepts your request, it moves here." };
-  return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
+  if (tab === "Pending") return { title: "No referrals waiting on a referrer.", body: "When you send a referral, it waits here until a verified employee decides." };
+  if (tab === "Shortlisted") return { title: "No accepted referrals yet.", body: "When a referrer accepts your referral, it moves here." };
+  return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed referrals appear here." };
 }
 
 /**
@@ -303,7 +303,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
           <h2 id="requests-sign-in" className="mt-3 text-g-heading text-g-ink">See the real status.</h2>
-          <p className="mt-1 text-g-meta text-g-ink-2">Return to your private request updates. We show routing, claim, and real decisions only.</p>
+          <p className="mt-1 text-g-meta text-g-ink-2">Return to your private referral updates. We show routing, claim, and real decisions only.</p>
           <GoalButton variant="primary" className="mt-4" onClick={() => openSignIn()}>Secure sign in</GoalButton>
         </section>
       </div>,
