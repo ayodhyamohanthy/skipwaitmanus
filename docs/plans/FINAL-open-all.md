@@ -1279,10 +1279,11 @@ row or a recorded deliberate-off decision**, no new switch was added and no swit
   sites are now covered by `FLAGS-stale-comments-2` (D-110000); no other finishing row, decision or status line was
   found stale on `e3a579c39a`.
 
-### 5.31 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 415 commits after §5.29 (74 after §5.30) (D-481)
+### 5.32 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 415 commits after §5.29 (74 after §5.30; 21 after §5.31) (D-481)
 
-Recounted on main `31133ec6bb`, 415 commits after §5.29's `e9905f70c7` (74 after §5.30's `792c239e16`), over the same
-switch set as §5.11–§5.30 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
+Recounted on main `31133ec6bb`, 415 commits after §5.29's `e9905f70c7` (74 after §5.30's `792c239e16`; 21 after
+§5.31's `e3a579c39a`), over the same
+switch set as §5.11–§5.31 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc`
 vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`,
 every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every `VITE_*` flag the client reads
 and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off feature without a finishing
