@@ -82,7 +82,7 @@ export default function GoalSkippy() {
   const [messages, setMessages] = useState<Msg[]>([
     {
       from: "skippy",
-      text: "Hi, I'm Skippy. Which company do you want a referral at? Paste the job link and I'll help you make the strongest ask - I never send anything without your yes.",
+      text: "Hi, I'm Skippy. Which company do you want a referral at? Paste the job link and I'll help you make the strongest referral request - I never send anything without your yes.",
     },
   ]);
   const [session, setSession] = useState<Session | null>(null);
