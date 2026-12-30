@@ -44,7 +44,12 @@ describe("llms.txt (D-443)", () => {
   });
 
   it("states no price or currency amount and points to the pricing page instead", () => {
-    expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR|\d+\s*(free )?referrals? (a|per|every) month)/i);
+    expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR)/i);
+    // D-160000: a monthly free-referral count is a plan fact, stated only with production's card condition.
+    for (const line of text.split("\n").filter(entry => /\d+\s*(free )?referrals? (a|per|every) month/i.test(entry))) {
+      expect(line).toContain("with a verified card");
+      expect(line).toContain("no carry-forward");
+    }
     expect(links).toContain("/pricing");
   });
 
@@ -1697,5 +1702,29 @@ describe("llms-full.txt (D-1367)", () => {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
       expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
     }
+  });
+});
+
+// D-160000 (AGENT-llms-free-allowance-card): production's free allowance is 3 referrals a month at
+// any level with a verified card and no carry-forward (D-219 (3), FREE_ALLOWANCE_LINE); both agent
+// briefs must state that condition and never the unconditional "free monthly allowance" sentence.
+describe("free-allowance truth in both agent briefs (D-160000)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "states the 3 a month, verified-card, no-carry-forward allowance in %s",
+    (_name, body) => {
+      const allowance = body.split("\n").find(line => line.includes("free referrals a month"));
+      expect(allowance).toBeDefined();
+      expect(allowance).toContain("Seekers get 3 free referrals a month at any level with a verified card; no carry-forward. Paid plans add more.");
+      expect(body).toContain("with a verified card");
+      expect(body).toContain("no carry-forward");
+      expect(body).not.toMatch(/free monthly allowance/i);
+    },
+  );
+
+  it("states the same conditioned allowance in the llms-full.txt cost answer", () => {
+    const cost = fullText.split("\n").find(line => line.startsWith("- What does it cost?"));
+    expect(cost).toBeDefined();
+    expect(cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward; paid plans add more.");
+    expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
 });
