@@ -86,4 +86,4 @@ dependencies and ranking order.
 
 ## Status
 
-- QA-live-referrer-claim-guard: todo — registered by CEO review D-283600 (30 Dec 2026).
+- QA-live-referrer-claim-guard: in progress — Cline · cc17 — 2026-12-30 — branch agent/queue/qa-live-referrer-claim-guard
