@@ -356,7 +356,7 @@ async function startServer() {
  * statement and still hands them to rememberPoolFacts, because the hourly [pool-facts] line depends on it. The
  * conflict this resolved was the patch dropping that query and resolveIdentity along with it.
  */
-async function pingDatabaseRoundTrip(): Promise<number | undefined> {
+async function pingDatabaseRoundTrip() {
   const d = await getDb();
   if (!d) {
     console.warn("[health-latency] no database handle");
