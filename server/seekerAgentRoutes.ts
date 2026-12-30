@@ -142,16 +142,16 @@ import {
   seekerAgentAccessSchema,
   agentProfileUpdateSchema,
   agentWorkItemCreateSchema,
-  agentWorkItemSchema,
   agentWorkItemUpdateSchema,
-  type AgentWorkItemView,
+  agentWorkItemView,
+  agentProfileResponseView,
+  agentNotificationView,
   agentDataExportRequestResponseSchema,
   agentDataExportStatusResponseSchema,
   type AgentDataExportSummary,
-  agentSavedRoleSchema,
+  agentSavedRoleView,
   agentSavedRolesResponseSchema,
   agentSavedRoleResultSchema,
-  type AgentSavedRole,
   agentAskDraftSchema,
   agentAskDraftResponseSchema,
   agentSkippieTurnSchema,
@@ -201,9 +201,8 @@ import {
   type AgentPersonalInviteClaimReward,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
-  agentCreditsSummarySchema,
   agentCreditsResponseSchema,
-  type AgentCreditsSummary,
+  agentCreditsSummaryView,
   agentBillingReceiptSchema,
   agentBillingReceiptsResponseSchema,
   type AgentBillingReceipt,
@@ -3774,20 +3773,6 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(raw);
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
   };
-  const savedRoleView = (row: unknown): AgentSavedRole => {
-    const record = row && typeof row === "object" ? row as Record<string, unknown> : {};
-    return agentSavedRoleSchema.parse({
-      savedId: record.savedId,
-      createdAt: isoOf(record.createdAt),
-      jobId: record.jobId,
-      title: record.title,
-      company: record.company,
-      location: record.location,
-      seniority: record.seniority,
-      workMode: record.workMode,
-    });
-  };
-
   app.get("/api/agent/v1/saved-roles", savedRolesLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.saved_roles_list");
@@ -3798,7 +3783,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const rows = await deps.savedRoles.list(grant.userId);
-      const view = agentSavedRolesResponseSchema.parse({ saved: rows.map(savedRoleView) });
+      const view = agentSavedRolesResponseSchema.parse({ saved: rows.map(agentSavedRoleView) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "success" });
       return noStore(res).json(view);
     } catch {
@@ -5543,12 +5528,6 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(raw);
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
   };
-  const workItemView = (row: { id: number; title: string; kind: string; source: string | null; url: string | null; pinned: boolean; visibleOnProfile: boolean; createdAt: Date; updatedAt: Date }): AgentWorkItemView =>
-    agentWorkItemSchema.parse({
-      id: row.id, title: row.title, kind: row.kind, source: row.source ?? null, url: row.url ?? null,
-      pinned: Boolean(row.pinned), visibleOnProfile: Boolean(row.visibleOnProfile),
-      createdAt: isoOf(row.createdAt) ?? "", updatedAt: isoOf(row.updatedAt) ?? "",
-    });
   /** The store's own validation refusals (handle, visibility, text type), never a store outage. */
   const profileInvalid = (error: unknown): boolean =>
     error instanceof Error && /^(Profile text|Choose public|List the roles|List up to 5 roles|Handles use|That handle is already taken)/.test(error.message);
@@ -5576,7 +5555,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const [mine, setup] = await Promise.all([deps.profile.get(grant.userId), deps.profile.getSetup(grant.userId)]);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile", outcome: "success" });
-      return noStore(res).json({ displayName: mine.displayName, profile: mine.profile, workItems: mine.workItems.map(workItemView), setup });
+      return noStore(res).json(agentProfileResponseView({ displayName: mine.displayName, profile: mine.profile, workItems: mine.workItems, setup }));
     } catch (error) {
       return profileFailure(res, error, "Your profile is unavailable right now. Try again in a moment.", "agent.profile", grant);
     }
@@ -5602,7 +5581,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const result = await deps.profile.update(grant.userId, parsed.data);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "success" });
-      return noStore(res).json({ displayName: result.displayName, profile: result.profile, workItems: result.workItems.map(workItemView) });
+      return noStore(res).json({ displayName: result.displayName, profile: result.profile, workItems: result.workItems.map(agentWorkItemView) });
     } catch (error) {
       return profileFailure(res, error, "We could not save your profile right now. Try again in a moment.", "agent.profile_update", grant);
     }
@@ -5650,7 +5629,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const items = await deps.profile.listItems(grant.userId);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "success" });
-      return noStore(res).json({ items: items.map(workItemView) });
+      return noStore(res).json({ items: items.map(agentWorkItemView) });
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "failure" });
       return noStore(res).status(503).json({ error: "We could not load your work right now. Try again in a moment." });
@@ -5677,7 +5656,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const item = await deps.profile.createItem(grant.userId, parsed.data);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "success", detail: `work item ${item.id}` });
-      return noStore(res).status(201).json({ item: workItemView(item) });
+      return noStore(res).status(201).json({ item: agentWorkItemView(item) });
     } catch (error) {
       return profileFailure(res, error, "We could not add this work right now. Try again in a moment.", "agent.work_item_create", grant);
     }
@@ -5708,7 +5687,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const item = await deps.profile.updateItem(grant.userId, itemId, parsed.data);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "success", detail: `work item ${itemId}` });
-      return noStore(res).json({ item: workItemView(item) });
+      return noStore(res).json({ item: agentWorkItemView(item) });
     } catch (error) {
       if (error instanceof Error && /not in your account/i.test(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: `work item ${itemId}` });
@@ -9037,24 +9016,6 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     ledger: "We could not load your credit history",
     ledgerLimit: "Choose a page size of 1 to 100",
   };
-  const creditsSummaryView = (row: AgentCreditsSummaryRow, slots?: unknown): AgentCreditsSummary => agentCreditsSummarySchema.parse({
-    plan: row.plan,
-    monthlyAllowance: row.monthlyAllowance,
-    monthlyCreditsRemaining: row.monthlyCreditsRemaining,
-    purchasedCreditsRemaining: row.purchasedCreditsRemaining,
-    promoCreditsRemaining: row.promoCreditsRemaining,
-    promoExpiresAt: isoOf(row.promoExpiresAt),
-    promoStatus: row.promoStatus,
-    promoOfferActive: row.promoOfferActive,
-    totalAvailable: row.totalAvailable,
-    cycleKey: row.cycleKey,
-    subscriptionStatus: row.subscriptionStatus,
-    subscriptionCurrentTermEnd: isoOf(row.subscriptionCurrentTermEnd),
-    ...(row.ledger !== undefined ? { ledger: row.ledger } : {}),
-    cardValidated: row.cardValidated,
-    freeCreditsLocked: row.freeCreditsLocked,
-    ...(slots !== undefined ? { slots } : {}),
-  });
   const creditsLedgerLimit = (query: Request["query"]): number | undefined => {
     for (const key of Object.keys(query)) if (key !== "limit") return undefined;
     if (query.limit === undefined) return 50;
@@ -9074,7 +9035,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const { summary, slots } = await deps.credits.summary(grant.userId);
-      const view = agentCreditsResponseSchema.parse({ summary: creditsSummaryView(summary, slots) });
+      const view = agentCreditsResponseSchema.parse({ summary: agentCreditsSummaryView(summary, slots) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(view);
     } catch {
@@ -10011,12 +9972,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       const notifications = await deps.listNotifications(grant.userId);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "success" });
-      return noStore(res).json({
-        notifications: notifications.map(({ id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn }) => ({
-          id, category, title, body, readAt, createdAt, kind: kind ?? null, refId: refId ?? null,
-          ...(requestWithdrawn ? { requestWithdrawn: true } : {}),
-        })),
-      });
+      return noStore(res).json({ notifications: notifications.map(agentNotificationView) });
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "failure" });
       return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.list });
