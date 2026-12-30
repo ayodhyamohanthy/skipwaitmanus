@@ -4,8 +4,9 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
-import { deleteDocumentBlob, getDb, getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, revokeReferralShareCard } from "./db";
+import { deleteDocumentBlob, deactivateReferrerFastTrackLink, getDb, getOrCreateReferralShareCard, getOrCreateReferrerFastTrackLink, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, resumeReferrerFastTrackLink, revokeReferralShareCard } from "./db";
 import { draftSmartReferralPitch } from "./ai";
+import { setReferrerScreenName } from "./referrerScreenName";
 import { loadPitchCardPrefill } from "./pitchCardRoutes";
 import { createReasonsCoachService } from "./reasonsCoachProvider";
 import { deleteAskDraft, getAskDraft, saveAskDraft } from "./askDrafts";
@@ -393,7 +394,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "referrerPreferences" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "referralDrives" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "referrerSearchVisibility" | "referrerPreferences" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "wallLink" | "referralLink" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "referralDrives" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -1109,6 +1110,20 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       read: userId => wallLinkSettings.read(userId),
       save: (userId, input) => wallLinkSettings.save(userId, input),
       revoke: userId => wallLinkSettings.revoke(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-referral-link (D-80001): the grant owner's own personal referral link
+     * through `getOrCreateReferrerFastTrackLink`, `setReferrerScreenName`,
+     * `deactivateReferrerFastTrackLink` and `resumeReferrerFastTrackLink` — the same store
+     * functions, verified-company-email gate, screen-name rules and `REQUEST_INBOX_LINK_ENABLED`
+     * switch the person's `/api/referrer-fast-track/me*` routes use, always on the grant owner's
+     * user id.
+     */
+    referralLink: {
+      read: userId => getOrCreateReferrerFastTrackLink(userId),
+      setScreenName: (userId, input) => setReferrerScreenName(userId, input),
+      pause: userId => deactivateReferrerFastTrackLink(userId),
+      resume: userId => resumeReferrerFastTrackLink(userId),
     },
     /**
      * D-443 (2), AGENT-ACT-referral-drives (D-87000): the grant owner's own 30-day referral

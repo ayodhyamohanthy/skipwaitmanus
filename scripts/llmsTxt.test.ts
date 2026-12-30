@@ -1232,6 +1232,35 @@ describe("llms.txt (D-443)", () => {
     expect(fullText).toContain("The referral-drive routes cover the person's own 30-day referral drives");
   });
 
+  it("documents the agent referral-link routes and the truthful acting sentence (D-443, D-80001)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and managing that person's own personal referral link through the grant surface");
+    expect(acting).toContain("naming its screen name, pausing it and resuming it need the `send` scope");
+    expect(acting).toContain("a verified company email is required");
+    expect(acting).toContain("REQUEST_INBOX_LINK_ENABLED");
+    expect(acting).toContain("the link code, alias, screen name, company domain and URL never enter the audit log");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/referral-link/resume"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/referral-link`");
+    expect(line).toContain("`/referral-link/screen-name`");
+    expect(line).toContain("`/referral-link/pause`");
+    expect(line).toContain("`/referral-link/resume`");
+    expect(line).toContain("`GET /api/agent/v1/referral-link` returns the grant owner's own link");
+    expect(line).toContain("`GET /api/referrer-fast-track/me`");
+    expect(line).toContain("`PUT /api/agent/v1/referral-link/screen-name` needs the `send` scope");
+    expect(line).toContain("`screenNameInputSchema`");
+    expect(line).toContain("`POST /api/agent/v1/referral-link/pause` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/referral-link/resume` needs the `send` scope");
+    expect(line).toContain("`REQUEST_INBOX_LINK_ENABLED` off returns 404 on screen-name and resume");
+    expect(line).toContain("400 `referralLinkInvalid`");
+    expect(line).toContain("403 `referralLinkScope`");
+    expect(line).toContain("503 `referralLinkUnavailable`");
+    expect(line).toContain("never the link code, vanity alias, screen name, company domain or URL");
+    expect(line).toContain("never another account's link");
+  });
+
   it("documents the agent own-employer-domains route and the truthful acting sentence (D-443, D-121000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1664,6 +1693,7 @@ describe("llms-full.txt (D-1367)", () => {
     for (const sentence of [
       "The wall-link routes cover",
       "The referral-drive routes cover",
+      "The referral-link routes cover",
       "The own-employer-domains route covers",
       "The giving-card routes cover",
       "The opportunity-wall routes cover",
