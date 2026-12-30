@@ -176,4 +176,4 @@ plain rules-free release path (D-021, D-038), sign-in, identity, privacy or lega
 
 ## Status
 
-- RULES-post-release-truth: in progress — DeepSeek V4.1 Flash · f4f0 — 2026-12-30 — branch agent/queue/rules-post-release-truth — implementing per packet; tests and build pending.
+- RULES-post-release-truth: ready for CI — DeepSeek V4.1 Flash · f4f0 — 2026-12-30 — released rules requests (step back, 48 h claim lapse, 5-day referred lapse) now close to declined with no poster pass row, refund the seeker's charge once and send rules notices; rules-post composer, sent screen and accepted step-back copy now say the poster decides alone; focused suites 6 files/127 tests + server/db.referredDeadline.test.ts and server/db.referralTimers.test.ts (19 tests) and pnpm check green; PR/CI/landing pending.
