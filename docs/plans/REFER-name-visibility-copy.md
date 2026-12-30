@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-name-visibility-copy: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `e5689fbf782fe5cd01de384943117f8aef834600`; live API `c2cbaabd6c93e2514a77da2bba90549a15613ef1`, web `cfcf0ae083070a79f9ddebf5efc238fa892cf218`.
+- REFER-name-visibility-copy: in progress — DeepSeek V4.1 Flash 1214 · 5123 — 2026-12-31 — branch agent/queue/refer-name-visibility-copy
