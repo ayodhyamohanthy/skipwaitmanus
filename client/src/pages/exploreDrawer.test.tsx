@@ -234,9 +234,9 @@ describe("ask drawer", () => {
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It reached verified wipro.com employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).getByText("Open referral requests 1 of 3")).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
     await waitFor(() => expect(fetchMock.mock.calls.some(([path, init2]) => String(path) === "/api/ask-drafts" && (init2 as RequestInit | undefined)?.method === "DELETE")).toBe(true));
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
     expect(go).toHaveBeenCalledWith("/explore", { replace: true });
   });
@@ -262,7 +262,7 @@ describe("ask drawer", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It's waiting in Wipro's pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, 1 is deducted from your balance and it goes live; if your balance is empty then, we hold it until you add a referral. We'll notify you the moment one can see it. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
   });
 
   it("holds the send until the link, resume and reasons are there", async () => {

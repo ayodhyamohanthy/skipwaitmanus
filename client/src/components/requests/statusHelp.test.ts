@@ -108,7 +108,7 @@ describe("status help catalogue (D-094 item 3)", () => {
   // an indefinite wait. The help states no money (packet §4.7). The clock-removal row removes the sentence.
   it("states the 90-day waiting close and never promises an indefinite wait (D-379)", () => {
     const body = STATUS_HELP["waiting:waiting_for_coverage"].body;
-    expect(body).toBe("No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting requests reach them first. If none joins within 90 days, it closes, and you can send it again while you are under your limit.");
+    expect(body).toBe("No verified employee at this company can see it yet. It stays private while it waits; when one joins, the oldest waiting referrals reach them first. If none joins within 90 days, it closes, and you can send it again while you are under your limit.");
     expect(body).toContain(`within ${COVERAGE_WAIT_DAYS} days`);
     for (const [key, entry] of Object.entries(STATUS_HELP)) {
       expect(`${entry.title} ${entry.body}`, key).not.toMatch(/stays? (?:private|waiting|open) until|until (?:one|someone|an employee|a referrer) joins|whenever (?:one|an employee|a referrer) joins/i);
