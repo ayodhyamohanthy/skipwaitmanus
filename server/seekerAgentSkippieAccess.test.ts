@@ -349,7 +349,7 @@ describe("the person's Skippy access route stays session-only and unchanged (D-4
     const shared = sharedApp();
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const res = await (request(shared.app) as unknown as Record<string, (path: string) => request.Test>)[method](READ).set("Authorization", `Bearer ${KEY}`);
-      expect(res.status).toBe(404);
+      expect(res.status, `${method} ${READ}`).toBe(404);
     }
     expect(shared.events).toEqual([]);
   });
