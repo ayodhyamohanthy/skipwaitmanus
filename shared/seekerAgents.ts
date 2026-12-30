@@ -7,6 +7,7 @@ import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } f
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionFieldSchema, jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
@@ -2074,6 +2075,8 @@ export const AGENT_ERROR = {
   requestDetailNotAvailable: "This private request is not assigned to your verified employee account",
   /** D-443 (2), AGENT-ACT-request-detail (D-690000): the claimed request detail is unavailable right now. */
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
+  paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2104,6 +2107,19 @@ export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponse
  */
 export const agentAssistantAccessResponseSchema = z.strictObject(assistantAccessSchema.shape);
 export type AgentAssistantAccessResponse = z.infer<typeof agentAssistantAccessResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the calling grant's own payment-grant state
+ * as the agent route answers it — the same strict { settings, spentReferrals } the person's
+ * GET /api/seeker/agents/:id/payment-grant route answers and the /agents payment controls read.
+ * The settings reuse `agentPaymentGrantSettingsSchema` from @shared/agentPaymentGrants (no duplicate
+ * shape); `spentReferrals` is the lifetime count against the person's cap.
+ */
+export const agentPaymentGrantStateSchema = z.strictObject({
+  settings: agentPaymentGrantSettingsSchema,
+  spentReferrals: z.number().int().min(0),
+});
+export type AgentPaymentGrantStateView = z.infer<typeof agentPaymentGrantStateSchema>;
 
 /**
  * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as

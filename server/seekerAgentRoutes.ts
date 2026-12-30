@@ -298,6 +298,7 @@ import {
   agentReferrerSlackWebhookConnectBodySchema,
   agentReferrerSlackWebhookConnectResponseSchema,
   agentReferrerSlackWebhookDisconnectResponseSchema,
+  agentPaymentGrantStateSchema,
   agentReferrerReviewBodySchema,
   agentReferrerOneClickReviewBodySchema,
   agentReferrerReviewResponseSchema,
@@ -1983,6 +1984,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.me", outcome: "success" });
     noStore(res).json({ agent: grantView(grant, false, nowMs(), autoSendOn()) });
+  });
+
+  // ---- AGENT-ACT-agent-payment-grant (D-443 (2), D-770000): the calling grant's own payment grant ----
+  // Same payments.readGrantState store and strict { settings, spentReferrals } state the person's
+  // GET /api/seeker/agents/:id/payment-grant route answers and the /agents payment controls read,
+  // always on the calling grant's own owner id and grant id. Read-only, any live grant; setting the
+  // limits stays person-only. The audit detail carries the outcome only, never the settings, scopes,
+  // cap, spent count, agent name or key prefix.
+  const agentPaymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/payment-grant", agentPaymentGrantLimit, async (req, res) => {
+    const action = "agent.payment_grant_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    try {
+      const state = await payments.readGrantState(grant.userId, grant.id);
+      const view = agentPaymentGrantStateSchema.parse(state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      if (error instanceof AgentPaymentError) {
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      return noStore(res).status(503).json({ error: AGENT_ERROR.paymentGrantUnavailable });
+    }
   });
 
   /**
