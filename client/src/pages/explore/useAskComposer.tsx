@@ -68,7 +68,7 @@ import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FI
 import { companyQueryFromLink, pickVerifiedDiscovered } from "./linkCompanyResolve";
 import { captureClientError } from "@/lib/sentry";
 import { fetchUniversalSearch } from "./universalSearch";
-import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
+import { domainBelongsToCompany, isSafePreview, jobLinkMismatch, jobLinkPrefillEnabled, linkHost, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 import { timeoutSignal } from "@/lib/abortSignals";
@@ -208,7 +208,7 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; rulesPost?: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
@@ -217,6 +217,10 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
   if (input.sandbox) {
     return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
+  // RULES-post-release-truth (D-517 (4)): a rules post stays with its poster alone; a pass closes it.
+  if (input.rulesPost) {
+    return `The employee who posted this role sees your referral request and decides it alone, because the post has rules. It stays open until they answer it or you withdraw it; withdrawing before they pick it up or pass returns it to your balance, ${CREDIT_ENDED_CAVEAT}. If they pass, the request closes with the line they give and does not open to other verified referrers at the company.${follow}`;
   }
   if (input.fastTrack) {
     return noExpiry
@@ -596,14 +600,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
   }, [prefill, company, discoveredCompany]);
 
+  // D-45001: on a surface with a resolved company, a hosted /start link fills
+  // the door only when a safe preview names that company. The preview is for
+  // the hand-off link itself because the field is still empty while this decides.
+  const handoffPreviewNeeded = Boolean(startHandoff) && Boolean(company) && !discoveredCompany && !isAskPage;
+  const handoffPreviewState = useJobLinkPreview(handoffPreviewNeeded ? startHandoff?.targetUrl ?? "" : "", { enabled: handoffPreviewNeeded && jobLinkPrefillEnabled() });
+
   // Lowest fill precedence: the /start hand-off fills only the still-empty
-  // link, on /ask or where the link fits the resolved company. The account
+  // link. On /ask (no company) it fills as before. On a surface with a resolved
+  // company it fills only when the link belongs to that company by the D-094
+  // item 2 rule: the link's host is the company's own domain, or a safe preview
+  // names the company; a pending, unreachable or foreign preview leaves the
+  // field empty rather than filling a foreign posting (D-45001). The account
   // draft, the posted role and the sign-in/session prefill all outrank it.
   useEffect(() => {
     if (!startHandoff || discoveredCompany) return;
-    if (window.location.pathname !== "/ask" && !(company && jobLinkFitsCompany(startHandoff.targetUrl, company.domains))) return;
+    if (window.location.pathname === "/ask") { setUrl(current => current || startHandoff.targetUrl); return; }
+    if (!company) return;
+    const ownDomain = domainBelongsToCompany(linkHost(startHandoff.targetUrl), company.domains);
+    const preview = handoffPreviewState.preview;
+    const previewNamesCompany = preview !== null && isSafePreview(preview) && domainBelongsToCompany(preview.companyDomain, company.domains);
+    if (!ownDomain && !previewNamesCompany) return;
     setUrl(current => current || startHandoff.targetUrl);
-  }, [startHandoff, company, discoveredCompany]);
+  }, [startHandoff, company, discoveredCompany, handoffPreviewState.preview]);
 
   const resumeView: AskResume = resumeFile ? { name: resumeFile.name } : uploaded ? { name: uploaded.fileName } : setup?.resume ? { name: setup.resume.fileName } : null;
   const resumeDoc = uploaded ?? (resumeFile ? null : setup?.resume ?? null);
@@ -700,8 +719,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, discoverySelection, directoryCompany, isAskPage]);
 
-  // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
-  // makes no request and changes no check until the release row flips it. On a
+  // D-094 item 2 (D-264 (2), packet §4.2–4.4): JOB_LINK_PREFILL_ENABLED is on
+  // (jobLinkPrefill.ts), so this asks the preview route; false is the one-line rollback. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
@@ -1065,6 +1084,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
       // sheet then says "referral request" rather than inventing one.
       const sentRoleTitle = jobSelection?.title ?? "";
+      const sentRulesPost = Boolean(postRulesVersion);
       setDiscoveryPick(null);
       setPostSelection(null);
       setPostRuleAnswers([]);
@@ -1074,7 +1094,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, rulesPost: sentRulesPost, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,

@@ -3,7 +3,7 @@
   "title": "The store checklist's own pass condition requires an SDK inventory, a deletion answer and an encryption answer, and none exists: write docs/STORE-DATA-SAFETY.md from the enforced CSP host list (functions/_middleware.ts:236-261) and the client script loaders, answer deletion and encryption there, point STORE-COMPLIANCE §4 at it, and record the live mismatches — Mixpanel configured live (VITE_MIXPANEL_TOKEN) and not named on /privacy, Google One Tap configured and not named, Clarity named and VITE_CLARITY_PROJECT_ID empty (D-50001, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50001",
   "dependsOn": [],
   "epic": "ROADMAP",
