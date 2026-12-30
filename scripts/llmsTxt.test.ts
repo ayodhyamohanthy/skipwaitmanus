@@ -996,6 +996,22 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own referral settings through the grant surface (any live grant reads them; the `send` scope changes them; the same rules as the person: capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications, paused)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-preferences"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-preferences`");
+      expect(line).toContain("The referrer preferences routes cover the person's own referral settings");
+      expect(line).toContain("`GET /api/agent/v1/referrer-preferences` returns the grant owner's own settings (any live grant; the same `{ preferences }` shape the person's `/api/referrer-preferences` returns, with the person's own defaults, capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications and paused)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-preferences` needs the `send` scope");
+      expect(line).toContain("takes a strict partial patch of those seven settings and uses the same store, defaults and validation as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the changed setting keys, never a value");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1541,6 +1557,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("target companies from their saved alerts, Open to referrals consent and requested companies");
+    expect(line).toContain("new roles published since a dated `since` window (7 days by default, clamped to 30 days)");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -1594,6 +1623,17 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).toContain("No referral or interview is guaranteed.");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = fullText.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
   // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
   it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
@@ -1622,6 +1662,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The connected-assistants routes cover",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
+      "The referrer preferences routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);

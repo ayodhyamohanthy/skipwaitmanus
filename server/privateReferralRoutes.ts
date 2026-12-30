@@ -1499,7 +1499,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   const referrerSearchAvailableFor = async (userId: number, access: ReferrerAccessResponse): Promise<boolean> => {
     if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
     try { return await (deps.referrerSearchViewerAvailable ?? defaultReferrerSearchViewerAvailable)(userId); }
-    catch { return false; }
+    catch (error) {
+      // Fail closed, but not silently: a failed read and a real "not eligible" both used to leave the home
+      // telling the referrer candidate search was not available for them, with nothing written down.
+      console.error("[ReferrerHome] referrer search availability read failed", { reason: "viewer_unavailable" });
+      captureServerError(error instanceof Error ? error : new Error("Referrer search availability read failed"), { area: "referrer_home", reason: "viewer_unavailable" });
+      return false;
+    }
   };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
