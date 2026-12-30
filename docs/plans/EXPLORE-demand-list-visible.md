@@ -53,4 +53,4 @@
 
 ## Status
 
-- EXPLORE-demand-list-visible: todo — registered by the CEO review D-120000; no implementation yet.
+- EXPLORE-demand-list-visible: in progress — DeepSeek · 281a — 2026-12-30 — branch agent/queue/explore-demand-list-visible
