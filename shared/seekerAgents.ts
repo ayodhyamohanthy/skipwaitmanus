@@ -14,6 +14,7 @@ import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses, referralStatuses } from "./referral";
+import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
@@ -1771,6 +1772,12 @@ export const AGENT_ERROR = {
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
   referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the person has no verified work email, so there is no referral inbox to read. */
+  referrerInboxUnverified: "Verify your work email to view your referral inbox.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the scope query is not new, saved or completed. */
+  referrerInboxScope: "Choose new, saved or completed.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
+  referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -2257,3 +2264,42 @@ export const agentReferrerSlackWebhookConnectResponseSchema = z.strictObject({ c
 export type AgentReferrerSlackWebhookConnectResponse = z.infer<typeof agentReferrerSlackWebhookConnectResponseSchema>;
 export const agentReferrerSlackWebhookDisconnectResponseSchema = z.strictObject({ connected: z.literal(false) });
 export type AgentReferrerSlackWebhookDisconnectResponse = z.infer<typeof agentReferrerSlackWebhookDisconnectResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the grant owner's own private referral inbox,
+ * the same `{ requests, scope, hasEverReviewed, waitingCount? }` shape the person's
+ * GET /api/company-referrals/inbox route answers and `/queue` and `/referrer-home` read,
+ * through an explicit allow-list of the fields the client `inboxRowSchema` shows plus the
+ * company identity and `decisionDueAt`. Never seeker identity, resume, internal ids,
+ * compensation or raw job fields.
+ */
+export const agentReferrerInboxRowSchema = z.strictObject({
+  id: z.number().int().positive(),
+  publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/),
+  companyDomain: z.string().min(1),
+  companyName: z.string().nullable(),
+  companyInitials: z.string().nullable(),
+  jobFunction: jobFunctionFieldSchema,
+  status: z.enum(referralStatuses),
+  createdAt: z.string(),
+  targetRoleUrl: z.string().nullable(),
+  isClaimedByYou: z.boolean(),
+  unreadMessageCount: z.number().int().nonnegative(),
+  attachmentCount: z.number().int().nonnegative().nullable(),
+  expiresAt: z.string().nullable(),
+  waitingForCoverage: z.boolean().nullable(),
+  coverageVisibleAt: z.string().nullable(),
+  decisionDueAt: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  askStrength: z.enum(["strong", "good", "basic"]).nullable(),
+  differentField: z.boolean().nullable(),
+  askedYouDirectly: inboxDirectFlagSchema.shape.askedYouDirectly.optional(),
+});
+export type AgentReferrerInboxRow = z.infer<typeof agentReferrerInboxRowSchema>;
+export const agentReferrerInboxResponseSchema = z.strictObject({
+  requests: z.array(agentReferrerInboxRowSchema),
+  scope: z.enum(["new", "saved", "completed"]),
+  hasEverReviewed: z.boolean(),
+  waitingCount: z.number().int().nonnegative().optional(),
+});
+export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
