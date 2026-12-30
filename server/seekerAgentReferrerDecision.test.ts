@@ -492,9 +492,8 @@ describe("POST /api/agent/v1/requests/:requestId/one-click-review (D-443 (2), D-
     expect(brokenRes.body).toEqual({ error: UNAVAILABLE });
   });
 
-  it("adds no other write route: claim and the GET forms answer 404 without calling the service", async () => {
+  it("adds no other write route: the GET forms answer 404 without calling the service (claim is AGENT-ACT-referrer-claim, D-940000)", async () => {
     const app = makeApp();
-    expect((await auth(request(app.app).post("/api/agent/v1/requests/9/claim")).send({})).status).toBe(404);
     expect((await auth(request(app.app).get(REVIEW_URL))).status).toBe(404);
     expect((await auth(request(app.app).get(ONE_CLICK_URL))).status).toBe(404);
     expect(app.review).not.toHaveBeenCalled();
