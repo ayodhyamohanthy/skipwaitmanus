@@ -388,7 +388,7 @@ jobs:
             | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||""))}catch{process.stdout.write("")}})' || true)
           echo "live web target: ${live:-unreadable}"
           if [ -n "$live" ] && [ "$live" = "$TARGET_SHA" ]; then
-            echo "::notice::nothing owed: the live web already carries $TARGET_SHA, so this run published nothing"
+            echo "::notice::Deploy verdict: converged, nothing new - the live web already served $TARGET_SHA before this run, so nothing was published"
             {
               echo "### Nothing owed"
               echo "- live web: \`$live\`"
@@ -406,7 +406,11 @@ jobs:
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
-              echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
+              # DEPLOY-verdict-names-what-happened (30 Dec 2026): the same four verdict words the API half prints, so a
+              # person reading either log can tell a ship from a convergence without knowing which half they are in.
+              echo "SYNC OK: live site carries $EXPECTED_SHA"
+              echo "::notice::Deploy verdict: shipped - the live web now carries $EXPECTED_SHA"
+              exit 0
             fi
             echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done
