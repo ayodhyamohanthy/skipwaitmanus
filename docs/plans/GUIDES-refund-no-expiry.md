@@ -32,4 +32,5 @@
 
 ## Status
 
+- GUIDES-refund-no-expiry: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 7fb0 — 2026-12-31 — branch agent/queue/guides-refund-no-expiry.
 - GUIDES-refund-no-expiry: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel focus), 31 Dec 2026, origin/main `c5c36a8787`.
