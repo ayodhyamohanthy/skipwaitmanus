@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-rules-release-outcome",
   "branch": "agent/queue/admin-rules-release-outcome",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-180000",
   "dependsOn": [],
   "epic": "ROADMAP",

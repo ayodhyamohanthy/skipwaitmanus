@@ -1,6 +1,6 @@
 // D-086 demand-list contract: a public, k-anonymous count of the people asking
 // for a referral at a listed company, plus the admin-only queue of unlisted
-// company domains. Two switches, both false until the release row (D-223 (3)).
+// company domains. Two switches, both true below (COMPANY_DEMAND_PUBLIC_ENABLED, COMPANY_DEMAND_ADMIN_ENABLED).
 //
 // Liveness is the runtime's own predicate, imported from shared/referral.ts:
 // status "pending" and not `isAskExpired`. This module applies no age cutoff of

@@ -60,4 +60,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-preferences: todo — registered by the CEO review D-200000; no implementation yet.
+- AGENT-ACT-referrer-preferences: done — 8a2fa6ef5a — DeepSeek V4.1 Flash · e71f — 2026-12-30 — branch agent/queue/agent-act-referrer-preferences — GET/PUT /api/agent/v1/referrer-preferences on the person's getReferrerPreferences/updateReferrerPreferences store (referrerPreferences dep, null on store/DB failure; strict patch schema and AGENT_ERROR sentences in shared/seekerAgents; any live grant reads the grant owner's own { preferences }, send scope updates, 403 scope, 400 typed invalid input, 503 typed unavailable/malformed, 30/min limiter, outcome + changed-key-only audit); llms.txt/llms-full.txt document the route and acting sentence with llmsTxt pins; server/seekerAgentReferrerPreferences.test.ts 17/17, server/profileRoutes.test.ts 6/6, server/seekerAgentReferrerSearchVisibility.test.ts 14/14, server/seekerAgentSeekerRadar.test.ts 12/12, scripts/llmsTxt.test.ts 98/98; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; exact-head CI and served readback follow.

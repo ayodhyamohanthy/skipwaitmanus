@@ -174,7 +174,10 @@ describe("referrer search routes", () => {
     const signedOut = appFor({ resolveIdentity: async () => undefined });
     expect((await request(signedOut.app).get(REFERRER_SEARCH_PATHS.referrerSearch)).status).toBe(401);
     const unverified = appFor({ getAccess: async () => undefined });
-    expect((await request(unverified.app).get(REFERRER_SEARCH_PATHS.referrerSearch).set("x-test-user", "7")).status).toBe(403);
+    const unverifiedResponse = await request(unverified.app).get(REFERRER_SEARCH_PATHS.referrerSearch).set("x-test-user", "7");
+    expect(unverifiedResponse.status).toBe(403);
+    // The two refusals share a status and a message; the code is what tells them apart in a trace.
+    expect(unverifiedResponse.body.code).toBe("work_email_unverified");
     const noGate = appFor({ resolveIdentity: async () => ({ account: { id: 7, openId: "employee-7" } }) });
     const response = await request(noGate.app).get(REFERRER_SEARCH_PATHS.referrerSearch);
     expect(response.status).toBe(403);

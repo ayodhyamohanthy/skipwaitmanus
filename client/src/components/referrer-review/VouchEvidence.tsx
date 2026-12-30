@@ -19,7 +19,7 @@ import {
 
 const FALLBACK = "We could not load the evidence.";
 
-/** Switch off: no UI renders and no request is made (D-572 §3.1). */
+/** VOUCH_EVIDENCE_ENABLED is true (shared/vouchEvidence.ts:11); while it is false no UI renders and no request is made (D-572 §3.1). */
 export function VouchEvidence({ requestId, className = "" }: { requestId: number; className?: string }) {
   if (!VOUCH_EVIDENCE_ENABLED) return null;
   return <VouchEvidencePanel requestId={requestId} className={className} />;

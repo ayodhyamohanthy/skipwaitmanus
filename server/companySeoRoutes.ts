@@ -2,7 +2,7 @@
 //   GET /api/company-seo/directory/:slug     -> 200 ready/empty, 404 not_found, 503 unavailable, or 308 to a slug
 //   GET /api/company-seo/worldwide/:domain   -> the same; a domain the directory owns redirects to its /explore page
 //   GET /api/company-seo/publications?cursor= -> one strict page of current, indexable publications
-// Off (COMPANY_SEO_ENABLED false): every route answers 404 before any directory, store or source read.
+// On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false every route answers 404 before any directory, store or source read.
 // Public and signed-out; no cookie, account or administrative field is read or returned.
 import type { Express, Response } from "express";
 import {

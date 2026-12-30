@@ -306,7 +306,12 @@ export async function referrerSearchViewerAvailable(
     return await store.transaction(async tx => Boolean(await loadReferrerViewer(tx, userId, {
       operatorDomains: options.operatorDomains ?? (() => defaultOperatorDomains()),
     })));
-  } catch {
+  } catch (error) {
+    // A read that throws is not a verdict. Reporting it as "not eligible" told a person the product had
+    // refused them when the product could not tell, and nothing was written down. The verdict stays false
+    // (fail closed); the reason is recorded so the next occurrence names itself.
+    console.error("[ReferrerSearch] viewer availability read failed", { reason: "viewer_unavailable" });
+    captureServerError(error instanceof Error ? error : new Error("Referrer search viewer availability read failed"), { area: "referrer_search", reason: "viewer_unavailable" });
     return false;
   }
 }

@@ -7,6 +7,7 @@ import { DECISIONS_BY_KIND, parsePaymentReviewKind, paymentRefundSummarySchema, 
 import { compactDate, creditCount, decisionLabel, displayPaymentRef, formatAmount, outcomeText, parseTakeBackCount, refundLine, reviewReasonText, takeBackCountNote } from "@/components/admin/paymentReviewCopy";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalStatus } from "@/components/goal/GoalStatus";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 
 export type ReviewQueuePayment = { id: number; provider: string; userId: number; role: string | null; tokenCount: number; amount: number; currency: string; reconciliationReason: string | null; createdAt: string | Date; userEmail: string | null; reviewKind?: unknown; refunds?: unknown };
 export type ReviewSubmitResult = { ok: true; outcome: PaymentReviewOutcome | null } | { ok: false; status: number; message: string };
@@ -45,6 +46,9 @@ export default function GoalPaymentReviewRow({ payment, submit, onReload, onConf
   };
 
   const setConfirm = (next: "revoke_unused" | "keep_credits" | null) => { setConfirming(next); onConfirmingChange?.(next !== null); };
+  // MOBILE-custom-dialog-back (D-217530): either confirm dialog owns one marked history entry, so Back
+  // closes it through setConfirm(null) and releases the row's commit.
+  useSheetBackClose(confirming !== null, () => setConfirm(null));
   const open = (decision: PaymentReviewDecision) => {
     if (decision === "revoke_unused") { setTakeBack(countNote ? "" : String(pack)); setConfirm(decision); return; }
     if (decision === "keep_credits") { setConfirm(decision); return; }

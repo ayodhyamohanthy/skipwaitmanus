@@ -12,7 +12,7 @@ import { parse as parseCookieHeader } from "cookie";
 import type { Express, NextFunction, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
 import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
-import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
+import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, stepUpProofRefusal, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
 import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
@@ -285,12 +285,73 @@ export async function referrerSessionVerdict(req: Request, identity: GateIdentit
     try { return await run(); } finally { mark?.(name, performance.now() - started); }
   };
   const employment = await timed("employment", async () => employmentFor(identity, deps));
-  const passed = (await timed("session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)))
-    || (await timed("session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)))
-    || (await timed("session-password", () => hasFreshPasswordSession(req, identity, deps, employment)))
-    || (await timed("session-stepup", () => hasFreshStepUp(identity, deps, employment)));
-  if (passed) return "pass";
-  return employment.configured && employment.unreadable ? "unavailable" : "refused";
+  // 0b.3's four alternatives, in the order they were tried before and under the same timing names, now named:
+  // a bare boolean could not say which one admitted a request or why none did, and answering that took an
+  // artifact, a cookie comparison and four rounds of reasoning that one log line answers by itself.
+  const alternatives: ReadonlyArray<readonly [string, () => Promise<boolean>]> = [
+    ["session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)],
+    ["session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)],
+    ["session-password", () => hasFreshPasswordSession(req, identity, deps, employment)],
+    ["session-stepup", () => hasFreshStepUp(identity, deps, employment)],
+  ];
+  let admitted: string | null = null;
+  for (const [name, check] of alternatives) if (await timed(name, check)) { admitted = name; break; }
+  const verdict: ReferrerSessionVerdict = admitted ? "pass" : employment.configured && employment.unreadable ? "unavailable" : "refused";
+  await noteReferrerSessionVerdict(identity, deps, employment, admitted, verdict);
+  return verdict;
+}
+
+/**
+ * One structured line per decision. Log only: the verdict is already decided and nothing here can change it,
+ * and every path is wrapped so a logger failure cannot fail a request. No secret is written: no cookie, no
+ * session key, no email, no proof digest, only the account id, the alternative or the reason, and enums.
+ */
+async function noteReferrerSessionVerdict(
+  identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup, admitted: string | null, verdict: ReferrerSessionVerdict,
+): Promise<void> {
+  const fields = {
+    verdict,
+    admitted,
+    userId: identity.account.id,
+    sessionAmr: identity.sessionAmr ?? null,
+    hasSessionKey: Boolean(identity.sessionKey),
+    employment: !employment.configured ? "no_guard" : employment.employment === null ? "unreadable" : employment.employment.managed ? "managed" : "legacy",
+  };
+  if (admitted) {
+    try { console.info("[referrer-gate] session admitted", fields); } catch { /* a logger failure never fails a request */ }
+    return;
+  }
+  // An unreadable guard is already named by the verdict itself, and reading three more tables to say so again
+  // would put that work on the path that answers 503. Name it and stop.
+  if (verdict === "unavailable") {
+    try { console.warn("[referrer-gate] session unavailable", { ...fields, reason: "employment_unreadable" }); } catch { /* same */ }
+    return;
+  }
+  let reason: string;
+  try {
+    reason = await refusalReason(identity, deps, employment);
+  } catch (error) {
+    const cause = error as { message?: unknown } | null;
+    reason = "diagnostic_failed";
+    try { console.error("[referrer-gate] refusal reason unreadable", { message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null }); } catch { /* same */ }
+  }
+  try { console.warn("[referrer-gate] session refused", { ...fields, reason }); } catch { /* same */ }
+}
+
+/** Why all four alternatives failed, read from the same inputs they read. A diagnostic, never a decision. */
+async function refusalReason(identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<string> {
+  if (!employment.configured) return "no_employment_guard";
+  if (employment.employment === null) return "employment_unreadable";
+  if (!identity.sessionKey) return "no_session_key";
+  const sessionKeyHash = sha256Hex(identity.sessionKey);
+  const proof = await deps.store.latestProof(identity.account.id, sessionKeyHash);
+  const [account, profile] = await Promise.all([deps.getAccountByOpenId(identity.account.openId), deps.getProfile(identity.account.id)]);
+  const refusal = stepUpProofRefusal(proof, {
+    userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)(),
+    ...(employment.employment.managed ? { employment: employment.employment.snapshot } : {}),
+  });
+  // A fresh proof would have admitted the request above, so this only fires if the two ever disagree.
+  return refusal ?? "fresh_proof_not_admitted";
 }
 
 export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {

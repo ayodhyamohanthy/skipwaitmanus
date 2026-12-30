@@ -3,8 +3,9 @@ import { accountPreferences, users } from "../drizzle/schema";
 import { LANGUAGE_CAPTURE_ENABLED, isVisibleLanguage, type LanguageCode, type SignupLanguage } from "../shared/languages";
 import { getDb } from "./db";
 
-// D-093.capture §5.1 step 3. The capture switch starts false; nothing is
-// written and no signup value is ever returned by any endpoint. The gateway is
+// D-093.capture §5.1 step 3. The capture switch is on (LANGUAGE_CAPTURE_ENABLED
+// is true in shared/languages.ts:30); while it is false nothing is written and
+// no signup value is ever returned by any endpoint. The gateway is
 // injectable so the write-once/24-hour rules can be proved without a database.
 export type SignupAccountState = { signupLanguage: string | null; createdAt: Date };
 

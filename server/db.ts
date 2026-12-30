@@ -181,6 +181,7 @@ import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoi
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
 // VOUCH-backend (D-572 §3.7): send-time evidence snapshot helpers run inside the creation transaction.
 import { createPendingBriefTx, snapshotPastEmployersTx } from "./vouchEvidenceStore";
+import { lastPoolFacts, poolFactsFields } from "./poolFacts";
 
 const REFERRER_EMPLOYMENT_REFUSED_MESSAGE = "Verify your work email to continue with this referral request";
 export class ReferrerEmploymentAuthorityError extends ContinuityRefusalError {
@@ -315,6 +316,14 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
 /** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
 export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
 
+/** The pool's own counters: connections open, connections free and requests queued for one. No round trip, no DB. */
+function localPoolCounts(pool: unknown): string {
+  const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
+  const count = (value: unknown) => (Array.isArray(value) ? String(value.length) : "unknown");
+  if (!inner || typeof inner !== "object") return "local_total=unknown local_free=unknown local_queued=unknown";
+  return `local_total=${count(inner._allConnections)} local_free=${count(inner._freeConnections)} local_queued=${count(inner._connectionQueue)}`;
+}
+
 /**
  * PERF-company-access-2s: a request that waits for a pooled connection costs the wait, not the query, so it takes the
  * same time however much the query reads. mysql2 queues a request (enqueue) before it hands over a connection
@@ -332,7 +341,11 @@ export function watchPoolAcquire(pool: { on?(event: string, listener: () => void
     const started = queuedAt.shift();
     if (started === undefined) return;
     const waited = performance.now() - started;
-    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms`);
+    // POOL-headroom-facts (30 Dec 2026): the wait alone says a request queued, not whether the queue was the pool's
+    // own ten slots or the database refusing more. Every slow acquire now carries the local pool's own counters (exact
+    // at this instant, read off the pool object with no round trip) and the last server-side read of the ceiling, the
+    // live count and the peak, with the age of that read so a stale number is never read as now.
+    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms ${localPoolCounts(pool)} ${poolFactsFields(lastPoolFacts(), Date.now())}`);
   });
 }
 
@@ -6751,7 +6764,7 @@ export function reverifyEnforceEnabled(): boolean { return reverifyEnforceOn(); 
 export function referrerReverifyCurrent(workEmailVerifiedAt: Date | string | number | null | undefined, nowMs: number = Date.now(), workEmailBouncedAt: Date | string | number | null | undefined = null): boolean {
   return isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt);
 }
-/** FIRSTVISIT-preference-routing (packet §2.5), default off: saved referrer areas/levels guide creation notices and waiting hand-off. */
+/** FIRSTVISIT-preference-routing (packet §2.5), on in wrangler.jsonc:132 (REFERRER_PREFERENCE_ROUTING_ENABLED "true"; env default off): saved referrer areas/levels guide creation notices and waiting hand-off. */
 export function referrerPreferenceRoutingEnabled(): boolean { return process.env.REFERRER_PREFERENCE_ROUTING_ENABLED === "true"; }
 /** The flat one-credit price used while ASK_LEVEL_COST is off (D-110/D-132). */
 export const FLAT_ASK_COST = 1;
