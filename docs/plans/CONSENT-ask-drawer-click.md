@@ -61,3 +61,7 @@ Registered by CEO review D-1600000 (D-085, D-515 stand-in — the seeker journey
 ## Out of scope
 
 No change to the notice copy, button labels, storage key, styling or placement, the consent analytics/config (`shared/cookieCopy.ts`, `client/src/lib/cookieConsent.ts`), the phone modal path, the Explore drawer's Close/Back/another behaviour, any route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking.
+
+## Status
+
+- CONSENT-ask-drawer-click: in progress — ZCode DeepSeek · 16f2 — 2026-12-30 — branch agent/queue/consent-ask-drawer-click (red-first pins in goalDrawerConsent.test.tsx, then the [data-cookie-consent] guard in GoalDrawer; claim 9e10f5653b).
