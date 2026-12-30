@@ -401,7 +401,7 @@ describe("goal /messages: follow control", () => {
   it("opening a chat reads follow state and shows the follow control beside the counterpart's name", async () => {
     render(<Messages />);
     await openChat(/Member · Asha/);
-    expect(server.gets).toContain("/api/users/33/follow-state");
+    await waitFor(() => expect(server.gets).toContain("/api/users/33/follow-state"));
     const button = await screen.findByRole("button", { name: "Follow" });
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("data-skipwait-follow-state")).toBe("not-following");

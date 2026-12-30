@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { ArrowLeft, CircleAlert, LockKeyhole, Send, UserPlus } from "lucide-react";
 import { DM_REFERRER_ACCEPTANCE_ERROR, parseDmFollowRequired, parseDmSendBlock, type DmFollowRequired, type DmSendBlock } from "@shared/directMessages";
 import { useAuth } from "@/_core/auth";
+import { FollowButton } from "@/components/FollowButton";
 import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
@@ -246,7 +247,10 @@ export default function GoalMessages() {
   if (thread) {
     return shell(<>
       <button type="button" onClick={closeThread} className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />All chats</button>
-      <h1 className="mt-2 text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+        <FollowButton targetUserId={thread.counterpartUserId} showCounts={false} onMutualChange={mutual => { if (mutual) setFollowRule(null); }} />
+      </div>
       {!online ? <OfflineNotice /> : null}
       <ol aria-label="Messages" className="mt-4 grid gap-2 pb-4" data-skipwait-thread="open">
         {thread.messages.map(message => (
