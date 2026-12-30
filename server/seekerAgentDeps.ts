@@ -4,7 +4,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
-import { deleteDocumentBlob, deactivateReferrerFastTrackLink, getDb, getOrCreateReferralShareCard, getOrCreateReferrerFastTrackLink, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, resumeReferrerFastTrackLink, revokeReferralShareCard } from "./db";
+import { deleteDocumentBlob, deactivateReferrerFastTrackLink, getDb, getOrCreateReferralShareCard, getOrCreateReferrerFastTrackLink, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, resumeReferrerFastTrackLink, revokeReferralShareCard, saveReferrerSlackWebhook, getReferrerSlackWebhookStatus, deactivateReferrerSlackWebhook } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { setReferrerScreenName } from "./referrerScreenName";
 import { loadPitchCardPrefill } from "./pitchCardRoutes";
@@ -60,6 +60,7 @@ import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { createVouchEvidenceStore } from "./vouchEvidenceStore";
 import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
+import { getVouchEvidence } from "./vouchEvidenceService";
 import { createVerifiedHistoryStore } from "./verifiedHistoryRoutes";
 import { createGivingCardStore } from "./givingCardRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
@@ -439,7 +440,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -522,6 +523,14 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
   // instance spends the same budget. Admit and call stay on this one instance, which mints and
   // redeems its own one-shot capability. Construction reads nothing.
   const reasonsCoachService = createReasonsCoachService({ database: async () => (await getDb()) as unknown as CoachDatabase | null });
+  // D-443 (2), AGENT-ACT-request-evidence (D-640000): the same R2/Forge/db private-storage byte reader the
+  // person's evidence route uses (server/_core/index.ts) and resumeAutofill resolves below, so a pending
+  // evidence brief triggers generation from the same storage as the person route.
+  const resolvedStorageGetBytes = r2Configured()
+    ? r2StorageGetBytes
+    : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
+      ? forgeStorageGetBytes
+      : dbStorageGetBytes;
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -641,11 +650,7 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * Storage byte reads follow the same selection as server/_core/index.ts.
      */
     resumeAutofill: (userId, attachmentId) => runResumeAutofill(userId, attachmentId, {
-      storageGetBytes: r2Configured()
-        ? r2StorageGetBytes
-        : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
-          ? forgeStorageGetBytes
-          : dbStorageGetBytes,
+      storageGetBytes: resolvedStorageGetBytes,
     }),
     /**
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
@@ -782,6 +787,25 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      */
     referrerHome: {
       load: (userId: number) => getReferrerHome(userId),
+    },
+    /**
+     * D-443 (2), D-620000 (AGENT-ACT-referrer-access): the grant owner's own work-email access
+     * verdict through the same `getVerifiedWorkEmailAccess` + `attachCompanyIdentities` helpers
+     * the person's GET /api/company-referrals/access route uses, always on the grant owner's own
+     * user id; the verdict fields, freshness rule and directory names stay single-sourced.
+     */
+    referrerAccess: {
+      load: async (userId: number) => {
+        const access = await getVerifiedWorkEmailAccess(userId);
+        const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain) : [];
+        return {
+          verifiedCompanyAccess: Boolean(access),
+          workEmailDomain: access?.workEmailDomain ?? null,
+          companyName: named?.companyName ?? null,
+          companyInitials: named?.companyInitials ?? null,
+          ...(access?.reverifyRequired === undefined ? {} : { reverifyRequired: access.reverifyRequired === true }),
+        };
+      },
     },
     /**
      * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
@@ -1191,6 +1215,10 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         const store = await requireVouchStore();
         await store.removeVerifiedEmployer({ userId, employerId });
       },
+      // D-443 (2), AGENT-ACT-request-evidence (D-640000): the same `getVouchEvidence` service the person's
+      // GET /api/company-referrals/:requestId/evidence route reads, always on the grant owner's own id;
+      // the existing claimed-detail / unclaimed-preview loaders decide whether the grant owner may see it.
+      evidence: async (userId, requestId) => getVouchEvidence(userId, requestId, { storageGetBytes: resolvedStorageGetBytes }),
     },
     /**
      * D-443 (2), AGENT-ACT-verified-history: the person's own verified work history
@@ -1241,6 +1269,18 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      */
     referrerRecord: {
       load: userId => getReferrerRecord(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+     * review-alert delivery through the same verified work email check, store functions, encryption
+     * and one-row-per-referrer upsert the person's `/api/referrer/slack-webhook` routes use, always
+     * on the grant owner's own user id.
+     */
+    referrerSlackWebhook: {
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      status: userId => getReferrerSlackWebhookStatus(userId),
+      connect: (userId, webhookUrl) => saveReferrerSlackWebhook(userId, webhookUrl),
+      disconnect: userId => deactivateReferrerSlackWebhook(userId),
     },
     /**
      * D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the grant owner's own private thank-you

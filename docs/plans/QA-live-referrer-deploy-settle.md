@@ -111,7 +111,7 @@ switches, environment keys, dependencies and ranking order.
 
 ## Status
 
-- QA-live-referrer-deploy-settle: in progress — Codex GPT-6 · b78a — 2026-12-30 — workflow gate and structured pins built; 6 red-first failures, then 90/90 focused tests passed; exact-head CI and quiet-release journey pending.
+- QA-live-referrer-deploy-settle: done — f62688191f — Codex GPT-6 · b78a + DeepSeek · 6d27 (verification re-sync) — 2026-12-30 — branch agent/architect/qa-live-referrer-deploy-settle — PR #7065 merged as `f62688191f` (11:25Z); verified on main `bb8706e1c4`: `.github/workflows/live-qa.yml` referrer-journey job carries `actions: read`, `Wait for deploys to settle` (`id: settle`, `GH_TOKEN`), `Drive the referrer journey` guarded on `steps.settle.outputs.settled == 'true'`, `File referrer journey bugs` guarded `always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false'`, `timeout-minutes: 30`, and `scripts/liveQaWaitForDeploys.test.ts` passes 21/21; live dispatch [run 52742929677](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/52742929677) (`mode=referrer-journey`, head `bb8706e1c4`, release web/API `0fa5dc3d9b`): settle step passed (live release ready while main deploys), Drive passed 48/48 route checks across 17 steps with 0 failures, cleanup `remaining: []`, `referred: []`, artifact `live-qa-referrer-journey-0fa5dc3d9b659a5b9ae1c8ac4d52e5ecdb26bdee`; #7035 auto-closed 11:55:00Z (D-409) and #7036 closed 09:05:59Z.
 
 ## Implementation read receipt — 30 Dec 2026
 

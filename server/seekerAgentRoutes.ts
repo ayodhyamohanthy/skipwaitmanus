@@ -65,6 +65,7 @@ import {
 import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
+import { isValidSlackIncomingWebhookUrl } from "./referrerSlackDelivery";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
@@ -265,15 +266,21 @@ import {
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
   agentReferrerMonthlyHomeResponseSchema,
+  agentReferrerAccessResponseSchema,
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
+  type AgentReferrerAccessResponse,
   type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
   type AgentReferrerInboxResponse,
+  agentReferrerSlackWebhookStatusSchema,
+  agentReferrerSlackWebhookConnectBodySchema,
+  agentReferrerSlackWebhookConnectResponseSchema,
+  agentReferrerSlackWebhookDisconnectResponseSchema,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -323,7 +330,7 @@ import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
-import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
+import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchEvidenceResponseSchema, vouchWorkEmailSchema, type VouchEvidenceResponse } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
 import {
   ALERTS_CHANNELS_ENABLED,
@@ -937,6 +944,13 @@ export type SeekerAgentRouteDeps = {
     createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
     verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
     remove: (userId: number, employerId: number) => Promise<void>;
+    /**
+     * D-443 (2), AGENT-ACT-request-evidence (D-640000): the same `getVouchEvidence` service the person's
+     * GET /api/company-referrals/:requestId/evidence route reads, always on the grant owner's own user id;
+     * the existing claimed-detail / unclaimed-preview loaders decide whether the grant owner may see the
+     * request. Optional so an older caller answers 503.
+     */
+    evidence?: (userId: number, requestId: number) => Promise<VouchEvidenceResponse | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-verified-history: the grant owner's own verified work history and its
@@ -971,6 +985,19 @@ export type SeekerAgentRouteDeps = {
    */
   referrerRecord?: {
     load: (userId: number) => Promise<ReferrerRecordResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+   * review-alert delivery, through the same verified work email check, store functions,
+   * `isValidSlackIncomingWebhookUrl` validator and encryption the person's own
+   * `/api/referrer/slack-webhook` routes use, always on the grant owner's own id. Optional so an
+   * older caller answers 503.
+   */
+  referrerSlackWebhook?: {
+    access: (userId: number) => Promise<unknown>;
+    status: (userId: number) => Promise<{ connected: boolean; active: boolean; updatedAt?: Date }>;
+    connect: (userId: number, webhookUrl: string) => Promise<{ connected: true }>;
+    disconnect: (userId: number) => Promise<{ deactivated: boolean }>;
   };
   /**
    * D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the grant owner's own private thank-you
@@ -1417,6 +1444,16 @@ export type SeekerAgentRouteDeps = {
    */
   referrerHome?: {
     load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
+  };
+  /**
+   * D-443 (2), D-620000 (AGENT-ACT-referrer-access): the person's own work-email access verdict
+   * (`verifiedCompanyAccess`, `workEmailDomain`, `companyName`, `companyInitials`, optional
+   * `reverifyRequired`), through the same `getVerifiedWorkEmailAccess` + `attachCompanyIdentities`
+   * helpers the person's GET /api/company-referrals/access route uses, always on the grant owner's
+   * own user id. Optional so an older caller answers 503 until wired.
+   */
+  referrerAccess?: {
+    load: (userId: number) => Promise<AgentReferrerAccessResponse>;
   };
   /**
    * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
@@ -3080,6 +3117,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-access (D-443 (2), D-620000): the grant owner's own work-email access verdict ----
+  // Same `getVerifiedWorkEmailAccess` + `attachCompanyIdentities` helpers the person's
+  // GET /api/company-referrals/access route uses, always on the grant owner's own id. Read-only: any
+  // live grant reads; no scope is needed. An unverified person gets the honest 200 with
+  // `verifiedCompanyAccess: false` and null fields, never a 403; no query extras are accepted.
+  // The audit event carries only the outcome — never the domain, company, initials, verified boolean
+  // or reverifyRequired.
+  const referrerAccessLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/access", referrerAccessLimit, async (req, res) => {
+    const action = "agent.referrer_access_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerAccess) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
+    }
+    try {
+      const verdict = agentReferrerAccessResponseSchema.parse(await deps.referrerAccess.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(verdict);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
     }
   });
 
@@ -6260,6 +6325,52 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- D-443 (2), AGENT-ACT-request-evidence (D-640000): the grant owner's own request vouch evidence ----
+  // The same `getVouchEvidence` service, strict `vouchEvidenceResponseSchema` and existing claimed-detail /
+  // unclaimed-preview authorization the person's GET /api/company-referrals/:requestId/evidence route reads,
+  // always on the grant owner's own user id. Read-only: any live grant reads; no scope is needed and there
+  // is no write or send path (attaching evidence at send stays person-only). Off (either switch) answers
+  // 404 before identity, parse or service work. A malformed, zero, foreign or unavailable request answers
+  // the person route's own neutral 404. The audit event carries only the outcome — never pinned work, a
+  // past employer name/domain/date, the AI brief text or another account's request.
+  const requestEvidenceLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const requestEvidenceOn = () => (deps.vouchEvidence?.enabled ? deps.vouchEvidence.enabled() : VOUCH_EVIDENCE_ENABLED);
+  const requestEvidenceId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/evidence", requestEvidenceLimit, async (req, res) => {
+    const action = "agent.request_evidence_read";
+    if (!deps.enabled() || !requestEvidenceOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = requestEvidenceId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.requestEvidenceNotAvailable });
+    }
+    if (!deps.vouchEvidence?.evidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.requestEvidenceUnavailable });
+    }
+    try {
+      const evidence = await deps.vouchEvidence.evidence(grant.userId, requestId);
+      if (evidence === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.requestEvidenceNotAvailable });
+      }
+      const parsed = vouchEvidenceResponseSchema.parse(evidence);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(parsed);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.requestEvidenceUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
   // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
   // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
@@ -6635,6 +6746,103 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-slack-webhook (D-443 (2), D-430000): the grant owner's own referrer Slack review-alert delivery ----
+  // The same verified work email check, store functions, `isValidSlackIncomingWebhookUrl` validator,
+  // encryption and strict `{ connected, active }` shape the person's own `/api/referrer/slack-webhook`
+  // routes use, always on the grant owner's own id. Any live grant reads the connection status;
+  // connecting or disconnecting needs the `send` scope; a verified work email is required on all
+  // three. The webhook URL, hint and updatedAt are never returned or audited.
+  const referrerSlackWebhookLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  /** The dep and the grant owner's own verified work email; undefined means the response was already sent. */
+  const referrerSlackWebhookAllowed = async (grant: GrantRow, res: Response, action: string): Promise<NonNullable<SeekerAgentRouteDeps["referrerSlackWebhook"]> | undefined> => {
+    const dep = deps.referrerSlackWebhook;
+    if (!dep) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return undefined;
+    }
+    try {
+      const access = await dep.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookUnverified });
+        return undefined;
+      }
+      return dep;
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return undefined;
+    }
+  };
+
+  app.get("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    try {
+      const status = await dep.status(grant.userId);
+      const view = agentReferrerSlackWebhookStatusSchema.parse({ connected: status.connected, active: status.connected ? status.active !== false : false });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_connect";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+    }
+    const parsed = agentReferrerSlackWebhookConnectBodySchema.safeParse(req.body);
+    if (!parsed.success || !isValidSlackIncomingWebhookUrl(parsed.data.webhookUrl)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: "Use a valid Slack incoming-webhook URL (https://hooks.slack.com/...)" });
+    }
+    try {
+      await dep.connect(grant.userId, parsed.data.webhookUrl);
+      const view = agentReferrerSlackWebhookConnectResponseSchema.parse({ connected: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_disconnect";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+    }
+    try {
+      await dep.disconnect(grant.userId);
+      const view = agentReferrerSlackWebhookDisconnectResponseSchema.parse({ connected: false });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
     }
   });
 

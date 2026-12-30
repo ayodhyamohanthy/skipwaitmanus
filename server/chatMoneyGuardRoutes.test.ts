@@ -5,8 +5,8 @@ import { registerDmRoutes } from "./dmRoutes";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { decideReferrerDmGate } from "./dmReferrerGate";
 
-// D-490 B4-5: the switch starts off. The tests force it on to prove the wiring
-// (flag on read, count on send) and off to prove nothing changes today.
+// D-490 B4-5: CHAT_MONEY_GUARD_ENABLED is on (shared/chatMoneyGuard.ts:3). Tests force
+// it on to prove the wiring (flag on read, count on send), and off to prove the rollback.
 const flag = vi.hoisted(() => ({ enabled: true }));
 vi.mock("../shared/chatMoneyGuard", async importOriginal => ({
   ...await importOriginal<typeof import("../shared/chatMoneyGuard")>(),

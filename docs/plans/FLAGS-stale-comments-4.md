@@ -64,4 +64,4 @@
 
 ## Status
 
-- FLAGS-stale-comments-4: registered — DeepSeek v4.1 Flash · 425b — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-4-20261230; decision D-350000.
+- FLAGS-stale-comments-4: done — a81fe08518 — GPT-6 · 336e — 2026-12-30 — all 24 comments corrected across 16 files; emitted JavaScript identical in 16/16 comparisons; 266 tests in 13 files, pnpm check/build and repo gates passed; §5.34 already records the recount; protected PR CI and landing pending.
