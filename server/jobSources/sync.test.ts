@@ -877,3 +877,49 @@ describe("JOBS-not-found-streak: only a board that does not exist counts as gone
     expect(boardGone(read(undefined, "invalid_json"))).toBe(false);
   });
 });
+
+// DEAD-reprobe (owner, 30 Dec 2026): a dead row is not swept, but a week after its last probe it is read once. Seven of
+// eleven dead rows still answered on 30 Dec and nothing would ever have read them again. A board that answers returns
+// to verified so the next sweep publishes it; one that does not stays dead. The run says how many it spent.
+describe("dead source re-probe", () => {
+  const deadRow: CatalogSourceRow = { id: 41, companyId: 9, provider: "ashby", boardToken: "infinite", status: "dead", lastFetchedAt: new Date("2026-12-24T13:00:36Z") };
+  const answering = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+  const gone = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: false, reason: "http_error", status: 404 } });
+  const context = { nowMs: new Date("2026-12-30T11:00:00Z").getTime(), windowKey: "2026-12-30T11:00Z" };
+  const storeWithProbes = (due: CatalogSourceRow[]) => {
+    const calls = { probed: [] as Array<{ id: number; alive: boolean; failure?: string }>, reads: [] as CatalogSourceRow[] };
+    const store: CatalogSyncStore = {
+      ...fakeStore(),
+      async listDeadDue() { return due; },
+      async reprobeDead(source, _now, probe) { calls.probed.push({ id: source.id, ...probe }); },
+    };
+    return { store, calls };
+  };
+
+  it("probes a due dead row unconditionally and returns an answering board to verified", async () => {
+    const { store, calls } = storeWithProbes([deadRow]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => { calls.reads.push(source); return answering(source); } });
+    const out = await run(context);
+    expect(calls.reads.find(source => source.id === 41)?.fullReadDue).toBe(true);
+    expect(calls.probed).toEqual([{ id: 41, alive: true }]);
+    expect(out.notes?.some(note => note.startsWith("dead re-probe: 1 due, 1 answered and returned to verified, 0 still gone"))).toBe(true);
+  });
+
+  it("keeps a board that is gone again dead and records the failure", async () => {
+    const { store, calls } = storeWithProbes([deadRow]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => gone(source) });
+    const out = await run(context);
+    expect(calls.probed).toHaveLength(1);
+    expect(calls.probed[0]).toMatchObject({ id: 41, alive: false });
+    expect(calls.probed[0].failure).toContain("404");
+    expect(out.notes?.some(note => note.includes("0 answered and returned to verified, 1 still gone"))).toBe(true);
+  });
+
+  it("probes nothing when no dead row's week is up", async () => {
+    const { store, calls } = storeWithProbes([]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => answering(source) });
+    const out = await run(context);
+    expect(calls.probed).toEqual([]);
+    expect(out.notes?.some(note => note.startsWith("dead re-probe")) ?? false).toBe(false);
+  });
+});
