@@ -47,4 +47,4 @@ New cases in `server/dailyOpsCheck.test.ts` fail on main `edf547f229` (an operat
 
 ## Status
 
-- ADMIN-ops-request-drought-real-asks: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `edf547f2290e97a2d7e3dfb93fa436436b7ee13d`.
+- ADMIN-ops-request-drought-real-asks: in progress — ZCode · 2cb5 — 2026-12-31 — branch agent/queue/admin-ops-request-drought-real-asks.
