@@ -188,6 +188,23 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText("Approved or declined, factually recorded.")).toBeNull();
   });
 
+  it("shows repeat decisions as activity while first-decision latency is empty (D-50000001)", async () => {
+    const repeatOnly = {
+      ...BASELINE,
+      weeks: [],
+      decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
+      externalReferrers: { ...BASELINE.externalReferrers, activeLast7Days: 1, activeInWindow: 1 },
+    };
+    stub({ health: reply({ health: HEALTH, baseline: repeatOnly }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const median = within((await screen.findByText("Median time to first decision")).parentElement!);
+    expect(median.getByText("—")).toBeTruthy();
+    expect(median.getByText("No first decisions in the window yet.")).toBeTruthy();
+    const activity = within(screen.getByText("External referrers active, 7 days").parentElement!);
+    expect(activity.getByText("1")).toBeTruthy();
+    expect(activity.getByText("1 in the whole window. Operator domains excluded.")).toBeTruthy();
+  });
+
   // D-2100 (ADMIN-waiting-coverage-copy): the Waiting for coverage count includes both asks waiting
   // for an available employee and held asks (an employee was found, the seeker had no credit).
   it("states what the Waiting for coverage count covers (D-2100)", async () => {

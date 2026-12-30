@@ -111,7 +111,25 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
     expect(text).toContain("Companies with waiting demand: 2 listed; the full count was not reported");
   });
 
-  it("prints zeros, no demand lines and the no-decision sentence for an empty baseline", () => {
+  it("reports recent activity but no first decisions when a colleague accepts an older passed ask (D-50000001)", async () => {
+    const decisions = [
+      { requestId: 2, actorUserId: 12, action: "pass", createdAt: new Date(MONDAY - 39 * DAY), resultingStatus: "pending" },
+      { requestId: 2, actorUserId: 11, action: "approve", createdAt: new Date(MONDAY - DAY), resultingStatus: "approved" },
+    ];
+    const reading = await buildFlowBaseline({
+      ...source,
+      loadRequests: async () => [{ id: 2, companyDomain: "acme.com", status: "approved", referrerId: 11, createdAt: new Date(MONDAY - 40 * DAY) }],
+      loadTransitionsSince: async sinceMs => decisions.filter(row => row.createdAt.getTime() >= sinceMs),
+      loadPriorDecisionRequestIds: async (requestIds, beforeMs) => new Set(decisions
+        .filter(row => requestIds.includes(row.requestId) && row.createdAt.getTime() < beforeMs)
+        .map(row => row.requestId)),
+    }, { nowMs: MONDAY, operatorDomains: ["skipwait.me"] });
+    const lines = formatSupplyReadingEmail(reading).split("\n");
+    expect(lines).toContain("External referrers active: 1 in the last 7 days, 1 in the window");
+    expect(lines).toContain("Median time to first decision: no first decisions in the window yet.");
+  });
+
+  it("prints zeros, no demand lines and the no-first-decision sentence for an empty baseline", () => {
     const text = formatSupplyReadingEmail(emptyFlowBaseline(MONDAY, ["skipwait.me"]));
     expect(text).toContain("Verified companies: 0");
     expect(text).toContain("Verified referrers: 0");
@@ -121,7 +139,7 @@ describe("formatSupplyReadingEmail (D-064 Monday supply reading)", () => {
     expect(text).toContain("Waiting demand: none.");
     expect(text).not.toMatch(/^- /m);
     expect(text).toContain("External referrers active: 0 in the last 7 days, 0 in the window");
-    expect(text).toContain("Median time to first decision: no referrer decision in the window yet.");
+    expect(text).toContain("Median time to first decision: no first decisions in the window yet.");
   });
 
   it.each([
