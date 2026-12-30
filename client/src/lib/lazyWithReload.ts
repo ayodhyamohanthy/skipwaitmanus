@@ -145,17 +145,20 @@ export type ChunkImportFailure = Error & { chunkUrl: string | null; importFailed
 /** The chunk a failed import names, when the browser names one: Chrome, Safari and Firefox all put the URL in the text. */
 const CHUNK_URL_IN_MESSAGE = /(https?:\/\/[^\s"'()]+\.(?:m?js|css))(?:\?[^\s"'()]*)?/i;
 
-/** The failure as an error that says what it is. The original stays on `cause`, so nothing is lost. */
+/**
+ * The failure as an error that says what it is, annotated where it already is.
+ *
+ * It is the same object the import threw, not a copy: the error boundary that catches it reports that object, and a
+ * copy would make its report describe a different error than the one it caught - the boundary's own context lost the
+ * chunk, and two objects for one failure is how a count of import failures stops being a count of anything. The
+ * message is left exactly as the browser wrote it, because this error can reach the error screen and rewriting what a
+ * person reads there would be a copy change smuggled in with a telemetry fix.
+ */
 export function chunkImportError(error: unknown): ChunkImportFailure {
   const message = error instanceof Error ? error.message : String(error);
-  const chunkUrl = message.match(CHUNK_URL_IN_MESSAGE)?.[1] ?? null;
-  // The message is left exactly as the browser wrote it: this error can reach the error screen, and rewriting what a
-  // person reads there would be a copy change smuggled in with a telemetry fix.
-  const failure = new Error(message) as ChunkImportFailure;
-  failure.name = error instanceof Error ? error.name : "Error";
-  failure.chunkUrl = chunkUrl;
+  const failure = (error instanceof Error ? error : new Error(message)) as ChunkImportFailure;
+  failure.chunkUrl = message.match(CHUNK_URL_IN_MESSAGE)?.[1] ?? null;
   failure.importFailed = true;
-  (failure as { cause?: unknown }).cause = error;
   return failure;
 }
 
