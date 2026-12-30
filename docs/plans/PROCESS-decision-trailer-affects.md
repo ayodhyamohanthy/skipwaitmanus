@@ -50,3 +50,7 @@ Resolving every decision file's body-trailer row ids against its front matter le
 ## Out of scope
 
 No change to `docs/DECISIONS.md`, decision bodies other than D-1800's `affects:` line, the row register's existing rows, `scripts/nextTaskCore.mjs`, `scripts/nextTaskPriority.mjs` or the picker's logic; no runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking change. Not the table register's trailer parser (`PICKER-affects-trailer-plural`) and not the front-matter token resolution check (`PROCESS-decision-affects-row`, D-930000).
+
+## Status
+
+- PROCESS-decision-trailer-affects: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · e087 — 2026-12-30 — branch agent/queue/process-decision-trailer-affects
