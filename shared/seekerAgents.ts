@@ -1490,6 +1490,18 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): publishing, co-hosting or closing a referral drive needs the `send` scope. */
+  referralDriveScope: "This agent cannot manage referral drives",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the body does not match the strict referral-drive contract. */
+  referralDriveInvalid: "Check the referral drive details and try again",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the person is not a verified employee at the drive's company. */
+  referralDriveVerifiedOnly: "Verify your work email at this company before publishing or co-hosting a referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the idempotency key was already used with different drive facts. */
+  referralDriveConflict: "This idempotency key was already used for a different referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral drive was not found or is no longer open. */
+  referralDriveNotFound: "That referral drive is not available",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral-drive store is unavailable right now. */
+  referralDriveUnavailable: "Referral drives are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
   referralLinkScope: "This agent cannot change your referral link",
   /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
@@ -1668,6 +1680,10 @@ export const AGENT_ERROR = {
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the person has no verified work email, so there is no private impact summary to read. */
+  referrerImpactMeUnverified: "Verify your company email to view your private impact",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the private impact summary is unavailable right now. */
+  referrerImpactMeUnavailable: "Your private referral impact is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the person has no verified work email, so there is no private impact summary to read. */
   referrerImpactUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
@@ -1995,6 +2011,26 @@ export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
 });
 export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
 export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
+
+/**
+ * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
+ * impact summary, the same `{ summary }` shape the person's GET /api/referrer-impact/me route
+ * answers and the `/referrer-home` "Your private record" card reads (reviewed, approved,
+ * introductions, interviews, offers and the replied-within-3-days percentage; null when
+ * nothing has been decided yet). No extra fields and no seeker identity.
+ */
+export const agentReferrerImpactMeResponseSchema = z.strictObject({
+  summary: z.strictObject({
+    reviewed: z.number().int().nonnegative(),
+    approved: z.number().int().nonnegative(),
+    introductions: z.number().int().nonnegative(),
+    interviews: z.number().int().nonnegative(),
+    offers: z.number().int().nonnegative(),
+    repliedWithin3DaysPct: z.number().min(0).max(100).nullable(),
+  }),
+});
+export type AgentReferrerImpactMeResponse = z.infer<typeof agentReferrerImpactMeResponseSchema>;
+export type AgentReferrerImpactMeSummary = AgentReferrerImpactMeResponse["summary"];
 
 /**
  * D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the grant owner's own private impact

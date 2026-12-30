@@ -1064,6 +1064,27 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer private impact route and the truthful acting sentence in both files (D-443, D-610000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral impact summary through the grant surface (any live grant; the same read model the `/referrer-home` private record card reads: reviewed, approved, introductions, interviews, offers and the replied-within-3-days percentage; verified work email required; read-only)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-impact/me"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-impact/me`");
+      expect(line).toContain("The referrer private impact routes cover the person's own private referral impact summary");
+      expect(line).toContain("`GET /api/agent/v1/referrer-impact/me` returns the grant owner's own summary");
+      expect(line).toContain("the same `{ summary: { reviewed, approved, introductions, interviews, offers, repliedWithin3DaysPct } }` shape the person's `/api/referrer-impact/me` route answers and the `/referrer-home` private record card reads");
+      expect(line).toContain("repliedWithin3DaysPct` null until a decision exists");
+      expect(line).toContain("read-only with no scope, no write and no share action");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerImpactMeUnverified` when the person has no verified work email");
+      expect(line).toContain("503 `referrerImpactMeUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the counts, the replied-within-3-days percentage or another account's row");
+      expect(acting).toContain("it never acts as a referrer");
+    }
+  });
+
   it("documents the agent referrer impact-summary route and the truthful acting sentence in both files (D-443, D-560000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1322,6 +1343,37 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is posted to LinkedIn");
     expect(line).toContain("no counts, requests or seekers appear");
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
+  it("documents the agent referral-drive routes and the truthful acting sentence (D-443, D-87000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("publishing, reading, co-hosting and closing that person's own referral drives through the grant surface");
+    expect(acting).toContain("any live grant lists and reads the public drives");
+    expect(acting).toContain("publishing one, joining a colleague as co-host and closing the drive need the `send` scope");
+    expect(acting).toContain("the same verified work email, company-employee and attestation rules as the person's /api/drives routes");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/drives/<slug>/close"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/drives`, `/drives/<slug>`, `/drives/co-host`, `/drives/<slug>/close`");
+    expect(line).toContain("The referral-drive routes cover the person's own 30-day referral drives");
+    expect(line).toContain("`GET /api/agent/v1/drives` returns the same public active drives as the public wall read");
+    expect(line).toContain("`GET /api/agent/v1/drives/<slug>` returns one public drive");
+    expect(line).toContain("`POST /api/agent/v1/drives` needs the `send` scope");
+    expect(line).toContain("`referralDriveCreateSchema` body (title, team summary, 1-10 roles, `publishAttestation: true` and a versioned RFC-UUID `idempotencyKey`)");
+    expect(line).toContain("409 `referralDriveConflict`");
+    expect(line).toContain("400 `referralDriveInvalid`");
+    expect(line).toContain("403 `referralDriveVerifiedOnly`");
+    expect(line).toContain("`POST /api/agent/v1/drives/co-host` needs the `send` scope");
+    expect(line).toContain("201 `{ slug, coHost: true }`");
+    expect(line).toContain("`POST /api/agent/v1/drives/<slug>/close` needs the `send` scope");
+    expect(line).toContain("200 `{ slug, state: \"closed\" }`");
+    expect(line).toContain("404 `referralDriveNotFound`");
+    expect(line).toContain("503 `referralDriveUnavailable`");
+    expect(line).toContain("404 when the agent switch or the referral-drives switch is off");
+    expect(line).toContain("never the title, team summary, roles, person, email, token or URL");
+    expect(line).toContain("no actor ids, emails, co-host list or money fields");
+    expect(line).toContain("never another person's drive");
+    expect(fullText).toContain("The referral-drive routes cover the person's own 30-day referral drives");
   });
 
   it("documents the agent referral-link routes and the truthful acting sentence (D-443, D-80001)", () => {
@@ -1784,6 +1836,7 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The referral-drive routes cover",
       "The referral-link routes cover",
       "The own-employer-domains route covers",
       "The giving-card routes cover",
@@ -1799,6 +1852,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
       "The referrer home routes cover",
+      "The referrer private impact routes cover",
       "The referrer impact summary routes cover",
       "Device push notifications:",
     ]) {
