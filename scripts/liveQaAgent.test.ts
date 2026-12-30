@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
+  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest, createdDraft,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
+  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -53,30 +53,32 @@ describe("live agent response projections", () => {
     expect(pendingSendRequest({ status: 201, body: { request: { approvalId: 5, status: "approved", requestId: 6 } } })).toBeNull();
   });
 
-  it("names the refusal status and code in a short redacted detail (QA-live-agent-seeker-approves)", () => {
-    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "approved", requestId: 5 } } })).toBe("HTTP 200, approval approved");
-    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "declined" } } })).toBe("HTTP 200, approval declined");
-    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "pending" } } })).toBe("HTTP 200, approval pending");
-    expect(decisionFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost_changed", cost: { level: 5, cost: 5 } } })).toBe("HTTP 409 cost_changed — The cost changed. Nothing was spent.");
-    expect(decisionFailure({ status: 409, body: { error: "Paid spending is not allowed for this agent.", code: "payment" } })).toBe("HTTP 409 payment — Paid spending is not allowed for this agent.");
-    expect(decisionFailure({ status: 409, body: { error: "You already have two open referral requests with this company." } })).toBe("HTTP 409 — You already have two open referral requests with this company.");
-    expect(decisionFailure({ status: 409, body: { code: "cost_changed" } })).toBe("HTTP 409 cost_changed");
-    expect(decisionFailure({ status: 500, body: null })).toBe("HTTP 500");
-    expect(decisionFailure({ status: 502, body: "<html>Bad gateway</html>" })).toBe("HTTP 502");
-    expect(decisionFailure(null)).toBe("no response");
-    const detail = decisionFailure({
-      status: 409, body: {
-        error: "This approval is not in your account", code: "not_yours", token: "swa_secret_token_value", cookie: "app_session_id=secret-session",
-        email: "seeker@example.com", jobUrl: "https://jobs.example.com/private-role", note: "My private note text", personalPitch: "private pitch",
-        trace: "<html>internal stack</html>",
+  it("builds the run's own bounded spend consent and accepts only an enabled payment-grant answer (QA-live-agent-seeker-approves)", () => {
+    expect(sandboxSpendGrantSettings(1)).toEqual({
+      settings: {
+        scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 1,
+        allowedBands: ["early", "mid", "senior", "executive"], allowedPlanIds: [],
       },
     });
-    expect(detail).toBe("HTTP 409 not_yours — This approval is not in your account");
-    for (const hidden of ["swa_secret_token_value", "app_session_id=secret-session", "seeker@example.com", "https://jobs.example.com/private-role", "My private note text", "private pitch", "internal stack"]) {
-      expect(detail).not.toContain(hidden);
-    }
-    expect(decisionFailure({ status: 409, body: { error: "Contact seeker@example.com about https://jobs.example.com/private-role or " + "swa_" + "a".repeat(64), code: "Bad Code!" } })).toBe("HTTP 409 — Contact [redacted] about [link] or [redacted]");
-    expect(decisionFailure({ status: 404, body: { error: "x".repeat(400), code: "missing" } })).toBe(`HTTP 404 missing — ${"x".repeat(120)}`);
+    expect(sandboxSpendGrantSettings(2).settings.maxReferralsPerGrant).toBe(2);
+    const enabled = { settings: { scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 1, allowedBands: ["senior"], allowedPlanIds: [] } };
+    expect(paymentGrantEnabled({ status: 200, body: enabled })).toBe(true);
+    for (const response of [
+      null, { status: 404, body: { error: "Not found" } }, { status: 503, body: { error: "unavailable" } },
+      { status: 200, body: { settings: { ...enabled.settings, allowPaidBalanceSpend: false } } },
+      { status: 200, body: { settings: { ...enabled.settings, scopes: [] } } },
+      { status: 200, body: { settings: { ...enabled.settings, maxReferralsPerGrant: 0 } } },
+      { status: 200, body: { settings: { ...enabled.settings, allowedBands: [] } } },
+      { status: 200, body: { settings: null } },
+    ]) expect(paymentGrantEnabled(response)).toBe(false);
+  });
+
+  it("names the redacted reason a REST send-request stayed pending (QA-live-agent-seeker-approves)", () => {
+    expect(autoSendFailure({ status: 201, body: { request: { status: "pending", approvalId: 2, note: "Paid spending is not allowed for this agent." } } })).toBe("HTTP 201, pending — Paid spending is not allowed for this agent.");
+    expect(autoSendFailure({ status: 201, body: { request: { status: "pending", approvalId: 2 } } })).toBe("HTTP 201, pending");
+    expect(autoSendFailure({ status: 201, body: { request: { status: "pending", note: "Contact a@b.co or https://x.test/y" } } })).toBe("HTTP 201, pending — Contact [email] or [link]");
+    expect(autoSendFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost_changed" } })).toBe("HTTP 409 cost_changed — The cost changed. Nothing was spent.");
+    expect(autoSendFailure({ status: 500, body: null })).toBe("HTTP 500");
   });
 
   it("requires the D-142 assistant label and the exact free-cycle debit row", () => {
@@ -144,9 +146,13 @@ describe("live agent decision failure detail", () => {
     }
   });
 
-  it("wires the failure detail into the live journey's seeker-approves step", () => {
+  it("wires the failure details and the bounded spend consent into the live journey", () => {
     const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
     expect(script).toContain("decisionFailure");
+    expect(script).toContain("autoSendFailure");
+    expect(script).toContain("sandboxSpendGrantSettings(1)");
+    expect(script).toContain("payment-grant-approval");
+    expect(script).toContain("payment-grant-auto");
   });
 });
 
