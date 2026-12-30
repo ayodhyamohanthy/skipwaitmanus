@@ -262,7 +262,15 @@ export function unitProblem(jobs, sha, label) {
 export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) {
-    return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys` };
+    // RELEASE-same-tree-is-evidence (30 Dec 2026): a squash commit has one parent, so parentage cannot name the pull
+    // request that tested it - but its tree can, and this module already owns that check. It is the same evidence the
+    // deploy resolver accepts (identical tree, journeys executed in that run), not a weaker one. It does not remove
+    // the rebase-first rule: a squash of a stale branch has a tree no pull-request run tested and is still refused.
+    const sameTree = await sameTreeVerdict({ gh, sha, jobsByRun });
+    if (sameTree?.state === "green") {
+      return { state: "green", prJourney: true, repairs: [], reason: `${sameTree.reason}; ${sha} has ${parents.length} parent${parents.length === 1 ? "" : "s"}, so the evidence comes from the identical tree rather than from merge parentage` };
+    }
+    return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys, and no green run of an identical tree executed them either` };
   }
   const [first, head] = parents;
   const run = await prJourneyRun({ gh, head, jobsByRun });
