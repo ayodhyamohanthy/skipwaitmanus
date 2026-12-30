@@ -254,7 +254,14 @@ export async function readOneSource(
 
 /** Publishes one read through the store: the full list or the 304 on success, the failure rule otherwise. */
 export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncStore, now: Date): Promise<CatalogSyncOutcome> {
-  const { expected, result } = read;
+  const { expected } = read;
+  // JOBS-empty-vs-total (owner, 30 Dec 2026): a read that parsed no rows while the board itself reports postings has not
+  // found an empty board, it has failed to read one. Published as a whole read it would close every posting the board
+  // had (planCatalogPublication closes everything a whole read does not return) and leave the row looking verified.
+  // Radancy's first page is where this bit: one page that parsed to zero emptied Intuit's catalogue.
+  const result = read.result.ok && !read.result.notModified && read.result.jobs.length === 0 && (read.result.total ?? 0) > 0
+    ? { ok: false as const, reason: "invalid_payload" as const, detail: `the board reports ${read.result.total} postings and this read parsed none, so the empty list is not published` }
+    : read.result;
   if (!result.ok) {
     const kind = catalogFailureKind(result);
     const failure = describeCatalogFailure(kind, result);

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 . scripts/poll-cloudflare-readiness.sh
+# Virtual millisecond clock for these cases: the poll's own clock degrades to whole seconds on macOS and the stubbed
+# curl forks make each attempt's wall time vary with machine load, so the same sequence could fit three attempts or
+# two. Advancing time only through sleep keeps the exit codes and the timeout messages deterministic.
+NOW_MS=0
+now_ms(){ echo "$NOW_MS"; }
+sleep(){ NOW_MS=$((NOW_MS + 1000 * ${1%.*})); }
 D=$(mktemp -d);trap 'rm -rf "$D"' EXIT
 cat >"$D/curl" <<'SH'
 #!/usr/bin/env bash
@@ -12,4 +18,12 @@ run $'503|application/json|old|reconciling\n503|application/json|good|reconcilin
 run '200|text/html|good|ready' 3
 run '503|application/json|good|failed' 3
 run '503|application/json|old|reconciling' 1
+# DEPLOY-rollback-outcome-truth (D-170000): a timeout whose last answer was HTTP 200 state=ready on another sha names
+# the expected sha instead of reading as a readiness failure.
+: >"$SEQ/count";printf '%s\n' '200|application/json|other|ready'>"$SEQ/data"
+set +e;out=$(poll_cloudflare_readiness x good);r=$?;set -e
+[[ $r == 1 ]] || exit 1
+grep -q 'identity mismatch' <<<"$out"
+grep -q 'not the expected good' <<<"$out"
+grep -q 'sha=other' <<<"$out"
 echo ok

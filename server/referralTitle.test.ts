@@ -180,4 +180,22 @@ describe("resolveReferralRoleTitle", () => {
     expect(degradationLogLine(takeDegradationCounts())).toBe("[referral-title] warns last hour timeout=0 not_fresh=0 not_fetched=0");
     warn.mockRestore();
   });
+
+  // REFERRAL-title-split (30 Dec 2026): the line counted only the silenced reasons, so it could say the expected
+  // three were quiet while the issue kept firing and give no clue why. Every reason is counted now, and the ones that
+  // still reach the tracker are printed after the expected three, sorted, so one line carries the whole split.
+  it("prints the reasons that still reach the tracker after the expected three", async () => {
+    takeDegradationCounts();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const throwing = vi.fn(async () => { throw new Error("preview exploded"); });
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: throwing });
+    const counted = takeDegradationCounts();
+    expect(Object.keys(counted)).toContain("preview_failed");
+    const line = degradationLogLine(counted);
+    expect(line.startsWith("[referral-title] warns last hour timeout=0 not_fresh=0 not_fetched=0")).toBe(true);
+    expect(line).toContain("preview_failed=1");
+    // The unexpected reason is still captured, so the split is visible in both places.
+    expect(captureServerError).toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });

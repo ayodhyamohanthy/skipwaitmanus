@@ -5,7 +5,7 @@
   "tier": 2,
   "lane": "agent-llms-free-allowance-card",
   "branch": "agent/queue/agent-llms-free-allowance-card",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-160000",
   "dependsOn": [],
   "epic": "ROADMAP",

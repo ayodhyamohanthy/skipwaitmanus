@@ -26,7 +26,7 @@ beforeAll(async () => { await import("./goal/settings/GoalSettings"); });
 
 
 // Independent literal, not MONEY_SENTENCE imported as its own oracle.
-const EXPECTED_ALLOWANCE_COST = "3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.";
+const EXPECTED_ALLOWANCE_COST = "3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.";
 const noBlanketReferralPromise = (text: string) => text.replace(EXPECTED_ALLOWANCE_COST, "");
 
 const { getToken, queryClient } = vi.hoisted(() => ({
@@ -146,7 +146,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getByText(/No money, gifts, or favours — before or after\. Seekers: if anyone asks for payment, report it\./)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText("Never pay a referrer, and never ask a seeker for money.")).toBeTruthy();
-    expect(screen.getByText("3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.")).toBeTruthy();
+    expect(screen.getByText("3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.")).toBeTruthy();
     expect(FREE_PLAN.creditsPerMonth).toBe(3);
     expect((document.body.textContent ?? "").split(EXPECTED_ALLOWANCE_COST)).toHaveLength(2);
     expect(noBlanketReferralPromise(document.body.textContent ?? "")).not.toMatch(/Referrals are free|free referrals|unlimited (?:free )?(?:referrals?|requests?)|guaranteed? referrals?/i);

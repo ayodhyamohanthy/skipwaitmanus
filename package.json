@@ -9,6 +9,7 @@
     "postbuild": "cp -r functions dist/public/functions",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc --noEmit",
+    "check:worker": "tsc -p tsconfig.worker.json",
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "playwright test -c e2e/playwright.config.ts",
@@ -109,6 +110,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@builder.io/vite-plugin-jsx-loc": "^0.1.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@playwright/test": "1.62.1",
     "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "^4.1.3",

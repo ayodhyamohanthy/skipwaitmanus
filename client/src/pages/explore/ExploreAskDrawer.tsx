@@ -83,6 +83,7 @@ export default function ExploreAskDrawer({ company, open, onOpenChange, onAnothe
       costRetry={composer.costRetry}
       topUp={composer.topUp}
       onTopUp={composer.onTopUp}
+      creditGap={composer.creditGap}
       sendLabel={composer.sendLabel}
       sendBusyLabel={composer.sendBusyLabel}
       sending={composer.sending}

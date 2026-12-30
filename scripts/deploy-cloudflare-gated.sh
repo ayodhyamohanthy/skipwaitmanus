@@ -137,7 +137,25 @@ rollback_to_current(){
     echo "::notice::Rollback verified: production answers $before_sha again on version $current"
     exit 1
   fi
-  echo "::error::Rollback to $current was issued but production does not answer $before_sha; the container image may still be the new one. Re-deploy the previous release with rollback.yml"
+  # DEPLOY-rollback-outcome-truth (D-170000, incidents #6845/#6911): the poll timed out on `before_sha`, so it proved
+  # nothing about what production serves now. Read the answer before reporting: a versions rollback cannot move a
+  # container image, so production may still be answering the promoted EXPECTED_SHA, healthy - telling an operator
+  # to re-deploy the previous release then would take a healthy production backwards.
+  local live_file live_status live_sha live_state answer
+  live_file=$(mktemp)
+  live_status=$(curl -sS --max-time 20 -o "$live_file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
+  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$live_file" 2>/dev/null || echo '- -')
+  rm -f "$live_file"
+  live_sha=${answer%% *}; live_state=${answer#* }
+  if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
+    echo "::error::Rollback to $current did not take: production is still answering the promoted release $EXPECTED_SHA (state ready), not the previous $before_sha. Nothing was rolled back; check before re-deploying the previous release"
+    exit 1
+  fi
+  if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$before_sha" ]]; then
+    echo "::notice::Rollback verified: production answers $before_sha again on version $current"
+    exit 1
+  fi
+  echo "::error::Rollback to $current was issued but production does not answer $before_sha; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}; the container image may still be the new one. Re-deploy the previous release with rollback.yml"
   exit 1
 }
 

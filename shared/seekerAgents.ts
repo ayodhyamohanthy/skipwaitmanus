@@ -1490,6 +1490,12 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
+  referralLinkScope: "This agent cannot change your referral link",
+  /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
+  referralLinkInvalid: "Check your referral link settings and try again",
+  /** D-443 (2), AGENT-ACT-referral-link: the referral-link store is unavailable right now. */
+  referralLinkUnavailable: "Your referral link is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
   ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
@@ -1600,6 +1606,10 @@ export const AGENT_ERROR = {
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): sending one Open to referrals referrer interest needs the `send` scope. */
+  openReferralsReferrerScope: "This agent cannot send Open to referrals interests",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): the referrer open-referrals service is unavailable right now. */
+  openReferralsReferrerUnavailable: "We could not load open referrals. Try again.",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): changing the person's "Let verified employees find me" visibility needs the `send` scope. */
   referrerSearchVisibilityScope: "This agent cannot change who can find you",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the same idempotency key was already used for different visibility settings. */
@@ -1648,6 +1658,16 @@ export const AGENT_ERROR = {
   givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the person has no verified work email, so there is no referral record to read. */
+  referrerRecordUnverified: "Verify your work email to see your referral record",
+  /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
+  referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
+  referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
+  referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
+  referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1807,6 +1827,45 @@ export const agentAssistantRevokedResponseSchema = z.strictObject({
 export type AgentAssistantRevokedResponse = z.infer<typeof agentAssistantRevokedResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-referral-link: the grant owner's own personal referral link as the agent
+ * route answers it — the same link fields (`linkCode`, `vanityAlias`, `companyDomain`, `isActive`)
+ * and the computed `url`, `vanityUrl`, `suggestedBioCopy` and `screenName` the person's own
+ * `GET /api/referrer-fast-track/me` route returns. `screenName` is present only while
+ * `REQUEST_INBOX_LINK_ENABLED` is on, as on the person route.
+ */
+export const agentReferralLinkSchema = z.strictObject({
+  linkCode: z.string().min(1),
+  vanityAlias: z.string().min(1),
+  companyDomain: z.string().min(1),
+  isActive: z.boolean(),
+  url: z.string().min(1),
+  vanityUrl: z.string().min(1),
+  suggestedBioCopy: z.string().min(1),
+  screenName: z.string().nullable().optional(),
+});
+export type AgentReferralLink = z.infer<typeof agentReferralLinkSchema>;
+export const agentReferralLinkResponseSchema = z.strictObject({ link: agentReferralLinkSchema });
+export type AgentReferralLinkResponse = z.infer<typeof agentReferralLinkResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own screen-name answer (`{ screenName, renamed }`). */
+export const agentReferralLinkScreenNameResponseSchema = z.strictObject({
+  screenName: z.string().nullable(),
+  renamed: z.boolean(),
+});
+export type AgentReferralLinkScreenNameResponse = z.infer<typeof agentReferralLinkScreenNameResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own pause answer. */
+export const agentReferralLinkPauseResponseSchema = z.strictObject({ deactivated: z.boolean() });
+export type AgentReferralLinkPauseResponse = z.infer<typeof agentReferralLinkPauseResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own resume answer. */
+export const agentReferralLinkResumeResponseSchema = z.strictObject({
+  resumed: z.boolean(),
+  isActive: z.boolean(),
+});
+export type AgentReferralLinkResumeResponse = z.infer<typeof agentReferralLinkResumeResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for sharing the
  * person's own role on the Opportunity Wall — only the fields their `/post-opportunity` form
  * sends. `rules` is raw here so the shared `checkOpportunityAskRules` keeps its own message
@@ -1907,3 +1966,24 @@ export const agentReferrerPreferencesPatchSchema = z.strictObject({
   paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
 });
 export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
+
+/**
+ * D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the grant owner's own monthly referral
+ * capacity read model, the same shape the person's GET /api/referrer/home returns inside `{ home }`
+ * (capacity total/allocated/usedThisMonth/left, routing state, waiting and expiringSoon counts).
+ */
+export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
+  home: z.strictObject({
+    capacity: z.strictObject({
+      total: z.number().int().positive(),
+      allocated: z.number().int().nonnegative(),
+      usedThisMonth: z.number().int().nonnegative(),
+      left: z.number().int().nonnegative(),
+    }),
+    routing: z.strictObject({ state: z.enum(["unverified", "paused", "at_capacity", "active"]) }),
+    waiting: z.number().int().nonnegative(),
+    expiringSoon: z.number().int().nonnegative(),
+  }),
+});
+export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
+export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
