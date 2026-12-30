@@ -4,8 +4,9 @@
 //   GET /api/admin/company-demand/unlisted  admin, flagged: unowned domains by people
 //
 // The prefix is /api/company-demand, not /api/companies/:slug, so a slug can
-// never shadow these routes. Both switches start false (shared/companyDemand.ts);
-// while a switch is off its routes do not exist and nothing is read.
+// never shadow these routes. Both switches are on (shared/companyDemand.ts:17,19,
+// COMPANY_DEMAND_PUBLIC_ENABLED and COMPANY_DEMAND_ADMIN_ENABLED true);
+// while one is false its routes do not exist and nothing is read.
 //
 // A public body carries slugs, names and a demand state only. There is no
 // total, no request count, no availability field and no domain.

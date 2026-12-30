@@ -3,7 +3,7 @@
 // listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
-// Off (COMPANY_SEO_ENABLED false): nothing is read or written.
+// On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false nothing is read or written.
 import { COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, createCompanySeoResolver, type CompanySeoLookup } from "../shared/companySeo";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";

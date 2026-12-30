@@ -8,13 +8,14 @@ import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
-import { jobFunctionSchema } from "./jobFunctions";
+import { jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
@@ -1177,6 +1178,14 @@ export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryRe
 export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
 
 /**
+ * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
+ * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
+ * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
+ * routes parse with them and never copy their fields.
+ */
+export { givingCardOwnerResponseSchema, givingCardWriteSchema };
+
+/**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
  * route lists them — the same device label and timestamps the Settings page shows, never a
  * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
@@ -1388,6 +1397,8 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
+  ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
   opportunityWallScope: "This agent cannot change your openings",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
@@ -1444,6 +1455,10 @@ export const AGENT_ERROR = {
   askDraftScope: "This agent cannot change your saved draft",
   /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
   askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the composed radar read is unavailable right now. */
+  seekerRadarUnavailable: "Your radar is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): only an optional `since` date inside the past 30 days is accepted. */
+  seekerRadarQuery: "Use only a since date in the past 30 days.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -1496,6 +1511,10 @@ export const AGENT_ERROR = {
   referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
   referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): changing the person's referral settings (capacity, areas, levels, visibility, notifications, paused) needs the `send` scope. */
+  referrerPreferencesScope: "This agent cannot change your referral settings",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the referral-settings store is unavailable right now. */
+  referrerPreferencesUnavailable: "We could not load your referrer settings right now. Try again in a moment.",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
@@ -1524,6 +1543,14 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): changing the person's giving-card settings needs the `send` scope. */
+  givingCardScope: "This agent cannot change your giving card",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the body is not the strict four-boolean giving-card settings shape. */
+  givingCardInvalid: "Choose whether and where to show your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the person has no verified work email, so there is no giving card to manage. */
+  givingCardVerifiedOnly: "Verify your company email to share your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
+  givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
@@ -1747,3 +1774,41 @@ export const agentOpportunityClosedResponseSchema = z.strictObject({
   id: z.number().int().positive(),
 });
 export type AgentOpportunityClosedResponse = z.infer<typeof agentOpportunityClosedResponseSchema>;
+
+/**
+ * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the grant owner's own referral settings,
+ * the same object the person's GET/PUT /api/referrer-preferences returns (defaults: capacity 3,
+ * anonymous visibility, new-request email on, digest and paused off).
+ */
+export const agentReferrerPreferencesSchema = z.strictObject({
+  referralCapacity: z.number().int().min(1).max(15),
+  preferAreas: z.array(referrerAreaSchema),
+  preferLevels: z.array(jobLevelSchema),
+  referrerVisibility: z.enum(["anon", "named"]),
+  notifyNewAsk: z.boolean(),
+  notifyDigest: z.boolean(),
+  paused: z.boolean(),
+});
+export const agentReferrerPreferencesResponseSchema = z.strictObject({ preferences: agentReferrerPreferencesSchema });
+export type AgentReferrerPreferences = z.infer<typeof agentReferrerPreferencesSchema>;
+/** The store's own view before the strict taxonomy parse; list values are already filtered by the store. */
+export type AgentReferrerPreferencesStoreView = {
+  referralCapacity: number;
+  preferAreas: string[];
+  preferLevels: string[];
+  referrerVisibility: "anon" | "named";
+  notifyNewAsk: boolean;
+  notifyDigest: boolean;
+  paused: boolean;
+};
+/** PUT /api/agent/v1/referrer-preferences: a strict partial patch of the seven settings, no caller user id. */
+export const agentReferrerPreferencesPatchSchema = z.strictObject({
+  referralCapacity: z.number({ error: "Capacity is 1 to 15 asks" }).int("Capacity is 1 to 15 asks").min(1, "Capacity is 1 to 15 asks").max(15, "Capacity is 1 to 15 asks").optional(),
+  preferAreas: referrerAreasInputSchema.optional(),
+  preferLevels: referrerLevelsInputSchema.optional(),
+  referrerVisibility: z.enum(["anon", "named"], { error: "Choose anonymous or named visibility" }).optional(),
+  notifyNewAsk: z.boolean({ error: "Choose whether to get an email when a new referral request arrives" }).optional(),
+  notifyDigest: z.boolean({ error: "Choose whether to get the digest email" }).optional(),
+  paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
+});
+export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
