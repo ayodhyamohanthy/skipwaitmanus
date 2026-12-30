@@ -116,7 +116,7 @@ describe("UnifiedInbox", () => {
     stubAll([], [], []);
     renderInbox();
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Review new requests" }).getAttribute("href")).toBe("/queue");
+    expect(screen.getByRole("link", { name: "Review new referral requests" }).getAttribute("href")).toBe("/queue");
     expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
     expect(screen.queryByText(/Review queue/)).toBeNull();
   });

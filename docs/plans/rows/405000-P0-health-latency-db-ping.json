@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "health-latency-db-ping",
   "branch": "agent/queue/p0-health-latency-db-ping",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-500000",
   "dependsOn": [],
   "epic": "ROADMAP",
