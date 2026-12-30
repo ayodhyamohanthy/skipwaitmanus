@@ -167,6 +167,17 @@ const FUNNEL = [
       ON t.referralRequestId = r.id
     WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
     GROUP BY k ORDER BY k`],
+  // FUNNEL-transition-table-start (30 Dec 2026): drizzle/0058_referral_transition_cas.sql, which creates the
+  // transition table, landed 2026-09-18T15:20Z. A status written before that date cannot have a transition row
+  // and is not evidence of a bypass; a status written after it and still missing its transition is. This splits
+  // the two, because the difference decides whether there is a bug to fix or a caveat to carry.
+  ["external.status_timeline", `SELECT CONCAT(r.status, '/', CASE
+        WHEN r.createdAt < '2026-09-18 15:20:12' THEN 'before_transition_table'
+        ELSE 'after_transition_table' END) AS k,
+      COUNT(*) AS n, MIN(r.createdAt) AS first_created, MAX(r.createdAt) AS last_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
   ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
       COUNT(DISTINCT referralRequestId) AS requests,
       ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
