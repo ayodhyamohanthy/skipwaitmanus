@@ -1,6 +1,6 @@
 # REFER-shared-pages-give-referral-return: the shell's Give a referral link on /inbox and /conversation/:id drops the page's return target
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2600000.md) · `agent/queue/refer-shared-pages-give-referral-return` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2800000.md) · `agent/queue/refer-shared-pages-give-referral-return` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-out referrer on `/inbox` or a `/conversation/:id` link has two ways into the work-email door on the same screen: the page's own "sign in with your work email" link keeps the page (`/refer?returnTo=%2Finbox`, `/refer?returnTo=%2Fconversation%2F999999%3Ffrom%3Dinbox`), while the shell's **Refer** (desktop rail) and **Give a referral · Work email only** (phone bar) control opens bare `/refer` with no `returnTo`. After the work-email sign-in they land on `/referrer-setup` instead of the inbox or conversation they came from.
 
@@ -50,7 +50,7 @@
 
 - Code on origin/main `4917c61c7e`: `client/src/components/AppShell.tsx:56,61,117`; `client/src/components/goal/GoalShell.tsx:109,124,208,307,367`; `client/src/lib/referrerSignIn.ts:74-90,182,205-206`; `client/src/pages/goal/inbox/GoalInbox.tsx:158`; `client/src/pages/conversation/SeekerConversation.tsx:336-339,341,352,362`; `client/src/App.tsx:302,347`.
 - Live probes, 30 Dec 2026 ~17:45 UTC, 390x844 and 1280x840, signed out: href table above; live API `6745e7a5672786eda5bf76f079957145a4bb7ee0`, web `42454bf71d44a64673b6dadcd80efdc34e3463f7` (builtAt `2026-12-30T17:27:30.568Z`).
-- Decisions: D-2600000, D-716, D-853, D-1322, D-1340, D-1378, D-1281, D-1356, D-1362, D-1375, D-1389, D-1391, D-153, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-2800000, D-716, D-853, D-1322, D-1340, D-1378, D-1281, D-1356, D-1362, D-1375, D-1389, D-1391, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
