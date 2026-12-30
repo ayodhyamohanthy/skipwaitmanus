@@ -282,7 +282,9 @@ describe("directory company door with the feature on", () => {
     expect(dom.querySelector('[aria-label="Careers-site jobs"] a')?.getAttribute("href")).toBe(ready().jobs[0].applyUrl);
     expect(dom.body.textContent).toContain("London · Remote");
     expect(dom.body.textContent).toContain("Source 1: greenhouse careers source");
-    expect(dom.body.textContent).toContain("Referrers here");
+    // COMPANY-presence-label-consistent (D-10000000): the edge-rendered company page uses the company-page presence line.
+    expect(dom.body.textContent).toContain("Verified referrers have joined");
+    expect(dom.body.textContent).not.toContain("Referrers here");
     expect(dom.body.textContent).toContain("5 people");
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
     expect(dom.querySelector('[data-company-seo-invitation]')?.getAttribute("href")).toBe("/refer");
