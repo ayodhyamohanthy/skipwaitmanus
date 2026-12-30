@@ -109,7 +109,7 @@ export async function waitForSessionEpoch(openId: string, sleep: (ms: number) =>
  * dispatched here before the sign-in return cookie, the code exchange and ordinary login resolution/session issuance,
  * so it can never sign anyone in or install a cookie. The proof service (server/referrerPersonalLogin.ts) exchanges
  * the code only for the matching intent of the server-selected source session; attaching the login is a separate
- * same-session POST. Without a wired service (the routes row registers it; REFERRER_CONTINUITY_ENABLED is off) the
+ * same-session POST. Without a wired service (the routes row registers it; REFERRER_CONTINUITY_ENABLED is on in wrangler.jsonc) the
  * state is refused as not available. The answer is a fixed in-app page with a closed outcome in its fragment.
  */
 export type ContinuityGoogleLinkDispatch = {

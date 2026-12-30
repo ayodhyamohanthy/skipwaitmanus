@@ -1,5 +1,5 @@
 // ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): truthful ATS receipt provenance badge.
-// While ATS_RECEIPT_PROOF_ENABLED is false (until ATS-CONFIRM-release) this renders nothing and makes
+// ATS_RECEIPT_PROOF_ENABLED is true (shared/atsReferralProof.ts, ATS-CONFIRM-release); while it is false this renders nothing and makes
 // no request. Once reported submitted, both participants see "Reported submitted by referrer" or
 // "Confirmed from ATS referral receipt"; only the seeker (candidate) may optionally upload the original
 // .eml in memory. No raw email or parsed identity is stored or displayed.

@@ -1,4 +1,4 @@
-// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (off).
+// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (true in shared/clientRouteFlags.ts; false is the one-line rollback).
 //
 // Flow (packet docs/plans/REFERRER-search.md):
 //  - A seeker opts in with an explicit approved snapshot and excluded companies; revoking records
