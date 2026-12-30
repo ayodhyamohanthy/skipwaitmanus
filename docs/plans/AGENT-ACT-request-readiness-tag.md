@@ -1,6 +1,6 @@
 # AGENT-ACT-request-readiness-tag: an agent cannot read a pending request's pre-accept readiness tag (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-760000.md) · `agent/queue/agent-act-request-readiness-tag` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-770000.md) · `agent/queue/agent-act-request-readiness-tag` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** the two-sided scoring backend serves a referrer-side pre-accept readiness projection (`GET /api/company-referrals/:requestId/readiness-tag`: `{ tag, label }` from `preAcceptReadinessProjectionSchema`), authorized through `getUnclaimedCompanyReferralPreview` under `TRUST_SCORING_ENABLED`. An assistant acting for a verified referrer under the person's own live grant cannot read it: the person route is session-only (401) and the grant surface answers 404.
 
