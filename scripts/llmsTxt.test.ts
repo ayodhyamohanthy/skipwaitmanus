@@ -705,6 +705,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
   });
 
+  it("documents the agent request fit-packet route and the truthful acting sentence in both files (D-443, D-660000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the fit packet on a claimed request the grant owner can review through the grant surface (verified work email required; any live grant; the same strict `fitPacketResponseSchema` the claimed review card reads: what SkipWait checked versus what the seeker stated and the deterministic field match, no score or ranking; read-only, never the seeker's name, raw resume, file names or another account's request)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/fit-packet"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/fit-packet`");
+      expect(line).toContain("The request fit-packet route covers a claimed request's fit packet");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/fit-packet` returns the grant owner's own fit packet on a claimed referral request the grant owner can review through the grant surface");
+      expect(line).toContain("read-only with no scope");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `fitPacketUnverified`");
+      expect(line).toContain("neutral 404 `fitPacketNotAvailable`");
+      expect(line).toContain("503 `fitPacketUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the role title, company domain, facts, match label or detail or profile functions");
+    }
+  });
+
   it("documents the agent verified-employers routes and the truthful acting sentence (D-443, D-858)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1955,6 +1974,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The request preview route covers",
+      "The request fit-packet route covers",
       "The assistant access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",

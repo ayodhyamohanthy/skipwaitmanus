@@ -1704,6 +1704,12 @@ export const AGENT_ERROR = {
   referrerPreviewNotAvailable: "This private request is not available to your verified company account",
   /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
   referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
+  fitPacketUnverified: "Verify your work email to review this request.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
+  fitPacketNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet is unavailable right now. */
+  fitPacketUnavailable: "This request's fit packet is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
