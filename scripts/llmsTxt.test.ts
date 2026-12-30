@@ -1534,6 +1534,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never reaches another person's card and never writes the public card");
   });
 
+  it("documents the agent giving-card request route and the truthful acting sentence (D-443, D-675000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting).toContain("reading the giving card beside the referrer's name on that person's own accepted referral request through the grant surface");
+      expect(acting).toContain("givingCardPublicResponseSchema");
+      expect(acting).toContain("404 `givingCardNotAvailable`");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+      expect(line, name).toBeDefined();
+      expect(line).toContain("`/requests/<id>/giving-card`");
+      expect(line).toContain("The giving-card request route covers the card beside the referrer's name");
+      expect(line).toContain("`GET /api/agent/v1/requests/<requestId>/giving-card` returns the same strict `givingCardPublicResponseSchema`");
+      expect(line).toContain("the request must be the grant owner's own post-approval request");
+      expect(line).toContain("enabled && showBesideName");
+      expect(line).toContain("404 `givingCardNotAvailable`");
+      expect(line).toContain("400 `Invalid referral reference`");
+      expect(line).toContain("503 `givingCardUnavailable`");
+      expect(line).toContain("the audit log records only the outcome and the request id, never the card counts or `asOf`");
+      expect(line).toContain("never reaches another person's card and never writes the public card");
+    }
+  });
+
   it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
