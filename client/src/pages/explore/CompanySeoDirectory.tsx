@@ -83,7 +83,10 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
   // COMPANY-seo-no-source-empty (D-24000): the same no-source state also offers the route to ask for the company.
   const reason = document.state === "unavailable" ? document.reason : undefined;
   const noSource = document.state === "empty" && document.sources.length === 0;
-  const noSourceState = reason === "unsupported_source" || noSource;
+  // COMPANY-seo-dead-source / COMPANY-seo-refused-reason (owner, 30 Dec 2026): a board that no longer answers and a
+  // board we declined on its terms both end the retry, for the same reason unsupported_source does - pressing it
+  // repeats an answer that cannot change. Both keep the route to ask someone who works there.
+  const noSourceState = reason === "unsupported_source" || reason === "source_dead" || reason === "source_refused" || noSource;
   const retryHelps = !noSourceState;
   const status = noSource
     ? `We can’t read ${possessive(document.name)} job list yet. Its jobs may be on its own careers site.`
@@ -91,7 +94,11 @@ export function CompanySeoSourceState({ document, retry, showPresence = true }: 
       ? "No listed jobs were found in the latest careers-source check."
       : reason === "unsupported_source"
         ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
-        : "We couldn’t check the careers sources. This does not mean there are no jobs.";
+        : reason === "source_dead"
+          ? `${document.name}’s job board no longer answers, so we can’t list its open roles. That does not mean it has none.`
+          : reason === "source_refused"
+            ? `We don’t read ${document.name}’s job board: their site terms don’t allow it. You can still ask someone who works there.`
+            : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
     {showPresence ? <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}

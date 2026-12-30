@@ -225,6 +225,28 @@ describe("directory company SEO navigation", () => {
     expect(screen.queryByText("We couldn’t check the careers sources. This does not mean there are no jobs.")).toBeNull();
   });
 
+  // COMPANY-seo-dead-source / COMPANY-seo-refused-reason (owner, 30 Dec 2026): a board that no longer answers, and a
+  // board we declined on its terms, each say so in their own words and end the retry, like unsupported_source.
+  it("says a dead board is gone, not empty, and offers no retry", async () => {
+    const gone = { ...documentFor(), state: "unavailable" as const, reason: "source_dead" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? gone : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("Example Works’s job board no longer answers, so we can’t list its open roles. That does not mean it has none.");
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.queryByText(/No listed jobs were found/)).toBeNull();
+  });
+
+  it("says we declined a refused board rather than that we cannot read it, and offers no retry", async () => {
+    const refused = { ...documentFor(), state: "unavailable" as const, reason: "source_refused" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? refused : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We don’t read Example Works’s job board: their site terms don’t allow it. You can still ask someone who works there.");
+    expect(screen.queryByRole("button", { name: "Retry careers check" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.queryByText(/We can’t read Example Works’ job list yet/)).toBeNull();
+  });
+
   it("keeps the retry and today's copy when the failure is one that can clear", async () => {
     const unavailable = { ...documentFor(), state: "unavailable" as const, reason: "read_failed" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));

@@ -305,9 +305,9 @@ describe("company SEO never publishes a board whose host is refused", () => {
       readFresh: async () => [NORMALIZED(1)],
     });
     const outcome = await sources.readDirectory(directoryCompany, T0);
-    // noBoard: the page answers "nothing to list here" rather than a list, and no read is attempted.
-    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("empty");
-    expect(outcome.status === "healthy" && outcome.evidence.jobs).toEqual([]);
+    // COMPANY-seo-refused-reason (owner, 30 Dec 2026): the page says we declined on the site's terms, not that we
+    // cannot read it, and no read is attempted.
+    expect(outcome).toEqual({ status: "unavailable", reason: "source_refused", provider: "sitemap" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 
@@ -373,6 +373,41 @@ describe("company SEO directory read when the stored copy is too old to publish"
   it("keeps an unsupported provider unsupported without a re-read", async () => {
     const { sources, calls } = sourcesWith({ source: storedSource({ provider: "workday" }) });
     expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "unsupported_source", provider: "workday" });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+});
+
+// COMPANY-seo-dead-source (owner, 30 Dec 2026): a dead row is a catalogue judgement, not a fact about the board, so
+// the page's own read decides what it says. It lists a board that answers and says the board is gone when it does not,
+// never "no listed jobs were found", and it never offers a retry the catalogue itself will not make.
+describe("company SEO directory read when the catalogue marks the source dead", () => {
+  const dead = (over: Partial<StoredJobSource> = {}) => storedSource({ status: "dead", lastFetchedAt: new Date(T0 - 40 * 60 * 60_000), ...over });
+
+  it("lists the board when the dead row's board answers", async () => {
+    const { sources, calls } = sourcesWith({ source: dead(), readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("ready");
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toHaveLength(2);
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("says the board is gone when that one read answers nothing", async () => {
+    const { sources } = sourcesWith({ source: dead(), readFresh: async () => null });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_dead", provider: "greenhouse" });
+  });
+
+  it("keeps source_dead when that one read throws", async () => {
+    const { sources } = sourcesWith({ source: dead(), readFresh: async () => { throw new Error("provider timeout"); } });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_dead", provider: "greenhouse" });
+  });
+
+  it("still reads nothing for a dead board its host's terms refuse", async () => {
+    const { sources, calls } = sourcesWith({
+      source: dead({ provider: "sitemap", boardToken: "careers.wipro.com", evidenceUrl: "https://careers.wipro.com/sitemap.xml" }),
+      readFresh: async () => [NORMALIZED(1)],
+    });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_refused", provider: "sitemap" });
     expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
   });
 });

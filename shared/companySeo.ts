@@ -182,7 +182,7 @@ const envelope = {
  * these from a hunt into a lookup - existed only inside the process. The vocabulary is the server's own
  * (`server/companySeoSources.ts` re-exports this list, so the two cannot drift).
  */
-export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
+export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name", "source_dead", "source_refused"] as const;
 export const companySeoSourceFailureSchema = z.enum(COMPANY_SEO_SOURCE_FAILURES);
 export type CompanySeoSourceFailure = z.infer<typeof companySeoSourceFailureSchema>;
 const identifiedSchema = z.strictObject({
