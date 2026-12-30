@@ -183,7 +183,7 @@ function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = 
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-g-tile border border-g-hairline"><BadgeCheck className="size-5 text-g-ink" strokeWidth={1.75} /></span>
         <p className="text-g-heading text-g-ink">You&apos;re verified at {company.name}.</p>
       </div>
-      <p className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">People whose referral requests you review see a verified badge at {company.name}. Your name and address stay hidden until you accept one.</p>
+      <p className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">People whose referral requests you review see a verified badge at {company.name}. Your work email stays hidden from seekers; they see your name and title only after you accept one.</p>
       {inviteOutcome ? <p role="status" className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">{inviteOutcome === "rewarded" ? JOINED_FROM_INVITE_MESSAGE : JOINED_FROM_INVITE_PENDING_MESSAGE}</p> : null}
       <div className="mt-4 rounded-g-tile border border-g-hairline p-4">
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">What people see</p>

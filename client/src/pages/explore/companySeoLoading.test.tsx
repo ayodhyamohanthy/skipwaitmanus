@@ -21,12 +21,12 @@ vi.mock("wouter", () => ({
 }));
 import { CompanySeoRouteLoading } from "./CompanySeoLoading";
 
-function documentFor(identity: { kind: "directory"; slug: string; domain: string } | { kind: "worldwide"; domain: string }): CompanySeoDocument {
+function documentFor(identity: { kind: "directory"; slug: string; domain: string } | { kind: "worldwide"; domain: string }, presence: "none" | "present" = "none"): CompanySeoDocument {
   const checkedAt = new Date(Date.now() - 60_000).toISOString();
   const name = identity.kind === "directory" ? "Example Works" : "Acme";
   const canonicalPath = identity.kind === "directory" ? `/explore/${identity.slug}` : `/companies/${identity.domain}`;
   return companySeoDocumentSchema.parse({
-    version: 1, state: "ready", identity, canonicalPath, name, officialWebsite: `https://${identity.domain}`, presence: "none",
+    version: 1, state: "ready", identity, canonicalPath, name, officialWebsite: `https://${identity.domain}`, presence,
     jobs: [{ id: "job-1", sourceKey: "careers", title: "Platform Engineer", locations: ["Berlin"], level: 5, jobFunction: "Engineering", publishedAt: null, applyUrl: `https://${identity.domain}/jobs/platform` }],
     sources: [{ key: "careers", provider: "greenhouse", boardUrl: `https://${identity.domain}/jobs`, checkedAt }],
     checkedAt, total: 1, truncated: false, generatedAt: checkedAt,
@@ -83,5 +83,12 @@ describe("company route-code loading referrer invitation", () => {
     access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
     renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
     expect(screen.getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
+  });
+
+  // COMPANY-presence-label-consistent (D-10000000, D-818): the route loading shell uses the company page's own line.
+  it("shows the company page's present presence line while the route chunk loads", () => {
+    renderAt("/explore/example-works", documentFor({ kind: "directory", slug: "example-works", domain: "example.com" }, "present"));
+    expect(screen.getByText("Verified referrers have joined")).toBeTruthy();
+    expect(screen.queryByText("Referrers here")).toBeNull();
   });
 });
