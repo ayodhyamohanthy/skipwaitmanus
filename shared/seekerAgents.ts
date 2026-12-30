@@ -8,7 +8,7 @@ import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
-import { jobFunctionSchema } from "./jobFunctions";
+import { jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
@@ -1517,6 +1517,10 @@ export const AGENT_ERROR = {
   referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
   referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): changing the person's referral settings (capacity, areas, levels, visibility, notifications, paused) needs the `send` scope. */
+  referrerPreferencesScope: "This agent cannot change your referral settings",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the referral-settings store is unavailable right now. */
+  referrerPreferencesUnavailable: "We could not load your referrer settings right now. Try again in a moment.",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
@@ -1815,3 +1819,41 @@ export const agentOpportunityClosedResponseSchema = z.strictObject({
   id: z.number().int().positive(),
 });
 export type AgentOpportunityClosedResponse = z.infer<typeof agentOpportunityClosedResponseSchema>;
+
+/**
+ * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the grant owner's own referral settings,
+ * the same object the person's GET/PUT /api/referrer-preferences returns (defaults: capacity 3,
+ * anonymous visibility, new-request email on, digest and paused off).
+ */
+export const agentReferrerPreferencesSchema = z.strictObject({
+  referralCapacity: z.number().int().min(1).max(15),
+  preferAreas: z.array(referrerAreaSchema),
+  preferLevels: z.array(jobLevelSchema),
+  referrerVisibility: z.enum(["anon", "named"]),
+  notifyNewAsk: z.boolean(),
+  notifyDigest: z.boolean(),
+  paused: z.boolean(),
+});
+export const agentReferrerPreferencesResponseSchema = z.strictObject({ preferences: agentReferrerPreferencesSchema });
+export type AgentReferrerPreferences = z.infer<typeof agentReferrerPreferencesSchema>;
+/** The store's own view before the strict taxonomy parse; list values are already filtered by the store. */
+export type AgentReferrerPreferencesStoreView = {
+  referralCapacity: number;
+  preferAreas: string[];
+  preferLevels: string[];
+  referrerVisibility: "anon" | "named";
+  notifyNewAsk: boolean;
+  notifyDigest: boolean;
+  paused: boolean;
+};
+/** PUT /api/agent/v1/referrer-preferences: a strict partial patch of the seven settings, no caller user id. */
+export const agentReferrerPreferencesPatchSchema = z.strictObject({
+  referralCapacity: z.number({ error: "Capacity is 1 to 15 asks" }).int("Capacity is 1 to 15 asks").min(1, "Capacity is 1 to 15 asks").max(15, "Capacity is 1 to 15 asks").optional(),
+  preferAreas: referrerAreasInputSchema.optional(),
+  preferLevels: referrerLevelsInputSchema.optional(),
+  referrerVisibility: z.enum(["anon", "named"], { error: "Choose anonymous or named visibility" }).optional(),
+  notifyNewAsk: z.boolean({ error: "Choose whether to get an email when a new referral request arrives" }).optional(),
+  notifyDigest: z.boolean({ error: "Choose whether to get the digest email" }).optional(),
+  paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
+});
+export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
