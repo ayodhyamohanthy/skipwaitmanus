@@ -990,6 +990,26 @@ export const agentEmployerTalentResponseSchema = z.strictObject({ talent: z.arra
 export type AgentEmployerTalentResponse = z.infer<typeof agentEmployerTalentResponseSchema>;
 
 /**
+ * D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the grant owner's own unlocked talent
+ * profile as the agent route returns it — the same consented snapshot the person's
+ * `GET /api/employer/talent/:displayRef` route answers: the five disclosed fields, each present only
+ * when the seeker chose to disclose it, plus the unlock's `unlockedAt` and `expiresAt`. Never a
+ * name, email, contact, displayRef or seeker user id.
+ */
+export const agentEmployerTalentProfileSchema = z.strictObject({
+  headline: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  skills: z.array(z.string()).optional(),
+  experience: z.string().nullable().optional(),
+  expertise: z.array(z.string()).optional(),
+  unlockedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type AgentEmployerTalentProfile = z.infer<typeof agentEmployerTalentProfileSchema>;
+export const agentEmployerTalentProfileResponseSchema = z.strictObject({ profile: agentEmployerTalentProfileSchema });
+export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTalentProfileResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
  * returns them — the same rows the person's `GET /api/employer/opportunities` answers (dates ISO
  * strings), never another owner's rows.
@@ -1414,6 +1434,8 @@ export const AGENT_ERROR = {
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
   smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-49000: the person's shaped pitch-card profile read is unavailable. */
+  pitchCardUnavailable: "Your pitch-card details are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
   reasonsCoachScope: "This agent cannot use the reasons coach",
   /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
@@ -1570,6 +1592,10 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 404 sentence for an unknown or foreign talent ref. */
+  talentProfileNotFound: "Talent profile not found",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 402 sentence when no active consented unlock exists. */
+  talentProfileLocked: "Unlock this profile with credits before viewing it",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): posting the grant owner's own urgent role needs the `send` scope. */
   employerPostScope: "Posting a role needs the send scope.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the role body is not the strict four-field shape. */

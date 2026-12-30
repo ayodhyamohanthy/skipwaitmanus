@@ -60,4 +60,5 @@
 
 ## Status
 
-- AGENT-ACT-employer-talent-profile: todo — registered by the CEO review D-85000; no implementation yet.
+- AGENT-ACT-employer-talent-profile: done — d0ecec37f0 — DeepSeek · 7f8c — 2026-12-30 — verification re-sync (D-986) on live web+API `d0ecec37f0` (PR #6997 merge `d0ecec37f0a` is the live commit): `GET https://skipwait.me/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456` with a well-formed unknown `swa_` key answers `401 {"error":"This agent key is not valid"}` (route exists; was `404 Not found` before release), the list control `GET /api/agent/v1/employer/talent` still answers the same `401`; live `/llms.txt` and `/llms-full.txt` each name `GET /api/agent/v1/employer/talent/<displayRef>` with its rules and keep the six person-only actions (unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections); merged-main focused vitest `server/seekerAgentEmployerTalentProfile.test.ts` + `server/seekerAgentEmployerTools.test.ts` + `scripts/llmsTxt.test.ts` 128/128 pass; PR #6997 checks 18 pass (2 skipped). Row `todo` → `done`; no carrier change needed.
+- AGENT-ACT-employer-talent-profile: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8293 — 2026-12-30 — branch agent/queue/agent-act-employer-talent-profile
