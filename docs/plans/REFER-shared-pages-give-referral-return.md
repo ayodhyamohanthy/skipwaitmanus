@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-shared-pages-give-referral-return: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in) — 30 Dec 2026, origin/main `4917c61c7e4db94c86271d6ee2261f9824fa8e7b`.
+- REFER-shared-pages-give-referral-return: in progress — DeepSeek · 01a8 — 2026-12-31 — branch agent/queue/refer-shared-pages-give-referral-return
