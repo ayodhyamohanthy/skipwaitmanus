@@ -865,6 +865,32 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer decision routes and the truthful acting sentence in both files (D-443, D-750000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("accepting or declining the grant owner's own referral request through the grant surface (verified work email required; the `send` scope is required; the same ethics confirmation and vouch answer on accept, the same decline reasons and rules lines, the same seeker notices, transition and replay rules the person's review routes enforce)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/one-click-review"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/review`");
+      expect(line).toContain("`/requests/<id>/one-click-review`");
+      expect(line).toContain("The request review decision routes cover the grant owner's own accept or decline decision on a claimed referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review` both need the `send` scope");
+      expect(line).toContain("the explicit official-process confirmation `ethicsConfirmed: true` and a valid `vouchBasis`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerDecisionScope`");
+      expect(line).toContain("403 `referrerDecisionUnverified`");
+      expect(line).toContain("400 `referrerDecisionInvalid`");
+      expect(line).toContain("404 `referrerDecisionNotAvailable`");
+      expect(line).toContain("404 `referrerDecisionBlocked`");
+      expect(line).toContain("409 with the service's own message and `currentState`");
+      expect(line).toContain("503 `referrerDecisionUnavailable`");
+      expect(line).toContain("`replayed: true`");
+      expect(line).toContain("the audit log records only the outcome, never the vouch answer, message, decline text, company domain, seeker id, resume or role title");
+    }
+  });
+
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2141,6 +2167,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The request prep-note route covers",
+      "The request review decision routes cover",
       "The request preview route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
