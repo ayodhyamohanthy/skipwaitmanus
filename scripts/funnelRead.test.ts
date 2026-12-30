@@ -37,7 +37,10 @@ describe("funnelRead (read-only, counts only)", () => {
   it("is dispatch-only, takes no input, and is the only thing that can set the statement", () => {
     const workflow = readFileSync(new URL("../.github/workflows/db-read.yml", import.meta.url), "utf8");
     expect(workflow).toContain("workflow_dispatch:");
-    expect(workflow).toContain("secrets.DATABASE_URL");
+    // Production is the NEWDB pair; the DB_ pair is the previous server and must not be read here.
+    expect(workflow).toContain("vars.SKIPWAIT_NEWDB_HOST");
+    expect(workflow).toContain("secrets.SKIPWAIT_NEWDB_PASSWORD");
+    expect(/DB_HOST: \$\{\{ vars\.SKIPWAIT_DB_HOST \}\}/.test(workflow)).toBe(false);
     // No input, and no trigger that would run it without a person asking for it.
     expect(/\binputs:/.test(workflow)).toBe(false);
     expect(/^\s*(push|pull_request|schedule|workflow_run):/m.test(workflow)).toBe(false);
