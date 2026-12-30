@@ -318,8 +318,8 @@ import {
 } from "../shared/pushNotifications";
 import { PushStoreError, pushPreferencesResponseSchema, type PushPreferencesResponse, type PushSubscriptionSummary } from "./pushNotificationStore";
 import { CompanyClaimError, companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, sendCompanyClaimLink } from "./companyClaim";
-import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
-import type { TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
+import { preAcceptReadinessProjectionSchema, TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
+import type { PreAcceptReadinessResult, TwoSidedScoringSummaryResult } from "./twoSidedScoringService";
 import type { SupplyRewardSummary } from "../shared/supplyReward";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
@@ -1304,6 +1304,16 @@ export type SeekerAgentRouteDeps = {
   };
   /** D-443 (2), AGENT-ACT-trust-score: defaults to the live TRUST_SCORING_ENABLED rollback switch. */
   trustScoreEnabled?: () => boolean;
+  /**
+   * D-443 (2), D-760000 (AGENT-ACT-request-readiness-tag): the grant owner's anonymized pre-accept
+   * readiness projection through the same createTwoSidedScoringService().getPreAcceptReadiness
+   * service and getUnclaimedCompanyReferralPreview authorization the person's
+   * GET /api/company-referrals/:requestId/readiness-tag route uses, always on the grant owner's own
+   * user id. Optional so an older caller answers 503 until wired.
+   */
+  readinessTag?: {
+    load: (userId: number, requestId: number) => Promise<PreAcceptReadinessResult>;
+  };
   /**
    * D-443 (2), D-1007 (AGENT-ACT-best-bets): the grant owner's own deterministic best bets
    * (`getBestBets` in server/bestBets.ts), the same ranked list and strict response the person's
@@ -9329,6 +9339,53 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       setRetryAfter(res, 60);
       return noStore(res).status(503).json({ error: AGENT_ERROR.trustScoreUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-request-readiness-tag (D-443 (2), D-760000): the grant owner's pre-accept readiness projection ----
+  // The same createTwoSidedScoringService().getPreAcceptReadiness service, getUnclaimedCompanyReferralPreview
+  // authorization and strict preAcceptReadinessProjectionSchema the person's
+  // GET /api/company-referrals/:requestId/readiness-tag route reads, always on the grant owner's own id.
+  // Read-only: any live grant reads; no scope is needed and there is no write or send path. Off (the agent
+  // switch or TRUST_SCORING_ENABLED) answers 404 before identity, parse or service work. A malformed, zero,
+  // foreign or unavailable request answers the person route's own neutral 404. The audit event carries only
+  // the outcome — never the tag, label, score, ratio, seeker identity or another account's request.
+  const readinessTagLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const readinessTagId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/readiness-tag", readinessTagLimit, async (req, res) => {
+    const action = "agent.request_readiness_read";
+    if (!deps.enabled() || !(deps.trustScoreEnabled ? deps.trustScoreEnabled() : TRUST_SCORING_ENABLED)) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = readinessTagId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.readinessTagNotAvailable });
+    }
+    if (!deps.readinessTag || typeof deps.readinessTag.load !== "function") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.readinessTagUnavailable });
+    }
+    try {
+      const result = await deps.readinessTag.load(grant.userId, requestId);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.readinessTagNotAvailable });
+      }
+      const view = preAcceptReadinessProjectionSchema.parse(result.readiness);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      setRetryAfter(res, 60);
+      return noStore(res).status(503).json({ error: AGENT_ERROR.readinessTagUnavailable });
     }
   });
 
