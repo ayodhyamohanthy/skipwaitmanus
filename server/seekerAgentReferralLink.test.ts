@@ -167,7 +167,7 @@ describe("agent referral-link routes (D-443 (2), D-80001)", () => {
   });
 
   it("reads and writes only the grant owner's own link, never another account's", async () => {
-    const harness = makeApp({ grant: grantFor({ userId: 9, canSend: true }) });
+    const harness = makeApp({ grant: grantFor({ userId: 9, canSend: true }), userId: 9, readResult: NAMED });
     await readRequest(harness.app);
     await screenNameRequest(harness.app, { screenName: CHOSEN });
     await pauseRequest(harness.app);
