@@ -45,4 +45,4 @@ Before the change the helper does not exist and the route reads one page: a fake
 
 ## Status
 
-- MONEY-check-status-alert-scan: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers), 31 Dec 2026, origin/main `eecce05d7f`.
+- MONEY-check-status-alert-scan: in progress — GPT-6 · 392d — 2026-12-31 — branch agent/queue/money-check-status-alert-scan
