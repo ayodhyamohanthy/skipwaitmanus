@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-free-card-claims-landing-locales",
   "branch": "agent/queue/money-free-card-claims-landing-locales",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-960000",
   "dependsOn": [],
   "epic": "ROADMAP",
