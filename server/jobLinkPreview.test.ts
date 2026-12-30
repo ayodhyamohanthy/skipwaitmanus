@@ -55,7 +55,7 @@ describe("job-link preview funnel visit counter (D-937)", () => {
   });
 
   it("never counts the non-visit counter steps a caller sends on the preview route", async () => {
-    for (const step of ["search_executed", "ask_drawer_opened", "ask_drafted_from_search"]) {
+    for (const step of ["search_executed", "ask_drawer_opened", "ask_drafted_from_search", "demand_saved"]) {
       const record = vi.fn();
       const app = await makeApp(record);
       const response = await request(app).post("/api/job-link/preview").send({ url: validBody.url, source: "search", step });
