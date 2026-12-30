@@ -47,3 +47,4 @@
 ## Status
 
 - REFER-verify-result-hidden-copy: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `7f015d3b25e0c4b54cb0703ea714ca0c5ca0ef13`; live API/web `eda94951fa8b11dde9d1d72426732c5a40d66cf4` (builtAt `2026-12-30T21:11:14.498Z`).
+- REFER-verify-result-hidden-copy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · dd9e — 2026-12-31 — branch agent/queue/refer-verify-result-hidden-copy
