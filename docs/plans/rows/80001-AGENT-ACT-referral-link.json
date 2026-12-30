@@ -16,6 +16,7 @@
     "shared/seekerAgents.ts",
     "server/seekerAgentReferralLink.test.ts",
     "client/public/llms.txt",
+    "client/public/llms-full.txt",
     "scripts/llmsTxt.test.ts",
     "docs/plans/AGENT-ACT-referral-link.md",
     "docs/plans/rows/80001-AGENT-ACT-referral-link.json"
