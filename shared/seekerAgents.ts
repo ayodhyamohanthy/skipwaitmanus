@@ -1750,6 +1750,8 @@ export const AGENT_ERROR = {
   billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the Skippy assistant state or turn is unavailable right now. */
   skippieUnavailable: "Skippy is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-skippie-access (D-740000): the Skippy availability verdict is unavailable right now. */
+  skippieAccessUnavailable: "Skippy access is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the same sentence the person's own turn route answers for a malformed turn. */
   skippieTurnInvalid: "That did not come through. Try again.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
