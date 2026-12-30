@@ -282,6 +282,8 @@ export type AskComposer = {
   /** D-132 item 3: set only when the target is a COVERED company and the wallet is short - the primary action becomes the top-up. Uncovered asks wait for free and never swap. */
   topUp: { shortfall: number; href: string } | null;
   onTopUp(event?: React.MouseEvent): void;
+  /** P0 zero-balance: the server's own quote says this wallet cannot cover the price (shortfall 1). The cost block names it and offers the way to get a referral; Send is unchanged (D-176: the server decides at commit). */
+  creditGap: { shortfall: number; href: string } | null;
   context: string | null;
   sendLabel: string;
   sendBusyLabel: string;
@@ -1285,6 +1287,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
     costQuote: quote,
     topUp,
+    // P0 zero-balance: the quote answered, and its own shortfall says this wallet has nothing to spend. A
+    // price with no way to get the referral is a dead end, so the cost block offers the same destination the
+    // retired top-up used. Send stays (D-176): the server still decides the charge at commit.
+    creditGap: quote && quote.shortfall > 0 ? { shortfall: quote.shortfall, href: resolvedTopUpHref } : null,
     onTopUp: (event?: React.MouseEvent) => { void onTopUp(event); },
     context,
     sendLabel: isSignedIn ? "Send referral request" : "Sign in and send",
