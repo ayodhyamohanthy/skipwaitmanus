@@ -85,3 +85,5 @@ page bound, and every other `JOBS-*` or SEO row.
 
 - JOBS-sitemap-split: registered by the CEO review (D-60000), 30 Dec 2026 — row
   `docs/plans/rows/60000-JOBS-sitemap-split.json`, `status: todo`, `syncedTo: D-60000`.
+- JOBS-sitemap-split: in progress — DeepSeek · 471b — 2026-12-30 — branch agent/queue/jobs-sitemap-split.
+- JOBS-sitemap-split: built — DeepSeek · 471b — 2026-12-30 — branch agent/queue/jobs-sitemap-split @ 7d05c74dc6. Splits the jobs sitemap into `/sitemap-jobs.xml` (page 1) + `/sitemap-jobs-2.xml` (overflow, both ≤ 50,000 URLs, each with a Pages Function and Worker route), lifts the 50,000 read cap to the true eligible total, serves each child its own slice, and notes `capped=…` when the catalog exceeds both files' capacity. Red first: 14 assertions failed across the 6 focused test files; gate: `pnpm check` 0, focused vitest 212/212, adjacent sitemap/config suites 464/464, `pnpm build` 0. Unverified: live readback after release.

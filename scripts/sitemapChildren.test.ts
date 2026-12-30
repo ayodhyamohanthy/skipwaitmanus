@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SITEMAP_CHILD_PATHS, sitemapChildLocations } from "../shared/sitemapChildren";
+import { SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS, sitemapChildLocations } from "../shared/sitemapChildren";
 import { proxySitemapChild } from "../shared/sitemapChildProxy";
 import { onRequest as sitemapIndex } from "../functions/sitemap.xml";
 
@@ -30,6 +30,21 @@ describe("the sitemap index and the children it names", () => {
     expect(type).toContain("xml");
     const named = Array.from(body.matchAll(/<loc>([^<]+)<\/loc>/g)).map(match => match[1]);
     expect(named).toEqual(sitemapChildLocations("https://skipwait.me").map(entry => entry.loc));
+  });
+
+  // JOBS-sitemap-split (D-60000): the catalog passed the 50,000-URL limit of one sitemap file, so
+  // the jobs sitemap is split across child files. The index must name every job child and every
+  // job child the index names must have an edge handler.
+  it("names every job sitemap child and gives each one an edge handler", async () => {
+    const { body } = await indexBody();
+    expect(SITEMAP_JOB_CHILD_PATHS).toContain("/sitemap-jobs.xml");
+    expect(SITEMAP_JOB_CHILD_PATHS).toContain("/sitemap-jobs-2.xml");
+    expect(SITEMAP_JOB_CHILD_PATHS.length).toBeGreaterThan(1);
+    for (const child of SITEMAP_JOB_CHILD_PATHS) {
+      expect(body).toContain(`<loc>https://skipwait.me${child}</loc>`);
+      expect(existsSync(path.join(ROOT, "functions", `${child}.ts`)), `${child} has no Pages Function, so the edge answers it with the app shell`).toBe(true);
+    }
+    expect(SITEMAP_CHILD_PATHS).toEqual(["/sitemap-pages.xml", ...SITEMAP_JOB_CHILD_PATHS]);
   });
 
   it("serves each child through the binding, with XML and a cache header", async () => {
