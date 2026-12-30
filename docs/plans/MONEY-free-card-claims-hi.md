@@ -74,4 +74,4 @@ dependencies and ranking order.
 
 ## Status
 
-- MONEY-free-card-claims-hi: todo — registered by CEO review D-270000 (30 Dec 2026).
+- MONEY-free-card-claims-hi: in progress — GPT-6 Astra · 8d48 — 2026-12-30 — branch agent/queue/money-free-card-claims-hi.
