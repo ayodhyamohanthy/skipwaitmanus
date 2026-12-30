@@ -84,7 +84,7 @@ type QueueItem = {
   /** D-089 §4.7: sent to you alone and not yet acted on; only while REQUEST_INBOX_LINK_ENABLED is on (read through isAskedYouDirectly). */
   askedYouDirectly?: boolean;
 };
-type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean; /** RULES (D-517): the poster's rules, the seeker's answers and whether the rules still match the version answered. */ rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean };
+type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean; /** RULES (D-517): the poster's rules, the seeker's answers and whether the rules still match the version answered. */ rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean; /** REFER-queue-detail-decision-deadline (D-50000000): the 48-hour due time the server serves for the viewer's own claim or allocation (D-038-A). */ decisionDueAt?: string | null };
 type InboxPayload = { requests?: QueueItem[] };
 /** Read model for the honest empty state: paused / active (capacity left) / at_capacity. */
 type RoutingState = "paused" | "active" | "at_capacity";
@@ -319,7 +319,18 @@ export default function MyCompanyInbox() {
     if (claimAttempted.current.has(requestId)) return;
     claimAttempted.current.add(requestId);
     void companyFetch<{ claimed?: boolean }>(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
-      .then(() => { setClaimStates(states => ({ ...states, [requestId]: "claimed" })); })
+      .then(() => {
+        setClaimStates(states => ({ ...states, [requestId]: "claimed" }));
+        // REFER-queue-detail-decision-deadline (D-50000000): once the claim stands, the preview read carries the
+        // viewer's 48-hour decision deadline (server/db.ts getUnclaimedCompanyReferralPreview). Re-read it quietly:
+        // the shown preview and its loading state stay, and the deadline line appears when the answer carries it.
+        void companyFetch<{ request?: Preview }>(`/api/company-referrals/${requestId}/preview`)
+          .then(payload => {
+            const due = payload.request?.decisionDueAt;
+            if (due && selectedIdRef.current === requestId) setPreview(current => (current && current.id === requestId ? { ...current, decisionDueAt: due } : current));
+          })
+          .catch(() => undefined);
+      })
       .catch((reason: unknown) => {
         setClaimStates(states => ({ ...states, [requestId]: "refused" }));
         if (selectedIdRef.current === requestId) setError(reason instanceof Error ? reason.message : "We could not claim this request for review");
@@ -705,6 +716,9 @@ function QueueDetail({ item, index, count, claimState, preview, previewLoading, 
     stepWasOpen.current = acceptOpen;
   }, [acceptOpen]);
   const left = daysLeft(item, nowMs);
+  // REFER-queue-detail-decision-deadline (D-50000000): the same queue deadline line, from the holder-aware preview
+  // once the auto-claim stands (or the inbox row when it already carries it); nothing when neither has a value.
+  const due = decisionDue({ ...item, decisionDueAt: preview?.decisionDueAt ?? item.decisionDueAt }, nowMs);
   const reasons = splitWhyMe(preview?.candidateMessage ?? "");
   // Task 13: the send-time snapshot, parsed once here. Ordered as the seeker chose it.
   const pinnedWork = askWorkItemsListSchema.parse(preview?.workItems);
@@ -723,6 +737,7 @@ function QueueDetail({ item, index, count, claimState, preview, previewLoading, 
         left ? <span key="left"><GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></span> : null,
         closes ? <span key="closes">Closes <GoalNum>{formatDay(closes) ?? ""}</GoalNum></span> : null,
         <span key="received">Received <GoalNum>{formatDay(item.createdAt) ?? ""}</GoalNum></span>,
+        due ? <span key="due"><GoalNum>{due}</GoalNum></span> : null,
         // SKIPPY-6 (D-142): the seeker's own agent drafted this ask and the seeker approved it.
         preview?.sentViaAssistant ? <span key="via">Sent via the seeker&apos;s assistant</span> : null,
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}
