@@ -46,3 +46,4 @@
 ## Status
 
 - REFER-interest-search-target: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-refer-interest-search-target-20261228
+- REFER-interest-search-target: in progress — DeepSeek · 9c5a — 2026-12-30 — branch agent/queue/refer-interest-search-target
