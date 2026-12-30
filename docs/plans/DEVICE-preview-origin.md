@@ -45,3 +45,5 @@ The decisions README reads as though the id is assigned "at merge time", and `sc
 ## Status
 
 Registered as row `DEVICE-preview-origin` (`docs/plans/rows/800000-DEVICE-preview-origin.json`) on 30 Dec 2026 by the board red/blocked/re-sync CEO review (D-085, D-515 stand-in): D-710001 and this packet landed in PR #7185 without a row file, so the owner question never reached the board. Status `owner` — the owner decides whether to buy a preview origin (D-710001 (3)-(6)). No build until that answer; if the owner says yes, a build row is registered from what he approves.
+
+DEVICE-preview-origin: in progress (build ahead of the owner hold, D-399) — DeepSeek · 484c — 2026-12-30 — branch agent/queue/device-preview-origin — nothing left to build without the owner's answer: the packet puts the provider, price, migration story, secrets, lane wiring and buy/no-buy with the owner (D-710001 (3)-(6), "What this does not decide"). No code, no design, no pull request; the owner question and drift rule stand as written.
