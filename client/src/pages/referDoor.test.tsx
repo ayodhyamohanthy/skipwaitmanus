@@ -340,4 +340,75 @@ describe("/refer when a referral-request email sends someone here (REFER-door-ar
     expect(screen.queryByTestId("refer-request-outcome")).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("removes every sign-in control on an arrival link while No is chosen, keeps the arrival content, and a keyboard change to Yes restores both card links with the same returnTo (D-1131, D-3500000)", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/refer?company=Acme.com&request=123&role=Designer&location=Pune&employment=Full-time&posted=2026-12-29");
+    const { container } = render(<ReferDoor />);
+    const expected = referrerSignInHref("/referrer?request=123");
+    const siteNav = () => screen.getByRole("navigation", { name: "Site" });
+    const card = () => screen.getByTestId("refer-request-card");
+    // Initial: header Sign in, commit and both card links all open the work-email sign-in with the arrival returnTo.
+    expect(within(siteNav()).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(expected);
+    expect(commit()?.getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByTestId("refer-policy").getAttribute("data-answer")).toBe("no");
+    expect(commit()).toBeNull();
+    // No sign-in href, accessible action or keyboard target survives anywhere in the document; Accept and Pass included.
+    expect(container.querySelectorAll('a[href*="/sign-in"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[href*="intent=referrer"]')).toHaveLength(0);
+    expect(within(siteNav()).queryByRole("link", { name: /sign in/i })).toBeNull();
+    expect(within(card()).queryByRole("link", { name: REFER_DOOR.arrival.accept })).toBeNull();
+    expect(within(card()).queryByRole("link", { name: REFER_DOOR.arrival.pass })).toBeNull();
+    const targets = Array.from(container.querySelectorAll<HTMLElement>("a[href], button, summary, input, select, textarea, [tabindex]"))
+      .filter(target => target.getAttribute("tabindex") !== "-1");
+    for (const target of targets) {
+      const label = `${target.getAttribute("href") ?? ""} ${target.getAttribute("aria-label") ?? ""} ${target.textContent ?? ""}`;
+      expect(label).not.toMatch(/sign in|intent=referrer|continue with work email/i);
+    }
+    // The arrival content stays: company heading, role, meta, closed slot and actions note.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("A candidate asked for a referral at Acme.com.");
+    expect(within(card()).getByRole("heading", { level: 2 }).textContent).toBe("Designer");
+    expect(card().textContent).toContain("Pune \u00b7 Full-time \u00b7 Posted 2026-12-29");
+    expect(card().textContent).toContain(REFER_DOOR.arrival.closedSlot);
+    expect(card().textContent).toContain(REFER_DOOR.arrival.actionsNote);
+    expect(telemetry.answer.mock.calls).toEqual([["no"]]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Keyboard change to Yes restores both card links with the same returnTo, plus the header link and the commit.
+    const yesChip = screen.getByRole("button", { name: "Yes" });
+    yesChip.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(yesChip);
+    expect(screen.getByTestId("refer-policy").getAttribute("data-answer")).toBe("yes");
+    expect(within(siteNav()).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(expected);
+    expect(commit()?.getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+
+    // Keyboard change to Not sure keeps both card links with the same returnTo too.
+    const unsureChip = screen.getByRole("button", { name: "Not sure" });
+    unsureChip.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(unsureChip);
+    expect(screen.getByTestId("refer-policy").getAttribute("data-answer")).toBe("unsure");
+    expect(commit()?.getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.accept }).getAttribute("href")).toBe(expected);
+    expect(within(card()).getByRole("link", { name: REFER_DOOR.arrival.pass }).getAttribute("href")).toBe(expected);
+
+    // Keyboard change back to No removes both links again.
+    const noChip = screen.getByRole("button", { name: "No" });
+    noChip.focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(noChip);
+    expect(container.querySelectorAll('a[href*="/sign-in"]')).toHaveLength(0);
+    expect(within(card()).queryByRole("link", { name: REFER_DOOR.arrival.accept })).toBeNull();
+    expect(within(card()).queryByRole("link", { name: REFER_DOOR.arrival.pass })).toBeNull();
+    expect(telemetry.answer.mock.calls).toEqual([["no"], ["yes"], ["unsure"], ["no"]]);
+    expect(telemetry.signInStart).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });
