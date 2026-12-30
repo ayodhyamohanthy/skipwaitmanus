@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-giving-card-request",
   "branch": "agent/queue/agent-act-giving-card-request",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-675000",
   "dependsOn": [],
   "epic": "ROADMAP",

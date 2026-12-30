@@ -2,22 +2,25 @@ import { z } from "zod";
 import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
-import { COMPANY_SLUG_PATTERN } from "./companies";
+import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
-import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
+import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
-import { jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
+import { jobFunctionFieldSchema, jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
-import { referralProgressUpdateStatuses } from "./referral";
+import { referralProgressUpdateStatuses, referralStatuses } from "./referral";
+import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
-import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
-import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
+import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
+import { lockedAskAttachmentSchema, referralContactSchema, referrerAskAttachmentSchema } from "./referrerAskView";
+import { vouchBasisSchema } from "./referralVouch";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
   verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
@@ -1275,9 +1278,11 @@ export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
  * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
  * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
  * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
- * routes parse with them and never copy their fields.
+ * routes parse with them and never copy their fields. AGENT-ACT-giving-card-request (D-675000)
+ * re-exports the person's strict public-card `givingCardPublicResponseSchema` for the accepted
+ * request's beside-name card the same way.
  */
-export { givingCardOwnerResponseSchema, givingCardWriteSchema };
+export { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema };
 
 /**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
@@ -1463,6 +1468,20 @@ export const AGENT_ERROR = {
   conversationUnavailable: "Private conversations are not available yet",
   conversationBlocked: "This private conversation isn't available",
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): sending the optional interview prep note needs the `send` scope. */
+  prepNoteScope: "This agent cannot send messages",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the grant owner has no verified work email. */
+  prepNoteUnverified: "Verify your work email to use an interview prep note",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the neutral 404 for a malformed, blocked or unavailable request. */
+  prepNoteNotAvailable: "This private prep note is not available.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): a body that fails the strict prep-note schema. */
+  prepNoteInvalid: "Check the prep note and confirm it contains no confidential material.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): a different note was already sent for this acceptance. */
+  prepNoteAlreadySent: "A prep note was already sent. Open the private conversation to read it.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the shared 30-messages-per-hour sender cap as the person's card. */
+  prepNoteRateLimited: "You're sending messages too quickly. Try again later.",
+  /** D-443 (2), AGENT-ACT-prep-note (D-700000): the prep-note store or its dependency is unavailable. */
+  prepNoteUnavailable: "We could not confirm this prep note. Retry the same note; it will not be sent twice.",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
   /** D-443 (2), D-734 (AGENT-ACT-company-alerts): adding, pausing or removing watched-company alerts needs the grant's `draft` scope. */
@@ -1669,6 +1688,8 @@ export const AGENT_ERROR = {
   givingCardVerifiedOnly: "Verify your company email to share your giving card.",
   /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
   givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card-request (D-675000): the beside-name card is not available for the request. */
+  givingCardNotAvailable: "This giving card is not available.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the person has no verified work email, so there is no referral record to read. */
@@ -1697,10 +1718,28 @@ export const AGENT_ERROR = {
   referrerImpactUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
   referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the person has no verified work email, so there is no pending request preview to read. */
+  referrerPreviewUnverified: "Verify your work email to preview this request.",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the person route's neutral 404 sentence for a malformed, blocked, foreign or unavailable request. */
+  referrerPreviewNotAvailable: "This private request is not available to your verified company account",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
+  referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
+  fitPacketUnverified: "Verify your work email to review this request.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
+  fitPacketNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet is unavailable right now. */
+  fitPacketUnavailable: "This request's fit packet is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
   referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the person has no verified work email, so there is no referral inbox to read. */
+  referrerInboxUnverified: "Verify your work email to view your referral inbox.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the scope query is not new, saved or completed. */
+  referrerInboxScope: "Choose new, saved or completed.",
+  /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
+  referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1779,6 +1818,12 @@ export const AGENT_ERROR = {
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
   requestEvidenceUnavailable: "This request's evidence is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-request-detail (D-690000): the person has no verified work email, so they cannot view this request. */
+  requestDetailUnverified: "Verify your work email to view this request.",
+  /** D-443 (2), AGENT-ACT-request-detail (D-690000): the person route's own neutral 404 sentence for a malformed, blocked, foreign or unavailable request. */
+  requestDetailNotAvailable: "This private request is not assigned to your verified employee account",
+  /** D-443 (2), AGENT-ACT-request-detail (D-690000): the claimed request detail is unavailable right now. */
+  requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2093,6 +2138,74 @@ export const agentReferrerImpactSummaryResponseSchema = z.strictObject({
 export type AgentReferrerImpactSummary = z.infer<typeof agentReferrerImpactSummaryResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-request-detail (D-690000): the grant owner's own claimed referral request
+ * detail, mirroring the person route's `ClaimedAskDetailView` allow-list (locked attachments and
+ * no seeker name before acceptance; open attachments, candidate name, contact, vouch basis,
+ * resume-removed and rulesPost after). Strict: no internal field, storage key or seeker account id.
+ */
+export const agentRequestDetailViewSchema = z.strictObject({
+  id: z.number().int().positive(),
+  title: z.string().nullable(),
+  targetRoleUrl: z.string().nullable(),
+  companyDomain: z.string().nullable(),
+  ...companyIdentityFieldsSchema.shape,
+  jobFunction: jobFunctionFieldSchema,
+  candidateMessage: z.string().nullable(),
+  status: z.enum(referralStatuses).nullable(),
+  referrerId: z.number().int().nullable(),
+  revision: z.number().int().nullable(),
+  attachments: z.array(referrerAskAttachmentSchema),
+  candidateName: z.string().nullable().optional(),
+  sentViaAssistant: z.boolean().optional(),
+  vouchBasis: vouchBasisSchema.nullable().optional(),
+  candidateContact: referralContactSchema.nullable().optional(),
+  resumeRemoved: z.boolean().optional(),
+  decisionDueAt: z.string().nullable().optional(),
+  rules: opportunityAskRulesSchema.nullable().optional(),
+  ruleAnswers: opportunityAskRuleAnswersSchema.nullable().optional(),
+  rulesStillMatch: z.boolean().optional(),
+  rulesPost: z.boolean().optional(),
+});
+export type AgentRequestDetailView = z.infer<typeof agentRequestDetailViewSchema>;
+export const agentRequestDetailResponseSchema = z.union([
+  z.strictObject({ request: agentRequestDetailViewSchema }),
+  z.strictObject({ request: z.null(), passedByYou: z.literal(true), stillOpen: z.boolean() }),
+]);
+export type AgentRequestDetailResponse = z.infer<typeof agentRequestDetailResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-preview (D-670000): the anonymous preview of a pending referral
+ * request the grant owner (a verified referrer) can review, the same allow-listed fields the
+ * person's GET /api/company-referrals/:requestId/preview route serves to the queue detail and the
+ * referrer-pending conversation: role, company identity, job function, the seeker's note, locked
+ * attachment type/size only, pinned work, optional decision deadline and optional poster rules
+ * facts. Strict: no seeker name, file name, file id, storage URL, ask channel or other account's
+ * row. Job function is parsed to a listed function or null.
+ */
+export const agentReferrerPreviewResponseSchema = z.strictObject({
+  request: z.strictObject({
+    id: z.number().int().positive(),
+    publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/),
+    title: z.string().nullable(),
+    targetRoleUrl: z.string().nullable(),
+    companyDomain: z.string().min(1),
+    companyName: z.string().nullable(),
+    companyInitials: z.string().nullable(),
+    jobFunction: jobFunctionFieldSchema,
+    candidateMessage: z.string().nullable(),
+    sentViaAssistant: z.boolean(),
+    attachments: z.array(lockedAskAttachmentSchema),
+    workItems: z.array(askWorkItemSchema).max(MAX_ASK_WORK_ITEMS),
+    decisionDueAt: z.string().optional(),
+    rules: opportunityAskRulesSchema.nullable().optional(),
+    ruleAnswers: opportunityAskRuleAnswersSchema.nullable().optional(),
+    rulesVersion: z.string().optional(),
+    rulesStillMatch: z.boolean().optional(),
+  }),
+});
+export type AgentReferrerPreviewResponse = z.infer<typeof agentReferrerPreviewResponseSchema>;
+export type AgentReferrerPreviewRequest = AgentReferrerPreviewResponse["request"];
+
+/**
  * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
  * review-alert delivery as the agent routes answer it — the same `{ connected, active }` booleans
  * the person's own GET /api/referrer/slack-webhook route returns; never the webhook URL, hint or
@@ -2113,3 +2226,42 @@ export const agentReferrerSlackWebhookConnectResponseSchema = z.strictObject({ c
 export type AgentReferrerSlackWebhookConnectResponse = z.infer<typeof agentReferrerSlackWebhookConnectResponseSchema>;
 export const agentReferrerSlackWebhookDisconnectResponseSchema = z.strictObject({ connected: z.literal(false) });
 export type AgentReferrerSlackWebhookDisconnectResponse = z.infer<typeof agentReferrerSlackWebhookDisconnectResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the grant owner's own private referral inbox,
+ * the same `{ requests, scope, hasEverReviewed, waitingCount? }` shape the person's
+ * GET /api/company-referrals/inbox route answers and `/queue` and `/referrer-home` read,
+ * through an explicit allow-list of the fields the client `inboxRowSchema` shows plus the
+ * company identity and `decisionDueAt`. Never seeker identity, resume, internal ids,
+ * compensation or raw job fields.
+ */
+export const agentReferrerInboxRowSchema = z.strictObject({
+  id: z.number().int().positive(),
+  publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/),
+  companyDomain: z.string().min(1),
+  companyName: z.string().nullable(),
+  companyInitials: z.string().nullable(),
+  jobFunction: jobFunctionFieldSchema,
+  status: z.enum(referralStatuses),
+  createdAt: z.string(),
+  targetRoleUrl: z.string().nullable(),
+  isClaimedByYou: z.boolean(),
+  unreadMessageCount: z.number().int().nonnegative(),
+  attachmentCount: z.number().int().nonnegative().nullable(),
+  expiresAt: z.string().nullable(),
+  waitingForCoverage: z.boolean().nullable(),
+  coverageVisibleAt: z.string().nullable(),
+  decisionDueAt: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  askStrength: z.enum(["strong", "good", "basic"]).nullable(),
+  differentField: z.boolean().nullable(),
+  askedYouDirectly: inboxDirectFlagSchema.shape.askedYouDirectly.optional(),
+});
+export type AgentReferrerInboxRow = z.infer<typeof agentReferrerInboxRowSchema>;
+export const agentReferrerInboxResponseSchema = z.strictObject({
+  requests: z.array(agentReferrerInboxRowSchema),
+  scope: z.enum(["new", "saved", "completed"]),
+  hasEverReviewed: z.boolean(),
+  waitingCount: z.number().int().nonnegative().optional(),
+});
+export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;

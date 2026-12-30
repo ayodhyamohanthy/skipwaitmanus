@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-referrer-preview",
   "branch": "agent/queue/agent-act-referrer-preview",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-670000",
   "dependsOn": [],
   "epic": "ROADMAP",

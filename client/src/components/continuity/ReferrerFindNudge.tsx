@@ -36,7 +36,7 @@ export function isFindNudgeEligible(state: ContinuityState): boolean {
 }
 
 export function ReferrerFindNudge() {
-  // No mount or read while the switch is off (a compile-time false until the release row flips it).
+  // No mount or read while false; production is on (wrangler.jsonc:121 and deploy-pages.yml:192), with a runtimeFlag default of false.
   if (!REFERRER_CONTINUITY_ENABLED) return null;
   return <SignedInReferrerFindNudge />;
 }
