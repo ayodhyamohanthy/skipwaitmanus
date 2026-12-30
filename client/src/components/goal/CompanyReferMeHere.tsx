@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { startLogin } from "@/const";
 import { readApiJson } from "@/lib/apiResponse";
+import { reportFunnelStep } from "@/lib/funnelStep";
 import { GoalButton } from "./GoalButton";
 import { useOnlineStatus } from "./useOnlineStatus";
 import {
@@ -76,7 +77,10 @@ export function CompanyReferMeHere({ companySlug, companyName, source, presence 
       if (!parsed.success) throw new Error(SAVE_FAILED);
       return parsed.data;
     },
-    onSuccess: (data, input) => { setError(null); setSaved({ key: `${input.companySlug}:${input.source}`, message: data.message }); },
+    onSuccess: (data, input) => {
+      if (data.alreadySaved === false) reportFunnelStep("demand_saved");
+      setError(null); setSaved({ key: `${input.companySlug}:${input.source}`, message: data.message });
+    },
     onError: (failure, input) => { setError({ key: `${input.companySlug}:${input.source}`, message: failure instanceof Error && failure.message ? failure.message : SAVE_FAILED }); },
   });
   if (presence !== "none") return null;
