@@ -1,8 +1,8 @@
 // VOUCH-ui (D-572 §3.2, §3.4, §3.7): the send-step evidence choices. The seeker
 // ticks up to three verified past employers and, off by default, opts in to an
 // AI summary of their resume for this role. Only ticked ids and the consent
-// boolean travel in the send body; the raw work email is never here. Switch off
-// renders nothing and useAskComposer sends no evidence field.
+// boolean travel in the send body; the raw work email is never here. VOUCH_EVIDENCE_ENABLED is
+// true (shared/vouchEvidence.ts:11); while it is false this renders nothing and useAskComposer sends no evidence field.
 import { Link } from "wouter";
 import { z } from "zod";
 import { readApiJson } from "@/lib/apiResponse";

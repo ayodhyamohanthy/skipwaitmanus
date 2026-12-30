@@ -76,30 +76,53 @@ export type StepUpProfile = { accountType?: string | null; workEmailDomain?: str
  * check reads the app clock, never MySQL NOW(), at one-second granularity for
  * the revocation stamp exactly as sdk.verifySession does.
  */
-export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: {
+type StepUpContext = {
   userId: number; sessionKeyHash: string; account: StepUpAccount | undefined; profile: StepUpProfile; now: number;
   /** D-057 step 6: current employment through the guard. undefined = legacy/no guard; null = unreadable, fail closed. */
   employment?: CurrentReferrerEmploymentSnapshot | null;
-}): boolean {
-  if (!proof || !proof.verifiedAt || !proof.proofExpiresAt || proof.revokedAt) return false;
-  if (proof.purpose !== REFERRER_STEP_UP_PURPOSE) return false;
-  if (proof.userId !== context.userId || proof.sessionKeyHash !== context.sessionKeyHash) return false;
-  if (proof.proofExpiresAt.getTime() <= context.now) return false;
+};
+
+/**
+ * Why this proof does not open referrer actions, or null when it does (0b.3), checked in the order the boolean
+ * below used to check. `isFreshStepUpProof` is derived from this, so the reason and the verdict cannot drift:
+ * a refusal that cannot say why is how a night of evidence became an artifact hunt. Nothing here decides
+ * anything; the caller already has the answer.
+ */
+export function stepUpProofRefusal(proof: StepUpRecord | undefined, context: StepUpContext): string | null {
+  if (!proof) return "no_proof";
+  if (!proof.verifiedAt || !proof.proofExpiresAt) return "proof_not_verified";
+  if (proof.revokedAt) return "proof_revoked";
+  if (proof.purpose !== REFERRER_STEP_UP_PURPOSE) return "proof_wrong_purpose";
+  if (proof.userId !== context.userId) return "proof_other_account";
+  if (proof.sessionKeyHash !== context.sessionKeyHash) return "proof_other_session";
+  if (proof.proofExpiresAt.getTime() <= context.now) return "proof_expired";
   const { account, profile, employment } = context;
-  if (!account || account.id !== context.userId || account.suspended) return false;
+  if (!account) return "no_account";
+  if (account.id !== context.userId) return "proof_other_account";
+  if (account.suspended) return "account_suspended";
   const verifiedSecond = Math.floor(proof.verifiedAt.getTime() / 1000);
-  if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > verifiedSecond) return false;
-  if (!profile?.workEmailDomain || profile.workEmailDomain !== proof.workEmailDomain) return false;
-  if (!isVerifiedEmployeeOfCompany(profile, proof.workEmailDomain)) return false;
-  if (profile.workEmailVerifiedAt && profile.workEmailVerifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+  if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > verifiedSecond) return "sessions_revoked_after_proof";
+  if (!profile?.workEmailDomain) return "no_work_email";
+  if (profile.workEmailDomain !== proof.workEmailDomain) return "proof_other_work_email";
+  if (!isVerifiedEmployeeOfCompany(profile, proof.workEmailDomain)) return "work_email_not_verified";
+  if (profile.workEmailVerifiedAt && profile.workEmailVerifiedAt.getTime() > proof.verifiedAt.getTime()) return "work_email_reverified_after_proof";
   // A proof from an ended employment version (or issued for an ended work address) never acts for the current employer.
   if (employment !== undefined) {
-    if (employment === null || employment.employment !== "verified" || employment.canonicalUserId !== context.userId
-      || employment.companyDomain !== proof.workEmailDomain || employment.workEmailFingerprint === null
-      || employment.workEmailFingerprint !== proof.emailFingerprint) return false;
-    if (employment.verifiedAt && employment.verifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+    if (employment === null) return "employment_unreadable";
+    if (employment.employment !== "verified") return "employment_not_verified";
+    if (employment.canonicalUserId !== context.userId) return "employment_other_account";
+    if (employment.companyDomain !== proof.workEmailDomain) return "employment_other_company";
+    if (employment.workEmailFingerprint === null) return "employment_fingerprint_missing";
+    if (employment.workEmailFingerprint !== proof.emailFingerprint) return "employment_other_work_email";
+    if (employment.verifiedAt && employment.verifiedAt.getTime() > proof.verifiedAt.getTime()) return "employment_verified_after_proof";
   }
-  return true;
+  return null;
+}
+
+/** Whether a proof still opens referrer actions for this request (0b.3). Every check reads the app clock, never
+ * MySQL NOW(), at one-second granularity for the revocation stamp exactly as sdk.verifySession does. */
+export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: StepUpContext): boolean {
+  return stepUpProofRefusal(proof, context) === null;
 }
 
 const live = (row: StepUpRecord) => row.revokedAt === null;

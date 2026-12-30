@@ -386,6 +386,7 @@ import type {
   ReferralCircleCreateResult, ReferralCircleJoinResult, ReferralCircleLeaveResult,
   ReferralCircleRevokeResult, ReferralCircleStoreError, ReferralCircleSummariesResult,
 } from "./referralCirclesStore";
+import { resolveRadarSince, seekerRadarQuerySchema, seekerRadarSchema, type SeekerRadar } from "../shared/seekerRadar";
 
 export type GrantRow = {
   id: number;
@@ -550,6 +551,15 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: { companyDomain?: unknown }) => Promise<unknown>;
     setPaused: (userId: number, alertId: number, paused: boolean) => Promise<unknown>;
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the grant owner's own composed
+   * radar (`loadSeekerRadarFromDb` in server/seekerRadarRoutes.ts), the same loader,
+   * query schema, clamp, caps and coverage rules the person's signed-in /radar home
+   * uses, always on the grant owner's user id. Optional so an older caller answers 503.
+   */
+  seekerRadar?: {
+    load: (input: { userId: number; since: string; nowMs: number }) => Promise<SeekerRadar>;
   };
   /**
    * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
@@ -2769,6 +2779,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
       return jobAlertsError(res, error, "We could not remove this alert.");
+    }
+  });
+
+  // ---- AGENT-ACT-seeker-radar (D-443 (2), D-61000): the person's own composed /radar payload ----
+  // Same loader, query schema, clamp, caps and coverage rules the signed-in /radar home uses, always
+  // on the grant owner's own user id. Any live grant may read; the audit event carries the outcome only.
+  const seekerRadarLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
+
+  app.get("/api/agent/v1/radar", seekerRadarLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.seeker_radar_read");
+    if (!grant) return;
+    const parsed = seekerRadarQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.seekerRadarQuery });
+    }
+    if (!deps.seekerRadar) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
+    }
+    const now = nowMs();
+    const since = resolveRadarSince(parsed.data.since, now);
+    try {
+      const radar = await deps.seekerRadar.load({ userId: grant.userId, since, nowMs: now });
+      const view = seekerRadarSchema.parse(radar);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
     }
   });
 
