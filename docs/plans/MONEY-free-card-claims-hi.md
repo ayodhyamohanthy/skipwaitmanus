@@ -74,4 +74,4 @@ dependencies and ranking order.
 
 ## Status
 
-- MONEY-free-card-claims-hi: in progress — GPT-6 Astra · 8d48 — 2026-12-30 — branch agent/queue/money-free-card-claims-hi.
+- MONEY-free-card-claims-hi: done — f1381ba80e — GPT-6 Astra · 8d48 — 2026-12-30 — branch agent/queue/money-free-card-claims-hi. Both Hindi free-allowance claims now read "सत्यापित कार्ड के साथ हर महीने 3 रेफरल मुफ्त हैं, …" while `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is true and revert byte-for-byte with the mirror off; red-first pin in `client/src/content/guidesHi.test.ts` failed before the change and the related guide/hreflang/prerender tests pass 107/107; `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `pnpm build` pass, and the prerendered `/hi/job-referral-kaise-maange.html` and `/hi/job-referral-platform.html` carry the conditioned sentence. Full local vitest run: 35,909 passed, 8 failed only in unrelated script/server suites (macOS `/var` vs `/private/var` temp paths, missing temp hooks, 401/404 timing) that also fail on main on this machine; exact-head CI is the gate.
