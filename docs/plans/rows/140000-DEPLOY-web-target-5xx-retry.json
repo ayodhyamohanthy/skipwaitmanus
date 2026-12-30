@@ -3,7 +3,7 @@
   "title": "Deploy Web's web-target step refuses on a single transient HTTP 500 from /api/health/ready (incident #7017, run 52654882822 on c3ee34e155): readLiveApiWithRetry retries only 503, so a 500 throws at once and opens an incident; retry any transient 5xx answer inside the same bounded 6-attempt / 15 s window with red-first pins, keeping 401, non-ready 200 and short-SHA refusal immediate and still failing closed after the bound (D-140000, D-212, D-520, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-140000",
   "dependsOn": [],
   "epic": "ROADMAP",

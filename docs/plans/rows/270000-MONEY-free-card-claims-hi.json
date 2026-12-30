@@ -1,0 +1,20 @@
+{
+  "id": "MONEY-free-card-claims-hi",
+  "title": "The two live Hindi guides promise the free allowance without the verified-card condition production requires: client/src/content/guidesHi.ts:85,147 both say 'हर महीने 3 रेफरल मुफ्त हैं' with 0 card mentions while wrangler.jsonc:124 sets FREE_CREDITS_REQUIRE_CARD_VALIDATION true and shared/planFamily.ts:102 sets FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD true, live /hi/job-referral-kaise-maange and /hi/job-referral-platform serve it, and merged MONEY-free-card-claims (D-150000, PR #7022) scopes EN/ES/PT and excludes guidesHi.ts — add the gated Hindi card condition with a red-first pin (D-270000, D-150000, D-219, D-079, D-1259, D-153, D-443, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-free-card-claims-hi.md",
+  "tier": 2,
+  "lane": "money-free-card-claims-hi",
+  "branch": "agent/queue/money-free-card-claims-hi",
+  "status": "todo",
+  "syncedTo": "D-270000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/content/guidesHi.ts",
+    "client/src/content/guidesHi.test.ts",
+    "docs/plans/MONEY-free-card-claims-hi.md",
+    "docs/plans/rows/270000-MONEY-free-card-claims-hi.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus), 30 Dec 2026, origin/main 7c178396c3, live web 47b35c146b / API d6739a9f3e; code read and cache-busted live HTML reads. Evidence: D-219 (3)/D-079/D-1259 require a verified card for the 3 monthly free referrals; wrangler.jsonc:124 sets FREE_CREDITS_REQUIRE_CARD_VALIDATION='true', shared/planFamily.ts:102 sets FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD=true, shared/moneyCopy.ts:14 imports the mirror and :28 FREE_ALLOWANCE_LINE and :30 FREE_ALLOWANCE_EVERY_MONTH carry 'with a verified card'; live /pricing's free card says '3 free referrals a month at any level with a verified card; no carry-forward.' client/src/content/guidesHi.ts:85 and :147 both say 'हर महीने 3 रेफरल मुफ्त हैं, और भेजने से पहले कीमत दिखती है।' and the file has 0 card mentions (grep 'कार्ड\\|सत्यापित कार्ड\\|verified card' none). Live cache-busted GET https://skipwait.me/hi/job-referral-kaise-maange and /hi/job-referral-platform serve that sentence; both routes are in shared/publicRoutes.ts:73-74 (lang hi) and client/src/App.tsx, crawlable without JS (D-443). Not covered: PR #7022 merged as D-150000 and row docs/plans/rows/150000-MONEY-free-card-claims.json (todo) owns shared/moneyCopy.ts, shared/publicRoutes.ts, client/src/content/guides.ts, guidesEs.ts, guidesPtBr.ts, their tests, shared/landingContentEs.ts, landingContentPtBr.ts, scripts/prerender-public-pages.tsx and pinned test files, not client/src/content/guidesHi.ts or guidesHi.test.ts; its packet docs/plans/MONEY-free-card-claims.md names EN/ES/PT only. No row, packet, decision or open PR names the Hindi guide pages (checked 30 Dec 2026). client/src/content/guidesHi.test.ts pins route, twin, hreflang and no-rupee/no-rival claims; it pins no free-allowance wording. Fix per packet docs/plans/MONEY-free-card-claims-hi.md: add the verified-card condition to guidesHi.ts:85,147 when FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD is true, in natural Hindi (e.g. 'सत्यापित कार्ड के साथ'), deriving it from the shared/planFamily mirror so mirror-off reverts byte-for-byte; leave the rest of each sentence, links, FAQ, answers, twin route and hreflang unchanged; red-first pin in client/src/content/guidesHi.test.ts that every Hindi free-allowance claim names the card while the mirror is true and the old wording returns when false. No change to MONEY-free-card-claims' files, shared/moneyCopy.ts, prices, plan contents, money rules, legal text, login, identity, privacy, routes, API, server, schema, migrations, switches, environment keys, dependencies or ranking order. Packet docs/plans/MONEY-free-card-claims-hi.md."
+}

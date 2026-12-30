@@ -129,6 +129,33 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.decisionLatency).toEqual({ sampleSize: 2, medianHours: 30, p90Hours: 30 });
   });
 
+  it("counts a rules request closed by a release action as expired, not a referrer decline (D-180000)", async () => {
+    for (const action of ["claim_lapse", "step_back", "referred_lapse"] as const) {
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => [request(1, "acme.com", "declined", Date.UTC(2026, 9, 12, 9))],
+        loadTransitionsSince: async () => [
+          { requestId: 1, actorUserId: 11, action: "claim", createdAt: new Date(Date.UTC(2026, 9, 12, 11)) },
+          { requestId: 1, actorUserId: 11, action, createdAt: new Date(Date.UTC(2026, 9, 13, 11)), resultingStatus: "declined" },
+        ],
+        loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
+        loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(baseline.weeks[3], action).toMatchObject({ expired: 1, declined: 0 });
+    }
+    const control = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "acme.com", "declined", Date.UTC(2026, 9, 12, 9)),
+        request(2, "acme.com", "declined", Date.UTC(2026, 9, 12, 9)),
+      ],
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(Date.UTC(2026, 9, 13, 11)), resultingStatus: "declined" },
+      ],
+      loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+    expect(control.weeks[3]).toMatchObject({ expired: 0, declined: 2 });
+  });
+
   it("counts uncovered asks from current coverage, and only asks inside the window", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [

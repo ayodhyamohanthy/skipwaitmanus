@@ -1,4 +1,4 @@
-import type{Express}from"express";
+import type{Express,Request}from"express";
 import { healthJobsResponseSchema, type HealthJobsResponse } from "../shared/scheduledJobs";
 import { createMysqlJobRunStore, type JobRunStore } from "./jobRunStore";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
@@ -6,7 +6,16 @@ import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
 import { containerStartingRetries } from "../src/containerRecovery";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+/**
+ * POOL-headroom-facts (30 Dec 2026): the server's own connection numbers, read in the ping's existing statement so
+ * the probe still costs one round trip. `maxConnections` is the ceiling, `maxUsedConnections` a high-water mark since
+ * the server started, so a cached read cannot hide a burst that has already happened.
+ */
+export type DbProbeFacts={maxConnections?:number|string|null;threadsConnected?:number|string|null;maxUsedConnections?:number|string|null};
+/** A connection number the database reported as a string, or null when it reported none. */
+function numOrNull(value:unknown):number|null{const n=typeof value==="string"?Number(value):typeof value==="number"?value:NaN;return Number.isFinite(n)?n:null}
+
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;resolveIdentity?:(req:Request)=>Promise<{account:{id:number;role?:string}}|null|undefined>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -85,18 +94,32 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   res.set("Cache-Control","no-store").status(ready?200:503).json({ok:ready,state:ready?"ready":failed?"failed":"validating",...detail,...await common()});
  });
  // Diagnostic only: DB round trip from this container (ms, best of 3, cached 30 s so it cannot be used to hammer the DB). Never affects readiness.
- let latencyCache:{at:number;body:Record<string,unknown>}|null=null;
- app.get("/api/health/latency",async(_req,res)=>{
+ // POOL-headroom-facts (30 Dec 2026): the ping reads the ceiling, the live count and the peak in its existing statement,
+ // so the probe still costs one round trip. D-100 (authz-admin-money) put this route on notice for publishing server
+ // internals to an anonymous caller, so the public body stays exactly what it was: the three numbers are capacity facts
+ // about our own infrastructure and only an authenticated administrator sees them, as dbConnections.
+ let latencyCache:{at:number;samples:number[];facts:DbProbeFacts|null}|null=null;
+ const isAdministrator=async(req:Request)=>{if(!deps.resolveIdentity)return false;try{const identity=await deps.resolveIdentity(req);return identity?.account?.role==="admin"}catch{return false}};
+ app.get("/api/health/latency",async(req,res)=>{
   res.set("Cache-Control","no-store");
   if(!deps.dbPing)return res.status(200).json({ok:true,dbRoundTripMs:null});
-  if(latencyCache&&Date.now()-latencyCache.at<30_000)return res.status(200).json(latencyCache.body);
-  const samples:number[]=[];
-  // A-11 (D-100.authz-admin-money): the ping's return value is the server's own
-  // lower_case_table_names setting. It stays internal: an anonymous caller reads
-  // the round trip only, never a description of the database.
-  try{for(let i=0;i<3;i++){const t=Date.now();await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t)}}catch{}
-  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples};
-  latencyCache={at:Date.now(),body};
+  // A-11 (D-100.authz-admin-money): the ping's return value also carries the server's lower_case_table_names setting.
+  // That setting stays internal on every path and is never copied into a body; a test asserts the body never names it.
+  let snapshot:{at:number;samples:number[];facts:DbProbeFacts|null}|null=latencyCache&&Date.now()-latencyCache.at<30_000?latencyCache:null;
+  if(!snapshot){
+   const samples:number[]=[];
+   let facts:DbProbeFacts|null=null;
+   try{for(let i=0;i<3;i++){const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}}catch{}
+   snapshot={at:Date.now(),samples,facts};
+   latencyCache=snapshot;
+  }
+  const body:Record<string,unknown>={ok:true,dbRoundTripMs:snapshot.samples.length?Math.min(...snapshot.samples):null,samplesMs:snapshot.samples};
+  // The cache holds numbers, never a rendered body, so a response that was enriched for an administrator can never be
+  // handed to the next caller out of the 30 s window.
+  if(snapshot.facts&&await isAdministrator(req)){
+   body.dbConnections={maxConnections:numOrNull(snapshot.facts.maxConnections),threadsConnected:numOrNull(snapshot.facts.threadsConnected),maxUsedConnections:numOrNull(snapshot.facts.maxUsedConnections)};
+   res.set("Cache-Control","private, no-store");
+  }
   res.status(200).json(body);
  });
  app.get("/api/health",async(_req,res)=>{const ready=deps.isReady();res.set("Cache-Control","no-store").status(200).json({ok:true,...await common(),schemaReconciled:ready,schemaReconcileState:ready?"ready":deps.lastError()?"failed":"validating",containerStartingRetries:containerStartingRetries()})});
