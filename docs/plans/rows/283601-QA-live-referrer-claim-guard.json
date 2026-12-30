@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-live-referrer-claim-guard",
   "branch": "agent/queue/qa-live-referrer-claim-guard",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-283600",
   "dependsOn": [],
   "epic": "ROADMAP",
