@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { COOKIE_COPY_EN } from "./cookieCopy";
 
@@ -46,7 +47,9 @@ export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
  * Facts only: no number, rival or outcome the product does not itself produce.
  */
 export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
-export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.";
+/** MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): the verified-card condition the /pricing category summary carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
+export const PRICING_CATEGORY_SUMMARY = `skipwait.me is a job referral platform; referral requests come with a free monthly allowance${VERIFIED_CARD}, and paid plans add more.`;
 
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [

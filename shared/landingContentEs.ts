@@ -45,6 +45,13 @@ const FAQ_ES: LandingContent["faq"] = [
 // than ship a translated 40%/3% number without a translated attribution and sample, which would be a
 // number without its source. When the copy is translated with the attribution intact, the claim moves
 // here too.
+//
+// 30 Dec 2026 (copy): the hero h1 stopped mid-clause at "trabajan en" and leaned on the logo strip's own
+// heading to finish it, with the search bar and the subhead in between - at 390 a sighted reader got a
+// clause that simply ended. It is now a complete sentence on its own, keeping the argument it already
+// made ("a referral from people already on the inside"): "Consigue un referido de quien ya está dentro."
+// h1Sr carries the strip heading as its own sentence, then the strip's disclaimer, so a screen reader
+// still learns what the logos below are.
 
 export const LANDING_ES: LandingContent = {
   title: "Consigue un referido de un empleado verificado",
@@ -138,8 +145,8 @@ export const LANDING_ES: LandingContent = {
     { title: "Legal", links: [["/terms", "Términos"], ["/privacy", "Privacidad"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelación"]] },
   ],
   global: {
-    h1Lines: ["Consigue un referido de", "personas que trabajan en"],
-    h1Sr: "la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos.",
+    h1Lines: ["Consigue un referido de", "quien ya está dentro."],
+    h1Sr: "Empresas donde ya trabaja gente que puede referirte. Los logotipos de empresas de abajo son ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
     wordmarkLead: "Busca puestos abiertos en estas empresas y pide un referido; tu solicitud espera gratis hasta que se una un empleado.",
     slotUnknownCompany: "esa empresa",
@@ -193,7 +200,7 @@ export const LANDING_ES: LandingContent = {
       { id: "noPromise", label: "No garantizado", line: "Los empleados deciden si te refieren. Una solicitud no es un referido garantizado." },
     ],
   },
-  goalH1: "Consigue un referido de personas que trabajan en la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos.",
+  goalH1: "Consigue un referido de quien ya está dentro. Empresas donde ya trabaja gente que puede referirte. Los logotipos de empresas de abajo son ilustrativos.",
   costCopy: {
     stepBody: "Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual y luego uno que hayas comprado.",
     waitBody: "Un referido solo se usa cuando un empleado verificado puede ver tu solicitud. El cargo se reembolsa si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.",

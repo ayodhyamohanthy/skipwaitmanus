@@ -198,6 +198,13 @@ export default function Ask() {
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{authPending ? "The cost and your balance show once sign-in is checked." : composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
+                {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+                {composer.creditGap ? (
+                  <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+                    You have no referral to use for this request yet.{" "}
+                    <Link href={composer.creditGap.href} onClick={composer.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+                  </p>
+                ) : null}
                 {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}

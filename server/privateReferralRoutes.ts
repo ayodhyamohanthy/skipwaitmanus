@@ -1145,10 +1145,16 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
           previewed = await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput);
         } catch (error) {
           const { count, alert } = recordBandedQuoteFailure(Date.now());
+          // QUOTE-failure-visible (30 Dec 2026): a failed price check had no witness that fires reliably. Sentry held
+          // no banded_preview_failed events for a failure QA reproduced three times, so the next occurrence answers
+          // for itself: one console line and a `reason` in the body, the same code in both, so a network capture or a
+          // log alone says which branch failed. No message, no identity, no amount - the shape and the count only.
+          const shape = alert ? "banded_preview_failing" : "banded_preview_failed";
+          console.warn("[referral-quote] banded preview failed", { area: "referral_quote", shape, reason: "banded_preview_failed", count });
           captureServerError(error, { area: "referral_quote", shape: "banded_preview_failed", count });
           if (alert) captureServerError(new Error("Banded quote preview is failing repeatedly"), { area: "referral_quote", shape: "banded_preview_failing", count });
           res.set("Retry-After", "30");
-          return res.status(503).json({ error: "We could not price this referral request just now. Try again in a moment." });
+          return res.status(503).json({ error: "We could not price this referral request just now. Try again in a moment.", reason: "banded_preview_failed" });
         }
         const quote = bandedAskQuoteSchema.parse(previewed);
         res.set("Cache-Control", "private, no-store");

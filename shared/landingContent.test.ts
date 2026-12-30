@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LANDING_REFERRAL_COST } from "./moneyCopy";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import {
   GOAL_FOOTER_COLS,
   GOAL_LANDING_BAND_H2,
@@ -39,6 +40,7 @@ import {
   LANDING_SEEKER_STEPS,
   LANDING_SUMMARY,
   LANDING_TITLE,
+  PRICING_CATEGORY_SUMMARY,
   SEARCH_TRY_CHIPS,
   goalLandingFairRules,
   goalLandingSteps,
@@ -107,5 +109,33 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.steps({ stepBody: "X" })).toEqual(goalLandingSteps({ stepBody: "X" }));
     expect(LANDING_EN.trust({ waitBody: "Y" })).toEqual(goalLandingTrust({ waitBody: "Y" }));
     expect(LANDING_EN.fairRules({ fairRule: "Z" })).toEqual(goalLandingFairRules({ fairRule: "Z" }));
+  });
+});
+
+// MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): production unlocks the free allowance only after a
+// verified card, so the /pricing category summary carries that condition from the production mirror; with the
+// mirror off the sentence reverts byte-for-byte to the plain wording.
+describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-400000)", () => {
+  it("carries the verified-card condition while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance with a verified card, and paid plans add more.");
+    expect(PRICING_CATEGORY_SUMMARY).toContain("with a verified card");
+    expect(PRICING_CATEGORY_SUMMARY).not.toContain("free monthly allowance,");
+  });
+
+  it("reverts byte-for-byte to the plain sentence when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContent");
+      expect(mod.PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.");
+      expect(mod.PRICING_CATEGORY_SUMMARY).not.toContain("verified card");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
+    }
   });
 });

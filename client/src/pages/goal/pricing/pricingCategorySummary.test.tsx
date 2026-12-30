@@ -8,6 +8,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Pricing from "../../Pricing";
 import { PRICING_CATEGORY_SUMMARY } from "@shared/landingContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "@shared/planFamily";
 
 const fetchSpy = vi.fn(() => { throw new Error("/pricing must not fetch"); });
 
@@ -23,4 +24,15 @@ it("opens /pricing with the category summary sentence before the prices", () => 
   expect(summaryAt).toBeLessThan(text.indexOf("Prices are in Indian rupees"));
   expect(summaryAt).toBeLessThan(text.indexOf("Free"));
   expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+// MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): the live /pricing summary states the verified-card
+// condition the Free card below it states, so the page no longer contradicts itself.
+it("states the verified-card condition in the rendered category summary", () => {
+  expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+  const { container } = render(<Pricing />);
+  const summary = screen.getByText(PRICING_CATEGORY_SUMMARY).textContent ?? "";
+  expect(summary).toContain("with a verified card");
+  expect(summary).not.toContain("free monthly allowance,");
+  expect(container.textContent).not.toContain("referral requests come with a free monthly allowance, and paid plans add more.");
 });

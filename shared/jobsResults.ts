@@ -112,6 +112,26 @@ const companyFilterInputSchema = z.union([
 });
 
 /** Accept decimal HTTP strings or already-numeric values, never broad coercion. */
+/**
+ * JOBS-tracking-params (owner, 30 Dec 2026): a shared or paid link carries campaign tags, and the query schema is a
+ * strictObject so that a typo in a real filter fails loudly instead of being ignored. Those two rules collided: every
+ * tag arrived as an unknown key and rejected the whole search with "Invalid job search". A tag is not a filter and not
+ * a mistake, so the known ones are dropped at the HTTP boundary before parsing - and only these. An unknown key that
+ * is not on this list still fails, which is the property that catches `location` where `loc` was meant.
+ */
+export const JOBS_RESULTS_TRACKING_KEYS = ["fbclid", "gclid", "msclkid", "dclid", "ref", "ref_src", "mc_cid", "mc_eid"] as const;
+
+/** The query without its campaign tags. A key is a tag when it is listed above or starts with `utm_`. */
+export function withoutTrackingParams<T extends Record<string, unknown>>(query: T): T {
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(query)) {
+    const lowered = key.toLowerCase();
+    if (lowered.startsWith("utm_") || (JOBS_RESULTS_TRACKING_KEYS as readonly string[]).includes(lowered)) continue;
+    kept[key] = value;
+  }
+  return kept as T;
+}
+
 export const jobsResultsQuerySchema = z.strictObject({
   q: z.string().trim().max(SEARCH_QUERY_MAX).default(""),
   location: z.string().trim().max(200).optional().transform(value => value || undefined),

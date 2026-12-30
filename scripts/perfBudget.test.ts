@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, PERF_RUNS, judgeControl, medianOfTimes } from "./perf-budget.mjs";
+import { buildPerfReport, PERF_BUDGET_MODE, REAL_PAGE_BUDGET_MS, USABLE_BUDGET_MS, CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, PERF_RUNS, judgeControl, medianOfTimes } from "./perf-budget.mjs";
 
 const HOME = { id: "public-home", audience: "public", path: "/", readiness: "home-content" };
 const REQUESTS = { id: "seeker-requests", audience: "seeker", path: "/requests", readiness: "requests-content" };
@@ -28,6 +28,41 @@ function expectFailure(result: ReturnType<typeof buildPerfReport>, code: string)
   expect(result.ok).toBe(false);
   expect(result.integrityFailures).toEqual(expect.arrayContaining([expect.objectContaining({ code })]));
 }
+
+describe("usable-ms beside the real-page budget (PERF-budget-usable)", () => {
+  it("reports a usable budget of its own and leaves the real-page budget alone", () => {
+    expect(USABLE_BUDGET_MS).toBe(1500);
+    expect(REAL_PAGE_BUDGET_MS).toBe(2500);
+    const result = homeReport({ realPageMs: 2900, usableMs: 503 });
+    // The page finished its graph late and was usable early: the persisted budget still judges it, unchanged.
+    expect(result.budgetMs).toBe(2500);
+    expect(result.overruns).toEqual([expect.objectContaining({ id: HOME.id, realPageMs: 2900, budgetMs: 2500 })]);
+    expect(result.usableOverruns).toEqual([]);
+    expect(result.usableSummary).toContain("1500 ms budget");
+  });
+
+  it("flags a hero that only becomes usable after the graph, without touching the real-page verdict", () => {
+    const result = homeReport({ realPageMs: 2400, usableMs: 2900 });
+    expect(result.overruns).toEqual([]);
+    expect(result.usableOverruns).toEqual([expect.objectContaining({ id: HOME.id, usableMs: 2900, budgetMs: 1500 })]);
+    expect(result.usableSummary).toContain("1 overruns");
+    // Nothing goes green by deletion: the real-page verdict is exactly what it was before this reading existed.
+    expect(result.ok).toBe(true);
+  });
+
+  it("prints both numbers per route so one cannot be read as the other", () => {
+    const result = report();
+    expect(result.markdown).toContain("| Route | Audience | Path | Real page (ms) | Usable (ms) |");
+    expect(result.markdown.split("\n")[0]).toContain(`${REAL_PAGE_BUDGET_MS} ms real-page budget`);
+    expect(result.markdown.split("\n")[1]).toContain(`${USABLE_BUDGET_MS} ms budget`);
+  });
+
+  it("reports a route with no usable reading as a dash rather than inventing one", () => {
+    const result = homeReport({ realPageMs: 2400 });
+    expect(result.routes[0].usableMs).toBeNull();
+    expect(result.usableOverruns).toEqual([]);
+  });
+});
 
 describe("phone real-page performance report", () => {
   it("persists report mode and the unchanged 2500 ms budget", () => {

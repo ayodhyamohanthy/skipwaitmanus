@@ -173,14 +173,24 @@ test("AGENT-ACT-ask-draft: an agent reads, saves and discards the person's one s
     expect(await (await call(seed.lookupKey, "GET")).json()).toEqual({ draft: null });
 
     // Audit rows exist for every call and never carry the slug, link, note or a timestamp.
-    const [events] = await pool.execute<RowDataPacket[]>("SELECT action, outcome, detail FROM seekerAgentEvents WHERE userId = ? AND action LIKE 'agent.ask_draft_%' ORDER BY id", [seed.ownerId]);
-    expect(events.map(row => `${row.action}:${row.outcome}`)).toEqual([
+    // askDraftRoutes.ts:25 records each call with `void deps.recordActivity(...)`, so the row lands after the response
+    // has been sent. The list is still exact and still ordered - only the moment it is read waits, because reading it
+    // straight after the closing GET found the table one row short (CI run 52531863282, shard 2/4: the last read's row
+    // was missing and nothing else was). This is a wait for a write the product makes asynchronously, not a looser
+    // assertion: a dropped row still fails, ten seconds later instead of immediately.
+    const expectedAudit = [
       "agent.ask_draft_read:success", "agent.ask_draft_read:success",
       "agent.ask_draft_save:denied", "agent.ask_draft_discard:denied", "agent.ask_draft_save:denied",
       "agent.ask_draft_save:success", "agent.ask_draft_save:success",
       "agent.ask_draft_discard:success", "agent.ask_draft_discard:success",
       "agent.ask_draft_read:success",
-    ]);
+    ];
+    let events: RowDataPacket[] = [];
+    await expect.poll(async () => {
+      const [rows] = await pool.execute<RowDataPacket[]>("SELECT action, outcome, detail FROM seekerAgentEvents WHERE userId = ? AND action LIKE 'agent.ask_draft_%' ORDER BY id", [seed.ownerId]);
+      events = rows as RowDataPacket[];
+      return events.map(row => `${row.action}:${row.outcome}`);
+    }, { timeout: 10_000, message: "one audit row for every ask-draft call" }).toEqual(expectedAudit);
     const audit = JSON.stringify(events);
     for (const secret of [slug, link, "composer", "assistant", "Overwrite", suffix]) expect(audit).not.toContain(secret);
     expect(audit).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
