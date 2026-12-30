@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LANDING_EN, type LandingContent } from "./landingContent";
 import { LANDING_ES, LANDING_ES_MONEY_FLAGS } from "./landingContentEs";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 // I18N-es-pt-landing (wave B): the Spanish twin mirrors the English surface.
 describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
@@ -85,6 +86,38 @@ describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
     ]);
     for (const value of [LANDING_ES.title, LANDING_ES.summary, LANDING_ES.h1, LANDING_ES.heroLead, LANDING_ES.bandLead, LANDING_ES.footerBlurb, ...LANDING_ES.faq.flatMap(item => [item.question, item.answer])]) {
       expect(english.has(value)).toBe(false);
+    }
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079, D-1259): the "¿Cuánto cuesta?" answer mirrors the English
+// ASK_COST_SENTENCE, so it carries "con una tarjeta verificada" while the production mirror requires the card; with
+// the mirror off the answer reverts to today's wording.
+describe("LANDING_ES states the verified-card free allowance (D-150000)", () => {
+  const costAnswer = (landing: { faq: readonly { question: string; answer: string }[] }) =>
+    landing.faq.find(item => item.question === "¿Cuánto cuesta?")?.answer ?? "";
+
+  it("carries the translated condition in the cost answer while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const answer = costAnswer(LANDING_ES);
+    expect(answer).toContain("3 referidos gratis cada mes con una tarjeta verificada;");
+    expect(answer).not.toMatch(/sin tarjeta/i);
+  });
+
+  it("reverts to the old wording when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentEs");
+      const answer = costAnswer(mod.LANDING_ES);
+      expect(answer).toContain("3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo.");
+      expect(answer).not.toContain("tarjeta verificada");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
     }
   });
 });
