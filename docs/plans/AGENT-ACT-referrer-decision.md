@@ -71,3 +71,4 @@
 ## Status
 
 - AGENT-ACT-referrer-decision: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `c265b6f5d1`.
+- AGENT-ACT-referrer-decision: in progress — DeepSeek V4.1 Flash 1214 · 7e22 — 2026-12-30 — branch agent/queue/agent-act-referrer-decision
