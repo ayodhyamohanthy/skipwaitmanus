@@ -1,6 +1,6 @@
 # QA-live-schedule-concurrency: one `live-qa` concurrency group lets every post-deploy `workflow_run` cancel a pending scheduled (or manual) Live QA run before any job starts, so the schedule-only `a11y` and `network` checks do not run and fixed bug issues (#6790/#6791) cannot auto-close
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-60000000.md) · row `docs/plans/rows/60000000-QA-live-schedule-concurrency.json` · branch `agent/queue/qa-live-schedule-concurrency`.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-70000000.md) · row `docs/plans/rows/70000000-QA-live-schedule-concurrency.json` · branch `agent/queue/qa-live-schedule-concurrency`.
 
 **Human:** a phone visitor relies on the six-hour live QA to catch an accessibility or offline/network break before they hit it; two issues fixed on 29 Dec (#6790, #6791) sit open only because their passing run never happens. Giving the schedule its own concurrency group brings the safety net back.
 
