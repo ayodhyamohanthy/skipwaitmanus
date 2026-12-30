@@ -2,7 +2,7 @@
 // D-947 (REFER-shell-surface-routes): one shared referrer-surface predicate for both shells.
 // D-973 (REFER-door-referrer-pages): one door URL helper for every signed-out referrer entry.
 import { describe, expect, it } from "vitest";
-import { isReferrerSurfaceLocation, isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo } from "./referrerSignIn";
+import { isReferrerSurfaceLocation, isReferrerSurfacePath, referDoorHref, referDoorSignInReturnTo, referrerDoorReturnTo, referrerForgotPasswordHref, referrerPageReturnTo, referrerSignInHref, safeReturnTo, sharedPageReferrerReturnTo } from "./referrerSignIn";
 
 describe("isReferrerSurfacePath", () => {
   it.each([
@@ -340,5 +340,30 @@ describe("referrer wall-link page return (D-1389)", () => {
   ])("falls back for unsafe value %j", value => {
     expect(referrerPageReturnTo(value)).toBe("/referrer-setup");
     expect(referrerDoorReturnTo(value)).toBe("/referrer-setup");
+  });
+});
+
+// REFER-shared-pages-give-referral-return (D-2800000): the shared /inbox and /conversation/<n> pages keep
+// the page through the door (the same target their own work-email link carries); a /conversation id keeps
+// only from=inbox and drops every other query param and the hash.
+describe("sharedPageReferrerReturnTo (D-2800000)", () => {
+  it("keeps /inbox with query and hash dropped", () => {
+    expect(sharedPageReferrerReturnTo("/inbox")).toBe("/inbox");
+    expect(sharedPageReferrerReturnTo("/inbox?x=1#h")).toBe("/inbox");
+  });
+
+  it("keeps a /conversation/<n> with a positive safe-integer id", () => {
+    expect(sharedPageReferrerReturnTo("/conversation/12")).toBe("/conversation/12");
+    expect(sharedPageReferrerReturnTo("/conversation/00999")).toBe("/conversation/999");
+  });
+
+  it("keeps from=inbox only when it is exactly inbox and drops every other query param and the hash", () => {
+    expect(sharedPageReferrerReturnTo("/conversation/12?from=inbox")).toBe("/conversation/12?from=inbox");
+    expect(sharedPageReferrerReturnTo("/conversation/12?from=other&x=1")).toBe("/conversation/12");
+    expect(sharedPageReferrerReturnTo("/conversation/12?from=inbox&x=1#h")).toBe("/conversation/12?from=inbox");
+  });
+
+  it.each(["/conversation/abc", "/conversation/0", "/conversation/1.5", "/conversation/99999999999999999999", "/conversation/12/other", "/requests", "/queue", "//evil.example/inbox", "https://evil.example/inbox", "", "   "])("returns null for %j", value => {
+    expect(sharedPageReferrerReturnTo(value)).toBeNull();
   });
 });
