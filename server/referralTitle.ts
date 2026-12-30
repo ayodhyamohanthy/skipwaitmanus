@@ -37,7 +37,9 @@ export function takeDegradationCounts(): Record<string, number> {
   // POOL/REFERRAL-title-split: the reasons that still reach the error tracker are counted too. Without them the line
   // said "three expected reasons were quiet" and could not say why the issue was still firing - which is exactly the
   // question the six events after 05:23Z on 30 Dec left open.
-  for (const [reason, count] of degradationCounts) if (count > 0 && !(reason in counts)) counts[reason] = count;
+  // forEach rather than for-of: this tsconfig does not enable downlevelIteration, so iterating a Map directly is a
+  // typecheck error even though the runtime is fine.
+  degradationCounts.forEach((count, reason) => { if (count > 0 && !(reason in counts)) counts[reason] = count; });
   degradationCounts.clear();
   return counts;
 }
