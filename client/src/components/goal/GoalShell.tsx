@@ -237,7 +237,7 @@ export function GoalShell({
   // is what made the referrer path the one place a person could not see their own number.
   const visibleCredits = credits;
   const balanceError = visibleCredits?.state === "error";
-  // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
+  // MOBILE-app-shell (D-435 (1)): phone-only app behaviour is on (shared/mobileApp.ts:10, MOBILE_APP_SHELL = true).
   const app = useMobileAppShell();
   // ASK-keyboard-send-clearance (issue 5219): the phone bottom bar never covers a keyboard-open action.
   const keyboardOpen = usePhoneKeyboardOpen();
