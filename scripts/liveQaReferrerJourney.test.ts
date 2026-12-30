@@ -41,6 +41,15 @@ describe("what the referrer page may write", () => {
     expect(isAllowedReferrerWrite("POST", "/api/referrer-fast-track/me/resume")).toBe(true);
   });
 
+  it("lets the referrer journey claim the pending request it opens, and nothing shaped like it", () => {
+    expect(isAllowedReferrerWrite("POST", "/api/company-referrals/42/claim")).toBe(true);
+    for (const [method, target] of [
+      ["GET", "/api/company-referrals/42/claim"],
+      ["POST", "/api/company-referrals/0/claim"],
+      ["POST", "/api/company-referrals/42/claim/extra"],
+    ]) expect(isAllowedReferrerWrite(method, target), `${method} ${target}`).toBe(false);
+  });
+
   it("never lets Mark as referred, messages, screen names, payments or the administrator through", () => {
     for (const [method, target] of [
       ["POST", "/api/company-referrals/42/progress"],
