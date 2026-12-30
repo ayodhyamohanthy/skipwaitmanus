@@ -66,3 +66,7 @@
 - D-443 (`docs/AGENT_READY.md`), D-475, D-178, D-141, D-179, D-553, D-019(e), D-153, D-437, D-434, D-200.
 - Feature rows: `AGENT-PAY-contracts`, `AGENT-PAY-migration`, `AGENT-PAY-backend`, `AGENT-PAY-ui`, `AGENT-PAY-release`; sibling `AGENT-ACT-credits` (D-904).
 - Sibling agent-readiness rows: `AGENT-ACT-referrer-decision` (D-750000), `AGENT-ACT-skippie-access` (D-740000), `AGENT-ACT-referrer-ats-submit` (D-710000), `AGENT-ACT-request-detail` (D-690000), `AGENT-ACT-referrer-inbox` (D-680000), `AGENT-ACT-giving-card-request` (D-675000).
+
+## Status
+
+- AGENT-ACT-agent-payment-grant: in progress — DeepSeek V4.1 Flash · 075b — 2026-12-30 — branch agent/queue/agent-act-agent-payment-grant
