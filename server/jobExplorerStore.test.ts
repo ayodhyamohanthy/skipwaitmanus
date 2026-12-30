@@ -685,7 +685,8 @@ describe("job explorer store", () => {
     const pageReply = [[row()], []];
     const aggregates = aggregateReplies(1);
     aggregates[0] = [[{ ...summaryRowFor(1, DEFAULT_FACETS(), new Set([42])), updated_at: "2026-12-19 14:40:00" }], []];
-    const replies = [...aggregates, pageReply];
+    // Five aggregate statements, then one page read per search: the cold one and the warm one.
+    const replies = [...aggregates, pageReply, pageReply];
     let next = 0;
     const execute = vi.fn(async (_statement: SQL): Promise<object> => {
       const reply = replies[next++];
