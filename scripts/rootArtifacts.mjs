@@ -22,6 +22,7 @@ export const ALLOWED_ROOT_JSON = new Set([
   "skills-lock.json",
   "template.json",
   "tsconfig.json",
+  "tsconfig.worker.json",
 ]);
 
 /** Paths that are scratch output sitting in the repo root. Takes `git ls-files`-style paths. */
