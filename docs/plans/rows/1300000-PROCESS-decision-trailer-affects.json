@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "process-decision-trailer-affects",
   "branch": "agent/queue/process-decision-trailer-affects",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1300000",
   "dependsOn": [],
   "epic": "ROADMAP",

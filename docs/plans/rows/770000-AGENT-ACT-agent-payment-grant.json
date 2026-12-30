@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-agent-payment-grant",
   "branch": "agent/queue/agent-act-agent-payment-grant-20261230",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-770000",
   "dependsOn": [],
   "epic": "ROADMAP",
