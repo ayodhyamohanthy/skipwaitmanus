@@ -23,7 +23,7 @@ import {
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
   resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
 } from "./liveQaAgent.mjs";
 
@@ -335,8 +335,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const decision1Promise = approvePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId1}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
     await card1.getByRole("button", { name: "Send referral", exact: true }).click();
     const decision1Response = await decision1Promise;
-    const decision1 = decisionApproval({ status: decision1Response.status(), body: await safeJson(decision1Response) }, "approved");
-    requireStep("seeker-approves", Boolean(decision1?.requestId), `HTTP ${decision1Response.status()}, approval ${decision1?.id ?? "?"}`);
+    const decision1Payload = { status: decision1Response.status(), body: await safeJson(decision1Response) };
+    const decision1 = decisionApproval(decision1Payload, "approved");
+    requireStep("seeker-approves", Boolean(decision1?.requestId), decision1?.requestId ? `HTTP ${decision1Payload.status}, approval ${decision1.id}` : decisionFailure(decision1Payload));
     const request1 = decision1.requestId;
     state.createdRequestIds.add(request1);
     summary.approvals.mcp = approvalId1;

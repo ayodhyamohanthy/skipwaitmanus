@@ -57,6 +57,34 @@ export function decisionApproval(response, expectedStatus) {
   return approval;
 }
 
+const DECISION_CODE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const decisionReason = value => String(value)
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+  .replace(/https?:\/\/[^\s]+/gi, "[link]")
+  .replace(/swa_[0-9a-f]{64}/gi, "[redacted]")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, 120);
+
+/**
+ * QA-live-agent-seeker-approves: a short redacted detail for a decision answer that is not the expected
+ * approval. It names the HTTP status and the server's code/error and never echoes any other body field.
+ */
+export function decisionFailure(response) {
+  const status = object(response) && Number.isInteger(response.status) ? response.status : null;
+  const label = status === null ? "no response" : `HTTP ${status}`;
+  const body = object(response) && object(response.body) ? response.body : null;
+  if (!body) return label;
+  if (status === 200) {
+    const approval = object(body.approval) ? body.approval : null;
+    const state = approval && typeof approval.status === "string" && DECISION_CODE.test(approval.status) ? approval.status : "missing";
+    return `${label}, approval ${state}`;
+  }
+  const code = typeof body.code === "string" && DECISION_CODE.test(body.code) ? ` ${body.code}` : "";
+  const error = typeof body.error === "string" && body.error.trim() ? ` — ${decisionReason(body.error)}` : "";
+  return `${label}${code}${error}`;
+}
+
 /** A 201 auto-send request response: approved immediately with one new request id. */
 export function autoSendRequest(response) {
   if (!object(response) || response.status !== 201 || !object(response.body) || !object(response.body.request)) return null;

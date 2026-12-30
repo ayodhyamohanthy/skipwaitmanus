@@ -41,4 +41,4 @@ The ten-tool MCP list (`AGENT-MCP-read-tools`), the other live QA modes, the `/a
 
 ## Status
 
-- QA-live-agent-seeker-approves: in progress — DeepSeek · a1ef — 2026-12-30 — branch agent/queue/qa-live-agent-seeker-approves.
+- QA-live-agent-seeker-approves: in progress — DeepSeek · a1ef — 2026-12-30 — branch agent/queue/qa-live-agent-seeker-approves — `decisionFailure` names the HTTP status and server `code`/`error` of a failed decision (redacted, never other body fields) and `seeker-approves` uses it; `scripts/liveQaAgent.test.ts` 14/14 pass. Unverified: live `mode=agent` run to read the 409 code and fix its cause.

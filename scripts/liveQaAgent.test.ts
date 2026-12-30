@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
   resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl,
 } from "./liveQaAgent.mjs";
 
@@ -53,6 +53,32 @@ describe("live agent response projections", () => {
     expect(pendingSendRequest({ status: 201, body: { request: { approvalId: 5, status: "approved", requestId: 6 } } })).toBeNull();
   });
 
+  it("names the refusal status and code in a short redacted detail (QA-live-agent-seeker-approves)", () => {
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "approved", requestId: 5 } } })).toBe("HTTP 200, approval approved");
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "declined" } } })).toBe("HTTP 200, approval declined");
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "pending" } } })).toBe("HTTP 200, approval pending");
+    expect(decisionFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost_changed", cost: { level: 5, cost: 5 } } })).toBe("HTTP 409 cost_changed — The cost changed. Nothing was spent.");
+    expect(decisionFailure({ status: 409, body: { error: "Paid spending is not allowed for this agent.", code: "payment" } })).toBe("HTTP 409 payment — Paid spending is not allowed for this agent.");
+    expect(decisionFailure({ status: 409, body: { error: "You already have two open referral requests with this company." } })).toBe("HTTP 409 — You already have two open referral requests with this company.");
+    expect(decisionFailure({ status: 409, body: { code: "cost_changed" } })).toBe("HTTP 409 cost_changed");
+    expect(decisionFailure({ status: 500, body: null })).toBe("HTTP 500");
+    expect(decisionFailure({ status: 502, body: "<html>Bad gateway</html>" })).toBe("HTTP 502");
+    expect(decisionFailure(null)).toBe("no response");
+    const detail = decisionFailure({
+      status: 409, body: {
+        error: "This approval is not in your account", code: "not_yours", token: "swa_secret_token_value", cookie: "app_session_id=secret-session",
+        email: "seeker@example.com", jobUrl: "https://jobs.example.com/private-role", note: "My private note text", personalPitch: "private pitch",
+        trace: "<html>internal stack</html>",
+      },
+    });
+    expect(detail).toBe("HTTP 409 not_yours — This approval is not in your account");
+    for (const hidden of ["swa_secret_token_value", "app_session_id=secret-session", "seeker@example.com", "https://jobs.example.com/private-role", "My private note text", "private pitch", "internal stack"]) {
+      expect(detail).not.toContain(hidden);
+    }
+    expect(decisionFailure({ status: 409, body: { error: "Contact seeker@example.com about https://jobs.example.com/private-role or " + "swa_" + "a".repeat(64), code: "Bad Code!" } })).toBe("HTTP 409 — Contact [redacted] about [link] or [redacted]");
+    expect(decisionFailure({ status: 404, body: { error: "x".repeat(400), code: "missing" } })).toBe(`HTTP 404 missing — ${"x".repeat(120)}`);
+  });
+
   it("requires the D-142 assistant label and the exact free-cycle debit row", () => {
     expect(assistantLabelProblem({ request: { sentViaAssistant: true } })).toBeNull();
     expect(assistantLabelProblem({ request: { sentViaAssistant: false } })).toMatch(/assistant label/);
@@ -74,6 +100,53 @@ describe("live agent response projections", () => {
     expect(AGENT_REDIRECT_URI).toBe("https://qa-agent-live.invalid/callback");
     expect(AGENT_KEY_PATTERN.test(KEY)).toBe(true);
     expect(AGENT_KEY_PATTERN.test("sw_abc")).toBe(false);
+  });
+});
+
+describe("live agent decision failure detail", () => {
+  it("accepts a 200 approved decision and names the state when a 200 is not the expected one", () => {
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "approved", requestId: 5 } } }, "approved")).toBeNull();
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "declined" } } }, "approved")).toBe("HTTP 200, approval declined, expected approved");
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1 } } }, "approved")).toBe("HTTP 200, approval missing, expected approved");
+    expect(decisionFailure({ status: 200, body: { approval: { id: 1, status: "declined" } } }, "declined")).toBeNull();
+  });
+
+  it("names the status, the server code and the error sentence for a refused decision", () => {
+    expect(decisionFailure({ status: 409, body: { error: "This referral request now costs 2 referrals. Approve again to send it at that cost.", code: "cost_changed", cost: { level: 4, cost: 2 } } }))
+      .toBe("HTTP 409 cost_changed — This referral request now costs 2 referrals. Approve again to send it at that cost.");
+    expect(decisionFailure({ status: 409, body: { error: "Paid spending is not allowed for this agent.", code: "payment" } }))
+      .toBe("HTTP 409 payment — Paid spending is not allowed for this agent.");
+    expect(decisionFailure({ status: 409, body: { error: "The cost changed. Nothing was spent.", code: "cost" } }))
+      .toBe("HTTP 409 cost — The cost changed. Nothing was spent.");
+  });
+
+  it("keeps the status when the refusal carries no code, an HTML page or a non-JSON body", () => {
+    expect(decisionFailure({ status: 409, body: { error: "This request has no job link" } })).toBe("HTTP 409 — This request has no job link");
+    expect(decisionFailure({ status: 409, body: { code: "slot_cap_reached" } })).toBe("HTTP 409 slot_cap_reached");
+    expect(decisionFailure({ status: 500, body: null })).toBe("HTTP 500");
+    expect(decisionFailure({ status: 502, body: "<html>Bad gateway</html>" })).toBe("HTTP 502");
+    expect(decisionFailure({ status: 503, body: "<!doctype html><title>Service unavailable</title>" })).toBe("HTTP 503");
+    expect(decisionFailure(null)).toBe("no decision response");
+  });
+
+  it("never echoes private body fields, links or emails", () => {
+    const detail = decisionFailure({
+      status: 409,
+      body: {
+        error: "See https://jobs.example.com/role/1 for a.seeker@example.com", code: "Bad Code!",
+        token: "swa_secret", cookie: "app_session_id=abc", email: "seeker@example.com", jobUrl: "https://jobs.example.com/role/1",
+        note: "my private note", attachmentIds: [12], resume: "qa-demo-resume.pdf",
+      },
+    });
+    expect(detail).toBe("HTTP 409 — See [link] for [email]");
+    for (const secret of ["swa_secret", "app_session_id", "seeker@example.com", "jobs.example.com", "private note", "Bad Code", "qa-demo-resume"]) {
+      expect(detail).not.toContain(secret);
+    }
+  });
+
+  it("wires the failure detail into the live journey's seeker-approves step", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("decisionFailure");
   });
 });
 
