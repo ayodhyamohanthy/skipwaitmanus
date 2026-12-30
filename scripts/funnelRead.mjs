@@ -142,6 +142,42 @@ const FUNNEL = [
   // FUNNEL-transitions-exceed-population (30 Dec 2026): 425 step_back transitions against 762 requests
   // is more transitions than the population can hold if each request steps back once. This says which:
   // transitions per action, the distinct requests they touch, and the most any one request carries.
+  // FUNNEL-external-accounts (30 Dec 2026): how the external accounts were created. A QA persona and a
+  // stranger look identical by local part; they do not look identical by sign-up route and date.
+  ["external.account_origin", `SELECT COALESCE(u.loginMethod, '(none)') AS k,
+      COUNT(DISTINCT u.id) AS accounts,
+      COUNT(*) AS requests,
+      MIN(u.createdAt) AS first_account_created,
+      MAX(u.createdAt) AS last_account_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}
+    GROUP BY k ORDER BY requests DESC, k`],
+  // FUNNEL-status-without-transition (30 Dec 2026): three of the fourteen external asks read approved or
+  // intro_made with no referrer transition behind them. Two explanations, and the row says which: a status
+  // set at insert (updatedAt equal to createdAt, i.e. seeded) or a route that writes status without
+  // recording a transition. If it is the second, every funnel number computed from the transition log is
+  // a partial history and the log itself is the bug.
+  ["external.status_provenance", `SELECT r.status AS k, COUNT(*) AS requests,
+      SUM(CASE WHEN t.n IS NULL THEN 1 ELSE 0 END) AS no_transition_at_all,
+      SUM(CASE WHEN r.updatedAt = r.createdAt THEN 1 ELSE 0 END) AS never_updated_after_insert,
+      SUM(CASE WHEN r.updatedAt > r.createdAt THEN 1 ELSE 0 END) AS updated_after_insert
+    FROM referralRequests r
+    JOIN users u ON u.id = r.jobSeekerId
+    LEFT JOIN (SELECT referralRequestId, COUNT(*) AS n FROM referralTransitionEvents GROUP BY referralRequestId) t
+      ON t.referralRequestId = r.id
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
+  // FUNNEL-transition-table-start (30 Dec 2026): drizzle/0058_referral_transition_cas.sql, which creates the
+  // transition table, landed 2026-09-18T15:20Z. A status written before that date cannot have a transition row
+  // and is not evidence of a bypass; a status written after it and still missing its transition is. This splits
+  // the two, because the difference decides whether there is a bug to fix or a caveat to carry.
+  ["external.status_timeline", `SELECT CONCAT(r.status, '/', CASE
+        WHEN r.createdAt < '2026-09-18 15:20:12' THEN 'before_transition_table'
+        ELSE 'after_transition_table' END) AS k,
+      COUNT(*) AS n, MIN(r.createdAt) AS first_created, MAX(r.createdAt) AS last_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
   ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
       COUNT(DISTINCT referralRequestId) AS requests,
       ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
