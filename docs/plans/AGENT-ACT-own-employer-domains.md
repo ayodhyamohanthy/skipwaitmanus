@@ -61,4 +61,4 @@
 
 ## Status
 
-- AGENT-ACT-own-employer-domains: todo — registered by the CEO review D-121000; no implementation yet.
+- AGENT-ACT-own-employer-domains: done — 9c458c7e56 — DeepSeek V4.1 Flash · 8ad9 — 2026-12-30 — branch agent/queue/agent-act-own-employer-domains. Evidence — red-first: `server/seekerAgentOwnEmployerDomains.test.ts` failed before the route existed (11/12 failed; read answered 404) and passes 12/12 after; `server/warmPathDomains.test.ts` 6/6 and `scripts/llmsTxt.test.ts` 94/94 green; focused sibling suites (`seekerAgentWallLink`, `seekerAgentGivingCard`) green (151 tests together); `pnpm check`, `design-token-audit`, `lint-deploy-migrations`, `check-deploy-triggers` and `pnpm build` green; full vitest 35,786 passed with 7 unrelated pre-existing macOS /var→/private/var process flakes (re-run individually: 4 pass). Adds `GET /api/agent/v1/account/own-employer-domains` on the shared `loadOwnEmployerDomains` helper and `drizzleOwnEmployerStore`, `AGENT_ERROR.ownEmployerDomainsUnavailable`, llms.txt/llms-full.txt route docs and pins; exact-head CI and live readback are the gate.

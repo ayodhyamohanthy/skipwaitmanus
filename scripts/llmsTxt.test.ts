@@ -1175,6 +1175,29 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
   });
 
+  it("documents the agent own-employer-domains route and the truthful acting sentence (D-443, D-121000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own verified employer domains through the grant surface");
+    expect(acting).toContain("any live grant reads them");
+    expect(acting).toContain("domains only, never an address");
+    expect(acting).toContain("used to leave the person's own employer out of warm matches");
+    expect(acting).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(acting).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/account/own-employer-domains"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/account/own-employer-domains`");
+    expect(line).toContain("`GET /api/agent/v1/account/own-employer-domains` returns the grant owner's own verified work-email domains");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("domains only, never an address");
+    expect(line).toContain("used to leave the person's own employer out of warm matches");
+    expect(line).toContain("warmOwnDomainsResponseSchema");
+    expect(line).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(line).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(line).toContain("never a domain");
+  });
+
   it("documents the agent giving-card routes and the truthful acting sentence (D-443, D-95000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1559,6 +1582,7 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The own-employer-domains route covers",
       "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
