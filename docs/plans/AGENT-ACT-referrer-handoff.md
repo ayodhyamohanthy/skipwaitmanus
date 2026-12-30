@@ -79,4 +79,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-handoff: todo — registered by the D-3100000 CEO review (docs only); no build, and no code written.
+- AGENT-ACT-referrer-handoff: in progress — ZCode · f6cf — 2026-12-31 — branch agent/queue/agent-act-referrer-handoff.
