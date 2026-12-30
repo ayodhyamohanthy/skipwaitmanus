@@ -65,3 +65,4 @@
 ## Status
 
 - AGENT-ACT-request-evidence: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `bb001e2506d4abe5c7126261a0469e50a2224719`.
+- AGENT-ACT-request-evidence: in progress — DeepSeek · 9c5a — 2026-12-30 — branch agent/queue/agent-act-request-evidence.
