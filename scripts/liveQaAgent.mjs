@@ -66,6 +66,13 @@ const decisionReason = value => String(value)
   .trim()
   .slice(0, 120);
 
+/** QA-live-agent-seeker-approves: the ids in a fresh mine read that the baseline read did not hold. An older
+ * request dropping out of the list (expiry reconcile on read) never changes this count. */
+export function newRequestIds(rows, baselineIds) {
+  if (!Array.isArray(rows) || !(baselineIds instanceof Set)) return [];
+  return rows.filter(row => object(row) && positiveId(row.id) && !baselineIds.has(row.id)).map(row => row.id);
+}
+
 /**
  * QA-live-agent-seeker-approves: a short redacted detail for a decision answer that is not the expected
  * approval. It names the HTTP status and the server's code/error and never echoes any other body field

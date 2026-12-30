@@ -19,7 +19,7 @@ export const REFERRER_COMPANY = "acme.example";
 
 type Seed = { accounts: Record<string, string> };
 
-function seededCookie(email: string): string {
+export function seededCookie(email: string): string {
   const seed = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), ".auth", "seed.json"), "utf8")) as Seed;
   const cookie = seed.accounts[email];
   if (!cookie) throw new Error(`no seeded session for ${email}; run node scripts/e2e-server.mjs start`);
