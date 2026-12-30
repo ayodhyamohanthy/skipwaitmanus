@@ -230,7 +230,7 @@ describe("goal /admin/privacy-requests (D-048-p3-admin-people)", () => {
   });
 });
 
-// PRIVACY-erasure-workflow (D-436): the completion mode, behind ERASURE_COMPLETION_ENABLED (off).
+// PRIVACY-erasure-workflow (D-436): completion is on in production (wrangler.jsonc:117 and deploy-pages.yml:183).
 describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
   const LOG_FAILED = "Identity review started\nerasure-v1:" + JSON.stringify({ v: 1, s: "dddfpppp", f: "documents_deleted", r: "storage_unconfirmed", n: 1, at: "2026-12-02T10:00:00.000Z" });
   const LOG_DONE = "erasure-v1:" + JSON.stringify({ v: 1, s: "dddddddd", n: 2, at: "2026-12-02T11:00:00.000Z" });
