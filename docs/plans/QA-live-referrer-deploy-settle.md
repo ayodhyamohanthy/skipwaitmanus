@@ -111,4 +111,19 @@ switches, environment keys, dependencies and ranking order.
 
 ## Status
 
-- QA-live-referrer-deploy-settle: todo — registered by CEO review D-283600 (30 Dec 2026).
+- QA-live-referrer-deploy-settle: done — f62688191f — Codex GPT-6 · b78a + DeepSeek · 6d27 (verification re-sync) — 2026-12-30 — branch agent/architect/qa-live-referrer-deploy-settle — PR #7065 merged as `f62688191f` (11:25Z); verified on main `bb8706e1c4`: `.github/workflows/live-qa.yml` referrer-journey job carries `actions: read`, `Wait for deploys to settle` (`id: settle`, `GH_TOKEN`), `Drive the referrer journey` guarded on `steps.settle.outputs.settled == 'true'`, `File referrer journey bugs` guarded `always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false'`, `timeout-minutes: 30`, and `scripts/liveQaWaitForDeploys.test.ts` passes 21/21; live dispatch [run 52742929677](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/52742929677) (`mode=referrer-journey`, head `bb8706e1c4`, release web/API `0fa5dc3d9b`): settle step passed (live release ready while main deploys), Drive passed 48/48 route checks across 17 steps with 0 failures, cleanup `remaining: []`, `referred: []`, artifact `live-qa-referrer-journey-0fa5dc3d9b659a5b9ae1c8ac4d52e5ecdb26bdee`; #7035 auto-closed 11:55:00Z (D-409) and #7036 closed 09:05:59Z.
+
+## Implementation read receipt — 30 Dec 2026
+
+- Main: `e0a0c2c05772f824155036d544d8f453fffa5c18`. Read `docs/BRIEF.md`, `AGENTS.md`, `COLLABORATION.md`, `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, the current decision protocol and newest decisions D-300000, D-283600, D-270000, D-250000 and D-217530, this packet and its row.
+- Prior outcome: registration PR #7050 merged as `83143ab1514f47ffdce03469345daaa6c78d2379`; its five changed files contain the decision and two task packets/rows, with no workflow implementation. No earlier implementation outcome exists for this row.
+- Goal and owned paths: make the referrer journey QA report trustworthy so genuine referral failures are found; change only `.github/workflows/live-qa.yml`, `scripts/liveQaWaitForDeploys.test.ts`, this packet and its row. QA-test-inbox-signin shares the workflow and will be preserved during integration.
+- Acceptance target: the real referrer job grants Actions read access, runs the existing settle helper before Drive, skips Drive and bug filing after an explicit settle timeout, retains genuine crash reporting, and allows 30 minutes. Tests inspect parsed YAML structure, as the current AGENTS rule requires.
+- Scope qualification: the existing D-848 helper may accept an already healthy live release while a newer deploy runs; this row reuses that policy unchanged. Container Chromium acceptance is separate from BrowserStack device proof. The sibling claim-guard fix remains separately owned.
+
+## Implementation evidence — 30 Dec 2026
+
+- Node 22 / Vitest 4.1.12: before the workflow edit, `pnpm vitest run scripts/liveQaWaitForDeploys.test.ts --maxWorkers=1` produced 6 expected failures and 15 passes. Failures identify the missing Actions permission, settle step/token/output binding, 25-minute budget, Drive guard, cancellation guard and explicit-timeout bug-filer guard.
+- After the workflow edit, the settle, QA workflow, duplicate-key, referrer journey and changed-workflow suites passed: 5 files, 90 tests, 0 failures. Workflow assertions now parse YAML through the already pinned Prettier parser and validate selected jobs/steps with Zod; comments cannot satisfy a field assertion.
+- `git diff --check`, design-token audit (781 client files), deploy-migration lint and deploy-trigger coverage passed. Initial `pnpm check` and `pnpm build` passed; current main `cd41af3608be3e1b99ee1b7c364d0e14445ff109` is integrated for the full gate.
+- No user-facing surface changed, so this workflow repair does not claim a new BrowserStack device pass. The packet-required production dispatch uses container Chromium and proves only that journey and the settle-step wiring.

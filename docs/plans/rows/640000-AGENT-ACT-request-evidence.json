@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-request-evidence",
   "branch": "agent/queue/agent-act-request-evidence",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-640000",
   "dependsOn": [],
   "epic": "ROADMAP",
