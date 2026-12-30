@@ -3,7 +3,7 @@
   "title": "The iOS real-device journey fails every completed run at the jobs-filters step ('the page could not scroll after the sheet closed, so the lock was not released'; jobs-filters.scroll_restored=no on iPhone 16 Pro Max, run 52660942991): the probe reads window.scrollY synchronously after window.scrollTo(0, 600) while html { scroll-behavior: smooth } (client/src/index.css:30) animates the scroll, and the same programmatic probe makes the open-sheet lock assertion lockedState.after > 0 vacuous because overflow: hidden does not block programmatic scroll; read the lock state directly while open and use window.scrollTo({top: 600, behavior: 'instant'}) plus the lock-release reading after close, with red-first pins, leaving product CSS untouched (D-260000, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-260000",
   "dependsOn": [],
   "epic": "ROADMAP",

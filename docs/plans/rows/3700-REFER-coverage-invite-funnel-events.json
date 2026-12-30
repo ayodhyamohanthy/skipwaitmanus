@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-coverage-invite-funnel-events",
   "branch": "agent/queue/refer-coverage-invite-funnel-events",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3500",
   "dependsOn": [],
   "epic": "ROADMAP",

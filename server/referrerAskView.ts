@@ -191,7 +191,7 @@ export function claimResponseView(result: ClaimResult) {
 }
 
 /**
- * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch starts all three step emails off.
+ * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch (FIRSTVISIT_EMAIL_STEPS_ENABLED = "true" in wrangler.jsonc:148; the local .env.example false is the rollback) enables all three step emails.
  * Only the exact value "true" enables the referred email, the DM digest and the review summary.
  */
 export function emailStepsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

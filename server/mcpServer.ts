@@ -9,7 +9,20 @@
  * - Responses are whitelisted field by field. Nothing about referrers (names, emails, ids) or
  *   other people leaves this file.
  */
-import { agentMcpRequestsResponseSchema } from "../shared/seekerAgents";
+import {
+  agentCreditsResponseSchema,
+  agentCreditsSummaryView,
+  agentJobAlertsListResponseSchema,
+  agentMcpRequestsResponseSchema,
+  agentNotificationListResponseSchema,
+  agentNotificationView,
+  agentProfileResponseSchema,
+  agentProfileResponseView,
+  agentSavedRoleView,
+  agentSavedRolesListResponseSchema,
+  type AgentCreditsSummaryInput,
+} from "../shared/seekerAgents";
+import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
 
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
@@ -26,6 +39,14 @@ export type McpDeps = {
   listAlerts: (userId: number) => Promise<Array<Record<string, unknown>>>;
   listResumes: (userId: number) => Promise<Array<Record<string, unknown>>>;
   proposeAsk: (userId: number, input: { targetRoleUrl?: unknown; attachmentIds?: unknown; message?: unknown }, grant?: { grantId: number }) => Promise<{ id: number; status: "pending"; creditCost: number; expiresAt: string }>;
+  /** D-443 (2), AGENT-MCP-read-tools: the member's own reads through the same source deps the REST grant routes use. */
+  getAllowance?: (userId: number) => Promise<{ summary: AgentCreditsSummaryInput; slots?: unknown }>;
+  getProfile?: (userId: number) => Promise<{ displayName: unknown; profile: unknown; workItems: unknown[]; setup: unknown }>;
+  listNotifications?: (userId: number) => Promise<unknown[]>;
+  listJobAlerts?: (userId: number) => Promise<unknown[]>;
+  listSavedRoles?: (userId: number) => Promise<unknown[]>;
+  /** Defaults to ALERTS_DIGEST_ENABLED when omitted. */
+  jobAlertsEnabled?: () => boolean;
 };
 
 type RpcId = string | number | null;
@@ -55,6 +76,36 @@ export const MCP_TOOLS = [
   {
     name: "list_my_resumes",
     description: "List the signed-in member's own uploaded resume documents (ids and file names only) that can be attached to a referral request. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "get_my_allowance",
+    description: "Read the member's own referral allowance: plan, monthly allowance remaining, purchased balance and open request slots. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "get_my_profile",
+    description: "Read the member's own profile, work items and setup state. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "list_my_notifications",
+    description: "List the member's own recent notifications: replies, request status changes and updates. Read-only. Never includes another person's data.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "list_my_job_alerts",
+    description: "List the member's own saved job-search alerts. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "list_my_saved_roles",
+    description: "List the member's own saved roles. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
@@ -124,6 +175,61 @@ export async function callMcpTool(name: unknown, args: unknown, ctx: McpContext,
     const rows = await deps.listResumes(ctx.userId);
     return textResult({ resumes: rows.slice(0, MAX_RESULTS).map(shapeResume) });
   }
+  if (name === "get_my_allowance") {
+    if (!deps.getAllowance) return toolError("We could not load your referral allowance. Try again in a moment.");
+    try {
+      const { summary, slots } = await deps.getAllowance(ctx.userId);
+      return textResult(agentCreditsResponseSchema.parse({ summary: agentCreditsSummaryView(summary, slots) }));
+    } catch {
+      return toolError("We could not load your referral allowance. Try again in a moment.");
+    }
+  }
+  if (name === "get_my_profile") {
+    if (!deps.getProfile) return toolError("We could not load your profile. Try again in a moment.");
+    try {
+      const mine = await deps.getProfile(ctx.userId);
+      return textResult(agentProfileResponseSchema.parse(agentProfileResponseView(mine)));
+    } catch {
+      return toolError("We could not load your profile. Try again in a moment.");
+    }
+  }
+  if (name === "list_my_notifications") {
+    if (!deps.listNotifications) return toolError("We could not load your notifications. Try again in a moment.");
+    try {
+      const rows = await deps.listNotifications(ctx.userId);
+      return textResult(agentNotificationListResponseSchema.parse({
+        notifications: rows.slice(0, MAX_RESULTS).map(agentNotificationView),
+        truncated: rows.length > MAX_RESULTS,
+      }));
+    } catch {
+      return toolError("We could not load your notifications. Try again in a moment.");
+    }
+  }
+  if (name === "list_my_job_alerts") {
+    if (!(deps.jobAlertsEnabled ? deps.jobAlertsEnabled() : ALERTS_DIGEST_ENABLED)) return toolError("Saved job searches are not available.");
+    if (!deps.listJobAlerts) return toolError("We could not load your saved job searches. Try again in a moment.");
+    try {
+      const rows = await deps.listJobAlerts(ctx.userId);
+      return textResult(agentJobAlertsListResponseSchema.parse({
+        alerts: rows.slice(0, MAX_RESULTS),
+        truncated: rows.length > MAX_RESULTS,
+      }));
+    } catch {
+      return toolError("We could not load your saved job searches. Try again in a moment.");
+    }
+  }
+  if (name === "list_my_saved_roles") {
+    if (!deps.listSavedRoles) return toolError("We could not load your saved roles. Try again in a moment.");
+    try {
+      const rows = await deps.listSavedRoles(ctx.userId);
+      return textResult(agentSavedRolesListResponseSchema.parse({
+        saved: rows.slice(0, MAX_RESULTS).map(agentSavedRoleView),
+        truncated: rows.length > MAX_RESULTS,
+      }));
+    } catch {
+      return toolError("We could not load your saved roles. Try again in a moment.");
+    }
+  }
   if (name === "propose_ask") {
     // A grant proposes under its draft scope (D-290 A5); the row carries the
     // grant so the approve path re-checks revoke, expiry, pause and limits and
@@ -151,7 +257,7 @@ export async function handleMcpMessage(message: unknown, ctx: McpContext, deps: 
   if (!hasId) return null; // notifications (e.g. notifications/initialized) get no response
   const rpcId = id as RpcId;
   if (method === "initialize") {
-    return { jsonrpc: "2.0", id: rpcId, result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "skipwait", version: "1.0.0" }, instructions: "Read your skipwait.me requests and alerts and search roles. propose_ask only creates a pending approval: the member approves it in skipwait.me, where the exact credit cost is shown, and nothing is sent or spent before that." } };
+    return { jsonrpc: "2.0", id: rpcId, result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "skipwait", version: "1.0.0" }, instructions: "Read your skipwait.me requests, alerts, allowance, profile, notifications, saved job searches and saved roles, and search roles. propose_ask only creates a pending approval: the member approves it in skipwait.me, where the exact credit cost is shown, and nothing is sent or spent before that." } };
   }
   if (method === "ping") return { jsonrpc: "2.0", id: rpcId, result: {} };
   if (method === "tools/list") return { jsonrpc: "2.0", id: rpcId, result: { tools: MCP_TOOLS } };
