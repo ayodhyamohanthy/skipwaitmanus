@@ -22,7 +22,7 @@ const identityFns = vi.hoisted(() => ({
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
 import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
-import { createDrizzleStepUpStore, createMemoryStepUpStore, isFreshStepUpProof, revokeReferrerStepUpsForSessionToken, sha256Hex, type StepUpProfile } from "./referrerStepUp";
+import { createDrizzleStepUpStore, createMemoryStepUpStore, isFreshStepUpProof, revokeReferrerStepUpsForSessionToken, sha256Hex, stepUpProofRefusal, type StepUpProfile } from "./referrerStepUp";
 import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
 import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
@@ -581,6 +581,48 @@ describe("D-057 step 6: step-up proofs belong to the current employment version"
     expect(isFreshStepUpProof(proof, { ...context, employment: employment({ employment: "gap", companyDomain: null, workEmailFingerprint: null }) })).toBe(false);
     expect(isFreshStepUpProof(proof, { ...context, employment: employment({ verifiedAt: new Date(T0 + 70_000) }) })).toBe(false);
     expect(isFreshStepUpProof(proof, { ...context, employment: null })).toBe(false);
+  });
+
+  it("names why a proof is refused, and the boolean is exactly that reason being absent", () => {
+    const otherSession = sha256Hex("workos:session_S2");
+    const cases: Array<[typeof proof | undefined, Parameters<typeof isFreshStepUpProof>[1]]> = [
+      [proof, context],
+      [proof, { ...context, employment: employment() }],
+      [proof, { ...context, employment: employment({ workEmailFingerprint: workEmailStorageKeys("new@acme.com").write }) }],
+      [proof, { ...context, employment: employment({ companyDomain: "newco.com" }) }],
+      [proof, { ...context, employment: employment({ employment: "gap", companyDomain: null, workEmailFingerprint: null }) }],
+      [proof, { ...context, employment: employment({ verifiedAt: new Date(T0 + 70_000) }) }],
+      [proof, { ...context, employment: null }],
+      [undefined, context],
+      [{ ...proof, verifiedAt: null }, context],
+      [{ ...proof, proofExpiresAt: null }, context],
+      [{ ...proof, revokedAt: new Date(T0 + 70_000), revokedReason: "logout" as const }, context],
+      [{ ...proof, purpose: "other_purpose" as unknown as typeof proof.purpose }, context],
+      [{ ...proof, userId: 2 }, context],
+      [{ ...proof, sessionKeyHash: otherSession }, context],
+      [{ ...proof, proofExpiresAt: new Date(T0 + 80_000) }, context],
+      [proof, { ...context, account: undefined }],
+      [proof, { ...context, account: { ...account, id: 2 } }],
+      [proof, { ...context, account: { ...account, suspended: true } }],
+      [proof, { ...context, account: { ...account, sessionsValidAfter: new Date(T0 + 120_000) } }],
+      [proof, { ...context, profile: { accountType: "referrer", workEmailDomain: null, workEmailVerifiedAt: new Date(T0) } }],
+      [proof, { ...context, profile: { accountType: "referrer", workEmailDomain: "other.com", workEmailVerifiedAt: new Date(T0) } }],
+      [proof, { ...context, profile: { accountType: "job_seeker", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(T0) } }],
+      [proof, { ...context, profile: { accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(T0 + 120_000) } }],
+    ];
+    // The invariant that makes this safe to keep: the boolean is the reason being absent, in every case, so a
+    // future edit that reorders one and not the other fails here rather than in production.
+    for (const [candidate, ctx] of cases) {
+      const reason = stepUpProofRefusal(candidate, ctx);
+      expect(isFreshStepUpProof(candidate, ctx), `reason: ${reason}`).toBe(reason === null);
+      if (reason !== null) expect(reason.length).toBeGreaterThan(0);
+    }
+    expect(stepUpProofRefusal(undefined, context)).toBe("no_proof");
+    expect(stepUpProofRefusal({ ...proof, revokedAt: new Date(T0 + 70_000), revokedReason: "logout" }, context)).toBe("proof_revoked");
+    expect(stepUpProofRefusal({ ...proof, sessionKeyHash: otherSession }, context)).toBe("proof_other_session");
+    expect(stepUpProofRefusal({ ...proof, proofExpiresAt: new Date(T0 + 80_000) }, context)).toBe("proof_expired");
+    expect(stepUpProofRefusal(proof, { ...context, employment: null })).toBe("employment_unreadable");
+    expect(stepUpProofRefusal(proof, context)).toBeNull();
   });
 });
 

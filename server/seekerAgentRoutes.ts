@@ -15,6 +15,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
+import type { GivingCardOwnerResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
@@ -70,6 +71,8 @@ import {
   AGENT_KEY_PATTERN,
   AGENT_KEY_PREFIX,
   AGENT_LIMIT_DEFAULTS,
+  givingCardOwnerResponseSchema,
+  givingCardWriteSchema,
   type AgentDraftView,
   type AgentEventView,
   type AgentGrantView,
@@ -236,6 +239,7 @@ import {
 import { dismissBothRolesPromptForUser, readBothRolesPrompt, type BothRolesPromptStore } from "./bothRolesPrompt";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
+import { warmOwnDomainsResponseSchema } from "../shared/warmPathDomains";
 import { myOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import { checkOpportunityAskRules, type UpdatePosterAskRulesResult } from "./opportunityAskRulesStore";
@@ -375,6 +379,7 @@ import type {
   ReferralCircleCreateResult, ReferralCircleJoinResult, ReferralCircleLeaveResult,
   ReferralCircleRevokeResult, ReferralCircleStoreError, ReferralCircleSummariesResult,
 } from "./referralCirclesStore";
+import { resolveRadarSince, seekerRadarQuerySchema, seekerRadarSchema, type SeekerRadar } from "../shared/seekerRadar";
 
 export type GrantRow = {
   id: number;
@@ -539,6 +544,15 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: { companyDomain?: unknown }) => Promise<unknown>;
     setPaused: (userId: number, alertId: number, paused: boolean) => Promise<unknown>;
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the grant owner's own composed
+   * radar (`loadSeekerRadarFromDb` in server/seekerRadarRoutes.ts), the same loader,
+   * query schema, clamp, caps and coverage rules the person's signed-in /radar home
+   * uses, always on the grant owner's user id. Optional so an older caller answers 503.
+   */
+  seekerRadar?: {
+    load: (input: { userId: number; since: string; nowMs: number }) => Promise<SeekerRadar>;
   };
   /**
    * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
@@ -896,6 +910,28 @@ export type SeekerAgentRouteDeps = {
     read: (userId: number) => Promise<WallReferrerLinkManage | null>;
     save: (userId: number, input: WallReferrerLinkUpdate) => Promise<WallReferrerLinkManage | null>;
     revoke: (userId: number) => Promise<WallReferrerLinkManage | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the grant owner's own verified employer
+   * domains through the same `loadOwnEmployerDomains` loader and `drizzleOwnEmployerStore` reads
+   * the person's `/api/account/own-employer-domains` route uses, always on the grant owner's user
+   * id. `read` answers null when the store is unavailable and `enabled` is the warm-path switch.
+   * Optional so an older caller answers 503.
+   */
+  ownEmployerDomains?: {
+    enabled: () => boolean;
+    read: (userId: number) => Promise<string[] | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
+   * counts and share URL through the same `createGivingCardStore` and `shared/givingCard.ts`
+   * contracts the person's `/api/giving-card/me` routes use, always on the grant owner's user id.
+   * `owner` and `save` answer `givingCardOwnerResponseSchema`, or null when the person's work
+   * email is not verified. Optional so an older caller answers 503.
+   */
+  givingCard?: {
+    owner: (userId: number, origin: string) => Promise<GivingCardOwnerResponse | null>;
+    save: (userId: number, settings: GivingCardSettings, origin: string) => Promise<GivingCardOwnerResponse | null>;
   };
   /**
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
@@ -2721,6 +2757,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
       return jobAlertsError(res, error, "We could not remove this alert.");
+    }
+  });
+
+  // ---- AGENT-ACT-seeker-radar (D-443 (2), D-61000): the person's own composed /radar payload ----
+  // Same loader, query schema, clamp, caps and coverage rules the signed-in /radar home uses, always
+  // on the grant owner's own user id. Any live grant may read; the audit event carries the outcome only.
+  const seekerRadarLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
+
+  app.get("/api/agent/v1/radar", seekerRadarLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.seeker_radar_read");
+    if (!grant) return;
+    const parsed = seekerRadarQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.seekerRadarQuery });
+    }
+    if (!deps.seekerRadar) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
+    }
+    const now = nowMs();
+    const since = resolveRadarSince(parsed.data.since, now);
+    try {
+      const radar = await deps.seekerRadar.load({ userId: grant.userId, since, nowMs: now });
+      const view = seekerRadarSchema.parse(radar);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
     }
   });
 
@@ -5778,6 +5845,101 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-own-employer-domains (D-443 (2), D-121000): the grant owner's own verified employer domains ----
+  // Same `loadOwnEmployerDomains` helper and `drizzleOwnEmployerStore` reads the person's
+  // GET /api/account/own-employer-domains route uses, always on the grant owner's own id; domains
+  // only, never an address. Any live grant reads; no scope is needed and there is no write path.
+  // 404 when the agent switch or the warm-path switch is off; 503 `ownEmployerDomainsUnavailable`
+  // when the dep or store is unavailable. The audit event carries only the outcome — never a domain.
+  const ownEmployerDomainsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/account/own-employer-domains", ownEmployerDomainsLimit, async (req, res) => {
+    const action = "agent.own_employer_domains_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (deps.ownEmployerDomains && !deps.ownEmployerDomains.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.ownEmployerDomains) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+    }
+    try {
+      const domains = await deps.ownEmployerDomains.read(grant.userId);
+      if (domains === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(warmOwnDomainsResponseSchema.parse({ domains }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-giving-card (D-443 (2), D-95000): the grant owner's own giving card ----
+  // Same giving-card store, verified work email check and `shared/givingCard.ts` contracts the
+  // person's `/api/giving-card/me` routes use. Any live grant reads the owner's settings, card
+  // counts and share URL; replacing the same strict four-boolean settings needs the `send`
+  // scope. Audit detail names only the outcome — never card counts, the share URL or another
+  // person's card.
+  const givingCardLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/giving-card", givingCardLimit, async (req, res) => {
+    const action = "agent.giving_card_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.givingCard) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+    }
+    try {
+      const view = await deps.givingCard.owner(grant.userId, publicOutboundOrigin(req));
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardVerifiedOnly });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(givingCardOwnerResponseSchema.parse(view));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/giving-card", givingCardLimit, async (req, res) => {
+    const action = "agent.giving_card_update";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.givingCardScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardScope });
+    }
+    const parsed = givingCardWriteSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.givingCardInvalid });
+    }
+    if (!deps.givingCard) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+    }
+    try {
+      const view = await deps.givingCard.save(grant.userId, parsed.data, publicOutboundOrigin(req));
+      if (view === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardVerifiedOnly });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(givingCardOwnerResponseSchema.parse(view));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
     }
   });
 
