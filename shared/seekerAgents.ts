@@ -365,6 +365,29 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
 /**
+ * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): what
+ * `POST /api/agent/v1/requests/<id>/extend-referred-deadline` answers. The store's own
+ * `{ extended, replayed }` only: a first extension is `{ extended: true, replayed: false }`
+ * and a repeat on the same acceptance is `{ extended: false, replayed: true }`. Never a
+ * `jobSeekerId` or a deadline timestamp.
+ */
+export const agentExtendReferredDeadlineResponseSchema = z.strictObject({
+  extended: z.boolean(),
+  replayed: z.boolean(),
+});
+export type AgentExtendReferredDeadlineResponse = z.infer<typeof agentExtendReferredDeadlineResponseSchema>;
+/**
+ * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): the 409 body for a passed deadline
+ * or a state conflict — the service's own message and its sanitized `{ status, revision }` state,
+ * never a deadline timestamp or another person's state.
+ */
+export const agentExtendReferredDeadlineConflictSchema = z.strictObject({
+  error: z.string().trim().min(1).max(500),
+  currentState: z.strictObject({ status: z.string(), revision: z.number().int() }).optional(),
+});
+export type AgentExtendReferredDeadlineConflict = z.infer<typeof agentExtendReferredDeadlineConflictSchema>;
+
+/**
  * D-443 (2), D-722 (AGENT-ACT-blocks): what the agent block routes answer. The list entry is a
  * strict whitelist (id, reason, createdAt only): the agent never learns the other account id,
  * name or email. Create reports the store's own `created` flag; remove answers `{ unblocked: true }`.
@@ -2085,6 +2108,14 @@ export const AGENT_ERROR = {
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
   paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): extending a referral deadline needs the `send` scope. */
+  extendDeadlineScope: "This agent cannot extend a referral deadline",
+  /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner has no verified work email. */
+  extendDeadlineUnverified: "Verify your work email to extend a referral deadline",
+  /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the person route's own neutral 404 sentence for a malformed, blocked, unknown or not-owned request. */
+  extendDeadlineNotAvailable: "This private request is not available",
+  /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the deadline extension is unavailable right now. */
+  extendDeadlineUnavailable: "Extending this referral deadline is unavailable right now. Try again in a moment.",
 } as const;
 
 /**

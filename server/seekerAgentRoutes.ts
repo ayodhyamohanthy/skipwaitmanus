@@ -305,6 +305,8 @@ import {
   agentReferrerReviewResponseSchema,
   agentReferrerOneClickReviewResponseSchema,
   agentReferrerDecisionConflictSchema,
+  agentExtendReferredDeadlineResponseSchema,
+  agentExtendReferredDeadlineConflictSchema,
   type AgentReferrerReviewInput,
   type AgentReferrerOneClickReviewInput,
   type AgentReferrerDecisionServiceResult,
@@ -576,6 +578,20 @@ export type SeekerAgentRouteDeps = {
     isBlocked: (userId: number, requestId: number) => Promise<boolean>;
     review: (userId: number, input: AgentReferrerReviewInput) => Promise<AgentReferrerDecisionServiceResult>;
     oneClickReview: (userId: number, input: AgentReferrerOneClickReviewInput) => Promise<AgentReferrerDecisionServiceResult>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner's own one-time
+   * extension of the Referred deadline on an accepted referral through the same
+   * `extendReferredDeadlineForUser` transaction the person's
+   * POST /api/company-referrals/:requestId/extend-referred-deadline route calls, the same
+   * verified-work-email check and the same block lookup the sibling agent routes use, always on
+   * the grant owner's own user id; the ownership proof, one-per-acceptance guard, deadline check,
+   * transition and replay rules stay single-sourced. Optional so an older caller answers 503.
+   */
+  referrerExtendDeadline?: {
+    access: (userId: number) => Promise<unknown>;
+    isBlocked: (userId: number, requestId: number) => Promise<boolean>;
+    extend: (userId: number, requestId: number, nowMs: number) => Promise<{ extended: boolean; replayed?: boolean }>;
   };
   /**
    * D-443 (2), D-627: the person's own reconfirm transaction
@@ -2976,6 +2992,78 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
       return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+    }
+  });
+
+  // ---- AGENT-ACT-extend-referred-deadline (D-443 (2), D-2600000): the grant owner's own Referred deadline extension ----
+  // The same `extendReferredDeadlineForUser` transaction, verified-work-email check and block check the
+  // person's POST /api/company-referrals/:requestId/extend-referred-deadline route calls, always on the
+  // grant owner's own user id: once per acceptance, only before the deadline, and a repeat replays the
+  // service's own `{ extended: false, replayed: true }` with no second transition. Needs the `send` scope.
+  // The audit event carries the outcome only — never company domain, seeker id, role, note or deadline value.
+  const extendDeadlineLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/requests/:requestId/extend-referred-deadline", extendDeadlineLimit, async (req, res) => {
+    const action = "agent.referrer_request_deadline_extended";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.extendDeadlineScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d{0,9}$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || requestId > 2_147_483_647) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.extendDeadlineUnavailable });
+    };
+    const dep = deps.referrerExtendDeadline;
+    if (!dep) return unavailable();
+    try {
+      const access = await dep.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.extendDeadlineUnverified });
+      }
+      if (await dep.isBlocked(grant.userId, requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+      }
+      const result = await dep.extend(grant.userId, requestId, nowMs());
+      const view = agentExtendReferredDeadlineResponseSchema.parse({ extended: result.extended === true, replayed: result.replayed === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+      }
+      const stateOf = (value: unknown) => {
+        if (typeof value !== "object" || value === null) return undefined;
+        const state = value as { status?: unknown; revision?: unknown };
+        return typeof state.status === "string" && typeof state.revision === "number" && Number.isInteger(state.revision)
+          ? { status: state.status, revision: state.revision }
+          : undefined;
+      };
+      const currentState = stateOf((error as { currentState?: unknown } | null)?.currentState);
+      if (error instanceof ReferralTransitionConflict || (typeof error === "object" && error !== null && "currentState" in error)) {
+        const body = agentExtendReferredDeadlineConflictSchema.parse({
+          error: message || "This referral request is no longer available",
+          ...(currentState ? { currentState } : {}),
+        });
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json(body);
+      }
+      return unavailable();
     }
   });
 
