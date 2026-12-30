@@ -63,3 +63,7 @@
 - Docs: `docs/AGENT_READY.md:17`; `docs/plans/STICKY-homes.md:22,49,75`; `docs/plans/rows/1023-RECORD-referrer-home.json`; `docs/decisions/D-9400.md`; `docs/decisions/D-200000.md`; `docs/decisions/D-122000.md`; `docs/plans/AGENT-ACT-impact-card.md`.
 - Tests: `server/referrerRecordRoutes.test.ts`; `server/seekerAgentImpactCard.test.ts`; `scripts/llmsTxt.test.ts:1126-1145`.
 - Live probes, 30 Dec 2026: `GET https://skipwait.me/api/health/ready` → commit `557138658fb3c0b7e0098902d6861e9af24e89ee`; the table above.
+
+## Status
+
+- AGENT-ACT-referrer-record: in progress — GPT-6 Astra · 5418 — 2026-12-30 — branch agent/queue/agent-act-referrer-record
