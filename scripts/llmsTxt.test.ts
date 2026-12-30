@@ -818,6 +818,27 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent request readiness-tag route and the truthful acting sentence in both files (D-443, D-760000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the pre-accept readiness projection (`{ tag, label }`) on a pending request the grant owner can preview through the grant surface (any live grant; the same `getPreAcceptReadiness` service and strict `preAcceptReadinessProjectionSchema` the person route uses; read-only, never a numeric score, ratios, seeker identity or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/readiness-tag"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/ats-proof`, `/requests/<id>/readiness-tag`");
+      expect(line).toContain("The request readiness-tag route covers the pre-accept readiness projection on a pending referral request the grant owner can preview");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/readiness-tag` returns the grant owner's own anonymized `{ tag, label }` projection");
+      expect(line).toContain("getPreAcceptReadiness");
+      expect(line).toContain("getUnclaimedCompanyReferralPreview");
+      expect(line).toContain("preAcceptReadinessProjectionSchema");
+      expect(line).toContain("404 when the agent switch or `TRUST_SCORING_ENABLED` is off");
+      expect(line).toContain("404 `readinessTagNotAvailable`");
+      expect(line).toContain("503 `readinessTagUnavailable` with `Retry-After`");
+      expect(line).toContain("the audit log records only the outcome, never the tag, label, score or ratio");
+    }
+  });
+
   it("documents the agent prep-note routes and the truthful acting sentence in both files (D-443, D-700000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2116,6 +2137,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request evidence route covers",
       "The referrer ATS-submit route covers",
       "The request detail route covers",
+      "The request readiness-tag route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The request prep-note route covers",

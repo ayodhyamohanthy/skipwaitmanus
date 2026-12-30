@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): truthful ATS receipt badge tests.
-// The switch stays false until ATS-CONFIRM-release; with it off nothing renders and nothing is fetched.
+// ATS_RECEIPT_PROOF_ENABLED = true (shared/atsReferralProof.ts:7; ATS-CONFIRM-release, row 0911, is done); with it off nothing renders and nothing is fetched.
 // Reported provenance renders only after actual reported submission; confirmed provenance renders only
 // from the strict digest-free status; only the seeker may upload the original .eml in memory.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
