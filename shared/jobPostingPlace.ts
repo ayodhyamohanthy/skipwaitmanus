@@ -245,6 +245,32 @@ function resolveStatedCountryCode(parts: readonly Part[]): Part[] {
   return [...parts.slice(0, -1), { kind: "country", raw: last.raw, country: code }];
 }
 
+/**
+ * SEO-job-posting-country-in-label: a board can state the country inside one comma part instead of as its own part.
+ * Two shapes carry it - "Country - City" (and the reverse, "City - Country"), and Workday's "code-Country: address"
+ * prefix. Each is read only when the token that would be the country is in the tables, so a hyphenated label whose
+ * halves are not countries still resolves nothing (D-871), and the rest of the part is kept as the board wrote it.
+ */
+function statedCountryInPart(raw: string): { country: string; rest: string | null } | null {
+  const colon = raw.indexOf(": ");
+  if (colon > 0) {
+    const head = raw.slice(0, colon).trim();
+    const token = head.slice(head.lastIndexOf("-") + 1).trim();
+    const code = COUNTRY_CODE_BY_NAME.get(foldLocation(token));
+    if (code) return { country: code, rest: raw.slice(colon + 2).trim() || null };
+  }
+  const halves = raw.split(" - ").map(half => half.trim()).filter(Boolean);
+  if (halves.length === 2) {
+    const [first, second] = halves as [string, string];
+    const firstCode = COUNTRY_CODE_BY_NAME.get(foldLocation(first)) ?? null;
+    const secondCode = COUNTRY_CODE_BY_NAME.get(foldLocation(second)) ?? null;
+    if (firstCode && !secondCode) return { country: firstCode, rest: second };
+    if (secondCode && !firstCode) return { country: secondCode, rest: first };
+    if (firstCode && secondCode) return { country: firstCode, rest: second };
+  }
+  return null;
+}
+
 function withRegions(parts: readonly Part[]): Part[] {
   const cityCountry = parts.find(part => part.kind === "city")?.country ?? null;
   return parts.map(part => {
@@ -263,7 +289,13 @@ function withRegions(parts: readonly Part[]): Part[] {
 export function postalAddress(place: string): PostalAddress | null {
   const raw = place.trim();
   if (!raw) return null;
-  const classified = raw.split(",").map(part => part.trim()).filter(Boolean).map((part, index, list) => classify(part, index, list.length));
+  const segments = raw.split(",").map(part => part.trim()).filter(Boolean).flatMap(part => {
+    const stated = statedCountryInPart(part);
+    if (!stated) return [part];
+    const name = countryName(stated.country) ?? stated.country;
+    return stated.rest ? [name, stated.rest] : [name];
+  });
+  const classified = segments.map((part, index, list) => classify(part, index, list.length));
   const parts = withRegions(resolveStatedCountryCode(classified));
   const countryPart = parts.find(part => part.kind === "country");
   const cityPart = parts.find(part => part.kind === "city");
