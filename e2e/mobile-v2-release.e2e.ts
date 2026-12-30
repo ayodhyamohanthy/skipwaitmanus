@@ -312,7 +312,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(answer.status()).toBe(200);
       z.object({ status: z.literal("approved"), vouchBasis: z.literal("known_work"), replayed: z.literal(false) }).parse(await answer.json());
       accepted = true;
-      await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
+      await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}`);
       await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
       await expect(referrerPage.getByRole("link", { name: fileName, exact: true })).toHaveAttribute("href", `/api/documents/${attachmentId}`);
       expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(200);

@@ -46,4 +46,4 @@
 
 ## Status
 
-- FIX-unit-explore-teardown-flake: registered by CEO review (D-085, D-515 stand-in) on 28 Dec 2026 on branch `docs/ceo-review-explore-warm-teardown-20261228`; row `todo`, no implementation yet.
+- FIX-unit-explore-teardown-flake: done — 9167ab157 — DeepSeek · 54b4 — 2026-12-30 — branch `agent/queue/fix-unit-explore-teardown-flake` — red-first `client/src/pages/explore.warmTeardown.test.tsx` (2 tests failed before, 2/2 pass after: a drawer chunk rejection landing after unmount is handled with no unhandled rejection; the rAF branch's inner timeout is cleared on unmount); `Explore.tsx` warm-up catches a late/aborted chunk load and clears the inner timeout; `explore.demandMount.test.tsx` 10/10 stays green; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; required CI and landing follow this pull request.

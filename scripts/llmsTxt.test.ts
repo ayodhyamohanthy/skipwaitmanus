@@ -104,6 +104,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const mcpLine = body.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+      expect(mcpLine).toBeDefined();
+      for (const tool of ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles", "propose_ask"]) {
+        expect(mcpLine).toContain(`\`${tool}\``);
+      }
+      expect(mcpLine).toContain("same data the member's own pages show");
+      expect(mcpLine).toContain("never another person's data");
+    }
     expect(text).toContain("only under that person's own live grant");
     expect(text).not.toContain("only inside that person's own signed-in account");
   });
@@ -1977,6 +1986,27 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent Skippy access route and the truthful acting sentence in both files (D-443, D-740000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading whether that person can use Skippy through the grant surface (any live grant; the same switch and allow-list verdict the account menu, `/explore` Skippy entry and `/requests` read; read-only, never session, resumes, cards or another account's verdict)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/skippie/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/skippie`, `/skippie/access`, `/skippie/turn`");
+      expect(line).toContain("The Skippy access route covers whether the grant owner can use seeker Skippy");
+      expect(line).toContain("`GET /api/agent/v1/skippie/access` returns the `{ available: boolean }` verdict");
+      expect(line).toContain("the same `SKIPPIE_SEEKER_ENABLED` and `skippieSeekerAllowed` answer the person's `GET /api/skippie/access` route");
+      expect(line).toContain("the strict `skippyAccessSchema`");
+      expect(line).toContain("`private, no-store`");
+      expect(line).toContain("read-only, no `send` scope");
+      expect(line).toContain("returns 404 when the agent switch is off");
+      expect(line).toContain("503 `skippieAccessUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never allow-list ids, user id, session or resumes");
+    }
+  });
+
   it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2092,6 +2122,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request preview route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
+      "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
