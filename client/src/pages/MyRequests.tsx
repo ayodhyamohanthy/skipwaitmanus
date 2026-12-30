@@ -103,7 +103,7 @@ function StatusHelpDisclosure({ request }: { request: ReferralRequest }) {
 }
 
 /**
- * D-438 (switch off): where a pending request stands against the answer-time clock, which starts only once verified
+ * D-438 (on: shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true): where a pending request stands against the answer-time clock, which starts only once verified
  * employees can see it. A request held for payment or waiting for the seeker's reconfirmation keeps its own
  * instruction and gets no answer-time line; one still waiting for a first employee gets the words without a number.
  */
