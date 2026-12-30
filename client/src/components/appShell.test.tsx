@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // W0 (D-048 phase 3): the app frame renders inside GoalShell - one navigation
-// (Find, My referrals, Inbox, + Referral queue for a verified referrer), the seeker
-// allowance on seeker surfaces (D-467), the account menu carried over unchanged.
+// (Find, My referrals, Inbox, + Referral queue for a verified referrer), the person's
+// allowance on every signed-in surface (D-222 over D-467), the account menu carried over unchanged.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -85,11 +85,14 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.queryByText(/0 credits/)).toBeNull();
   });
 
-  it.each(["/referrer-home", "/queue", "/referrer/impact", "/drives/new", "/verified-history"])("hides the seeker allowance on %s for every verification state", path => {
+  it.each(["/referrer-home", "/queue", "/referrer/impact", "/drives/new", "/verified-history"])("shows the allowance as plain text on %s for every verification state", path => {
     for (const referrer of ["verified", "code_required", "checking", "unverified"] as const) {
       state.path = path; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+      // D-222 over D-467: the count follows the person onto a referrer surface, as plain text.
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills.length, `${path} ${referrer}`).toBeGreaterThan(0);
+      for (const pill of pills) expect(pill.tagName, `${path} ${referrer}`).not.toBe("A");
       // One Alerts item per layout: the desktop rail and the phone bar. jsdom applies no CSS, so both
       // layouts are in the DOM and the first one is the rail.
       expect(screen.getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
@@ -97,24 +100,30 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
-  it("hides the count on referrer surfaces (D-467)", () => {
+  it("shows the count as plain text on referrer surfaces (D-222)", () => {
     state.path = "/queue"; state.referrer = "verified";
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) expect(pill.tagName).not.toBe("A");
     expect(screen.queryByRole("link", { name: /Open plan details/ })).toBeNull();
   });
 
-  it("hides the count on referrer setup routes and preserves it on a seeker route (D-467)", () => {
+  it("shows the count as plain text on referrer setup routes and keeps it a link on a seeker route (D-222)", () => {
     for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills.length, route).toBeGreaterThan(0);
+      for (const pill of pills) expect(pill.tagName, route).not.toBe("A");
       unmount();
     }
-    // And the pill still shows on a seeker route.
+    // And on a seeker route the same number is the plan link, not plain text.
     state.path = "/requests";
     render(<AppShell><p>page</p></AppShell>);
-    expect(screen.getAllByTestId("goal-credits-pill").length).toBeGreaterThan(0);
+    const seekerPills = screen.getAllByTestId("goal-credits-pill");
+    expect(seekerPills.length).toBeGreaterThan(0);
+    for (const pill of seekerPills) expect(pill.tagName).toBe("A");
   });
 
   it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", async () => {
@@ -406,31 +415,35 @@ describe("SHELL-appshell-signin-return: the signed-out Sign in keeps the current
   });
 });
 
-// D-467: allowance is a seeker-surface fact, not referrer capacity. The same
-// account keeps truthful ready/loading/error states while acting as a seeker.
-describe("D-467: the person's allowance follows the surface", () => {
+// D-222 over D-467: the allowance is the person's, not the surface's, so it shows on every
+// signed-in route and keeps truthful ready/loading/error states wherever it appears. What a
+// referrer must never see is the purchase affordance, and that is what these tests pin.
+describe("D-222: the person's allowance follows the person", () => {
   const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"];
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
-  it("on every referrer route the allowance and its purchase affordance are absent", () => {
+  it("on every referrer route the allowance shows as plain text and its purchase affordance is absent", () => {
     state.referrer = "verified";
     for (const route of REFERRER_ROUTES) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      expect(screen.queryAllByTestId("goal-credits-pill"), route).toHaveLength(0);
+      const pills = screen.queryAllByTestId("goal-credits-pill");
+      expect(pills.length, route).toBeGreaterThan(0);
+      for (const pill of pills) expect(pill.tagName, route).not.toBe("A");
       expect(screen.queryByRole("link", { name: /Open plan details/ }), route).toBeNull();
-      expect(screen.queryByText("9 referrals left"), route).toBeNull();
+      expect(screen.queryAllByText("9 referrals left", { exact: false }).length, route).toBeGreaterThan(0);
       expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
       expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
       expect(screen.getAllByRole("link", { name: "Alerts" })[0].getAttribute("href"), route).toBe("/alerts");
       unmount();
     }
   });
-  it("a pending verification does not flash the allowance on a referrer route", () => {
+  it("a pending verification shows the same allowance on a referrer route", () => {
     for (const referrer of ["checking", "unverified"] as const) {
       state.referrer = referrer; state.path = "/verify";
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
-      expect(screen.queryByText("9 referrals left")).toBeNull();
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills.length, referrer).toBeGreaterThan(0);
+      for (const pill of pills) expect(pill.tagName, referrer).not.toBe("A");
       unmount();
     }
   });
