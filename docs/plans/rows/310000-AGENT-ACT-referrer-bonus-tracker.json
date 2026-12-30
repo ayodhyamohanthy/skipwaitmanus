@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-ACT-referrer-bonus-tracker.md",
   "tier": 2,
   "lane": "agent-act-referrer-bonus-tracker",
-  "branch": "agent/queue/agent-act-referrer-bonus-tracker",
+  "branch": "agent/queue/agent-act-referrer-bonus-tracker-20261230",
   "status": "todo",
   "syncedTo": "D-310000",
   "dependsOn": [],
