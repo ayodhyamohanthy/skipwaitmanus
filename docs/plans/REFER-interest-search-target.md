@@ -1,6 +1,6 @@
 # REFER-interest-search-target: the "Open to referrals" interest composer's search input is 36 px tall on a phone
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2021.md) · `agent/queue/refer-interest-search-target` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-900000.md) · `agent/queue/refer-interest-search-target` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A verified referrer on a phone opens `/referrer-home`, sees the "People open to referrals at <Company>" cards, taps **Interested**, and picks the one role they would refer for in the "Show interest at <Company>" composer. Its "Search open roles at <Company>" field is 36 px tall — 8 px under the owner's 44x44 phone target rule — while the sibling inputs in the same flow are 48 px on a phone.
 
