@@ -375,7 +375,7 @@ describe("functions/jobs/[id]", () => {
     expect(await response.text()).toContain("Job not found");
   });
 
-  // STYLE-job-failure-page (owner, 29 Dec 2026): the branch that answers a 404 when the shell could not be read
+  // STYLE-job-failure-page (main's operator, 29 Dec 2026): the branch that answers a 404 when the shell could not be read
   // used to be a bare document - no stylesheet, no classes - so it painted as black serif text with blue
   // underlined links, the same defect reported on /explore/<slug> on 28 Dec.
   it("paints the shell-less not-found page with the product's own rules", async () => {

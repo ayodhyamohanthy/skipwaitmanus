@@ -269,6 +269,12 @@ jobs:
         # tsc needs more than the default old-space on this tree; OOM exits 1
         # with no diagnostics (verified: 8GB local run passes with zero errors).
         run: NODE_OPTIONS=--max-old-space-size=6144 pnpm check
+      # The Worker entry compiles against @cloudflare/workers-types, not the DOM and Node libs `pnpm check` loads, so
+      # src/ was never typechecked at all: four Durable Object bindings and the Container subclass sat unchecked
+      # (5 errors on 9fbd794c). tsconfig.worker.json is that missing read, and it includes src/ only, so the test
+      # files stay out of it.
+      - name: Typecheck the Worker entry
+        run: pnpm check:worker
       # scripts/design-token-audit.mjs already existed and already failed, but no
       # workflow ever ran it: design-gate.yml only invokes `impeccable detect`
       # behind `|| true`. So three off-brand hexes sat in the client surface

@@ -255,7 +255,7 @@ const JOB_PAGE_CRITICAL_CSS = [
   '.text-g-ink-2{color:var(--g-ink-2)}',
   '.list-decimal{list-style-type:decimal}',
   '.list-disc{list-style-type:disc}',
-  // STYLE-job-failure-page (owner, 29 Dec 2026): the shell-less not-found document has no shell to inherit a
+  // STYLE-job-failure-page (main's operator, 29 Dec 2026): the shell-less not-found document has no shell to inherit a
   // stylesheet from, so it needs the layout the snapshot paints with. Copied verbatim from the app stylesheet,
   // like every rule above.
   '.mx-auto{margin-inline:auto}',
@@ -388,7 +388,7 @@ function failureDocument(shell: string | null, page: FailurePage): string {
       ? html.replace(/<meta name="robots" content="[^"]*"\s*\/?>\s*/, "")
       : html.replace(/<meta name="robots" content="[^"]*"\s*\/?>/, () => `<meta name="robots" content="${page.robots}" />`);
   }
-  // STYLE-job-failure-page (owner, 29 Dec 2026): the same failure that painted /explore/<slug> as bare browser HTML
+  // STYLE-job-failure-page (main's operator, 29 Dec 2026): the same failure that painted /explore/<slug> as bare browser HTML
   // on 28 Dec - black serif text, blue underlined links - lived here too, in the branch that answers when the shell
   // could not be read. The markup carries the product's own classes and the document carries the snapshot's rules.
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${page.robots === null ? "" : `<meta name="robots" content="${page.robots}">`}<title>${page.title}</title><meta name="description" content="${page.description}"><style data-skipwait-job-critical>${JOB_PAGE_CRITICAL_CSS}</style></head><body>${page.body}</body></html>`;
