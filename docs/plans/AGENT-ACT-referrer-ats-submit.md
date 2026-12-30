@@ -65,3 +65,8 @@
 - D-443 (`docs/AGENT_READY.md`), D-178, D-141, D-179, D-553, D-019(e), D-153, D-437, D-434, D-200.
 - Sibling rows: `AGENT-ACT-ats-consent` (D-863), `AGENT-ACT-ats-proof` (1400), `AGENT-ACT-referrer-preview` (D-670000), `AGENT-ACT-request-fit-packet` (D-660000), `AGENT-ACT-request-evidence` (D-640000), `AGENT-ACT-giving-card-request` (D-675000), `AGENT-ACT-referrer-inbox` (D-680000), `AGENT-ACT-request-detail` (D-690000).
 - Feature rows: `ATS-EMPLOYER-submit` (D-179, D-553 (3b)), `ATS-EMPLOYER-ui` (1035), `ATS-EMPLOYER-release`.
+
+## Status
+
+- AGENT-ACT-referrer-ats-submit: in progress — DeepSeek · db53 — 2026-12-30 — branch agent/queue/agent-act-referrer-ats-submit
+- AGENT-ACT-referrer-ats-submit: done — fc5ddf7b7 — DeepSeek · db53 — 2026-12-30 — branch agent/queue/agent-act-referrer-ats-submit — GET /api/agent/v1/requests/:requestId/ats-submit on the same getReferrerSubmitState service, existing owning-referrer/blocked/suspended authorization and strict agentReferrerAtsSubmitResponseSchema (preview only with ready_to_send), verified work email required, any live grant read-only, neutral 404, AtsSubmitError status mapping, 503 referrerAtsSubmitUnavailable, audit agent.referrer_ats_submit_read outcome + request id only; red-first server/seekerAgentReferrerAtsSubmit.test.ts (16) + server/seekerAgentAtsConsent.test.ts + server/seekerAgentAtsProof.test.ts + server/atsEmployerRoutes.test.ts + scripts/llmsTxt.test.ts + server/seekerAgentRequestFitPacket.test.ts pass (193); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; llms.txt + llms-full.txt updated with pins; required CI and live readback pending.
