@@ -37,3 +37,7 @@ The product was never broken. The probe was, and it now measures the contract in
 ## What this does not decide
 
 The provider, the price, the migration story, the secrets, the lane's wiring, and whether it should be bought at all. Those are the owner's, and this row exists so the question reaches him with its shape attached rather than as a remembered complaint.
+
+## The placeholder does not defer the number to the merge
+
+The decisions README reads as though the id is assigned "at merge time", and `scripts/decision-id-assign.mjs` does number a pending file. But `decisionIdAssign.test.ts > origin/main carries no pending decision file` reads `origin/main`, so a pending file that lands makes main red and takes the pipeline with it, which is what #5615 and #5581 did on 26 December 2026. The number is therefore assigned **on the branch, before the merge**, and the placeholder exists only to make the file legal while it is in a branch. A documented behaviour and an enforced behaviour that disagree, with nothing checking that they agree.
