@@ -206,6 +206,9 @@ import {
   agentPersonalInviteClaimInputSchema,
   agentPersonalInviteClaimResponseSchema,
   type AgentPersonalInviteClaimReward,
+  agentAskInviteClaimBodySchema,
+  agentAskInviteClaimResponseSchema,
+  type AgentAskInviteClaimResponse,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsResponseSchema,
@@ -398,7 +401,7 @@ import { ReferralProofStoreError } from "./referralProofStore";
 import { parsePreferencesPatch } from "./accountPreferences";
 import type { AccountPreferences } from "../shared/accountPreferences";
 import type { LanguageCode } from "../shared/languages";
-import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
+import { AskInviteCapReachedError, AskInviteClaimError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -711,6 +714,15 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     create: (userId: number, requestId: number) => Promise<{ id: number; token: string; createdAt: Date; expiresAt: Date }>;
     revoke: (userId: number, requestId: number) => Promise<{ revoked: boolean; linkId: number | null }>;
+  };
+  /**
+   * D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): claiming a one-time direct referral invite
+   * link (`/r/:token`) through the same `claimAskInvite` store the person's
+   * `POST /api/ask-invites/:token/claim` route uses, always on the grant owner's user id. Optional
+   * so an older caller answers 503 until wired.
+   */
+  askInviteClaim?: {
+    claim: (userId: number, token: string) => Promise<AgentAskInviteClaimResponse>;
   };
   /**
    * D-443 (2), AGENT-ACT-referral-share-card: the person's own referral win
@@ -5253,6 +5265,58 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AskInviteNotFoundError;
       inviteTrack(grant, "agent.invite_link_revoke", denied ? "denied" : "failure", `request ${requestId}`);
       return inviteFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-ask-invite-claim (D-443 (2), D-5200000): claiming a one-time direct referral invite ----
+  // The invite link (/r/:token) the grant owner was sent, claimed through the same `claimAskInvite`
+  // store, BYOR_LINK_ENABLED gate, link state, block, verified-employer and pause/suspension rules
+  // and single D-034 delivery the person's POST /api/ask-invites/:token/claim route uses. Claiming
+  // needs the `send` scope. The token stays in the strict { token } JSON body and never enters the
+  // URL, audit event, a log or an error; the audit names only the outcome.
+  const askInviteClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/ask-invites/claim", askInviteClaimLimit, async (req, res) => {
+    const action = "agent.ask_invite_claimed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!byorLinkEnabled()) return noStore(res).status(404).json({ error: "This link is not available" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askInviteClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.askInviteClaimScope });
+    }
+    const parsed = agentAskInviteClaimBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.askInviteClaimInvalid });
+    }
+    const claimInvite = deps.askInviteClaim?.claim;
+    if (!claimInvite) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
+    }
+    try {
+      const result = await claimInvite(grant.userId, parsed.data.token);
+      const view = agentAskInviteClaimResponseSchema.parse({ outcome: result.outcome });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: view.outcome });
+      return noStore(res).json(view);
+    } catch (error) {
+      const code = error instanceof AskInviteClaimError ? error.code : error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : undefined;
+      if (code === "not_available") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: "This link is not available" });
+      }
+      if (code === "company_email_required" || code === "referrer_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: code });
+      }
+      if (code === "link_used" || code === "link_expired" || code === "link_revoked" || code === "ask_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json({ error: code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
     }
   });
 
