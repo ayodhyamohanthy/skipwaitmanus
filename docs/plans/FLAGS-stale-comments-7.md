@@ -48,3 +48,4 @@
 ## Status
 
 - FLAGS-stale-comments-7: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 30 Dec 2026, origin/main `0a3c9053de`.
+- FLAGS-stale-comments-7: in progress — DeepSeek V4.1 Flash 1214 · 3165 — 2026-12-30 — branch agent/queue/flags-stale-comments-7
