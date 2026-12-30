@@ -1275,6 +1275,33 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer save route and the truthful acting sentence in both files (D-443, D-5100000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("saving and unsaving the grant owner's own pending referral request through the grant surface (a verified work email and the `draft` scope are required; the same `saveCompanyReferralRequest` store, verified-work-email, company-employee, sandbox, block, first-look and pending-state rules the person's own `POST /api/company-referrals/<id>/save` route uses; the body is `{ saved?: boolean }` defaulting to true; the same `{ requestId, saved }` answer; never another account's saved state)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/save"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/preview`, `/requests/<id>/save`, `/requests/<id>/evidence`");
+      expect(line).toContain("The referrer save route covers saving or unsaving the grant owner's own pending referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/save`");
+      expect(line).toContain("the agent switch off returns 404");
+      expect(line).toContain("400 `referrerSaveInvalid`");
+      expect(line).toContain("403 `referrerSaveScope` without it");
+      expect(line).toContain("403 `referrerSaveUnverified` without one");
+      expect(line).toContain("neutral 404 `referrerSaveNotAvailable`");
+      expect(line).toContain("409 `referrerSaveNotAvailable`");
+      expect(line).toContain("503 `referrerSaveUnavailable`");
+      expect(line).toContain("`{ requestId, saved }`");
+      expect(line).toContain("private, no-store");
+      expect(line).toContain("upsert/delete per (requestId, referrerId) pair");
+      expect(line).toContain("audit log records only the outcome and the request id and saved flag, never the company domain, seeker, referrer identity, note or another account's row");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).not.toContain("one-click review and saving stay person-only");
+    }
+  });
+
   it("documents the agent referrer availability route and the truthful acting sentence in both files (D-443, D-1200000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1293,7 +1320,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `referrerAvailabilityUnavailable`");
       expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
       expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
-      expect(line).toContain("one-click review and saving stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
       expect(line).not.toContain("saving and availability/open stay person-only");
     }
@@ -1426,7 +1453,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
       expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
       expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
-      expect(line).toContain("one-click review and saving stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
@@ -2321,6 +2348,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer candidate search routes cover",
       "The referrer home routes cover",
       "The referrer inbox routes cover",
+      "The referrer save route covers",
       "The referrer availability route covers",
       "The referrer access routes cover",
       "The referrer private impact routes cover",
