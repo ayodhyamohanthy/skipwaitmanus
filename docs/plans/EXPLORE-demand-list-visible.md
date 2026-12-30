@@ -53,4 +53,4 @@
 
 ## Status
 
-- EXPLORE-demand-list-visible: in progress — DeepSeek · 281a — 2026-12-30 — branch agent/queue/explore-demand-list-visible
+- EXPLORE-demand-list-visible: done — 86f7e9894 — DeepSeek · 281a — 2026-12-30 — branch agent/queue/explore-demand-list-visible — demand list mounts before directoryBody and stays under a function chip (`!query.trim()` alone); red-first explore.demandPlacement.test.tsx (2 failed before, 5 pass after), explore.demandMount.test.tsx and companyDemand.test.tsx 36/36 pass, pnpm check/build, design-token-audit, migration lint and deploy triggers pass; live readback after release.
