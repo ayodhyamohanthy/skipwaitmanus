@@ -54,3 +54,4 @@
 ## Status
 
 - REFER-report-signin-gate: todo — registered by the D-20000000 CEO review (docs only); no build, and no code written.
+- REFER-report-signin-gate: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-report-signin-gate
