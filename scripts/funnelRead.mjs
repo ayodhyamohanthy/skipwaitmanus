@@ -25,20 +25,35 @@ import { pathToFileURL } from "node:url";
 const DOMAIN_FLOOR = 3;
 const WINDOW_DAYS = 7;
 
-/** Who an account is, from the account itself. Order matters: reviewer identities live on our domain. */
+/**
+ * Who an account is, from the account itself, compared as the exact domain rather than with a LIKE
+ * pattern: `_` is a single-character wildcard in LIKE, and `'%@skipwait.me'` needs "@skipwait"
+ * immediately before the domain, so it does not match "@reviewer.skipwait.me" - which is exactly the
+ * mistake this file made on its first run and printed as "external".
+ */
+const DOMAIN = "SUBSTRING_INDEX(u.email, '@', -1)";
+
+/** Our own addresses. A reviewer identity sits on a subdomain of ours, so it is named separately. */
+export const OUR_DOMAINS = ["skipwait.me", "reviewer.skipwait.me", "mail.instinct.com", "instinct.com"];
+
+/**
+ * The owner's own addresses on a public mail domain, by local part only. An "external" account is
+ * external to the product, not necessarily a stranger, so the read separates the two - and it counts
+ * them rather than naming them, because a local part is an identity.
+ */
+export const OWNER_LOCAL_PARTS = ["ayodhyarammohanthy"];
+
 export const CLASS_OF = `CASE
-    WHEN u.email LIKE '%@reviewer.skipwait.me' THEN 'reviewer-identity'
-    WHEN u.email LIKE '%@skipwait.me' THEN 'our-domain'
-    WHEN u.email LIKE '%@mail.instinct.com' OR u.email LIKE '%@instinct.com' THEN 'instinct-agent'
     WHEN u.email IS NULL OR u.email = '' THEN 'no-email'
+    WHEN ${DOMAIN} = 'reviewer.skipwait.me' THEN 'reviewer-identity'
+    WHEN ${DOMAIN} = 'skipwait.me' THEN 'our-domain'
+    WHEN ${DOMAIN} IN ('mail.instinct.com', 'instinct.com') THEN 'instinct-agent'
     ELSE 'external'
   END`;
 
 /** The same classification, as a predicate for "a person who is not us". */
 export const EXTERNAL = `(u.email IS NOT NULL AND u.email <> ''
-    AND u.email NOT LIKE '%@skipwait.me'
-    AND u.email NOT LIKE '%@mail.instinct.com'
-    AND u.email NOT LIKE '%@instinct.com')`;
+    AND ${DOMAIN} NOT IN ('skipwait.me', 'reviewer.skipwait.me', 'mail.instinct.com', 'instinct.com'))`;
 
 /** Every transition a referrer (never the seeker) made, with its first timestamp. */
 const REFERRER_ACTION = `SELECT e.referralRequestId AS requestId, MIN(e.createdAt) AS firstAt
@@ -114,6 +129,26 @@ const FUNNEL = [
     FROM referralRequestPasses GROUP BY k, code ORDER BY k, code`],
   ["declines.by_rule", `SELECT COALESCE(CAST(declineRuleIndex AS CHAR), '(none)') AS k, COUNT(*) AS n
     FROM referralRequests WHERE status = 'declined' GROUP BY k ORDER BY n DESC, k`],
+  // FUNNEL-external-is-whose (30 Dec 2026): "external" means external to the product, which is not the
+  // same as a stranger. Counts only: distinct accounts, and how many of the requests came from the
+  // owner's own addresses on a public mail domain.
+  ["external.whose", `SELECT
+      COUNT(*) AS requests,
+      COUNT(DISTINCT SUBSTRING_INDEX(u.email, '@', 1)) AS distinct_accounts,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS owner_requests,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) NOT IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS other_requests
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}`],
+  // FUNNEL-transitions-exceed-population (30 Dec 2026): 425 step_back transitions against 762 requests
+  // is more transitions than the population can hold if each request steps back once. This says which:
+  // transitions per action, the distinct requests they touch, and the most any one request carries.
+  ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
+      COUNT(DISTINCT referralRequestId) AS requests,
+      ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
+    FROM referralTransitionEvents GROUP BY k ORDER BY transitions DESC, k`],
+  ["transitions.max_per_request", `SELECT action AS k, MAX(n) AS most_on_one_request
+    FROM (SELECT referralRequestId, action, COUNT(*) AS n FROM referralTransitionEvents GROUP BY referralRequestId, action) t
+    GROUP BY k ORDER BY most_on_one_request DESC, k`],
 ];
 /**
  * RADANCY-empty-parse (30 Dec 2026): did the empty-parse bug already delete a board's postings?
@@ -221,9 +256,12 @@ export async function main() {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${Object.keys(REQUIRED_COLUMNS).map(() => "?").join(",")})`,
       Object.keys(REQUIRED_COLUMNS),
     );
-    const have = new Set(columns.map(row => `${row.t}.${row.c}`));
+    // Compared case-insensitively: information_schema returns table names lowercased on this server,
+    // and a case-sensitive compare reported five of six tables "missing" on the first run while the
+    // statements against them ran fine. A guard that cries wolf is a guard nobody reads.
+    const have = new Set(columns.map(row => `${String(row.t).toLowerCase()}.${String(row.c).toLowerCase()}`));
     for (const [table, wanted] of Object.entries(REQUIRED_COLUMNS)) {
-      const missing = wanted.filter(column => !have.has(`${table}.${column}`));
+      const missing = wanted.filter(column => !have.has(`${table.toLowerCase()}.${column.toLowerCase()}`));
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
