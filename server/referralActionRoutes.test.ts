@@ -155,3 +155,68 @@ describe("part B is switched off (D-038-reconcile R-2)", () => {
     expect(res.body).toEqual(OFF);
   });
 });
+
+/*
+ * BUG-7035 (live-QA issue #7035, run 52661076420): the referrer journey's Step back answered the
+ * masked database error "Something went wrong on our side. Please try again in a moment." while the
+ * API container rolled, so the accepted request never reopened. A connection lost or a deadlock at
+ * that window rolled the transaction back whole; one bounded retry re-runs the same step-back and
+ * the ask reopens instead of failing the referrer's action.
+ */
+describe("step-back survives one transient database blip (BUG-7035, #7035)", () => {
+  const originalTransaction = store.db.transaction;
+  afterEach(() => { store.db.transaction = originalTransaction; });
+  const droppedConnection = () => new Error("Failed query: update `referralRequests` set `status` = ?\nparams: pending", { cause: Object.assign(new Error("Connection lost: The server closed the connection."), { code: "PROTOCOL_CONNECTION_LOST", errno: 2013 }) });
+  const deadlock = () => new Error("Failed query: update `referralRequests` set `status` = ?\nparams: pending", { cause: Object.assign(new Error("Deadlock found when trying to get lock; try restarting transaction"), { code: "ER_LOCK_DEADLOCK", errno: 1213 }) });
+  /** Fails the first `failures.length` transaction attempts; returns how many attempts were made. */
+  function failTransactions(failures: readonly Error[]) {
+    let attempts = 0;
+    store.db.transaction = async run => {
+      attempts += 1;
+      const failure = failures[attempts - 1];
+      if (failure) throw failure;
+      return originalTransaction(run);
+    };
+    return () => attempts;
+  }
+
+  it("retries the step-back transaction once after the connection drops and reopens the ask", async () => {
+    acceptedSeed();
+    const attempts = failTransactions([droppedConnection()]);
+    const res = await post(actionApp(), "step-back", REFERRER);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ steppedBack: true, reason: "stepped_back" });
+    expect(attempts()).toBe(2);
+    expect(ask()?.status).toBe("pending");
+    expect(ask()?.referrerId).toBeNull();
+  });
+
+  it("retries once after an InnoDB deadlock too", async () => {
+    acceptedSeed();
+    const attempts = failTransactions([deadlock()]);
+    const res = await post(actionApp(), "step-back", REFERRER);
+    expect(res.status).toBe(200);
+    expect(attempts()).toBe(2);
+    expect(ask()?.status).toBe("pending");
+    expect(ask()?.referrerId).toBeNull();
+  });
+
+  it("does not retry a second time when the blip repeats, and leaks no SQL", async () => {
+    acceptedSeed();
+    const attempts = failTransactions([deadlock(), deadlock()]);
+    const res = await post(actionApp(), "step-back", REFERRER);
+    expect(attempts()).toBe(2);
+    expect(res.body.error).toBe("Something went wrong on our side. Please try again in a moment.");
+    expect(ask()?.status).toBe("approved");
+    expect(ask()?.referrerId).toBe(REFERRER);
+  });
+
+  it("does not retry a failure that is not a transient database error", async () => {
+    acceptedSeed();
+    const attempts = failTransactions([new Error("boom")]);
+    const res = await post(actionApp(), "step-back", REFERRER);
+    expect(attempts()).toBe(1);
+    expect(res.status).not.toBe(200);
+    expect(ask()?.status).toBe("approved");
+  });
+});
