@@ -487,7 +487,9 @@ export async function readCombinedAggregates(snapshot: JobExplorerSnapshot, stat
   // literal narrows to the keys the literal names.
   const of = (kind: string): Array<Record<string, unknown>> =>
     parsed.filter(row => row.kind === kind).map(row => Object.assign({}, payloadOf(row), { count: row.n }));
-  const summary = of("summary");
+  // The summary row carries its counters inside the payload and nothing else: attaching the branch's own
+  // row count here would add a key the separate summary row does not have.
+  const summary = parsed.filter(row => row.kind === "summary").map(row => payloadOf(row));
   if (summary.length !== 1) throw new Error("Invalid job search total");
   const locations = of("locations").map(row => ({ locations: row.locations, workMode: row.workMode, count: row.count }));
   const companies = of("companies")
