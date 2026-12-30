@@ -60,6 +60,7 @@ import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { createVouchEvidenceStore } from "./vouchEvidenceStore";
 import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
+import { getVouchEvidence } from "./vouchEvidenceService";
 import { createVerifiedHistoryStore } from "./verifiedHistoryRoutes";
 import { createGivingCardStore } from "./givingCardRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
@@ -481,6 +482,14 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
   // instance spends the same budget. Admit and call stay on this one instance, which mints and
   // redeems its own one-shot capability. Construction reads nothing.
   const reasonsCoachService = createReasonsCoachService({ database: async () => (await getDb()) as unknown as CoachDatabase | null });
+  // D-443 (2), AGENT-ACT-request-evidence (D-640000): the same R2/Forge/db private-storage byte reader the
+  // person's evidence route uses (server/_core/index.ts) and resumeAutofill resolves below, so a pending
+  // evidence brief triggers generation from the same storage as the person route.
+  const resolvedStorageGetBytes = r2Configured()
+    ? r2StorageGetBytes
+    : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
+      ? forgeStorageGetBytes
+      : dbStorageGetBytes;
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -600,11 +609,7 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * Storage byte reads follow the same selection as server/_core/index.ts.
      */
     resumeAutofill: (userId, attachmentId) => runResumeAutofill(userId, attachmentId, {
-      storageGetBytes: r2Configured()
-        ? r2StorageGetBytes
-        : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
-          ? forgeStorageGetBytes
-          : dbStorageGetBytes,
+      storageGetBytes: resolvedStorageGetBytes,
     }),
     /**
      * D-178.read: the same rows the seeker's /requests page lists, scoped to the
@@ -1130,6 +1135,10 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         const store = await requireVouchStore();
         await store.removeVerifiedEmployer({ userId, employerId });
       },
+      // D-443 (2), AGENT-ACT-request-evidence (D-640000): the same `getVouchEvidence` service the person's
+      // GET /api/company-referrals/:requestId/evidence route reads, always on the grant owner's own id;
+      // the existing claimed-detail / unclaimed-preview loaders decide whether the grant owner may see it.
+      evidence: async (userId, requestId) => getVouchEvidence(userId, requestId, { storageGetBytes: resolvedStorageGetBytes }),
     },
     /**
      * D-443 (2), AGENT-ACT-verified-history: the person's own verified work history
