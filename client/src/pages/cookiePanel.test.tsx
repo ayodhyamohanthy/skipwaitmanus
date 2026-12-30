@@ -35,6 +35,21 @@ describe("Cookies & analytics panel", () => {
     expect(readCookieConsent()).toBe("essential");
     expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "denied" });
   });
+  // ONE-TAP-cookie-first (30 Dec 2026): the prompt re-arms on skipwait:cookie-consent-change, so every surface that
+  // stores the choice must emit it. The banner does; this proves the Settings > Privacy panel does too, because a
+  // visitor who answers there instead of on the notice must not be left with a prompt that never starts.
+  it("emits the consent-change event the One Tap prompt re-arms on", () => {
+    const seen: string[] = [];
+    const listener = (event: Event) => { seen.push(event.type); };
+    window.addEventListener("skipwait:cookie-consent-change", listener);
+    try {
+      renderPanel();
+      fireEvent.click(screen.getByRole("switch", { name: "Product analytics" }));
+    } finally {
+      window.removeEventListener("skipwait:cookie-consent-change", listener);
+    }
+    expect(seen).toEqual(["skipwait:cookie-consent-change"]);
+  });
   it("reflects a choice already made on the banner", () => {
     window.localStorage.setItem("skipwait:cookie-consent", "all");
     renderPanel();
