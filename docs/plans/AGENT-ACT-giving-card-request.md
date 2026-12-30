@@ -1,6 +1,6 @@
 # AGENT-ACT-giving-card-request: an agent cannot read the giving card beside the accepted referrer (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-660000.md) · `agent/queue/agent-act-giving-card-request` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-675000.md) · `agent/queue/agent-act-giving-card-request` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** on `/conversation` the signed-in seeker sees the referrer's opt-in giving card beside `Your referrer <name>`: `GivingCardBesideName` (`client/src/components/giving-card/GivingCardPublic.tsx:65-67`) reads `GET /api/giving-card/request/:requestId` (`server/givingCardRoutes.ts:410-425`) and shows `{ card: { counts: { referred, interviews, hired }, asOf } }` (each count `{ total, verified, reported }`; `shared/givingCard.ts:40-69`). An assistant acting for that seeker under their own live grant has no way to read it: the grant surface answers 404.
 
