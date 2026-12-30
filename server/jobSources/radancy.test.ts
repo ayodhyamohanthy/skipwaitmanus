@@ -135,6 +135,28 @@ describe("the reader takes pages and stops on evidence", () => {
     expect(result.ok && result.etag).toBe("page:2");
   });
 
+  // JOBS-empty-vs-total (owner, 30 Dec 2026): a reader that stopped partway says so, and every return carries the
+  // board's own count, because that count is what lets the publisher refuse an empty parse against a live board.
+  it("says it did not read the whole board when it stops, and carries the board's own total", async () => {
+    const { fetchImpl } = io({
+      [`https://${FORD}/robots.txt`]: ROBOTS,
+      [`https://${FORD}/en/search-jobs`]: page1,
+      [`https://${FORD}/en/search-jobs?p=2`]: page2,
+    });
+    const budgeted = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl, pageBudget: 1 });
+    expect(budgeted.ok && budgeted.whole).toBe(false);
+    expect(budgeted.ok && budgeted.total).toBe(3);
+  });
+
+  it("reports zero rows and the board's own total when the first page parses nothing", async () => {
+    const empty = searchPage([], 585, 39);
+    const { fetchImpl } = io({ [`https://${FORD}/robots.txt`]: ROBOTS, [`https://${FORD}/en/search-jobs`]: empty });
+    const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl });
+    expect(result.ok && result.jobs).toEqual([]);
+    expect(result.ok && result.total).toBe(585);
+    expect(result.ok && result.whole).toBe(false);
+  });
+
   it("refuses an unadmitted host before any request", async () => {
     const { fetchImpl, calls } = io({});
     expect(await fetchRadancyJobBoard({ provider: "radancy", boardToken: "careers.example.com" }, { fetchImpl }))

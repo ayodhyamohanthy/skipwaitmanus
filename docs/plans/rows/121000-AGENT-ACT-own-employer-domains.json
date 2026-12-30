@@ -1,0 +1,26 @@
+{
+  "id": "AGENT-ACT-own-employer-domains",
+  "title": "An agent acting for a signed-in person cannot read the person's own verified employer domains: GET /api/account/own-employer-domains (used by /warm-paths and WarmConnectionsCheck to leave the person's own employer out of warm matches) has no /api/agent/v1 route while /api/agent/v1/profile returns only one raw profile-row workEmailDomain, never the canonical person's verified normalized domain list (D-121000, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-own-employer-domains.md",
+  "tier": 2,
+  "lane": "agent-act-own-employer-domains",
+  "branch": "agent/queue/agent-act-own-employer-domains",
+  "status": "done",
+  "syncedTo": "D-121000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/warmPathDomains.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentOwnEmployerDomains.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-own-employer-domains.md",
+    "docs/plans/rows/121000-AGENT-ACT-own-employer-domains.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — a person's action with no agent path, D-443), 30 Dec 2026, origin/main 31133ec6bb, live API 5d2525f44f. Evidence (code read + live probes): the live /warm-paths page (200) reads GET /api/account/own-employer-domains once (shared/warmPathDomains.ts:4-11 WARM_OWN_DOMAINS_PATH and warmOwnDomainsResponseSchema { domains: string[] }, domains only never an address; warmPathsData.ts:8,20-21,48; GoalWarmPaths.tsx:203-216 passes ownEmployerDomains into matchWarmConnections for linkedin/college/past_employer; WarmConnectionsCheck.tsx:8,31-33,85-88 same read before warmFirstMatchesForCompany) to get every verified work-email domain of the signed-in canonical person and exclude their own employer(s). Server route: server/warmPathDomains.ts:16-26 ownEmployerDomainsOf keeps verified rows only, normalizes, dedupes, sorts; :28-55 route private no-store, 404 when WARM_PATH_FINDER_ENABLED=false, 401 'Sign in to continue', 503 when store missing, 500 on failure, store drizzleOwnEmployerStore(db) personUserIds + verifiedWorkEmails (every linked login of the canonical person); registered server/_core/index.ts:184,372; WARM_PATH_FINDER_ENABLED=true shared/clientRouteFlags.ts:5. Grant surface: server/seekerAgentRoutes.ts has 0 occurrences of own-employer-domains/ownEmployerDomains/ownEmployerGuard and no /api/agent/v1/account/own-employer-domains; /api/agent/v1/profile (:4394-4409) returns { displayName, profile, workItems, setup } where profile is the raw profiles row from getMyProfile (db.ts:658-667) — at most one profile-row workEmailDomain/workEmailVerifiedAt (possibly unverified/stale), never the canonical-person verified multi-login list. Live probes 30 Dec 2026: GET /api/account/own-employer-domains 401 'Sign in to continue'; GET /api/agent/v1/account/own-employer-domains 404; GET /api/agent/v1/me 401 'This agent key is not valid' (control); /warm-paths 200 'Warm paths — skipwait.me'; health ready commit 5d2525f44f. Tests: server/warmPathDomains.test.ts covers ownEmployerDomainsOf and person route only; no agent test names this route. Not covered: AGENT-ACT-profile (1191 done) built profile/work-items not this read; WARM-ui (158, D-475), WARM-path-finder (159 released), WARM-paths-inline-targets (9966, D-9966) are the person route/page; llms.txt names no own-employer-domains route; no open PR claims it. Fix: factor a shared loader in server/warmPathDomains.ts (ownEmployerDomainsOf + store reads), expose ownEmployerDomains dep in server/seekerAgentDeps.ts, add GET /api/agent/v1/account/own-employer-domains in server/seekerAgentRoutes.ts (enabled off 404, warm switch off 404, agentGuard, 30/min limiter, any live grant no scope, owner only, strict warmOwnDomainsResponseSchema, no-store, 503 ownEmployerDomainsUnavailable, audit outcome only never a domain), AGENT_ERROR sentence, red-first server/seekerAgentOwnEmployerDomains.test.ts incl. unverified/other-person exclusion and normalization, llms.txt + llms-full.txt + llmsTxt.test.ts pins; no schema/migration/switch/person-route/warm-UI change. Packet docs/plans/AGENT-ACT-own-employer-domains.md."
+}

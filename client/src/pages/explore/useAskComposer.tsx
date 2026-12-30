@@ -208,7 +208,7 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; rulesPost?: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
@@ -217,6 +217,10 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
   if (input.sandbox) {
     return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
+  // RULES-post-release-truth (D-517 (4)): a rules post stays with its poster alone; a pass closes it.
+  if (input.rulesPost) {
+    return `The employee who posted this role sees your referral request and decides it alone, because the post has rules. It stays open until they answer it or you withdraw it; withdrawing before they pick it up or pass returns it to your balance, ${CREDIT_ENDED_CAVEAT}. If they pass, the request closes with the line they give and does not open to other verified referrers at the company.${follow}`;
   }
   if (input.fastTrack) {
     return noExpiry
@@ -278,6 +282,8 @@ export type AskComposer = {
   /** D-132 item 3: set only when the target is a COVERED company and the wallet is short - the primary action becomes the top-up. Uncovered asks wait for free and never swap. */
   topUp: { shortfall: number; href: string } | null;
   onTopUp(event?: React.MouseEvent): void;
+  /** P0 zero-balance: the server's own quote says this wallet cannot cover the price (shortfall 1). The cost block names it and offers the way to get a referral; Send is unchanged (D-176: the server decides at commit). */
+  creditGap: { shortfall: number; href: string } | null;
   context: string | null;
   sendLabel: string;
   sendBusyLabel: string;
@@ -715,8 +721,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, discoverySelection, directoryCompany, isAskPage]);
 
-  // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
-  // makes no request and changes no check until the release row flips it. On a
+  // D-094 item 2 (D-264 (2), packet §4.2–4.4): JOB_LINK_PREFILL_ENABLED is on
+  // (jobLinkPrefill.ts), so this asks the preview route; false is the one-line rollback. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
@@ -1080,6 +1086,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
       // sheet then says "referral request" rather than inventing one.
       const sentRoleTitle = jobSelection?.title ?? "";
+      const sentRulesPost = Boolean(postRulesVersion);
       setDiscoveryPick(null);
       setPostSelection(null);
       setPostRuleAnswers([]);
@@ -1089,7 +1096,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, rulesPost: sentRulesPost, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,
@@ -1280,6 +1287,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
     costQuote: quote,
     topUp,
+    // P0 zero-balance: the quote answered, and its own shortfall says this wallet has nothing to spend. A
+    // price with no way to get the referral is a dead end, so the cost block offers the same destination the
+    // retired top-up used. Send stays (D-176): the server still decides the charge at commit.
+    creditGap: quote && quote.shortfall > 0 ? { shortfall: quote.shortfall, href: resolvedTopUpHref } : null,
     onTopUp: (event?: React.MouseEvent) => { void onTopUp(event); },
     context,
     sendLabel: isSignedIn ? "Send referral request" : "Sign in and send",
@@ -1293,7 +1304,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
     chooseCompany: unreadableLink ? chooseCompany : null,
-    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
+    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : isSignedIn ? null : missing),
     creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
     onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,

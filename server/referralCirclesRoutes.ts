@@ -92,7 +92,7 @@ export function createReferralCirclesFeatureGate(enabled: () => boolean = () => 
   };
 }
 
-/** Production gate for the shared switch (REFERRAL_CIRCLES_ENABLED=false). */
+/** Production gate for the shared switch (REFERRAL_CIRCLES_ENABLED=true in shared/clientRouteFlags.ts; false is the one-line rollback). */
 export const referralCirclesFeatureGateMiddleware: RequestHandler = createReferralCirclesFeatureGate();
 
 function circleIdParam(raw: unknown): number | undefined {

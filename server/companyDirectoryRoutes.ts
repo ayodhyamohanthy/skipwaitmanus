@@ -409,7 +409,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   });
 
   // D-086 demand list (switch only): its own /api/company-demand prefix, so no
-  // slug can shadow it. Both switches start false.
+  // slug can shadow it. Both switches are on (shared/companyDemand.ts:17,19).
   registerCompanyDemandRoutes(app, {
     resolveIdentity: deps.resolveIdentity,
     recordActivity: deps.recordActivity,

@@ -5,7 +5,7 @@
 // 24-hour encrypted envelope, every deletion step is confirmed before any completion notice is dispatched,
 // dispatch is checkpointed before network I/O, and an ambiguous outcome becomes `uncertain` and is
 // reconciled (never blindly resent). The frozen erasure-v1 `resolution` log mirrors the receipt positions
-// for the admin page. ERASURE_COMPLETION_ENABLED stays false in shared/privacyErasure.ts.
+// for the admin page. ERASURE_COMPLETION_ENABLED is "true" in wrangler.jsonc (overriding the shared/privacyErasure.ts runtimeFlag default false); false is the one-line rollback.
 import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
 import { canonicalPeople, privacyRequests, users, verifiedLoginAliases } from "../drizzle/schema";

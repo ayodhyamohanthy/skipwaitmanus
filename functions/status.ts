@@ -89,7 +89,7 @@ export async function readProbeStatus(fetcher: Fetcher | undefined, origin: stri
  * links the rest of the site carries, and the service list as the page's one block.
  */
 const STATUS_CSS = `
-:root{--ink:#111111;--ink-2:#4b4b4b;--ink-3:#7a7a7a;--hairline:#e6e6e6;--canvas:#ffffff;--surface:#fafafa}
+:root{--ink:#111111;--ink-2:#4b4b4b;--ink-3:#6b6b73;--hairline:#e6e6e6;--canvas:#ffffff;--surface:#fafafa}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--canvas);color:var(--ink)}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}

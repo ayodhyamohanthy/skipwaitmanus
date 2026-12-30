@@ -81,7 +81,7 @@ export function createRequestShareFeatureGate(enabled: () => boolean = () => REQ
   };
 }
 
-/** Production gate for the shared switch (REQUEST_SHARING_ENABLED=false). */
+/** Production gate for the shared switch (REQUEST_SHARING_ENABLED=true in shared/requestSharing.ts; false is the one-line rollback). */
 export const requestShareFeatureGateMiddleware: RequestHandler = createRequestShareFeatureGate();
 
 export function registerRequestShareRoutes(app: Express, deps: RequestShareRouteDeps): void {

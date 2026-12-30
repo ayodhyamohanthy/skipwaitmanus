@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+/**
+ * FUNNEL-read (30 Dec 2026): who makes the referral requests, and where an ask dies.
+ *
+ * Read-only by construction, not by convention:
+ *   - the statements below are the only statements this file can send. There is no argument, no
+ *     environment value and no dispatch input that becomes SQL;
+ *   - every statement is asserted to start with SELECT (or WITH) before it is sent, so a future
+ *     edit that pastes a write in here fails before it reaches the server;
+ *   - they run inside `START TRANSACTION READ ONLY`, so the server itself refuses a write even if
+ *     one got past the two guards above.
+ *
+ * The output is counts and classifications only. No email address, no name and no per-account row
+ * ever reaches the log: classification happens in SQL, and a domain is printed only when it carries
+ * at least DOMAIN_FLOOR accounts, so a single account cannot be read out of a domain count.
+ *
+ * It is meant to be run twice - once before a change and once after - so every line is a stable
+ * `key value` pair and the blocks are printed in a fixed order. Run it with:
+ *   DATABASE_URL=... node scripts/funnelRead.mjs
+ * or dispatch `.github/workflows/db-read.yml`.
+ */
+import { pathToFileURL } from "node:url";
+
+/** A domain needs at least this many accounts before its count is printed. */
+const DOMAIN_FLOOR = 3;
+const WINDOW_DAYS = 7;
+
+/**
+ * Who an account is, from the account itself, compared as the exact domain rather than with a LIKE
+ * pattern: `_` is a single-character wildcard in LIKE, and `'%@skipwait.me'` needs "@skipwait"
+ * immediately before the domain, so it does not match "@reviewer.skipwait.me" - which is exactly the
+ * mistake this file made on its first run and printed as "external".
+ */
+const DOMAIN = "SUBSTRING_INDEX(u.email, '@', -1)";
+
+/** Our own addresses. A reviewer identity sits on a subdomain of ours, so it is named separately. */
+export const OUR_DOMAINS = ["skipwait.me", "reviewer.skipwait.me", "mail.instinct.com", "instinct.com"];
+
+/**
+ * The owner's own addresses on a public mail domain, by local part only. An "external" account is
+ * external to the product, not necessarily a stranger, so the read separates the two - and it counts
+ * them rather than naming them, because a local part is an identity.
+ */
+export const OWNER_LOCAL_PARTS = ["ayodhyarammohanthy"];
+
+export const CLASS_OF = `CASE
+    WHEN u.email IS NULL OR u.email = '' THEN 'no-email'
+    WHEN ${DOMAIN} = 'reviewer.skipwait.me' THEN 'reviewer-identity'
+    WHEN ${DOMAIN} = 'skipwait.me' THEN 'our-domain'
+    WHEN ${DOMAIN} IN ('mail.instinct.com', 'instinct.com') THEN 'instinct-agent'
+    ELSE 'external'
+  END`;
+
+/** The same classification, as a predicate for "a person who is not us". */
+export const EXTERNAL = `(u.email IS NOT NULL AND u.email <> ''
+    AND ${DOMAIN} NOT IN ('skipwait.me', 'reviewer.skipwait.me', 'mail.instinct.com', 'instinct.com'))`;
+
+/** Every transition a referrer (never the seeker) made, with its first timestamp. */
+const REFERRER_ACTION = `SELECT e.referralRequestId AS requestId, MIN(e.createdAt) AS firstAt
+    FROM referralTransitionEvents e
+    JOIN referralRequests r2 ON r2.id = e.referralRequestId
+    WHERE e.actorUserId <> r2.jobSeekerId
+    GROUP BY e.referralRequestId`;
+
+export const REQUIRED_COLUMNS = {
+  referralRequests: ["id", "jobSeekerId", "referrerId", "status", "createdAt", "coverageVisibleAt", "declineRuleIndex"],
+  referralTransitionEvents: ["referralRequestId", "actorUserId", "action", "createdAt"],
+  referralRequestPasses: ["referralRequestId", "reason", "reasonCode", "createdAt"],
+  users: ["id", "email", "loginMethod", "createdAt"],
+  companyJobSources: ["id", "companyId", "provider", "boardToken", "status", "etag", "lastCount", "consecutiveNotFound", "lastFetchedAt", "lastFailure"],
+  catalogJobs: ["id", "companyId", "sourceId", "closedAt", "lastSeenAt"],
+};
+
+/** [label, statement]. Order is the printed order. */
+const FUNNEL = [
+  ["requests.total", `SELECT COUNT(*) AS n, MIN(createdAt) AS first, MAX(createdAt) AS last FROM referralRequests`],
+  ["requests.by_status", `SELECT status AS k, COUNT(*) AS n FROM referralRequests GROUP BY status ORDER BY status`],
+  ["requests.by_class", `SELECT ${CLASS_OF} AS k, COUNT(*) AS n
+    FROM referralRequests r LEFT JOIN users u ON u.id = r.jobSeekerId
+    GROUP BY k ORDER BY k`],
+  ["requests.by_class.window", `SELECT ${CLASS_OF} AS k, COUNT(*) AS n
+    FROM referralRequests r LEFT JOIN users u ON u.id = r.jobSeekerId
+    WHERE r.createdAt >= NOW() - INTERVAL ${WINDOW_DAYS} DAY
+    GROUP BY k ORDER BY k`],
+  ["requests.by_login_method", `SELECT COALESCE(u.loginMethod, '(none)') AS k, COUNT(*) AS n
+    FROM referralRequests r LEFT JOIN users u ON u.id = r.jobSeekerId
+    GROUP BY k ORDER BY n DESC, k`],
+  ["requests.external_domains", `SELECT SUBSTRING_INDEX(u.email, '@', -1) AS k, COUNT(*) AS n
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}
+    GROUP BY k ORDER BY n DESC, k`],
+  ["external.reach", `SELECT
+      COUNT(*) AS requests,
+      SUM(CASE WHEN r.referrerId IS NOT NULL THEN 1 ELSE 0 END) AS assigned_referrer,
+      SUM(CASE WHEN r.coverageVisibleAt IS NOT NULL THEN 1 ELSE 0 END) AS became_visible_to_referrers,
+      SUM(CASE WHEN t.firstAt IS NOT NULL THEN 1 ELSE 0 END) AS a_referrer_acted
+    FROM referralRequests r
+    LEFT JOIN users u ON u.id = r.jobSeekerId
+    LEFT JOIN (${REFERRER_ACTION}) t ON t.requestId = r.id
+    WHERE ${EXTERNAL}`],
+  ["external.time_to_first_referrer_action", `SELECT
+      COUNT(*) AS requests,
+      ROUND(AVG(TIMESTAMPDIFF(HOUR, r.createdAt, t.firstAt)), 1) AS avg_hours,
+      SUM(CASE WHEN TIMESTAMPDIFF(HOUR, r.createdAt, t.firstAt) <= 24 THEN 1 ELSE 0 END) AS within_24h,
+      SUM(CASE WHEN TIMESTAMPDIFF(HOUR, r.createdAt, t.firstAt) <= 72 THEN 1 ELSE 0 END) AS within_72h
+    FROM referralRequests r
+    JOIN users u ON u.id = r.jobSeekerId
+    JOIN (${REFERRER_ACTION}) t ON t.requestId = r.id
+    WHERE ${EXTERNAL}`],
+  ["external.status_split", `SELECT r.status AS k, COUNT(*) AS n
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}
+    GROUP BY k ORDER BY n DESC, k`],
+  ["withdraw.by_class", `SELECT ${CLASS_OF} AS k, COUNT(*) AS withdrawn,
+      ROUND(AVG(TIMESTAMPDIFF(HOUR, r.createdAt, w.at)), 1) AS avg_hours_to_withdraw,
+      SUM(CASE WHEN TIMESTAMPDIFF(HOUR, r.createdAt, w.at) <= 24 THEN 1 ELSE 0 END) AS within_24h,
+      SUM(CASE WHEN TIMESTAMPDIFF(HOUR, r.createdAt, w.at) <= 72 THEN 1 ELSE 0 END) AS within_72h,
+      SUM(CASE WHEN t.firstAt IS NOT NULL AND t.firstAt <= w.at THEN 1 ELSE 0 END) AS referrer_acted_before_withdraw
+    FROM referralRequests r
+    LEFT JOIN users u ON u.id = r.jobSeekerId
+    JOIN (SELECT referralRequestId AS requestId, MIN(createdAt) AS at FROM referralTransitionEvents
+          WHERE action = 'withdraw' GROUP BY referralRequestId) w ON w.requestId = r.id
+    LEFT JOIN (${REFERRER_ACTION}) t ON t.requestId = r.id
+    GROUP BY k ORDER BY k`],
+  ["transitions.by_action", `SELECT action AS k, COUNT(*) AS n,
+      SUM(CASE WHEN referenceId IS NOT NULL THEN 1 ELSE 0 END) AS with_reference
+    FROM referralTransitionEvents GROUP BY k ORDER BY n DESC, k`],
+  ["passes.by_reason", `SELECT reason AS k, COALESCE(reasonCode, '(none)') AS code, COUNT(*) AS n
+    FROM referralRequestPasses GROUP BY k, code ORDER BY k, code`],
+  ["declines.by_rule", `SELECT COALESCE(CAST(declineRuleIndex AS CHAR), '(none)') AS k, COUNT(*) AS n
+    FROM referralRequests WHERE status = 'declined' GROUP BY k ORDER BY n DESC, k`],
+  // FUNNEL-external-is-whose (30 Dec 2026): "external" means external to the product, which is not the
+  // same as a stranger. Counts only: distinct accounts, and how many of the requests came from the
+  // owner's own addresses on a public mail domain.
+  ["external.whose", `SELECT
+      COUNT(*) AS requests,
+      COUNT(DISTINCT SUBSTRING_INDEX(u.email, '@', 1)) AS distinct_accounts,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS owner_requests,
+      SUM(CASE WHEN SUBSTRING_INDEX(u.email, '@', 1) NOT IN (${OWNER_LOCAL_PARTS.map(part => `'${part}'`).join(",")}) THEN 1 ELSE 0 END) AS other_requests
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}`],
+  // FUNNEL-transitions-exceed-population (30 Dec 2026): 425 step_back transitions against 762 requests
+  // is more transitions than the population can hold if each request steps back once. This says which:
+  // transitions per action, the distinct requests they touch, and the most any one request carries.
+  // FUNNEL-external-accounts (30 Dec 2026): how the external accounts were created. A QA persona and a
+  // stranger look identical by local part; they do not look identical by sign-up route and date.
+  ["external.account_origin", `SELECT COALESCE(u.loginMethod, '(none)') AS k,
+      COUNT(DISTINCT u.id) AS accounts,
+      COUNT(*) AS requests,
+      MIN(u.createdAt) AS first_account_created,
+      MAX(u.createdAt) AS last_account_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL}
+    GROUP BY k ORDER BY requests DESC, k`],
+  // FUNNEL-status-without-transition (30 Dec 2026): three of the fourteen external asks read approved or
+  // intro_made with no referrer transition behind them. Two explanations, and the row says which: a status
+  // set at insert (updatedAt equal to createdAt, i.e. seeded) or a route that writes status without
+  // recording a transition. If it is the second, every funnel number computed from the transition log is
+  // a partial history and the log itself is the bug.
+  ["external.status_provenance", `SELECT r.status AS k, COUNT(*) AS requests,
+      SUM(CASE WHEN t.n IS NULL THEN 1 ELSE 0 END) AS no_transition_at_all,
+      SUM(CASE WHEN r.updatedAt = r.createdAt THEN 1 ELSE 0 END) AS never_updated_after_insert,
+      SUM(CASE WHEN r.updatedAt > r.createdAt THEN 1 ELSE 0 END) AS updated_after_insert
+    FROM referralRequests r
+    JOIN users u ON u.id = r.jobSeekerId
+    LEFT JOIN (SELECT referralRequestId, COUNT(*) AS n FROM referralTransitionEvents GROUP BY referralRequestId) t
+      ON t.referralRequestId = r.id
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
+  // FUNNEL-transition-table-start (30 Dec 2026): drizzle/0058_referral_transition_cas.sql, which creates the
+  // transition table, landed 2026-09-18T15:20Z. A status written before that date cannot have a transition row
+  // and is not evidence of a bypass; a status written after it and still missing its transition is. This splits
+  // the two, because the difference decides whether there is a bug to fix or a caveat to carry.
+  ["external.status_timeline", `SELECT CONCAT(r.status, '/', CASE
+        WHEN r.createdAt < '2026-09-18 15:20:12' THEN 'before_transition_table'
+        ELSE 'after_transition_table' END) AS k,
+      COUNT(*) AS n, MIN(r.createdAt) AS first_created, MAX(r.createdAt) AS last_created
+    FROM referralRequests r JOIN users u ON u.id = r.jobSeekerId
+    WHERE ${EXTERNAL} AND r.status IN ('approved', 'intro_made', 'closed')
+    GROUP BY k ORDER BY k`],
+  ["transitions.per_request", `SELECT action AS k, COUNT(*) AS transitions,
+      COUNT(DISTINCT referralRequestId) AS requests,
+      ROUND(COUNT(*) / COUNT(DISTINCT referralRequestId), 2) AS per_request
+    FROM referralTransitionEvents GROUP BY k ORDER BY transitions DESC, k`],
+  ["transitions.max_per_request", `SELECT action AS k, MAX(n) AS most_on_one_request
+    FROM (SELECT referralRequestId, action, COUNT(*) AS n FROM referralTransitionEvents GROUP BY referralRequestId, action) t
+    GROUP BY k ORDER BY most_on_one_request DESC, k`],
+];
+/**
+ * RADANCY-empty-parse (30 Dec 2026): did the empty-parse bug already delete a board's postings?
+ *
+ * A radancy reader that parses zero rows from a page reporting 585 returns success with an empty list,
+ * publishes it as a whole-board read, and closes every posting that board had. These two statements say
+ * whether that has already happened to Intuit. Read-only like everything else here.
+ *
+ * How to read them: an `etag` of `page:<n>` with n past 39, or a non-zero `closed` with `last_closed` at
+ * or near the source's last sync, means the empty parse already closed that board's postings. A non-zero
+ * `open_now` means the postings survived and the zero is a serving filter instead.
+ */
+const RADANCY_EMPTY_PARSE = [
+  ["radancy.source_row", `SELECT id, companyId, provider, boardToken, status, etag, lastCount,
+      consecutiveNotFound, lastFetchedAt, updatedAt, lastFailure
+    FROM companyJobSources
+    WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com'`],
+  ["radancy.postings", `SELECT COUNT(*) AS postings,
+      SUM(closedAt IS NULL) AS open_now,
+      SUM(closedAt IS NOT NULL) AS closed,
+      MIN(closedAt) AS first_closed,
+      MAX(closedAt) AS last_closed,
+      MAX(lastSeenAt) AS last_seen
+    FROM catalogJobs
+    WHERE sourceId = (SELECT id FROM companyJobSources
+      WHERE provider = 'radancy' AND boardToken = 'jobs.intuit.com')`],
+];
+
+/** Every group runs on every dispatch. There is no way to ask for one, so nothing selects a statement. */
+export const GROUPS = [
+  { name: "funnel", statements: FUNNEL },
+  { name: "radancy-empty-parse", statements: RADANCY_EMPTY_PARSE },
+];
+
+/** The flat list, for the guards that assert what may be sent. */
+export const STATEMENTS = GROUPS.flatMap(group => group.statements);
+
+export function assertReadOnly(sql) {
+  const head = sql.trim().slice(0, 12).toUpperCase();
+  if (!head.startsWith("SELECT") && !head.startsWith("WITH")) {
+    throw new Error("funnelRead: refusing a statement that is not a SELECT");
+  }
+}
+
+function line(key, value) {
+  console.log(`${key} ${value}`);
+}
+
+/**
+ * Where to connect. Either a whole DATABASE_URL, or the pieces the repo already keeps for its own DB
+ * workflows (a repository variable for host/user/name/port and a secret for the password). The
+ * password is never printed and never becomes SQL.
+ */
+export function connectionOptions(env = process.env) {
+  if (env.DATABASE_URL) {
+    // Parsed here rather than handed to the driver as a string, so the SSL rule is explicit: Azure
+    // MySQL forces TLS, and a URL parameter is not something this file will trust to set it.
+    const parsed = new URL(env.DATABASE_URL);
+    return {
+      host: parsed.hostname,
+      port: parsed.port ? Number(parsed.port) : 3306,
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, "") || undefined,
+      ssl: /\.azure\.com$/.test(parsed.hostname) ? { rejectUnauthorized: true } : undefined,
+      multipleStatements: false,
+      connectTimeout: 10000,
+    };
+  }
+  const { DB_HOST: host, DB_USER: user, DB_PASSWORD: password, DB_NAME: database, DB_PORT: port } = env;
+  if (!host || !user || !password) {
+    throw new Error("funnelRead: set DATABASE_URL, or DB_HOST, DB_USER and DB_PASSWORD");
+  }
+  return {
+    host,
+    port: Number(port || 3306),
+    user,
+    password,
+    database: database || undefined,
+    ssl: /\.azure\.com$/.test(host) ? { rejectUnauthorized: true } : undefined,
+    multipleStatements: false,
+    connectTimeout: 10000,
+  };
+}
+
+export async function main() {
+  // Imported here, not at the top, so the statement list can be read and tested without a driver.
+  const { default: mysql } = await import("mysql2/promise");
+  const connection = await mysql.createConnection(connectionOptions());
+  try {
+    // Read-only at the server, not by promise: any write inside this transaction is refused.
+    await connection.query("START TRANSACTION READ ONLY");
+    const [meta] = await connection.query("SELECT DATABASE() AS db, NOW() AS now, VERSION() AS version, @@hostname AS host");
+    console.log("== funnel-read ==");
+    line("run.host", meta[0].host);
+    line("run.database", meta[0].db);
+    line("run.at", new Date(meta[0].now).toISOString());
+    line("run.window.days", WINDOW_DAYS);
+    line("run.readonly", "true");
+    line("run.domain_floor", DOMAIN_FLOOR);
+
+    // Schema guard: a rename must fail loudly here rather than print a quiet zero.
+    const [columns] = await connection.query(
+      `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${Object.keys(REQUIRED_COLUMNS).map(() => "?").join(",")})`,
+      Object.keys(REQUIRED_COLUMNS),
+    );
+    // Compared case-insensitively: information_schema returns table names lowercased on this server,
+    // and a case-sensitive compare reported five of six tables "missing" on the first run while the
+    // statements against them ran fine. A guard that cries wolf is a guard nobody reads.
+    const have = new Set(columns.map(row => `${String(row.t).toLowerCase()}.${String(row.c).toLowerCase()}`));
+    for (const [table, wanted] of Object.entries(REQUIRED_COLUMNS)) {
+      const missing = wanted.filter(column => !have.has(`${table.toLowerCase()}.${column.toLowerCase()}`));
+      line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
+    }
+
+    for (const group of GROUPS) {
+      console.log(`== group ${group.name} ==`);
+      for (const [label, sql] of group.statements) {
+      assertReadOnly(sql);
+      const [rows] = await connection.query(sql);
+      if (!rows.length) {
+        line(label, "(no rows)");
+        continue;
+      }
+      const scalar = rows.length === 1 && !("k" in rows[0]);
+      if (scalar) {
+        for (const [key, value] of Object.entries(rows[0])) {
+          line(`${label}.${key}`, value === null ? "(null)" : value);
+        }
+        continue;
+      }
+      for (const row of rows) {
+        const { k, ...rest } = row;
+        const label2 = label === "requests.external_domains" && Number(rest.n) < DOMAIN_FLOOR ? "(below floor)" : k;
+        const values = Object.entries(rest).map(([key, value]) => `${key}=${value === null ? "(null)" : value}`).join(" ");
+        line(`${label}.${label2}`, values);
+      }
+      }
+    }
+
+    await connection.query("ROLLBACK");
+  } finally {
+    await connection.end();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error(`funnelRead: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

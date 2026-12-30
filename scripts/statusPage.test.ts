@@ -77,4 +77,23 @@ describe("public /status probes", () => {
     expect(html).toContain('<nav aria-label="Breadcrumb" class="breadcrumb"><a href="/">Home</a>');
     expect(html).toMatch(/<footer class="site-footer">.*<a href="\/status">Status<\/a>/);
   });
+
+  it("keeps the status page's muted ink at or above the 4.5:1 contrast bar", () => {
+    const html = renderStatusHtml({ checkedAt: "2026-12-29T12:00:00.000Z", services: [], incidents: [] }, Date.parse("2026-12-29T12:00:00.000Z"));
+    const ink3 = /--ink-3:(#[0-9a-fA-F]{6})\b/.exec(html)?.[1];
+    expect(ink3, "the page defines --ink-3").toBeTruthy();
+    const luminance = (hex: string) => {
+      const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
+      const [r, g, b] = channels.map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (foreground: string, background: string) => {
+      const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+      return (lighter! + 0.05) / (darker! + 0.05);
+    };
+    expect(contrast(ink3!, "#ffffff"), `${ink3} on #ffffff`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ink3!, "#fafafa"), `${ink3} on #fafafa`).toBeGreaterThanOrEqual(4.5);
+    expect(html).toMatch(/\.eyebrow\{[^}]*color:var\(--ink-3\)/);
+    expect(html).toMatch(/thead th\{[^}]*color:var\(--ink-3\)/);
+  });
 });

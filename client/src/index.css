@@ -34,7 +34,9 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-button, a { touch-action: manipulation; }
+/* MOBILE-touch-action-controls (D-80000; docs/MOBILE-PWA-STANDARD.md item 9): every control row turns off
+   double-tap zoom on the same set the no-select rule names; pinch-zoom for reading stays available. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { touch-action: manipulation; }
 /* MOBILE-no-select-callout (D-41000; docs/MOBILE-PWA-STANDARD.md item 16): controls and rows give no
    text selection or long-press callout on a phone; inputs, editable text and prose stay selectable. */
 button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -521,7 +523,7 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
   .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
 }
 
-/* Referrer impact card (slice C, flag off). Structure follows the approved
+/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:126). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
 .sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }

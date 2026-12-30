@@ -55,6 +55,8 @@ const detailRowSchema = z.object({
   rules: opportunityAskRulesSchema.nullish(),
   ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
   rulesStillMatch: z.boolean().optional(),
+  /** RULES-post-release-truth (D-517 (4), D-71000): input only; the view exposes a boolean, never the rules text. */
+  askRulesVersion: z.string().nullish(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -84,6 +86,9 @@ export type ClaimedAskDetailView = {
   rules?: OpportunityAskRules | null;
   ruleAnswers?: OpportunityAskRuleAnswers | null;
   rulesStillMatch?: boolean;
+  /** RULES-post-release-truth (D-517 (4), D-71000): present and true only on an accepted rules request, so the
+   * accepted referrer's step-back copy says it closes with its poster alone. Never the rules text. */
+  rulesPost?: boolean;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -109,6 +114,9 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
     attachments: data.attachments.map(attachment => (accepted ? toOpenAskAttachment(attachment, linked) : toLockedAskAttachment(attachment))),
   };
   if (accepted) view.candidateName = data.candidateName ?? null;
+  // RULES-post-release-truth (D-517 (4), D-71000): an accepted rules request tells the accepted referrer the
+  // request stays with its poster alone; only a boolean rides along, never the rules text or its version.
+  if (accepted && typeof data.askRulesVersion === "string" && data.askRulesVersion.trim().length > 0) view.rulesPost = true;
   // D-038-A / D-4700: the 48-hour decision deadline belongs to the referrer's own pending claim or allocation only;
   // an accepted request carries no decision deadline, and an absent value is omitted rather than invented.
   if (!accepted && data.status === "pending" && data.decisionDueAt) view.decisionDueAt = data.decisionDueAt;

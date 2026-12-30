@@ -3,7 +3,7 @@
   "title": "An agent acting for an approved employer cannot read an unlocked talent profile: /employer/talent's 'View profile' (GoalEmployerTalent.tsx:244, openProfile :161-171) fetches GET /api/employer/talent/:displayRef (server/employerRoutes.ts:164-172 -> resolveEmployerTalentRef + getUnlockedProfile server/db.ts:8562, returning the consented headline/location/skills/experience/expertise snapshot plus unlockedAt/expiresAt, no name or contact field, spending nothing), but the grant surface has only the anonymized list GET /api/agent/v1/employer/talent (server/seekerAgentRoutes.ts:6903; rows displayRef, headline, location, skills, isUnlocked — shared/seekerAgents.ts:980-989) and no detail route (GET /api/agent/v1/employer/talent/<ref> answers 404 live), the person's GET answers 401 'Sign in to use the employer tools' for a grant bearer, and llms.txt:67 and AGENT-ACT-employer-tools.md:149-162 name the six person-only employer actions without naming the unlocked-profile read — add GET /api/agent/v1/employer/talent/:displayRef (any live grant, approved-employer check, same resolveEmployerTalentRef + getUnlockedProfile store and strict snapshot schema, 404 unknown ref, 402 not unlocked, 403 non-employer, 503 unavailable, outcome-only audit), document it in llms.txt and llms-full.txt with pins, with red-first tests (D-85000, D-443, D-178, D-141, D-1078, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-85000",
   "dependsOn": [],
   "epic": "ROADMAP",

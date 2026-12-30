@@ -8,13 +8,15 @@ import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
-import { jobFunctionSchema } from "./jobFunctions";
+import { jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
+import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
   verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
@@ -445,6 +447,99 @@ export const agentTalentHideRemoveResultSchema = z.strictObject({
   removed: z.literal(true),
 });
 export type AgentTalentHideRemoveResultView = z.infer<typeof agentTalentHideRemoveResultSchema>;
+
+/**
+ * D-443 (2), D-1953 (AGENT-ACT-talent-consent): the grant owner's own employer talent-discovery
+ * consent and access history through the same server/db.ts store the person's tRPC
+ * `talentConsent` procedures call. The state is the store's own preview fields plus `active`,
+ * `selectedFields`, `history` rows (fields parsed, dates ISO) and the hide list; access history is
+ * the person's own unlock rows. Grant, revoke and revoke-employer need the `send` scope; reads need
+ * no scope. The response never carries another person's rows, a policy text body or a field value
+ * beyond the stored field names.
+ */
+export const AGENT_TALENT_CONSENT_UNAVAILABLE = "Your talent-discovery consent is unavailable right now. Try again in a moment.";
+const agentTalentFieldSchema = z.enum(["headline", "location", "skills", "experience", "expertise"]);
+
+export const agentTalentConsentHistoryRowSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  policyVersion: z.string().min(1).max(32),
+  disclosedFields: z.array(agentTalentFieldSchema),
+  source: z.string().min(1).max(80),
+  grantedAt: z.iso.datetime().nullable(),
+  revokedAt: z.iso.datetime().nullable(),
+  revocationReason: z.string().max(255).nullable(),
+});
+export type AgentTalentConsentHistoryRow = z.infer<typeof agentTalentConsentHistoryRowSchema>;
+
+export const agentTalentConsentStateSchema = z.strictObject({
+  policyVersion: z.string().min(1).max(32),
+  availableFields: z.array(agentTalentFieldSchema),
+  audience: z.string().min(1).max(160),
+  purpose: z.string().min(1).max(255),
+  retentionDays: z.number().int().positive(),
+  contactFlow: z.string().min(1).max(255),
+  paidUnlockInvolved: z.boolean(),
+  unlockCreditCost: z.number().int().nonnegative(),
+  unlockDays: z.number().int().positive(),
+  active: z.boolean(),
+  selectedFields: z.array(agentTalentFieldSchema),
+  history: z.array(agentTalentConsentHistoryRowSchema),
+  hides: z.array(agentTalentHideSchema),
+});
+export type AgentTalentConsentStateView = z.infer<typeof agentTalentConsentStateSchema>;
+
+export const agentTalentAccessHistoryRowSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  employerUserId: z.number().int().positive().max(2_147_483_647),
+  employerCompanyName: z.string().min(1).max(160),
+  consentPolicyVersion: z.string().min(1).max(32),
+  disclosedFields: z.array(agentTalentFieldSchema),
+  unlockedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  revokedAt: z.iso.datetime().nullable(),
+  revocationReason: z.string().max(255).nullable(),
+});
+export type AgentTalentAccessHistoryRow = z.infer<typeof agentTalentAccessHistoryRowSchema>;
+
+export const agentTalentAccessHistorySchema = z.strictObject({
+  history: z.array(agentTalentAccessHistoryRowSchema),
+});
+export type AgentTalentAccessHistoryView = z.infer<typeof agentTalentAccessHistorySchema>;
+
+export const agentTalentConsentGrantSchema = z.strictObject({
+  policyVersion: z.string().max(32),
+  disclosedFields: z.array(agentTalentFieldSchema).min(1),
+});
+export type AgentTalentConsentGrantInput = z.infer<typeof agentTalentConsentGrantSchema>;
+
+export const agentTalentConsentRevokeSchema = z.strictObject({
+  reason: z.string().max(255).optional(),
+});
+export type AgentTalentConsentRevokeInput = z.infer<typeof agentTalentConsentRevokeSchema>;
+
+export const agentTalentConsentRevokeEmployerSchema = z.strictObject({
+  employerUserId: z.number().int().positive(),
+});
+export type AgentTalentConsentRevokeEmployerInput = z.infer<typeof agentTalentConsentRevokeEmployerSchema>;
+
+export const agentTalentConsentGrantResultSchema = z.strictObject({
+  consent: z.strictObject({
+    active: z.literal(true),
+    consentId: z.number().int().positive().max(2_147_483_647),
+    disclosedFields: z.array(agentTalentFieldSchema),
+  }),
+});
+export type AgentTalentConsentGrantResultView = z.infer<typeof agentTalentConsentGrantResultSchema>;
+
+export const agentTalentConsentRevokeResultSchema = z.strictObject({
+  active: z.literal(false),
+});
+export type AgentTalentConsentRevokeResultView = z.infer<typeof agentTalentConsentRevokeResultSchema>;
+
+export const agentTalentConsentRevokeEmployerResultSchema = z.strictObject({
+  revoked: z.literal(true),
+});
+export type AgentTalentConsentRevokeEmployerResultView = z.infer<typeof agentTalentConsentRevokeEmployerResultSchema>;
 
 /**
  * D-443 (2), D-734 (AGENT-ACT-company-alerts): the grant owner's own watched-company alerts,
@@ -989,6 +1084,26 @@ export const agentEmployerTalentResponseSchema = z.strictObject({ talent: z.arra
 export type AgentEmployerTalentResponse = z.infer<typeof agentEmployerTalentResponseSchema>;
 
 /**
+ * D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the grant owner's own unlocked talent
+ * profile as the agent route returns it — the same consented snapshot the person's
+ * `GET /api/employer/talent/:displayRef` route answers: the five disclosed fields, each present only
+ * when the seeker chose to disclose it, plus the unlock's `unlockedAt` and `expiresAt`. Never a
+ * name, email, contact, displayRef or seeker user id.
+ */
+export const agentEmployerTalentProfileSchema = z.strictObject({
+  headline: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  skills: z.array(z.string()).optional(),
+  experience: z.string().nullable().optional(),
+  expertise: z.array(z.string()).optional(),
+  unlockedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type AgentEmployerTalentProfile = z.infer<typeof agentEmployerTalentProfileSchema>;
+export const agentEmployerTalentProfileResponseSchema = z.strictObject({ profile: agentEmployerTalentProfileSchema });
+export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTalentProfileResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
  * returns them — the same rows the person's `GET /api/employer/opportunities` answers (dates ISO
  * strings), never another owner's rows.
@@ -1154,6 +1269,14 @@ export type AgentSupplyRewardsResponse = z.infer<typeof agentSupplyRewardsRespon
 export const agentVerifiedHistoryResponseSchema = z.strictObject({ history: verifiedHistoryMeSchema });
 export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryResponseSchema>;
 export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
+
+/**
+ * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
+ * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
+ * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
+ * routes parse with them and never copy their fields.
+ */
+export { givingCardOwnerResponseSchema, givingCardWriteSchema };
 
 /**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
@@ -1367,10 +1490,30 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
+  referralLinkScope: "This agent cannot change your referral link",
+  /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
+  referralLinkInvalid: "Check your referral link settings and try again",
+  /** D-443 (2), AGENT-ACT-referral-link: the referral-link store is unavailable right now. */
+  referralLinkUnavailable: "Your referral link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
+  ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
+  opportunityWallScope: "This agent cannot change your openings",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
+  opportunityWallVerifiedOnly: "Verify your work email before sharing or managing openings",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the body or opening id is not the strict opening shape. */
+  opportunityWallInvalid: "Check the opening details and try again",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): a foreign or missing opening id answers this 404; ids stay unenumerable. */
+  opportunityWallNotFound: "This opening is not available",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the openings store is unavailable right now. */
+  opportunityWallUnavailable: "Your openings are unavailable right now",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
   talentHidesScope: "This agent cannot manage your hidden companies",
+  /** D-443 (2), AGENT-ACT-talent-consent: opting in, opting out or revoking an employer needs the `send` scope. */
+  talentConsentScope: "This agent cannot change your talent-discovery consent",
   /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
@@ -1403,6 +1546,8 @@ export const AGENT_ERROR = {
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
   smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-49000: the person's shaped pitch-card profile read is unavailable. */
+  pitchCardUnavailable: "Your pitch-card details are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
   reasonsCoachScope: "This agent cannot use the reasons coach",
   /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
@@ -1411,6 +1556,10 @@ export const AGENT_ERROR = {
   askDraftScope: "This agent cannot change your saved draft",
   /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
   askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the composed radar read is unavailable right now. */
+  seekerRadarUnavailable: "Your radar is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): only an optional `since` date inside the past 30 days is accepted. */
+  seekerRadarQuery: "Use only a since date in the past 30 days.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -1457,12 +1606,20 @@ export const AGENT_ERROR = {
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): sending one Open to referrals referrer interest needs the `send` scope. */
+  openReferralsReferrerScope: "This agent cannot send Open to referrals interests",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): the referrer open-referrals service is unavailable right now. */
+  openReferralsReferrerUnavailable: "We could not load open referrals. Try again.",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): changing the person's "Let verified employees find me" visibility needs the `send` scope. */
   referrerSearchVisibilityScope: "This agent cannot change who can find you",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the same idempotency key was already used for different visibility settings. */
   referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
   referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): changing the person's referral settings (capacity, areas, levels, visibility, notifications, paused) needs the `send` scope. */
+  referrerPreferencesScope: "This agent cannot change your referral settings",
+  /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the referral-settings store is unavailable right now. */
+  referrerPreferencesUnavailable: "We could not load your referrer settings right now. Try again in a moment.",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
   /** D-443 (2), D-981 (AGENT-ACT-feedback): sending the person's own product feedback needs the `send` scope. */
@@ -1491,8 +1648,26 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): changing the person's giving-card settings needs the `send` scope. */
+  givingCardScope: "This agent cannot change your giving card",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the body is not the strict four-boolean giving-card settings shape. */
+  givingCardInvalid: "Choose whether and where to show your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the person has no verified work email, so there is no giving card to manage. */
+  givingCardVerifiedOnly: "Verify your company email to share your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
+  givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the person has no verified work email, so there is no referral record to read. */
+  referrerRecordUnverified: "Verify your work email to see your referral record",
+  /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
+  referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
+  referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
+  referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
+  referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1555,6 +1730,10 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 404 sentence for an unknown or foreign talent ref. */
+  talentProfileNotFound: "Talent profile not found",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 402 sentence when no active consented unlock exists. */
+  talentProfileLocked: "Unlock this profile with credits before viewing it",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): posting the grant owner's own urgent role needs the `send` scope. */
   employerPostScope: "Posting a role needs the send scope.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the role body is not the strict four-field shape. */
@@ -1646,3 +1825,165 @@ export const agentAssistantRevokedResponseSchema = z.strictObject({
   id: z.number().int().positive(),
 });
 export type AgentAssistantRevokedResponse = z.infer<typeof agentAssistantRevokedResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referral-link: the grant owner's own personal referral link as the agent
+ * route answers it — the same link fields (`linkCode`, `vanityAlias`, `companyDomain`, `isActive`)
+ * and the computed `url`, `vanityUrl`, `suggestedBioCopy` and `screenName` the person's own
+ * `GET /api/referrer-fast-track/me` route returns. `screenName` is present only while
+ * `REQUEST_INBOX_LINK_ENABLED` is on, as on the person route.
+ */
+export const agentReferralLinkSchema = z.strictObject({
+  linkCode: z.string().min(1),
+  vanityAlias: z.string().min(1),
+  companyDomain: z.string().min(1),
+  isActive: z.boolean(),
+  url: z.string().min(1),
+  vanityUrl: z.string().min(1),
+  suggestedBioCopy: z.string().min(1),
+  screenName: z.string().nullable().optional(),
+});
+export type AgentReferralLink = z.infer<typeof agentReferralLinkSchema>;
+export const agentReferralLinkResponseSchema = z.strictObject({ link: agentReferralLinkSchema });
+export type AgentReferralLinkResponse = z.infer<typeof agentReferralLinkResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own screen-name answer (`{ screenName, renamed }`). */
+export const agentReferralLinkScreenNameResponseSchema = z.strictObject({
+  screenName: z.string().nullable(),
+  renamed: z.boolean(),
+});
+export type AgentReferralLinkScreenNameResponse = z.infer<typeof agentReferralLinkScreenNameResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own pause answer. */
+export const agentReferralLinkPauseResponseSchema = z.strictObject({ deactivated: z.boolean() });
+export type AgentReferralLinkPauseResponse = z.infer<typeof agentReferralLinkPauseResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own resume answer. */
+export const agentReferralLinkResumeResponseSchema = z.strictObject({
+  resumed: z.boolean(),
+  isActive: z.boolean(),
+});
+export type AgentReferralLinkResumeResponse = z.infer<typeof agentReferralLinkResumeResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for sharing the
+ * person's own role on the Opportunity Wall — only the fields their `/post-opportunity` form
+ * sends. `rules` is raw here so the shared `checkOpportunityAskRules` keeps its own message
+ * and rule index; `showPosterFirstName` accepts only literal true (anything else stays anonymous).
+ */
+export const agentOpportunityPostSchema = z.strictObject({
+  kind: z.enum(["hiring_now", "walk_in"]),
+  roleTitle: z.string().trim().min(1).max(180),
+  targetRoleUrl: z.string().trim().min(1).max(2048).optional(),
+  location: z.string().trim().max(180).optional(),
+  compensation: z.string().trim().max(80).optional(),
+  walkInAt: z.string().trim().min(1).max(64).optional(),
+  walkInEndsAt: z.string().trim().min(1).max(64).optional(),
+  showPosterFirstName: z.literal(true).optional(),
+  rules: z.unknown().optional(),
+});
+export type AgentOpportunityPostInput = z.infer<typeof agentOpportunityPostSchema>;
+
+/** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for PUT /api/agent/v1/opportunities/:id/rules. */
+export const agentOpportunityRulesUpdateSchema = z.strictObject({ rules: z.unknown() });
+
+/** GET /api/agent/v1/opportunities/last-rules: the person's own previous rules, or the empty shape. */
+export const agentOpportunityLastRulesResponseSchema = z.strictObject({
+  rules: opportunityAskRulesSchema,
+  rulesVersion: opportunityRulesVersionSchema.nullable(),
+});
+export type AgentOpportunityLastRulesResponse = z.infer<typeof agentOpportunityLastRulesResponseSchema>;
+
+/** POST /api/agent/v1/opportunities: the same opportunity object the person's route returns. */
+export const agentOpportunityPublishedSchema = z.strictObject({
+  id: z.number().int().positive(),
+  companyDomain: z.string().trim().min(1).max(255),
+  kind: z.enum(["hiring_now", "walk_in"]),
+  roleTitle: z.string(),
+  compensation: z.string().nullable(),
+  rules: opportunityAskRulesSchema.optional(),
+  rulesVersion: opportunityRulesVersionSchema.optional(),
+});
+export const agentOpportunityPostResponseSchema = z.strictObject({ opportunity: agentOpportunityPublishedSchema });
+export type AgentOpportunityPostResponse = z.infer<typeof agentOpportunityPostResponseSchema>;
+
+/** PUT /api/agent/v1/opportunities/:id/rules success: the saved list and version (null for zero rules). */
+export const agentOpportunityRulesResponseSchema = z.strictObject({
+  rules: opportunityAskRulesSchema,
+  rulesVersion: opportunityRulesVersionSchema.nullable(),
+});
+export type AgentOpportunityRulesResponse = z.infer<typeof agentOpportunityRulesResponseSchema>;
+
+/** POST /api/agent/v1/opportunities/:id/renew success. */
+export const agentOpportunityRenewedResponseSchema = z.strictObject({
+  renewed: z.literal(true),
+  id: z.number().int().positive(),
+  expiresAt: z.string(),
+});
+export type AgentOpportunityRenewedResponse = z.infer<typeof agentOpportunityRenewedResponseSchema>;
+
+/** POST /api/agent/v1/opportunities/:id/close success. */
+export const agentOpportunityClosedResponseSchema = z.strictObject({
+  closed: z.literal(true),
+  id: z.number().int().positive(),
+});
+export type AgentOpportunityClosedResponse = z.infer<typeof agentOpportunityClosedResponseSchema>;
+
+/**
+ * D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the grant owner's own referral settings,
+ * the same object the person's GET/PUT /api/referrer-preferences returns (defaults: capacity 3,
+ * anonymous visibility, new-request email on, digest and paused off).
+ */
+export const agentReferrerPreferencesSchema = z.strictObject({
+  referralCapacity: z.number().int().min(1).max(15),
+  preferAreas: z.array(referrerAreaSchema),
+  preferLevels: z.array(jobLevelSchema),
+  referrerVisibility: z.enum(["anon", "named"]),
+  notifyNewAsk: z.boolean(),
+  notifyDigest: z.boolean(),
+  paused: z.boolean(),
+});
+export const agentReferrerPreferencesResponseSchema = z.strictObject({ preferences: agentReferrerPreferencesSchema });
+export type AgentReferrerPreferences = z.infer<typeof agentReferrerPreferencesSchema>;
+/** The store's own view before the strict taxonomy parse; list values are already filtered by the store. */
+export type AgentReferrerPreferencesStoreView = {
+  referralCapacity: number;
+  preferAreas: string[];
+  preferLevels: string[];
+  referrerVisibility: "anon" | "named";
+  notifyNewAsk: boolean;
+  notifyDigest: boolean;
+  paused: boolean;
+};
+/** PUT /api/agent/v1/referrer-preferences: a strict partial patch of the seven settings, no caller user id. */
+export const agentReferrerPreferencesPatchSchema = z.strictObject({
+  referralCapacity: z.number({ error: "Capacity is 1 to 15 asks" }).int("Capacity is 1 to 15 asks").min(1, "Capacity is 1 to 15 asks").max(15, "Capacity is 1 to 15 asks").optional(),
+  preferAreas: referrerAreasInputSchema.optional(),
+  preferLevels: referrerLevelsInputSchema.optional(),
+  referrerVisibility: z.enum(["anon", "named"], { error: "Choose anonymous or named visibility" }).optional(),
+  notifyNewAsk: z.boolean({ error: "Choose whether to get an email when a new referral request arrives" }).optional(),
+  notifyDigest: z.boolean({ error: "Choose whether to get the digest email" }).optional(),
+  paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
+});
+export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
+
+/**
+ * D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the grant owner's own monthly referral
+ * capacity read model, the same shape the person's GET /api/referrer/home returns inside `{ home }`
+ * (capacity total/allocated/usedThisMonth/left, routing state, waiting and expiringSoon counts).
+ */
+export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
+  home: z.strictObject({
+    capacity: z.strictObject({
+      total: z.number().int().positive(),
+      allocated: z.number().int().nonnegative(),
+      usedThisMonth: z.number().int().nonnegative(),
+      left: z.number().int().nonnegative(),
+    }),
+    routing: z.strictObject({ state: z.enum(["unverified", "paused", "at_capacity", "active"]) }),
+    waiting: z.number().int().nonnegative(),
+    expiringSoon: z.number().int().nonnegative(),
+  }),
+});
+export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
+export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];

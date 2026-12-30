@@ -3,7 +3,7 @@
   "title": "The /plans prerendered snapshot promises free monthly referral requests without the verified-card condition production requires: scripts/prerender-public-pages.tsx:372 renders '3 referral requests are free every month, and up to 3 can be open at once' while wrangler.jsonc:121 FREE_CREDITS_REQUIRE_CARD_VALIDATION is true (a Free seeker with no validated card opens locked at 0 allowance) and /pricing, About and PlansV2 all say 'with a verified card; no carry-forward' — state the card condition and no carry-forward in the /plans snapshot from the shared mirror, with a red-first pin (D-90000, D-219, D-079, D-153, D-443, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-90000",
   "dependsOn": [],
   "epic": "ROADMAP",
