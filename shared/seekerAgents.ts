@@ -1961,6 +1961,14 @@ export const AGENT_ERROR = {
   referrerPreviewNotAvailable: "This private request is not available to your verified company account",
   /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
   referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): claiming a pending referral request needs the `send` scope. */
+  referrerClaimScope: "This agent cannot claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person has no verified work email, so there is no request to claim. */
+  referrerClaimUnverified: "Verify your work email to claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person route's neutral 404 sentence for a malformed, blocked or unavailable request. */
+  referrerClaimNotAvailable: "This private request is not available",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
+  referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -2531,6 +2539,21 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
   waitingCount: z.number().int().nonnegative().optional(),
 });
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's
+ * POST /api/company-referrals/:requestId/claim route answers through `claimResponseView`
+ * (`{ requestId, claimed, companyDomain, revision, replayed }`), strict so nothing beyond
+ * the allow-list — never the seeker's account id — reaches the agent.
+ */
+export const agentReferrerClaimResponseSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  claimed: z.literal(true),
+  companyDomain: z.string(),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+});
+export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
 /**
  * D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner's own accept or decline decision
  * on a referral request — the same two bodies the person's POST /api/company-referrals/:requestId/review
