@@ -49,21 +49,23 @@ the way MySQL allows.
 
 `server/_core/index.ts`, `server/healthDbPing.ts`, `server/healthDbPing.test.ts`, this packet and its row file.
 
-- Add `server/healthDbPing.ts` with the ping's SQL and row shaping:
-  - `DB_PING_ENV_SQL = "SELECT @@lower_case_table_names AS v, @@max_connections AS maxConnections"` — system
-    variables only, read with `@@` (both valid).
-  - `DB_PING_STATUS_SQL = "SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected', 'Max_used_connections')"`
-    — MySQL status variables, read the only way MySQL allows. Run it on the same `d.execute(sql.raw(...))` path
-    (drizzle's mysql2 session uses `client.query` text protocol), after the environment row.
-  - `pingDb(execute)` returns `{ v, maxConnections, threadsConnected, maxUsedConnections }` shaped from
-    `result[0]` rows (`SHOW GLOBAL STATUS` rows carry `Variable_name` and `Value`): case-insensitive match on
-    `Variable_name`, `Value` as reported (string) or `null` when absent. If the status statement throws,
-    return the environment row with `threadsConnected: null` and `maxUsedConnections: null` so the latency
-    sample and the public `dbRoundTripMs` still work when the optional enrichment fails.
-- `server/_core/index.ts`: replace the inline `dbPing` body with `pingDb(statement => d.execute(sql.raw(statement)))`
-  (importing from `../healthDbPing`), keeping the `!d` throw and the route wiring unchanged; do the same in the
-  scheduled-job `logPoolFacts` tick at `:575` (same `pingDb`, same 3 s race and log line), so `[pool-facts]` prints
-  the three numbers again.
+- Add `server/healthDbPing.ts` with `pingDb(db)`:
+  - the two system variables stay a `SELECT` of `@@lower_case_table_names` and `@@max_connections` through the
+    drizzle query builder (`select({ v: sql\`@@lower_case_table_names\`, maxConnections: sql\`@@max_connections\` }).from(sql\`dual\`)`
+    builds `select @@lower_case_table_names, @@max_connections from dual`) — both are valid system variables;
+  - the two connection counts come from MySQL's own `performance_schema.global_status` table (the table behind
+    `SHOW GLOBAL STATUS`) through the query builder: a `mysqlSchema("performance_schema").table("global_status", ...)`
+    and `inArray(variableName, [...])`, parameterized, with the three case forms of each name (`Threads_connected`,
+    `THREADS_CONNECTED`, `threads_connected`; `Max_used_connections`, `MAX_USED_CONNECTIONS`, `max_used_connections`)
+    because the table's `VARIABLE_NAME` case varies by server; shaping compares case-insensitively and keeps
+    `Value` as reported (string) or `null` when absent;
+  - if the status read throws, return the environment row with `threadsConnected: null` and `maxUsedConnections: null`
+    so the latency sample and the public `dbRoundTripMs` still work when the optional enrichment fails; a missing
+    environment row returns `undefined` as before.
+- `server/_core/index.ts`: replace the inline `dbPing` body with `const row = await pingDb(d); if (row) rememberPoolFacts(row); return row ?? undefined;`
+  (importing `pingDb` from `../healthDbPing`), keeping the `!d` throw and the route wiring unchanged; do the same in
+  the scheduled-job `logPoolFacts` tick at `:575` (`const read = pingDb(d);`, same 3 s race and log line), so
+  `[pool-facts]` prints the three numbers again.
 - Do not change `server/healthRoutes.ts`, `server/poolFacts.ts`, `server/healthRoutes.test.ts`, the route body
   shape, the 30 s cache or its admin-only `dbConnections` gate; no new route, query parameter, switch,
   environment key or dependency.
@@ -71,14 +73,15 @@ the way MySQL allows.
 ## Red-first test (fails before the change)
 
 `server/healthDbPing.test.ts`:
-- Reads `server/_core/index.ts` and asserts it contains no `@@threads_connected` and no `@@max_used_connections`
-  (case-insensitive) anywhere and that both call sites (`dbPing` and `logPoolFacts`) use `pingDb` — fails on
-  `676326c3d1`, where the inline statements at `:347` and `:575` read both status variables with `@@`.
-- A fake `execute` that throws `Unknown system variable` for any `@@` read of a status variable, answers the
-  environment SELECT and the `SHOW GLOBAL STATUS` statement: `pingDb(fake)` returns
-  `{ v: 0, maxConnections: "151", threadsConnected: "9", maxUsedConnections: "44" }`.
-- `pingDb` when the status statement throws returns the environment row with null connection counts (the ping
-  still records a sample); a missing environment row returns `undefined`.
+- Reads `server/_core/index.ts` and `server/healthDbPing.ts` and asserts neither contains `@@threads_connected`
+  or `@@max_used_connections` (case-insensitive), both call sites (`dbPing` and `logPoolFacts`) route through
+  `pingDb`, and `server/healthDbPing.ts` reads `performance_schema.global_status` — fails on `676326c3d1`, where
+  the inline statements at `:347` and `:575` read both status variables with `@@`.
+- A fake query-builder database shapes `{ v: 0, maxConnections: "151", threadsConnected: "9", maxUsedConnections: "44" }`,
+  matches status variable names in mixed, upper and lower case, keeps the environment row with null counts when
+  the status read throws, and returns `undefined` when the environment row is absent.
+- `registerHealthRoutes` wired to `dbPing: async () => pingDb(fakeDb())` answers `/api/health/latency` 200 with a
+  numeric `dbRoundTripMs`, 3 samples and no `dbConnections`.
 - Existing `server/healthRoutes.test.ts` stays green unchanged.
 
 ## 10/10 precheck (D-437)
