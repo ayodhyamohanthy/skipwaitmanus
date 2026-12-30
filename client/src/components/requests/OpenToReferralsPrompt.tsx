@@ -395,7 +395,7 @@ export type OpenToReferralsPromptProps = {
   companyName?: string | null;
   source: "after_request" | "settings";
   fetchToken: TokenSource;
-  /** Tests inject true; the app passes the shared switch default (off). */
+  /** Tests override enabled; the app defaults to OPEN_TO_REFERRALS_ENABLED = true (shared/openToReferrals.ts:9). */
   enabled?: boolean;
 };
 

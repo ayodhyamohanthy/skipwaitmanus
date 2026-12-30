@@ -306,7 +306,7 @@ export type AskComposer = {
   draftState: "idle" | "saving" | "saved";
   sendError: ReactNode;
   sent: AskSentView | null;
-  /** MOBILE-both-prompt (D-414, switch off): the "Where do you work now?" sheet, mounted only in the sent state; null
+  /** MOBILE-both-prompt (D-414; on: shared/bothRolesPrompt.ts:12, BOTH_ROLES_PROMPT = true): the "Where do you work now?" sheet, mounted only in the sent state; null
    * unless the switch is on and a request was just sent. It portals: /ask renders it on the page, the Find pages pass
    * it into AskDrawer so it sits inside the drawer's React tree. */
   bothRolesPrompt: ReactNode;
@@ -325,7 +325,7 @@ export type AskComposer = {
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
   /** KEYWORD-ask: the catalog job this ask names, from a search row or a posted role. */
   jobSelection: AskJobSelection | null;
-  /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
+  /** D-094 item 2 (on: client/src/pages/explore/jobLinkPrefill.ts:14, JOB_LINK_PREFILL_ENABLED = true): the preview for the current link, read by /ask's company rule (§4.5). */
   jobLinkPreview: JobLinkPreview | null;
   /** PINNED-fast-link: the link and the pasted job name different companies, or the link was dropped. */
   fastLinkNotice: { kind: "mismatch"; linkCompanyDomain: string; jobCompanySlug: string; drop(): void; keepLink(): void } | { kind: "dropped"; restore(): void } | null;
