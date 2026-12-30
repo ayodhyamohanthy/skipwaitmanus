@@ -154,8 +154,8 @@ describe("P0 personal-link sign-in round trip", () => {
     const fetchMock = stub();
     window.history.replaceState(null, "", "/ask?fast=abc");
     renderPage();
-    await screen.findByTestId("goal-verified-mark");
-    fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
+    // No verified mark here: there is no link yet, which is the whole point of this case.
+    fireEvent.click(await screen.findByRole("button", { name: "Send referral request" }));
     await waitFor(() => expect(screen.getAllByText(/Add the official job link first/).length).toBeGreaterThan(0));
     expect(posts(fetchMock)).toHaveLength(0);
   });
