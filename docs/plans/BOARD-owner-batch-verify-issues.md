@@ -1,6 +1,6 @@
 # BOARD-owner-batch-verify-issues: the owner batch page asks to confirm and close four One Tap issues, two already closed on GitHub
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4000000.md) · `agent/queue/board-owner-batch-verify-issues` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-6000000.md) · `agent/queue/board-owner-batch-verify-issues` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** the owner batch page (`docs/plans/OWNER-batch-20261230.md`, D-1000000) is the owner's one read for the owner-bound rows (D-434 (3)). Its line for `QA-verify-fixed-bug-issues` (`:30`) asks him to "Confirm #2935, #2914, #2890 and #2850 with the Google account picker on Android" and "Close the four issues". On GitHub, #2890 and #2850 have been closed since 22 Dec 2026 19:26 UTC; only #2935 and #2914 are open. The row, its packet Status line and `docs/qa/fixed-bug-issues-verification.md` still repeat the four-issue condition, so the owner reading the page would look for two closed issues or double-close them.
 
@@ -19,7 +19,7 @@
 
 1. **`docs/plans/OWNER-batch-20261230.md:30`** — the ask becomes "Confirm #2935 and #2914 with the Google account picker on Android (#2890 and #2850 are already closed on GitHub, 22 Dec 2026)." and the outcome "Close the two open issues."; keep the packet link. Every other row and line of the page stays byte-identical (the page also carries the D-2000000 tables (3a)/(3b); do not touch them).
 2. **`docs/plans/QA-verify-fixed-bug-issues.md`** — append one Status line under the D-921 line: note that #2890 and #2850 were closed on GitHub on 22 Dec 2026 19:26 UTC, that the remaining condition is the owner's confirmation of #2935 and #2914, and that no issue was closed or edited by this build. Leave every earlier line unchanged.
-3. **`docs/plans/rows/1113-QA-verify-fixed-bug-issues.json`** — replace the note's closing condition with the two open issues: "remaining condition: the owner confirms #2935 and #2914 with the Google account picker on Android (#2890 and #2850 are already closed on GitHub, 22 Dec 2026 19:26 UTC)"; set `syncedTo: "D-4000000"`; keep `status: "owner"` and every other field; keep the file canonical (`node scripts/queueJsonCanonical.mjs --check`).
+3. **`docs/plans/rows/1113-QA-verify-fixed-bug-issues.json`** — replace the note's closing condition with the two open issues: "remaining condition: the owner confirms #2935 and #2914 with the Google account picker on Android (#2890 and #2850 are already closed on GitHub, 22 Dec 2026 19:26 UTC)"; set `syncedTo: "D-6000000"`; keep `status: "owner"` and every other field; keep the file canonical (`node scripts/queueJsonCanonical.mjs --check`).
 4. **`docs/qa/fixed-bug-issues-verification.md:146-148`** — replace the "Left open with the exact remaining check" bullet so it records #2890 and #2850 closed on GitHub 22 Dec 2026 19:26 UTC and the remaining check as **#2935, #2914** (2), keeping the following "No issue was closed on code reading alone; no test, code or config changed." line unchanged.
 5. **Nothing else.** No issue is closed, reopened, relabelled or edited; no row leaves `owner`; no other row file, packet or PR changes; PR #4083 stays as it is.
 
