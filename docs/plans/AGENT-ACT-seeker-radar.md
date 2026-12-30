@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-seeker-radar: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-seeker-radar-20261230 (decision D-61000)
+- AGENT-ACT-seeker-radar: in progress — DeepSeek 4.1 Flash · 97ea — 2026-12-30 — branch agent/queue/agent-act-seeker-radar
