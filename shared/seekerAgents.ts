@@ -1679,6 +1679,12 @@ export const AGENT_ERROR = {
   referrerThankYousUnverified: "Verify your work email to see your thank-yous",
   /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the person has no verified work email, so there are no Slack review alerts to manage. */
+  referrerSlackWebhookUnverified: "Verify your work email to manage your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): connecting or disconnecting the person's Slack review alerts needs the `send` scope. */
+  referrerSlackWebhookScope: "This agent cannot change your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the Slack review-alert store is unavailable right now. */
+  referrerSlackWebhookUnavailable: "Slack review alerts are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-access (D-620000): the work-email access verdict is unavailable right now. */
@@ -1691,6 +1697,12 @@ export const AGENT_ERROR = {
   referrerImpactUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
   referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
+  fitPacketUnverified: "Verify your work email to review this request.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
+  fitPacketNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet is unavailable right now. */
+  fitPacketUnavailable: "This request's fit packet is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -2085,3 +2097,25 @@ export const agentReferrerImpactSummaryResponseSchema = z.strictObject({
   })).max(5),
 });
 export type AgentReferrerImpactSummary = z.infer<typeof agentReferrerImpactSummaryResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+ * review-alert delivery as the agent routes answer it — the same `{ connected, active }` booleans
+ * the person's own GET /api/referrer/slack-webhook route returns; never the webhook URL, hint or
+ * updatedAt. The connect body is the strict `{ webhookUrl }` shape the person's PUT route reads,
+ * trimmed and at most 512 characters; `isValidSlackIncomingWebhookUrl` stays single-sourced in
+ * server/referrerSlackDelivery.ts and is applied by the route.
+ */
+export const agentReferrerSlackWebhookStatusSchema = z.strictObject({
+  connected: z.boolean(),
+  active: z.boolean(),
+});
+export type AgentReferrerSlackWebhookStatus = z.infer<typeof agentReferrerSlackWebhookStatusSchema>;
+export const agentReferrerSlackWebhookConnectBodySchema = z.strictObject({
+  webhookUrl: z.string().trim().min(1).max(512),
+});
+export type AgentReferrerSlackWebhookConnectBody = z.infer<typeof agentReferrerSlackWebhookConnectBodySchema>;
+export const agentReferrerSlackWebhookConnectResponseSchema = z.strictObject({ connected: z.literal(true) });
+export type AgentReferrerSlackWebhookConnectResponse = z.infer<typeof agentReferrerSlackWebhookConnectResponseSchema>;
+export const agentReferrerSlackWebhookDisconnectResponseSchema = z.strictObject({ connected: z.literal(false) });
+export type AgentReferrerSlackWebhookDisconnectResponse = z.infer<typeof agentReferrerSlackWebhookDisconnectResponseSchema>;
