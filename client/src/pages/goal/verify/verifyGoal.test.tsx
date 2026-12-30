@@ -362,3 +362,13 @@ describe("REFER-home-reverify-context: /verify offers the signed-in account's ow
     expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
 });
+
+describe("REFER-verify-result-hidden-copy: the verified-result panel states the real boundary", () => {
+  it("says the work email stays hidden from seekers and the name and title show only after acceptance", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }));
+    const copy = document.body.textContent ?? "";
+    expect(copy).toContain("Your work email stays hidden from seekers; they see your name and title only after you accept one.");
+    expect(copy).not.toMatch(/name and address/i);
+    expect(copy).not.toMatch(/stay hidden until you accept one/i);
+  });
+});
