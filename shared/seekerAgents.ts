@@ -15,6 +15,7 @@ import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferra
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
@@ -1177,6 +1178,14 @@ export type AgentVerifiedHistoryResponse = z.infer<typeof agentVerifiedHistoryRe
 export { verifiedHistoryShareCreateSchema, verifiedHistoryRevokeSchema };
 
 /**
+ * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
+ * counts and share URL — the person's own strict `givingCardOwnerResponseSchema`, and the
+ * person's own strict four-boolean `givingCardWriteSchema` body, re-exported here so the agent
+ * routes parse with them and never copy their fields.
+ */
+export { givingCardOwnerResponseSchema, givingCardWriteSchema };
+
+/**
  * D-443 (2), AGENT-ACT-account-sessions: the grant owner's own active hosted sessions as the agent
  * route lists them — the same device label and timestamps the Settings page shows, never a
  * `current` flag (an agent grant is not a hosted device session), raw user-agent, IP, email or
@@ -1388,6 +1397,8 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
+  ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
   opportunityWallScope: "This agent cannot change your openings",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
@@ -1434,6 +1445,8 @@ export const AGENT_ERROR = {
   smartPitchScope: "This agent cannot draft a starting pitch",
   /** D-443 (2), AGENT-ACT-smart-pitch: the starting draft is unavailable right now. */
   smartPitchUnavailable: "A starting draft is unavailable right now. Try again in a moment.",
+  /** D-49000: the person's shaped pitch-card profile read is unavailable. */
+  pitchCardUnavailable: "Your pitch-card details are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-reasons-coach: sharpening the person's own three reasons needs the `draft` scope. */
   reasonsCoachScope: "This agent cannot use the reasons coach",
   /** D-443 (2), AGENT-ACT-reasons-coach: the same sentence the person's own "Sharpen this" shows when coaching is unavailable. */
@@ -1442,6 +1455,10 @@ export const AGENT_ERROR = {
   askDraftScope: "This agent cannot change your saved draft",
   /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
   askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the composed radar read is unavailable right now. */
+  seekerRadarUnavailable: "Your radar is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): only an optional `since` date inside the past 30 days is accepted. */
+  seekerRadarQuery: "Use only a since date in the past 30 days.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
@@ -1522,6 +1539,14 @@ export const AGENT_ERROR = {
   verifiedHistoryScope: "This agent cannot share your verified work history",
   /** D-443 (2), AGENT-ACT-verified-history: the verified work history is unavailable right now. */
   verifiedHistoryUnavailable: "Your verified work history is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): changing the person's giving-card settings needs the `send` scope. */
+  givingCardScope: "This agent cannot change your giving card",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the body is not the strict four-boolean giving-card settings shape. */
+  givingCardInvalid: "Choose whether and where to show your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the person has no verified work email, so there is no giving card to manage. */
+  givingCardVerifiedOnly: "Verify your company email to share your giving card.",
+  /** D-443 (2), AGENT-ACT-giving-card (D-95000): the giving-card store is unavailable right now. */
+  givingCardUnavailable: "Your giving card is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-impact-card (D-9400): the aggregate impact card is unavailable right now. */
   impactCardUnavailable: "Your impact card is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */

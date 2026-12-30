@@ -10,6 +10,20 @@ const fullText = readFileSync(path.join(__dirname, "..", "client/public/llms-ful
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
+describe("agent pitch-card documentation (D-49000)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the owned read and its limits in %s", (_name, body) => {
+    const acting = body.split("\n").find(line => line.includes("Acting for a person"));
+    expect(acting).toContain("reading that person's own pitch-card prefill through the grant surface");
+    const routes = body.split("\n").find(line => line.includes("authenticated REST surface"));
+    expect(routes?.split("). Each request")[0]).toContain("/pitch-card");
+    const rule = body.split("\n").find(line => line.startsWith("- Pitch-card prefill (D-49000):"));
+    expect(rule).toBeDefined();
+    for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
+      expect(rule).toContain(detail);
+    }
+  });
+});
+
 // This single-group source uses prefix rules and $ for an exact request target.
 function crawlerMayRead(target: string): boolean {
   const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {
@@ -1161,6 +1175,53 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
   });
 
+  it("documents the agent own-employer-domains route and the truthful acting sentence (D-443, D-121000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own verified employer domains through the grant surface");
+    expect(acting).toContain("any live grant reads them");
+    expect(acting).toContain("domains only, never an address");
+    expect(acting).toContain("used to leave the person's own employer out of warm matches");
+    expect(acting).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(acting).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/account/own-employer-domains"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/account/own-employer-domains`");
+    expect(line).toContain("`GET /api/agent/v1/account/own-employer-domains` returns the grant owner's own verified work-email domains");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("domains only, never an address");
+    expect(line).toContain("used to leave the person's own employer out of warm matches");
+    expect(line).toContain("warmOwnDomainsResponseSchema");
+    expect(line).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(line).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(line).toContain("never a domain");
+  });
+
+  it("documents the agent giving-card routes and the truthful acting sentence (D-443, D-95000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own giving-card settings through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("changing it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/giving-card`");
+    expect(line).toContain("`GET /api/agent/v1/giving-card` returns the grant owner's own settings, card counts and share URL");
+    expect(line).toContain("givingCardOwnerResponseSchema");
+    expect(line).toContain("`PUT /api/agent/v1/giving-card` needs the `send` scope");
+    expect(line).toContain("replaces the same settings as **Save giving card** on `/referrer/impact`");
+    expect(line).toContain("403 `givingCardVerifiedOnly`");
+    expect(line).toContain("400 `givingCardInvalid`");
+    expect(line).toContain("403 `givingCardScope`");
+    expect(line).toContain("503 `givingCardUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never card counts or the share URL");
+    expect(line).toContain("never reaches another person's card and never writes the public card");
+  });
+
   it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1449,6 +1510,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("target companies from their saved alerts, Open to referrals consent and requested companies");
+    expect(line).toContain("new roles published since a dated `since` window (7 days by default, clamped to 30 days)");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -1502,6 +1576,17 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).toContain("No referral or interview is guaranteed.");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = fullText.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
   // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
   it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
@@ -1521,6 +1606,8 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The own-employer-domains route covers",
+      "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
       "The follow routes cover",

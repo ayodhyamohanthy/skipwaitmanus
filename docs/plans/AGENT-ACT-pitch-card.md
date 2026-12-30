@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-pitch-card: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-pitch-card-20261230 (decision D-49000)
+- AGENT-ACT-pitch-card: done — 793568a7cd — GPT-6 · ffa1 — 2026-12-30 — branch agent/queue/agent-act-pitch-card — GET /api/agent/v1/pitch-card (any live grant, same loadPitchCardPrefill/shapePitchCardPrefill as the person's /api/pitch-card, strict pitchCardPrefillResponseSchema, 404 switch-off, 503 typed unavailable, outcome-only audit); llms.txt/llms-full.txt document the route and rules; server/seekerAgentPitchCard.test.ts + scripts/llmsTxt.test.ts pass (113 tests); pnpm check, design-token audit, migration lint and deploy triggers pass; main merged (llms conflicts keep the opportunity-wall and employer-talent additions); exact-head CI and the served readback remain.

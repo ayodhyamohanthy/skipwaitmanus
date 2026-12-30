@@ -3,7 +3,7 @@
   "title": "On a company page that has an SEO document the public demand line loses its employee help link and its click event: ExploreCompany.tsx:266 takes the sentence from companySeoDemandLine(seoDocument) and :328 renders seoDocument ? (demand ? <p className=\"mt-6 text-g-meta text-g-ink-2\">{demand}</p> : null) : <CompanyDemandLine …/>, so for every listed company whose SEO snapshot is present (live GET /api/company-seo/directory/sigmoid → state \"ready\", presence \"none\", demand {\"state\":\"few\"}) CompanyDemandLine (CompanyDemandLine.tsx:39-50) never mounts and its HelpLine (\"Work at <Company>? Verify your work email to help.\" → state-aware ReferrerVerifyLink with companyDomain, :22-37) and trackClarityEvent(\"demand_help_clicked\") (:31) never render — while the one company on the live public demand list (GET /api/company-demand → Sigmoid, few) shows \"A few people are asking for a referral at Sigmoid.\" as a plain div.mt-6 with no help link beside it (live 30 Dec 2026, web/API 508e36cb77, hydrated 390x844: [data-testid=\"company-demand-line\"] 0, [data-testid=\"demand-help-line\"] 0; the only verify links are two generic \"Work at Sigmoid? Verify your work email\" → /refer), and the tests miss it because explore.demandMount.test.tsx:46 sets COMPANY_SEO_ENABLED: false and companySeo.test.tsx:26 mocks CompanyDemandLine to null — export and render the same DemandHelpLine beside the SEO demand sentence (no extra demand read) with red-first tests (D-81000, D-064, D-086, D-940, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-81000",
   "dependsOn": [],
   "epic": "ROADMAP",

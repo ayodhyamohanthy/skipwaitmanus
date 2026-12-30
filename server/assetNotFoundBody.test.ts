@@ -99,3 +99,93 @@ describe("a missing chunk is answered from the build this deploy replaced", () =
     vi.unstubAllGlobals();
   });
 });
+
+// DEPLOY-asset-previous-generations (30 Dec 2026): one previous build is a five-minute window when the site
+// deploys every five minutes. Measured: 18 successful web deploys between 23:57Z and 01:32Z, and a chunk from
+// two generations back answered 404 while the fallback held only the build immediately before. The pointer now
+// keeps the last N generations, and the middleware tries them newest first inside one fetch budget.
+const listPointer = (entries: { origin: string; until: number }[]) => ({
+  ASSETS: { fetch: async () => new Response(JSON.stringify({ origins: entries }), { status: 200, headers: { "content-type": "application/json" } }) },
+});
+const ORIGIN_NEW = "https://aaaa1111.skipwait.pages.dev";
+const ORIGIN_MID = "https://bbbb2222.skipwait.pages.dev";
+const ORIGIN_OLD = "https://cccc3333.skipwait.pages.dev";
+
+describe("a missing chunk is answered from the newest kept build that still has it", () => {
+  it("answers from the second generation when the newest build has dropped the chunk", async () => {
+    resetPreviousAssetOriginForTests();
+    const tried: string[] = [];
+    // Compare the parsed host, never a string prefix: CodeQL's incomplete-URL-substring rule is right that
+    // `startsWith` on a URL can be satisfied by an attacker's host, and a test is where that habit should not start.
+    const newestHost = new URL(ORIGIN_NEW).host;
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = new URL(String(input));
+      tried.push(url.href);
+      if (url.host === newestHost) return new Response("", { status: 404 });
+      return new Response("export{I as CompanyDemandList}", { status: 200, headers: { "content-type": "application/javascript" } });
+    }));
+    const until = Date.now() + 60_000;
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/CompanyDemandList-DFm11IIm.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: listPointer([{ origin: ORIGIN_NEW, until }, { origin: ORIGIN_MID, until: until - 1000 }, { origin: ORIGIN_OLD, until: until - 2000 }]),
+    });
+    expect(tried).toEqual([
+      `${ORIGIN_NEW}/assets/CompanyDemandList-DFm11IIm.js`,
+      `${ORIGIN_MID}/assets/CompanyDemandList-DFm11IIm.js`,
+    ]);
+    expect(response.status).toBe(200);
+    expect(response.headers.get(PREVIOUS_ASSET_HEADER)).toBe("1");
+    expect(await response.text()).toBe("export{I as CompanyDemandList}");
+    vi.unstubAllGlobals();
+  });
+
+  it("answers the plain 404 with no marker when every kept build has dropped the chunk", async () => {
+    resetPreviousAssetOriginForTests();
+    const stub = vi.fn(async () => new Response("", { status: 404 }));
+    vi.stubGlobal("fetch", stub);
+    const until = Date.now() + 60_000;
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/GoalMoreMenu-CXzTumzq.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: listPointer([{ origin: ORIGIN_NEW, until }, { origin: ORIGIN_MID, until }, { origin: ORIGIN_OLD, until }]),
+    });
+    expect(stub).toHaveBeenCalledTimes(3);
+    expect(response.status).toBe(404);
+    expect(response.headers.get(PREVIOUS_ASSET_HEADER)).toBeNull();
+    expect(await response.text()).toBe("");
+    vi.unstubAllGlobals();
+  });
+
+  it("skips an expired entry and still answers from the next one", async () => {
+    resetPreviousAssetOriginForTests();
+    const tried: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      tried.push(String(input));
+      return new Response("export{}", { status: 200, headers: { "content-type": "application/javascript" } });
+    }));
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/old.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: listPointer([{ origin: ORIGIN_NEW, until: Date.now() - 1 }, { origin: ORIGIN_MID, until: Date.now() + 60_000 }]),
+    });
+    expect(tried).toEqual([`${ORIGIN_MID}/assets/old.js`]);
+    expect(response.status).toBe(200);
+    vi.unstubAllGlobals();
+  });
+
+  it("still reads the single-entry pointer a build in flight was written with", async () => {
+    resetPreviousAssetOriginForTests();
+    const stub = vi.fn(async () => new Response("export{}", { status: 200, headers: { "content-type": "application/javascript" } }));
+    vi.stubGlobal("fetch", stub);
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/old.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: pointer(PREVIOUS, Date.now() + 60_000),
+    });
+    expect(String(stub.mock.calls[0][0])).toBe(`${PREVIOUS}/assets/old.js`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get(PREVIOUS_ASSET_HEADER)).toBe("1");
+    vi.unstubAllGlobals();
+  });
+});

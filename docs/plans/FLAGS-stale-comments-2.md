@@ -69,3 +69,4 @@
 ## Status
 
 - FLAGS-stale-comments-2: registered — DeepSeek · 2cc6 — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-2-20261230; decision D-110000.
+- FLAGS-stale-comments-2: done — 1a63af4404 — DeepSeek · f64a — 2026-12-30 — branch agent/queue/flags-stale-comments-2. Corrected all 28 stale switch-state comments in the 27 owned files to the live values (comment-only diff, 37 lines, no executable line changed) per D-110000 and the packet. Evidence: `pnpm check` exits 0 and focused vitest 22 files / 443 tests pass on the branch merged with main; required CI on the exact head is the proof of record.
