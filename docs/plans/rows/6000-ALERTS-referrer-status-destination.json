@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "alerts-referrer-status-destination",
   "branch": "agent/queue/alerts-referrer-status-destination",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-6000",
   "dependsOn": [],
   "epic": "ROADMAP",

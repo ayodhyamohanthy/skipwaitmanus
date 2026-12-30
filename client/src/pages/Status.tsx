@@ -19,7 +19,7 @@ export default function Status() {
   return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink" data-testid="status-page">
     <PublicHeader width="reading" current="/status" signInHref={staticSignInHref("/status")} />
     <main id="main-content" tabIndex={-1} data-skipwait-snapshot="status" className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 outline-none">
-      <nav aria-label="Breadcrumb" className="text-g-meta text-g-ink-2"><Link href="/">Home</Link> <span aria-hidden="true">/</span> <span>Service status</span></nav>
+      <nav aria-label="Breadcrumb" className="text-g-meta text-g-ink-2"><Link href="/" className="g-hit">Home</Link> <span aria-hidden="true">/</span> <span>Service status</span></nav>
       <p className="mt-4 font-g-mono text-g-badge uppercase tracking-[0.14em] text-g-ink-3">skipwait.me</p>
       <h1 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] gdesk:text-[40px]">Service status</h1>
       <p className="mt-3 max-w-[560px] text-g-body leading-[1.6] text-g-ink-2">The current health of skipwait.me, checked every five minutes from outside the site. When a check has no recent answer, its state is <strong>unknown</strong> — never shown as up.</p>
@@ -34,7 +34,7 @@ export default function Status() {
       </section>
       <footer className="mt-10 border-t border-g-hairline pt-5 text-g-meta text-g-ink-2">
         <p>This page is plain HTML and updates from the same external probes that alert the administrator. It shows no internal hostname or error text.</p>
-        <p className="mt-3"><Link href="/status" className="font-semibold text-g-ink">Status</Link> · <a href="/llms.txt" className="font-semibold text-g-ink">llms.txt</a> · <a href="/sitemap.xml" className="font-semibold text-g-ink">Sitemap</a> · <Link href="/support" className="font-semibold text-g-ink">Support</Link></p>
+        <p className="mt-3"><Link href="/status" className="g-hit font-semibold text-g-ink">Status</Link> · <a href="/llms.txt" className="g-hit font-semibold text-g-ink">llms.txt</a> · <a href="/sitemap.xml" className="g-hit font-semibold text-g-ink">Sitemap</a> · <Link href="/support" className="g-hit font-semibold text-g-ink">Support</Link></p>
       </footer>
     </main>
   </div>;

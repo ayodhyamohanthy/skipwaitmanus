@@ -74,6 +74,46 @@ function isAbort(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError";
 }
 
+// DEPLOY-validating-503-retry (29 Dec 2026): a 503 whose body says state:"validating" is the API answering "not yet",
+// not "no". That answer comes from a gate in front of the routes, so the request never reached a handler: nothing was
+// written and nothing was left half-done, which is why this one response can be sent again and no other can. A 500, a
+// 502 or a network failure may have run the handler, so none of them is retried here.
+//
+// One retry, only for that status and that body, after Retry-After (capped), with the caller's own init object passed
+// through unchanged - so an idempotency key the caller put in it travels with both attempts, and a submit that did
+// land cannot land twice.
+const VALIDATING_RETRY_CAP_MS = 2_000;
+
+function retryAfterMs(response: Response): number {
+  const raw = typeof response.headers?.get === "function" ? response.headers.get("retry-after") : null;
+  const seconds = raw === null ? Number.NaN : Number(raw);
+  if (!Number.isFinite(seconds) || seconds < 0) return 1_000;
+  return Math.min(seconds * 1_000, VALIDATING_RETRY_CAP_MS);
+}
+
+async function isStillValidating(response: Response): Promise<boolean> {
+  if (!response || response.status !== 503 || typeof response.clone !== "function") return false;
+  try {
+    const body = await response.clone().json() as { state?: unknown } | null;
+    return body?.state === "validating";
+  } catch {
+    // A body that is not JSON is not this answer, and reading it must never change what the caller sees.
+    return false;
+  }
+}
+
+/** A body that can be sent twice. A stream is consumed by the first attempt, so it is never replayed. */
+function replayable(init: RequestInit | undefined): boolean {
+  const body = init?.body;
+  if (body === undefined || body === null || typeof body === "string") return true;
+  if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) return true;
+  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
+  return false;
+}
+
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
 /** Same signature and result as fetch; records outage-shaped failures. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   const [input, init] = args;
@@ -85,6 +125,18 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
     throw error;
   }
   inspect(response, input, init);
+  // DEPLOY-validating-503-retry: one retry, and only when the API says it is still validating.
+  if (replayable(init) && !init?.signal?.aborted && await isStillValidating(response)) {
+    await wait(retryAfterMs(response));
+    if (init?.signal?.aborted) return response;
+    try {
+      response = await globalThis.fetch(...args);
+    } catch (error) {
+      if (!isAbort(error)) report("api_network_error", input, init);
+      throw error;
+    }
+    inspect(response, input, init);
+  }
   return response;
 }
 

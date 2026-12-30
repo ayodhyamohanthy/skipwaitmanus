@@ -25,7 +25,7 @@ export default function AccountDeletion() {
   return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink" data-testid="account-deletion-page">
     <PublicHeader width="reading" current="/account-deletion" signInHref={staticSignInHref("/account-deletion")} />
     <main id="main-content" tabIndex={-1} data-skipwait-snapshot="account-deletion" className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 outline-none">
-      <nav aria-label="Breadcrumb" className="text-g-meta text-g-ink-2"><Link href="/" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Home</Link> <span aria-hidden="true">/</span> <span>Delete your account</span></nav>
+      <nav aria-label="Breadcrumb" className="text-g-meta text-g-ink-2"><Link href="/" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center max-gdesk:justify-center">Home</Link> <span aria-hidden="true">/</span> <span>Delete your account</span></nav>
       <p className="mt-4 font-g-mono text-g-badge uppercase tracking-[0.14em] text-g-ink-3">skipwait.me</p>
       <h1 className="mt-2 text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] gdesk:text-[40px]">Delete your account.</h1>
       <p className="mt-3 max-w-[560px] text-g-body leading-[1.6] text-g-ink-2">You can delete your SkipWait account and its data yourself from Settings. This page explains the same path for reviewers and for anyone who cannot sign in.</p>

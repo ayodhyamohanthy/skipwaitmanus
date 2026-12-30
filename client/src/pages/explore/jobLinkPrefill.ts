@@ -1,5 +1,5 @@
-// D-094 item 2 (D-264 (2), packet §4.0–4.5): behind a code switch that ships
-// false, the ask composer asks the existing public preview route which company
+// D-094 item 2 (D-264 (2), packet §4.0–4.5): behind JOB_LINK_PREFILL_ENABLED
+// (on below; false is the one-line rollback), the ask composer asks the existing public preview route which company
 // and role a pasted job link is for. The line is text, never an input the
 // seeker must accept, and the send body never carries a preview value
 // (askSend.ts is untouched): the server stays the authority. Nothing here
@@ -35,6 +35,13 @@ export const jobLinkPreviewSchema = z.object({
   recoveryAction: z.string().optional(),
 });
 export type JobLinkPreview = z.infer<typeof jobLinkPreviewSchema>;
+
+/** D-9675 (ASK-jobs-list-known-employer): the preview's own sentence for a jobs-index link (not one posting). */
+export const JOBS_LIST_REASON = "This link is a jobs list, not one job posting.";
+/** A usable preview whose answer is the jobs-list one (a listing page, never a single posting). */
+export function isJobsListPreview(preview: JobLinkPreview | null | undefined): boolean {
+  return preview !== null && preview !== undefined && preview.fetched !== false && preview.reason?.trim() === JOBS_LIST_REASON;
+}
 
 const SAFE_CONFIDENCE: ReadonlySet<string> = new Set(["verified", "direct-domain"]);
 /** A preview that safely names one employer; only these can block a send (§4.4). */
@@ -91,7 +98,8 @@ export function jobLinkLine(input: { url: string; preview: JobLinkPreview | null
   // Owner, 21 Dec 2026: a link that sits on the company's own domain has already been placed, so the
   // reachability line changes nothing the seeker can do and would say "we could not reach" beside
   // "Matches <company>'s careers site". The line keeps its place for a link we cannot place at all.
-  if (company !== null && linkHost(url) !== "" && domainBelongsToCompany(linkHost(url), company.domains)) return null;
+  // D-9675: a jobs-list link on the company's own domain is not a reachability note - the jobs-list sentence speaks.
+  if (!isJobsListPreview(preview) && company !== null && linkHost(url) !== "" && domainBelongsToCompany(linkHost(url), company.domains)) return null;
   const reason = preview?.reason?.trim();
   const fallback = "You can still send it; we check the company when you send.";
   return reason ? `${reason} ${fallback}` : fallback;

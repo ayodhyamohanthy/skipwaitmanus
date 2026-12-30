@@ -53,7 +53,7 @@ describe("My asks empty state shows no sample asks (D-387)", () => {
     expect(page).not.toMatch(/credit/i);
     // One next-step block, real counts, and the setup hand-off stay.
     expect(screen.getAllByRole("region", { name: "Your next step" })).toHaveLength(1);
-    expect(screen.getByTestId("asks-slots").textContent).toContain("Open requests 0 of 3");
+    expect(screen.getByTestId("asks-slots").textContent).toContain("Open referrals 0 of 3");
     expect(document.querySelectorAll('[data-testid="goal-list-row"]')).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Finish setup" }).getAttribute("href")).toBe("/onboarding");
   });

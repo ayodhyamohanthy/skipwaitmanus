@@ -1,0 +1,26 @@
+{
+  "id": "CONSENT-first-step-band",
+  "title": "The pinned first-visit consent card covers the first screen's one black commit on /, /explore and /pricing: on / at 360x640, 375x667 and 320x640 the whole search form (input and 44 px Search button) sits inside the 133 px card and at 390x844 its bottom 2 px, on /explore at 320x640 33 of the Search commit's 48 px and on /pricing at 390x844 41 of 48 px of See plans and prices — make the first-screen commit clear the published consent band (--sw-consent-height) on /, /explore and /pricing with red-first pins (D-10002, D-430, D-1244, D-1304, D-1331, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CONSENT-first-step-band.md",
+  "tier": 2,
+  "lane": "consent-first-step-band",
+  "branch": "agent/queue/consent-first-step-band",
+  "status": "done",
+  "syncedTo": "D-10002",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/index.css",
+    "client/src/pages/goal/home/GlobalLandingHero.tsx",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/goal/pricing/GoalPricing.tsx",
+    "client/src/components/CookieConsent.placement.test.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/pricing.test.tsx",
+    "docs/plans/CONSENT-first-step-band.md",
+    "docs/plans/rows/12002-CONSENT-first-step-band.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in), 29 Dec 2026, origin/main 3b1fdc9d4d; live https://skipwait.me web and API 69667b0de6; headless Chromium, signed out, first load with skipwait:cookie-consent cleared. Rule: D-430 XP-cookie-notice acceptance (docs/plans/XP-first-experience.md:24) 'The cookie notice never covers the page's primary action ... at 390 x 844 on / and /explore the search box and black commit are fully visible with the notice open'; the page's one black commit is DESIGN.md rule 1, marked data-g-primary=true (LandingBar.tsx:144; GoalButton.tsx:46 for Explore.tsx:548 Search and GoalPricing.tsx:98 See plans and prices). The card is mounted once in App.tsx:444 (CONSENT-shell-mount, D-1244), fixed edge to edge on a phone (CookieConsent.tsx:177 CARD_FLOATING max-gdesk:inset-x-0 max-gdesk:bottom-0), 133 px tall at 320/360/375/390, and the layout effect returns before any yield on a non-wide window (CookieConsent.tsx:326, CONSENT-visible 24 Dec 2026, commit 3b08313411, PR #5189). It publishes --sw-consent-height = innerHeight - box.top (CookieConsent.tsx:289-290) and a body paddingBottom at the document end (:284), which only the job dock (JobsResultsDetail.tsx), /queue (MyCompanyInbox.tsx:641-660) and /conversation/:id (ReferrerConversation.tsx:135) consume. Measured boxes [left,top,right,bottom]: / 390x844 card 0,711-390,844 vs Search 316,669-360,713 (2 of 44 px covered); / 360x640 card 0,507-360,640 vs form 24,531-336,587, input 54,537-282,581, Search 286,537-330,581 (whole form, 44 of 44); / 375x667 card 0,534-375,667 vs form 24,566-351,622, input 54,572-297,616, Search 301,572-345,616 (whole form); / 320x640 card 0,507-320,640 vs form 20,508-300,564, input 50,514-246,558, Search 250,514-294,558 (whole form); /explore 320x640 card 0,443-320,576 vs Search 42,428-278,476 (33 of 48 px); /pricing 390x844 card 0,711-390,844 vs See plans and prices 37,704-353,752 (41 of 48 px). Clear: /explore 390x844, /ask 390x844 and 320x640, /how-it-works 390x844, /refer 390x844 and 320x640, /plans 375x667, 1280x800 on / and /explore. Cause: the landing shrinks the globe to calc(100svh - 520px) with a 260 px floor (client/src/index.css:316; 190 px below 360 wide at :325) so the search form lands at the viewport's lower edge under the card, and none of GlobalLandingHero.tsx, Explore.tsx or GoalPricing.tsx reads --sw-consent-height. Not covered (rows, decisions and open PRs checked): D-1304, D-1331 and REFER-queue-accept-consent-band are /conversation and /queue only; XP-cookie-notice (D-430) fixed the notice shape; CONSENT-shell-mount (D-1244) moved the mount; open PR #5196 (agent/ui/consent-one-shape) changes no first-step layout. Fix per packet docs/plans/CONSENT-first-step-band.md: subtract var(--sw-consent-height,0px) in the .sw-globe-stage calc() at client/src/index.css:316 and :325 (floors included), and give Explore.tsx's first step and GoalPricing.tsx:98 the band reservation (scroll-mb/pb with var(--sw-consent-height,0px)), keeping the pinned notice's copy, choices, stored consent, shape and the wide-window yield unchanged; red-first pins in CookieConsent.placement.test.tsx, globalLanding.test.tsx, explore.test.tsx and pricing.test.tsx; pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest, pnpm build and required CI on the exact head; live readback with skipwait:cookie-consent cleared at 390x844, 375x667, 360x640 and 320x640 on /, /explore and /pricing showing no overlap between the consent dialog and [data-g-primary=true]; no copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order change. Packet docs/plans/CONSENT-first-step-band.md."
+}

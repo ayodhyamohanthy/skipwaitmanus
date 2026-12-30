@@ -173,21 +173,34 @@ export function FindCandidatesEntry({ getToken, className = "", available = true
   return <SignedInFindCandidatesEntry getToken={getToken} className={className} />;
 }
 
+/** A count that could not be read is its own state. The descriptive sentence used to stand in for it. */
+export const COUNT_UNAVAILABLE = "We could not load the candidate count. Try again.";
+
 function SignedInFindCandidatesEntry({ getToken, className }: { getToken: TokenSource; className: string }) {
   const fetchToken = usePersistFn(getToken);
   const [aggregate, setAggregate] = useState<ReferrerSearchAggregate | null>(null);
+  const [countFailed, setCountFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void fetchReferrerSearchAggregate(fetchToken).then(result => { if (active) setAggregate(result); }).catch(() => { /* the link still works when the supplementary count is unavailable */ });
+    setCountFailed(false);
+    // The failure is a state the page shows and the person can retry; it is never swallowed into the
+    // fallback sentence, which reads like an answer and left a missing count invisible.
+    void fetchReferrerSearchAggregate(fetchToken)
+      .then(result => { if (active) setAggregate(result); })
+      .catch(() => { if (active) setCountFailed(true); });
     return () => { active = false; };
-  }, [fetchToken]);
+  }, [fetchToken, attempt]);
   const count = aggregateLine(aggregate);
   return (
     <section aria-labelledby="find-candidates-entry-heading" data-testid="find-candidates-entry" className={`rounded-g-tile border border-g-hairline p-4 ${className}`.trim()}>
       <h2 id="find-candidates-entry-heading" className="text-g-heading text-g-ink">{GOAL_LINE}</h2>
       <p className="mt-2 text-g-meta text-g-ink-2">
-        {count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for."}
+        {countFailed ? COUNT_UNAVAILABLE : (count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for.")}
       </p>
+      {countFailed ? (
+        <GoalButton className="mt-2" size="sm" variant="outline" onClick={() => { setAttempt(value => value + 1); }}>Try again</GoalButton>
+      ) : null}
       <GoalButton className="mt-3" variant="outline" asChild><Link href="/referrer/find-candidates">Find candidates</Link></GoalButton>
     </section>
   );

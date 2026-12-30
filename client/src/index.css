@@ -34,10 +34,29 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-button, a { touch-action: manipulation; }
+/* MOBILE-touch-action-controls (D-80000; docs/MOBILE-PWA-STANDARD.md item 9): every control row turns off
+   double-tap zoom on the same set the no-select rule names; pinch-zoom for reading stays available. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { touch-action: manipulation; }
+/* MOBILE-no-select-callout (D-41000; docs/MOBILE-PWA-STANDARD.md item 16): controls and rows give no
+   text selection or long-press callout on a phone; inputs, editable text and prose stay selectable. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+/* MOBILE-press-feedback (D-34000; docs/MOBILE-PWA-STANDARD.md item 13): every tappable control gives a
+   press state on touch-down within the 100-150 ms micro-interaction budget, gone on release; disabled
+   buttons are excluded and keep their disabled look. The tap highlight stays transparent (line 36):
+   this rule is our own press state. */
+:where(button:not(:disabled):active, a:active, [role="button"]:active, [role="link"]:active),
+.sw-landing :where(button:not(:disabled):active, a:active, summary:active, [role="button"]:active, [role="link"]:active) {
+  opacity: 0.72;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled), a, [role="button"], [role="link"]),
+  .sw-landing :where(button:not(:disabled), a, summary, [role="button"], [role="link"]) {
+    transition: opacity var(--g-dur-hover) var(--g-ease-out);
+  }
+}
 /* Disabled language for legacy buttons: one solid grey state. */
 button:disabled { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
 button:disabled svg { color: #505050 !important; }
@@ -313,7 +332,9 @@ input, textarea { caret-color: var(--g-ink); }
   /* One column: the globe leads, sized by the screen's height so the heading and the bar stay on the first screen. */
   .sw-landing .sw-hero { padding-top: 8px; }
   .sw-landing .sw-hero-grid { gap: 8px; }
-  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(260px, calc(100vh - 520px))); width: min(100%, max(260px, calc(100svh - 520px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the phone globe shrinks by the consent band the pinned card publishes, so
+     the search form clears the card on a first visit; with a stored choice (no band) the floor is today's value. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100vh - 520px - var(--sw-consent-height, 0px)))); width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100svh - 520px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-globe-pick { left: 0; top: 0; width: 100%; }
   .sw-landing .sw-bar { margin-inline: 0; }
   .sw-landing .sw-bar-keys { display: none; }
@@ -322,7 +343,10 @@ input, textarea { caret-color: var(--g-ink); }
 }
 @media (max-width: 600px) {
   .sw-landing { --sw-heading-size: clamp(32px, 10.26vw, 54px); }
-  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(190px, calc(100vh - 416px))); width: min(100%, max(190px, calc(100svh - 416px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the 133px pinned card's band comes out of the 416px budget, and the floor
+     drops from 190px towards 120px only while that band is set, so the form clears the card at 320x640, 360x640,
+     375x667 and 390x844; a stored choice (0px band) keeps today's size exactly. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100vh - 416px - var(--sw-consent-height, 0px)))); width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
@@ -492,8 +516,14 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .g-num { font-family: var(--g-font-mono); font-weight: 500; font-size: min(1em, 13px); letter-spacing: 0; word-spacing: -0.2em; white-space: nowrap; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 .g-hit { position: relative; }
 .g-hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+/* PUBLIC-reading-targets (D-9996): every inline anchor inside policy reading prose gets the same centred 44px
+   phone hit box as .g-hit without moving the text, changing colour/underline or touching the desktop layout. */
+@media (width < 40.0625rem) {
+  .g-prose-hit a { position: relative; }
+  .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+}
 
-/* Referrer impact card (slice C, flag off). Structure follows the approved
+/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:126). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
 .sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }
@@ -540,3 +570,10 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .share-win-ghost{background:transparent;color:var(--g-ink);border:1px solid var(--g-hairline)}
 .share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--g-ink);outline-offset:3px}
 .share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--g-ink);font-family:var(--g-font-mono)}
+
+/* CONSENT-first-step-band (D-10002): on a tall phone the /pricing step grid closes its 24px gaps by the consent
+   band the pinned card publishes, so See plans and prices clears the card on first load at 390x844; shorter
+   screens keep the button below the first screen. A stored choice (0px band) keeps today's 24px gaps. */
+@media (max-width: 640px) and (min-height: 825px) {
+  [data-goal-page="pricing"] .goal-pricing-grid { row-gap: max(0px, calc(1.5rem - var(--sw-consent-height, 0px))); }
+}

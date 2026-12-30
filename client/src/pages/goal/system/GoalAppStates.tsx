@@ -24,7 +24,7 @@ export default function GoalAppStates() {
           <span className="text-g-ink-3">Screen:</span>
           {APP_STATES.map(state => (
             <button key={state} type="button" onClick={() => show(state)} aria-pressed={view.state === state}
-              className={`min-h-8 rounded-full border px-3 text-g-meta ${view.state === state ? "border-g-ink bg-g-ink font-semibold text-g-on-primary" : "border-g-hairline text-g-ink-2 hover:bg-g-surface"}`}>
+              className={`min-h-8 max-gdesk:min-h-11 rounded-full border px-3 text-g-meta ${view.state === state ? "border-g-ink bg-g-ink font-semibold text-g-on-primary" : "border-g-hairline text-g-ink-2 hover:bg-g-surface"}`}>
               {state}
             </button>
           ))}

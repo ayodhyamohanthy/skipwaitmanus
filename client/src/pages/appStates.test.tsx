@@ -28,6 +28,19 @@ describe("App states page", () => {
     }
   });
 
+  it("keeps the nine screen chips at least 44px tall on phones while leaving the desktop height unchanged", async () => {
+    render(<AppStates />);
+    const group = await screen.findByRole("group", { name: "Screen" });
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons).toHaveLength(9);
+    for (const button of buttons) {
+      const classes = button.className.split(/\s+/);
+      expect(classes).toContain("min-h-8");
+      expect(classes).toContain("max-gdesk:min-h-11");
+      expect(classes).not.toContain("min-h-11");
+    }
+  });
+
   it("shows truthful screen actions and local support and return links without fetching", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);

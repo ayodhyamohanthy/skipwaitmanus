@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test as base, expect, type BrowserContext, type Page, type Request } from "playwright/test";
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type Request } from "playwright/test";
 import { pdfFixture } from "../server/fixtures/documents/pdf";
 import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
 
@@ -35,11 +35,38 @@ type Fixtures = {
   referrerPage: Page;
 };
 
+/**
+ * The APIRequestContext is not a page: Playwright emits no context event for its requests. Measured on the pinned
+ * playwright, a 5xx from context.request.*, from page.request.* and from a service worker's own fetch never reaches
+ * the context "response" listener in watch() (a page's own fetch does). This file's own helpers make requests through
+ * it - referrerPage's /access probe, devSignIn, every journey that reads the server directly - so a 5xx there passed
+ * the afterEach guard unseen. get/post/put/patch/delete/head all delegate to fetch on the context's one instance,
+ * which page.request shares, so wrapping fetch covers every verb.
+ */
+const apiWatched = new WeakSet<APIRequestContext>();
+
+function watchApiRequests(context: BrowserContext, breakage: string[]) {
+  const api = context.request;
+  if (apiWatched.has(api)) return;
+  apiWatched.add(api);
+  const original = api.fetch.bind(api);
+  api.fetch = async (urlOrRequest, options) => {
+    const response = await original(urlOrRequest, options);
+    if (response.status() >= 500) {
+      const method = (options?.method ?? (typeof urlOrRequest === "string" ? "GET" : urlOrRequest.method())).toUpperCase();
+      const url = typeof urlOrRequest === "string" ? urlOrRequest : urlOrRequest.url();
+      breakage.push(`${response.status()} ${method} ${url}`);
+    }
+    return response;
+  };
+}
+
 function watch(context: BrowserContext, breakage: string[]) {
   const pageWatch = (page: Page) => page.on("pageerror", error => breakage.push(`page error on ${page.url()}: ${error.message}`));
   context.pages().forEach(pageWatch);
   context.on("page", pageWatch);
   context.on("response", response => { if (response.status() >= 500) breakage.push(`${response.status()} ${response.request().method()} ${response.url()}`); });
+  watchApiRequests(context, breakage);
 }
 
 export const test = base.extend<Fixtures>({

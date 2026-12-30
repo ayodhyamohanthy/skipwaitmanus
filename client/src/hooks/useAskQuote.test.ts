@@ -148,4 +148,19 @@ describe("useAskQuote failure handling (BUG-2030)", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(quote.fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("P0 zero balance: an allocation funding 0 units of a 1-unit ask is a price, not a mismatch", async () => {
+    // Captured live on 30 Dec 2026 for a signed-in seeker with no balance:
+    // {"level":5,"cost":1,"totalAvailable":0,"shortfall":1,"coverageStatus":"covered",
+    //  "acceptedCost":{"units":0,"band":"senior","source":[]}}
+    // The ask costs 1 and the wallet can fund 0. Reading that as an accepted-cost mismatch hid the
+    // price behind "We could not price this referral request" for every new account.
+    const { fetchMock } = script({ status: 200, body: { level: 5, cost: 1, totalAvailable: 0, shortfall: 1, coverageStatus: "covered", acceptedCost: { units: 0, band: "senior", source: [] } } });
+    const { result } = renderQuote();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const quote = result.current.status === "ready" ? result.current.quote : null;
+    expect(quote).toMatchObject({ cost: 1, totalAvailable: 0, shortfall: 1 });
+    expect(quote?.acceptedCost).toEqual({ units: 0, band: "senior", source: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

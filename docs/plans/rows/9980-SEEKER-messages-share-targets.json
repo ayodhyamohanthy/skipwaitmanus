@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "seeker-messages-share-targets",
   "branch": "agent/queue/seeker-messages-share-targets",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9980",
   "dependsOn": [],
   "epic": "ROADMAP",

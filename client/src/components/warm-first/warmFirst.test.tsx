@@ -85,6 +85,14 @@ describe("WarmFirstSection", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // SEEKER-explore-company-controls-targets (D-9997): the consent label is 40 px tall at 390x844 (two 20 px
+  // lines); the label is the tap target and gets a 44 px minimum height on a phone.
+  it("gives the Connections.csv consent label a 44px phone target (D-9997)", () => {
+    mount();
+    const label = screen.getByRole("checkbox").closest("label");
+    expect(label?.className ?? "").toContain("max-gdesk:min-h-11");
+  });
+
   it("matches only this company in the browser, drafts an editable message and never uploads a contact", async () => {
     const setLocal = vi.spyOn(Storage.prototype, "setItem");
     mount();

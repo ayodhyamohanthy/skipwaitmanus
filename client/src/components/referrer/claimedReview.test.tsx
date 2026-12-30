@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import type { VouchBasis } from "@shared/referralVouch";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REFER_HANDOFF_COPY, REFER_HANDOFF_PATH } from "@shared/referHandoff";
 import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyRequest } from "./ClaimedReview";
@@ -40,6 +40,14 @@ const isFitPacket = (url: unknown) => String(url).endsWith("/fit-packet");
 const fitPacketResponse = () => new Response(JSON.stringify(FIT_PACKET), { status: 200, headers: { "Content-Type": "application/json" } });
 const isEvidence = (url: unknown) => String(url).endsWith("/evidence");
 const evidenceResponse = () => new Response(JSON.stringify({ requestId: 901, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } }), { status: 200, headers: { "Content-Type": "application/json" } });
+const isQuestionRead = (url: unknown) => String(url).includes("/pre-accept-question");
+const questionReadResponse = (body: unknown = { state: "unavailable" }) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+/** Pending-review cases that do not exercise the panel still answer its read as unavailable. */
+function stubUnavailableQuestionRead() {
+  const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : new Response("no", { status: 404 })));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 describe("legacy claimed review (/referrer?request=:id)", () => {
   it("before acceptance shows locked files as a count with no file name, link, preview or fetch, and still lets the referrer approve", () => {
@@ -222,6 +230,14 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
 
+  // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+  it("records a closed rules decline as a closed request, not an open one (D-9998)", () => {
+    render(<DecisionRecorded decision="declined" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
+    expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
+  });
+
   // D-1820 (REFER-claimed-review-note): the claimed review shows the seeker's own note before acceptance, as the
   // queue (Why me), the conversation (Referral request) and the email review (Note) do; the API already sends it.
   it("shows the seeker's multi-line note before acceptance, above the fit packet, with the files still locked", () => {
@@ -264,11 +280,13 @@ describe("decision deadline on the claimed review (D-4700)", () => {
   const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
   it("a pending request with a deadline 30 hours ahead shows the queue's line", () => {
+    stubUnavailableQuestionRead();
     renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(30), attachments: [] });
     expect(screen.getByText("Decide within 30 hours")).toBeTruthy();
   });
 
   it("uses the queue's singular and due-now wording", () => {
+    stubUnavailableQuestionRead();
     const { changeRequest } = renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(1), attachments: [] });
     expect(screen.getByText("Decide within 1 hour")).toBeTruthy();
     changeRequest({ ...base, status: "pending", decisionDueAt: hoursFromNow(-1), attachments: [] });
@@ -281,6 +299,7 @@ describe("decision deadline on the claimed review (D-4700)", () => {
     ["empty", ""],
     ["invalid", "not-a-date"],
   ])("renders no deadline when decisionDueAt is %s", (_label, decisionDueAt) => {
+    stubUnavailableQuestionRead();
     renderReview({ ...base, status: "pending", ...(decisionDueAt === undefined ? {} : { decisionDueAt }), attachments: [] });
     expect(screen.queryByText(/Decide within/)).toBeNull();
     expect(screen.queryByText(/Decision due/)).toBeNull();
@@ -438,7 +457,7 @@ describe("rules review on the claimed review (REFER-claimed-review-rules, D-7100
   const RULES_REQUEST: ClaimedCompanyRequest = { ...base, status: "pending", rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] };
 
   function stubReviewFetches() {
-    const fetchMock = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
@@ -491,5 +510,45 @@ describe("rules review on the claimed review (REFER-claimed-review-rules, D-7100
     expect(screen.queryByTestId("post-rules-review")).toBeNull();
     expect(screen.queryByTestId("post-rules-decline")).toBeNull();
     expect(screen.getByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+  });
+});
+
+// REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question mounts in the decision
+// column of the claimed review while the request is pending, after the rule-named declines and before the note.
+describe("pre-accept question on the claimed review (REFER-claimed-review-clarify, D-23000)", () => {
+  const deadline = new Date(Date.now() + 30 * 3_600_000).toISOString();
+
+  it("a pending request with a can_ask read shows Ask one anonymous question in the decision column before the note", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse({ state: "can_ask", claimEventId: 7, replyDeadlineAt: deadline }) : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "pending", attachments: [] });
+    const ask = await screen.findByRole("button", { name: "Ask one anonymous question" });
+    const panel = screen.getByTestId("pre-accept-question");
+    const note = screen.getByPlaceholderText("A brief update, if helpful.");
+    const decline = screen.getByRole("button", { name: "Decline respectfully" });
+    expect(panel.contains(ask)).toBe(true);
+    expect(decline.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("an unavailable read renders nothing and no error", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "pending", attachments: [] });
+    expect(await screen.findByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(call => isQuestionRead(call[0]))).toBe(true));
+    expect(document.querySelector('[data-testid="pre-accept-question"]')).toBeNull();
+    expect(screen.queryByText(/Clarification could not be confirmed/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an accepted request makes no pre-accept-question read", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "approved", candidateName: "Asha R.", attachments: [] });
+    expect(await screen.findByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0));
+    expect(fetchMock.mock.calls.some(call => isQuestionRead(call[0]))).toBe(false);
+    expect(document.querySelector('[data-testid="pre-accept-question"]')).toBeNull();
   });
 });

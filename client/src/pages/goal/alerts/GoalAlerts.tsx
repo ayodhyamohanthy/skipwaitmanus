@@ -18,6 +18,32 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 const LOAD_ERROR = "We could not load your alerts";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
 
+/**
+ * ALERTS-session-expired: GET /api/notifications answers 401 when the server no longer knows this
+ * session, which is not the same thing as the list failing to load. It is thrown rather than
+ * swallowed so the shared react-query entry stays an error (AlertsTabBadge reads the same key and
+ * must never take an empty list as "no notifications"), and the page renders the signed-out state
+ * instead of an error card with no way forward. Only 401 lands here: a 500 or a transport failure
+ * is a genuine error and keeps its error state.
+ */
+class AlertsSessionExpiredError extends Error {
+  constructor() { super("Sign in to view your private updates"); this.name = "AlertsSessionExpiredError"; }
+}
+
+/** The signed-out alerts screen: what the page is for, and the one door that gets a person in. */
+function AlertsSignedOut() {
+  return <div data-skipwait-screen="alerts-sign-in" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
+    <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
+      <h1 className="text-g-display text-g-ink">See what needs you.</h1>
+      <p className="mt-2 text-g-meta text-g-ink-2">Replies, accepted referral requests and allowance updates land here once you sign in.</p>
+    </header>
+    <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
+      <h2 className="text-g-heading text-g-ink">Your next step</h2>
+      <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
+    </section>
+  </div>;
+}
+
 /** One alert row: filled dot + "Unread" words while it needs you, ringed after. */
 function AlertRow({ item, busy, onOpen }: { item: NotificationItem; busy: boolean; onOpen: () => void }) {
   const unread = !item.readAt;
@@ -67,6 +93,7 @@ export default function GoalAlerts() {
         response = await fetch("/api/notifications", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       } catch { throw new Error(NETWORK_ERROR); }
       const payload = await readApiJson<Record<string, unknown>>(response, LOAD_ERROR);
+      if (response.status === 401) throw new AlertsSessionExpiredError();
       if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : LOAD_ERROR);
       const parsed = notificationListSchema.safeParse(payload);
       if (!parsed.success) throw new Error(LOAD_ERROR);
@@ -81,10 +108,14 @@ export default function GoalAlerts() {
   }, [userId, notifications.data]);
 
   // Same routing rule as the kit: the server's verified-referrer verdict decides
-  // whether referral/message alerts open /inbox or the seeker's /requests.
+  // whether referral/message alerts open /inbox or the seeker's /requests. The weekly
+  // Find-candidates note opens its own page; status stays the seeker's /requests.
   const access = useReferrerAccess();
   const destinationFor = (item: NotificationItem) =>
-    item.category === "status" ? "/requests" : item.category === "system" ? "/settings" : access.status === "unverified" ? "/requests" : "/inbox";
+    item.kind === "referrer_search_weekly_note" ? "/referrer/find-candidates"
+      : item.category === "status" ? "/requests"
+        : item.category === "system" ? "/settings"
+          : access.status === "unverified" ? "/requests" : "/inbox";
 
   const stampRead = (ids: readonly number[]) => {
     if (!ids.length) return;
@@ -136,25 +167,17 @@ export default function GoalAlerts() {
   const needsYou = unreadShown.filter(item => !isFresh(item));
   const markAllIdle = !unreadItems.length || openingId !== null;
   const loading = isSignedIn && notifications.isFetching && !notifications.data;
-  const loadError = notifications.isError && !notifications.isFetching ? notifications.error.message : "";
+  const sessionExpired = notifications.error instanceof AlertsSessionExpiredError;
+  const loadError = notifications.isError && !notifications.isFetching && !sessionExpired ? notifications.error.message : "";
   const next = unreadItems[0] ?? null;
 
   if (!isLoaded) {
     return <div data-skipwait-screen="alerts" className="g-scope page-content mx-auto w-full max-w-2xl"><LoadingNote>Loading your alerts…</LoadingNote></div>;
   }
 
-  if (!isSignedIn) {
-    return <div data-skipwait-screen="alerts-sign-in" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
-      <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
-        <h1 className="text-g-display text-g-ink">See what needs you.</h1>
-        <p className="mt-2 text-g-meta text-g-ink-2">Replies, accepted referral requests and allowance updates land here once you sign in.</p>
-      </header>
-      <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
-        <h2 className="text-g-heading text-g-ink">Your next step</h2>
-        <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
-      </section>
-    </div>;
-  }
+  // A 401 while the client still believes it is signed in is an expired session: the same screen a
+  // signed-out visitor gets, with the sign-in door, instead of the server's sentence and no way on.
+  if (!isSignedIn || sessionExpired) return <AlertsSignedOut />;
 
   return <div data-skipwait-screen="alerts" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
     {/* D-057: referral routing for a personal-login session starts with the in-session work-email step-up. */}

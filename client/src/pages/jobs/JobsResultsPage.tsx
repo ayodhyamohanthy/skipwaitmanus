@@ -395,6 +395,7 @@ export default function JobsResultsPage() {
     initialDataUpdatedAt: preloadedSelected ? Date.now() : undefined,
   });
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? (preloadedJob && preloadedJob.id === nav.selectedId ? preloadedJob : undefined));
+
   // D-2310: a job link typed or pasted into the search box is a request, not keywords. The landing bar's
   // reader decides; a refused link (own-site, short link, private host) still reaches the ask form, which
   // owns its own copy. Malformed text and a link past the form's limit keep today's search handling.
@@ -520,7 +521,14 @@ export default function JobsResultsPage() {
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
           </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0 gdesk:pr-3">
-              {rankedPlace !== undefined && rankedTotal !== undefined
+              {/* PERF-jobs-detail-rows (29 Dec 2026): a phone with a job open shows a fixed inset-0 sheet, so every
+                  result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
+                  style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
+                  stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
+              {/* The rows wait only while the sheet is actually up. Keyed on `selected`, not on `selectedId`: a link
+                  to a role that is not in these results has no job to open, and the panel that says so tells the
+                  person to choose another role - so the roles have to be there. */}
+              {!desktop && selected !== undefined ? null : rankedPlace !== undefined && rankedTotal !== undefined
                 ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}

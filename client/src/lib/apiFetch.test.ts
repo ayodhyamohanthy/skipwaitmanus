@@ -177,3 +177,53 @@ describe("reportQueryCacheError (REL-client-capture, main.tsx handlers)", () => 
     expect(captured).toHaveLength(2);
   });
 });
+
+// DEPLOY-validating-503-retry (29 Dec 2026): the gate that answers 503 state:"validating" sits in front of the routes,
+// so that request never reached a handler and can be sent again. These pin the retry to that one answer, once, with
+// the caller's own init.
+describe("apiFetch retries the API's own still-validating answer once", () => {
+  const validating = (retryAfter = "0") => new Response(JSON.stringify({ ok: false, state: "validating", service: "skipwait-api" }), { status: 503, headers: { "content-type": "application/json", "retry-after": retryAfter } });
+
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("retries a 503 whose body says validating, and returns the answer to the retry", async () => {
+    const ok = new Response(JSON.stringify({ saved: true }), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(ok);
+    const result = await apiFetch("/api/work-email/otp/verify", { method: "POST", body: JSON.stringify({ code: "123456" }) });
+    expect(result).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry any other 503", async () => {
+    const down = new Response(JSON.stringify({ error: "down" }), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValue(down);
+    const result = await apiFetch("/api/work-email/otp/verify", { method: "POST" });
+    expect(result).toBe(down);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries once and no more", async () => {
+    fetchMock.mockResolvedValue(validating());
+    const result = await apiFetch("/api/work-email/otp/verify", { method: "POST" });
+    expect(result.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes the caller's own init through on the retry, so an idempotency key travels with both attempts", async () => {
+    const init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "ask-7f3c" }, body: JSON.stringify({ ask: 1 }) };
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await apiFetch("/api/asks", init);
+    expect(fetchMock.mock.calls[0][1]).toBe(init);
+    expect(fetchMock.mock.calls[1][1]).toBe(init);
+    expect((fetchMock.mock.calls[1][1] as RequestInit).headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": "ask-7f3c" });
+  });
+
+  it("does not retry a body it cannot send twice", async () => {
+    const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("x")); controller.close(); } });
+    fetchMock.mockResolvedValue(validating());
+    const result = await apiFetch("/api/uploads", { method: "POST", body: stream as unknown as BodyInit });
+    expect(result.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

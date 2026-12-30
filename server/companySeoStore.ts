@@ -33,6 +33,11 @@ export interface CompanySeoRowAdapter {
   read(domain: string): Promise<CompanySeoStoreRow | undefined>;
   scan(afterDomain: string | null, limit: number): Promise<CompanySeoStoreRow[]>;
   scanRefreshDue?(before: Date, limit: number): Promise<CompanySeoStoreRow[]>;
+  /**
+   * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the same scan, with a wider limit, for a caller that ranks the
+   * candidates itself. The refresher reads a window and spends its batch on the demanded pages inside it.
+   */
+  scanRefreshCandidates?(before: Date, limit: number): Promise<CompanySeoStoreRow[]>;
 }
 export interface CompanySeoStoredSnapshot {
   domain: string; companyId: number | null; generation: string; refreshGeneration: string;
@@ -53,6 +58,8 @@ export interface CompanySeoStore {
   /** One query for a whole current set up to maxRows; null means the caller pages with listCurrent. */
   listCurrentBatch?(maxRows: number, nowMs: number): Promise<CompanySeoStoredSnapshot[] | null>;
   listRefreshDue(limit: number, nowMs: number): Promise<string[]>;
+  /** JOBS-seo-refresh-demand (owner, 29 Dec 2026): a wider window of the same rows, for a caller that ranks them. */
+  listRefreshCandidates?(limit: number, nowMs: number): Promise<string[]>;
 }
 export class CompanySeoStoreUnavailableError extends Error {
   constructor() { super("Company SEO storage unavailable"); this.name = "CompanySeoStoreUnavailableError"; }
@@ -165,6 +172,25 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         return Array.from(domains);
       });
     },
+    /**
+     * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the due rows as a window wide enough to rank - the refresher's batch
+     * is 25, and it reads COMPANY_SEO_REFRESH_CANDIDATES so the pages people ask about are inside the window rather than
+     * however many hours behind them.
+     */
+    async listRefreshCandidates(limit, nowMs) {
+      if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_CANDIDATE_MAX).safeParse(limit).success) throw new InvalidArguments();
+      return available(async () => {
+        if (!adapter.scanRefreshCandidates) throw new CompanySeoStoreUnavailableError();
+        const cutoff = nowMs - 50 * 60_000, rows = await adapter.scanRefreshCandidates(new Date(cutoff), limit);
+        if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
+        const domains = new Set<string>();
+        for (const row of rows) {
+          const result = inspect(row, row.domain, nowMs);
+          if (result.status !== "corrupt" && time(row.updatedAt) <= cutoff) domains.add(row.domain);
+        }
+        return Array.from(domains);
+      });
+    },
     async listCurrent(afterDomain, limit, nowMs) {
       if ((afterDomain !== null && !domainSchema.safeParse(afterDomain).success) || !timeSchema.safeParse(nowMs).success
         || !z.number().int().min(1).max(100).safeParse(limit).success) throw new InvalidArguments();
@@ -202,6 +228,13 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
 
 // Never select raw BIGINT columns: mysql2's default big-number handling is not
 // exact above 2^53. CAST happens in SQL, before any driver decoding or mapping.
+/**
+ * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the widest window a caller may rank in one run. The point is to see the
+ * pages people ask about inside a window that is otherwise hours deep; a much wider one would turn one read into a
+ * table scan.
+ */
+export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 200;
+
 const selection = { ...getTableColumns(table), refreshGeneration: sql<string>`CAST(${table.refreshGeneration} AS CHAR)`,
   generation: sql<string | null>`CAST(${table.generation} AS CHAR)` };
 /** Uses the existing factory's inferred database type, with no alternate pool,
@@ -226,6 +259,12 @@ export function createMysqlCompanySeoStore(getDatabase: typeof getDb): CompanySe
       return (await (await database()).select(selection).from(table).where(eq(table.domain, domain)).limit(1))[0];
     },
     async scanRefreshDue(before, limit) {
+      return (await database()).select(selection).from(table).where(lte(table.updatedAt, before))
+        .orderBy(sql`${table.updatedAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
+    },
+    // JOBS-seo-refresh-demand (owner, 29 Dec 2026): the same query with a wider limit, so the refresher can rank a
+    // window by demand before spending its batch. Same ordering, same cutoff, no new index and no schema change.
+    async scanRefreshCandidates(before, limit) {
       return (await database()).select(selection).from(table).where(lte(table.updatedAt, before))
         .orderBy(sql`${table.updatedAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
     },

@@ -15,6 +15,7 @@ import { FitPacket } from "@/components/referrer-review/FitPacket";
 import { Handoff } from "@/components/referrer-review/Handoff";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -58,7 +59,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED, clarifyKey }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -73,6 +74,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   onDecide: (approved: boolean, declineRuleIndex?: number | null) => void;
   /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
   handoffEnabled?: boolean;
+  /** REFER-claimed-review-clarify (D-23000): GoalReferrer's claim state, so the panel remounts and rereads can_ask after the claim resolves. */
+  clarifyKey?: string;
 }) {
   const candidate = request.candidateName || "Candidate";
   const note = request.candidateMessage ?? "";
@@ -117,6 +120,10 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               {/* REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request may be declined naming the rule
                   the seeker did not follow, as the queue, the conversation and the email review offer. */}
               <PostRulesDeclineChoices rules={request.rules ?? null} working={deciding || handedOff} onDecline={index => onDecide(false, index)} />
+              {/* REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question on the claimed
+                  review page the "waiting for you" email lands on; remounts with GoalReferrer's claim state so it
+                  reads can_ask after the claim resolves. Only a pending request mounts it or reads it. */}
+              {request.status === "pending" ? <PreAcceptQuestionPanel key={`${request.id}:${clarifyKey ?? "idle"}`} requestId={request.id} viewer="referrer" /> : null}
               {/* D-585: the optional note follows the two decision actions so the vouch choice and
                   approve/decline controls stay within the first phone screen. */}
               <label className="mt-4 grid gap-2 text-g-label text-g-ink">
@@ -278,15 +285,16 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
 
 // A decline is a private pass, not a terminal decision (D-021): the ask returns
 // to the company's queue, so the recorded state says what actually happened.
-export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
+export function DecisionRecorded({ decision, request, onMessage }: { decision: "approved" | "passed" | "declined"; request: ClaimedCompanyRequest | null; onMessage: (requestId: number) => void }) {
   const approved = decision === "approved";
+  const declined = decision === "declined";
   return (
     <div data-skipwait-screen="referrer-decision" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <section className="mx-auto grid max-w-xl justify-items-center py-10 text-center gdesk:py-14">
         <span aria-hidden="true" className="grid size-14 place-items-center rounded-g-tile border border-g-hairline text-g-ink">{approved ? <CheckCircle2 className="size-6" strokeWidth={1.75} /> : <XCircle className="size-6" strokeWidth={1.75} />}</span>
         <div className="mt-5"><Kicker>{approved ? "REFERRAL APPROVED" : "PASSED PRIVATELY"}</Kicker></div>
         <h1 className="mt-2.5 text-balance text-g-display text-g-ink">{approved ? "Referral approved." : "You passed privately."}</h1>
-        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
+        <p className="mt-2 max-w-md text-pretty text-g-body text-g-ink-2">{approved ? "You can now continue privately with this Job Seeker." : declined ? "Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role." : "Your name was never shown. Their referral request is open again to other verified employees."}</p>
         {approved && request ? <div className="mt-7 w-full"><ReferralCoverageInviteBanner companyDomain={request.companyDomain} /></div> : null}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {approved && request ? <GoalButton variant="primary" onClick={() => onMessage(request.id)}>Message Job Seeker <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} /></GoalButton> : null}

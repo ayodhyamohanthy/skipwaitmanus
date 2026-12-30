@@ -38,12 +38,15 @@ const DIRECTORY = directoryWith();
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[]; inbox?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[]; inbox?: Reply[]; access?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    // REFER-home-reverify-context (D-33000): the company step reads the signed-in account's own work domain from
+    // the existing access read when no listed company is selected (not an action, like the directory read).
+    if (path === "/api/company-referrals/access") return asResponse(next(routes.access ?? [ok({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null })]));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.

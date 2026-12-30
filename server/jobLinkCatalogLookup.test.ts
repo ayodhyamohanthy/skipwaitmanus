@@ -1,13 +1,14 @@
 // START-catalog-preview (D-754): the preview answers a permitted board job from the open catalog
 // row by provider + board token + external id through the existing unique indexes, read-only.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companies, companyDomains, companyJobSources } from "../drizzle/schema";
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 
-import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, createJobLinkCatalogLookup, createJobLinkCatalogPreviewByIdLookup, createJobLinkCatalogPreviewByUrlLookup, withJobLinkCatalogLookupTimeout } from "./jobLinkCatalogLookup";
+import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, createJobLinkCatalogLookup, createJobLinkCatalogPreviewByIdLookup, createJobLinkCatalogPreviewByUrlLookup, JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS, withJobLinkCatalogLookupTimeout } from "./jobLinkCatalogLookup";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const ASHBY_ID = "b942f43e-6684-47f5-8caf-36af4cbfa7e8";
@@ -229,7 +230,32 @@ describe("createJobLinkCatalogPreviewByUrlLookup (START-workday-catalog-preview)
 });
 
 describe("withJobLinkCatalogLookupTimeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("returns null after the bound when the catalog read never settles", async () => {
     await expect(withJobLinkCatalogLookupTimeout(new Promise<null>(() => {}), 5)).resolves.toBeNull();
+  });
+
+  // START-preview-catalog-timeout (D-41001): a slow-but-successful catalog read is not thrown away at 1.5 s.
+  it("returns the match of a lookup that settles after the old 1500 ms bound", async () => {
+    vi.useFakeTimers();
+    const match = { companyDomain: "cisco.com", companyName: "Cisco", roleTitle: "ASIC Physical Design Engineer", closed: false };
+    const slow = new Promise<typeof match>(resolve => { setTimeout(() => resolve(match), 1600); });
+    const result = withJobLinkCatalogLookupTimeout(slow);
+    await vi.advanceTimersByTimeAsync(1600);
+    await expect(result).resolves.toEqual(match);
+  });
+});
+
+// START-preview-catalog-timeout (D-41001): the shared catalog bound stays inside the client's own preview wait.
+describe("JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS (START-preview-catalog-timeout, D-41001)", () => {
+  it("bounds the catalog read at 5000 ms, below the client's 8000 ms preview timeout", () => {
+    const source = readFileSync(new URL("../client/src/pages/explore/jobLinkPrefill.ts", import.meta.url), "utf8");
+    const clientWait = Number(source.match(/const REQUEST_TIMEOUT_MS = (\d+);/)?.[1]);
+    expect(clientWait).toBe(8000);
+    expect(JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS).toBe(5000);
+    expect(JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS).toBeLessThan(clientWait);
   });
 });

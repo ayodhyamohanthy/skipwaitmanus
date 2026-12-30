@@ -8,7 +8,7 @@ import { jobFunctionSchema } from "../shared/jobFunctions";
 import { jobTitleTermPattern } from "../shared/jobTitleTerms";
 import { JOBS_RESULTS_V2, placeOnlyJobQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import * as storeModule from "./jobExplorerStore";
-import { registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
+import { JOB_SITEMAP_JSON_MAX_PAGE, registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
 import { splitTrailingLocation } from "./locationSearch";
 
 const identity = { account: { id: 7, openId: "workos_seeker" }, primaryEmail: { emailAddress: "seeker@example.com" } };
@@ -216,6 +216,27 @@ describe("GET /api/jobs/results", () => {
     enabled = true;
     expect((await request(test.app).get("/api/jobs/results")).status).toBe(200);
     expect(test.results).toHaveBeenCalledTimes(1);
+  });
+
+  // JOBS-tracking-params (30 Dec 2026): a campaign tag is not a misspelled filter. Every one of these rejected the
+  // whole search with "Invalid job search" before the boundary dropped them, so a paid or shared link pointed at the
+  // API broke on its own tag.
+  it.each([
+    "loc=India&offset=0&utm_source=linkedin",
+    "loc=India&offset=0&utm_campaign=x&utm_medium=social",
+    "loc=India&offset=0&fbclid=abc",
+    "loc=India&offset=0&gclid=abc",
+    "loc=India&offset=0&msclkid=abc",
+    "loc=India&offset=0&ref=abc",
+    "loc=India&offset=0&utm_source=a&fbclid=b&ref=c",
+  ])("ignores a campaign tag instead of rejecting the search: %s", async params => {
+    const test = resultsApp();
+    const response = await request(test.app).get(`/api/jobs/results?${params}`);
+    expect(response.status).toBe(200);
+    // The search ran, the place survived, and no tag reached the store: that is the whole property.
+    const parsed = test.results.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(parsed.loc).toBe("India");
+    expect(Object.keys(parsed).filter(key => key.startsWith("utm_") || ["fbclid", "gclid", "msclkid", "ref"].includes(key))).toEqual([]);
   });
 
   it.each([
@@ -572,6 +593,24 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(response.body).toEqual({ total: 12, page: 0, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [{ id: 91, lastmod: "2026-12-11" }] });
     expect(response.headers["cache-control"]).toBe("public, max-age=3600");
     expect(sitemapPage).toHaveBeenCalledWith(0);
+  });
+
+  // JOBS-sitemap-split (D-60000): sitemapPage now reads the true eligible total (past the old
+  // 50,000 cap); the JSON route stays bounded to pages 0..JOB_SITEMAP_JSON_MAX_PAGE and 400s past it.
+  it("reports the true eligible total and keeps /api/jobs/sitemap bounded to its documented page range", async () => {
+    const sitemapPage = vi.fn(async (_page: number) => ({ total: 51_778, jobs: [] }));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ sitemapPage }), enabled: () => true });
+    const last = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE}`);
+    expect(last.status).toBe(200);
+    expect(last.body).toEqual({ total: 51_778, page: JOB_SITEMAP_JSON_MAX_PAGE, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [] });
+    expect(JOB_SITEMAP_JSON_MAX_PAGE).toBe(100);
+    const over = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE + 1}`);
+    expect(over.status).toBe(400);
+    expect(over.body).toEqual({ error: "Invalid sitemap page" });
+    expect((await request(app).get("/api/jobs/sitemap?page=-1")).status).toBe(400);
+    expect(sitemapPage).toHaveBeenCalledTimes(1);
+    expect(sitemapPage).toHaveBeenCalledWith(JOB_SITEMAP_JSON_MAX_PAGE);
   });
 
   it("keeps the sitemap path off the id route and reports a failed read as 503", async () => {

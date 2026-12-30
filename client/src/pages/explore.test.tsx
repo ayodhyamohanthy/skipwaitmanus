@@ -145,6 +145,9 @@ beforeEach(() => {
   authState.isSignedIn = true;
   accessState.status = "unverified";
   sessionStorage.clear();
+  // EXPLORE-company-drawer-back (D-19000): the company door's drawer now writes `open`/`post` and
+  // its history marker to the real URL, so every test starts from a clean jsdom URL and state.
+  window.history.replaceState(null, "", "/");
   stubMatchMedia();
   go.mockReset();
 });
@@ -544,7 +547,11 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
-    expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
+    // FIRSTVISIT-company-before-you-ask-cls: the guidance block waits for the jobs area to settle, and this stub never
+    // answers the careers-site jobs read - so the page is in the "read never answers" state and the block arrives on its
+    // bound. The assertion is unchanged; only the wait is longer, because a page that cannot settle is exactly the page
+    // the bound exists for.
+    expect(await screen.findByText(/Find a role on the company’s own careers site/, undefined, { timeout: 8000 })).toBeTruthy();
     await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
     expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
     expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();
@@ -604,7 +611,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1 });
     expect(document.title).toBe("Referrals at Wipro · skipwait.me");
-    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month; extra referral requests use your balance.");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month with a verified card; extra referral requests use your balance.");
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/explore/wipro");
   });
 
@@ -797,7 +804,7 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     // The three-step how-it-goes names the real steps, referral-only (D-180).
     const steps = screen.getByRole("region", { name: "How it goes" });
     expect(within(steps).getAllByRole("listitem").map(item => item.querySelector("p")?.textContent)).toEqual([
-      "Find your company",
+      "Search a job title, a company or paste a job link",
       "Paste the job link and say why you fit",
       "A verified employee accepts and refers",
     ]);
@@ -896,7 +903,10 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
     await screen.findByTestId("goal-directory-summary");
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
-    expect(how.textContent).toContain("Search companies where verified employees can review requests.");
+    expect(how.textContent).toContain("Search a job title, a company or paste a job link");
+    expect(how.textContent).toContain("One box takes any of the three, and the results say whether a verified employee is at the company yet.");
+    expect(how.textContent).not.toContain("Search companies");
+    expect(how.textContent).not.toContain("Find your company");
     expect(how.textContent).toContain("You see their answer in My referrals.");
     expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
@@ -1101,10 +1111,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
-    fireEvent.click(within(tries).getByRole("button", { name: "Wipro" }));
-    expect(words().value).toBe("Wipro");
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(tries).getByRole("button", { name: "Razorpay" }));
+    expect(words().value).toBe("Razorpay");
+    // The launch fixture holds five companies; Razorpay is not one of them, so the directory states that honestly.
+    await waitFor(() => expect(screen.getByText("No matching companies yet")).toBeTruthy());
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     expect(words().value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
@@ -1350,6 +1361,43 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect((screen.getByRole("searchbox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Stripe");
+  });
+});
+
+// EXPLORE-results-change-search (D-14000): after an /explore search the field sits below every result, so the
+// results offer a 44 px "Change search" control that scrolls the existing search card into view and focuses its input.
+describe("change search from the top of the results (EXPLORE-results-change-search, D-14000)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
+
+  it("a ready job-title answer offers Change search at the top, and activating it focuses the search input without changing the query", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
+    searchState.value = "?q=product+designer";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product designer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Designer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    const change = within(results).getByRole("button", { name: "Change search" });
+    expect(change.getAttribute("type")).toBe("button");
+    expect(change.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = within(results).getByRole("heading", { name: "Product Designer" });
+    expect(change.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).not.toBe(words());
+    fireEvent.click(change);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect((scrollIntoView.mock.contexts.at(-1) as Element).contains(words())).toBe(true);
+    expect(document.activeElement).toBe(words());
+    expect(words().value).toBe("product designer");
+    expect(go).not.toHaveBeenCalled();
   });
 });
 
@@ -1606,5 +1654,27 @@ describe("PERF-explore-warm-budget: one directory pass for a query with no chip"
     // once; the number that pins the change is the no-chip pass count.
     expect(noChip).toBe(1);
     expect(withChip).toBeGreaterThan(noChip);
+  });
+});
+
+// CONSENT-first-step-band (D-10002): on a first-visit phone the pinned card covers the Search commit at
+// 320x640 and 360x640; the first step collapses its top spacing by the published band so the commit clears
+// the card on first load, and pays the band as its scroll margin and bottom padding when brought into view.
+describe("the /explore first step reserves the consent band", () => {
+  it("collapses the top spacing by the band and gives the first step the band's scroll margin and padding", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const screenRoot = document.querySelector('[data-skipwait-screen="find-a-referral"]');
+    expect(screenRoot?.className).toContain("max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]");
+    const bar = screen.getByTestId("search-dual-bar");
+    const step = bar.closest('section[aria-labelledby="goal-next-step-heading"]');
+    expect(step).toBeTruthy();
+    const reservation = step?.parentElement;
+    expect(reservation?.className).toContain("max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]");
+    expect(reservation?.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(reservation?.className).toContain("max-gdesk:pb-[var(--sw-consent-height,0px)]");
+    const commit = within(bar).getByRole("button", { name: "Search" });
+    expect(commit.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
   });
 });

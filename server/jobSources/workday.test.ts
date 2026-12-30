@@ -59,7 +59,18 @@ describe("workday admission", () => {
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Specialist - F&A - R2R 4A"]);
   });
 
-  it("still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {
+  // COMPANY-workday-refusals (owner, 29 Dec 2026): the old name said all five hosts answer "a Cloudflare challenge",
+  // which was false for Accenture and imprecise for the rest. All five are still refused, because none can be read to
+  // completion, and each reason below is what was measured rather than a general claim about the host:
+  //   citi      robots.txt disallows the site the token names (`Disallow: /2/`), refused before any request;
+  //   target    one 200 at 13:26:35 on 27 Dec between 429s at 13:24:14, 13:24:25, 13:26:14, 13:26:55 and 13:27:15,
+  //             against a board needing ~100 pages;
+  //   workday   200 at 13:24:14 on 27 Dec then 429 on all four attempts through 13:27:26, against ~17 pages;
+  //   ghr       genuinely challenged to the catalog client;
+  //   accenture a cold 200 with total 2000 on 27 Dec and a 429 on the first request on 29 Dec - it varies by the day,
+  //             and 2000 openings at 20 a page is 100 pages either way, so the reason is page count, not a challenge.
+  // The assertion is unchanged: refused, and refused before any request is made.
+  it("refuses each Workday tenant that cannot be read whole, before any request, for the reason recorded per tenant", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     let called = 0;
     const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];

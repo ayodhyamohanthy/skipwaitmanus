@@ -356,6 +356,19 @@ jobs:
       # Cloudflare's own documentation is explicit that a preview deployment is not a valid rollback target, so the
       # promotion is a Direct Upload of the same tested output to the production branch: identical bytes to the
       # preview that just passed, published only after it passed.
+      # DEPLOY-asset-previous-build (30 Dec 2026): the build about to be published records the deployment that
+      # is live right now, so a page open across this swap can still fetch the chunks it has not loaded yet.
+      # It runs before the upload and after the preview, so the preview carries no pointer and the production
+      # build does. `continue-on-error` is the rule, not a convenience: a deploy must never fail because this
+      # bookkeeping failed - a missing pointer is a fast 404, which is what we had before the fallback existed.
+      - name: Record the deployment this one replaces
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: skipwait
+        run: node scripts/recordPreviousDeployment.mjs dist/public || true
+
       - name: Publish the tested output to production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -363,6 +376,27 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
+          # DEPLOY-web-no-op-is-not-a-publish (29 Dec 2026): the resolver keeps selecting the newest commit it can
+          # justify, and when that commit is already what the live web serves this step re-uploaded the same
+          # output and printed "Published the preview-tested output ... to production", a success that reads as a
+          # ship while nothing moved. On 29 Dec that happened four runs in a row (52463852979, 52463927596, ...)
+          # while main was frozen behind a red commit. The guard lives inside this step rather than in an `if:` on
+          # it: scripts/rollbackTarget.test.ts holds that no condition may stand on the step that runs the Pages
+          # deploy, so a failed API wait can never leave a path to the production write. Nothing published means
+          # this step says so and stops here; the verification below still runs and still proves what is live.
+          live=$(curl -fsS "https://skipwait.me/build-info.json?cb=${GITHUB_RUN_ID}" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||""))}catch{process.stdout.write("")}})' || true)
+          echo "live web target: ${live:-unreadable}"
+          if [ -n "$live" ] && [ "$live" = "$TARGET_SHA" ]; then
+            echo "::notice::Deploy verdict: converged, nothing new - nothing owed: the live web already carries $TARGET_SHA, so this run published nothing"
+            {
+              echo "### Nothing owed"
+              echo "- live web: \`$live\`"
+              echo "- resolved target: \`$TARGET_SHA\`"
+              echo "- this run published nothing"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
           echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 
@@ -372,7 +406,11 @@ jobs:
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
-              echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
+              # DEPLOY-verdict-names-what-happened (30 Dec 2026): the same four verdict words the API half prints, so a
+              # person reading either log can tell a ship from a convergence without knowing which half they are in.
+              echo "SYNC OK: live site carries $EXPECTED_SHA"
+              echo "::notice::Deploy verdict: shipped - the live web now carries $EXPECTED_SHA"
+              exit 0
             fi
             echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done

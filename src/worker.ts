@@ -17,6 +17,7 @@ const CONTAINER_ENV_KEYS = [
   // RELEASE-nine-switches (owner, 23 Dec 2026): each of these reverses alone from its own Worker var.
   "ERASURE_COMPLETION_ENABLED", "AGENT_PAYMENT_GRANTS_ENABLED", "WEB_PUSH_ENABLED",
   "REASONS_COACH_ENABLED", "REFERRER_CONTINUITY_ENABLED", "REFERRER_EMPLOYMENT_CHANGE_ENABLED",
+  "JOIN_COVERAGE_NOTICE_ENABLED",
   "DEMO_TEST_BILLING_ENABLED", "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "BONUS_PAGES_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "REFERRER_PREFERENCE_ROUTING_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
   "BUILT_IN_FORGE_API_KEY", "BUILT_IN_FORGE_API_URL", "BILLING_ENV", "BILLING_LEDGER_READ_TOKEN", "CHARGEBEE_API_KEY",
@@ -64,7 +65,7 @@ export class SkipwaitApi extends Container {
   envVars: Record<string, string> = {};
 
   constructor(
-    ctx: DurableObject["ctx"],
+    ctx: ConstructorParameters<typeof Container>[0],
     env: Record<string, unknown>,
     options?: ConstructorParameters<typeof Container>[2]
   ) {
@@ -81,7 +82,10 @@ import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsT
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
+import { serveCompanySeoStaleCopy } from "../shared/companySeoStaleCopy";
 import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
+import { SNAPSHOT_FORMAT } from "../shared/pageSnapshots";
+import { isSitemapChildPath } from "../shared/sitemapChildren";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -96,7 +100,7 @@ const PUBLIC_API_HOSTS = new Set([
 ]);
 
 type WorkerEnv = Record<string, unknown> & {
-  SkipwaitApi: DurableObjectNamespace;
+  SkipwaitApi: DurableObjectNamespace<SkipwaitApi>;
   API_RELEASE?: string;
   /** PERF-jobs-cold-snapshot: the D1 database holding the country-keyed first page. Absent means the feature is off. */
   PAGE_SNAPSHOTS?: D1Database;
@@ -120,8 +124,10 @@ export default {
     const url = new URL(request.url);
     const companySeoPath = isCompanySeoEdgePath(url.pathname);
     const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
-    // SEARCH-job-pages-pages: the sitemap index and its two child sitemaps are served by the container.
-    const sitemapPath = url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml";
+    // SEARCH-job-pages-pages: the sitemap index and its child sitemaps are served by the container.
+    // JOBS-sitemap-split (D-60000): the children come from the shared list, so a job child the index
+    // names (the overflow file included) is allowed here the moment it joins that list.
+    const sitemapPath = url.pathname === "/sitemap.xml" || isSitemapChildPath(url.pathname);
     const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || sitemapPath;
     if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
@@ -150,26 +156,41 @@ export default {
     const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
     // PERF-jobs-cold-snapshot: a stored copy answers a first visitor in a country before the edge cache, which
     // by definition has nothing for them. Only a fresh copy is used, and its age travels on the response.
+    // PERF-snapshot-format-key (owner, 29 Dec 2026): the stored copy is keyed by the page format, not by the
+    // release. Keying by release meant every deploy started a new key space and orphaned the hourly warm - measured
+    // 29 Dec: the seven-country warm at 19:25 was unreachable by 19:40. The format moves only when the page's shape
+    // changes, so a copy survives an ordinary deploy and cannot cross a format change; the ninety-minute window
+    // still does the staleness work. The edge cache below stays keyed by release, because it is a per-build cache.
     const snapshot = await servePageSnapshot(request, {
       store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
-      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      buildId: SNAPSHOT_FORMAT,
       now: () => Date.now(),
       waitUntil: promise => ctx.waitUntil(promise),
     }).catch(() => null);
     if (snapshot) return snapshot;
     // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
     // every other API request goes straight to the container.
+    // COMPANY-SEO-stale-at-worker (30 Dec 2026): a copy of each company page held here, on the layer that does not
+    // swap, so a container whose memory a deploy emptied answers the page instead of a 503. Bounded to a cache read,
+    // it says how old the copy is, and it falls through to the container's own answer when it has none.
+    const edgeCaches = typeof caches !== "undefined" ? (caches as CacheStorage & { default?: Cache }) : undefined;
+    const withCompanySeoCopy = () => serveCompanySeoStaleCopy(request, {
+      cache: edgeCaches?.default,
+      waitUntil: promise => ctx.waitUntil(promise),
+      now: () => Date.now(),
+    }, upstream);
     const served = await serveEdgeCachedJobs(request, {
       buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
       waitUntil: promise => ctx.waitUntil(promise),
-    }, upstream);
+    }, withCompanySeoCopy);
     // PERF-jobs-cold-snapshot: the first visitor in a country after a deploy pays the render; store what they
     // got, so the second one reads bytes instead of waiting for the hourly cron. The build key is unchanged, so
     // a copy from a previous build is never served.
     if (env.PAGE_SNAPSHOTS) {
       const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-      const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
-      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId, now: () => Date.now() }));
+      // PERF-snapshot-format-key: written under the same format key the reader asks for, so a visitor's own page
+      // fills the copy the next visitor in their country reads.
+      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId: SNAPSHOT_FORMAT, now: () => Date.now() }));
     }
     return served;
   },
@@ -200,7 +221,9 @@ export default {
       ctx.waitUntil((async () => {
         if (!env.PAGE_SNAPSHOTS) return;
         const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
-        const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+        // PERF-snapshot-format-key: the warm writes under the format key the reader asks for, so the copies it
+        // renders are still reachable after the next deploy instead of being orphaned by it.
+        const buildId = SNAPSHOT_FORMAT;
         // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
         const origin = "https://skipwait.me";
         const fetchPage = (url: string) => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } }));

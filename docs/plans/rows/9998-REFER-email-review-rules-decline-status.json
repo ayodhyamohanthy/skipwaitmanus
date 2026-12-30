@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-email-review-rules-decline-status",
   "branch": "agent/queue/refer-email-review-rules-decline-status",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9998",
   "dependsOn": [],
   "epic": "ROADMAP",

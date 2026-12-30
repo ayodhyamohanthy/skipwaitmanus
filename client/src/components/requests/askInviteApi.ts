@@ -110,7 +110,7 @@ export async function claimAskInvite(token: string, getToken: TokenSource): Prom
     `/api/ask-invites/${encodedToken}/claim`,
     getToken,
     { method: "POST", headers: { "Content-Type": "application/json" } },
-    "We could not claim that ask.",
+    "We could not claim that referral request.",
   );
   const parsed = claimResponseSchema.safeParse(payload);
   if (!parsed.success) throw new AskInviteApiError(0, "invalid_response");

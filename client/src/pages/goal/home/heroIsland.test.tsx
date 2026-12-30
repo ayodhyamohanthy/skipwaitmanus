@@ -113,7 +113,7 @@ describe("hero island Try: presets (SEARCH-try-chips, D-758)", () => {
     const chips = document.querySelector('[data-testid="landing-try-chips"]');
     expect(chips).not.toBeNull();
     expect(chips?.textContent).toContain("Try:");
-    expect(Array.from(chips?.querySelectorAll("button") ?? []).map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(Array.from(chips?.querySelectorAll("button") ?? []).map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(chips!.querySelectorAll("button")[3]);
     expect(window.location.pathname + window.location.search).toBe("/jobs?workMode=remote");
     window.history.replaceState(null, "", "/");

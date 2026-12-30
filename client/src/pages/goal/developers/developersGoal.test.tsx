@@ -339,3 +339,22 @@ describe("developer console: retained consumer contracts", () => {
     expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
   });
 });
+
+// PUBLIC-frame-brand-target (D-13000, D-7000, D-1350, D-1368): the console header's brand home
+// link is 26px and the signed-in account link is a 20px line on a phone; g-hit and max-gdesk:py-3
+// give both a 44px phone target without changing the desktop boxes or the truncation.
+describe("developer console phone targets (D-13000)", () => {
+  it("gives the brand home link and the signed-in account link 44px phone targets", async () => {
+    renderConsole();
+    await screen.findByRole("list", { name: "Your apps" });
+    const brand = document.querySelector<HTMLAnchorElement>('header a[href="/developers"]');
+    expect(brand).toBeTruthy();
+    expect(brand?.textContent).toContain("developers");
+    expect(brand?.className.split(/\s+/)).toContain("g-hit");
+    const account = screen.getByRole("link", { name: "dev@example.test" });
+    expect(account.getAttribute("href")).toBe("/settings");
+    expect(account.className).toContain("max-gdesk:py-3");
+    expect(account.className).toContain("truncate");
+    expect(account.className).toContain("min-w-0");
+  });
+});

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "join-coverage-notice-passthrough",
   "branch": "agent/queue/join-coverage-notice-passthrough",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3001",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -89,7 +89,7 @@ export async function readProbeStatus(fetcher: Fetcher | undefined, origin: stri
  * links the rest of the site carries, and the service list as the page's one block.
  */
 const STATUS_CSS = `
-:root{--ink:#111111;--ink-2:#4b4b4b;--ink-3:#7a7a7a;--hairline:#e6e6e6;--canvas:#ffffff;--surface:#fafafa}
+:root{--ink:#111111;--ink-2:#4b4b4b;--ink-3:#6b6b73;--hairline:#e6e6e6;--canvas:#ffffff;--surface:#fafafa}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--canvas);color:var(--ink)}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -121,6 +121,7 @@ section ul{margin:8px 0 0;padding-left:18px;color:var(--ink-2)}
 .site-footer{max-width:760px;margin:0 auto;padding:18px 20px 40px;border-top:1px solid var(--hairline);font-size:13px;color:var(--ink-2)}
 .site-footer p{margin:0 0 10px}
 .site-footer a{color:var(--ink-2)}
+@media(max-width:1023px){.brand{min-height:44px;min-width:44px;justify-content:center}.site-nav a{min-width:44px;justify-content:center}.breadcrumb a,.site-footer a{position:relative}.breadcrumb a::after,.site-footer a::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}}
 `;
 
 export function renderStatusHtml(status: PublicStatus, nowMs: number): string {

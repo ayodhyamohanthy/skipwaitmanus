@@ -67,6 +67,8 @@ const previewSchema = z.object({
     ...companyIdentityFieldsSchema.shape,
     jobFunction: jobFunctionFieldSchema,
     candidateMessage: z.string().nullish(),
+    // REFER-conversation-decision-deadline (D-038-A): the viewer's own claim/allocation deadline, when served.
+    decisionDueAt: z.string().nullish(),
     attachments: z.array(attachmentSchema).nullish(),
     // RULES-referrer-posts (D-517): the poster's rules and the seeker's answers, when the request carries them.
     rules: opportunityAskRulesSchema.nullish(),
@@ -98,6 +100,8 @@ const detailSchema = z.object({
     candidateContact: referralContactSchema.nullish(),
     // ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so.
     resumeRemoved: z.boolean().nullish(),
+    // RULES-post-release-truth (D-517 (4), D-71000): accepted rules request stays with its poster alone.
+    rulesPost: z.boolean().nullish(),
   }),
 });
 
@@ -151,6 +155,8 @@ export type ThreadRequest = {
   candidateContact?: ReferralContact | null;
   /** Referrer side only, accepted: the seeker removed a resume from this ask (ASK-resume-remove). */
   resumeRemoved?: boolean;
+  /** Referrer side only, accepted: the request came through a post with rules, so it stays with its poster alone (D-517 (4)). */
+  rulesPost?: boolean;
   /** Referrer side only, before acceptance: the poster's rules and the seeker's answers (D-517). */
   rules?: OpportunityAskRules | null;
   ruleAnswers?: OpportunityAskRuleAnswers | null;
@@ -233,13 +239,12 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
     const { request } = parse(previewSchema, previewPayload);
     return {
       role: "referrer-pending",
-      // The preview endpoint only ever serves pending, unclaimed asks. The
-      // candidate's name is deliberately dropped: identity stays hidden
-      // until the referrer accepts.
+      // The preview endpoint only ever serves pending asks. The candidate's
+      // name is deliberately dropped: identity stays hidden until the referrer accepts.
       request: {
         id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: null, targetRoleUrl: request.targetRoleUrl ?? null,
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
-        attachments: [], attachmentCount: request.attachments?.length ?? 0,
+        attachments: [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null,
         rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
       },
     };
@@ -257,6 +262,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       vouchBasis: accepted ? request.vouchBasis ?? null : null,
       candidateContact: accepted ? request.candidateContact ?? null : null,
       resumeRemoved: accepted ? request.resumeRemoved === true : false,
+      rulesPost: accepted && request.rulesPost === true,
       rules: null, ruleAnswers: null,
     },
   };

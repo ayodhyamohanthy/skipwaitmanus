@@ -716,6 +716,34 @@ describe("unsafe container answers fail closed", () => {
     expect(dom.querySelector('a[href="/explore"]')).not.toBeNull();
   });
 
+  // STYLE-company-failure-page (main's operator, 29 Dec 2026): the failure page is a document the edge builds itself, so it
+  // has no shell to inherit a stylesheet from. Reported from production on 28 Dec: /explore/wipro answered the 503
+  // as bare browser HTML - black serif text, blue underlined links, no product. It must paint with the product's
+  // own rules and still offer both ways out.
+  it("paints the failure page with the product's own rules instead of bare browser HTML", async () => {
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("network down"); }) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(503);
+    const dom = parse(await response.text());
+    expect(dom.querySelector("style[data-skipwait-company-critical]")?.textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
+    const main = dom.querySelector("main");
+    expect(main?.getAttribute("class")).toContain("mx-auto max-w-[696px]");
+    expect(main?.getAttribute("data-company-seo-state")).toBe("unavailable");
+    expect(dom.querySelector("nav[aria-label='Breadcrumb']")).not.toBeNull();
+    const retry = dom.querySelector(`a[href="${new URL(requestUrl).pathname}"]`);
+    expect(retry?.textContent).toBe("Try again");
+    expect(retry?.getAttribute("class")).toContain("rounded-g-control bg-g-ink");
+    expect([...dom.querySelectorAll('a[href="/explore"]')].map(link => link.textContent)).toContain("Search for a company");
+    // The same pin the snapshot carries: a class this page paints with must have its rule in the inlined copy, so
+    // nothing on the failure page is left to the browser's own styles.
+    const tokens = new Set<string>();
+    for (const match of dom.body.innerHTML.matchAll(/class="([^"]*)"/g)) {
+      for (const token of match[1].split(/\s+/)) if (token) tokens.add(token);
+    }
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    expect([...tokens].filter(token => token !== "text-g-title" && !COMPANY_SEO_CRITICAL_CSS.includes(selectorFor(token)))).toEqual([]);
+  });
+
   it("answers 503 no-store when the container request fails or times out", async () => {
     const failed = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("network down"); }) });
     const failedResponse = await handleCompanySeoEdge(new Request(requestUrl), failed.deps);
@@ -740,6 +768,8 @@ describe("unsafe container answers fail closed", () => {
     const dom = parse(await response.text());
     expect(dom.body.textContent).toContain("Cedarworks");
     expect(dom.body.textContent).not.toContain("load this company");
+    // The thin page is built from the same class-based snapshot, so it needs the same rules inlined.
+    expect(dom.querySelector("style[data-skipwait-company-critical]")?.textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
     expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
 
     const hanging = makeDeps({ deadlineMs: 5, originFetch: vi.fn(() => new Promise<Response>(() => {})) });

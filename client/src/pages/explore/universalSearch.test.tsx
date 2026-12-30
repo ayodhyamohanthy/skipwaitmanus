@@ -360,6 +360,28 @@ describe("UniversalSearchResults", () => {
     retry: () => undefined, ...over,
   });
 
+  it("EXPLORE-results-change-search (D-14000): a ready result offers a 44 px Change search button that calls onChangeSearch", () => {
+    const onChangeSearch = vi.fn();
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={vi.fn()} onChangeSearch={onChangeSearch} />);
+    const button = screen.getByRole("button", { name: "Change search" });
+    expect(button.getAttribute("type")).toBe("button");
+    expect(button.closest("section")).toBe(screen.getByTestId("universal-search-results"));
+    expect(button.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = screen.getByRole("heading", { name: "Product Designer" });
+    expect(button.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(button);
+    expect(onChangeSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("EXPLORE-results-change-search (D-14000): renders no Change search button without the prop or when there are no results", () => {
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Change search" })).toBeNull();
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ query: "tata", aliasFor: { query: "tata", slug: "tcs", name: "TCS" } })} onOpenJobLink={vi.fn()} onChangeSearch={vi.fn()} />);
+    expect(screen.getByTestId("universal-search-results")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change search" })).toBeNull();
+  });
+
   it("lists a job with its company, locations, presence label, its title as the posting link and one action", () => {
     const onOpenJobLink = vi.fn();
     renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={onOpenJobLink} />);
