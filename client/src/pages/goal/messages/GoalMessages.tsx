@@ -4,13 +4,15 @@
 // a parsed sendBlock (on open, or a 403 on send) replaces the composer with
 // the rule in the server's own words; nothing on the client guesses it. A
 // failed load renders its error with a retry, never an empty inbox.
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CircleAlert, LockKeyhole, Send, UserPlus } from "lucide-react";
 import { DM_REFERRER_ACCEPTANCE_ERROR, parseDmFollowRequired, parseDmSendBlock, type DmFollowRequired, type DmSendBlock } from "@shared/directMessages";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
 import { ChatMoneyNotice, ChatMoneyReminder } from "@/pages/conversation/ChatMoneyGuard";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -21,6 +23,12 @@ type DmThread = { counterpartUserId: number; counterpartLabel: string; messages:
 type DmFollowState = { followers: number; followingCount: number; isFollowingViewer: boolean; isFollowingTarget: boolean; isMutual: boolean; joinedMonthYear: string };
 
 export const GOAL_PAGE = { goalLine: "Your chats." } as const;
+const SIGNED_OUT_RULE = "Messages open once a referral request is accepted.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// REFER-messages-referrer-gate (D-16420000): the signed-out gate offers a referrer the same work-email door and
+// passkey control as /inbox (D-716) and /alerts (D-2900000); the passkey UI loads on demand so the signed-in
+// list's first paint pays nothing for it.
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 const LIST_ERROR = "We could not load your direct messages";
 const OPEN_ERROR = "We could not open this conversation";
 const SEND_ERROR = "We could not send this direct message";
@@ -180,6 +188,8 @@ function ChatRow({ item, onOpen }: { item: DmThreadSummary; onOpen: () => void }
 export default function GoalMessages() {
   useGoalPageTitle("messages");
   const { isSignedIn, getToken, openSignIn } = useAuth();
+  const referrerAccess = useReferrerAccess();
+  const verifiedReferrer = referrerAccess.status === "verified";
   const online = useOnlineStatus();
   const [threads, setThreads] = useState<DmThreadSummary[] | null>(null);
   const [listError, setListError] = useState("");
@@ -304,11 +314,19 @@ export default function GoalMessages() {
   if (!isSignedIn) {
     return shell(<>
       <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR}</p>
+      <p className="mt-2 text-g-meta text-g-ink-2">{SIGNED_OUT_RULE}</p>
       <div className="mt-5"><GoalNextStep reason="Sign in to see your messages.">
         {/* One real button: SignInButton adopts only literal <button> children, so wrapping GoalButton would nest buttons. */}
         <div className="mt-4"><GoalButton variant="primary" touch="large" onClick={() => openSignIn()}>Sign in</GoalButton></div>
       </GoalNextStep></div>
+      {/* D-716 / D-2900000 / D-16420000: a referrer reading /messages gets the work-email-only sign-in, never only the seeker default. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="text-g-meta leading-relaxed text-g-ink-3">
+          Give referrals? You can <a href={referDoorHref("/messages")} className={INLINE_LINK}>sign in with your work email</a>.
+        </p>
+        {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+        <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/messages" primary={false} /></Suspense>
+      </div>
     </>);
   }
 
@@ -351,7 +369,9 @@ export default function GoalMessages() {
   return shell(<>
     <Link href="/" className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />Back</Link>
     <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
+    <p className="mt-2 text-g-meta text-g-ink-2">{verifiedReferrer
+      ? <>Messages with a seeker open after you accept their referral request. Referral-request conversations stay in <Link href="/inbox" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My company inbox</Link>.</>
+      : <>{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</>}</p>
     {!online ? <OfflineNotice /> : null}
 
     {openError ? <Alert message={openError.message} onRetry={() => { void openThread(openError.id); }} /> : null}
@@ -362,9 +382,11 @@ export default function GoalMessages() {
         <div aria-hidden="true" className="mt-3 grid gap-2"><div className="h-14 rounded-g-tile bg-g-surface-hover" /><div className="h-14 rounded-g-tile bg-g-surface-hover" /></div>
       </div>
     ) : ordered.length === 0 ? (
-      <div className="mt-5"><GoalNextStep reason="A referrer can message you once they accept your referral request.">
+      <div className="mt-5"><GoalNextStep reason={verifiedReferrer ? "A seeker can message you once you accept their referral request." : "A referrer can message you once they accept your referral request."}>
         <p className="mt-3 text-g-label text-g-ink">No chats yet.</p>
-        <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/ask">Ask for a referral</Link></GoalButton></div>
+        <div className="mt-4">{verifiedReferrer
+          ? <GoalButton variant="primary" touch="large" asChild><Link href="/queue">Review new requests</Link></GoalButton>
+          : <GoalButton variant="primary" touch="large" asChild><Link href="/ask">Ask for a referral</Link></GoalButton>}</div>
       </GoalNextStep></div>
     ) : (<>
       <div className="mt-5"><GoalNextStep reason={next ? "This chat is waiting on you." : "No one is waiting on you right now."}>

@@ -33,8 +33,8 @@ const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id ===
 // D-937: plain-word labels for the closed visit source/device labels. "direct" never means "typed the URL".
 const VISIT_SOURCE_LABELS: Readonly<Record<string, string>> = { direct: "Direct (no referrer)", internal: "Internal", search: "Search", social: "Social", referral: "Referral", unknown: "Unknown" };
 const VISIT_DEVICE_LABELS: Readonly<Record<string, string>> = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
-// D-1365: plain-word labels for the three self-reported drawer counter steps.
-const DRAWER_STEP_LABELS: Readonly<Record<string, string>> = { search_executed: "Searches run", ask_drawer_opened: "Ask drawer opened (search or company page)", ask_drafted_from_search: "Drafts saved (search, company page or /ask)" };
+// D-1365: plain-word labels for the four self-reported drawer counter steps.
+const DRAWER_STEP_LABELS: Readonly<Record<string, string>> = { search_executed: "Searches run", ask_drawer_opened: "Ask drawer opened (search or company page)", ask_drafted_from_search: "Drafts saved (search, company page or /ask)", demand_saved: "Refer me here saves" };
 
 function RequestConversion({ conversion }: { conversion: ActivationFunnel["requestConversion"] }) {
   if (!conversion) return <p className="mt-4 text-g-meta text-g-ink-2">Request conversion by account is unavailable.</p>;
@@ -58,7 +58,7 @@ function stepRate(step: ActivationFunnelStep) {
   return `${step.conversionPct}%`;
 }
 
-// ADMIN-funnel-drawer-counters (D-1365): the three self-reported drawer counter steps, counts
+// ADMIN-funnel-drawer-counters (D-1365): the four self-reported drawer counter steps, counts
 // only. An absent or null read means not measured (older payload or failed read), never zero.
 function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts"] }) {
   const rows: Array<Array<string | number>> = counts
@@ -68,7 +68,7 @@ function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts
     <div className="mt-4">
       <h3 className="text-g-label text-g-ink">Searches, drawer opens and drafts saved</h3>
       <OpsTable label="Searches, drawer opens and drafts saved" head={["Step", "Count"]} rows={rows} />
-      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted). Ask drawer opened is browser-reported whenever the shared ask drawer opens on search results or a company page, and Drafts saved whenever the shared composer's Save draft succeeds in that drawer or on /ask, so a missed report is not counted. Counts only — no person or query text.</p>
+      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted). Ask drawer opened is browser-reported whenever the shared ask drawer opens on search results or a company page, and Drafts saved whenever the shared composer's Save draft succeeds in that drawer or on /ask, so a missed report is not counted. Refer me here saves is browser-reported whenever the Refer me here control saves a first wish, so a replay or failure is not counted. Counts only — no person or query text.</p>
     </div>
   );
 }
