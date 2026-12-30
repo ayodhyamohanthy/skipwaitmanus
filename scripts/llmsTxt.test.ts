@@ -1105,6 +1105,29 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer preview route and the truthful acting sentence in both files (D-443, D-670000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the anonymous preview of a pending referral request the grant owner can review through the grant surface (verified work email required; any live grant; the same strict fields the queue detail and referrer-pending conversation read: role, company identity, job function, seeker note, locked attachment type/size only, pinned work, decision deadline and poster rules/answers; read-only, never the seeker's name, file names, ids, storage URLs or another account's request)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/preview`");
+      expect(line).toContain("The request preview route covers the anonymous preview of a pending referral request the grant owner (a verified referrer) can review");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/preview` returns the grant owner's own preview (any live grant; the same strict allow-listed fields the queue detail and referrer-pending conversation read: role, company identity, job function, seeker note, locked attachment type/size only, pinned work, decision deadline and poster rules/answers; read-only, no scope, no write, claim, accept, decline or review action)");
+      expect(line).toContain("behind the same `getUnclaimedCompanyReferralPreview` authorization as the person's `/api/company-referrals/:requestId/preview` route");
+      expect(line).toContain("D-022 24-hour first look");
+      expect(line).toContain("D-517 rules stay with their poster");
+      expect(line).toContain("it never returns the seeker's name, file names, file ids, storage URLs or another account's request");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerPreviewUnverified` when the person has no verified work email");
+      expect(line).toContain("the same neutral 404 `referrerPreviewNotAvailable` for a malformed, blocked, foreign or unavailable request");
+      expect(line).toContain("503 `referrerPreviewUnavailable` when the preview is unavailable");
+      expect(line).toContain("the audit log records only the outcome, never the title, company, note, work items, attachments or rules");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1847,6 +1870,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer thank-you wall routes cover",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The request preview route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
