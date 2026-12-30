@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-referrer-claim",
   "branch": "agent/queue/agent-act-referrer-claim",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-940000",
   "dependsOn": [],
   "epic": "ROADMAP",

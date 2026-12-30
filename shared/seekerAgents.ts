@@ -19,6 +19,7 @@ import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { vouchBasisSchema, type VouchBasis } from "./referralVouch";
+import { referrerSearchAggregateSchema, referrerSearchResultsSchema, referrerSearchSenderInterestSchema } from "./referrerSearch";
 import { isPassReasonCode, type PassReasonCode } from "./passReasons";
 import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { CITY_MAX, COUNTRIES_MAX, GOAL_NAMES, LEVELS, LINK_KINDS, MAX_ROLES, ROLES, VISA_OPTIONS } from "./seekerSetup";
@@ -1868,6 +1869,18 @@ export const AGENT_ERROR = {
   referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
   referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the grant owner has no verified work email, so candidate search is not available. */
+  referrerSearchUnverified: "Verify your work email to see candidates.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the viewer is not a verified employee of a listed company, so candidate search is not available. */
+  referrerSearchNotEligible: "Verify your work email to see candidates.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): sending or withdrawing a candidate interest needs the `send` scope. */
+  referrerSearchScope: "This agent cannot send referral interests",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the candidate search query or interest body is invalid. */
+  referrerSearchInvalid: "Use the job filters and page link from this page.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the viewer reached today's candidate-interest quota. */
+  referrerSearchRateLimited: "You reached today's limit of 5 interests. Try again tomorrow.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the candidate search service is unavailable right now. */
+  referrerSearchUnavailable: "Referrer candidate search is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): changing the person's referral settings (capacity, areas, levels, visibility, notifications, paused) needs the `send` scope. */
   referrerPreferencesScope: "This agent cannot change your referral settings",
   /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the referral-settings store is unavailable right now. */
@@ -1948,6 +1961,14 @@ export const AGENT_ERROR = {
   referrerPreviewNotAvailable: "This private request is not available to your verified company account",
   /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
   referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): claiming a pending referral request needs the `send` scope. */
+  referrerClaimScope: "This agent cannot claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person has no verified work email, so there is no request to claim. */
+  referrerClaimUnverified: "Verify your work email to claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person route's neutral 404 sentence for a malformed, blocked or unavailable request. */
+  referrerClaimNotAvailable: "This private request is not available",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
+  referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -2518,6 +2539,21 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
   waitingCount: z.number().int().nonnegative().optional(),
 });
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's
+ * POST /api/company-referrals/:requestId/claim route answers through `claimResponseView`
+ * (`{ requestId, claimed, companyDomain, revision, replayed }`), strict so nothing beyond
+ * the allow-list — never the seeker's account id — reaches the agent.
+ */
+export const agentReferrerClaimResponseSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  claimed: z.literal(true),
+  companyDomain: z.string(),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+});
+export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
 /**
  * D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner's own accept or decline decision
  * on a referral request — the same two bodies the person's POST /api/company-referrals/:requestId/review
@@ -2616,3 +2652,24 @@ export const agentReferrerDecisionConflictSchema = z.strictObject({
   currentState: z.strictObject({ status: z.string(), revision: z.number().int() }).optional(),
 });
 export type AgentReferrerDecisionConflict = z.infer<typeof agentReferrerDecisionConflictSchema>;
+
+/**
+ * D-443 (2), D-850000 (AGENT-ACT-referrer-search): the grant owner's own candidate search
+ * answers, the same strict shapes the person's /api/referrer-search/* routes answer — the
+ * consent-visible cards with their `cardRef`, the signed `nextCursor` and the aggregate; the
+ * aggregate envelope alone; and the grant owner's own sent sender-view interests. No extra
+ * fields, no candidate identity and no other company's candidates.
+ */
+export const agentReferrerSearchCandidatesResponseSchema = referrerSearchResultsSchema.extend({
+  aggregate: referrerSearchAggregateSchema,
+}).strict();
+export type AgentReferrerSearchCandidatesResponse = z.infer<typeof agentReferrerSearchCandidatesResponseSchema>;
+export const agentReferrerSearchAggregateResponseSchema = z.strictObject({
+  aggregate: referrerSearchAggregateSchema,
+});
+export type AgentReferrerSearchAggregateResponse = z.infer<typeof agentReferrerSearchAggregateResponseSchema>;
+export const agentReferrerSearchInterestsResponseSchema = z.strictObject({
+  interests: z.array(referrerSearchSenderInterestSchema),
+});
+export type AgentReferrerSearchInterestsResponse = z.infer<typeof agentReferrerSearchInterestsResponseSchema>;
+export type AgentReferrerSearchSenderInterest = z.infer<typeof referrerSearchSenderInterestSchema>;
