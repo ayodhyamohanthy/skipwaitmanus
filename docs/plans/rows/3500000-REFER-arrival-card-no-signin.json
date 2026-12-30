@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-arrival-card-no-signin",
   "branch": "agent/queue/refer-arrival-card-no-signin",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3500000",
   "dependsOn": [],
   "epic": "ROADMAP",

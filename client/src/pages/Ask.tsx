@@ -38,6 +38,7 @@ import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
+import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -155,6 +156,7 @@ export default function Ask() {
                 <>
                   <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
                   <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                  <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={companyPresence} />
                 </>
               ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>

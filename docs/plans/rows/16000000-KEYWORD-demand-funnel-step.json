@@ -1,0 +1,29 @@
+{
+  "id": "KEYWORD-demand-funnel-step",
+  "title": "The KEYWORD-demand 'Refer me here' save is counted nowhere in the D-054 funnel: the control that landed 31 Dec (CompanyReferMeHere.tsx, PR #7290 + #7302) posts POST /api/company-referral-demand and stores one operationalActivityLogs row (company_referral_demand.request; server/companyReferralDemandRoutes.ts:57-99) and the admin ranking panel shows the current per-company count, but its onSuccess (:79) calls no reportFunnelStep and the closed counter step sets carry only search_executed, ask_drawer_opened and ask_drafted_from_search (shared/activationFunnel.ts:16-36; server/funnelStepRoutes.ts:33-38; client/src/lib/funnelStep.ts:9-11), so the drawer counters on /admin/flow-health (GoalAdminFlowHealth.tsx:63-66,187) cannot show demand saves by day, source or device - add demand_saved to FUNNEL_COUNTER_STEPS and DRAWER_COUNTER_STEPS (never VISIT_COUNTER_STEPS), to CLIENT_COUNTER_STEPS and ClientFunnelStep, report it from CompanyReferMeHere only when alreadySaved === false, label it in DRAWER_STEP_LABELS and pin it with red-first tests",
+  "row": "ROADMAP",
+  "packet": "docs/plans/KEYWORD-demand-funnel-step.md",
+  "tier": 2,
+  "lane": "keyword-demand-funnel-step",
+  "branch": "agent/queue/keyword-demand-funnel-step",
+  "status": "todo",
+  "syncedTo": "D-16000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/activationFunnel.ts",
+    "server/funnelStepRoutes.ts",
+    "client/src/lib/funnelStep.ts",
+    "client/src/components/goal/CompanyReferMeHere.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "shared/activationFunnel.test.ts",
+    "server/funnelStepRoutes.test.ts",
+    "client/src/lib/funnelStep.test.ts",
+    "server/jobLinkPreview.test.ts",
+    "client/src/components/goal/CompanyReferMeHere.test.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/KEYWORD-demand-funnel-step.md",
+    "docs/plans/rows/16000000-KEYWORD-demand-funnel-step.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main 7f015d3b25; live API eda94951fa8b11dde9d1d72426732c5a40d66cf4; code read. Evidence: client/src/components/goal/CompanyReferMeHere.tsx (on main via PR #7290 merged 231afe991e and PR #7302 merged b73b586457) posts POST /api/company-referral-demand and its onSuccess (:79) only stores the message; grep finds no reportFunnelStep, trackClarityEvent or analytics call in it. server/companyReferralDemandRoutes.ts:57-81 writes one operationalActivityLogs row per person and company (action company_referral_demand.request; metadata source, roleUrl, companyName); the response is {companySlug, alreadySaved, message} (shared/companyReferralDemand.ts:25-30); the admin panel CompanyReferralDemandPanel.tsx shows the current per-company distinct-seeker ranking, not a daily, source or device count. The D-054 funnel closed sets: shared/activationFunnel.ts:16-27 FUNNEL_COUNTER_STEPS = landing_link_valid, ask_link_valid, search_executed, ask_drawer_opened, ask_drafted_from_search; :30 VISIT_COUNTER_STEPS = landing_link_valid, ask_link_valid; :36 DRAWER_COUNTER_STEPS = search_executed, ask_drawer_opened, ask_drafted_from_search; the drawer counters read that set at :356,392-396. server/funnelStepRoutes.ts:33-38 accepts only CLIENT_COUNTER_STEPS = ask_drawer_opened, ask_drafted_from_search through POST /api/funnel/step (closed body, 204 always, per-client window, bot drop). client/src/lib/funnelStep.ts:9-11 ClientFunnelStep/reportFunnelStep carry only those two. /admin/flow-health renders DrawerCounterSteps (GoalAdminFlowHealth.tsx:63-66,187) with DRAWER_STEP_LABELS (:37). Tests: shared/activationFunnel.test.ts:755-757 pins DRAWER_COUNTER_STEPS as the three; server/funnelStepRoutes.test.ts pins the closed client step set; client/src/lib/funnelStep.test.ts pins the client step; server/jobLinkPreview.test.ts:58 loops the three; flowHealth.goal.test.tsx pins the drawer counter rendering. Not covered: no row, decision, packet or open PR names a demand funnel step; nearest done rows are FUNNEL-drawer-open, KEYWORD-demand-seeker-control, KEYWORD-demand-admin-ranking, KEYWORD-demand-join-email and the analytics rows, none counting demand saves. Fix: add demand_saved to FUNNEL_COUNTER_STEPS and DRAWER_COUNTER_STEPS (never VISIT_COUNTER_STEPS) in shared/activationFunnel.ts; add it to CLIENT_COUNTER_STEPS in server/funnelStepRoutes.ts and to ClientFunnelStep in client/src/lib/funnelStep.ts; call reportFunnelStep('demand_saved') in CompanyReferMeHere onSuccess only when alreadySaved === false (fire-and-forget; never on failure); add the label 'Refer me here saves' to DRAWER_STEP_LABELS in GoalAdminFlowHealth.tsx; update the existing pins and add red-first pins in CompanyReferMeHere.test.tsx (first save reports once, replay/failure report nothing), funnelStepRoutes.test.ts, funnelStep.test.ts, activationFunnel.test.ts (four drawer steps, each in FUNNEL_COUNTER_STEPS, visits unchanged) and flowHealth.goal.test.tsx (label, count or Not measured); packet docs/plans/KEYWORD-demand-funnel-step.md."
+}

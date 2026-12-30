@@ -28,6 +28,7 @@ import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { SANDBOX_DOMAIN } from "@shared/sandboxRequests";
+import { REFER_DOOR } from "@shared/referDoorContent";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -526,7 +527,7 @@ export default function MyCompanyInbox() {
     // GoalVerify turns a safe returnTo=/queue or /queue?request=<n> into the "Continue" / "Review the request" link (D-1356 helper).
     const verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
     const verifyHref = `/verify?returnTo=${encodeURIComponent(verifyReturnTo)}`;
-    return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
+    return shell(<GoalEmptyState title="Verify your work email." body={REFER_DOOR.emailNote} action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
   }
 
   const nowMs = Date.now();

@@ -1,6 +1,6 @@
 # FLAGS-stale-line-refs: 7 code comments cite the wrong wrangler.jsonc line for a switch
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2500000.md) · `agent/queue/flags-stale-line-refs` · no dependencies. Implementation needs a separate assignment.
+**Tier 2 · ROADMAP.** [Decision](../decisions/D-2500000.md) · `agent/queue/flags-stale-line-refs` · no dependencies.
 
 **Human:** A session or the owner follows `wrangler.jsonc:109` for `BANDED_SALES_ENABLED` or `wrangler.jsonc:121` for `REFERRER_CONTINUITY_ENABLED` and lands on a demo-billing comment or the `RELEASE-nine-switches` comment, not the switch value — the config grew today and the citations did not move.
 
@@ -36,4 +36,10 @@
 
 ## Status
 
-- FLAGS-stale-line-refs: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 30 Dec 2026, origin/main `e95d8539975d`.
+- FLAGS-stale-line-refs: done — f2f8482c23
+
+Evidence — GPT-6 · 336e — 31 Dec 2026 IST · `agent/queue/flags-stale-line-refs` @ `e560116dc3`, integrated main `a3902a6350`.
+
+- Pin: parse `wrangler.jsonc` with TypeScript. For every citation in the six owned sources, match the switch on that or the preceding line to the `vars` key at the cited line and require `"true"`. Matches: 0/7 before → 7/7 after (3 × BANDED_SALES_ENABLED:115, 3 × REFERRER_CONTINUITY_ENABLED:127, 1 × FREE_CREDITS_REQUIRE_CARD_VALIDATION:130). Identical JS with comments removed: 6/6 files.
+- Passed: 188/188 flag tests in 10 files, typecheck, token audit, migration lint, deploy triggers and build. Full local Vitest (passed/skipped/failed): 36,645/71/5 on `5e00ceda35`; 36,718/71/3 on `71f500fb6e`. Three Git/temp fixtures passed with corrected macOS paths; five affected server files passed 188/188 serially. An isolated Express 200 endpoint also saw 2 unexpected 401s in 3,000 requests; cause not established for all failures.
+- Exact-head CI and release checks pending in PR handoff. No UI change.
