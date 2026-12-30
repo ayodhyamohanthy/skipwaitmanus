@@ -1459,12 +1459,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       await verifyRoleIdentity(page, "referrer", expectation);
       // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
       // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
+      // WHAT THIS ASSERTS (owner, 28 Dec 2026). The old pass condition was "held Checking forever", and forever was the
+      // defect: 951a55e7 (REFER-home-prefetch-zero-stuck, D-1440) added a confirming read for a prefetched zero because
+      // the page used to sit on Checking for good. A read the app made on this visit is a confirmed zero, so a card
+      // that prints the count it was served is believing its own read, which is correct. The assertion is therefore:
+      // at load the card reads the checking state, and at settle it reads the checking state or a count the app was
+      // actually served (the doctored bundle's 0, or the real row count its confirming read returns) - never a value
+      // that is neither, and never a reading taken when the doctored bundle never reached the page.
       // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
       // stale page-load prefetch has - and the card is read twice: immediately, and again after a three-second settle,
       // so a loading state that resolves to a number can never be reported as a guard that holds.
       // Two things that run taught, both encoded here: the route is registered on the CONTEXT (a page-level route saw
       // zero requests on both platforms, run 52137347548), and the stale navigation happens before anything else in
       // this step reads the endpoint, so no warm cache can satisfy the parse-time prefetch.
+      //
+      // HOW THE EMPTY BUNDLE IS SUPPLIED (owner, 28 Dec 2026). Interception does not work on the iOS bridge: run
+      // 52262290339 recorded `home.stale_route=0 hit(s)` on the iPhone while the same session's failed-request list
+      // carried `82000ms GET skipwait.me/api/referrer/home-bundle cancelled`, so the request went out and the route
+      // handler never ran. So the bundle is emptied at the page's own fetch, before the app runs, and the reading is
+      // reported as page-supplied rather than as a network reading. The guard lives in the page, not on the wire: the
+      // question is whether the card, handed an empty bundle, ever prints a count it was not given. The context route
+      // stays registered underneath as a fallback for a platform where the page patch cannot install, and every run
+      // records which of the two supplied the bundle in `home.stale_delivery`.
       const staleHome = Boolean((process.env.DEVICE_HOME_STALE ?? "").trim());
       if (staleHome) {
         const readHomeCard = async () => {
@@ -1482,8 +1498,59 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 50)}`;
           }).catch(() => "unreadable");
         };
+        // The page-side supply: installed before the app's scripts run, so the parse-time prefetch is what it catches.
+        // It sets a localStorage flag as it installs, so the reload below - the un-doctored control - is not patched
+        // again, and it returns a synthetic empty body without calling the network, so which mechanism supplied the
+        // bundle is never ambiguous.
+        await page.addInitScript(() => {
+          try {
+            const view = window as unknown as {
+              localStorage?: Storage;
+              fetch: (input: unknown, init?: unknown) => Promise<Response>;
+              __deviceStaleBundle?: { hits: number; rows: number };
+            };
+            const key = "__deviceStaleBundleDone";
+            if (view.localStorage && view.localStorage.getItem(key)) return;
+            if (view.localStorage) view.localStorage.setItem(key, "1");
+            const state = { hits: 0, rows: -1 };
+            view.__deviceStaleBundle = state;
+            const original = view.fetch;
+            view.fetch = function patchedFetch(input: unknown, init?: unknown) {
+              const url = typeof input === "string" ? input : String((input as { url?: string })?.url ?? input);
+              if (!url.includes("/api/referrer/home-bundle")) return original.call(window, input, init);
+              // The real bundle, with only its waiting rows emptied. A hand-built body is rejected by the page's own
+              // bundleSchema, and the page then falls back to an ordinary read - which is exactly what run 52266106289
+              // measured: two patched responses, and a card showing the real count because the schema refused them.
+              //
+              // That fallback is PRODUCT behaviour worth keeping in view, not only an instrument lesson: a prefetch that
+              // fails bundleSchema is dropped silently and the page quietly makes an ordinary read instead. Refusing a
+              // malformed prefetch is right, but it costs a duplicate read with no signal anywhere, so the prefetch
+              // could rot unnoticed. The row count recorded below is what makes that visible, and it stays useful
+              // after the guard row closes.
+              return original.call(window, input, init).then(response => response.clone().json().then((raw: unknown) => {
+                const body = raw as { inboxNew?: { requests: unknown[] }; inboxSaved?: { requests: unknown[] } };
+                state.hits += 1;
+                if (Array.isArray((body as { inboxNew?: { requests?: unknown[] } })?.inboxNew?.requests)) {
+                  state.rows = (body as { inboxNew: { requests: unknown[] } }).inboxNew.requests.length;
+                }
+                if (body?.inboxNew) body.inboxNew.requests = [];
+                if (body?.inboxSaved) body.inboxSaved.requests = [];
+                return new Response(JSON.stringify(body ?? {}), {
+                  status: response.status,
+                  headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+                });
+              }).catch(() => response));
+            };
+          } catch {
+            // A page patch that cannot install leaves the context route below as the only mechanism, and the run records
+            // which one fired rather than assuming.
+          }
+        });
         let staleRouteHits = 0;
         let staleRouteNote = "route never fired";
+        // The count the app's own confirming read is served, kept outside the route handler because the assertion below
+        // needs it: a settled number is only allowed to be one of these two.
+        let staleRealRows = -1;
         const staleBundlePattern = "**/api/referrer/home-bundle*";
         await page.context().route(staleBundlePattern, async route => {
           const response = await route.fetch();
@@ -1492,6 +1559,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           if (body?.inboxNew) body.inboxNew.requests = [];
           if (body?.inboxSaved) body.inboxSaved.requests = [];
           staleRouteHits += 1;
+          staleRealRows = realRows;
           staleRouteNote = `served ${realRows} real row(s) as 0`;
           await route.fulfill({
             status: response.status(),
@@ -1503,9 +1571,46 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const staleImmediate = await readHomeCard();
         await page.waitForTimeout(3_000);
         const staleSettled = await readHomeCard();
+        const stalePage = await page.evaluate(() => {
+          const state = (window as unknown as { __deviceStaleBundle?: { hits: number; rows: number } }).__deviceStaleBundle;
+          return state ? { hits: state.hits, rows: state.rows } : { hits: 0, rows: -1 };
+        }).catch(() => ({ hits: 0, rows: -1 }));
+        const staleDelivery = stalePage.hits > 0
+          ? `page-supplied (window.fetch patched, ${stalePage.hits} hit(s))`
+          : staleRouteHits > 0 ? `network (context route, ${staleRouteHits} hit(s))` : "none";
+        measured.taken.push({ name: "home.stale_delivery", value: staleDelivery });
         measured.taken.push({ name: "home.stale_route", value: `${staleRouteHits} hit(s), ${staleRouteNote}` });
         measured.taken.push({ name: "home.rendered_count_stale_bundle", value: `immediate: ${staleImmediate}` });
         measured.taken.push({ name: "home.rendered_count_stale_settled", value: `settled after 3s: ${staleSettled}` });
+        // A reading taken when the doctored bundle never reached the page proves nothing about the guard, so it is a
+        // failure with the reason in it rather than a row that looks like a pass.
+        if (staleDelivery === "none") {
+          throw new Error(`stale-home instrument: the doctored empty home-bundle never reached the page (page patch 0 hit(s);`
+            + ` ${staleRouteNote}), so the card's ${staleImmediate} at load and ${staleSettled} at settle are readings of an`
+            + ` unmodified page`);
+        }
+        const staleChecking = (reading: string) => reading.includes("checking state");
+        const staleValue = (reading: string) => {
+          const found = /-> value (\d+)/.exec(reading);
+          return found ? Number(found[1]) : null;
+        };
+        const loadValue = staleValue(staleImmediate);
+        // At load the card must be in the checking state. A number at load would be a count rendered before any read on
+        // this visit had landed, which is exactly the unconfirmed zero the guard exists to stop.
+        if (loadValue !== null && !staleChecking(staleImmediate)) {
+          throw new Error(`stale-home instrument: at load the card printed ${loadValue} with no checking state, before any`
+            + ` read on this visit had landed (${staleImmediate}; doctored bundle hit ${staleRouteHits} time(s), ${staleRouteNote})`);
+        }
+        // At settle the card may still be checking, or it may print a count it was actually served. The doctored bundle
+        // served 0 and the confirming read serves the real rows; anything else is a count the app invented.
+        const settledValue = staleValue(staleSettled);
+        if (staleRealRows < 0 && stalePage.rows >= 0) staleRealRows = stalePage.rows;
+        const allowed = [0, staleRealRows].filter(value => value >= 0);
+        if (settledValue !== null && !staleChecking(staleSettled) && !allowed.includes(settledValue)) {
+          throw new Error(`stale-home instrument: at settle the card printed ${settledValue}, which is neither the`
+            + ` doctored count 0 nor the ${staleRealRows} real row(s) its confirming read is served (allowed: ${allowed.join(" or ")})`
+            + ` [at load: ${staleImmediate}; doctored bundle hit ${staleRouteHits} time(s), ${staleRouteNote}]`);
+        }
         await page.context().unroute(staleBundlePattern).catch(() => {});
         await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
         measured.taken.push({ name: "home.rendered_count_confirmed", value: `settled after reload: ${await readHomeCard()}` });
