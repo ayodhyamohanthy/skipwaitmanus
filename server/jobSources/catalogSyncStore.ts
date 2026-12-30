@@ -8,7 +8,7 @@ import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
 import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
-import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
+import type { CatalogFetchOutcome, CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
@@ -735,7 +735,9 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       // close now runs after this transaction commits, in one ascending-id pass, so the transaction only ever holds
       // one source row and holds it for less time on a pooled connection.
       let closeOtherIds: readonly number[] = [];
-      const outcome = await db.transaction(async tx => {
+      // Annotated because the transaction infers `applied` as boolean from its two returns, and the contract is a
+      // discriminated union that a widened boolean does not satisfy.
+      const outcome = await db.transaction(async (tx): Promise<CatalogFetchOutcome> => {
         const locked = await lockSource(tx, expected);
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
