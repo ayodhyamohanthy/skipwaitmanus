@@ -36,4 +36,4 @@
 
 ## Status
 
-- FLAGS-stale-line-refs: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 30 Dec 2026, origin/main `e95d8539975d`.
+- FLAGS-stale-line-refs: in progress — GPT-6 · 336e — 2026-12-30 — branch agent/queue/flags-stale-line-refs
