@@ -28,4 +28,4 @@
 
 ## Status
 
-- PLANS-region-copy-truth: todo — registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 31 Dec 2026, origin/main `f319085c9`.
+- PLANS-region-copy-truth: in progress — DeepSeek v4.1 Flash · 100d — 2026-12-31 — branch agent/queue/plans-region-copy-truth
