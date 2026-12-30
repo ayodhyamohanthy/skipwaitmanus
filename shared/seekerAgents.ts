@@ -4,12 +4,12 @@ import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
-import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
+import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
-import { jobFunctionSchema, jobFunctionFieldSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
+import { jobFunctionFieldSchema, jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
 import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
@@ -18,7 +18,7 @@ import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referra
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
-import { referralContactSchema, referrerAskAttachmentSchema } from "./referrerAskView";
+import { lockedAskAttachmentSchema, referralContactSchema, referrerAskAttachmentSchema } from "./referrerAskView";
 import { vouchBasisSchema } from "./referralVouch";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
@@ -1703,6 +1703,12 @@ export const AGENT_ERROR = {
   referrerImpactUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
   referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the person has no verified work email, so there is no pending request preview to read. */
+  referrerPreviewUnverified: "Verify your work email to preview this request.",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the person route's neutral 404 sentence for a malformed, blocked, foreign or unavailable request. */
+  referrerPreviewNotAvailable: "This private request is not available to your verified company account",
+  /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
+  referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -2145,6 +2151,38 @@ export const agentRequestDetailResponseSchema = z.union([
   z.strictObject({ request: z.null(), passedByYou: z.literal(true), stillOpen: z.boolean() }),
 ]);
 export type AgentRequestDetailResponse = z.infer<typeof agentRequestDetailResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-preview (D-670000): the anonymous preview of a pending referral
+ * request the grant owner (a verified referrer) can review, the same allow-listed fields the
+ * person's GET /api/company-referrals/:requestId/preview route serves to the queue detail and the
+ * referrer-pending conversation: role, company identity, job function, the seeker's note, locked
+ * attachment type/size only, pinned work, optional decision deadline and optional poster rules
+ * facts. Strict: no seeker name, file name, file id, storage URL, ask channel or other account's
+ * row. Job function is parsed to a listed function or null.
+ */
+export const agentReferrerPreviewResponseSchema = z.strictObject({
+  request: z.strictObject({
+    id: z.number().int().positive(),
+    publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/),
+    title: z.string().nullable(),
+    targetRoleUrl: z.string().nullable(),
+    companyDomain: z.string().min(1),
+    companyName: z.string().nullable(),
+    companyInitials: z.string().nullable(),
+    jobFunction: jobFunctionFieldSchema,
+    candidateMessage: z.string().nullable(),
+    sentViaAssistant: z.boolean(),
+    attachments: z.array(lockedAskAttachmentSchema),
+    workItems: z.array(askWorkItemSchema).max(MAX_ASK_WORK_ITEMS),
+    decisionDueAt: z.string().optional(),
+    rules: opportunityAskRulesSchema.nullable().optional(),
+    ruleAnswers: opportunityAskRuleAnswersSchema.nullable().optional(),
+    rulesVersion: z.string().optional(),
+    rulesStillMatch: z.boolean().optional(),
+  }),
+});
+export type AgentReferrerPreviewResponse = z.infer<typeof agentReferrerPreviewResponseSchema>;
+export type AgentReferrerPreviewRequest = AgentReferrerPreviewResponse["request"];
 
 /**
  * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
