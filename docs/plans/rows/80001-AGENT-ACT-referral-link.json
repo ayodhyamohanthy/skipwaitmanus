@@ -3,7 +3,7 @@
   "title": "An agent acting for a verified referrer under the person's own grant cannot read or manage the person's personal referral link: GET /api/referrer-fast-track/me and PUT /me/screen-name, POST /me/resume and POST /me/deactivate are session-only (401 with a grant bearer) and none of the 165 /api/agent/v1/* routes is a referral-link route (404) while the live /referrer-home shows the referral-link panel (REQUEST_INBOX_LINK_ENABLED = true) — add GET /api/agent/v1/referral-link and the screen-name, pause and resume writes on the same store functions, verified-email gate and strict schemas, with red-first tests and llms.txt pins (D-80001, D-443, D-178, D-141, D-089, D-398, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-80001",
   "dependsOn": [],
   "epic": "ROADMAP",
@@ -16,6 +16,7 @@
     "shared/seekerAgents.ts",
     "server/seekerAgentReferralLink.test.ts",
     "client/public/llms.txt",
+    "client/public/llms-full.txt",
     "scripts/llmsTxt.test.ts",
     "docs/plans/AGENT-ACT-referral-link.md",
     "docs/plans/rows/80001-AGENT-ACT-referral-link.json"
