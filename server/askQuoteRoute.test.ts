@@ -93,6 +93,9 @@ describe("GET /api/company-referrals/quote", () => {
     const response = await request(app).get("/api/company-referrals/quote?url=https://acme.com/careers/senior-frontend-engineer").set("x-test-user", "7");
     expect(response.status).toBe(503);
     expect(response.headers["retry-after"]).toBe("30");
+    // QUOTE-failure-visible: the body says which branch failed, so a network capture alone diagnoses it. Sentry held
+    // no banded_preview_failed events for a failure QA reproduced three times, which is why the body carries it now.
+    expect(response.body).toMatchObject({ reason: "banded_preview_failed" });
     // The preview can create and reconcile the wallet inside a for-update transaction, so it is called exactly once.
     expect(preview).toHaveBeenCalledTimes(1);
   });
