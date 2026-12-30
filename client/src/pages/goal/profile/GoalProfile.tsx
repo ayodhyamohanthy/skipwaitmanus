@@ -3,11 +3,12 @@
 // headline and handle only); page visibility is changed on the public page,
 // never here. The "What a referrer sees" summary follows the saved
 // visibility, and a failed load renders its error, never an empty form.
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalFilterChip, GoalNextStep, useOnlineStatus } from "@/components/goal";
 import { asProfileVisibility } from "@/components/profile/profileVisibility";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, TextField, discoverability, requestJson, type ProfileRole } from "./profileParts";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -15,6 +16,8 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 type Profile = { headline: string | null; company: string | null; workEmailDomain: string | null; workEmailVerifiedAt: string | null; handle: string | null; profileVisibility: string };
 type ProfilePayload = { displayName?: string; profile?: Profile | null; error?: string };
 
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const LINE = "Share the minimum a referrer needs for a useful introduction. You decide what opens, and when.";
 export const GOAL_PAGE = { goalLine: GOAL_LINE } as const;
 
@@ -115,9 +118,16 @@ export default function GoalProfile() {
   if (!isSignedIn) {
     return shell(
       <div className="mt-6 max-w-[620px]">
-        <GoalNextStep reason="Sign in to choose what referrers see about you.">
+        <GoalNextStep reason="Sign in to control what you share on your profile.">
           <div className="mt-4"><SignInButton><GoalButton variant="primary" touch="large">Sign in</GoalButton></SignInButton></div>
         </GoalNextStep>
+        {/* D-716: a referrer arriving from /verify, /referrer-home or /referrer-setup gets the work-email-only sign-in too. */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-g-meta leading-relaxed text-g-ink-3">
+            Give referrals? You can <a href={referDoorHref("/profile")} className={INLINE_LINK}>sign in with your work email</a>.
+          </p>
+          <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/profile" primary={false} /></Suspense>
+        </div>
       </div>,
       "profile-sign-in",
     );

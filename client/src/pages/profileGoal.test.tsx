@@ -255,9 +255,23 @@ describe("goal /profile", () => {
     authState.isSignedIn = false;
     const { container } = render(<Profile />);
     expect(await screen.findByRole("heading", { level: 1, name: "Choose what referrers see." })).toBeTruthy();
+    expect(await screen.findByText("Sign in to control what you share on your profile.")).toBeTruthy();
     expect(within(await screen.findByTestId("sign-in-button")).getByRole("button", { name: "Sign in" })).toBeTruthy();
+    const door = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(door.getAttribute("href")).toBe("/refer?returnTo=%2Fprofile");
     expect(server.calls).toHaveLength(0);
     assertGoalPage(container, PROFILE_GOAL_PAGE);
+  });
+
+  it("pins the referrer work-email door and passkey link on the signed-out /profile and /work gates", () => {
+    for (const [file, path] of [["GoalProfile.tsx", "/profile"], ["GoalWork.tsx", "/work"]] as const) {
+      const source = readFileSync(`client/src/pages/goal/profile/${file}`, "utf8");
+      expect(source, file).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+      expect(source, file).toContain("ReferrerPasskeySignInLink");
+      expect(source, file).toContain(`referDoorHref("${path}")`);
+      expect(source, file).toContain(`<ReferrerPasskeySignInLink returnTo="${path}" primary={false} />`);
+      expect(source, file).toContain("Give referrals? You can");
+    }
   });
 
   it("never names the retired nouns", async () => {
@@ -408,6 +422,7 @@ describe("goal /work", () => {
     const { container } = render(<Work />);
     expect(await screen.findByRole("heading", { level: 1, name: "Choose what referrers see." })).toBeTruthy();
     expect(within(await screen.findByTestId("sign-in-button")).getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fwork");
     expect(server.calls).toHaveLength(0);
     assertGoalPage(container, WORK_GOAL_PAGE);
   });
