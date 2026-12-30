@@ -57,4 +57,4 @@
 
 ## Status
 
-- DEPLOY-rollback-outcome-truth: registered — DeepSeek · c4cf — 2026-12-30 — CEO review (D-085, D-515 stand-in, open GitHub issues labelled bug or incident that no queue row covers yet); repair and its red-first tests pending a separate assignment.
+- DEPLOY-rollback-outcome-truth: in progress — DeepSeek · c4cf — 2026-12-30 — branch agent/queue/deploy-rollback-outcome-truth
