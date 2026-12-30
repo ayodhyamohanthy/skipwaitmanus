@@ -6,6 +6,10 @@
  * Fixed glossary: "referral" is always "referido"; the brand skipwait.me is never translated.
  */
 import type { Guide } from "./guides";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../../../shared/planFamily";
+
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every free-allowance claim carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " con una tarjeta verificada" : "";
 
 export type SpanishGuide = Guide & { readonly lang: "es"; readonly twin: string };
 
@@ -80,7 +84,7 @@ const ES_HOW_TO_ASK: SpanishGuide = {
     {
       heading: "Una forma de pedirlo sin tener un contacto",
       paragraphs: [
-        "En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un empleado acepta referirte, los empleados que refieren nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes, y el costo se muestra antes de enviar. Lee qué es skipwait.me en [Qué es skipwait.me](/what-is-skipwait).",
+        `En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un empleado acepta referirte, los empleados que refieren nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes${VERIFIED_CARD}, y el costo se muestra antes de enviar. Lee qué es skipwait.me en [Qué es skipwait.me](/what-is-skipwait).`,
       ],
     },
   ],
@@ -157,7 +161,7 @@ const ES_CHOOSING: SpanishGuide = {
     {
       heading: "¿Cómo maneja skipwait.me estas cuestiones?",
       paragraphs: [
-        "En skipwait.me el correo de trabajo del empleado que refiere se verifica. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte. Los empleados que refieren nunca reciben dinero. Cada mes tienes 3 referidos gratis, y el precio se muestra antes de enviar. No hay garantía de referido ni de entrevista. Escribe las respuestas a estas cuatro comprobaciones para cada servicio, una al lado de otra, y prueba primero la que tenga las respuestas más claras.",
+        `En skipwait.me el correo de trabajo del empleado que refiere se verifica. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte. Los empleados que refieren nunca reciben dinero. Cada mes tienes 3 referidos gratis${VERIFIED_CARD}, y el precio se muestra antes de enviar. No hay garantía de referido ni de entrevista. Escribe las respuestas a estas cuatro comprobaciones para cada servicio, una al lado de otra, y prueba primero la que tenga las respuestas más claras.`,
       ],
     },
   ],

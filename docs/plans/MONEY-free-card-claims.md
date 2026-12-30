@@ -144,4 +144,4 @@ plan contents, money rule, login, identity, privacy, legal text or ranking order
 
 ## Status
 
-- MONEY-free-card-claims: todo — registered by the CEO review D-150000; no implementation yet.
+- MONEY-free-card-claims: in progress — DeepSeek · a576 (takeover from DeepSeek V4.1 Flash · ad36, D-520 (3)) — 2026-12-30 — branch agent/queue/money-free-card-claims — merged origin/main `8df53b9e96`; focused 12 files / 227 tests pass; `pnpm check`, design-token audit and `pnpm build` next.

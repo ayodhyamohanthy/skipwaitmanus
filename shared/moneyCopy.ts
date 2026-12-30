@@ -50,14 +50,17 @@ export const PREMIUM_PAGE_DESCRIPTION = BANDED_SALES_ON
 /** The /premium next step, shared by the page and its no-JavaScript snapshot. */
 export const PREMIUM_NEXT_LABEL = BANDED_SALES_ON ? "See plans and prices" : "Back to my referral request";
 export const PREMIUM_NEXT_HREF = BANDED_SALES_ON ? "/plans" : "/request";
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every short free-allowance claim carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
+
 /** /pricing's search description, in the same words as the page. */
 export const PRICING_PAGE_DESCRIPTION = BANDED_SALES_ON
-  ? "skipwait.me pricing: plans on sale from founding prices, 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere."
-  : "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.";
+  ? `skipwait.me pricing: plans on sale at founding prices, 3 free referrals a month${VERIFIED_CARD}, extra referral requests in INR (India) and USD elsewhere.`
+  : `skipwait.me pricing: 3 free referrals a month${VERIFIED_CARD}, extra referral requests priced in INR (India) and USD elsewhere, cost shown before checkout.`;
 
 /** A chip or trust-row label: the seeker half alone, never "free" on its own. */
-/** D-079: with card validation on, the seeker's free asks wait behind a one-time card check the provider owns (no charge). */
-export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month`;
+/** D-079: with card validation on, the seeker's free asks wait behind a one-time card check the provider owns (no charge); the chip states that condition from the production mirror (D-150000). */
+export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month${VERIFIED_CARD}`;
 
 /** The seeker half of the money sentence: what asking costs. */
 export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use your balance.`;
