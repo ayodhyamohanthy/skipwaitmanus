@@ -36,3 +36,7 @@ Owned paths: server/publicMcp.ts, server/publicMcp.test.ts, this packet and the 
 - Report the actual PR, commit, tests and readback through the picker. A merged implementation gets no status-only PR (D-520).
 
 No money, price, benefit, charge, provider, login, identity, privacy, legal, schema, migration, environment, dependency or UI change is authorized by this row.
+
+## Status
+
+- MONEY-public-mcp-free-card: done — 7b275bc628 — ZCode DeepSeek · 16f2 — 2026-12-30 — the runtime sentence already landed on main through the duplicate row MONEY-free-card-claims-public (D-400000, `ad574bd5c4`): `HOW_IT_WORKS.cost` renders `FREE_ALLOWANCE_LINE` followed by the pricing URL and the employees-never-paid line; this takeover added the card-off endpoint regression through a fresh module import (both card-mirror values, never mocking `FREE_ALLOWANCE_LINE`) and strengthened the card-on sentence pin in `server/publicMcp.test.ts`; red on the old hardcoded sentence (2 failed), green on the shared line (`server/publicMcp.test.ts` + `shared/moneyCopy.test.ts` 56/56); `pnpm check`, design-token audit and deploy-trigger check pass on the branch merged with origin/main `478dfc1bb2`; live readback 2026-12-30 16:10:45-16:10:50Z 3/3 public `how_it_works` and 3/3 `/pricing` state the verified-card condition, deployed API/web `e309722b1b` with `ad574bd5c4` an ancestor; full vitest, `pnpm build` and exact-head CI recorded in the PR.
