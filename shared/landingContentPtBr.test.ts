@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LANDING_EN, type LandingContent } from "./landingContent";
 import { LANDING_PT_BR, LANDING_PT_BR_MONEY_FLAGS } from "./landingContentPtBr";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 // I18N-es-pt-landing (wave C): the Portuguese (Brazil) twin mirrors the English surface.
 describe("LANDING_PT_BR (I18N-es-pt-landing wave C)", () => {
@@ -85,6 +86,38 @@ describe("LANDING_PT_BR (I18N-es-pt-landing wave C)", () => {
     ]);
     for (const value of [LANDING_PT_BR.title, LANDING_PT_BR.summary, LANDING_PT_BR.h1, LANDING_PT_BR.heroLead, LANDING_PT_BR.bandLead, LANDING_PT_BR.footerBlurb, ...LANDING_PT_BR.faq.flatMap(item => [item.question, item.answer])]) {
       expect(english.has(value)).toBe(false);
+    }
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079, D-1259): the "Quanto custa?" answer mirrors the English
+// ASK_COST_SENTENCE, so it carries "com um cartão verificado" while the production mirror requires the card; with
+// the mirror off the answer reverts to today's wording.
+describe("LANDING_PT_BR states the verified-card free allowance (D-150000)", () => {
+  const costAnswer = (landing: { faq: readonly { question: string; answer: string }[] }) =>
+    landing.faq.find(item => item.question === "Quanto custa?")?.answer ?? "";
+
+  it("carries the translated condition in the cost answer while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const answer = costAnswer(LANDING_PT_BR);
+    expect(answer).toContain("3 indicações grátis por mês com um cartão verificado;");
+    expect(answer).not.toMatch(/sem cartão/i);
+  });
+
+  it("reverts to the old wording when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentPtBr");
+      const answer = costAnswer(mod.LANDING_PT_BR);
+      expect(answer).toContain("3 indicações grátis por mês; solicitações de indicação extras usam seu saldo.");
+      expect(answer).not.toContain("cartão verificado");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
     }
   });
 });
