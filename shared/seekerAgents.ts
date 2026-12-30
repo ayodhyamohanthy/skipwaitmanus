@@ -1760,6 +1760,10 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
+  requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
+  requestEvidenceUnavailable: "This request's evidence is unavailable right now. Try again in a moment.",
 } as const;
 
 /**
