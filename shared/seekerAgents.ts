@@ -1490,6 +1490,18 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): publishing, co-hosting or closing a referral drive needs the `send` scope. */
+  referralDriveScope: "This agent cannot manage referral drives",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the body does not match the strict referral-drive contract. */
+  referralDriveInvalid: "Check the referral drive details and try again",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the person is not a verified employee at the drive's company. */
+  referralDriveVerifiedOnly: "Verify your work email at this company before publishing or co-hosting a referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the idempotency key was already used with different drive facts. */
+  referralDriveConflict: "This idempotency key was already used for a different referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral drive was not found or is no longer open. */
+  referralDriveNotFound: "That referral drive is not available",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral-drive store is unavailable right now. */
+  referralDriveUnavailable: "Referral drives are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
   referralLinkScope: "This agent cannot change your referral link",
   /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
