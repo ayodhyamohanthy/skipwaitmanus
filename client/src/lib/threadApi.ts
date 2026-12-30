@@ -74,6 +74,8 @@ const previewSchema = z.object({
     rules: opportunityAskRulesSchema.nullish(),
     ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
     rulesStillMatch: z.boolean().nullish(),
+    // SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved.
+    sentViaAssistant: z.boolean().nullish(),
   }),
 });
 
@@ -102,6 +104,8 @@ const detailSchema = z.object({
     resumeRemoved: z.boolean().nullish(),
     // RULES-post-release-truth (D-517 (4), D-71000): accepted rules request stays with its poster alone.
     rulesPost: z.boolean().nullish(),
+    // SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved.
+    sentViaAssistant: z.boolean().nullish(),
   }),
 });
 
@@ -162,6 +166,8 @@ export type ThreadRequest = {
   ruleAnswers?: OpportunityAskRuleAnswers | null;
   /** False when the post's rules were edited after the request was sent (D-517). */
   rulesStillMatch?: boolean;
+  /** D-142 (SKIPPY-6): the seeker's own agent drafted this ask and the seeker approved it. */
+  sentViaAssistant?: boolean;
 };
 export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
@@ -246,6 +252,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
         attachments: [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null,
         rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
+        sentViaAssistant: request.sentViaAssistant === true,
       },
     };
   }
@@ -264,6 +271,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       resumeRemoved: accepted ? request.resumeRemoved === true : false,
       rulesPost: accepted && request.rulesPost === true,
       rules: null, ruleAnswers: null,
+      sentViaAssistant: request.sentViaAssistant === true,
     },
   };
 }
