@@ -13,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
 import type { GivingCardOwnerResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
@@ -755,6 +756,8 @@ export type SeekerAgentRouteDeps = {
    * 503 until wired.
    */
   smartPitch?: (userId: number, input: { attachmentId: number; targetRoleUrl: string; companyDomain?: string }) => Promise<{ draft: string; pdfUsed: boolean }>;
+  /** D-49000: the person's own shaped pitch-card prefill, through the same profile loader. */
+  pitchCard?: { read: (userId: number) => Promise<PitchCardPrefill> };
   /**
    * D-443 (2), AGENT-ACT-reasons-coach: the person's own reasons coach (`createReasonsCoachService`),
    * always admitted and called with the grant owner's account id, so the same durable free-only
@@ -1538,6 +1541,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // D-443 (2), AGENT-ACT-smart-pitch: explicit route-level limiter on the starting-draft handler, beside the per-grant cap.
   const smartPitchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const pitchCardLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
   // D-443 (2), AGENT-ACT-reasons-coach: explicit route-level limiter on the coach handler, beside the per-grant cap.
   const reasonsCoachLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // D-443 (2), AGENT-ACT-skippy: explicit route-level limiter on the Skippy state read and turn handlers.
@@ -4145,6 +4149,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "failure" });
       noStore(res).status(500).json({ error: "The draft could not be saved" });
+    }
+  });
+
+  // D-49000: any live grant reads only its owner's existing profile facts. The card stays
+  // on the person's device; neither successful nor failed reads log those facts.
+  app.get("/api/agent/v1/pitch-card", pitchCardLimit, async (req, res) => {
+    noStore(res);
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const action = "agent.pitch_card_read";
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.pitchCard) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return res.status(503).json({ error: AGENT_ERROR.pitchCardUnavailable });
+    }
+    try {
+      const prefill = await deps.pitchCard.read(grant.userId);
+      const view = pitchCardPrefillResponseSchema.parse({ prefill });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return res.json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return res.status(503).json({ error: AGENT_ERROR.pitchCardUnavailable });
     }
   });
 

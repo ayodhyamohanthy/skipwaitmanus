@@ -10,6 +10,20 @@ const fullText = readFileSync(path.join(__dirname, "..", "client/public/llms-ful
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
+describe("agent pitch-card documentation (D-49000)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the owned read and its limits in %s", (_name, body) => {
+    const acting = body.split("\n").find(line => line.includes("Acting for a person"));
+    expect(acting).toContain("reading that person's own pitch-card prefill through the grant surface");
+    const routes = body.split("\n").find(line => line.includes("authenticated REST surface"));
+    expect(routes?.split("). Each request")[0]).toContain("/pitch-card");
+    const rule = body.split("\n").find(line => line.startsWith("- Pitch-card prefill (D-49000):"));
+    expect(rule).toBeDefined();
+    for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
+      expect(rule).toContain(detail);
+    }
+  });
+});
+
 // This single-group source uses prefix rules and $ for an exact request target.
 function crawlerMayRead(target: string): boolean {
   const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {

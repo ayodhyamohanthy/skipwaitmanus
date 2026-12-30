@@ -8,8 +8,8 @@ import { getDb } from "./db";
  * D-093.metrics §5.2. The admin language funnel: who signs up in which
  * language and who reaches a first referral request. Aggregate only — no user
  * ids, emails or dates per person leave this handler, and the numbers are
- * never committed. The switch starts off (LANGUAGE_CAPTURE_ENABLED = false);
- * while it is off the route answers 404 as if it does not exist. Chosen is a
+ * never committed. LANGUAGE_CAPTURE_ENABLED is true (shared/languages.ts);
+ * false is the one-line rollback and while it is off the route answers 404 as if it does not exist. Chosen is a
  * current-state count (accountPreferences carries no chosen-at), so it is not
  * windowed; windows cover created-account counts and their first requests.
  */
