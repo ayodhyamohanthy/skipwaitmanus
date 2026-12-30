@@ -28,6 +28,9 @@ import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES 
 import { createTransactionalEmailSender } from "./emailDelivery";
 import { alertChannelDestinationLookup, encryptAlertChannelDestination } from "./alertChannelsStore";
 import { ALERT_CHANNEL_ACTIVITIES } from "./alertChannelsStore";
+import { COMPANY_REFERRAL_DEMAND_ACTION, COMPANY_REFERRAL_DEMAND_RESOURCE } from "./companyReferralDemandRoutes";
+import { COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION } from "./companyReferralDemandJoin";
+import { companyReferralDemandJoinedLine } from "../shared/companyReferralDemand";
 
 const NOW = Date.parse("2026-12-17T10:00:00.000Z");
 const YESTERDAY = Date.parse("2026-12-16T10:00:00.000Z");
@@ -1141,5 +1144,152 @@ describe("seeker alerts digest sweep channel delivery", () => {
     expect(JSON.stringify(activities)).not.toContain(SLACK_WEBHOOK);
     expect(await f.run()).toEqual({ processed: 0, failed: 0 });
     expect(attempts).toBe(1);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------
+// 6. KEYWORD-demand-join-email (D-1700000): the promised join email rides the existing daily digest
+// ------------------------------------------------------------------------------------------------
+
+describe("seeker alerts digest sweep demand join", () => {
+  const demandActivity = (id: number, actorUserId: number, companySlug: string, extra: Row = {}): Row => ({
+    id, actorUserId, action: COMPANY_REFERRAL_DEMAND_ACTION, outcome: "success",
+    resourceType: COMPANY_REFERRAL_DEMAND_RESOURCE, resourceId: companySlug,
+    metadata: JSON.stringify({ source: "company_page", roleUrl: null, companyName: "NewCo" }),
+    createdAt: new Date("2026-12-01T00:00:00.000Z"), ...extra,
+  });
+
+  const demandSeed = (options: { withReferrer?: boolean; withJobAlert?: boolean; withoutWisher?: boolean } = {}): Seed => [
+    [canonicalPeople, [
+      person(40, { normalizedVerifiedEmail: "wisher@example.test" }),
+      person(41, { suspended: true, normalizedVerifiedEmail: "suspended-wish@example.test" }),
+      person(42, { normalizedVerifiedEmail: "paused-wish@example.test" }),
+      person(43, { normalizedVerifiedEmail: "seeker@reviewer.skipwait.me" }),
+      person(50),
+    ]],
+    [users, [
+      account(40, 40, { email: "wisher@example.test" }),
+      account(41, 41, { email: "suspended-wish@example.test" }),
+      account(42, 42, { email: "paused-wish@example.test" }),
+      account(43, 43, { email: "seeker@reviewer.skipwait.me" }),
+      account(50, 50, { email: "referrer@example.test" }),
+    ]],
+    [profiles, options.withReferrer === false ? [] : [referrerProfile(1, 50, "newco.example", VERIFIED_AT)]],
+    [companies, [companyRow(80, "newco", "NewCo")]],
+    [companyDomains, [domainRow(10, 80, "newco.example", true)]],
+    [companyJobSources, options.withJobAlert ? [sourceRow(1, 80, "verified")] : []],
+    [catalogJobs, options.withJobAlert ? [jobRow(20, 80, 1, "Backend Engineer")] : []],
+    [seekerJobAlerts, [
+      ...(options.withJobAlert ? [alertRow(1, 40, 40, { query: "Backend Engineer", location: null, workMode: null, companySlug: null, lastMatchedJobId: 0 })] : []),
+      alertRow(2, 42, 42, { query: "Backend Engineer", paused: true }),
+    ]],
+    [seekerAlerts, []],
+    [seekerAlertDigestReceipts, []],
+    [operationalActivityLogs, [
+      ...(options.withoutWisher ? [] : [demandActivity(1, 40, "newco")]),
+      demandActivity(2, 41, "newco"),
+      demandActivity(3, 42, "newco"),
+      demandActivity(4, 43, "newco"),
+    ]],
+  ];
+
+  it("emails a demand-only person once after a verified employee joins and stops after the first send", async () => {
+    const f = sweepFixture(demandSeed());
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    const message = f.sent[0]!;
+    expect(message.to).toBe("wisher@example.test");
+    expect(message.subject).toBe("A verified insider joined a company you asked about");
+    const joinedLine = companyReferralDemandJoinedLine("NewCo");
+    expect(message.text.split(joinedLine).length - 1).toBe(1);
+    expect(message.text).toContain("https://skipwait.test/explore/newco");
+    expect(message.text).toContain(`https://skipwait.test${SEEKER_ALERT_UNSUBSCRIBE_PATH}?token=`);
+    expect(message.text).not.toContain("wisher@example.test");
+    expect(f.rows(seekerAlertDigestReceipts)).toHaveLength(1);
+    expect(f.rows(seekerAlertDigestReceipts)[0]).toMatchObject({
+      canonicalPersonId: 40, utcDay: "2026-12-17", itemCount: 1, status: "sent", leaseOwner: null, leaseExpiresAt: null,
+    });
+    const notified = f.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION);
+    expect(notified).toHaveLength(1);
+    expect(notified[0]).toMatchObject({
+      actorUserId: 40, resourceType: COMPANY_REFERRAL_DEMAND_RESOURCE, resourceId: "newco", outcome: "success",
+    });
+
+    // Same UTC day: the existing receipt blocks a second email.
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+
+    // Next UTC day: the notified marker stops a daily nag.
+    f.setNow(NOW + 24 * 60 * 60_000);
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+  });
+
+  it("sends nothing while no verified employee exists at the company", async () => {
+    const f = sweepFixture(demandSeed({ withReferrer: false }));
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(f.sent).toHaveLength(0);
+    expect(f.rows(seekerAlertDigestReceipts)).toHaveLength(0);
+    expect(f.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION)).toHaveLength(0);
+  });
+
+  it("keeps suspended, opted-out and sandbox demand rows out of the digest", async () => {
+    const f = sweepFixture(demandSeed({ withoutWisher: true }));
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(f.sent).toHaveLength(0);
+    expect(f.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION)).toHaveLength(0);
+  });
+
+  it("combines a demand notice with the person's existing digest items in one email", async () => {
+    const f = sweepFixture(demandSeed({ withJobAlert: true }));
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    const message = f.sent[0]!;
+    expect(message.subject).toBe("1 new job match and a company you asked about with a verified insider");
+    expect(message.text).toContain(companyReferralDemandJoinedLine("NewCo"));
+    expect(message.text).toContain("Backend Engineer");
+    expect(f.rows(seekerAlertDigestReceipts)[0]).toMatchObject({ canonicalPersonId: 40, itemCount: 2, status: "sent" });
+    expect(f.rows(seekerJobAlerts).find(row => row.id === 1)?.lastMatchedJobId).toBe(20);
+  });
+
+  it("leaves the rest of the digest working when the demand read fails", async () => {
+    const f = sweepFixture(sweepSeed, { readDemandJoins: async () => { throw new Error("demand store down"); } });
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]!.text).toContain("Acme Labs");
+  });
+
+  it("sends the same demand item to a connected alert channel through the existing facts", async () => {
+    const SLACK_WEBHOOK = "https://hooks.slack.com/services/T000/B000/YYYYYYYYYYYYYYYY";
+    const seed: Seed = [
+      ...demandSeed(),
+      [alertChannelDestinations, [{
+        id: 1, canonicalPersonId: 40, userId: 40, channel: "slack",
+        destinationCiphertext: encryptAlertChannelDestination(SLACK_WEBHOOK, SECRET),
+        destinationLookup: alertChannelDestinationLookup("slack", SLACK_WEBHOOK, SECRET),
+        destinationHint: "https://hooks.slack.com/…", isActive: true, verifiedAt: new Date(NOW),
+        verificationCodeHash: null, verificationExpiresAt: null, verificationAttempts: 0, verificationSentAt: null,
+        createdAt: new Date(NOW), updatedAt: new Date(NOW),
+      }]],
+      [alertChannelDeliveries, []],
+    ];
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return { ok: true, status: 200 };
+    }) as unknown as typeof fetch;
+    const f = sweepFixture(seed, { channelDeliveryDeps: { enabled: () => true, secret: () => SECRET, fetchImpl } });
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    const payload = JSON.parse(String(calls[0]!.init?.body)) as { text: string; blocks: unknown[] };
+    expect(payload.text).toContain("NewCo");
+    expect(payload.text).toContain("a verified insider can now review referral requests");
+    expect(payload.text).not.toContain("wisher@example.test");
+    expect(payload.text).not.toContain("unsubscribe?token");
+    expect(f.rows(alertChannelDeliveries)).toHaveLength(1);
+    expect(f.rows(alertChannelDeliveries)[0]).toMatchObject({
+      canonicalPersonId: 40, channel: "slack", utcDay: "2026-12-17", status: "sent",
+    });
   });
 });

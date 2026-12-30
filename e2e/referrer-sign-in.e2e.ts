@@ -5,8 +5,14 @@ import { expect, test } from "./fixtures";
 
 test("referrers sign in with a work email only", async ({ page }) => {
   await page.goto("/sign-in");
+  await page.getByRole("button", { name: /Give a referral/ }).click();
+  // REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): the shared /sign-in role choice
+  // meets the /refer employer-policy door first; its commit opens the work-email-only form.
+  await expect(page).toHaveURL(/\/refer\?returnTo=%2Freferrer-setup$/);
+  await expect(page.getByText(/Does your company let you refer someone/i)).toBeVisible();
+  await page.getByTestId("refer-commit").click();
+  await expect(page).toHaveURL(/\/sign-in\?intent=referrer&returnTo=%2Freferrer-setup$/);
   const giveReferral = page.getByRole("button", { name: /Give a referral/ });
-  await giveReferral.click();
   await expect(giveReferral).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Company email")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send sign-in code" })).toBeVisible();
