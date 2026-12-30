@@ -249,7 +249,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
-        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}$`));
         const add = installSheet(referrerPage).getByRole("button", { name: "Add to home screen", exact: true });
         const later = installSheet(referrerPage).getByRole("button", { name: "Not now", exact: true });
         await phoneSheet(referrerPage, info, `install-release-referrer-${viewport.width}`, [add, later]);
