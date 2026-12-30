@@ -1,6 +1,6 @@
 # FLAGS-stale-comments-3: 20 more files still tell readers released switches are off
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-140000.md) · `agent/queue/flags-stale-comments-3` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-150000.md) · `agent/queue/flags-stale-comments-3` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A session or the owner reading the source of a released final-version feature is told it is dark — "(off)", "starts false", "Off (X false)", "default off", "flag off", "Switch off:", "until its release proof passes" — while `wrangler.jsonc`, `.github/workflows/deploy-pages.yml` and the `shared/` constants resolve the switch on. These 20 files were not included in the §5.28/D-22000 or §5.30/D-110000 sweeps.
 
@@ -56,8 +56,8 @@
 ## Sources
 
 - Code and config on origin/main `bfec5966a9`: the 20 sites listed above; `wrangler.jsonc:90,109,114,117-122,125,126,132,150`; `.github/workflows/deploy-pages.yml:164,180,183-185,191-193`; `shared/languages.ts:30`; `shared/companyDemand.ts:17,19`; `shared/companySeo.ts:10`; `shared/careersSite.ts:12`; `shared/discoveredJobs.ts:17`; `shared/insiderPrepNote.ts:4`; `shared/vouchEvidence.ts:11`; `shared/referrerContinuity.ts:11`; `client/src/pages/explore/jobLinkPrefill.ts:14`.
-- Related decisions and rows: D-140000, D-110000, D-22000, D-12100, D-1505, D-1259, D-497, D-481, D-153, D-437, D-434, D-200, D-085, D-515; rows FLAGS-stale-comments, FLAGS-stale-comments-2, D-093-language, PREP-ui-release, VOUCH-ui, SEARCH-careers-site-release, D-086-demand-list, SEO-company-backend, SHARE-impact-card-release, BYOR-release, ATS-CONFIRM-release, BANDED-release, AUTH-one-tap-pay-release, WARM-sources-release, FLAGS-report-defaults.
+- Related decisions and rows: D-150000, D-110000, D-22000, D-12100, D-1505, D-1259, D-497, D-481, D-153, D-437, D-434, D-200, D-085, D-515; rows FLAGS-stale-comments, FLAGS-stale-comments-2, D-093-language, PREP-ui-release, VOUCH-ui, SEARCH-careers-site-release, D-086-demand-list, SEO-company-backend, SHARE-impact-card-release, BYOR-release, ATS-CONFIRM-release, BANDED-release, AUTH-one-tap-pay-release, WARM-sources-release, FLAGS-report-defaults.
 
 ## Status
 
-- FLAGS-stale-comments-3: registered — DeepSeek · f64a — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-3-20261230-f64a; decision D-140000.
+- FLAGS-stale-comments-3: registered — DeepSeek · f64a — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-3-20261230-f64a; decision D-150000.

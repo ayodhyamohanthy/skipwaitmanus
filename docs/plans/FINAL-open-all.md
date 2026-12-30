@@ -1334,7 +1334,7 @@ row or a recorded deliberate-off decision**. No new switch was added and no new 
   sites are covered by `FLAGS-stale-comments-2` (D-110000); no other finishing row, decision or status line was found
   stale on `31133ec6bb`.
 
-### 5.33 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 103 commits after §5.32; 20 stale switch-state comments the §5.30 sweep missed (D-481, D-140000)
+### 5.33 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 103 commits after §5.32; 20 stale switch-state comments the §5.30 sweep missed (D-481, D-150000)
 
 Recounted on main `bfec5966a9`, 103 commits after §5.32's `31133ec6bb` (and 39 after `FLAGS-stale-comments-2` merged
 in `47fd77c4b4`), over the same switch set as §5.11–§5.32 — the `= false` constants in `shared/`, `server/` and
@@ -1343,7 +1343,7 @@ switches, `server/billingSettings.ts`, every `ENABLED`/`ENABLE` env name read in
 every `VITE_*` flag the client reads and the `%VITE_*%` placeholders in `client/index.html`. There is still **no
 switched-off feature without a finishing row or a recorded deliberate-off decision**. No new switch was added and
 no new row was needed for a switch; the defect found is 20 more stale switch-state comments in 20 files, registered
-as `FLAGS-stale-comments-3` (D-140000).
+as `FLAGS-stale-comments-3` (D-150000).
 
 - **No switch value changed in the 103 commits.** A diff of `wrangler.jsonc`, `.env.example`,
   `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
@@ -1405,6 +1405,6 @@ as `FLAGS-stale-comments-3` (D-140000).
   off by default" vs `"true"`).
 - **No row note needed correction this pass.** §5.29's `QA-device-cloud` correction stands; §5.30's 28 stale-comment
   sites were corrected by `FLAGS-stale-comments-2` (D-110000, merged `47fd77c4b4`); the 20 new sites are covered by
-  `FLAGS-stale-comments-3` (D-140000); no other finishing row, decision or status line was found stale on
+  `FLAGS-stale-comments-3` (D-150000); no other finishing row, decision or status line was found stale on
   `bfec5966a9`.
 
