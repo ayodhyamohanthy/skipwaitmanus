@@ -1,0 +1,26 @@
+{
+  "id": "FLAGS-stale-comments-5",
+  "title": "10 more stale switch-state comment sites in 8 files still tell readers released switches are off ('(switch off)', 'Dark until its release row flips BEST_BETS_ENABLED', 'Flips to true only in TRUST-scoring-release', 'QA flips this on', 'The release row turns it on after its live check', 'release (OFFER-early-bird-release, D-474) turns this on', 'Pilot metrics stay off until OPEN-release turns the feature on') while wrangler.jsonc, deploy-pages.yml and the shared/ constants resolve them on (COMPANY_RESPONSE_TIME_ENABLED, MOBILE_DEVICE_NATIVE, JOB_LINK_PREFILL_ENABLED, JOB_FULL_DESCRIPTION_ENABLED, BEST_BETS_ENABLED, TRUST_SCORING_ENABLED, JOB_CATALOG_ENABLED, ERASURE_COMPLETION_ENABLED, EARLY_BIRD_OFFER_ENABLED, OPEN_TO_REFERRALS_ENABLED) — correct every comment to the live switch value, comment-only (D-730000, D-350000, D-250000, D-110000, D-22000, D-1505, D-12100, D-1259, D-497, D-481, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLAGS-stale-comments-5.md",
+  "tier": 2,
+  "lane": "flags-stale-comments-5",
+  "branch": "agent/queue/flags-stale-comments-5",
+  "status": "todo",
+  "syncedTo": "D-730000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/components/home/BestBets.tsx",
+    "shared/twoSidedScoring.ts",
+    "shared/jobCatalog.ts",
+    "shared/privacyErasure.ts",
+    "shared/earlyBirdOffer.ts",
+    "client/src/pages/goal/admin/GoalAdminOpenReferrals.tsx",
+    "docs/plans/FLAGS-stale-comments-5.md",
+    "docs/plans/rows/730000-FLAGS-stale-comments-5.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version list: a switched-off feature with no finishing row), 30 Dec 2026, origin/main c265b6f5d165 (after §5.34's 9a00eaf88a; FLAGS-stale-comments-4 merged f562ecd48). Recount: no dark switch — every off switch keeps its finishing row or recorded deliberate-off decision (off in production: ENABLE_ADMIN_BOOTSTRAP wrangler.jsonc:96 by design, GROUP_PLAN_ENABLED :120 and VITE_GROUP_PLAN deploy-pages.yml:180 under GROUP-release owner, VITE_REASONS_COACH_ENABLED :191 under REASONS-coach-release owner with server on; off constants: WHATSAPP_ALERTS_ENABLED shared/alertChannels.ts:12 ALERTS-whatsapp-release owner, PAY_FORWARD_INSIDER_ENABLED shared/payForwardInsider.ts:4 PAYFORWARD-ui-release todo, GROUP_PLAN_PAGES_ENABLED shared/groupPlanPages.ts:12 GROUP-release owner, REACH_TELEMETRY_ENABLED shared/reach.ts:6 REACH-dashboard owner, JOIN_COVERAGE_NOTICE_ENABLED shared/joinCoverageNotice.ts:8 runtimeFlag default false JOIN-coverage-notice-release owner; deliberate-off list unchanged); no switch value changed over 9a00eaf88a..c265b6f5d165 and no new switch was added. Finding: 10 stale switch-state comment sites in 8 files missed by the four earlier sweeps — client/src/pages/Ask.tsx:208 D-438 (switch off) vs shared/companyResponseTime.ts:5 COMPANY_RESPONSE_TIME_ENABLED = true; Ask.tsx:280 MOBILE-device-native (switch off) vs client/src/lib/deviceNative.ts:12 MOBILE_DEVICE_NATIVE = true (MOBILE-device-native-release, D-538); Ask.tsx:282 D-094 item 2 (switch off) vs client/src/pages/explore/jobLinkPrefill.ts:14 JOB_LINK_PREFILL_ENABLED = true; client/src/pages/jobs/JobsResultsDetail.tsx:41 SEARCH-full-description (switch off) vs shared/jobDescription.ts:6 JOB_FULL_DESCRIPTION_ENABLED = true; client/src/components/home/BestBets.tsx:89-90 Dark until its release row flips BEST_BETS_ENABLED vs shared/bestBets.ts:11 BEST_BETS_ENABLED = true and MATCH-best-bets-release row 0874 done; shared/twoSidedScoring.ts:9 Flips to true only in TRUST-scoring-release vs :10 TRUST_SCORING_ENABLED = true and TRUST-scoring-release row 0859 done; shared/jobCatalog.ts:10 QA flips this on vs :11 JOB_CATALOG_ENABLED = true; shared/privacyErasure.ts:10 The release row turns it on after its live check vs wrangler.jsonc:123 ERASURE_COMPLETION_ENABLED true; shared/earlyBirdOffer.ts:9 OFFER-early-bird-release turns this on vs :10 EARLY_BIRD_OFFER_ENABLED = true and row 0203 done; client/src/pages/goal/admin/GoalAdminOpenReferrals.tsx:193 Pilot metrics stay off until OPEN-release turns the feature on vs shared/openToReferrals.ts:9 OPEN_TO_REFERRALS_ENABLED = true and OPEN-release row 0297 done. Excluded because open PRs touch the file: server/_core/index.ts:322 (PRs #6479, #6476), shared/runtimeFlag.ts:4 (PR #6479), client/src/pages/explore/AskDrawer.tsx:139,378,384 (PR #4886), client/src/pages/goal/seeker-small/GoalLanded.tsx:15 (PR #4200). Register Tier 2 row FLAGS-stale-comments-5 owning the 8 files plus this packet and row; comment-only correction to each live switch value; no runtime, config, switch value, schema, migration, env key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/FLAGS-stale-comments-5.md."
+}
