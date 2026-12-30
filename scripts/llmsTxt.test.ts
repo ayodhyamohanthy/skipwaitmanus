@@ -1526,6 +1526,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("target companies from their saved alerts, Open to referrals consent and requested companies");
+    expect(line).toContain("new roles published since a dated `since` window (7 days by default, clamped to 30 days)");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -1577,6 +1590,17 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).toContain("it reaches the first employee there who verifies a work email");
     expect(fullText).not.toContain("and is delivered when one can");
     expect(fullText).toContain("No referral or interview is guaranteed.");
+  });
+
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = fullText.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
   });
 
   // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
