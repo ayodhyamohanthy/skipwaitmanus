@@ -1,6 +1,6 @@
 # AGENT-ACT-referrer-claim: an agent cannot claim a pending referral request for a verified referrer (D-443)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-930000.md) · `agent/queue/agent-act-referrer-claim` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-940000.md) · `agent/queue/agent-act-referrer-claim` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** claiming a pending referral request is the referrer's first action on the queue: it takes the ask into their own queue so the claimed-review page, the pre-accept question and the decision controls become reachable (the queue and `/referrer?request=` claim a pending ask once). An assistant acting for that referrer under their own live grant cannot claim a request: the grant surface answers 404.
 
