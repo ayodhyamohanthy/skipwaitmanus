@@ -462,7 +462,9 @@ const combinedAggregateRow = z.strictObject({
   // others, so both are accepted here rather than assumed.
   kind: z.string(),
   payload: z.union([z.string(), z.record(z.string(), z.unknown())]),
-  n: count,
+  // Passed through, not validated here: the schemas this feeds (summaryRow, countRow, ...) own the
+  // contract, and `count` is declared below this block.
+  n: z.union([z.number(), z.string()]),
 });
 
 /**
