@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-open-referrals-referrer",
   "branch": "agent/queue/agent-act-open-referrals-referrer-20261230",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-122000",
   "dependsOn": [],
   "epic": "ROADMAP",
