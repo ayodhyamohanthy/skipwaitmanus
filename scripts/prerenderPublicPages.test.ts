@@ -362,6 +362,17 @@ describe("the /plans snapshot states the verified-card free-allowance condition 
   });
 });
 
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079): the production /employer snapshot states the free
+// allowance too, so it carries the same verified-card condition while the card check is on.
+describe("the /employer snapshot states the verified-card free-allowance condition (D-150000)", () => {
+  it("carries the condition while the card check is on", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(employer.markup).toContain("with a verified card");
+    expect(employer.markup).not.toMatch(/no card needed/i);
+  });
+});
+
 // D-048-F-static-frame: the prerender path never fetches, with every goal
 // surface id forced on (VITE_GOAL_SURFACES=all), and each page still renders
 // its own text. A page that starts fetching during prerender fails here

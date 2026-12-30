@@ -1490,6 +1490,12 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
+  referralLinkScope: "This agent cannot change your referral link",
+  /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
+  referralLinkInvalid: "Check your referral link settings and try again",
+  /** D-443 (2), AGENT-ACT-referral-link: the referral-link store is unavailable right now. */
+  referralLinkUnavailable: "Your referral link is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
   ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
@@ -1805,6 +1811,45 @@ export const agentAssistantRevokedResponseSchema = z.strictObject({
   id: z.number().int().positive(),
 });
 export type AgentAssistantRevokedResponse = z.infer<typeof agentAssistantRevokedResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referral-link: the grant owner's own personal referral link as the agent
+ * route answers it — the same link fields (`linkCode`, `vanityAlias`, `companyDomain`, `isActive`)
+ * and the computed `url`, `vanityUrl`, `suggestedBioCopy` and `screenName` the person's own
+ * `GET /api/referrer-fast-track/me` route returns. `screenName` is present only while
+ * `REQUEST_INBOX_LINK_ENABLED` is on, as on the person route.
+ */
+export const agentReferralLinkSchema = z.strictObject({
+  linkCode: z.string().min(1),
+  vanityAlias: z.string().min(1),
+  companyDomain: z.string().min(1),
+  isActive: z.boolean(),
+  url: z.string().min(1),
+  vanityUrl: z.string().min(1),
+  suggestedBioCopy: z.string().min(1),
+  screenName: z.string().nullable().optional(),
+});
+export type AgentReferralLink = z.infer<typeof agentReferralLinkSchema>;
+export const agentReferralLinkResponseSchema = z.strictObject({ link: agentReferralLinkSchema });
+export type AgentReferralLinkResponse = z.infer<typeof agentReferralLinkResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own screen-name answer (`{ screenName, renamed }`). */
+export const agentReferralLinkScreenNameResponseSchema = z.strictObject({
+  screenName: z.string().nullable(),
+  renamed: z.boolean(),
+});
+export type AgentReferralLinkScreenNameResponse = z.infer<typeof agentReferralLinkScreenNameResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own pause answer. */
+export const agentReferralLinkPauseResponseSchema = z.strictObject({ deactivated: z.boolean() });
+export type AgentReferralLinkPauseResponse = z.infer<typeof agentReferralLinkPauseResponseSchema>;
+
+/** D-443 (2), AGENT-ACT-referral-link: the person route's own resume answer. */
+export const agentReferralLinkResumeResponseSchema = z.strictObject({
+  resumed: z.boolean(),
+  isActive: z.boolean(),
+});
+export type AgentReferralLinkResumeResponse = z.infer<typeof agentReferralLinkResumeResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for sharing the

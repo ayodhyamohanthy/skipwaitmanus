@@ -8,7 +8,7 @@ import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
 import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
-import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
+import type { CatalogFetchOutcome, CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
@@ -542,11 +542,13 @@ async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[]
   }
 }
 
-/** Open duplicate rows of another source this board's publication wins and closes. */
-async function closeOtherJobs(tx: CatalogTx, ids: readonly number[], now: Date): Promise<void> {
-  for (let start = 0; start < ids.length; start += JOB_CATALOG_CLOSE_CHUNK) {
-    await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
-      .where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
+/** Open duplicate rows of another source this board's publication wins and closes. The close runs outside the
+ * per-source transaction and in ascending id, so two sweeps take catalogJobs rows in one order (OPS-catalog-deadlock). */
+async function closeOtherJobsOutside(db: CatalogDb, ids: readonly number[], now: Date): Promise<void> {
+  const ordered = [...ids].sort((left, right) => left - right);
+  for (let start = 0; start < ordered.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+    await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+      .where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ordered.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
   }
 }
 
@@ -727,7 +729,15 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       return { sources: retired.length, postings, retired };
     },
     async applyFetch(expected, publication, now) {
-      return db.transaction(async tx => {
+      // OPS-catalog-deadlock: the per-source transaction used to close postings owned by OTHER sources (dedupe plan
+      // ids), so transaction A held source S1's row and then wrote S2's job rows while B held S2 and wrote S1's -
+      // a lock-order deadlock under a concurrent sweep (Sentry SKIPWAIT-BACKEND-33, 32 events). The cross-source
+      // close now runs after this transaction commits, in one ascending-id pass, so the transaction only ever holds
+      // one source row and holds it for less time on a pooled connection.
+      let closeOtherIds: readonly number[] = [];
+      // Annotated because the transaction infers `applied` as boolean from its two returns, and the contract is a
+      // discriminated union that a widened boolean does not satisfy.
+      const outcome = await db.transaction(async (tx): Promise<CatalogFetchOutcome> => {
         const locked = await lockSource(tx, expected);
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
@@ -760,7 +770,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // JOBS-full-read: the same postings, listed by a read that actually returned them.
           await markFullRead(tx, unchangedIds, now);
           await closeJobs(tx, locked.id, plan.closeIds, now);
-          await closeOtherJobs(tx, dedupe.closeOtherIds, now);
+          closeOtherIds = dedupe.closeOtherIds;
           closed = plan.closeIds.length;
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
@@ -774,6 +784,11 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
+      // Outside the transaction and in id order: these rows belong to other sources, and the close is idempotent
+      // (isNull(closedAt)), so a crash between commit and this pass leaves a duplicate visible until the next tick
+      // instead of deadlocking two sweeps against each other.
+      if (closeOtherIds.length > 0) await closeOtherJobsOutside(db, closeOtherIds, now);
+      return outcome;
     },
     async markFetchFailed(expected, now = new Date(), failure, boardGone = false) {
       await db.transaction(async tx => {
