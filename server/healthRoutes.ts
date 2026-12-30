@@ -6,7 +6,16 @@ import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
 import { containerStartingRetries } from "../src/containerRecovery";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+/**
+ * POOL-headroom-facts (30 Dec 2026): the server's own connection numbers, read in the ping's existing statement so
+ * the probe still costs one round trip. `maxConnections` is the ceiling, `maxUsedConnections` a high-water mark since
+ * the server started, so a cached read cannot hide a burst that has already happened.
+ */
+export type DbProbeFacts={maxConnections?:number|null;threadsConnected?:number|null;maxUsedConnections?:number|null};
+/** A connection number the database reported as a string, or null when it reported none. */
+function numOrNull(value:unknown):number|null{const n=typeof value==="string"?Number(value):typeof value==="number"?value:NaN;return Number.isFinite(n)?n:null}
+
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -91,11 +100,13 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   if(!deps.dbPing)return res.status(200).json({ok:true,dbRoundTripMs:null});
   if(latencyCache&&Date.now()-latencyCache.at<30_000)return res.status(200).json(latencyCache.body);
   const samples:number[]=[];
-  // A-11 (D-100.authz-admin-money): the ping's return value is the server's own
-  // lower_case_table_names setting. It stays internal: an anonymous caller reads
-  // the round trip only, never a description of the database.
-  try{for(let i=0;i<3;i++){const t=Date.now();await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);samples.push(Date.now()-t)}}catch{}
-  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples};
+  // A-11 (D-100.authz-admin-money): the ping's return value carries the server's own
+  // lower_case_table_names setting. That setting stays internal and is never copied into the body; only the three
+  // connection numbers below are published, and only when the ping reported them.
+  let facts:DbProbeFacts|null=null;
+  try{for(let i=0;i<3;i++){const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}}catch{}
+  const connections=facts?{maxConnections:numOrNull(facts.maxConnections),threadsConnected:numOrNull(facts.threadsConnected),maxUsedConnections:numOrNull(facts.maxUsedConnections)}:null;
+  const body={ok:true,dbRoundTripMs:samples.length?Math.min(...samples):null,samplesMs:samples,...(connections?{dbConnections:connections}:{})};
   latencyCache={at:Date.now(),body};
   res.status(200).json(body);
  });

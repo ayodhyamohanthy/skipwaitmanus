@@ -46,6 +46,24 @@ describe("health planes",()=>{
   const bad=express();registerHealthRoutes(bad,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("mysql://secret")}});
   const b=await request(bad).get("/api/health/latency");expect(b.status).toBe(200);expect(b.body.dbRoundTripMs).toBeNull();expect(JSON.stringify(b.body)).not.toMatch(/mysql|secret/);
  });
+ // POOL-headroom-facts (30 Dec 2026): the three numbers that say whether the pool or MySQL is the constraint, read
+ // in the ping's existing statement so the probe still costs one round trip. The schema setting stays internal.
+ it("publishes the three connection numbers the ping reports, and still never the schema setting",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,
+   dbPing:async()=>({v:1,maxConnections:"151",threadsConnected:9,maxUsedConnections:44})});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(res.body.dbRoundTripMs).toBeGreaterThanOrEqual(0);
+  expect(res.body.dbConnections).toEqual({maxConnections:151,threadsConnected:9,maxUsedConnections:44});
+  expect(res.body).not.toHaveProperty("lowerCaseTableNames");
+  expect(JSON.stringify(res.body)).not.toMatch(/lowerCaseTableNames|"v":/);
+ });
+ it("omits the connection numbers when the ping reports none, keeping the old shape",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>1});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(res.body).not.toHaveProperty("dbConnections");
+ });
 });
 
 // DEPLOY-validating-window (28 Dec 2026): the deploy's readiness poll prints whatever the not-ready body carries, and
