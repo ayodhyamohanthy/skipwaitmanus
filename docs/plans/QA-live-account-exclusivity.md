@@ -1,6 +1,6 @@
 # QA-live-account-exclusivity: live-QA workflows share the D-393 demo accounts with no exclusivity, so a real-device journey races the signed-in agent run and `revoke-no-side-effect` fails on a request that is not its own
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-110000000.md) · row `docs/plans/rows/110000000-QA-live-account-exclusivity.json` · branch `agent/queue/qa-live-account-exclusivity`.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-150000000.md) · row `docs/plans/rows/150000000-QA-live-account-exclusivity.json` · branch `agent/queue/qa-live-account-exclusivity`.
 
 **Human:** every agent release proof and every scheduled accessibility/network check assumes it owns the D-393 demo seeker and referrer for its run. Two workflows can drive those two accounts at once, so a green journey can fail on another run's request and a real failure can hide behind the noise. Giving the demo accounts one clean owner per run makes the live proof trustworthy again.
 
