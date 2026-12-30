@@ -1084,6 +1084,27 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer private impact route and the truthful acting sentence in both files (D-443, D-610000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral impact summary through the grant surface (any live grant; the same read model the `/referrer-home` private record card reads: reviewed, approved, introductions, interviews, offers and the replied-within-3-days percentage; verified work email required; read-only)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-impact/me"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-impact/me`");
+      expect(line).toContain("The referrer private impact routes cover the person's own private referral impact summary");
+      expect(line).toContain("`GET /api/agent/v1/referrer-impact/me` returns the grant owner's own summary");
+      expect(line).toContain("the same `{ summary: { reviewed, approved, introductions, interviews, offers, repliedWithin3DaysPct } }` shape the person's `/api/referrer-impact/me` route answers and the `/referrer-home` private record card reads");
+      expect(line).toContain("repliedWithin3DaysPct` null until a decision exists");
+      expect(line).toContain("read-only with no scope, no write and no share action");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerImpactMeUnverified` when the person has no verified work email");
+      expect(line).toContain("503 `referrerImpactMeUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the counts, the replied-within-3-days percentage or another account's row");
+      expect(acting).toContain("it never acts as a referrer");
+    }
+  });
+
   it("documents the agent referrer impact-summary route and the truthful acting sentence in both files (D-443, D-560000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1852,6 +1873,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
       "The referrer home routes cover",
+      "The referrer private impact routes cover",
       "The referrer impact summary routes cover",
       "Device push notifications:",
     ]) {

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "help-open-slots-no-expiry",
   "branch": "agent/queue/help-open-slots-no-expiry-20261230",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-550000",
   "dependsOn": [],
   "epic": "ROADMAP",
