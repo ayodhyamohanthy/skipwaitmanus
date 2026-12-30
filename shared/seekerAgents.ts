@@ -1490,6 +1490,8 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the verified-employer-domains read is unavailable right now. */
+  ownEmployerDomainsUnavailable: "We could not check your employer right now. Try again.",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
   opportunityWallScope: "This agent cannot change your openings",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
