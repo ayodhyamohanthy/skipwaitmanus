@@ -38,6 +38,7 @@ import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
+import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -155,6 +156,7 @@ export default function Ask() {
                 <>
                   <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
                   <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                  <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={companyPresence} />
                 </>
               ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
@@ -198,7 +200,14 @@ export default function Ask() {
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{authPending ? "The cost and your balance show once sign-in is checked." : composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
-                {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
+                {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+                {composer.creditGap ? (
+                  <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+                    You have no referral to use for this request yet.{" "}
+                    <Link href={composer.creditGap.href} onClick={composer.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+                  </p>
+                ) : null}
+                {/* D-438 (on: shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
@@ -270,9 +279,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
             onBlur={composer.onUrlBlur}
           />
         </GoalField>
-        {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+        {/* MOBILE-device-native (on: client/src/lib/deviceNative.ts:12, MOBILE_DEVICE_NATIVE = true): paste a job link in one tap while the field is empty. */}
         {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
-        {/* D-094 item 2 (switch off): what the posting says, under its link. */}
+        {/* D-094 item 2 (on: client/src/pages/explore/jobLinkPrefill.ts:14, JOB_LINK_PREFILL_ENABLED = true): what the posting says, under its link. */}
         <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
         {/* D-781: an unreadable link keeps the typed reasons while the seeker chooses a company and role. */}
         {composer.chooseCompany ? (
@@ -284,7 +293,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           </div>
         ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">{`The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">{composer.postRules.length > 0
+            ? "The employee who posted this role sees your referral request and decides it alone, because the post has rules. If they pass, it closes with the line they give and does not open to other verified referrers at the company."
+            : `The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
         ) : null}
       </div>
 

@@ -40,4 +40,4 @@ No edit to `client/src/pages/TrustPrivacy.tsx` or any other legal text (owner-re
 
 ## Status
 
-- STORE-sdk-inventory: todo — registered by the CEO review D-50001; no implementation yet.
+- STORE-sdk-inventory: done — 68a84a1255 — DeepSeek V4.1 Flash · cab1 — 2026-12-30 — branch agent/queue/store-sdk-inventory — docs/STORE-DATA-SAFETY.md lists every CSP host (including stale cdn.usefathom.com, no loader), the loader host checkout.razorpay.com, the server processors /privacy names, the live read (29 Dec 2026 21:24 UTC; bundle /assets/index-CIi4Yyzj.js; VITE_GIT_COMMIT_SHA 508e36cb775b568aa1f4b8fca5e9971ddfae661c), the deletion and encryption answers, and findings 1–9; docs/STORE-COMPLIANCE.md §4 points at it with a Status line; red-first scripts/storeDataSafety.test.ts 5 failed | 1 passed before, 6/6 pass after.

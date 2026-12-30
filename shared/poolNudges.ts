@@ -1,7 +1,7 @@
 // D-174-pool-nudges (D-193 §5.9, D-384 (4)): the waiting-pool nudges switch.
 //
-// D-097: every part ships behind this switch, which stays off until QA verifies
-// it. While it is false none of the parts runs: the inbox carries no waiting
+// D-097: every part sits behind this switch, released (D-421) and on below.
+// While it is false none of the parts runs: the inbox carries no waiting
 // count, a pool delivery writes no review grant, the hourly pool-review-email
 // job sends nothing and no release notice is written.
 //

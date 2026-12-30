@@ -23,6 +23,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
@@ -369,7 +370,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/plans",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="plans"><h1>Plans and credits.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. More credits are sold on the credits page, and a credit you buy never expires. ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/premium">Buy credits</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`
-        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
+        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}; no carry-forward, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
     },
     {
       route: "/referrer",
@@ -379,7 +380,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/employer",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP} and can add more referral requests with a plan, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`
-        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get 3 free referrals every month, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
+        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP}, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
     },
     {
       // QUALITY-public-agent-read (D-528, D-443): the goal /help page's own
@@ -413,7 +414,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       // The goal /suggest-company page's h1 and form: name and website, the
       // role, review before anything appears, up to 3 suggestions a day.
       route: "/suggest-company",
-      markup: `<main data-skipwait-snapshot="suggest-company"><h1>Bring a company onto skipwait.</h1><p>Real employers only. We review every suggestion before it appears.</p><p>Sign in, name the company and its website, and say whether you are looking to join or work there now. Suggestions are reviewed before any company page or role appears, and you can suggest up to 3 companies a day. Unlisted domains go to a person for review.</p><p><a href="/explore">Explore companies</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="suggest-company"><h1>Bring a company onto skipwait.</h1><p>Real employers only. We review every suggestion before it appears.</p><p>Sign in, name the company and its website, and say whether you are looking to join or work there now. Suggestions are reviewed before any company page or role appears, and you can suggest up to 3 companies a day. Unlisted domains go to a person for review.</p><p><a href="/explore">Explore companies</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/support">Support</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       // The goal /for-companies page's h1, benefits and fair-hiring commitments.
@@ -489,21 +490,21 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/circles",
-      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="/verify">Verify your work email</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a></p></main>`,
     },
     {
       route: "/referrer/find-candidates",
-      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/verify">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer/wall-link",
-      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     // QUALITY-signed-in-routes-identity (D-1082): the remaining static signed-in routes. Every sentence
     // below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/requests",
-      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referral requests answered.</h1><p>Where each request stands and what happens next.</p><p>Pending, shortlisted, referred and closed requests stay in one place.</p></main>`,
+      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referrals answered.</h1><p>Where each referral stands and what happens next.</p><p>Pending, shortlisted, referred and closed referrals stay in one place.</p></main>`,
     },
     {
       route: "/billing",
@@ -664,17 +665,17 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/queue",
-      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-home",
       // Refs #5089: the snapshot heading uses the React H1's display classes so the snapshot is the LCP
       // and the later React H1 is not a larger repaint on slow 4G.
-      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-setup",
-      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
     },
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);

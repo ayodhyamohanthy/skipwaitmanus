@@ -3,7 +3,7 @@
   "title": "A /start job link for one company fills another company's ask drawer and blocks Send: the hand-off effect in useAskComposer.tsx:602-606 fills the still-empty link whenever jobLinkFitsCompany (shared/referralUrl.ts:124-128) accepts it, and that pre-check accepts any hosted ATS host (greenhouse.io, lever.co, ashbyhq.com, myworkdayjobs.com, …) for every company, so a fresh confirmed /start draft for a Cloudflare Greenhouse link pre-fills /explore/stripe's drawer, shows 'This posting looks like Cloudflare's, not Stripe's.' and disables Sign in and send — fill a company surface only when the link is on the company's own domain or its safe preview names the company (D-094 item 2), keeping /ask as today, with red-first pins (D-45001, D-094, D-1146, D-1101, D-781, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-45001",
   "dependsOn": [],
   "epic": "ROADMAP",

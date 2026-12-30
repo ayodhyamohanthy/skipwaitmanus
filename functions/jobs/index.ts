@@ -188,13 +188,22 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   let page = state.page;
   let results = await read(jobsPageSeedKey(state.filters, page));
-  if (results === null) return fallback(context, `[jobs-page] fell back: results unreadable for page ${page}`, "results-unreadable");
+  // JOBS-page-fallback-shell (D-47000): a failed read on page 2 or beyond answers the app shell with the static
+  // snapshot inside #root, as page 1 already does, so the entry script boots the app and it loads the page in the
+  // browser instead of a standalone dead end. The shell is awaited on this failure path only, so the success path
+  // keeps its read order; a shell that could not be read keeps the standalone snapshot page.
+  const failedShell = async (): Promise<string | null> => {
+    const response = await shellPromise;
+    const text = response?.ok ? await response.text().catch(() => null) : null;
+    return text === null ? null : withDeferredEntryScript(withJobsFirstScreen(text));
+  };
+  if (results === null) return fallback(context, `[jobs-page] fell back: results unreadable for page ${page}`, "results-unreadable", await failedShell());
   // A page past the end shows the last page (D-612).
   const lastPage = jobsResultsPageCount(results.total);
   if (page > lastPage) {
     page = lastPage;
     const clamped = await read(jobsPageSeedKey(state.filters, page));
-    if (clamped === null) return fallback(context, `[jobs-page] fell back: last page ${lastPage} unreadable`, "results-unreadable");
+    if (clamped === null) return fallback(context, `[jobs-page] fell back: last page ${lastPage} unreadable`, "results-unreadable", await failedShell());
     results = clamped;
   }
   const shellResponse = await shellPromise;

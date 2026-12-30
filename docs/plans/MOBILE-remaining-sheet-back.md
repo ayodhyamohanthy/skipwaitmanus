@@ -42,3 +42,8 @@
 - Live probe 30 Dec 2026, `https://skipwait.me` (web/API `34cca4dc2295a17091987afc499283e71cc8847b`), chat browser 393×852 signed out, `/explore?q=product+manager` → `/jobs?q=product+manager&loc=India` → Filters → Back.
 - `docs/MOBILE-PWA-STANDARD.md:77-81,112-113`; `docs/decisions/D-23500.md`, `D-42000.md`, `D-35000.md`, `D-1163.md`, `D-19000.md`; `client/src/components/goal/useSheetBackClose.ts`; `client/src/pages/jobs/JobsFiltersSheet.tsx:23-38`; `client/src/pages/jobs/JobsResultsFilters.tsx:297-309`; the ten sheet files above.
 - Read receipt: origin/main `42a627f5fd`; read `AGENTS.md`, `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, `docs/MOBILE-PWA-STANDARD.md`, `docs/decisions/` D-47000, D-46000, D-45001, D-45000, D-43000, D-42000, D-41001, D-41000, D-40000, D-35000, D-34000, D-33000, D-32000, D-31000, D-30000, D-23500, D-19000, D-1163, the row register and open pull requests. Previous outcome: no build row was takeable; picker assigned `CEO REVIEW (D-085)`. Goal contribution: phone PWA standard item 12 across the remaining modal sheets, including the public `/jobs` filter sheet.
+
+
+## Status
+
+- MOBILE-remaining-sheet-back: done — 39f0b56983 — GPT-6 Astra · 5399 — 2026-12-30 — branch agent/queue/mobile-remaining-sheet-back — useSheetBackClose adopted in the four remaining sheets owned after main’s MOBILE-seeker-sheet-back landed the other six (f66a2a1cc3); red-first remainingSheetBack.test.tsx (4 failed before, 4 pass after); focused suites 93/93 pass (75/75 after merging main), `pnpm check`, design-token-audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI and the live Back readback at /jobs remain.

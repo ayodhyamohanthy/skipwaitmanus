@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
@@ -21,6 +21,8 @@ import { CHECKING_JOB_LINK_HINT, UNLISTED_COMPANY_HINT, UNREADABLE_JOB_LINK_HINT
 import { resetJobLinkPreviewForTests } from "./explore/jobLinkPrefill";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
+import { computeOpportunityRulesVersion } from "@shared/opportunityAskRules";
+import { companyReferralDemandMessage } from "@shared/companyReferralDemand";
 
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
@@ -71,11 +73,12 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "visible", fastTrack: false, slots: { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null } };
 
-function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany; directory?: CompanyDirectoryResponse | (() => Promise<CompanyDirectoryResponse>); preview?: (url: string) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }> } = {}) {
+function stub(options: { send?: () => { status: number; body: unknown }; company?: PublicCompany; directory?: CompanyDirectoryResponse | (() => Promise<CompanyDirectoryResponse>); preview?: (url: string) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>; opportunities?: unknown[] } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, typeof options.directory === "function" ? await options.directory() : options.directory ?? ALL_OPEN);
+    if (path.endsWith("/opportunities") && options.opportunities) return json(200, { opportunities: options.opportunities });
     if (path.startsWith("/api/companies/")) return json(200, { company: options.company ?? company("wipro") });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (path === "/api/profile/setup") return json(200, setup);
@@ -407,6 +410,24 @@ describe("Ask composer page (goal, W2)", () => {
     expect(JSON.parse(call[1].body)).toMatchObject({ opportunityId: 91, companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
+  // RULES-post-release-truth (D-517 (4), D-71000): a rules post stays with its poster alone; the composer
+  // must not promise a 24-hour colleague release it never makes.
+  it("a rules post replaces the first-look release sentence with the poster-decides-alone truth", async () => {
+    const rules = [{ kind: "check" as const, text: "Meet every must-have in the job post" }];
+    const rulesPost = {
+      id: 91, companyDomain: "wipro.com", kind: "hiring_now", roleTitle: "Product Designer",
+      targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", location: null, compensation: null,
+      walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-20T00:00:00.000Z", expiresAt: "2027-01-20T00:00:00.000Z",
+      poster: { kind: "anonymous" }, rules, rulesVersion: computeOpportunityRulesVersion(rules),
+    };
+    stub({ opportunities: [rulesPost] });
+    window.history.replaceState(null, "", "/ask?post=91&job=https%3A%2F%2Fcareers.wipro.com%2Fjobs%2F1234567-product-designer");
+    renderPage();
+    const line = "The employee who posted this role sees your referral request and decides it alone, because the post has rules. If they pass, it closes with the line they give and does not open to other verified referrers at the company.";
+    await waitFor(() => expect(screen.getByText(line)).toBeTruthy());
+    expect(screen.queryByText(/for 24 hours\. After that, other verified referrers at the company can pick it up\./)).toBeNull();
+  });
+
   it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my referrals", async () => {
     const fetchMock = stub();
     renderPage();
@@ -639,6 +660,36 @@ describe("Ask composer presence (D-832)", () => {
     await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
     expect(screen.queryByText(/goes to Wipro employees as they join/)).toBeNull();
     expect(screen.queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+});
+
+describe("Ask composer refer-me-here control (D-1700000)", () => {
+  it("mounts the one-tap control when the company has no verified referrer and posts the ask source", async () => {
+    const fetchMock = stub({ company: { ...company("wipro"), referrerPresence: "none" } });
+    const rest = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input) === "/api/company-referral-demand" && init?.method === "POST") {
+        return json(200, { companySlug: "wipro", alreadySaved: false, message: companyReferralDemandMessage("Wipro") });
+      }
+      return rest(input, init);
+    });
+    renderPage();
+    fillLink();
+    expect(await screen.findByTestId("ask-waiting-explainer")).toBeTruthy();
+    const button = await screen.findByRole("button", { name: "Refer me here" });
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByTestId("company-refer-me-here-message").textContent).toBe(companyReferralDemandMessage("Wipro")));
+    const calls = fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/company-referral-demand" && (init as RequestInit | undefined)?.method === "POST");
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String((calls[0][1] as RequestInit).body))).toEqual({ companySlug: "wipro", companyName: "Wipro", source: "ask" });
+  });
+
+  it("shows no refer-me-here control when the company has a verified referrer", async () => {
+    stub({ company: { ...company("wipro"), referrerPresence: "present" } });
+    renderPage();
+    fillLink();
+    await waitFor(() => expect(screen.getByText("Matches Wipro’s careers site")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Refer me here" })).toBeNull();
   });
 });
 

@@ -1,13 +1,13 @@
 // Job catalog contracts (D-174-job-catalog, packet
 // docs/plans/D-193-journey-foundations.md section 5.5). Shared between the
-// server and tests. The catalog ships behind a switch and starts OFF
-// (D-097: a cut ships off until QA turns it on). While the switch is off the
+// server and tests. JOB_CATALOG_ENABLED is on below (D-174-job-catalog; false is
+// the one-line rollback). While the switch is off the
 // jobs route answers completeness "unavailable" and the sync job does
 // nothing.
 
 import { z } from "zod";
 
-/** Launch switch. QA flips this on after the deployed-unavailable check. */
+/** Launch switch, on: shared/jobCatalog.ts:11, JOB_CATALOG_ENABLED = true (false is the one-line rollback). */
 export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;

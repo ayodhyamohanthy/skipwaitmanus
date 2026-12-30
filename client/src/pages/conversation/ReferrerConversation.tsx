@@ -216,9 +216,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   }, [decidingPending, request, claimForReview]);
 
   const active = returnPath === "/inbox" ? "inbox" : "queue";
+  // D-11000 (REFER-queue-conversation-back-link): the queue is not the inbox, so its return link says so.
+  const returnLabel = returnPath === "/inbox" ? "Inbox" : returnPath === "/queue" ? "Referral queue" : "All requests";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-      <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "All requests"}
+      <ArrowLeft aria-hidden="true" className="size-4" />{returnLabel}
     </Link>
   );
   const offlineLine = online ? null : <p role="status" className="mt-2 text-g-meta text-g-ink-2">You’re offline. Your decision and messages can send once you’re back online.</p>;
@@ -265,8 +267,10 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     : accepted ? "You referred this person."
     : "This referral request";
 
+  // RULES-post-release-truth (D-517 (4)): an accepted rules request stays with its poster alone.
+  const rulesPost = request.rulesPost === true;
   let reason: string;
-  if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
+  if (steppedBack) reason = rulesPost ? "They’ve been told kindly. This request stays with its poster alone, so it is closed and does not open to your colleagues. No fault." : "They’ve been told kindly, and the request is open to your colleagues. No fault.";
   else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
   // REFER-conversation-decision-deadline (D-038-A): the pending preview now serves decisionDueAt for the
@@ -313,7 +317,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
-              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
+              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>{returnLabel}</Link></GoalButton>
             ) : null}
             {deciding ? (
               <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
@@ -385,7 +389,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {confirm === "stepback" ? (
               <div id="conversation-stepback-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
-                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{rulesPost ? "They’ll be told kindly. This request stays with its poster alone, so it closes and does not open to your colleagues. No fault." : "They’ll be told kindly, and the request opens to your colleagues. No fault."}</p>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
                   <GoalButton variant="outline" size="sm" busy={busy} disabledReason={offline} onClick={() => { void run(props.onStepBack, "We could not record your step-back"); }}>Step back</GoalButton>

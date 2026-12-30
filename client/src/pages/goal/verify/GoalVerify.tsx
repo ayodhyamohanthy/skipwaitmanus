@@ -15,12 +15,14 @@ import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, Go
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { normalizeAlertDomain } from "@shared/alerts";
+import { companyInitialsFromDomain, companySlugFromDomain } from "@shared/companies";
 import { fetchCompanyAccess, fetchProfileHandle, fetchReferrerInboxCount, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { trackClarityEvent } from "@/lib/clarity";
 import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
-import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
@@ -85,6 +87,14 @@ const serverWaitMessage = (reason: VerifyRequestError): string => {
 
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
+
+/** REFER-home-reverify-context (D-33000): a radio slug for the signed-in account's unlisted work domain that never collides with a listed card. */
+function ownDomainSlug(domain: string, companies: readonly PublicCompany[]): string {
+  const base = `own-${companySlugFromDomain(domain)}`.slice(0, 48);
+  let slug = base;
+  for (let n = 2; companies.some(item => item.slug === slug); n += 1) slug = `${base}-${n}`;
+  return slug;
+}
 
 /** Dot-and-text stages: /verify's four steps map onto none of GoalStatus's ask states. */
 function StageLine({ current }: { current: number }) {
@@ -248,7 +258,35 @@ export default function GoalVerify() {
     : companyParam.slug
       ? companies.find(item => item.slug === companyParam.slug)
       : undefined;
-  const selected = companies.find(item => item.slug === company) ?? matchedCompany;
+  // REFER-home-reverify-context (D-33000): when no listed company is selected, read the signed-in account's own
+  // known work domain from the existing access read and offer it as a selectable company, even when the directory
+  // has no card for it. Signed-out accounts and accounts with no work domain keep D-997's no-selection behavior.
+  const ownDomainRead = useQuery({
+    queryKey: ["goal-verify", "own-work-domain"],
+    queryFn: () => fetchCompanyAccess(fetchToken),
+    enabled: isLoaded && isSignedIn && Boolean(directory.data) && !matchedCompany,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const ownDomain = normalizeAlertDomain(ownDomainRead.data?.domain ?? null) ?? "";
+  const ownListedCompany = ownDomain ? findCompanyByDomain(companies, ownDomain) : undefined;
+  const ownUnlistedCompany: PublicCompany | undefined = ownDomain && !ownListedCompany
+    ? {
+        slug: ownDomainSlug(ownDomain, companies),
+        name: ownDomain,
+        initials: companyInitialsFromDomain(ownDomain),
+        industry: "",
+        location: "",
+        functions: [],
+        blurb: "",
+        domains: [ownDomain],
+      }
+    : undefined;
+  const ownCompany = ownListedCompany ?? ownUnlistedCompany;
+  const pickedCompany = companies.find(item => item.slug === company) ?? (ownUnlistedCompany && company === ownUnlistedCompany.slug ? ownUnlistedCompany : undefined);
+  const selected = pickedCompany ?? matchedCompany ?? ownCompany;
+  const visibleOwnCompany = ownUnlistedCompany && (!companyFilter || ownUnlistedCompany.name.includes(companyFilter) || ownUnlistedCompany.domains.some(domain => domain.toLowerCase().includes(companyFilter))) ? ownUnlistedCompany : undefined;
+  const visibleCompanyOptions = visibleOwnCompany ? [visibleOwnCompany, ...visibleCompanies] : visibleCompanies;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
@@ -330,6 +368,8 @@ export default function GoalVerify() {
         if (inviteCode) { try { window.sessionStorage.removeItem(COVERAGE_INVITE_SESSION_KEY); } catch { /* storage is best effort */ } }
         if (enrolled.rewarded) setInviteOutcome("rewarded");
         else if (enrolled.pendingFirstDecision) setInviteOutcome("pending");
+        // REFER-coverage-invite-funnel-events (D-3500): the verify step of a coverage invitation, once per invite outcome, no identifier.
+        if (enrolled.rewarded || enrolled.pendingFirstDecision) trackClarityEvent("journey_coverage_invite_verified");
       }
       catch (reason) {
         // A rejected receipt is spent or expired: the next try needs a new code.
@@ -381,7 +421,7 @@ export default function GoalVerify() {
       <Frame screen="verify-company" stage={0}>
         <GoalNextStep reason={directory.isError ? "We could not load the companies. Try again to see who you can verify at." : "Pick the company you can open a work email at today."}>
           <Stage title="Where do you work?">
-            {directory.data ? (companies.length ? (
+            {directory.data ? (companies.length || ownUnlistedCompany ? (
               <>
                 <div className="mt-4">
                   <GoalField label="Search companies" htmlFor="goal-verify-company-search">
@@ -396,9 +436,9 @@ export default function GoalVerify() {
                     />
                   </GoalField>
                 </div>
-                {visibleCompanies.length ? (
+                {visibleCompanyOptions.length ? (
                   <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
-                    {visibleCompanies.map(item => (
+                    {visibleCompanyOptions.map(item => (
                       <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
                         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
                         <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>

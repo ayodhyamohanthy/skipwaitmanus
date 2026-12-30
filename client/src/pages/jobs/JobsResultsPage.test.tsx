@@ -12,7 +12,7 @@ import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.
 import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
-// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+// ALERTS-ui: the digest switch is read live so one file covers off and on; the shipped value is on (ALERTS_DIGEST_ENABLED = true, shared/seekerJobAlerts.ts:7).
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
@@ -318,6 +318,20 @@ describe("catalog jobs goal page", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(rowsInDom()).toBeGreaterThan(1));
+  });
+
+  it("keeps the list behind a role that is not in these results, so the way out is on screen (PERF-jobs-detail-rows)", async () => {
+    desktop = false;
+    window.history.replaceState(null, "", "/jobs?job=999001");
+    const page = resultPage();
+    // Only the single-role read misses; the results page still answers, or the page never gets as far as the panel.
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => /^\/api\/jobs\/\d+$/.test(String(input))
+      ? new Response("null", { status: 404, headers: { "content-type": "application/json" } })
+      : jsonResponse(page)));
+    mount();
+    // The panel offers no way out of its own: "choose another role" only means something if the roles are there.
+    await screen.findByText("This job is not in these results. Choose another role or reset your search.");
+    expect(document.querySelectorAll('[data-testid="goal-list-row"]').length).toBeGreaterThan(1);
   });
 
   it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {

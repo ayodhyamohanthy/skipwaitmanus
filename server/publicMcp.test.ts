@@ -6,6 +6,7 @@ import type { PublicCompany } from "../shared/companies";
 import type { SearchResponse } from "../shared/search";
 import { createPublicCompanyJobsReader, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { PUBLIC_MCP_PATH, PUBLIC_MCP_RATE_LIMIT, PUBLIC_MCP_TOOLS, registerPublicMcpRoutes, type PublicMcpDeps } from "./publicMcp";
+import { FREE_ALLOWANCE_LINE } from "../shared/moneyCopy";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -328,6 +329,47 @@ describe("public MCP tools", () => {
     expect(body.steps[1]).toContain("one-click link and code");
     expect(body.steps[1]).toContain("password");
     expect(body.steps[1]).toContain("social");
+  });
+
+  it("how_it_works states the verified-card free allowance from the shared money line (D-400000)", async () => {
+    const { app } = appWith();
+    const body = JSON.parse((await call(app, "how_it_works")).text);
+    expect(body.cost).toBe(`Seekers get ${FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
+    expect(body.cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(body.cost).toContain("with a verified card");
+    expect(body.cost).toContain("no carry-forward");
+    expect(body.cost).not.toContain("free monthly allowance");
+    expect(body.cost).toContain("https://skipwait.me/pricing");
+    expect(body.cost).toContain("Employees are never paid.");
+    expect(body.cost).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+  });
+
+  it("how_it_works drops the card condition when the card mirror is off, keeping the same allowance facts (D-300001)", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("../shared/planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const freshCopy = await import("../shared/moneyCopy");
+      const freshMcp = await import("./publicMcp");
+      const app = express();
+      freshMcp.registerPublicMcpRoutes(app, {
+        search: vi.fn(async () => answer),
+        getCompany: vi.fn(async () => company),
+        companyJobs: vi.fn(async () => ({ state: "listed" as const, jobs: [] })),
+      });
+      const response = await request(app).post(freshMcp.PUBLIC_MCP_PATH).send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "how_it_works" } });
+      const body = JSON.parse((response.body.result as { content: Array<{ text: string }> }).content[0].text);
+      expect(freshCopy.FREE_ALLOWANCE_LINE).toBe("3 free referrals a month at any level; no carry-forward.");
+      expect(body.cost).toBe(`Seekers get ${freshCopy.FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
+      expect(body.cost).not.toContain("with a verified card");
+      expect(body.cost).toContain("https://skipwait.me/pricing");
+      expect(body.cost).toContain("Employees are never paid.");
+    } finally {
+      vi.doUnmock("../shared/planFamily");
+      vi.resetModules();
+    }
   });
 
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {

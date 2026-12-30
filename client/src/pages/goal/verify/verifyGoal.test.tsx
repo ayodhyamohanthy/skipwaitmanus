@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { trackClarityEvent } from "@/lib/clarity";
 import Verify from "@/pages/Verify";
 
 const { authState } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const { authState } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
@@ -32,7 +34,7 @@ const DIRECTORY: CompanyDirectoryResponse = {
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; referrerSearch?: Reply[]; inbox?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; referrerSearch?: Reply[]; inbox?: Reply[]; access?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -40,6 +42,9 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     if (path === "/api/companies") return asResponse(ok(DIRECTORY));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
+    // REFER-home-reverify-context (D-33000): the company step reads the signed-in account's own work domain
+    // from the existing access read when no listed company is selected.
+    if (path === "/api/company-referrals/access") return asResponse(next(routes.access ?? [ok({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null })]));
     // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.
     if (path === "/api/company-referrals/access?referrerSearch=1") return asResponse(next(routes.referrerSearch ?? [ok({ verifiedCompanyAccess: true, workEmailDomain: "tcs.com", companyName: "TCS", companyInitials: "T", referrerSearchAvailable: true })]));
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
@@ -93,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
   sessionStorage.clear();
   window.history.replaceState({}, "", "/verify");
 });
@@ -148,6 +154,7 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(enrolls).toHaveLength(1);
     expect(enrolls[0]?.body).toEqual({ email: "name@tcs.com", receipt: "receipt-2" });
     expect(screen.queryByText(JOINED)).toBeNull();
+    expect(vi.mocked(trackClarityEvent)).not.toHaveBeenCalled();
   });
 
   it("shows the v2 pending-first-decision line and not the v1 line for a pending reward", async () => {
@@ -168,6 +175,21 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(screen.queryByText(JOINED)).toBeNull();
     expect(screen.queryByText(JOINED_PENDING)).toBeNull();
     expect(screen.queryByText(/You joined from an invite/)).toBeNull();
+    expect(vi.mocked(trackClarityEvent)).not.toHaveBeenCalled();
+  });
+
+  // REFER-coverage-invite-funnel-events (D-3500): verify emits its funnel step once for an invite
+  // outcome, with no code, email or domain, and nothing when there is no invite outcome.
+  it("emits journey_coverage_invite_verified with no identifiers for a pending-first-decision outcome", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: false, reason: "pending_first_decision" } }));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_verified"]]);
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("cov-tcs-1");
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("tcs.com");
+  });
+
+  it("emits journey_coverage_invite_verified for the legacy rewarded outcome", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: true, tokenCount: 1 } }));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_verified"]]);
   });
 
   it("ignores an unsafe company param and preselects no company (D-997)", async () => {
@@ -274,5 +296,69 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(next.hasAttribute("data-g-primary")).toBe(true);
     expect(screen.queryByRole("link", { name: /Review the request/ })).toBeNull();
     expect(screen.queryByText(/waiting for your review/)).toBeNull();
+  });
+});
+
+describe("REFER-home-reverify-context: /verify offers the signed-in account's own work domain", () => {
+  const UNLISTED = { verifiedCompanyAccess: true, workEmailDomain: "unlisted.example", companyName: null, companyInitials: null };
+  const LISTED_TCS = { verifiedCompanyAccess: true, workEmailDomain: "tcs.com", companyName: "TCS", companyInitials: "T" };
+
+  it("shows a signed-in account's unlisted work domain from the Re-verify link selected and enables Continue", async () => {
+    window.history.replaceState({}, "", "/verify?company=unlisted.example&returnTo=%2Freferrer-home");
+    const calls = stubApi({ access: [ok(UNLISTED)], send: [ok({ sent: true })] });
+    renderVerify();
+    const own = await screen.findByRole("radio", { name: /unlisted\.example/ });
+    expect(own.getAttribute("aria-checked")).toBe("true");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(continueButton);
+    expect(screen.getByText("Your unlisted.example email")).toBeTruthy();
+    // Only the account's own domain is accepted: another domain is refused before any code is sent.
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@other.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    expect(await screen.findByText("This doesn't match unlisted.example. unlisted.example emails end in @unlisted.example.")).toBeTruthy();
+    expect(calls.some(call => call.path === "/api/work-email/otp/send")).toBe(false);
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@unlisted.example" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await screen.findByText("Enter the code");
+    expect(calls.filter(call => call.path === "/api/work-email/otp/send")).toHaveLength(1);
+  });
+
+  it("offers the unlisted own domain selected even without a company param", async () => {
+    const calls = stubApi({ access: [ok(UNLISTED)] });
+    renderVerify();
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access")).toBe(true));
+    const own = await screen.findByRole("radio", { name: /unlisted\.example/ });
+    expect(own.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("keeps no company selected and Continue disabled when the signed-in account has no work domain", async () => {
+    window.history.replaceState({}, "", "/verify?company=unlisted.example");
+    const calls = stubApi();
+    renderVerify();
+    const radios = await screen.findAllByRole("radio");
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access")).toBe(true));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    for (const radio of radios) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Pick your company first")).toBeTruthy();
+  });
+
+  it("keeps a listed company param preselected unchanged", async () => {
+    window.history.replaceState({}, "", "/verify?company=tcs.com");
+    stubApi({ access: [ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" })] });
+    renderVerify();
+    const tcs = await screen.findByRole("radio", { name: /TCS/ });
+    expect(tcs.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("preselects the signed-in account's own listed company on bare /verify", async () => {
+    const calls = stubApi({ access: [ok(LISTED_TCS)] });
+    renderVerify();
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access")).toBe(true));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /TCS/ }).getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
 });

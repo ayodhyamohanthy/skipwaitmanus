@@ -192,7 +192,18 @@ function reverifyCopyGoal(company: string, daysLeft: number | null, reverifyNow 
   return `Re-verify your ${company} email within ${daysLeft} ${daysLeft === 1 ? "day" : "days"} to keep receiving referral requests.`;
 }
 
-function ReverifyNotice({ companyName, daysLeft, reverifyNow }: { companyName: string; daysLeft: number | null; reverifyNow: boolean }) {
+/**
+ * REFER-home-reverify-context (D-33000): the Re-verify link carries the company the notice names and the
+ * referrer home it came from, so /verify opens with that company selected instead of the bare directory picker.
+ */
+export function reverifyHref(domain: string | null | undefined): string {
+  const company = domain?.trim();
+  return company
+    ? `/verify?company=${encodeURIComponent(company)}&returnTo=%2Freferrer-home`
+    : "/verify?returnTo=%2Freferrer-home";
+}
+
+function ReverifyNotice({ companyName, daysLeft, reverifyNow = false, domain }: { companyName: string; daysLeft: number | null; reverifyNow?: boolean; domain?: string | null }) {
   const message = reverifyCopyGoal(companyName, daysLeft, reverifyNow);
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
@@ -200,7 +211,7 @@ function ReverifyNotice({ companyName, daysLeft, reverifyNow }: { companyName: s
         <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
         {message}
       </span>
-      <GoalButton variant="ghost" size="sm" asChild><Link href="/verify">Re-verify</Link></GoalButton>
+      <GoalButton variant="ghost" size="sm" asChild><Link href={reverifyHref(domain)}>Re-verify</Link></GoalButton>
     </div>
   );
 }
@@ -369,10 +380,10 @@ export default function GoalReferrerHome() {
         ) : !view || !view.verified ? (
           <>
             <GoalNextStep reason="Verify your work email to review referral requests from your company.">
-              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify work email</Link></GoalButton>
+              <GoalButton variant="primary" touch="large" asChild><Link href="/verify?returnTo=%2Freferrer-home">Verify work email</Link></GoalButton>
             </GoalNextStep>
             <GoalEmptyState className="mt-3" title="Verify a work email to begin." body="A one-time work-email code confirms your company. Your identity stays hidden until you accept a referral request." />
-            <GoalButton className="mt-2" variant="ghost" asChild><Link href="/verify">Become a referrer</Link></GoalButton>
+            <GoalButton className="mt-2" variant="ghost" asChild><Link href="/verify?returnTo=%2Freferrer-home">Become a referrer</Link></GoalButton>
           </>
         ) : (
           <>
@@ -384,7 +395,7 @@ export default function GoalReferrerHome() {
               )}
             </GoalNextStep>
 
-            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} reverifyNow={view.reverifyNow} /> : null}
+            {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} reverifyNow={view.reverifyNow} domain={home.data?.access.domain} /> : null}
             {view.paused ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-g-tile border border-g-hairline p-4">
                 <p role="status" className="flex items-center gap-2 text-g-meta text-g-ink"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-g-amber" />New referral requests are paused. Open conversations remain available.</p>

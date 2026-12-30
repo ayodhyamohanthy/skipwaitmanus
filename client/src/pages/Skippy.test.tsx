@@ -47,6 +47,17 @@ describe("Skippy entrypoint", () => {
     expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ kind: "text", text: "https://jobs.acme.com/1" });
   });
 
+  // COPY-skippy-ask-words (D-910000, D-180): the opening bubble used to call the referral request an "ask".
+  it("opens the chat with referral-request wording, never the noun ask", async () => {
+    const fetchMock = mockFetch(() => ({ json: { replies: [], session: { step: "job_link" } } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Skippy />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const opening = screen.getByText(/Hi, I'm Skippy\./);
+    expect(opening.textContent).toContain("referral request");
+    expect(opening.textContent).not.toMatch(/\basks?\b/i);
+  });
+
   it("lists saved resumes at the resume step and choosing one sends choose_resume", async () => {
     let step: string = "resume";
     const fetchMock = mockFetch(body => {

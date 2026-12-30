@@ -1,5 +1,5 @@
 // Goal /settings > Account: the work-email next step, the D-057 continuity controls (behind
-// REFERRER_CONTINUITY_ENABLED; off by default), device sessions and the account-deletion review request.
+// REFERRER_CONTINUITY_ENABLED; on in wrangler.jsonc:127, runtimeFlag default off), device sessions and the account-deletion review request.
 // Next step is chosen, not stacked: the continuity panel and sheets add no second black primary.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/auth";

@@ -39,6 +39,8 @@ export function ReferDoor() {
   const [signInHref] = useState(() => referrerSignInHref(typeof window === "undefined" ? "/referrer-setup" : referDoorSignInReturnTo(window.location.search)));
   // REFER-policy-no-signin (D-1131): the door owns the policy answer so the frame can drop its header
   // Sign in link while No is chosen; PolicyCheck keeps the guidance, live announcement and telemetry.
+  // REFER-arrival-card-no-signin (D-3500000): the arrival card follows the same answer and drops its
+  // Accept and Pass sign-in links while No is chosen.
   const [answer, setAnswer] = useState<ReferDoorAnswer | null>(null);
   useEffect(() => {
     const route = publicRoute(REFER_DOOR_ROUTE);
@@ -67,7 +69,7 @@ export function ReferDoor() {
           <PolicyCheck answer={answer} onAnswer={setAnswer} />
           {arrival ? (
             <div className="max-gdesk:order-first">
-              <ReferralRequestCard arrival={arrival} />
+              <ReferralRequestCard arrival={arrival} hideActions={answer === "no"} />
               <p className="mt-4 text-g-meta text-g-ink-2">
                 {REFER_DOOR.fears.employerSees} {REFER_DOOR.fears.seekersNeverSee}
               </p>

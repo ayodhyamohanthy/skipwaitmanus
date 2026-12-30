@@ -167,6 +167,38 @@ describe("private continuity state/history", () => {
     expect(await readContinuityState(21, now)).toMatchObject({ history: { acceptedCount: 4, referredCount: 2 } });
   });
 
+  it("reads a large own-history page in one batched pass instead of one pass per 200 requests", async () => {
+    // Same fixture at two sizes: the select count must not grow with the page, which is what a per-200 pass did.
+    const historyFor = async (count: number) => {
+      const database = createInMemoryDrizzle([
+        [canonicalPeople, [{ id: 11, suspended: false, reviewReason: null, sessionsValidAfter: revocation }]],
+        [users, [{ id: 21, canonicalPersonId: 11, suspended: false, sessionsValidAfter: revocation }]],
+        [referralRequests, Array.from({ length: count }, (_, index) => ({ id: index + 1, jobSeekerId: 101 }))],
+        [referralTransitionEvents, Array.from({ length: count }, (_, index) => ({ referralRequestId: index + 1, actorUserId: 21,
+          resultingRevision: 1, action: "approve", fromStatus: "pending", resultingStatus: "approved" }))],
+      ]);
+      mocked.database.mockResolvedValue(database.db);
+      let selects = 0;
+      const history = await database.db.transaction(async tx => {
+        const counted = new Proxy(tx as object, {
+          get(target, property, receiver) {
+            const value = Reflect.get(target, property, receiver) as unknown;
+            if (property === "select" && typeof value === "function") {
+              return (...args: unknown[]) => { selects += 1; return (value as (...rest: unknown[]) => unknown).apply(target, args); };
+            }
+            return typeof value === "function" ? (value as (...rest: unknown[]) => unknown).bind(target) : value;
+          },
+        }) as ContinuityTx;
+        return readContinuityHistoryTx(counted, 21);
+      });
+      return { history, selects };
+    };
+    const small = await historyFor(150), large = await historyFor(450);
+    expect(small.history).toEqual({ acceptedCount: 150, referredCount: 0 });
+    expect(large.history).toEqual({ acceptedCount: 450, referredCount: 0 });
+    expect(large.selects).toBe(small.selects);
+  });
+
   it("never turns an unavailable or ambiguous reader into empty private history", async () => {
     fixture.failReads(referralTransitionEvents);
     await expect(readContinuityState(21, now)).rejects.toThrow("read unavailable");

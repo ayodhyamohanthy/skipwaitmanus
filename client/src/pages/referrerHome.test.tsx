@@ -10,6 +10,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ASK_NO_EXPIRY_ENABLED: false,
 }));
 import ReferrerHome from "./ReferrerHome";
+import { reverifyHref } from "./goal/referrer-home/GoalReferrerHome";
 import { deriveReferrerHome, fetchReferrerHome, type ReferrerHomeData } from "@/components/referrer-home/referrerData";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isSignedIn: true, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") }, go: vi.fn() }));
@@ -32,14 +33,14 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const publicRefFor = (id: number) => (id === 31 ? "R-8F3K2" : `R-${String(id).padStart(5, "0")}`);
 const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, publicRef: publicRefFor(id), companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
 
-type HomeStub = { verified?: boolean; reverifyRequired?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; saved?: unknown[]; savedDown?: boolean; savedFailFirst?: boolean; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
+type HomeStub = { verified?: boolean; reverifyRequired?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; saved?: unknown[]; savedDown?: boolean; savedFailFirst?: boolean; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean; domain?: string; companyName?: string };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   let savedReads = 0;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/referrer/home")) return options.serverHome === "down" ? fail(500, { error: "down" }) : ok({ home: { capacity: { total: options.serverHome?.total ?? 3, allocated: options.serverHome?.allocated ?? 0, usedThisMonth: options.serverHome?.usedThisMonth ?? 0, left: options.serverHome?.left ?? 3 }, routing: { state: options.serverHome?.state ?? "active" }, waiting: 0, expiringSoon: 0 } });
-    if (path.split("?")[0].endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", ...(options.reverifyRequired === undefined ? {} : { reverifyRequired: options.reverifyRequired }) });
+    if (path.split("?")[0].endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: options.domain ?? "wipro.com", companyName: options.companyName ?? "Wipro", companyInitials: "W", ...(options.reverifyRequired === undefined ? {} : { reverifyRequired: options.reverifyRequired }) });
     if (path.endsWith("/referrer/thank-yous")) return options.thankYousDown ? fail(500, { error: "We could not load your thank-yous" }) : ok(options.wall ?? { thankYous: [], total: 0 });
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { referralCapacity: options.capacity ?? 3, paused: JSON.parse(String(init.body)).paused } });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: options.capacity ?? 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: options.paused ?? false } });
@@ -158,7 +159,9 @@ describe("ReferrerHome", () => {
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
     expect(screen.queryByText("Referral requests waiting")).toBeNull();
-    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify");
+    // REFER-home-reverify-context (D-33000): both unverified links keep the referrer home as the return target.
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
+    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/inbox"))).toBe(false);
   });
 
@@ -169,7 +172,8 @@ describe("ReferrerHome", () => {
       stubHome({ verifiedAt: "2026-10-16T00:00:00.000Z" });
       renderWithQuery(<ReferrerHome />);
       expect(await screen.findByText("Re-verify your Wipro email within 5 days to keep receiving referral requests.")).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify");
+      // REFER-home-reverify-context (D-33000): the notice carries the company it names and the page it came from.
+      expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify?company=wipro.com&returnTo=%2Freferrer-home");
     } finally { vi.useRealTimers(); }
   });
 
@@ -257,8 +261,24 @@ describe("ReferrerHome re-verification notice", () => {
       stubHome({ verifiedAt });
       renderWithQuery(<ReferrerHome />);
       expect(await screen.findByText(message)).toBeTruthy();
-      expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify");
+      expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify?company=wipro.com&returnTo=%2Freferrer-home");
     } finally { vi.useRealTimers(); }
+  });
+
+  it("carries the account's own work domain and the referrer home return path on the Re-verify link", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-10-16T00:00:00Z") + 25 * DAY });
+    try {
+      stubHome({ verifiedAt: "2026-10-16T00:00:00.000Z", domain: "tcs.com", companyName: "TCS" });
+      renderWithQuery(<ReferrerHome />);
+      expect(await screen.findByText("Re-verify your TCS email within 5 days to keep receiving referral requests.")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify?company=tcs.com&returnTo=%2Freferrer-home");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps the return path when no work domain is known", () => {
+    expect(reverifyHref(undefined)).toBe("/verify?returnTo=%2Freferrer-home");
+    expect(reverifyHref("")).toBe("/verify?returnTo=%2Freferrer-home");
+    expect(reverifyHref("wipro.com")).toBe("/verify?company=wipro.com&returnTo=%2Freferrer-home");
   });
 
   // D-31000: the server's freshness verdict shows the now notice even while the verification date is still fresh.
@@ -267,7 +287,7 @@ describe("ReferrerHome re-verification notice", () => {
     stubHome({ verifiedAt: iso(now - 5 * DAY), reverifyRequired: true });
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Re-verify your Wipro email now to keep receiving referral requests.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Re-verify" }).getAttribute("href")).toBe("/verify?company=wipro.com&returnTo=%2Freferrer-home");
   });
 
   it("shows no notice for a current verified referrer the server says is current", async () => {

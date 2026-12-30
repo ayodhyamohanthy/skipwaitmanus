@@ -23,7 +23,7 @@ vi.mock("@shared/reach", async importOriginal => ({
   get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; },
 }));
 
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
@@ -1057,14 +1057,14 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
     renderPage(<GoalAdminFlowHealth />);
     const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
     const section = within(heading.closest("section") as HTMLElement);
-    const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+    const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts saved" }));
     expect(within(table.getByRole("row", { name: /^Searches run / })).getByRole("cell", { name: "9" })).toBeTruthy();
-    expect(within(table.getByRole("row", { name: /^Ask drawer opened / })).getByRole("cell", { name: "5" })).toBeTruthy();
-    expect(within(table.getByRole("row", { name: /^Drafts saved from search / })).getByRole("cell", { name: "2" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Ask drawer opened \(search or company page\) / })).getByRole("cell", { name: "5" })).toBeTruthy();
+    expect(within(table.getByRole("row", { name: /^Drafts saved \(search, company page or \/ask\) / })).getByRole("cell", { name: "2" })).toBeTruthy();
     expect(section.getByText(/Searches run counts each admitted search once: searches on \/api\/search and first-page searches on \/api\/jobs\/results/i)).toBeTruthy();
     expect(section.getByText(/continuation pages and the bare \/jobs browse are not counted/i)).toBeTruthy();
     expect(section.queryByText(/admitted \/api\/jobs\/results calls before the store read/i)).toBeNull();
-    expect(section.getByText(/browser-reported after the drawer opens and after a draft save succeeds/i)).toBeTruthy();
+    expect(section.getByText(/Ask drawer opened is browser-reported whenever the shared ask drawer opens on search results or a company page, and Drafts saved whenever the shared composer's Save draft succeeds in that drawer or on \/ask, so a missed report is not counted/i)).toBeTruthy();
     expect(section.getByText(/no person or query text/i)).toBeTruthy();
     const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
     expect(funnelTable.getByRole("row", { name: /^Signed in 5 / })).toBeTruthy();
@@ -1078,7 +1078,7 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       renderPage(<GoalAdminFlowHealth />);
       const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
       const section = within(heading.closest("section") as HTMLElement);
-      const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts from search" }));
+      const table = within(section.getByRole("region", { name: "Searches, drawer opens and drafts saved" }));
       expect(table.getAllByText("Not measured")).toHaveLength(3);
       expect(table.queryByRole("cell", { name: "0" })).toBeNull();
       cleanup();

@@ -13,12 +13,12 @@
  * price books follow D-122: India only when profile AND payment method are
  * both India, otherwise global - never by IP alone.
  *
- * NOTHING here is live: the legacy catalog (shared/planCatalog.ts) stays the
- * only catalog until pricing go-live. The flag (PLAN_FAMILY_V2, default off)
- * gates every reader of this module. Go-live bars that SURVIVE the freeze:
- * USD monthly billing is blocked pending PayPal Reference Transactions
- * (reserved owner step) and a real out-of-India USD test (D-065); the INR
- * rail is configured, not transaction-verified at scale.
+ * Banded sales are configured on: BANDED_SALES_ON = true (this file:115) and
+ * wrangler.jsonc:109 sets BANDED_SALES_ENABLED to "true". The client shows
+ * this catalog by default (client/src/lib/planFamilyFlag.ts:11);
+ * planFamilyV2Enabled below has no runtime callers; it does not gate
+ * every reader. Catalog configuration alone is not proof of a completed
+ * provider payment; the existing checkout acceptance requirements still apply.
  */
 
 import { bookAmountsBoth, type PriceBookBandId, type PriceBookReferralLevel } from "./priceBooks";
@@ -205,8 +205,10 @@ export const FOUNDING_TERMS = {
   basePriceLock: "continuously_active",
 } as const;
 
-/** Server-side gate for every reader of the new family. Default off. */
-export function planFamilyV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
+/** Compatibility helper with no runtime callers and an env default of false; sales use BANDED_SALES_ON (this file:115) and wrangler.jsonc:109.
+ *  The environment is the caller's, and the default is empty on purpose: this module is imported by the Worker,
+ *  which has no `process`, so a `process.env` default would be a runtime error on the edge path. */
+export function planFamilyV2Enabled(env: Record<string, string | undefined> = {}): boolean {
   return (env.PLAN_FAMILY_V2 ?? "").trim().toLowerCase() === "true";
 }
 

@@ -207,7 +207,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(screen.getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBeNull();
     expect(recoveryComposer?.topUp).toBeNull();
@@ -222,7 +222,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     await invokeTopUpRecovery();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/premium?role=job_seeker"));
@@ -245,7 +245,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     await typeLink();
     // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this referral request"), { timeout: 5_000 });
-    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 1 from your balance");
+    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 2 from your balance when a verified employee can see it");
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     const sendButton = screen.getByRole("button", { name: /send referral request/i });
     expect(sendButton.getAttribute("aria-disabled")).toBe("true");
@@ -296,7 +296,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.click(sendButton); // inert GoalButton swallows activation (preventDefault/stopPropagation)
     expect(fetchMock.mock.calls.some(([u, i]) => String(u) === "/api/company-referrals" && (i as RequestInit | undefined)?.method === "POST")).toBe(false);
     release(null);
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
   });
 
   it("flag on, link edited after a quote: the old target's price never shows against the new link", async () => {
@@ -312,11 +312,11 @@ describe("shared composer quote (D-132 item 3)", () => {
     } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     const field = screen.getByLabelText(/job link/i);
     fireEvent.change(field, { target: { value: "https://careers.wipro.com/jobs/7654321-senior-designer" } });
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Pricing this referral request…"));
-    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 5 from your balance");
+    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 2 from your balance when a verified employee can see it");
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 2 from your balance when a verified employee can see it"), { timeout: 3000 });
   });
 
@@ -359,7 +359,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect(quoteCalls(fetchMock).length).toBeGreaterThan(0);
   });
 
@@ -444,7 +444,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 referrals once you add them, spent only when a verified employee can see it"));
     expect(within(drawer).queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(within(drawer).getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBeNull();
     expect(recoveryComposer?.topUp).toBeNull();
@@ -478,7 +478,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ directory: WIPRO_CLOSED, quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     const sendButton = screen.getByRole("button", { name: /send referral request/i });
     expect(sendButton.getAttribute("aria-disabled")).toBeNull();
@@ -494,7 +494,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
@@ -515,7 +515,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
     fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Built the onboarding flow end to end." } });
@@ -530,7 +530,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     await screen.findByText(/Nothing was sent and nothing was charged/);
     expect(screen.queryByText(/nothing was spent/i)).toBeNull();
     // D-176: retain refusal/requote recovery without exposing directory availability.
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 6 referrals once you add them, spent only when a verified employee can see it"));
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(screen.getByRole("button", { name: /send referral request/i })).toBeTruthy();
     expect(screen.getByLabelText(/job link/i)).toHaveProperty("value", LINK);
@@ -564,7 +564,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Mentored teammates across three product launches." } });
     const selectedResume = pickCustomResume();
     await pickNonDefaultWork();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/plans#packs"));
     returned = true;
@@ -599,7 +599,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.change(within(drawer).getByPlaceholderText(/One result/), { target: { value: "Led checkout redesign." } });
     pickCustomResume(drawer);
     await pickNonDefaultWork(drawer);
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 4 referrals once you add them, spent only when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/plans#packs"));
     cleanup();
@@ -626,7 +626,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.change(within(drawer).getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     pickCustomResume(drawer);
     await pickNonDefaultWork(drawer);
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/plans#packs"));
     cleanup();
@@ -653,7 +653,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     pickCustomResume();
     await pickNonDefaultWork();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Your referral request is still here"));
     expect(go).not.toHaveBeenCalled();
@@ -671,7 +671,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     renderPage(<Ask />);
     await typeLink();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led checkout redesign." } });
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("We could not save your draft"));
     expect(go).not.toHaveBeenCalled();
@@ -732,5 +732,39 @@ describe("slot-cap nudge once per session", () => {
     fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Built the onboarding flow end to end." } });
     fireEvent.click(screen.getByRole("button", { name: /send referral request/i }));
     expect((await screen.findByRole("alert")).textContent).toContain("Your 3 requests are all open");
+  });
+
+  // P0 zero-balance (QA capture, 30 Dec 2026): a new account's quote answered 200 with cost 1,
+  // totalAvailable 0, shortfall 1 and an allocation funding 0 units, and the screen said
+  // "We could not price this referral request" with a Try again that could never work. The
+  // price was in the answer; the client dropped it. These two tests pin that answer to a price
+  // and a way to get the referral, on both composer surfaces.
+  const ZERO_BALANCE_QUOTE = { level: 5, cost: 1, totalAvailable: 0, shortfall: 1, coverageStatus: "covered" as const, acceptedCost: { units: 0, band: "senior", source: [] as Array<{ bucket: string; units: number; cycleKey: string | null }> } };
+
+  it("P0 zero balance: /ask renders the price and the way to get a referral, never the price failure", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    stub({ quote: { status: 200, body: ZERO_BALANCE_QUOTE } });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 referral once you add one, spent only when a verified employee can see it"));
+    expect(screen.queryByText(/could not price/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    const add = screen.getByRole("link", { name: "Add referrals" });
+    expect(add.getAttribute("href")).toBe("/plans#packs");
+  });
+
+  it("P0 zero balance: the explore drawer quotes the same price and the same way to get a referral", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    stub({ quote: { status: 200, body: ZERO_BALANCE_QUOTE } });
+    window.history.replaceState(null, "", "/explore");
+    renderPage(<Explore />);
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
+    fireEvent.click(card[0]);
+    const drawer = await screen.findByRole("dialog");
+    await typeLink(drawer);
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 referral once you add one, spent only when a verified employee can see it"));
+    expect(within(drawer).queryByText(/could not price/i)).toBeNull();
+    const add = within(drawer).getByRole("link", { name: "Add referrals" });
+    expect(add.getAttribute("href")).toBe("/plans#packs");
   });
 });

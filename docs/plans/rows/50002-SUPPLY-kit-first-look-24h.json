@@ -3,7 +3,7 @@
   "title": "The D-064 supply kit tells every newly verified referrer that referral requests from their posted role come to them first for 48 hours (docs/SUPPLY_SPRINT.md:118, the After-they-verify message; :241 §7 Posted roles), while the owner's D-220 rule and the live product since REFER-first-look-24h (D-1014, shared/companyOpportunities.ts:20-24 OPPORTUNITY_FIRST_LOOK_HOURS = 24, server/db.ts:3557,4383, client/src/pages/Ask.tsx:287) give 24 hours — correct both sentences to 24 hours with red-first pins in scripts/supplyKitContract.test.ts (D-50002, D-220, D-022, D-1014, D-814, D-18000, D-46000, D-064, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50002",
   "dependsOn": [],
   "epic": "ROADMAP",

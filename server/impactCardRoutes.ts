@@ -1,5 +1,5 @@
 // GET /api/referrer/impact-card: aggregate-only stats for the signed-in
-// referrer's shareable impact card. Behind SHARE_IMPACT_CARD_ENABLED, off.
+// referrer's shareable impact card. Behind SHARE_IMPACT_CARD_ENABLED ("true" in wrangler.jsonc; false is the one-line rollback).
 import type { Express, Request, Response } from "express";
 import { impactCardEnabled, loadImpactCard, type ImpactCardPayload } from "./impactCard";
 import { captureServerError } from "./sentry";

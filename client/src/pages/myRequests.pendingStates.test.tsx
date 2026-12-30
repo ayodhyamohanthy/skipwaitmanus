@@ -112,7 +112,7 @@ describe("My asks pending states", () => {
     const ask = { ...pendingRequest, id: 41, referrerId: null, queueStatus: null, createdAt: new Date(now - day).toISOString(), updatedAt: new Date(now - day).toISOString() };
     stubRequests([ask], { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: { id: "momentum", label: "Momentum", openRequests: 15 } });
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 1 of 3 · Free plan");
     expect(screen.queryByText(/All 3 slots are in use/)).toBeNull();
   });
 

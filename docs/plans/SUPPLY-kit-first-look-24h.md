@@ -37,4 +37,4 @@
 
 ## Status
 
-- SUPPLY-kit-first-look-24h: todo — registered by the CEO review D-50002; no implementation yet.
+- SUPPLY-kit-first-look-24h: done — ae38ee9ace — DeepSeek V4.1 Flash · 83c9 — 2026-12-30. `docs/SUPPLY_SPRINT.md:118` and `:241` now say 24 hours (D-220, D-1014); red-first case in `scripts/supplyKitContract.test.ts` fails before the edit and passes after (9/9).

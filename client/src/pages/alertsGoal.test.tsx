@@ -7,7 +7,10 @@ import React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authState = { isLoaded: true, isSignedIn: true };
-// ALERTS-ui: the digest switch is read live so this file covers off (the shipped value) and on.
+// Per-test referrer verdict: the empty state and the signed-out gate differ for a verified referrer, an
+// unverified reader (or unknown verdict) keeps the seeker block.
+const accessState = { status: "verified" as "verified" | "unverified" | "checking" | "error" };
+// ALERTS-ui: the digest switch is read live so this file covers off and on; the shipped value is on (ALERTS_DIGEST_ENABLED = true, shared/seekerJobAlerts.ts:7).
 const alertsFlag = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
@@ -15,7 +18,21 @@ vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
 }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ ...authState, userId: "u1", getToken: async () => "tok" }), SignInButton: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/hooks/usePersistFn", () => ({ usePersistFn: (fn: unknown) => fn }));
-vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "verified" }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({
+  useReferrerAccess: () => accessState.status === "verified"
+    ? { status: "verified", access: { verified: true } }
+    : accessState.status === "unverified"
+      ? { status: "unverified", access: { verified: false } }
+      : accessState.status === "error"
+        ? { status: "error", error: new Error("verification check failed"), retrying: false, retry: vi.fn() }
+        : { status: "checking" },
+}));
+// The passkey control's own ceremony/availability behaviour is pinned in ReferrerPasskeySignIn.test.tsx;
+// here the stub proves the gate wires it with the /alerts return path and outline emphasis.
+vi.mock("@/pages/goal/sign-in/ReferrerPasskeySignIn", () => ({
+  ReferrerPasskeySignInLink: ({ returnTo, primary }: { returnTo: string; primary?: boolean }) =>
+    <button type="button" data-return-to={returnTo} data-primary={String(primary)}>Use a passkey</button>,
+}));
 vi.mock("@/components/alerts/SavedAlerts", () => ({ SavedAlerts: () => <div data-testid="saved-alerts" /> }));
 const goMock = vi.fn();
 vi.mock("wouter", async (importOriginal) => {
@@ -56,7 +73,7 @@ function renderPage() {
 }
 
 describe("goal alerts", () => {
-  beforeEach(() => { alertsFlag.on = false; authState.isLoaded = true; authState.isSignedIn = true; serverState.items = [...items]; serverState.ok = true; serverState.notificationsFail = false; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
+  beforeEach(() => { alertsFlag.on = false; authState.isLoaded = true; authState.isSignedIn = true; accessState.status = "verified"; serverState.items = [...items]; serverState.ok = true; serverState.notificationsFail = false; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
   afterEach(() => { cleanup(); });
 
   it("opens on the goal with the newest unread as the next step", async () => {
@@ -151,16 +168,56 @@ describe("goal alerts", () => {
   });
 
   it("shows the caught-up next step when nothing is unread", async () => {
+    accessState.status = "unverified";
+    serverState.items = items.map(item => ({ ...item, readAt: "2026-10-20T00:00:00Z" }));
+    renderPage();
+    expect(await screen.findByRole("heading", { name: /all caught up/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Explore companies/ }).getAttribute("href")).toBe("/explore");
+    expect(screen.queryByRole("link", { name: "Review new requests" })).toBeNull();
+  });
+
+  it("gives a verified referrer with nothing unread the queue next step and no Explore companies", async () => {
+    accessState.status = "verified";
+    serverState.items = items.map(item => ({ ...item, readAt: "2026-10-20T00:00:00Z" }));
+    renderPage();
+    expect(await screen.findByRole("heading", { name: /all caught up/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review new requests" }).getAttribute("href")).toBe("/queue");
+    expect(screen.queryByRole("link", { name: /Explore companies/ })).toBeNull();
+    expect(screen.queryByText(/a referrer replying to one of your requests/)).toBeNull();
+  });
+
+  it("keeps a verified referrer's unread next step unchanged", async () => {
+    accessState.status = "verified";
+    renderPage();
+    expect(await screen.findByRole("heading", { name: /Needs you/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open it" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Review new requests" })).toBeNull();
+  });
+
+  it.each(["checking", "error"] as const)("keeps the seeker caught-up block while the verdict is %s", async status => {
+    accessState.status = status;
     serverState.items = items.map(item => ({ ...item, readAt: "2026-10-20T00:00:00Z" }));
     renderPage();
     expect(await screen.findByRole("heading", { name: /all caught up/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Explore companies/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Review new requests" })).toBeNull();
   });
 
   it("gates alerts behind sign-in", async () => {
     authState.isSignedIn = false;
     renderPage();
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("offers the referrer work-email door and passkey beside Sign in on the signed-out gate", async () => {
+    authState.isSignedIn = false;
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Falerts");
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-return-to")).toBe("/alerts");
+    expect(passkey.getAttribute("data-primary")).toBe("false");
   });
 
   it("renders only the released goal page without a surface override", async () => {

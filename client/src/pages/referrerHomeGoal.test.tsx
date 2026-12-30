@@ -282,7 +282,7 @@ describe("Goal /referrer-home", () => {
     stubHome({ verified: false });
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
     expect(screen.queryByTestId("goal-referrer-sample-rows")).toBeNull();
   });
 
@@ -314,7 +314,7 @@ describe("Goal /referrer-home", () => {
     stubHome({ verified: false });
     const { unmount } = renderWithQuery(<ReferrerHome />);
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Become a referrer" }).getAttribute("href")).toBe("/verify?returnTo=%2Freferrer-home");
     unmount();
     stubHome({ fresh: [] });
     renderWithQuery(<ReferrerHome />);

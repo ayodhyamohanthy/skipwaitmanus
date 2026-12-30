@@ -3,7 +3,7 @@
   "title": "System dark mode is never the default: docs/MOBILE-PWA-STANDARD.md:89-92 item 14 makes the device setting the theme default (a stored choice may override, and a theme that only reads a stored preference fails), while client/src/contexts/ThemeContext.tsx:43-51 defaults to light and reads only sw-theme (:24-31), client/index.html:14 sets html.dark only when sw-theme === \"dark\", and client/src/components/goal/goalTheme.test.tsx:187-192 pins that no theme source reads prefers-color-scheme; the 23 Dec build check (:116-117) records item 14 failing by design — make prefers-color-scheme the default when no stored choice exists, keep a stored manual override and the existing dark-ready route containment, with red-first pins (D-70000, D-1350, D-437, D-153, D-434, D-048, D-224, D-230, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-70000",
   "dependsOn": [],
   "epic": "ROADMAP",

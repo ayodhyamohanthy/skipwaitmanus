@@ -9,9 +9,13 @@
       (function () {
         var dark = false;
         try {
-          var path = location.pathname.replace(/([^/])\/$/, "$1");
-          var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
-          dark = ready && localStorage.getItem("sw-theme") === "dark";
+        var path = location.pathname.replace(/([^/])\/$/, "$1");
+        var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+        var stored = localStorage.getItem("sw-theme");
+        if (stored === "dark") dark = true;
+        else if (stored === "light") dark = false;
+        else dark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        dark = ready && dark;
         } catch (e) {}
         document.documentElement.classList.toggle("dark", dark);
       })();

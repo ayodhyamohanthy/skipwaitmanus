@@ -1,6 +1,6 @@
 // OPEN-referrer-cards (D-425, D-471, D-531): the referrer-side runtime behind
-// /api/open-referrals/referrer/{cards,roles,interests}. It is dark until OPEN-release flips
-// OPEN_TO_REFERRALS_ENABLED; off means the routes answer 404 before any identity or data read.
+// /api/open-referrals/referrer/{cards,roles,interests}. OPEN_TO_REFERRALS_ENABLED is on
+// (shared/openToReferrals.ts, OPEN-release done); off means the routes answer 404 before any identity or data read.
 //
 // Every card and every interest goes through ONE shared evaluator (evaluateOpenReferralCohort) over
 // a complete snapshot built inside the store transaction: the latest consent and its targets, every

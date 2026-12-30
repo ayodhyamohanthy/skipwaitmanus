@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
 
 /**
  * D-814 (SUPPLY-kit-truth): docs/SUPPLY_SPRINT.md is the D-064 supply sprint kit the founder copies
@@ -88,5 +89,28 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toMatch(/real asks/i);
     expect(text).toMatch(/SkipWait's own[^.]*excluded/i);
     expect(text).toMatch(/request's creation[^.]*first decision/i);
+  });
+
+  // SUPPLY-kit-first-look-24h (D-50002, D-220, D-1014): the poster's first look is 24 hours in both
+  // kit places — the After-they-verify message and the §7 Posted roles row — never the retired 48 (D-022).
+  it("states the posted-role first look is 24 hours, not the retired 48", () => {
+    const text = kit();
+    expect(text).toContain("come to you first for 24 hours");
+    expect(text).toContain("go to the poster alone for 24 hours");
+    expect(text).not.toContain("first for 48 hours");
+    expect(text).not.toContain("alone for 48 hours");
+  });
+
+  // SUPPLY-kit-money-card-truth (D-3600000, D-219 (3), D-079, D-1259, D-150000): every kit money place
+  // states the verified-card condition production requires, tied to the shared money copy.
+  it("states the verified-card condition on the free allowance in every kit money place", () => {
+    const text = kit();
+    expect(FREE_ALLOWANCE_LINE).toContain("with a verified card");
+    expect(text).toContain(FREE_ALLOWANCE_LINE);
+    expect(text).toContain(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
+    expect(text).toContain("Three referrals a month at any level with a verified card are free");
+    expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
+    expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
+    expect(text).not.toContain("Three referrals a month at any level are free");
   });
 });

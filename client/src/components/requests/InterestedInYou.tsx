@@ -1,5 +1,5 @@
 // OPEN-interest-inbox (D-425, D-471, D-480): the seeker's "Interested in you" tab.
-// Default-off (OPEN_TO_REFERRALS_ENABLED) and a behavior-only goal-token component: it
+// Gated by OPEN_TO_REFERRALS_ENABLED (on in shared/openToReferrals.ts) and a behavior-only goal-token component: it
 // imports no goal primitives so the moved MyRequests page can mount it without a boundary
 // registration. Accept shows the real quote and the seeker's chosen resume + note first.
 import { useEffect, useState } from "react";

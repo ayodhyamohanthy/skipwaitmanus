@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-opportunity-wall-manage",
   "branch": "agent/queue/agent-act-opportunity-wall-manage",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-49500",
   "dependsOn": [],
   "epic": "ROADMAP",
@@ -16,6 +16,7 @@
     "shared/seekerAgents.ts",
     "server/seekerAgentOpportunityWall.test.ts",
     "client/public/llms.txt",
+    "client/public/llms-full.txt",
     "scripts/llmsTxt.test.ts",
     "docs/plans/AGENT-ACT-opportunity-wall-manage.md",
     "docs/plans/rows/49500-AGENT-ACT-opportunity-wall-manage.json"

@@ -2,8 +2,8 @@
 // D-094 item 2 (D-264 (2), packet §4 and §7): behind JOB_LINK_PREFILL_ENABLED
 // the ask drawer shows the company and role a pasted job link is for, stays
 // silent for a link that was never fetched, and refuses another company's
-// posting on a company door before Send. The switch ships false, so nothing
-// here runs in production until the release row flips it.
+// posting on a company door before Send. The switch is on (JOB_LINK_PREFILL_ENABLED = true,
+// client/src/pages/explore/jobLinkPrefill.ts:14), so this file pins the production path.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -479,5 +479,71 @@ describe("preview visit labels (D-937)", () => {
       await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
       expect(previewBody(fetchMock)).toMatchObject({ source: "internal", step: "ask_link_valid" });
     });
+  });
+});
+
+describe("the /start hand-off on a company door (D-45001)", () => {
+  const START_DRAFT_KEY = "skipwait-pwa-referral-draft";
+  const CLOUDFLARE_LINK = "https://boards.greenhouse.io/cloudflare/jobs/8212060?gh_jid=8212060";
+  const WIPRO_BOARD_LINK = "https://boards.greenhouse.io/wipro/jobs/42";
+  const WIPRO_OWN_LINK = "https://careers.wipro.com/jobs/1234567-product-designer";
+  const writeStartDraft = (url: string, options: { updatedAt?: number; canonicalUrl?: string | null } = {}) => {
+    localStorage.setItem(START_DRAFT_KEY, JSON.stringify({ name: "Ada", targetUrl: url, updatedAt: options.updatedAt ?? Date.now() }));
+    localStorage.setItem("bridge-target-url", url);
+    if (options.canonicalUrl !== null) localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: options.canonicalUrl ?? url }));
+  };
+  const jobLinkInput = (drawer: HTMLElement) => within(drawer).getByLabelText("Job link") as HTMLInputElement;
+  const signInAndSend = (drawer: HTMLElement) => within(drawer).getByRole("button", { name: "Sign in and send" });
+
+  beforeEach(() => setJobLinkPrefillForTests(true));
+  afterEach(() => localStorage.clear());
+
+  it("leaves the door's Job link empty and Sign in and send enabled when the fresh /start link is another company's hosted posting", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = stub({ previewReply: url => ({ status: 200, body: preview(url, { employerConfidence: "verified", companyDomain: "cloudflare.com", companyName: "Cloudflare", roleTitle: "Software Engineer" }) }) });
+    writeStartDraft(CLOUDFLARE_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    expect(previewUrl(fetchMock)).toBe(CLOUDFLARE_LINK);
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(""));
+    expect(within(drawer).queryByText(/This posting looks like Cloudflare/)).toBeNull();
+    expect(signInAndSend(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("fills the door's Job link when the /start preview names the door company", async () => {
+    const fetchMock = stub({ previewReply: url => ({ status: 200, body: preview(url, { employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro", roleTitle: "Analyst" }) }) });
+    writeStartDraft(WIPRO_BOARD_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(WIPRO_BOARD_LINK), { timeout: 3000 });
+    expect(await within(drawer).findByText("From the posting: Analyst at Wipro")).toBeTruthy();
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+    expect(previewCalls(fetchMock).length).toBeGreaterThan(0);
+  });
+
+  it("fills the door's Job link when the /start link is on the company's own domain", async () => {
+    stub({ previewReply: url => ({ status: 200, body: preview(url, { roleTitle: "Product Designer" }) }) });
+    writeStartDraft(WIPRO_OWN_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(WIPRO_OWN_LINK));
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps a stale or unbound /start draft from filling the door and cleans it up", async () => {
+    stub();
+    writeStartDraft(CLOUDFLARE_LINK, { updatedAt: Date.now() - 2 * 60 * 60 * 1000 });
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(within(drawer).getByLabelText("Job link")).toBeTruthy());
+    expect(jobLinkInput(drawer).value).toBe("");
+    expect(localStorage.getItem(START_DRAFT_KEY)).toBeNull();
+    expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
+  });
+
+  it("keeps a /start draft whose confirmation names another link from filling the door", async () => {
+    stub();
+    writeStartDraft(CLOUDFLARE_LINK, { canonicalUrl: "https://boards.greenhouse.io/other/jobs/9" });
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(within(drawer).getByLabelText("Job link")).toBeTruthy());
+    expect(jobLinkInput(drawer).value).toBe("");
+    expect(localStorage.getItem(START_DRAFT_KEY)).toBeNull();
   });
 });
