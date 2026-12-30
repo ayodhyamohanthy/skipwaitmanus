@@ -44,3 +44,7 @@
 - Code on origin/main `fbc1e2438e`: `client/src/pages/goal/alerts/GoalAlerts.tsx:4,33-45,113-118,170,180,184,226-231`; `client/src/pages/alertsGoal.test.tsx:17,152-165`; `client/src/pages/loginRule.test.tsx:187-197`; `client/src/pages/goal/inbox/GoalInbox.tsx:38,148-163,74`; `client/src/_core/auth.tsx:99-105,245-262`; `shared/authReturnTo.ts:47-50`.
 - Live probes, 30 Dec 2026 ~17:50–18:05 UTC: `GET https://skipwait.me/alerts` and `/sign-in?returnTo=%2Falerts` at 390 × 844 and 1280 × 900 (Playwright visible controls and body text); `GET https://skipwait.me/api/health/ready` commit `6745e7a5672786eda5bf76f079957145a4bb7ee0`; `GET https://skipwait.me/build-info.json` targetSha `42454bf71d44a64673b6dadcd80efdc34e3463f7`.
 - Decisions: D-716, D-6000, D-1350, D-3701, D-153, D-437, D-434, D-200, D-085, D-515.
+
+## Status
+
+- REFER-alerts-referrer-gate: done — d6c7fad9c0 — DeepSeek · 46d6 — 2026-12-31 — branch agent/queue/refer-alerts-referrer-gate — signed-out `/alerts` gate now offers the work-email door (`referDoorHref("/alerts")`) and outline passkey beside `Sign in`; the caught-up empty state for a verified referrer links to `/queue` ("Review new requests") with role-aware copy, while unverified/checking/error keep the seeker block. Focused tests 31/31 (`alertsGoal.test.tsx`, `loginRule.test.tsx`) and 30/30 other alerts suites; `pnpm check`, token audit, migration lint, deploy-trigger check and `pnpm build` pass; exact-head CI, landing and live 1280/390 readback follow.

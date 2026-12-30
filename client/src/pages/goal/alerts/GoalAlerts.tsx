@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
@@ -12,11 +12,16 @@ import { readAlertsLastSeen, writeAlertsLastSeen } from "@/components/alerts/las
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const LOAD_ERROR = "We could not load your alerts";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// PERF-phone-budget-2500-next: the passkey sign-in UI only renders on the signed-out gate; loading it on
+// demand keeps its chunk out of the signed-in alerts' first-paint graph.
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 
 /**
  * ALERTS-session-expired: GET /api/notifications answers 401 when the server no longer knows this
@@ -40,6 +45,14 @@ function AlertsSignedOut() {
     <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
       <h2 className="text-g-heading text-g-ink">Your next step</h2>
       <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
+      {/* D-716 / D-2900000: a referrer reading /alerts gets the work-email-only sign-in, never only the seeker default. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="text-g-meta leading-relaxed text-g-ink-3">
+          Give referrals? You can <a href={referDoorHref("/alerts")} className={INLINE_LINK}>sign in with your work email</a>.
+        </p>
+        {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+        <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/alerts" primary={false} /></Suspense>
+      </div>
     </section>
   </div>;
 }
@@ -226,8 +239,13 @@ export default function GoalAlerts() {
 
       {notifications.data && !next && !withdrawnNotice ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">{ordered.length > 0 ? "You are all caught up." : "No notifications yet."}</h2>
-        <p className="mt-2 text-g-meta text-g-ink-2">This is only for things that need you: a referrer replying to one of your requests, a request changing state, or a message. Nothing is sent to bring you back on a quiet day.</p>
-        <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/explore">Explore companies</Link></GoalButton></div>
+        {access.status === "verified" ? <>
+          <p className="mt-2 text-g-meta text-g-ink-2">This is only for things that need you at your company: candidates replying to your referral requests, a referral request changing state, or a message. Nothing is sent to bring you back on a quiet day.</p>
+          <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/queue">Review new requests</Link></GoalButton></div>
+        </> : <>
+          <p className="mt-2 text-g-meta text-g-ink-2">This is only for things that need you: a referrer replying to one of your requests, a request changing state, or a message. Nothing is sent to bring you back on a quiet day.</p>
+          <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/explore">Explore companies</Link></GoalButton></div>
+        </>}
       </section> : null}
 
       {fresh.length ? <div className="mx-4 gdesk:mx-5"><GoalListSection label="New since you last looked" count={fresh.length}>
