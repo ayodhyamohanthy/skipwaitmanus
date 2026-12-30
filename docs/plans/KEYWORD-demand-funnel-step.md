@@ -51,4 +51,5 @@ New cases in `client/src/components/goal/CompanyReferMeHere.test.tsx`, `server/f
 
 ## Status
 
+- KEYWORD-demand-funnel-step: in progress — DeepSeek · 9f01 — 2026-12-31 — branch agent/queue/keyword-demand-funnel-step
 - KEYWORD-demand-funnel-step: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `7f015d3b25`.
