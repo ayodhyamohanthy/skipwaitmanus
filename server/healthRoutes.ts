@@ -109,7 +109,13 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   if(!snapshot){
    const samples:number[]=[];
    let facts:DbProbeFacts|null=null;
-   try{for(let i=0;i<3;i++){const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}}catch{}
+   // LATENCY-best-of-three (30 Dec 2026): the catch used to wrap the loop, so one failed attempt discarded the other
+   // two and the route answered dbRoundTripMs:null - "the database is unreachable" - when two of three round trips had
+   // succeeded. A best-of-three that throws away all three when one fails is not best-of-three, and a diagnostic that
+   // cries broken at the first hiccup is worse than no diagnostic. Each attempt now stands on its own.
+   for(let i=0;i<3;i++){
+    try{const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}catch{}
+   }
    snapshot={at:Date.now(),samples,facts};
    latencyCache=snapshot;
   }

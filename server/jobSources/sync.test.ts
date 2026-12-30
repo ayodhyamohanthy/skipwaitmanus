@@ -609,6 +609,38 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
   });
 });
 
+// JOBS-empty-vs-total (owner, 30 Dec 2026): a read that parsed nothing while the board itself reports postings has
+// failed to read a board, not found an empty one. Published as a whole read it would close every posting that board
+// had, because planCatalogPublication closes everything a whole read does not return. Intuit's radancy board emptied
+// this way. A board that genuinely reports zero postings must still be allowed to go to zero.
+describe("an empty parse against a board that reports postings", () => {
+  const T = new Date("2026-12-10T12:00:00.000Z");
+  const source = { ...verified, lastCount: 3 };
+
+  it("refuses the empty list, records why, and closes nothing", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null, whole: false, total: 585 } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: false, closed: 0, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(0);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    expect(String(store.calls.markFetchFailed[0][2])).toContain("585");
+  });
+
+  it("still lets a board that reports no postings go to zero", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null, total: 0 } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: true, closed: 2, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(1);
+  });
+
+  it("leaves a reader that reports no total exactly as it was", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: true, closed: 2, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(1);
+  });
+});
+
 // P0-catalog-field-clamp (JOBS-engine §3.5, D-503): a provider field longer than its catalogJobs column made MySQL
 // refuse the whole publication (ER_DATA_TOO_LONG), so the board failed every hour and search hid it. The Databricks
 // board carried locations of 349, 415 and 381 characters against VARCHAR(300). Title (300), location (300) and
