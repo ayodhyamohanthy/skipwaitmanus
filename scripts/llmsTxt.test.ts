@@ -1175,6 +1175,30 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
   });
 
+  it("documents the agent giving-card routes and the truthful acting sentence (D-443, D-95000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own giving-card settings through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("changing it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/giving-card`");
+    expect(line).toContain("`GET /api/agent/v1/giving-card` returns the grant owner's own settings, card counts and share URL");
+    expect(line).toContain("givingCardOwnerResponseSchema");
+    expect(line).toContain("`PUT /api/agent/v1/giving-card` needs the `send` scope");
+    expect(line).toContain("replaces the same settings as **Save giving card** on `/referrer/impact`");
+    expect(line).toContain("403 `givingCardVerifiedOnly`");
+    expect(line).toContain("400 `givingCardInvalid`");
+    expect(line).toContain("403 `givingCardScope`");
+    expect(line).toContain("503 `givingCardUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never card counts or the share URL");
+    expect(line).toContain("never reaches another person's card and never writes the public card");
+  });
+
   it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1535,6 +1559,7 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
       "The follow routes cover",
