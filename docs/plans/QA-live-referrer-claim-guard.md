@@ -86,4 +86,4 @@ dependencies and ranking order.
 
 ## Status
 
-- QA-live-referrer-claim-guard: todo — registered by CEO review D-283600 (30 Dec 2026).
+- QA-live-referrer-claim-guard: done — 80f9f9cad — Cline · cc17 — 2026-12-30 — branch agent/queue/qa-live-referrer-claim-guard; added the claim-on-open write `["POST", /^\/api\/company-referrals\/[1-9]\d*\/claim$/]` (D-4600, the server's `claim:${userId}` is idempotent) to `WRITES` in `scripts/liveQaReferrerJourney.mjs` and named it in the `isAllowedReferrerWrite` doc comment; red-first pin in `scripts/liveQaReferrerJourney.test.ts` failed before (`expected false to be true` at `:45`) and passes after (31/31); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main `83471b8c6`; full local vitest 35,907 passed, 8 files failed (4 pass alone on rerun — timing; the 4 `scripts/*` failures reproduce identically on clean `origin/main` in this clone: git hook template dir, `/var` vs `/private/var`, 20 s 400-commit timeout); live re-dispatch of `live-qa.yml` `mode=referrer-journey` pending (unverified).
