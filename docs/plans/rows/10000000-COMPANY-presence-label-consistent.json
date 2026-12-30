@@ -1,0 +1,27 @@
+{
+  "id": "COMPANY-presence-label-consistent",
+  "title": "The company page's presence line differs between server HTML and hydration and the supply kit quotes the wrong label: raw GET /explore/tcs carries 'Referrers here' (shared/companySeoHtml.ts:53 via referrerPresenceLabel, shared/referrerPresenceCopy.ts:11; the route loading shell client/src/pages/explore/CompanySeoLoading.tsx:64 renders the same) while the hydrated page shows 'Verified referrers have joined' (client/src/pages/explore/CompanyPresence.tsx:33 hardcodes it; live web/API 6530a7f75c, 30 Dec 2026 20:41 UTC: raw 1/0, hydrated 0/1), and docs/SUPPLY_SPRINT.md:236 tells the founder a company page says 'Referrers here' once at least one verified referrer has joined - add a shared companyPresenceLabel helper ('Verified referrers have joined' / the no-referrer line) for SSR, the loading shell and the hydrated page, keep 'Referrers here' for search and job rows, and correct and pin the kit sentence (D-10000000, D-064, D-439, D-840, D-818, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COMPANY-presence-label-consistent.md",
+  "tier": 2,
+  "lane": "company-presence-label-consistent",
+  "branch": "agent/queue/company-presence-label-consistent",
+  "status": "todo",
+  "syncedTo": "D-10000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/referrerPresenceCopy.ts",
+    "shared/companySeoHtml.ts",
+    "shared/companySeoHtml.test.ts",
+    "client/src/pages/explore/CompanyPresence.tsx",
+    "client/src/pages/explore/CompanySeoLoading.tsx",
+    "client/src/pages/companySeo.test.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "docs/SUPPLY_SPRINT.md",
+    "scripts/supplyKitContract.test.ts",
+    "docs/plans/COMPANY-presence-label-consistent.md",
+    "docs/plans/rows/10000000-COMPANY-presence-label-consistent.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most - D-064), 30 Dec 2026, origin/main 68907e0d72; live API/web 6530a7f75c2308f9382ef53ac897e5f7925526a6 (builtAt 2026-12-30T20:20:59.960Z); raw curl and hydrated Playwright reads of /explore/tcs at 2026-12-30 20:41 UTC. Evidence: raw curl contains 'Referrers here' 1 and 'Verified referrers have joined' 0; hydrated body text at 1280x800, meta git-commit 6530a7f75c, contains 'Referrers here' 0 and 'Verified referrers have joined' 1. shared/companySeoHtml.ts:53 presenceMarkup renders referrerPresenceLabel(document.presence, document.name) -> 'Referrers here' for present (shared/referrerPresenceCopy.ts:11); client/src/pages/explore/CompanySeoLoading.tsx:64 renders referrerPresenceLabel for the route loading shell (mounted from client/src/App.tsx:29); client/src/pages/explore/CompanyPresence.tsx:33 renders the hardcoded 'Verified referrers have joined' for present (used by hydrated CompanyJobs.tsx:228 and CompanySeoDirectory.tsx:97). Search/job/discovery rows keep 'Referrers here' (client/src/pages/explore/SearchJobList.tsx:28, client/src/pages/jobs/JobsResultsFacts.tsx:6, client/src/pages/explore/ExploreDiscoveredCompany.tsx:86; pinned by universalSearch.test.tsx:390, JobsResultsPage.test.tsx:184, discovery.goal.test.tsx:519). docs/SUPPLY_SPRINT.md:236 says a company page says 'Referrers here' once at least one verified referrer has joined, false for the hydrated page (D-818 acceptance records /explore/tcs showing Verified referrers have joined); scripts/supplyKitContract.test.ts has no presence-wording pin. Not covered (30 Dec 2026; rows, decisions and every open PR's files checked): D-818 chose Verified referrers have joined for the hydrated presence line but did not change SSR/loading labels; D-840 covered the staleness verdict; no row, packet or decision names the mismatch or the kit line; open PR #4886 (PULL-standing-ask) touches shared/referrerPresenceCopy.ts for other functions (shared-file overlap declared, D-314); no open PR touches CompanyPresence.tsx, CompanySeoLoading.tsx or shared/companySeoHtml.ts. Fix per packet docs/plans/COMPANY-presence-label-consistent.md: add companyPresenceLabel(presence, companyName) in shared/referrerPresenceCopy.ts returning 'Verified referrers have joined' for present and referrerPresenceLabel('none', companyName) for none; use it in shared/companySeoHtml.ts:53, client/src/pages/explore/CompanySeoLoading.tsx:64 and client/src/pages/explore/CompanyPresence.tsx:33; update docs/SUPPLY_SPRINT.md:236 to say the company page says 'Verified referrers have joined' and that search and job rows beside a company say 'Referrers here'; red-first pins in shared/companySeoHtml.test.ts:200-205, client/src/pages/companySeo.test.tsx and scripts/supplyKitContract.test.ts, keeping companyJobs.test.tsx, universalSearch.test.tsx, JobsResultsPage.test.tsx and discovery.goal.test.tsx green. Out of scope: presence computation, referrerPresenceLabel list wording, availability, privacy, schema, migration, switch, environment key, dependency, price, money, login, identity, legal or ranking change. Packet docs/plans/COMPANY-presence-label-consistent.md."
+}
