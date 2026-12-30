@@ -46,7 +46,12 @@ export type CompanyReferralDemandInput = z.infer<typeof companyReferralDemandInp
 export type CompanyReferralDemandResponse = z.infer<typeof companyReferralDemandResponseSchema>;
 export type AdminCompanyReferralDemandRow = z.infer<typeof adminCompanyReferralDemandRowSchema>;
 
-/** One sentence, and it is a promise the product keeps: we email when a verified employee joins. */
+/** One sentence, and it is a promise the product keeps: we email when a verified employee joins. A wish carries no request, so it never claims one. */
 export function companyReferralDemandMessage(companyName: string): string {
-  return `Saved. We will email you when a verified ${companyName} employee joins SkipWait and can see your request.`;
+  return `Saved. We will email you when a verified ${companyName} employee joins SkipWait.`;
+}
+
+/** The digest line for a saved wish once a verified employee of that company exists (D-1700000). True for a wish: it never claims a request exists. */
+export function companyReferralDemandJoinedLine(companyName: string): string {
+  return `A verified ${companyName} employee has joined SkipWait, so referral requests there can now reach a verified employee.`;
 }
