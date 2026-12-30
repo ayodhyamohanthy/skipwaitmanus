@@ -290,6 +290,15 @@ import {
   agentReferrerSlackWebhookConnectBodySchema,
   agentReferrerSlackWebhookConnectResponseSchema,
   agentReferrerSlackWebhookDisconnectResponseSchema,
+  agentPaymentGrantStateSchema,
+  agentReferrerReviewBodySchema,
+  agentReferrerOneClickReviewBodySchema,
+  agentReferrerReviewResponseSchema,
+  agentReferrerOneClickReviewResponseSchema,
+  agentReferrerDecisionConflictSchema,
+  type AgentReferrerReviewInput,
+  type AgentReferrerOneClickReviewInput,
+  type AgentReferrerDecisionServiceResult,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -402,7 +411,8 @@ import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from 
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
-import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
+import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, ReferralTransitionConflict, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
+import { parseVouchBasis } from "../shared/referralVouch";
 import { DirectMessageReferrerGateError } from "./dmReferrerGate";
 import { askReconfirmResponseSchema, type AskReconfirmResponse } from "../shared/askReconfirm";
 import {
@@ -544,6 +554,20 @@ export type SeekerAgentRouteDeps = {
   sendReferralConversationMessage?: (userId: number, requestId: number, body: string, idempotencyKey: string) => Promise<{ id: number; createdAt: Date; replayed: boolean }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
   getBlockedReferralRequestIds?: (userId: number, requestIds: number[]) => Promise<Set<number>>;
+  /**
+   * D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner's own accept or decline
+   * decision on a referral request through the same verified-work-email check, block check and
+   * `reviewReferralRequest` / `oneClickReviewReferralRequest` services the person's own review
+   * routes call, always on the grant owner's user id; the employment authority, first look,
+   * vouch answer, decline reason, rules line, notifications and replay rules stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  referrerDecision?: {
+    access: (userId: number) => Promise<unknown>;
+    isBlocked: (userId: number, requestId: number) => Promise<boolean>;
+    review: (userId: number, input: AgentReferrerReviewInput) => Promise<AgentReferrerDecisionServiceResult>;
+    oneClickReview: (userId: number, input: AgentReferrerOneClickReviewInput) => Promise<AgentReferrerDecisionServiceResult>;
+  };
   /**
    * D-443 (2), D-627: the person's own reconfirm transaction
    * (`reconfirmWaitingAsk(userId, requestId)` in server/db.ts), so an agent
@@ -1935,6 +1959,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     noStore(res).json({ agent: grantView(grant, false, nowMs(), autoSendOn()) });
   });
 
+  // ---- AGENT-ACT-agent-payment-grant (D-443 (2), D-770000): the calling grant's own payment grant ----
+  // Same payments.readGrantState store and strict { settings, spentReferrals } state the person's
+  // GET /api/seeker/agents/:id/payment-grant route answers and the /agents payment controls read,
+  // always on the calling grant's own owner id and grant id. Read-only, any live grant; setting the
+  // limits stays person-only. The audit detail carries the outcome only, never the settings, scopes,
+  // cap, spent count, agent name or key prefix.
+  const agentPaymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/payment-grant", agentPaymentGrantLimit, async (req, res) => {
+    const action = "agent.payment_grant_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    try {
+      const state = await payments.readGrantState(grant.userId, grant.id);
+      const view = agentPaymentGrantStateSchema.parse(state);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      if (error instanceof AgentPaymentError) {
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      return noStore(res).status(503).json({ error: AGENT_ERROR.paymentGrantUnavailable });
+    }
+  });
+
   /**
    * D-178.read (D-290 R9 parity): the same list MCP's `list_my_requests` returns,
    * with the fields the seeker's own /requests page shows. Read-only, the token
@@ -2154,6 +2204,174 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
         return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-decision (D-443 (2), D-750000): the grant owner's own accept or decline of a referral request ----
+  // The same reviewReferralRequest / oneClickReviewReferralRequest services, verified-work-email check and
+  // block check the person's POST /api/company-referrals/:requestId/review and /one-click-review routes call,
+  // always on the grant owner's own user id. Both routes need the `send` scope, read an explicit official-process
+  // confirmation and vouch answer on accept, and let the service's employment authority, first look, decline
+  // reasons, rules lines, seeker notices, transitions and replay rules decide the outcome. The audit event
+  // carries the outcome only — never the vouch answer, message, decline text, company domain, seeker id or resume.
+  const referrerDecisionLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerDecisionRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const referrerDecisionConflictBody = (error: unknown): Record<string, unknown> | null => {
+    const message = error instanceof Error ? error.message : "";
+    const stateOf = (value: unknown) => {
+      if (typeof value !== "object" || value === null) return undefined;
+      const state = value as { status?: unknown; revision?: unknown };
+      return typeof state.status === "string" && typeof state.revision === "number" && Number.isInteger(state.revision)
+        ? { status: state.status, revision: state.revision }
+        : undefined;
+    };
+    if (error instanceof ReferralTransitionConflict) {
+      const currentState = stateOf(error.currentState);
+      const code = (error as { code?: unknown }).code === "vouch_conflict" ? "vouch_conflict" as const : undefined;
+      return { error: message || "This referral request can no longer be reviewed", ...(code ? { code } : {}), ...(currentState ? { currentState } : {}) };
+    }
+    if (/verify your work email|no longer available|another verified employee|conflicts with the current state|already passed on this referral request|Referral Request not found/i.test(message)) {
+      const currentState = stateOf(typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState?: unknown }).currentState : undefined);
+      return { error: message, ...(currentState ? { currentState } : {}) };
+    }
+    return null;
+  };
+  const referrerDecisionApprovedAnswer = (result: AgentReferrerDecisionServiceResult) => ({
+    status: "approved" as const,
+    vouchBasis: parseVouchBasis(result.vouchBasis),
+    replayed: result.replayed === true,
+  });
+  const referrerReviewAnswer = (result: AgentReferrerDecisionServiceResult) => {
+    if (result.status === "approved") return referrerDecisionApprovedAnswer(result);
+    const line = typeof result.line === "string" ? result.line.trim() : "";
+    return {
+      status: result.status === "declined" ? "declined" as const : "passed" as const,
+      ...(line ? { declineMessage: line } : {}),
+    };
+  };
+  const referrerOneClickAnswer = (result: AgentReferrerDecisionServiceResult) => {
+    if (result.status === "approved") return referrerDecisionApprovedAnswer(result);
+    const message = typeof result.declineMessage === "string" ? result.declineMessage.trim() : "";
+    return {
+      status: result.status === "declined" ? "declined" as const : "passed" as const,
+      declineReason: result.declineReason,
+      ...(message ? { declineMessage: message } : {}),
+    };
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/review", referrerDecisionLimit, async (req, res) => {
+    const action = "agent.referrer_review_decided";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionScope });
+    }
+    const requestId = referrerDecisionRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionNotAvailable });
+    }
+    const parsed = agentReferrerReviewBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerDecisionInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerDecisionUnavailable });
+    };
+    if (!deps.referrerDecision) return unavailable();
+    try {
+      const access = await deps.referrerDecision.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
+      }
+      if (await deps.referrerDecision.isBlocked(grant.userId, requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionBlocked });
+      }
+      const input = parsed.data;
+      const result = await deps.referrerDecision.review(grant.userId, {
+        requestId,
+        decision: input.decision,
+        ...(input.message !== undefined ? { message: input.message } : {}),
+        ...(input.declineRuleIndex !== undefined && input.decision === "declined" ? { declineRuleIndex: input.declineRuleIndex } : {}),
+        ...(input.decision === "approved" && input.vouchBasis ? { vouchBasis: input.vouchBasis } : {}),
+      });
+      const view = agentReferrerReviewResponseSchema.parse(referrerReviewAnswer(result));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const conflict = referrerDecisionConflictBody(error);
+      if (conflict) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json(agentReferrerDecisionConflictSchema.parse(conflict));
+      }
+      return unavailable();
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/one-click-review", referrerDecisionLimit, async (req, res) => {
+    const action = "agent.referrer_review_decided";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionScope });
+    }
+    const requestId = referrerDecisionRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionNotAvailable });
+    }
+    const parsed = agentReferrerOneClickReviewBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerDecisionInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerDecisionUnavailable });
+    };
+    if (!deps.referrerDecision) return unavailable();
+    try {
+      const access = await deps.referrerDecision.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
+      }
+      if (await deps.referrerDecision.isBlocked(grant.userId, requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionBlocked });
+      }
+      const input = parsed.data;
+      const result = await deps.referrerDecision.oneClickReview(grant.userId, {
+        requestId,
+        decision: input.decision,
+        declineReason: input.decision === "declined" ? input.declineReason : undefined,
+        passReason: input.decision === "declined" ? (input.passReason ?? null) : null,
+        ...(input.declineRuleIndex !== undefined && input.decision === "declined" ? { declineRuleIndex: input.declineRuleIndex } : {}),
+        ...(input.decision === "approved" && input.vouchBasis ? { vouchBasis: input.vouchBasis } : {}),
+      });
+      const view = agentReferrerOneClickReviewResponseSchema.parse(referrerOneClickAnswer(result));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const conflict = referrerDecisionConflictBody(error);
+      if (conflict) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json(agentReferrerDecisionConflictSchema.parse(conflict));
       }
       return unavailable();
     }

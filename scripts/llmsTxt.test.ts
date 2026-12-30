@@ -865,6 +865,32 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer decision routes and the truthful acting sentence in both files (D-443, D-750000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("accepting or declining the grant owner's own referral request through the grant surface (verified work email required; the `send` scope is required; the same ethics confirmation and vouch answer on accept, the same decline reasons and rules lines, the same seeker notices, transition and replay rules the person's review routes enforce)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/one-click-review"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/review`");
+      expect(line).toContain("`/requests/<id>/one-click-review`");
+      expect(line).toContain("The request review decision routes cover the grant owner's own accept or decline decision on a claimed referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review` both need the `send` scope");
+      expect(line).toContain("the explicit official-process confirmation `ethicsConfirmed: true` and a valid `vouchBasis`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerDecisionScope`");
+      expect(line).toContain("403 `referrerDecisionUnverified`");
+      expect(line).toContain("400 `referrerDecisionInvalid`");
+      expect(line).toContain("404 `referrerDecisionNotAvailable`");
+      expect(line).toContain("404 `referrerDecisionBlocked`");
+      expect(line).toContain("409 with the service's own message and `currentState`");
+      expect(line).toContain("503 `referrerDecisionUnavailable`");
+      expect(line).toContain("`replayed: true`");
+      expect(line).toContain("the audit log records only the outcome, never the vouch answer, message, decline text, company domain, seeker id, resume or role title");
+    }
+  });
+
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1839,6 +1865,25 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent payment-grant route and the truthful acting sentence in both files (D-443, D-770000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the calling grant's own payment-grant state through the grant surface (the paid-spend and checkout-prepare settings, the cap, the allowed referral levels and plans and the lifetime spent count the `/agents` payment controls show; any live grant; read-only, never changing the settings or spending)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/payment-grant"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/me`, `/payment-grant`, `/requests`");
+      expect(line).toContain("The agent payment-grant route covers the grant owner's own payment grant for the calling agent");
+      expect(line).toContain("`GET /api/agent/v1/payment-grant` returns the calling grant's own payment-grant state");
+      expect(line).toContain("`agentPaymentGrantStateSchema`");
+      expect(line).toContain("read-only, no `send` scope, never another agent's or another person's");
+      expect(line).toContain("404 when the agent switch or `AGENT_PAYMENT_GRANTS_ENABLED` is off");
+      expect(line).toContain("503 `paymentGrantUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the settings, scopes, cap, spent count or key prefix");
+    }
+  });
+
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2141,9 +2186,11 @@ describe("llms-full.txt (D-1367)", () => {
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The request prep-note route covers",
+      "The request review decision routes cover",
       "The request preview route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
+      "The agent payment-grant route covers",
       "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
