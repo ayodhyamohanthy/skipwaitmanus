@@ -47,4 +47,4 @@
 
 ## Status
 
-- REFER-alerts-referrer-gate: in progress — DeepSeek · 46d6 — 2026-12-31 — branch agent/queue/refer-alerts-referrer-gate
+- REFER-alerts-referrer-gate: done — d6c7fad9c0 — DeepSeek · 46d6 — 2026-12-31 — branch agent/queue/refer-alerts-referrer-gate — signed-out `/alerts` gate now offers the work-email door (`referDoorHref("/alerts")`) and outline passkey beside `Sign in`; the caught-up empty state for a verified referrer links to `/queue` ("Review new requests") with role-aware copy, while unverified/checking/error keep the seeker block. Focused tests 31/31 (`alertsGoal.test.tsx`, `loginRule.test.tsx`) and 30/30 other alerts suites; `pnpm check`, token audit, migration lint, deploy-trigger check and `pnpm build` pass; exact-head CI, landing and live 1280/390 readback follow.
