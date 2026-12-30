@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "keyword-demand-funnel-step",
   "branch": "agent/queue/keyword-demand-funnel-step",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-16000000",
   "dependsOn": [],
   "epic": "ROADMAP",
