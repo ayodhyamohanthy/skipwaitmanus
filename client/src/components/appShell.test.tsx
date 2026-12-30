@@ -422,7 +422,7 @@ describe("D-222: the person's allowance follows the person", () => {
   const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity", "/drives/new", "/verified-history"];
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
   it("on every referrer route the allowance shows as plain text and its purchase affordance is absent", () => {
-    state.referrer = "verified";
+    state.referrer = "verified"; state.signedIn = true; state.credits = { state: "ready", count: 9 };
     for (const route of REFERRER_ROUTES) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
@@ -534,7 +534,9 @@ describe("D-222: the person's allowance follows the person", () => {
         state.credits = credits; state.path = path; state.referrer = path === "/queue" ? "verified" : "unverified";
         const { unmount } = render(<AppShell><p>page</p></AppShell>);
         const pills = screen.queryAllByTestId("goal-credits-pill");
-        expect(pills).toHaveLength(path === "/queue" ? 0 : 2);
+        // D-222: the count is on both route kinds now; what must never appear is a credit word,
+        // an icon or a currency glyph.
+        expect(pills, `${credits.state} ${path}`).toHaveLength(2);
         for (const pill of pills) {
           expect(`${pill.textContent} ${pill.getAttribute("aria-label") ?? ""}`, `${credits.state} ${path}`).not.toMatch(/credit/i);
           expect(pill.querySelector("svg"), `${credits.state} ${path}`).toBeNull();
