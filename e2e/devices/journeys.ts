@@ -966,6 +966,14 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
             };
           });
+          // ASK-scroll-lock-contract (30 Dec 2026): the lock is asserted where it actually is, not inferred from a
+          // scroll that did not move. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and
+          // touch events do not scroll the document either - so no assertion in this suite may use one as the lock
+          // test. While the sheet is open the contract is overflow hidden on the body and the lock flag set; the
+          // attempt above is recorded as a reading, and the assertion is this.
+          if (lockedState.bodyOverflow !== "hidden" || !lockedState.locked) {
+            throw new Error(`the filter sheet is open but the scroll lock is not on: body overflow=${lockedState.bodyOverflow}, html overflow=${lockedState.htmlOverflow}, lock=${lockedState.locked ?? "none"}. The lock's contract is overflow hidden on the body plus the lock attribute; a programmatic scroll proves nothing either way.`);
+          }
           measured.taken.push(
             { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
             { name: "jobs-filters.scroll_open_after_scroll_by", value: lockedState.afterScrollBy },
