@@ -278,6 +278,22 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent referrer step-back route on the grant REST surface and the acting sentence (D-443, D-2700000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/step-back"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/requests/<id>/step-back`");
+      expect(line, name).toContain("The referrer step-back route covers `POST /api/agent/v1/requests/<id>/step-back`");
+      expect(line, name).toContain("it needs the `send` scope and follows the same rules as the person's own Step back");
+      expect(line, name).toContain("an already-reopened request returns `steppedBack: false` and `reason: null` with no second transition or notice");
+      expect(line, name).toContain("the audit log records only the outcome and the request id, never the company domain, seeker, role or note");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("only under that person's own live grant");
+      expect(acting, name).toContain("never acts as a referrer");
+    }
+  });
+
   it("documents the agent share-link routes on the grant REST surface and their scope and rules (D-443, D-725)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-link"));
     expect(line).toBeDefined();
@@ -1054,6 +1070,29 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("uses the same store rules and rewards as the person's `POST /api/personal-invites/claim` route");
     expect(line).toContain("is retry-safe through the store's duplicate rule");
     expect(line).not.toContain("the joiner's claim");
+  });
+
+  it("documents the agent ask-invite claim route and the truthful acting sentence (D-443, D-5200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("claiming a one-time referral invite link the person received (`/r/:token`) through the grant surface");
+      expect(acting).toContain("the `send` scope is required");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/ask-invites/claim"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/ask-invites/claim`");
+      expect(line).toContain("The referral invite claim route covers");
+      expect(line).toContain("`POST /api/agent/v1/ask-invites/claim` takes `{ token }`");
+      expect(line).toContain("needs the `send` scope");
+      expect(line).toContain("the token never goes in the URL, log or audit");
+      expect(line).toContain("`{ outcome: delivered | held | reserved }`");
+      expect(line).toContain("404 when the agent switch or `BYOR_LINK_ENABLED` is off");
+      expect(line).toContain("403 `askInviteClaimScope` without the `send` scope");
+      expect(line).toContain("400 `askInviteClaimInvalid`");
+      expect(line).toContain("503 `askInviteClaimUnavailable` when the store is unavailable");
+      expect(line).toContain("the audit log records only the outcome");
+    }
   });
 
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
@@ -2335,6 +2374,8 @@ describe("llms-full.txt (D-1367)", () => {
       "The request review decision routes cover",
       "The request preview route covers",
       "The referrer claim route covers",
+      "The referrer step-back route covers",
+      "The referral invite claim route covers",
       "The referrer handoff route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",

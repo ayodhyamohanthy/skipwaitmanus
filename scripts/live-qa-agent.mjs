@@ -24,7 +24,7 @@ import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest,
   createdDraft, createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload,
-  newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool, resumeAutofillAuditProblem,
+  newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool, referrerClaimReleaseBody, resumeAutofillAuditProblem,
   resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
@@ -94,7 +94,7 @@ export function markdownOf(summary) {
   for (const step of summary.steps) rows.push(`| ${step.name} | ${step.ok ? "ok" : "FAIL"} | ${cell(step.detail)} |`);
   if (summary.captures.length) rows.push("", `Captures: ${summary.captures.map(capture => `\`${capture.name}\` (${capture.width}${capture.ok ? "" : ", FAIL"})`).join(", ")}`);
   if (summary.shortfall) rows.push("", `Shortfall: ${summary.shortfall.live}. ${summary.shortfall.reason}`);
-  rows.push("", `Cleanup: ${summary.cleanup?.ok ? "ok" : "not proved"}; requests withdrew ${summary.cleanup?.withdrawals?.length ?? 0}, approvals handled ${summary.cleanup?.approvals?.length ?? 0}, grants revoked ${summary.cleanup?.grants?.length ?? 0}.`);
+  rows.push("", `Cleanup: ${summary.cleanup?.ok ? "ok" : "not proved"}; requests withdrew ${summary.cleanup?.withdrawals?.length ?? 0}, referrer passes ${summary.cleanup?.passes?.length ?? 0}, approvals handled ${summary.cleanup?.approvals?.length ?? 0}, grants revoked ${summary.cleanup?.grants?.length ?? 0}.`);
   return `${rows.join("\n")}\n`;
 }
 
@@ -404,11 +404,38 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const ownRequest1 = requestsViaAgent.body?.requests?.find(row => row.id === request1);
     requireStep("agent-reads-own", requestsViaAgent.status === 200 && Boolean(ownRequest1) && !("referrerId" in (ownRequest1 ?? {})) && !("referrerName" in (ownRequest1 ?? {})), `HTTP ${requestsViaAgent.status}`);
 
-    for (const viewport of VIEWPORTS) {
-      await capture(referrerCtx, {
-        route: `/queue?request=${request1}`, name: `queue-assistant-label-${viewport.width}.png`, width: viewport.width, height: viewport.height,
-        selector: "main", text: "Sent via the seeker's assistant",
-      });
+    // QA-live-agent-seeker-approves: opening a pending ask in the queue claims it for the viewer
+    // (REFER-clarify-claim-event, MyCompanyInbox.tsx claim effect), so a second navigation to
+    // /queue?request=<id> sees isClaimedByYou and goes to the conversation instead of the queue detail.
+    // One loaded queue detail is therefore captured at both viewports before anything reloads it.
+    const assistantLabel = "Sent via the seeker's assistant";
+    const queuePage = await referrerCtx.newPage();
+    const queueErrors = [];
+    queuePage.on("pageerror", error => queueErrors.push(redact(messageOf(error))));
+    let queueCapture = { name: `queue-assistant-label-${VIEWPORTS[0].width}.png`, width: VIEWPORTS[0].width };
+    try {
+      await queuePage.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+      const queueResponse = await queuePage.goto(`${ORIGIN}/queue?request=${request1}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+      await queuePage.getByText(assistantLabel, { exact: true }).first().waitFor({ state: "visible", timeout: TIMEOUT });
+      await queuePage.waitForLoadState("networkidle", { timeout: QUIET }).catch(() => {});
+      for (const viewport of VIEWPORTS) {
+        queueCapture = { name: `queue-assistant-label-${viewport.width}.png`, width: viewport.width };
+        await queuePage.setViewportSize({ width: viewport.width, height: viewport.height });
+        await queuePage.getByText(assistantLabel, { exact: true }).first().waitFor({ state: "visible", timeout: TIMEOUT });
+        await makeDir(outDir, { recursive: true });
+        await queuePage.screenshot({ path: path.join(outDir, queueCapture.name), fullPage: true });
+        const ok = queueResponse?.status() === 200 && queueErrors.length === 0;
+        summary.captures.push({ name: queueCapture.name, width: viewport.width, status: queueResponse?.status() ?? null, ok, pageErrors: queueErrors.length });
+        requireStep(`capture-${queueCapture.name}`, ok, `HTTP ${queueResponse?.status() ?? "?"}${queueErrors.length ? `; ${queueErrors.length} page error(s)` : ""}`);
+      }
+    } catch (error) {
+      if (!summary.captures.some(entry => entry.name === queueCapture.name)) {
+        summary.captures.push({ name: queueCapture.name, width: queueCapture.width, status: null, ok: false });
+        step(`capture-${queueCapture.name}`, false, messageOf(error));
+      }
+      throw error;
+    } finally {
+      await queuePage.close().catch(() => undefined);
     }
 
     // 4) One keyed debit from the free allowance, unchanged across an approval retry.
@@ -444,7 +471,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const mineAfterDecline = await mine();
     const ledgerAfterDecline = await ledger();
     const createdIdsAfterDecline = newRequestIds(mineAfterDecline, state.baselineIds);
-    requireStep("decline-no-side-effect", createdIdsAfterDecline.length === 1 && createdIdsAfterDecline[0] === request1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, new [${createdIdsAfterDecline.join(",")}], expected [${request1}], ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
+    requireStep("decline-no-side-effect", createdIdsAfterDecline.length === 1 && createdIdsAfterDecline[0] === request1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove), `requests ${mineAfterDecline.length}, new [${createdIdsAfterDecline.join(",")}], expected [${request1}], ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove)}`);
     summary.approvals.declined = approvalId2;
 
     // 6) Revoke mid-flight: a pending REST send request is refused at /approve after the grant is revoked.
@@ -562,7 +589,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     if (!summary.steps.some(entry => !entry.ok)) step("journey", false, messageOf(error));
     else say(`journey stopped: ${redact(messageOf(error))}`);
   } finally {
-    const cleanup = { withdrawals: [], approvals: [], grants: [], failures: [] };
+    const cleanup = { withdrawals: [], passes: [], approvals: [], grants: [], failures: [] };
     if (state.signedIn && seekerCtx) {
       try {
         const rows = await mine();
@@ -573,7 +600,16 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
       } catch { cleanup.failures.push("run-owned request discovery failed"); }
       for (const requestId of [...state.createdRequestIds].sort((left, right) => left - right)) {
         try {
-          const reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+          let reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+          if (reply.status === 409 && referrerCtx) {
+            // The queue label capture opened and claimed this ask for the demo referrer, and a claimed ask
+            // cannot be withdrawn by its seeker (D-050). The run's own referrer passes it with the real pass
+            // action, which releases the claim, then the seeker withdraws (D-147 keeps the charge).
+            const passed = await api(referrerCtx, "POST", `/api/company-referrals/${requestId}/one-click-review`, referrerClaimReleaseBody());
+            cleanup.passes.push({ requestId, status: passed.status, passed: passed.status === 200 });
+            if (passed.status === 200) reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+            else cleanup.failures.push(`referrer pass ${requestId} answered ${passed.status}`);
+          }
           cleanup.withdrawals.push({ requestId, status: reply.status, withdrawn: reply.body?.withdrawn === true });
           if (reply.status !== 200 || reply.body?.withdrawn !== true) cleanup.failures.push(`withdraw ${requestId} answered ${reply.status}`);
         } catch { cleanup.failures.push(`withdraw ${requestId} request failed`); }

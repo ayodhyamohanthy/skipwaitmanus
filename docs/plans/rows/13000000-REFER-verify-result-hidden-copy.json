@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-verify-result-hidden-copy",
   "branch": "agent/queue/refer-verify-result-hidden-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-13000000",
   "dependsOn": [],
   "epic": "ROADMAP",

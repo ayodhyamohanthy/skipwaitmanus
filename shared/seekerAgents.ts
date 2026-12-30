@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { ASK_INVITE_CLAIM_OUTCOMES, ASK_INVITE_TOKEN_PATTERN } from "./askInvites";
 import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
@@ -367,6 +368,18 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 });
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
+/**
+ * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): what
+ * `POST /api/agent/v1/requests/<id>/step-back` answers — the person route's own
+ * `{ steppedBack, reason }` shape: a first step-back is `{ steppedBack: true,
+ * reason: "stepped_back" }`, and a request that is already reopened or not in an
+ * accepted state answers `{ steppedBack: false, reason: null }`.
+ */
+export const agentReferrerStepBackResultSchema = z.strictObject({
+  steppedBack: z.boolean(),
+  reason: z.string().nullable(),
+});
+export type AgentReferrerStepBackResultView = z.infer<typeof agentReferrerStepBackResultSchema>;
 /**
  * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): what
  * `POST /api/agent/v1/requests/<id>/extend-referred-deadline` answers. The store's own
@@ -1204,6 +1217,23 @@ export const agentPersonalInviteClaimResponseSchema = z.strictObject({
 export type AgentPersonalInviteClaimReward = z.infer<typeof agentPersonalInviteClaimResponseSchema>["reward"];
 
 /**
+ * D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): an agent acting for a verified referrer claims
+ * a one-time direct referral invite link (`/r/:token`) through the same `claimAskInvite` store,
+ * BYOR_LINK_ENABLED gate, link state, block, verified-employer and pause/suspension rules and single
+ * D-034 delivery the person's `POST /api/ask-invites/:token/claim` route uses. The token travels only
+ * in the strict `{ token }` body and the response is the person route's own `{ outcome }`; the token
+ * never enters a URL, log, audit event or error text.
+ */
+export const agentAskInviteClaimBodySchema = z.strictObject({
+  token: z.string().regex(ASK_INVITE_TOKEN_PATTERN),
+});
+export type AgentAskInviteClaimBody = z.infer<typeof agentAskInviteClaimBodySchema>;
+export const agentAskInviteClaimResponseSchema = z.strictObject({
+  outcome: z.enum(ASK_INVITE_CLAIM_OUTCOMES),
+});
+export type AgentAskInviteClaimResponse = z.infer<typeof agentAskInviteClaimResponseSchema>;
+
+/**
  * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
  * company-claim verification email, confirms its one-time token and reads the claimed
  * aggregate-only company dashboard through the same store the person's /company/claim routes use.
@@ -1739,6 +1769,10 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): stepping back from an accepted referral needs the same `send` scope a send needs. */
+  referrerStepBackScope: "This agent cannot step back from referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the step-back could not be read or written right now. */
+  referrerStepBackUnavailable: "Stepping back from this referral is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
@@ -1873,6 +1907,12 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): claiming a one-time direct referral invite link needs the `send` scope. */
+  askInviteClaimScope: "This agent cannot claim referral invites",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the claim body must carry a well-formed token. */
+  askInviteClaimInvalid: "A referral invite token is required",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the ask-invite claim store is unavailable right now. */
+  askInviteClaimUnavailable: "We could not claim that referral request right now. Try again in a moment.",
   /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
   personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs a non-empty code (the person route's own 400 sentence). */

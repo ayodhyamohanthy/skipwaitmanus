@@ -116,8 +116,10 @@ import {
   type AgentConversationView,
   type AgentConversationSendResultView,
   agentConfirmReferredResultSchema,
+  agentReferrerStepBackResultSchema,
   agentRequestsResponseSchema,
   type AgentConfirmReferredResultView,
+  type AgentReferrerStepBackResultView,
   agentBlockCreateResultSchema,
   agentBlockListSchema,
   agentBlockRemoveResultSchema,
@@ -206,6 +208,9 @@ import {
   agentPersonalInviteClaimInputSchema,
   agentPersonalInviteClaimResponseSchema,
   type AgentPersonalInviteClaimReward,
+  agentAskInviteClaimBodySchema,
+  agentAskInviteClaimResponseSchema,
+  type AgentAskInviteClaimResponse,
   agentCompanyBonusReportResponseSchema,
   type AgentCompanyBonusReportResponse,
   agentCreditsResponseSchema,
@@ -398,7 +403,7 @@ import { ReferralProofStoreError } from "./referralProofStore";
 import { parsePreferencesPatch } from "./accountPreferences";
 import type { AccountPreferences } from "../shared/accountPreferences";
 import type { LanguageCode } from "../shared/languages";
-import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
+import { AskInviteCapReachedError, AskInviteClaimError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -616,6 +621,15 @@ export type SeekerAgentRouteDeps = {
    * Referred clock rules. Optional so older callers answer 503 until wired.
    */
   confirmReferredRequest?: (userId: number, requestId: number) => Promise<{ confirmed: boolean; replayed?: boolean }>;
+  /**
+   * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the person's own step-back
+   * transaction (`stepBackFromReferralForUser(userId, requestId, nowMs)` in
+   * server/db.ts), so an agent steps back from the grant owner's own accepted
+   * referral on the exact same ownership, accepted-state, `stepped_back` reopen,
+   * document-grant revocation, rules refund and seeker notice rules. Optional so
+   * older callers answer 503 until wired.
+   */
+  stepBackRequest?: (userId: number, requestId: number) => Promise<{ lapsed: boolean; reason?: string }>;
   /** D-630: defaults to the live REFERRED_DEADLINE_ENABLED rollback switch. */
   referredDeadlineEnabled?: () => boolean;
   /**
@@ -711,6 +725,15 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     create: (userId: number, requestId: number) => Promise<{ id: number; token: string; createdAt: Date; expiresAt: Date }>;
     revoke: (userId: number, requestId: number) => Promise<{ revoked: boolean; linkId: number | null }>;
+  };
+  /**
+   * D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): claiming a one-time direct referral invite
+   * link (`/r/:token`) through the same `claimAskInvite` store the person's
+   * `POST /api/ask-invites/:token/claim` route uses, always on the grant owner's user id. Optional
+   * so an older caller answers 503 until wired.
+   */
+  askInviteClaim?: {
+    claim: (userId: number, token: string) => Promise<AgentAskInviteClaimResponse>;
   };
   /**
    * D-443 (2), AGENT-ACT-referral-share-card: the person's own referral win
@@ -3174,6 +3197,67 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   /**
+   * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): an agent holding the `send`
+   * scope steps back from the grant owner's own accepted referral through the same
+   * person-owned transaction as the referrer's own Step back (`stepBackFromReferralForUser`):
+   * the same ownership, accepted-state, `stepped_back` reopen, document-grant revocation,
+   * rules refund, slot release and seeker notice rules. Answers 200 `{ steppedBack, reason }`
+   * on success (a repeat on an already-reopened request answers `{ steppedBack: false,
+   * reason: null }` with no second transition); a missing or foreign request is 404 with the
+   * service's message and a state conflict is 409 with the service's own message and
+   * currentState when present. Audit detail names only the request id and the
+   * steppedBack/reason values.
+   */
+  app.post("/api/agent/v1/requests/:requestId/step-back", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.referrer_step_back");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: AGENT_ERROR.referrerStepBackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerStepBackScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: AGENT_ERROR.referrerStepBackUnavailable });
+    if (!deps.stepBackRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.stepBackRequest(grant.userId, requestId);
+      const view: AgentReferrerStepBackResultView = agentReferrerStepBackResultSchema.parse({ steppedBack: result.lapsed === true, reason: result.reason ?? null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "success", detail: `request ${requestId} steppedBack=${view.steppedBack} reason=${view.reason ?? "null"}` });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not step back from this referral";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      const hasCurrentState = typeof error === "object" && error !== null && "currentState" in error;
+      if (hasCurrentState) {
+        const currentState = (error as { currentState: unknown }).currentState;
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+  });
+
+  /**
    * D-443 (2), D-627: the grant owner's live pre-accept clarification exchange
    * (CLARIFY, D-475) through the person's own store read (`readPreAcceptQuestion`).
    * Any live grant may read it, as with `GET /requests`; the store limits a
@@ -5253,6 +5337,58 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AskInviteNotFoundError;
       inviteTrack(grant, "agent.invite_link_revoke", denied ? "denied" : "failure", `request ${requestId}`);
       return inviteFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-ask-invite-claim (D-443 (2), D-5200000): claiming a one-time direct referral invite ----
+  // The invite link (/r/:token) the grant owner was sent, claimed through the same `claimAskInvite`
+  // store, BYOR_LINK_ENABLED gate, link state, block, verified-employer and pause/suspension rules
+  // and single D-034 delivery the person's POST /api/ask-invites/:token/claim route uses. Claiming
+  // needs the `send` scope. The token stays in the strict { token } JSON body and never enters the
+  // URL, audit event, a log or an error; the audit names only the outcome.
+  const askInviteClaimLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/ask-invites/claim", askInviteClaimLimit, async (req, res) => {
+    const action = "agent.ask_invite_claimed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!byorLinkEnabled()) return noStore(res).status(404).json({ error: "This link is not available" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askInviteClaimScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.askInviteClaimScope });
+    }
+    const parsed = agentAskInviteClaimBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.askInviteClaimInvalid });
+    }
+    const claimInvite = deps.askInviteClaim?.claim;
+    if (!claimInvite) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
+    }
+    try {
+      const result = await claimInvite(grant.userId, parsed.data.token);
+      const view = agentAskInviteClaimResponseSchema.parse({ outcome: result.outcome });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: view.outcome });
+      return noStore(res).json(view);
+    } catch (error) {
+      const code = error instanceof AskInviteClaimError ? error.code : error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : undefined;
+      if (code === "not_available") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: "This link is not available" });
+      }
+      if (code === "company_email_required" || code === "referrer_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: code });
+      }
+      if (code === "link_used" || code === "link_expired" || code === "link_revoked" || code === "ask_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(409).json({ error: code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
     }
   });
 
