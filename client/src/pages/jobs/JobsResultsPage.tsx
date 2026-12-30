@@ -9,7 +9,9 @@ import { buildJobsResultsSearch, readJobsResultsUrl } from "@shared/jobsResults"
 import { savedJobSearchKey } from "@shared/seekerJobAlerts";
 import { jobsPageSeedKey as jobsPageRequestKey, JOBS_SEED_WAIT_MS } from "@shared/jobsListPageHtml";
 import { searchListUpdatedLabel } from "@shared/search";
+import { completeTargetRoleUrl } from "@shared/referralUrl";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
+import { modeOfText } from "../goal/home/useLandingBar";
 import { JobsResultsFilters } from "./JobsResultsFilters";
 // PERF-jobs-script-budget: the detail is a full-viewport sheet over the still-mounted results list, so it
 // cannot be dropped from the job route - but it does not belong in the results route's eager graph either.
@@ -28,6 +30,7 @@ import { markTitleWritten } from "@/lib/pageTitle";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import { QuietBoundary } from "@/components/app-states/QuietBoundary";
 import { lazyWithReload } from "@/lib/lazyWithReload";
+import { readJobLink } from "@/lib/jobLink/readJobLink";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { adoptEdgeLocationDefault, adoptedEdgeLocationDefault } from "./edgeLocationDefault";
@@ -392,8 +395,26 @@ export default function JobsResultsPage() {
     initialDataUpdatedAt: preloadedSelected ? Date.now() : undefined,
   });
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? (preloadedJob && preloadedJob.id === nav.selectedId ? preloadedJob : undefined));
+
+  // D-2310: a job link typed or pasted into the search box is a request, not keywords. The landing bar's
+  // reader decides; a refused link (own-site, short link, private host) still reaches the ask form, which
+  // owns its own copy. Malformed text and a link past the form's limit keep today's search handling.
+  const handOffJobLink = (text: string): boolean => {
+    const reading = readJobLink(text);
+    if (modeOfText(text, reading) !== "link") return false;
+    if (reading.state === "not-a-link" || (reading.state === "refused" && reading.reason === "too-long")) return false;
+    const url = reading.state === "ready" ? reading.url : completeTargetRoleUrl(text).trim();
+    try {
+      prepareJobsResultsReferral(url); go(jobsResultsAskHref(url)); setNotice("");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again.");
+    }
+    return true;
+  };
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
+    // D-2310: a newly submitted job link opens the request form instead of becoming a /jobs keyword search.
+    if (filters.q !== nav.filters.q && handOffJobLink(filters.q)) return;
     try {
       // D-773: a new query starts fresh; exact=1 belongs only to the typed words the person chose to search exactly.
       const next = filters.q !== nav.filters.q ? { ...filters, exact: undefined } : filters;
@@ -500,7 +521,14 @@ export default function JobsResultsPage() {
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
           </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0 gdesk:pr-3">
-              {rankedPlace !== undefined && rankedTotal !== undefined
+              {/* PERF-jobs-detail-rows (29 Dec 2026): a phone with a job open shows a fixed inset-0 sheet, so every
+                  result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
+                  style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
+                  stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
+              {/* The rows wait only while the sheet is actually up. Keyed on `selected`, not on `selectedId`: a link
+                  to a role that is not in these results has no job to open, and the panel that says so tells the
+                  person to choose another role - so the roles have to be there. */}
+              {!desktop && selected !== undefined ? null : rankedPlace !== undefined && rankedTotal !== undefined
                 ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}

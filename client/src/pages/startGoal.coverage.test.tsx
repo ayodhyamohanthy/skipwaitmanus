@@ -112,9 +112,9 @@ describe("goal start coverage line (#99)", () => {
     stubFetch({ body: { domain: "quillmint.com", state: "waiting", companyName: "Quillmint", companySlug: "quillmint" } });
     renderStart();
     typeUrl(VALID_URL);
-    expect(await screen.findByText("No one at Quillmint can review your request yet, but your request is already in line.")).toBeTruthy();
+    expect(await screen.findByText("No one at Quillmint can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.getByTestId("start-coverage-explainer").textContent)
-      .toBe("Send it now. It stays private and costs nothing. The moment a verified Quillmint employee joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
+      .toBe("Send it now. It stays private and costs nothing until a verified Quillmint employee can see it. The moment a verified Quillmint employee joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
     await waitFor(() => expect(trackEvent).toHaveBeenCalledWith("step1_coverage_shown.waiting"));
   });
 
@@ -124,9 +124,9 @@ describe("goal start coverage line (#99)", () => {
     stubFetch({ body: { domain: "quillmint.com", state: "waiting", companyName: "Quillmint", companySlug: "quillmint", companyCount: 3 } as unknown as CompanyCoverageResponse });
     renderStart();
     typeUrl(VALID_URL);
-    expect(await screen.findByText("No one at Quillmint can review your request yet, but your request is already in line.")).toBeTruthy();
+    expect(await screen.findByText("No one at Quillmint can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.getByTestId("start-coverage-explainer").textContent)
-      .toBe("Send it now. It stays private and costs nothing. The moment a verified Quillmint employee joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
+      .toBe("Send it now. It stays private and costs nothing until a verified Quillmint employee can see it. The moment a verified Quillmint employee joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
   });
 
   it("offers the companies where a verified employee can review it today, before the resume step", async () => {
@@ -137,7 +137,7 @@ describe("goal start coverage line (#99)", () => {
     );
     renderStart();
     typeUrl(VALID_URL);
-    expect(await screen.findByText("No one at Quillmint can review your request yet, but your request is already in line.")).toBeTruthy();
+    expect(await screen.findByText("No one at Quillmint can review your request yet, but you can still send it.")).toBeTruthy();
     expect(await screen.findByText("Lumenworks")).toBeTruthy();
     expect(screen.getByText("Product Designer")).toBeTruthy();
     expect(screen.getByText("Verified employees at these companies can review referral requests.")).toBeTruthy();
@@ -151,7 +151,7 @@ describe("goal start coverage line (#99)", () => {
     const fetchMock = stubFetch({ body: { domain: "quillmint.com", state: "waiting", companyName: "Quillmint" } }, {}, MEANWHILE);
     renderStart();
     typeUrl(VALID_URL);
-    expect(await screen.findByText("No one at Quillmint can review your request yet, but your request is already in line.")).toBeTruthy();
+    expect(await screen.findByText("No one at Quillmint can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.queryByText("Lumenworks")).toBeNull();
     expect(similarCalls(fetchMock)).toHaveLength(0);
   });
@@ -160,9 +160,9 @@ describe("goal start coverage line (#99)", () => {
     stubFetch({ body: { domain: "quillmint.com", state: "waiting" } });
     renderStart();
     typeUrl(VALID_URL);
-    expect(await screen.findByText("No one at this company can review your request yet, but your request is already in line.")).toBeTruthy();
+    expect(await screen.findByText("No one at this company can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.getByTestId("start-coverage-explainer").textContent)
-      .toBe("Send it now. It stays private and costs nothing. The moment a verified employee there joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
+      .toBe("Send it now. It stays private and costs nothing until a verified employee there can see it. The moment a verified employee there joins SkipWait, your request is there waiting for them, with your profile and resume attached. We'll tell you the moment one picks it up.");
   });
 
   it("shows nothing extra when the coverage read fails, and keeps the identified company", async () => {

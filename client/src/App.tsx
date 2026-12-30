@@ -102,10 +102,11 @@ const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGrou
 const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
 // GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
 const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
-// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+// DRIVE-ui (D-177, D-476): shareable team referral drives; REFERRAL_DRIVES_ENABLED is true (shared/clientRouteFlags.ts).
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
+const AccountDeletion = lazy(() => import("./pages/AccountDeletion"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
@@ -362,6 +363,7 @@ function Router() {
             <AppShell><Billing /></AppShell>
           </Route>
           <Route path="/privacy" component={TrustPrivacy} />
+          <Route path="/account-deletion" component={AccountDeletion} />
           <Route path="/terms" component={Terms} />
           <Route path="/refunds" component={RefundPolicy} />
           <Route path="/shipping" component={ShippingPolicy} />

@@ -6,6 +6,7 @@ import type { PublicCompany } from "../shared/companies";
 import type { SearchResponse } from "../shared/search";
 import { createPublicCompanyJobsReader, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { PUBLIC_MCP_PATH, PUBLIC_MCP_RATE_LIMIT, PUBLIC_MCP_TOOLS, registerPublicMcpRoutes, type PublicMcpDeps } from "./publicMcp";
+import { FREE_ALLOWANCE_LINE } from "../shared/moneyCopy";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -328,6 +329,18 @@ describe("public MCP tools", () => {
     expect(body.steps[1]).toContain("one-click link and code");
     expect(body.steps[1]).toContain("password");
     expect(body.steps[1]).toContain("social");
+  });
+
+  it("how_it_works states the verified-card free allowance from the shared money line (D-400000)", async () => {
+    const { app } = appWith();
+    const body = JSON.parse((await call(app, "how_it_works")).text);
+    expect(body.cost).toContain(FREE_ALLOWANCE_LINE);
+    expect(body.cost).toContain("with a verified card");
+    expect(body.cost).toContain("no carry-forward");
+    expect(body.cost).not.toContain("free monthly allowance");
+    expect(body.cost).toContain("https://skipwait.me/pricing");
+    expect(body.cost).toContain("Employees are never paid.");
+    expect(body.cost).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
   });
 
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {

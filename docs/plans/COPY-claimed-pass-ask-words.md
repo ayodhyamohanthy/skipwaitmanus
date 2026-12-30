@@ -44,4 +44,4 @@
 
 ## Status
 
-- COPY-claimed-pass-ask-words: todo — registered 28 Dec 2026 by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef under D-2022 (CEO review, referrer journey; D-085, D-515 stand-in); branch `agent/queue/copy-claimed-pass-ask-words`.
+- COPY-claimed-pass-ask-words: done — b19c496a7 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 39ef — 2026-12-28 — branch agent/queue/copy-claimed-pass-ask-words — `ClaimedReview.tsx:269` passed sentence now reads "Your name was never shown. Their referral request is open again to other verified employees."; red-first `referrer.otp.test.tsx:249` and `claimedReview.test.tsx` (passed `DecisionRecorded`) assert the new sentence and the absence of "Their ask is open again"; focused 2 files 55/55; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; local fixture readback (Vite dev + headless Chromium route mocks, 390x844 and 1280x900) shows the new sentence, no old noun, 0 horizontal overflow; full local vitest running; live readback pending deploy (unverified).

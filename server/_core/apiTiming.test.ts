@@ -3,7 +3,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { apiTiming } from "./apiTiming";
+import { apiTiming, markTiming } from "./apiTiming";
 
 function app() {
   const server = express();
@@ -26,5 +26,27 @@ describe("Server-Timing on API answers", () => {
   it("is still sent on every other API route", async () => {
     const res = await request(app()).get("/api/health");
     expect(res.headers["server-timing"]).toMatch(/^app;dur=\d+$/);
+  });
+
+  // PERF-company-access-2s: a route that says where its own time went carries those steps on the same header, so one
+  // device request answers "which step holds the time" without a profiler.
+  it("carries the handler's own step marks after the whole-request time", async () => {
+    const server = express();
+    server.use("/api", apiTiming);
+    server.get("/api/company-referrals/access", (_req, res) => {
+      markTiming(res, "profile", 12.4);
+      markTiming(res, "directory", 3);
+      res.json({ ok: true });
+    });
+    const res = await request(server).get("/api/company-referrals/access");
+    expect(res.headers["server-timing"]).toMatch(/^app;dur=\d+, profile;dur=12, directory;dur=3$/);
+  });
+
+  it("still refuses step marks on auth answers", async () => {
+    const server = express();
+    server.use("/api", apiTiming);
+    server.post("/api/auth/password/sign-in", (_req, res) => { markTiming(res, "profile", 12); res.status(401).json({ ok: false }); });
+    const res = await request(server).post("/api/auth/password/sign-in");
+    expect(res.headers["server-timing"]).toBeUndefined();
   });
 });

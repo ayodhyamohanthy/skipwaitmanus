@@ -195,6 +195,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
         ...(a.codeRequired ? { codeRequired: true } : {}),
         ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
         ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
+        ...(a.reverifyRequired === undefined ? {} : { reverifyRequired: a.reverifyRequired }),
       };
     })();
     if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
@@ -229,7 +230,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
   if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly, saved] = await Promise.all([
     fetchReferrerPreferences(getToken),
-    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
+    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new referral requests."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),
@@ -259,6 +260,16 @@ const handleSchema = z.object({ profile: z.object({ handle: z.string().nullish()
 /** The public profile handle (/p/:handle), or null when unset or unavailable. */
 export async function fetchProfileHandle(getToken: TokenSource): Promise<string | null> {
   return profileHandleOf(await getOptional("/api/profile/me", getToken, handleSchema));
+}
+
+/**
+ * REFER-verify-waiting-requests (D-9999): the number of referral requests already assigned to the
+ * signed-in referrer and waiting for review (the same scope=new inbox read the home uses).
+ * A failed read throws, so the caller shows nothing extra rather than a zero (D-086, D-437).
+ */
+export async function fetchReferrerInboxCount(getToken: TokenSource): Promise<number> {
+  const inbox = await getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load your waiting referral requests.");
+  return inbox.requests.length;
 }
 
 /** The verified company's directory name and initials ("Wipro", "W"); the raw domain otherwise. */
@@ -309,6 +320,8 @@ export type ReferrerHomeView = {
   showSamples: boolean;
   paused: boolean;
   reverifyDue: boolean;
+  /** D-31000: true when the notice must say "now": the server's freshness verdict, or the existing age warning is due. */
+  reverifyNow: boolean;
   /** Whole days left before the badge needs re-verifying (grandfathered by the shared policy); null when not verified. */
   reverifyDaysLeft: number | null;
   /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
@@ -347,6 +360,8 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, option
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
   }).length;
   const daysLeft = reverifyDaysLeft(data.verifiedAt, nowMs);
+  // D-31000: the server's freshness verdict covers a bounced or expired work email even while the date is fresh.
+  const reverifyRequired = data.access.reverifyRequired === true;
   return {
     verified,
     hasPreferences: hasReferrerPreferences(data.preferences),
@@ -364,7 +379,8 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, option
     isNew: verified && waitingComplete && waiting.length === 0 && data.impact !== null && data.impact.reviewed === 0,
     showSamples: verified && waitingComplete && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),
-    reverifyDue: verified && daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS,
+    reverifyDue: verified && (reverifyRequired || (daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS)),
+    reverifyNow: verified && (reverifyRequired || daysLeft === null || daysLeft <= 0),
     reverifyDaysLeft: verified ? daysLeft : null,
     profileHandle: data.profileHandle ?? null,
   };

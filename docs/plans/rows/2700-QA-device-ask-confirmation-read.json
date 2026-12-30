@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-device-ask-confirmation-read",
   "branch": "agent/queue/qa-device-ask-confirmation-read",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2115",
   "dependsOn": [],
   "epic": "ROADMAP",

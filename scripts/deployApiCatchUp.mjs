@@ -16,7 +16,7 @@
 // a merge deploys (the ten-minute deploy window was removed on 20 Dec 2026: founder, speed not gates).
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 import { deployQueueBlocked, deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 /**
@@ -119,13 +119,23 @@ export function decideApiCatchUp(c) {
   if (c.liveSha === target) return skip(`${target} is already live`);
   if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${target} (a divergence); not overriding it`, true);
   const api = c.changedFiles.filter(f => matchesAnyPath(f, c.paths));
-  if (!api.length) return skip(`no API-path change between live ${c.liveSha} and ${target}`);
+  // DEPLOY-client-only-merge (29 Dec 2026, owner): the web deploys the commit the live API runs, so a merge that
+  // touches only web paths changes nothing on the API side, this decision skips it, and the client change waits for
+  // an unrelated API-path merge to drag it live. Measured 29 Dec 2026: a client-only merge had no route to the live
+  // site at all. Owed then, on the one condition that keeps this from restarting the container for nothing: a
+  // web-path file actually changed between the live API commit and the target. Being behind is not the trigger; a
+  // client-path change between those two commits is.
+  const web = api.length ? [] : c.changedFiles.filter(f => matchesAnyPath(f, c.webPaths ?? []));
+  if (!api.length && !web.length) return skip(`no API-path change between live ${c.liveSha} and ${target}`);
   if (c.rollback === "under-way") return skip(`a rollback is queued or running; its outcome decides`, true);
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running (${c.activeDeployReason}); its outcome decides and the next green main CI checks again`);
   if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
   // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
   // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
+  if (!api.length) {
+    return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${target} with no API-path change, but ${web.length} web-path file(s) changed, e.g. ${web[0]}: a client-only merge would otherwise wait for an unrelated API-path merge, because the web deploys the commit the live API runs` };
+  }
   return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${target} with ${api.length} API-path file(s) changed, e.g. ${api[0]}` };
 }
 
@@ -201,6 +211,9 @@ async function main(env = process.env) {
   const ciHead = env.CI_HEAD_SHA ?? "";
   if (!FULL_SHA.test(ciHead)) throw new Error(`CI_HEAD_SHA is not a full SHA: ${ciHead}`);
   const paths = apiPathsOf(readFileSync(new URL("./classify-api-changes.sh", import.meta.url), "utf8"));
+  // The web's own push paths, read from deploy-pages.yml rather than copied, so "a client-path change" means
+  // exactly what the web deploy would have shipped.
+  const webPaths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8"));
   const mainTip = git("rev-parse", "HEAD");
   // A green push CI on main is the only event that raises this decision; being main's tip is not required
   // (DEPLOY-api-target-not-tip, 22 Dec 2026).
@@ -215,7 +228,7 @@ async function main(env = process.env) {
   const changedFiles = liveSha && liveIsAncestor && liveSha !== target ? git("diff", "--name-only", liveSha, target).split("\n").filter(Boolean) : [];
   const facts = {
     ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip,
-    liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none", newestGreen, target,
+    liveSha, liveIsAncestor, changedFiles, paths, webPaths, rollback: "none", activeDeploy: false, newestFinished: "none", newestGreen, target,
     lastDeployCompletedAt: null, now: Date.now(),
   };
   // Steps 1-7 need no GitHub read; only a deploy they owe pays for steps 8-10. A read error throws (red run, no dispatch).

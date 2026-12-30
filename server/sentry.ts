@@ -220,9 +220,30 @@ export async function flushServerSentry(timeoutMs = 5000): Promise<boolean> {
   }
 }
 
+/**
+ * The context is what makes a capture classifiable (area, shape, reason, lane, provider). On 30 Dec every issue
+ * checked - three with three different call sites - arrived with no `extra` bag at all, so a capture whose reason
+ * cannot be read is only half an instrument. The same fields now also go out as tags, which survive the round trip
+ * and are searchable. Only a fixed set of categorical keys is tagged: a count or a free-form key would explode tag
+ * cardinality, and `extra` still carries everything.
+ */
+const CAPTURE_TAG_KEYS = new Set(["area", "shape", "reason", "lane", "kind", "operation", "provider", "route"]);
+
+function captureTags(context: Record<string, unknown> | undefined): Record<string, string> | undefined {
+  if (!context) return undefined;
+  const tags: Record<string, string> = {};
+  for (const [key, value] of Object.entries(context)) {
+    if (!CAPTURE_TAG_KEYS.has(key)) continue;
+    if (typeof value !== "string" || value.length === 0 || value.length > 120) continue;
+    tags[`capture.${key}`] = value;
+  }
+  return Object.keys(tags).length > 0 ? tags : undefined;
+}
+
 export function captureServerError(error: unknown, context?: Record<string, unknown>): void {
   if (!initialized) return;
-  Sentry.captureException(error, context ? { extra: context } : undefined);
+  const tags = captureTags(context);
+  Sentry.captureException(error, context ? { extra: context, ...(tags ? { tags } : {}) } : undefined);
 }
 
 export function sentryErrorMiddleware(error: unknown, req: Request, _res: Response, next: NextFunction): void {

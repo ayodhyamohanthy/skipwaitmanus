@@ -46,6 +46,84 @@ describe("health planes",()=>{
   const bad=express();registerHealthRoutes(bad,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("mysql://secret")}});
   const b=await request(bad).get("/api/health/latency");expect(b.status).toBe(200);expect(b.body.dbRoundTripMs).toBeNull();expect(JSON.stringify(b.body)).not.toMatch(/mysql|secret/);
  });
+ // LATENCY-best-of-three (30 Dec 2026): one slow or failed attempt must not turn a working database into a null.
+ it("keeps the reading when one of the three attempts fails",async()=>{
+  let n=0;const app=express();
+  registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{n++;if(n===1)throw new Error("mysql://secret");return 1}});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(typeof res.body.dbRoundTripMs).toBe("number");
+  expect(res.body.samplesMs).toHaveLength(2);
+  expect(JSON.stringify(res.body)).not.toMatch(/mysql|secret/);
+ });
+ it("still answers null, with no samples, when every attempt fails",async()=>{
+  let n=0;const app=express();
+  registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{n++;throw new Error("no db")}});
+  const res=await request(app).get("/api/health/latency");
+  expect(n).toBe(3);
+  expect(res.body.dbRoundTripMs).toBeNull();
+  expect(res.body.samplesMs).toEqual([]);
+ });
+ // LATENCY-name-the-failure (30 Dec 2026): a null reading names which failure it was, in a fixed word, so the next
+ // person reading the route from outside does not need the container log to know what to look for.
+ it("names the failure when the ping throws, and never the error's own text",async()=>{
+  const noHandle=express();registerHealthRoutes(noHandle,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("no db")}});
+  const a=await request(noHandle).get("/api/health/latency");
+  expect(a.body.dbRoundTripFailure).toBe("no_db");
+  const query=express();registerHealthRoutes(query,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("Access denied for user 'sw'@'10.0.0.1' to database 'prod'")}});
+  const b=await request(query).get("/api/health/latency");
+  expect(b.body.dbRoundTripFailure).toBe("query");
+  expect(JSON.stringify(b.body)).not.toMatch(/Access denied|10\.0\.0\.1|prod/);
+ });
+ it("says nothing about failure when the reading succeeded",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>1});
+  const res=await request(app).get("/api/health/latency");
+  expect(typeof res.body.dbRoundTripMs).toBe("number");
+  expect(res.body).not.toHaveProperty("dbRoundTripFailure");
+ });
+ // POOL-headroom-facts (30 Dec 2026): the ceiling, the live count and the peak, read in the ping's existing statement so
+ // the probe still costs one round trip. D-100 put this route on notice for publishing server internals to an anonymous
+ // caller, so the public body keeps its old shape and only an authenticated administrator sees the three numbers.
+ const poolFacts={v:1,maxConnections:"151",threadsConnected:9,maxUsedConnections:44};
+ it("keeps the three connection numbers off the public body, and still never the schema setting",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>poolFacts});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(res.body.dbRoundTripMs).toBeGreaterThanOrEqual(0);
+  expect(res.body).not.toHaveProperty("dbConnections");
+  expect(res.body).not.toHaveProperty("lowerCaseTableNames");
+  expect(JSON.stringify(res.body)).not.toMatch(/lowerCaseTableNames|"v":|151|maxConnections/);
+ });
+ it("serves the three connection numbers to an administrator only, and never out of the shared cache",async()=>{
+  let role:string|undefined="admin";
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>poolFacts,resolveIdentity:async()=>({account:{id:7,role}})});
+  const admin=await request(app).get("/api/health/latency");
+  expect(admin.status).toBe(200);
+  expect(admin.body.dbConnections).toEqual({maxConnections:151,threadsConnected:9,maxUsedConnections:44});
+  expect(JSON.stringify(admin.body)).not.toMatch(/lowerCaseTableNames|"v":/);
+  // The 30 s cache holds numbers, not a rendered body: the next caller is served from it and still gets the public shape.
+  role="user";
+  const user=await request(app).get("/api/health/latency");
+  expect(user.body).not.toHaveProperty("dbConnections");
+  role=undefined;
+  const anonymous=await request(app).get("/api/health/latency");
+  expect(anonymous.body).not.toHaveProperty("dbConnections");
+  expect(anonymous.body.samplesMs).toHaveLength(3);
+ });
+ it("withholds the numbers when the identity read fails or no identity reader is wired",async()=>{
+  const failing=express();registerHealthRoutes(failing,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>poolFacts,resolveIdentity:async()=>{throw new Error("session store unreachable")}});
+  const failed=await request(failing).get("/api/health/latency");
+  expect(failed.status).toBe(200);
+  expect(failed.body).not.toHaveProperty("dbConnections");
+  const unwired=express();registerHealthRoutes(unwired,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>poolFacts});
+  expect((await request(unwired).get("/api/health/latency")).body).not.toHaveProperty("dbConnections");
+ });
+ it("omits the connection numbers when the ping reports none, keeping the old shape",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>1,resolveIdentity:async()=>({account:{id:7,role:"admin"}})});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(res.body).not.toHaveProperty("dbConnections");
+ });
 });
 
 // DEPLOY-validating-window (28 Dec 2026): the deploy's readiness poll prints whatever the not-ready body carries, and

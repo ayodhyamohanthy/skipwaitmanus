@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "plans-billing-link",
   "branch": "agent/queue/plans-billing-link",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1952",
   "dependsOn": [],
   "epic": "ROADMAP",

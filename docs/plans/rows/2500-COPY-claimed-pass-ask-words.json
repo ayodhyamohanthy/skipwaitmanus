@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "copy-claimed-pass-ask-words",
   "branch": "agent/queue/copy-claimed-pass-ask-words",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2022",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "alerts-badge-error-overwrite",
   "branch": "agent/queue/alerts-badge-error-overwrite",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2021",
   "dependsOn": [],
   "epic": "ROADMAP",

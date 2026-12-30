@@ -10,6 +10,7 @@ import type { PublicCompany } from "@shared/companies";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { isForbiddenJobLinkHost } from "@shared/jobLinkHosts";
 import { completeTargetRoleUrl, HOSTED_JOB_PLATFORMS, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { isJobsListPreview, type JobLinkPreview } from "./jobLinkPrefill";
 
 export type DirectoryFilter = { query: string; fn: JobFunction | null };
 export const FILTER_FUNCTIONS: readonly JobFunction[] = JOB_FUNCTIONS;
@@ -21,10 +22,17 @@ export function companyMatches(company: PublicCompany, filter: DirectoryFilter):
   return true;
 }
 
+// PERF-explore-warm-budget: the directory sort used to compare every pair with
+// localeCompare(name, "en", { sensitivity: "base" }), which builds a collator per comparison.
+// Measured on 500 names: 11.80 ms per sort that way against 0.19 ms with one hoisted
+// Intl.Collator carrying the same locale and options - 62x - and /explore's directory is
+// larger than 500. The ordering is unchanged: same locale, same options, same defaults.
+const DIRECTORY_COLLATOR = new Intl.Collator("en", { sensitivity: "base" });
+
 export function filterCompanies(companies: readonly PublicCompany[], filter: DirectoryFilter): PublicCompany[] {
   return companies
     .filter(company => companyMatches(company, filter))
-    .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+    .sort((a, b) => DIRECTORY_COLLATOR.compare(a.name, b.name));
 }
 
 export const directorySummary = (shown: readonly PublicCompany[]) => ({ total: shown.length });
@@ -61,6 +69,8 @@ export const UNREADABLE_JOB_LINK_HINT = "We don’t read links from this job boa
  * the link itself will match; the send still verifies the company server-side.
  */
 export const UNLISTED_COMPANY_HINT = "Pick the company for this link. If it isn’t listed yet, search its name on Find, pick it there, then paste the link here.";
+/** D-17100: the words /start already shows (GoalStart.tsx:230) while a lookup for the link is in flight. */
+export const CHECKING_JOB_LINK_HINT = "Checking the link…";
 
 export const UNREADABLE_JOB_LINK_FIX = "Paste a link from the company’s own careers site, or search the company’s name on Find and pick it there, then send.";
 
@@ -74,15 +84,17 @@ export function isUnreadableJobLink(url: string, company: Pick<PublicCompany, "n
 }
 
 /** What the job-link field says under itself. `touched` decides whether an unfinished link is an error yet. */
-export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean): LinkHint {
+export function linkHint(url: string, company: Pick<PublicCompany, "name" | "domains"> | null, touched: boolean, preview?: JobLinkPreview | null, pending = false): LinkHint {
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
   if (!company) {
-    return isUnreadableJobLink(trimmed, null)
-      ? { tone: "error", text: UNREADABLE_JOB_LINK_HINT }
-      : { tone: "muted", text: UNLISTED_COMPANY_HINT };
+    if (isUnreadableJobLink(trimmed, null)) return { tone: "error", text: UNREADABLE_JOB_LINK_HINT };
+    return { tone: "muted", text: pending ? CHECKING_JOB_LINK_HINT : UNLISTED_COMPANY_HINT };
   }
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting
+  // match; the jobs-list line under the field says what the link is.
+  if (isJobsListPreview(preview)) return null;
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));

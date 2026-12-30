@@ -49,4 +49,5 @@
 
 ## Status
 
-- PLANS-billing-link: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-plans-billing-link-20261228
+- PLANS-billing-link: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f71f — 2026-12-28 — branch agent/queue/plans-billing-link
+- PLANS-billing-link: done — ad31cf323 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f71f — 2026-12-28 — branch agent/queue/plans-billing-link — the member's card note is now `<Link href="/billing">Manage it from Billing.</Link>` (44px on phone) and the account menu has `Billing` beside Settings (44px on phone, keyboard reachable). Red-first `bandedSales.test.tsx` + `accountMenu.test.tsx` (2 new tests failed before, pass after); focused 3 files / 97 tests + boundary 83 pass; local Vite probe 390x844 and 1280x900: card link → `/billing`, menu Billing → `/billing` (Early to Mid, Cancel renewal). Gate: check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest pre-existing failures on main; required CI on exact head and live readback pending (unverified). Lander re-ran the gate on merged head `0910690c1`: check 0, token audit OK, migration lint OK, deploy triggers OK, focused vitest 97/97, build 0; required CI on the merged head pending.

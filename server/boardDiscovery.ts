@@ -499,7 +499,7 @@ export function createCommonCrawlRawIndexCache(maxCollections = 4): CommonCrawlR
 // existing bounded parsers and one injectable HTTP transport. It never selects a latest collection
 // for a scope that has one pinned, never reads a WARC body, never retries a consumed request, and
 // never runs while the store says the scope is capped or complete. No scheduler mounts it
-// (integration owns mounting), and the activation switch stays off in shared/boardDiscovery.ts.
+// (integration owns mounting), and the activation switch BOARD_DISCOVERY_ENABLED is true in shared/boardDiscovery.ts.
 import type { BoardDiscoveryStore, BoardDiscoveryRequest, BoardDiscoveryCommitPageInput } from "./boardDiscoveryStoreContracts";
 import type { BoardDiscoveryCursorState, BoardDiscoveryFailureCode } from "./boardDiscoveryRows";
 const INDEX_HOST = "index.commoncrawl.org";

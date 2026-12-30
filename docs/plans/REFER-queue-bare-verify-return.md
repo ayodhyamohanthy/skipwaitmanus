@@ -48,4 +48,5 @@
 
 ## Status
 
-- REFER-queue-bare-verify-return: registered — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch docs/ceo-review-refer-queue-bare-verify-return-20261228
+- REFER-queue-bare-verify-return: in progress — DeepSeek V4.1 Flash 1214 · e692 — 2026-12-28 — branch agent/queue/refer-queue-bare-verify-return
+- REFER-queue-bare-verify-return: done — d3f229d83 — DeepSeek V4.1 Flash 1214 · e692 — 2026-12-28 — branch agent/queue/refer-queue-bare-verify-return; `MyCompanyInbox.tsx` unverified gate builds `verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`` and `verifyHref = /verify?returnTo=${encodeURIComponent(verifyReturnTo)}`, keeping the signed-out gate, title/body/action label, `code_required` step-up and valid-request href; red-first 5 failed / 20 passed then 66/66 in `myCompanyInbox.goalReview.test.tsx` + `verifyGoal.test.tsx`; `pnpm check`, token audit, migration lint, deploy triggers, build pass; local Playwright readback at 390x844 and 1280x900: Add work email → `/verify?returnTo=%2Fqueue`, done panel **Continue** → `/queue`, 0 overflow, no page errors; full vitest 34,653 passed with 7 unrelated machine/parallel failures (3 scripts temp git-hooks, 4 agent tests 169/169 in isolation)

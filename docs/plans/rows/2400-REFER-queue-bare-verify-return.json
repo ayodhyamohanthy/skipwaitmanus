@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-queue-bare-verify-return",
   "branch": "agent/queue/refer-queue-bare-verify-return",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2002",
   "dependsOn": [],
   "epic": "ROADMAP",

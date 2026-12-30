@@ -1,6 +1,6 @@
-// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): dark, candidate-uploaded ATS referral-receipt proof.
+// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): candidate-uploaded ATS referral-receipt proof.
 //
-// Everything here is behind ATS_RECEIPT_PROOF_ENABLED (off until ATS-CONFIRM-release). The route accepts a
+// Everything here is behind ATS_RECEIPT_PROOF_ENABLED (true in shared/atsReferralProof.ts). The route accepts a
 // bounded original .eml in memory, verifies the DKIM signature of the original bytes against the signer's
 // DNS key, parses a strict provider-specific referral-submission template from the signed content, binds
 // the receipt to the authorized request's directory domains, verified participant aliases, canonical job

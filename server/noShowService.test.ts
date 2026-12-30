@@ -155,6 +155,11 @@ describe("filing the no-show", () => {
     expect(mail.text).toContain("The reported person (user 11) had marked themselves as attending.");
     expect(mail.text).toContain("I waited 20 minutes and messaged twice.");
     expect(mail.text).toMatch(/Nobody was suspended/);
+    // Every fact a reviewer needs to open the right row, without going to look for it.
+    expect(mail.text).toContain(`Report ${filed.value.reportId} (reference ${filed.value.reference})`);
+    expect(mail.text).toContain("Reason: Did not turn up to an agreed call.");
+    expect(mail.text).toContain("Reporter: Priya Sharma (user 22). Reported account: Ravi Kumar (user 11).");
+    expect(mail.text).toMatch(/Review the queue: https:\/\/[^\s]+\/admin-review \(report \d+\)\./);
   });
 
   it("still files the report when the operator notice cannot be sent", async () => {

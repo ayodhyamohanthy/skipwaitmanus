@@ -13,13 +13,13 @@ export function AdminMoneyGoalFrame({ screen, current, children }: { screen: str
         {/* Three long door labels need a second row on a phone (gdesk keeps the one-row bar). */}
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 gdesk:h-14 gdesk:flex-nowrap gdesk:gap-y-0 gdesk:py-0 gdesk:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center"><GoalBrandMark /></a>
+            <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex shrink-0 items-center"><GoalBrandMark /></a>
             <span className="truncate text-g-meta text-g-ink-3 max-gdesk:hidden">Internal operations · money</span>
           </div>
-          <nav aria-label="Money operations" className="flex min-w-0 items-center gap-3 text-g-meta text-g-ink-2 gdesk:gap-4">
+          <nav aria-label="Money operations" className="flex min-w-0 items-center gap-3 text-g-meta text-g-ink-2 gdesk:gap-4 max-gdesk:flex-wrap max-gdesk:gap-y-1">
             {MONEY_DOORS.map(door => (
               <a key={door.href} href={door.href} aria-current={door.href === current ? "page" : undefined}
-                className={door.href === current ? "text-g-ink underline decoration-g-ink underline-offset-[6px]" : "hover:text-g-ink"}>
+                className={`max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center max-gdesk:whitespace-nowrap ${door.href === current ? "text-g-ink underline decoration-g-ink underline-offset-[6px]" : "hover:text-g-ink"}`}>
                 {door.label}
               </a>
             ))}

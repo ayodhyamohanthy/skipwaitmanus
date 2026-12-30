@@ -174,8 +174,10 @@ export function referrerPageReturnTo(currentPath: string): string {
  * `/referrer/wall-link`, or bare `/queue` with no `request` parameter) keeps its path with query
  * and hash dropped; an invite-mode page (`/invite?mode=invite`) keeps its target; otherwise a
  * coverage invite link (`company` + `invite`) keeps its normalised company and invite code through
- * the door and sign-in so verify-work-email can fulfil the invitation (D-1004). Anything unsafe or
- * off-origin falls back to the referrer setup default.
+ * the door and sign-in so verify-work-email can fulfil the invitation (D-1004), and a company-only
+ * colleague invite link (`/referrer?company=<domain>`, no invite code) keeps its normalised company
+ * (REFER-colleague-invite-header-return, D-2201). Anything unsafe or off-origin falls back to the
+ * referrer setup default.
  */
 export function referrerDoorReturnTo(currentPath: string): string {
   const verify = verifyReturnTo(currentPath);
@@ -190,6 +192,7 @@ export function referrerDoorReturnTo(currentPath: string): string {
   const company = normalizeAlertDomain(page.query.get("company"));
   const invite = page.query.get("invite")?.trim() ?? "";
   if (company && INVITE_CODE.test(invite)) return `/referrer?company=${encodeURIComponent(company)}&invite=${encodeURIComponent(invite)}`;
+  if (company) return `/referrer?company=${encodeURIComponent(company)}`;
   return "/referrer-setup";
 }
 

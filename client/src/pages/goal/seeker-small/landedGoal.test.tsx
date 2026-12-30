@@ -55,7 +55,7 @@ describe("goal landed", () => {
     expect(await screen.findByRole("heading", { name: /Hold the door/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Yes, I will pay it forward/ }));
     expect(await screen.findByRole("heading", { name: /other side of the door/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Flanded");
     // The closing ghost action is referral-only too.
     expect(screen.getByRole("link", { name: "Close my other referral requests" }).getAttribute("href")).toBe("/requests");
     expect(document.body.textContent ?? "").not.toMatch(/\basks?\b/);
@@ -110,5 +110,24 @@ describe("goal landed", () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "You did it." })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Close the loop on your new role." })).toBeTruthy();
+  });
+
+  it("gives the thank-you step's Skip a 44px phone hit area", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Thank your referrer" }));
+    const skip = await screen.findByRole("button", { name: "Skip" });
+    expect(skip.className).toContain("g-hit");
+    fireEvent.click(skip);
+    expect(await screen.findByRole("heading", { name: "Hold the door for the next person." })).toBeTruthy();
+  });
+
+  it("gives Maybe later and Back to skipwait.me a 44px phone hit area", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Thank your referrer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect((await screen.findByRole("button", { name: "Maybe later" })).className).toContain("g-hit");
+    const back = screen.getByRole("link", { name: "Back to skipwait.me" });
+    expect(back.className).toContain("g-hit");
+    expect(back.getAttribute("href")).toBe("/explore");
   });
 });

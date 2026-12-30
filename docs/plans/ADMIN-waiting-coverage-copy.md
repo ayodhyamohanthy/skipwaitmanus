@@ -41,4 +41,4 @@
 
 ## Status
 
-- ADMIN-waiting-coverage-copy: registered — ZCode · 7c39 — 2026-12-28 — branch docs/ceo-review-admin-waiting-coverage-copy-20261228
+- ADMIN-waiting-coverage-copy: done — DeepSeek V4.1 Flash 1214 · d37a — 2026-12-28 — branch agent/queue/admin-waiting-coverage-copy: the Waiting for coverage detail now reads "Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found." (label, value, pill and other cards unchanged). Red-first `flowHealth.goal.test.tsx`: 2 failed before (old sentence still rendered, new sentence absent), 62/62 after. `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with origin/main `c148e414e`; full vitest 34,641 passed / 71 skipped with 15 failures in 14 unrelated files (5 scripts env failures: /var vs /private/var, git hook templates; 9 parallel-load flakes that pass alone 295/295). Required CI on the exact head pending.

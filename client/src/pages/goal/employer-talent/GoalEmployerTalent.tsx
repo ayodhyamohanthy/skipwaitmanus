@@ -37,7 +37,7 @@ type TalentRow = { displayRef: string; headline: string | null; location: string
 type UnlockedProfile = { headline?: string | null; location?: string | null; skills?: string[]; experience?: string | null; expertise?: string[]; unlockedAt?: string; expiresAt?: string };
 type OpenedProfile = { displayRef: string; profile: UnlockedProfile };
 
-const inputClass = "h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3";
+const inputClass = "h-(--g-control-h) max-gdesk:h-12 w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3";
 
 export default function GoalEmployerTalent() {
   const [, go] = useLocation();
@@ -199,7 +199,7 @@ export default function GoalEmployerTalent() {
           </form>
           <p className="mt-3 text-g-meta text-g-ink-2">
             Talent unlock balance: <GoalNum className="text-g-ink">{balance === null ? "—" : String(balance)}</GoalNum> · each unlock costs <GoalNum>{TALENT_UNLOCK_COST}</GoalNum> ·{" "}
-            <a href="/employer/billing" className="text-g-ink underline underline-offset-4">Top up for talent unlocks</a>
+            <a href="/employer/billing" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-4">Top up for talent unlocks</a>
           </p>
         </GoalNextStep>
       </div>

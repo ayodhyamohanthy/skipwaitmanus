@@ -27,7 +27,7 @@ const items = [
   { id: 2, category: "message", title: "Asha replied", body: "Happy to refer you", readAt: null, createdAt: new Date().toISOString() },
   { id: 1, category: "status", title: "Referral request accepted", body: "Quillmint accepted your referral request", readAt: "2026-10-20T00:00:00Z", createdAt: "2026-10-20T00:00:00Z" },
 ];
-const serverState = { items: items as unknown[], ok: true, failOnce: [] as number[], block: null as null | (() => Promise<void>), readCalls: [] as { url: string; method?: string; credentials?: string; body?: unknown }[] };
+const serverState = { items: items as unknown[], ok: true, notificationsFail: false, failOnce: [] as number[], block: null as null | (() => Promise<void>), readCalls: [] as { url: string; method?: string; credentials?: string; body?: unknown }[] };
 vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input.toString();
   if (url.endsWith("/read") && init?.method === "POST") {
@@ -38,7 +38,9 @@ vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit
     if (failAt >= 0) { serverState.failOnce.splice(failAt, 1); return { ok: false, status: 500, json: async () => ({}) } as Response; }
     return { ok: serverState.ok, status: serverState.ok ? 200 : 500, json: async () => ({}) } as Response;
   }
-  if (url === "/api/notifications") return { ok: true, status: 200, json: async () => ({ notifications: serverState.items }) } as Response;
+  if (url === "/api/notifications") return serverState.notificationsFail
+    ? { ok: false, status: 500, json: async () => ({ error: "We could not load your alerts" }) } as Response
+    : { ok: true, status: 200, json: async () => ({ notifications: serverState.items }) } as Response;
   if (url === "/api/seeker-job-alerts" && alertsFlag.on) return { ok: true, status: 200, json: async () => ({ alerts: [{ id: 4, query: "Backend Engineer", location: "Bengaluru", workMode: "remote", companySlug: null, paused: false, lastMatchedJobId: 0, lastSentAt: null, createdAt: "2026-12-01T00:00:00.000Z" }] }) } as Response;
   throw new Error("unexpected fetch " + url);
 }));
@@ -54,7 +56,7 @@ function renderPage() {
 }
 
 describe("goal alerts", () => {
-  beforeEach(() => { alertsFlag.on = false; authState.isLoaded = true; authState.isSignedIn = true; serverState.items = [...items]; serverState.ok = true; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
+  beforeEach(() => { alertsFlag.on = false; authState.isLoaded = true; authState.isSignedIn = true; serverState.items = [...items]; serverState.ok = true; serverState.notificationsFail = false; serverState.failOnce = []; serverState.block = null; serverState.readCalls = []; goMock.mockReset(); });
   afterEach(() => { cleanup(); });
 
   it("opens on the goal with the newest unread as the next step", async () => {
@@ -73,6 +75,33 @@ describe("goal alerts", () => {
     const link = screen.getByRole("link", { name: "Choose what notifies you" });
     expect(link.getAttribute("href")).toBe("/settings");
     expect(link.className).toContain("max-gdesk:min-h-11");
+  });
+
+  it("gives the error state's Try again a 44px phone hit area", async () => {
+    serverState.notificationsFail = true;
+    renderPage();
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(retry.className).toContain("g-hit");
+    serverState.notificationsFail = false;
+    fireEvent.click(retry);
+    expect((await screen.findAllByText("Asha replied")).length).toBeGreaterThan(0);
+  });
+
+  it("gives the withdrawn notice's Back to alerts a 44px phone hit area", async () => {
+    serverState.items = [{ id: 5, category: "status", title: "Referral request withdrawn", body: "The seeker withdrew this referral request", readAt: null, createdAt: new Date().toISOString(), requestWithdrawn: true }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Referral request withdrawn, unread" }));
+    expect(await screen.findByRole("heading", { name: "This request was withdrawn" })).toBeTruthy();
+    const back = screen.getByRole("button", { name: "Back to alerts" });
+    expect(back.className).toContain("g-hit");
+    fireEvent.click(back);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "This request was withdrawn" })).toBeNull());
+  });
+
+  it("gives the next-step block's Mark all read a 44px phone hit area", async () => {
+    renderPage();
+    const markAll = await screen.findByRole("button", { name: "Mark all read" });
+    expect(markAll.className).toContain("g-hit");
   });
 
   it("opens a notification, marks it read, and routes by category", async () => {

@@ -1,6 +1,6 @@
 # AGENT-ACT-connected-assistants: an agent acting for a signed-in person cannot list or disconnect the person's connected assistants, list or revoke the person's personal API tokens, or read the person's assistant activity (D-443)
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1954.md) · `agent/queue/agent-act-connected-assistants` · `syncedTo: D-1954` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2311.md) · `agent/queue/agent-act-connected-assistants` · `syncedTo: D-2311` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in person opens `/assistants` (linked from Settings → Privacy → "Manage assistants" and from `/developers`) and sees the assistants connected to their account, the personal API tokens they created, and what their assistants did. They can disconnect an assistant and revoke a token. An assistant acting for that person under their own grant can do none of it: the `/api/assistants/*` routes are session-only and the grant API has no assistants route (D-443).
 
@@ -71,4 +71,5 @@
 
 ## Status
 
+- AGENT-ACT-connected-assistants: in progress — DeepSeek V4.1 Flash 1214 · 1a0a — 2026-12-28 — branch agent/queue/agent-act-connected-assistants
 - AGENT-ACT-connected-assistants: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 28 Dec 2026, main `a277c5d98`.

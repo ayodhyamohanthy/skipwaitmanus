@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { checkWorkEmailCode, enrollWorkEmail, NETWORK_MESSAGE, sendWorkEmailCode, VerifyRequestError, type TokenSource } from "@/components/verify/verifyApi";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -97,6 +98,7 @@ type Step = "email" | "code" | "done";
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof VerifyRequestError && reason.status === 0 ? NETWORK_MESSAGE : reason instanceof Error && reason.message ? reason.message : fallback);
 
 export function BothRolesSheet({ open, onClose, fetchToken }: { open: boolean; onClose(how: Close): void; fetchToken: TokenSource }) {
+  useSheetBackClose(open, () => onClose("dismissed"));
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("email");

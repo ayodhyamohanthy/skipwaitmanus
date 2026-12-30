@@ -127,6 +127,38 @@ describe("goal /profile", () => {
     assertGoalPage(container, PROFILE_GOAL_PAGE);
   });
 
+  it("gives the eight /profile inline text controls a 44px phone hit area", async () => {
+    render(<Profile />);
+    await screen.findByLabelText("Headline");
+    const controls = [
+      screen.getByRole("link", { name: "Attach it to a referral request" }),
+      screen.getByRole("link", { name: "View your public page and who can see it" }),
+      screen.getByRole("button", { name: "Change your profile link" }),
+      screen.getByRole("link", { name: "Review safety boundaries" }),
+      screen.getByRole("link", { name: "Verify work email" }),
+      screen.getByRole("link", { name: "Your work" }),
+      screen.getByRole("link", { name: "Setup guide" }),
+      screen.getByRole("link", { name: "Settings" }),
+    ];
+    for (const control of controls) expect(control.className.split(/\s+/)).toContain("g-hit");
+    // Labels, roles, handlers and hrefs stay exactly as they were.
+    expect(controls[0]?.getAttribute("href")).toBe("/ask");
+    expect(controls[1]?.getAttribute("href")).toBe("/p/meera");
+    expect(controls[3]?.getAttribute("href")).toBe("/safety");
+    expect(controls[4]?.getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
+    expect(controls[5]?.getAttribute("href")).toBe("/work");
+    expect(controls[6]?.getAttribute("href")).toBe("/onboarding");
+    expect(controls[7]?.getAttribute("href")).toBe("/settings");
+  });
+
+  it("gives the Choose your profile link button the same 44px phone hit area when no handle is set", async () => {
+    server.profile = { displayName: "Meera Iyer", profile: { headline: null, company: null, workEmailDomain: null, workEmailVerifiedAt: null, handle: null, profileVisibility: "private" } };
+    render(<Profile />);
+    const choose = await screen.findByRole("button", { name: "Choose your profile link" });
+    expect(choose.className.split(/\s+/)).toContain("g-hit");
+    expect(screen.queryByRole("link", { name: "View your public page and who can see it" })).toBeNull();
+  });
+
   it("states what a referrer sees from the saved page visibility, per role", async () => {
     render(<Profile />);
     const preview = await screen.findByRole("region", { name: "What a referrer sees" });

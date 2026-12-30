@@ -108,13 +108,26 @@ describe("GoalShell", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it.each(["ready", "loading", "error"] as const)("hides the %s seeker allowance on referrer surfaces without expanding the phone header", state => {
+  it.each(["ready", "loading", "error"] as const)("shows the %s allowance as plain text on referrer surfaces", state => {
     const credits = state === "ready" ? { state, count: 3 } : state === "loading" ? { state } : { state, onRetry: vi.fn() };
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={credits} referralCountLinked={false}><p>content</p></GoalShell>);
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-    expect(screen.getByTestId("goal-shell").className).not.toContain("88px");
-    expect(screen.getByRole("banner").className).not.toContain("88px");
+    // D-222 (founder, 27 Oct) over D-467: the person's count follows them onto a referrer surface, as plain text -
+    // no link, no plan label, no purchase affordance.
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) {
+      expect(pill.tagName).not.toBe("A");
+      expect(pill.getAttribute("href")).toBeNull();
+      expect(pill.getAttribute("aria-label") ?? "").not.toContain("Open plan details");
+    }
+    if (state === "ready") expect(pills[0].textContent).toBe("3 referrals left");
+    if (state === "loading") expect(pills[0].getAttribute("aria-busy")).toBe("true");
+    if (state === "error") {
+      // An honest failure with a retry, never a 0. The accepted consequence (D-222): the phone header grows for a
+      // referrer whose balance failed, exactly as it does for a seeker.
+      expect(screen.getAllByRole("button", { name: "Retry" }).length).toBeGreaterThan(0);
+      expect(screen.getByRole("banner").className).toContain("88px");
+    } else expect(screen.getByRole("banner").className).not.toContain("88px");
     // DAILY-RETURN-alerts-centre: Alerts is in the desktop rail and the phone bar, so both exist here.
     expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
   });
@@ -408,6 +421,27 @@ describe("composition", () => {
       </div>,
     );
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+  });
+
+  // REFER-queue-detail-back (D-35000): a pane with an in-place handler renders its phone back control as a
+  // button (no document load), and a pane without one keeps the plain anchor fallback.
+  it("GoalDetailPane phone back calls the in-place handler when given and keeps an anchor fallback otherwise", () => {
+    const onBack = vi.fn();
+    const { rerender } = render(
+      <GoalDetailPane labelledBy="t" title="Role title" titleSize="display" phoneBack={{ href: "/queue", label: "Referral queue", onBack }}>
+        <p>body</p>
+      </GoalDetailPane>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Referral queue" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("link", { name: "Referral queue" })).toBeNull();
+
+    rerender(
+      <GoalDetailPane labelledBy="t" title="Role title" titleSize="display" phoneBack={{ href: "/queue", label: "Referral queue" }}>
+        <p>body</p>
+      </GoalDetailPane>,
+    );
+    expect(screen.getByRole("link", { name: "Referral queue" }).getAttribute("href")).toBe("/queue");
   });
 });
 

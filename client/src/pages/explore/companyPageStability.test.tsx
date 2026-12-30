@@ -138,3 +138,56 @@ describe("company page layout reservation (FIRSTVISIT-company-cls)", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Open roles from verified employees at Example Works" })).toBeTruthy());
   });
 });
+
+describe("Before you ask waits for the jobs area (FIRSTVISIT-company-before-you-ask-cls)", () => {
+  const jobsAnswer = { jobs: [], nextCursor: null, facets: { locations: {}, levels: {}, functions: {} }, source: null, syncedAt: null, completeness: "unavailable" };
+
+  it("does not paint the block above a jobs list that is still coming, then renders it once the list has settled", async () => {
+    flags.seo = true;
+    bootstrap(documentFor());
+    const jobs = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/companies/example-works") return Promise.resolve(response({ company }));
+      if (path === "/api/companies/example-works/opportunities") return Promise.resolve(response({ opportunities: [] }));
+      if (path.startsWith("/api/companies/example-works/jobs")) return jobs.promise;
+      return Promise.resolve(response({}, 404));
+    }));
+    mount();
+    // The block sits below the list: painting it now would put it at the top of a page that is about to grow by thousands
+    // of pixels, and moving it afterwards is the shift this row exists to remove.
+    expect(screen.queryByText("Before you ask")).toBeNull();
+    await act(async () => { jobs.resolve(response(jobsAnswer)); });
+    expect(await screen.findByText("Before you ask")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Privacy preview" })).toBeTruthy();
+  });
+
+  it("still renders the block when the jobs read never answers, because guidance that never appears is worse than a shift", async () => {
+    flags.seo = true;
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/companies/example-works") return Promise.resolve(response({ company }));
+      if (path === "/api/companies/example-works/opportunities") return Promise.resolve(response({ opportunities: [] }));
+      // A stalled request: it never settles, so the block has to arrive on its own bound.
+      if (path.startsWith("/api/companies/example-works/jobs")) return new Promise<Response>(() => {});
+      return Promise.resolve(response({}, 404));
+    }));
+    mount();
+    expect(await screen.findByText("Before you ask", undefined, { timeout: 8000 })).toBeTruthy();
+  });
+
+  it("renders the block when the jobs read fails, because a failure has settled the area too", async () => {
+    flags.seo = true;
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/companies/example-works") return Promise.resolve(response({ company }));
+      if (path === "/api/companies/example-works/opportunities") return Promise.resolve(response({ opportunities: [] }));
+      if (path.startsWith("/api/companies/example-works/jobs")) return Promise.resolve(response({ error: "down" }, 500));
+      return Promise.resolve(response({}, 404));
+    }));
+    mount();
+    expect(await screen.findByText("Before you ask")).toBeTruthy();
+  });
+});
