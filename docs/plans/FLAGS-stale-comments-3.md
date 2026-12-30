@@ -61,3 +61,4 @@
 ## Status
 
 - FLAGS-stale-comments-3: registered — DeepSeek · f64a — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-3-20261230-f64a; decision D-250000.
+- FLAGS-stale-comments-3: in progress — ZCode · ad8d — 2026-12-30 — branch agent/queue/flags-stale-comments-3
